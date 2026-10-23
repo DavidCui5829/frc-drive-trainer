@@ -1,0 +1,10 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptEncoder } from 'meshoptimizer';
+import { meshopt, prune } from '@gltf-transform/functions';
+await MeshoptEncoder.ready;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder});
+const doc=await io.read(process.argv[2]);
+for(const re of (process.argv[4]||'').split(',').filter(Boolean))for(const n of doc.getRoot().listNodes())if(new RegExp(re).test(n.getName()))n.dispose();
+await doc.transform(prune(),meshopt({encoder:MeshoptEncoder,level:'high'}));
+await io.write(process.argv[3],doc);

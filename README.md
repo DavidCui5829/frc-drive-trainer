@@ -1,0 +1,396 @@
+# FRC Drive Trainer — 2026 REBUILT edition
+
+A browser driver-training simulator for teams 5829 and 9995. You stand behind the driver station glass on the official
+2026 REBUILT field and drive a swerve robot whose physics come from the real robot code and logs:
+
+- **Drive base:** SDS MK5n R2 with Kraken X60 drive / Kraken X44 steer, simulated from `TunerConstants.java` and fitted to
+  the team's own SysId logs (voltage control, current limits, wheel slip, battery sag, 100 Hz CAN 2.0 timing).
+- **Field:** official FIRST field CAD (REBUILT elements + AndyMark perimeter) for both the visuals and the collision map,
+  including the bumps you drive over and the trench you drive under.
+- **Robots:** 5829 (Goldfire4, wide rear shooter + slapdown intake + sliding hopper) and 9995 (Offseason-Kraken, turret +
+  rack-and-pinion intake), built from each team's CAD, with mechanisms that behave like their robot code
+  (shot lookup tables, auto-aim, hood tuck under the trench, intake/hopper state machines).
+- **Game:** fuel on the floor and in the hopper, shooting with drag and backspin lift, hub scoring with the alliance shifts,
+  2:20 practice matches with the G303 start rule, drills, a training plan, a defender bot and a hanging arena screen.
+
+Live copy: <https://drive-trainer-5829.vercel.app>
+
+Everything is one HTML file plus a handful of compressed models. No server and no install: open `dist/index.html`.
+
+---
+
+## Contents
+
+1. [Quick start](#1-quick-start)
+2. [Controls](#2-controls)
+3. [Repository layout](#3-repository-layout)
+4. [How the simulator is put together](#4-how-the-simulator-is-put-together)
+5. [Where every number comes from](#5-where-every-number-comes-from)
+6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models)
+7. [Testing](#7-testing)
+8. [Deploying](#8-deploying)
+9. [**Next year: porting to a new game**](#9-next-year-porting-to-a-new-game)
+10. [Drivetrain calibration from SysId logs](#10-drivetrain-calibration-from-sysid-logs)
+11. [Troubleshooting and known limits](#11-troubleshooting-and-known-limits)
+
+---
+
+## 1. Quick start
+
+```bash
+python3 build.py            # writes dist/index.html (self-contained, ~6.7 MB)
+open dist/index.html        # or double-click it; Chrome or Edge recommended (gamepad + rumble)
+```
+
+The page opens on the **main menu**. Pick a mode, robot, field, alliance, driver station, camera and starting position,
+then *Start driving*. `Esc` brings the menu back at any time (the sim pauses while it is open).
+
+Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
+
+Requirements for working on it (not for playing it):
+
+| Tool | Used for |
+|---|---|
+| Python 3 | `build.py`; numpy + Pillow for `pipeline/make_fieldmap.py`; numpy for the calibration scripts |
+| Node 20+ and `npm install` | the CAD → model pipeline and the Playwright tests |
+| Chromium (`npx playwright install chromium`, or set `CHROME_PATH`) | headless tests |
+| Vercel CLI (`npx vercel`) | deploying the hosted copy |
+
+---
+
+## 2. Controls
+
+The gamepad mapping matches the robots' `RobotContainer` bindings so practice transfers to the real robot.
+
+| Xbox controller | Action | Keyboard | Action |
+|---|---|---|---|
+| Left stick | Drive, field-centric | W A S D | Drive |
+| Right stick X | Rotate | J / L, Q / E, ← / → | Turn left / right |
+| LT (hold) | Intake (stays deployed) | Left Shift (hold) | Intake |
+| RT (hold) | Shoot, aims itself | Space (hold) | Shoot, aims itself |
+| RB (hold) | Outtake | O | Outtake |
+| LB | Retract intake (team robots) / reset heading (bare drive base) | G | Retract intake |
+| A (hold) | X-brake | X | X-brake |
+| B (hold) | Point wheels at left stick | Z / Right Shift | Half speed |
+| Start | Reset heading (team robots) / reset robot | F | Reset heading |
+| X | Reset robot | R | Reset robot |
+| View | Change camera | C | Change camera |
+| D-pad ← → | Change driver station | 1 2 3 | Driver station |
+| Y | Hide / show UI | U | Hide / show UI |
+| D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
+
+---
+
+## 3. Repository layout
+
+```
+src/sim_src.html          THE simulator: HTML + CSS + JS in one file (~2,400 lines). Edit this.
+assets/                   Build-ready models the page loads (output of pipeline/)
+  field_m.glb / .json     field visuals; json = fuel positions + AprilTag poses pulled from the CAD
+  fieldmap.png            2 cm collision + terrain grid (see 4.3)
+  mk5n_base.glb           bare MK5n drive base
+  mk5n_mods.glb           MK5n modules (Kraken X60 + X44) with separate steer nodes
+  r5829.glb / r9995.glb   team robots with their moving parts as comp_0, comp_1, comp_2
+build.py                  src + assets -> dist/index.html, dist/standalone.html, dist/vercel/
+deploy/vercel.json        static hosting config (cache headers)
+pipeline/                 Node scripts that turn CAD exports into assets/ (section 6)
+  inspect/                measuring helpers used while tuning (footprints, widths, node trees, materials)
+cad/                      the raw inputs the assets were built from
+  field/andymark_perimeter.glb        FE-2026-03 AndyMark perimeter assembly (REUSABLE NEXT YEAR)
+  field/rebuilt_2026_field_elements.glb  FE-2026 REBUILT playing field (game-specific)
+  drivebase/mk5n_drivebase.glb        Onshape export of the MK5n drive base
+  robots/9995/  robots/5829/          AdvantageScope custom-asset exports (config.json + model*.glb)
+  robots/5829/painted.glb             fully painted Goldfire4 used only to transfer colours
+tests/                    headless Playwright checks + offline three.js copies in tests/vendor/
+tools/calibration/        WPILOG reader and the fits that produced the drive/steer constants, with the logs
+```
+
+---
+
+## 4. How the simulator is put together
+
+`src/sim_src.html` is plain JavaScript on three.js r128 (loaded from cdnjs/jsdelivr) with no build step. The build only
+injects the assets. Search for these section banners in the file:
+
+| Section (comment banner) | What lives there |
+|---|---|
+| `settings` | `DEFAULTS`, localStorage key `drivetrainer5829`, migrations (`_v`, `_mv`) |
+| `constants` | `K` (drivetrain physics constants), `FIELD` (16.54 × 8.07 m) |
+| `REBUILT 2026 field ... and robot profiles` | `RB` (field element positions), `ROBOTS` (every robot parameter) |
+| `starting position` | `START_LINE`, presets, `startPose()`, `startLegal()` (G303) |
+| `field map` / `robot vs CAD obstacles` | loads `fieldmap.png`, builds signed distance fields, robot-vs-field contacts |
+| `bump terrain` | rigid-body support plane over the bumps, per-wheel loads, high-centering |
+| `physics: robot` | `makeBot`, `spawnPlayer`, CTRE `SwerveRequest` handling, steer controller, `physBot` (4 kHz) |
+| `collisions` | impulses, robot-robot contact over the full bumper outline |
+| `REBUILT gameplay` | fuel states, hopper physics, intake, outpost, hub phases, mechanisms from the team code, shooting |
+| `drills` / `training drills` / `defender AI` | targets, gates, aim, snaps, cycles, coach calls, training plan |
+| `input` / `simulation loop` | keyboard + gamepad, fixed-step loop |
+| `venue`, `CAD assets`, `robot assembly`, `cameras`, `HUD` | rendering |
+| `UI wiring` / `main menu` / `starting position picker` | toolbar, menu, start map |
+
+### 4.1 Time steps
+
+| Loop | Rate |
+|---|---|
+| Robot rigid body, motors, tires (`physBot`) | 4 kHz |
+| Steer controller | 1 kHz; CANcoder feedback 100 Hz (CAN 2.0) or 1 kHz with the *Pro + CAN FD* setting |
+| Module targets from the drive request | 100 Hz (250 Hz with Pro) |
+| Robot vs field / robot vs robot collisions | 1 kHz |
+| `robotPeriodic` (driver input, mechanisms, shooter) | 50 Hz, like the roboRIO |
+| Hopper fuel / air fuel / floor fuel | 500 Hz / 500 Hz / 250 Hz (floor fuel sleeps when still) |
+
+### 4.2 Drive physics (per module, every 4 kHz tick)
+
+- **Drive motor:** Kraken X60 DC model (`R`, `kT`, `ke` from the motor curve and the measured kV), voltage control
+  (`VoltageOut`, open loop like the team code), stator limit = slip current 120 A, supply limit 40 A, both applied by
+  lowering the voltage the way the Talon does. Battery: 12.65 V open circuit with adjustable internal resistance; brownout at 6.75 V.
+- **Tire:** linear slip stiffness (`Cl`, `Ct`) clipped to a friction circle μ·N, with μ_slide = 0.86 μ. N comes from the
+  terrain solver plus **weight transfer**: the CG sits `cgH` above the carpet, so accelerating loads the rear wheels and
+  braking loads the front (≈73 % rear at full throttle, ≈78 % front under hard braking for 5829).
+- **Steer:** Kraken X44 through 287:11 with back-EMF and 60 A stator / 35 A supply limits, a motion-profile reference
+  (fitted from 16 logged module moves), then TunerConstants Slot0 kP/kD/kS/kV on stale CANcoder feedback.
+- **Body:** mass = robot + fuel in the hopper (0.215 kg each), inertia likewise; `SwerveRequest.FieldCentric` with
+  MaxSpeed = kSpeedAt12Volts and MaxAngularRate 0.75 rot/s, 10 % deadband.
+
+### 4.3 Field collision and terrain
+
+`fieldmap.png` is an 840 × 420 grid (2 cm cells) over the field. Red+green = height of the lowest obstacle surface in the
+cell (mm, 16 bit), blue = drivable bump height (mm). At load the page builds signed distance fields for the player (its
+real height, so a 22.46 in robot hits the 22.25 in trench), the defender, and the fuel. Robots are checked along their
+bumper outline every 2.5 cm; the deployed intake/hopper adds its own outline. On the bumps a support-plane solver finds
+how the robot rests on wheels, belly pan and bumpers (it can high-centre), and the plane tilts the robot and the hopper fuel.
+
+### 4.4 Game pieces and scoring (REBUILT)
+
+Fuel is a 0.15 m foam ball, 0.215 kg. 456 fuel: 360 in the neutral zone, 24 per depot, 24 per outpost (positions from the
+CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the hopper in the robot frame: gravity with tilt,
+the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
+backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
+back to `floor`. Matches follow the REBUILT timeline: 10 s transition, four 25 s alliance shifts (one hub inactive,
+random first), 30 s end game. Inactive hubs score 0.
+
+### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
+
+| Key | Meaning |
+|---|---|
+| `mass`, `moi`, `cgH` | kg (with battery + bumpers), kg·m², CG height m. From the team PathPlanner settings and code |
+| `modX`, `modY` | module positions (m) |
+| `hx`, `hy` | half size over bumpers (m), from the CAD footprint |
+| `frameHX/HY`, `belly`, `bumperBottom`, `height` | frame half size, belly pan and bumper clearance, overall height (trench) |
+| `kind` | `none` / `turret` / `dumper`, picks the mechanism code |
+| `cap`, `hop{...}` | hopper capacity and box (x0..x1, y0..y1, floor, top), extension, entry, feed |
+| `intake{...}` | type (`slide`/`slapdown`), capture zone, width, rate (fuel/s) |
+| `app{...}` | collision outline of the deployed intake/hopper (`hw` rollers for fuel, `hwW` sides for walls/robots) |
+| `turret{...}`, `push{...}`, `dump{...}` | turret pose/limits/slew; 9995 pushout positions; 5829 shooter lanes |
+| `shot{...}` | drag `k`, lift, shooter position, LUT ranges, tolerances, flywheel model, feed rate, trench tuck zone, and the hub/ferry hood + RPM lookup tables copied from the team code |
+
+---
+
+## 5. Where every number comes from
+
+| Value | Source |
+|---|---|
+| Drive ratio 6.0268:1, steer 287:11, 2 in radius wheels, modules ±10.875 in, kSpeedAt12Volts 5.30 m/s, slip current 120 A, supply 40 A, steer 60 A/35 A, steer kP 80 kD 0.25 | `TunerConstants.java` (copy in `tools/calibration/reference/`) |
+| MaxAngularRate 0.75 rot/s, 10 % deadband, A brake, B point, LB seed | MK5n `RobotContainer.java` |
+| Drive kV 0.1145 V/rps, kS 0.04 V; steer profile fit (135° in ~107 ms, 45° in ~57 ms) | SysId logs of 2026-10-22 (`tools/calibration/`) |
+| 5829: 58.97 kg, 6.905 kg·m², CG 8 in, 27 in frame, 34.6 in over bumpers | Goldfire4-Rookie `Constants.java` + PathPlanner `settings.json`, CAD |
+| 9995: 57.0 kg, 7.8 kg·m², 32.2 × 37.2 in over bumpers (CG height estimated) | Offseason-Kraken (NTX) PathPlanner `settings.json`, AdvantageScope README, CAD |
+| Hood/RPM tables, ferry targets, zones, trench tuck, turret limits −353°..+53°, pushout 0.305/0.1116/0.0824 m, agitation, 0.8/0.5 drive scaling, slapdown behaviour, 3 s slow retract | the two team repos (`awtybots/Goldfire4-Rookie`, `awtybots/Offseason-Kraken` branch NTX) |
+| Field positions (hubs, bumps, trenches, tower, depot, outpost, starting line), fuel layout, AprilTags | official field CAD + 2026 Game Manual (zone 158.6 in deep, G303 start rule, 8 fuel preload) |
+
+Hood angles in the team code are measured from the horizontal and the exit angle is `90° − hood`
+(Offseason-Kraken: "Hood angle = 90 - ball_exit_angle").
+
+---
+
+## 6. Asset pipeline: CAD → web models
+
+Install once: `npm install` (repo root). All scripts take paths as arguments; run them from `pipeline/`.
+
+### 6.1 Field (visuals + fuel/tag positions)
+
+Export the official field assemblies from Onshape as **GLB** (units metres): the game's playing field and the AndyMark
+perimeter. Then:
+
+```bash
+cd pipeline
+ABS=0.0015 SLOPPY=1.0 node build_field.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andymark_perimeter.glb \
+  ../assets/field_m.glb ../assets/field_m.json 0.01 0.01 0.09
+```
+
+What it does: reads both GLBs; records every node named `GE-26900: Fuel` as a fuel position and every `AprilTag … Vinyl`
+part as a tag; drops carpet, seaming, scoring table and the welded perimeter (from the element file); merges parts into
+one mesh per colour (clear polycarbonate panels become a transparent material); simplifies each part with an error
+budget per element type (hubs 10 mm, bumps 20 mm, guardrails/stations/trench/tower/outpost 8 mm, other 5 mm); quantizes
+and meshopt-compresses. Args after the paths: weld/simplify ratio, error, and the minimum part size kept (m).
+CAD axes: x toward the blue wall, origin at field centre; the page converts with `x = 8.27 + x_cad, y = 4.035 − y_cad`.
+
+### 6.2 Field collision grid
+
+```bash
+node raster.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andymark_perimeter.glb /tmp/fm
+python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png
+```
+
+`raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
+is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
+everything else is a solid obstacle with its lowest surface height recorded.
+
+### 6.3 MK5n drive base and modules
+
+```bash
+node build_model.mjs ../cad/drivebase/mk5n_drivebase.glb /tmp/robot_final.glb 0.12 0.005 q
+node compress.mjs /tmp/robot_final.glb ../assets/mk5n_base.glb
+MODS_OUT=1 node build_model.mjs ../cad/drivebase/mk5n_drivebase.glb /tmp/mk5n_modules.glb 0.12 0.005 q
+node compress.mjs /tmp/mk5n_modules.glb ../assets/mk5n_mods.glb '^pan$'
+```
+
+`build_model.mjs` finds the four `SDS MK5n <n>` sub-assemblies and the wheels, splits each module into a static part and a
+steering part (so the page can rotate the azimuth and spin the wheel), and centres everything on the robot.
+
+### 6.4 Team robots
+
+Each robot is an **AdvantageScope custom-asset export**: `config.json` + `model.glb` (everything that never moves) +
+`model_0.glb`, `model_1.glb`, … (one file per moving component). Teams usually keep this in the robot repo under
+`advantagescope/` (see `cad/robots/9995/README.md`).
+
+```bash
+# 9995: comp_0 = turret, comp_1 = linear slide intake
+ABS=0.0015 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/9995 ../assets/r9995.glb \
+  '{"comps":[{"kind":"turret"},{"kind":"slide"}]}'
+
+# 5829: comp_0 = hood, comp_1 = slapdown, comp_2 = sliding hopper; colours from the painted full-robot GLB
+PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/5829 ../assets/r5829.glb \
+  '{"modSq":0.075,"paintFix":[{"box":[-0.36,0.36,0.10,0.53,0.31,0.375],"from":[0.82,0.82,0.82],"to":[0.0103,0.0103,0.0103]}],"comps":[{"kind":"hood"},{"kind":"slapdown"},{"kind":"fixed"}]}'
+```
+
+`build_robot.mjs` applies the AdvantageScope rotations/position, cuts out the CAD's own swerve modules (the page draws
+MK5n modules at `modX/modY` instead; `modSq` is the half-size of the square cut around each old module), keeps one
+node per moving component (`comp_0…`), recolours bumpers, flattens bumper lettering (the page draws its own numbers),
+computes creased normals (`CREASE`, default 38°) so rollers look smooth, simplifies to the `ABS` error (m) and compresses.
+`PAINT` copies colours from a painted export by nearest-triangle lookup; `paintFix` recolours a box
+`[xmin,xmax,ymin,ymax,zmin,zmax]` (robot frame, three.js axes) where the painted file is wrong.
+
+How the page moves each component is in the robot-assembly / mechanism render code (search `C.comp_1`):
+9995 `comp_0` rotates about Y with the turret angle and `comp_1` slides along X; 5829 `comp_0` rotates with the hood,
+`comp_1` rotates down to `intake.angle` (150°) and `comp_2` slides `hopperSlide` (0.281 m).
+
+Measuring helpers in `pipeline/inspect/`: `foot.mjs` (footprint at bumper height, `Y0`/`Y1` env for other heights),
+`iwidth.mjs` (width of a component per x band), `ifront.mjs` (front of the deployed slapdown), `tree.mjs`/`hier.mjs`
+(node tree), `mats.mjs`/`fmats.mjs` (materials), `analyze_robot.mjs`.
+
+---
+
+## 7. Testing
+
+```bash
+python3 build.py
+npx playwright install chromium     # once (or export CHROME_PATH=/path/to/chrome)
+bash tests/run_all.sh               # or run any single script: node tests/intk.mjs dist 5829
+```
+
+The tests drive the real page headless (SwiftShader WebGL) through `window.__sim` and a `window.__ap` autopilot hook:
+
+| Script | Checks |
+|---|---|
+| `full.mjs <dist> <robot> <field>` | every drill mode loads and steps with no page errors (screenshots into dist/) |
+| `intk.mjs` | fuel picked up per second driving through the neutral zone |
+| `shoot.mjs <dist> <robot> '<cases json>'` | shots fired, scored, fuel/s, from given poses (optionally strafing) |
+| `hopret.mjs`, `hopshoot.mjs` | 5829 hopper comes back in on retract and after shooting |
+| `appcol.mjs` | deployed intake collides with walls and pushes fuel |
+| `wt.mjs` | mass, weight transfer, robot-robot shove, wall contact |
+| `menu.mjs`, `start.mjs` | main menu flows (incl. a fake gamepad) and the starting-position picker / G303 |
+| `hopvis.mjs` | renders 5829 before/after shooting to eyeball the hopper |
+
+Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
+speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
+
+---
+
+## 8. Deploying
+
+- **Vercel (current live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
+  `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
+- **Single file:** share `dist/index.html` directly; it works offline after the first load of three.js.
+- **claude.ai artifact:** publish `dist/standalone.html`.
+- GitHub Pages also works: serve `dist/vercel/`.
+
+---
+
+## 9. Next year: porting to a new game
+
+The perimeter, carpet, driver stations, arena, drivetrain physics, input, cameras, HUD, menu, drills framework, tests
+and the whole pipeline carry over. The field elements, game piece, scoring and robot mechanisms change.
+
+### Keep as-is (if still true)
+
+- `cad/field/andymark_perimeter.glb`: the AndyMark perimeter (walls, driver stations, guardrails). Check the new
+  field drawings for changes in driver-station or perimeter dimensions; FIELD is 16.54 × 8.07 m in `FIELD`.
+- Drivetrain: if the robot is still on MK5n with the same TunerConstants, nothing changes. Otherwise update `K`
+  and `DEFAULTS` from the new TunerConstants and re-fit with section 10.
+- Everything in `venue`, `cameras`, `audio`, `HUD`, `input`, `simulation loop`, `main menu`.
+
+### Step by step
+
+1. **Get the new field CAD.** Export the official playing-field assembly from Onshape as GLB into `cad/field/`.
+   Keep the perimeter file. Open the GLB node names (`node pipeline/inspect/tree.mjs <glb>`) to learn how the new
+   game pieces, tags and traversable terrain are named.
+2. **Field visuals** (6.1): update `build_field.mjs`: the game-piece node regex (`GE-26900: Fuel`), the AprilTag
+   regex, the parts to skip, and the per-element simplification budgets. Rebuild `assets/field_m.glb` + `.json`.
+3. **Collision grid** (6.2): update the classifier at the bottom of `raster.mjs` (what is ignored, what is drivable
+   terrain like bumps/ramps/charge stations, what is solid), rebuild `fieldmap.png`. If the new game has terrain that
+   moves (a tilting platform), it needs its own code in `bump terrain`.
+4. **Field constants:** replace `RB` (element positions, zones, stations) with the new layout. Everything else that is
+   REBUILT-specific is grouped and greppable: `REBUILT gameplay`, `hubPhase`/`SHIFT` (match timeline), `START_LINE` /
+   `startLegal` (starting rule; read the new manual's MATCH-start rule and update the chip text), `spawnFuelRebuilt`,
+   outpost/depot handling, `drawOverlay` (arena screen title/score layout), `GATES_RB`, `loadStations` (drill pads),
+   training-plan text and the menu subtitle. Keep the old code on a `2026-rebuilt` branch/tag first.
+5. **Game piece:** `BALL_R`, `BALL_M` and the floor/air/hub states. A ball game reuses almost everything (drag/lift,
+   hopper physics). A non-ball piece (cone, note, coral…) needs its own shape for contacts and its own held/scored states.
+6. **Scoring and match:** new scoring targets, the match timeline (auto/teleop/endgame lengths in `match`), preload count.
+7. **Robots:** export each new robot from AdvantageScope (config.json + model*.glb), run `build_robot.mjs` with the right
+   component kinds, add the files to `FILES` in `build.py`, add a `ROBOTS` profile (mass/MOI/CG from PathPlanner
+   settings, footprint from `pipeline/inspect/foot.mjs`), and write its mechanism code next to `stepMech`/`stepShooter`
+   (copy the structure: read the team's `RobotContainer` bindings, setpoints and lookup tables, and mirror them).
+   Map its moving components in the render code (`C.comp_0…`).
+8. **Controls:** match the new `RobotContainer` bindings in `pollInput` and the controls card / README table.
+9. **Test and deploy:** `python3 build.py && bash tests/run_all.sh`, extend the tests for the new mechanisms, deploy.
+
+Tips learned this year: measure from CAD instead of guessing (intake reach, hopper sides, slapdown angle, footprint);
+the AdvantageScope export is the easiest source because it already separates moving parts; check hood/angle
+conventions in the team code (from horizontal vs vertical); bump/terrain artefacts usually come from a degenerate support
+plane, so test driving over them slowly and fast.
+
+---
+
+## 10. Drivetrain calibration from SysId logs
+
+`tools/calibration/` holds the scripts and the three logs (`*.wpilog`, converted from CTRE `.hoot` with the Phoenix
+Tuner / owlet tool) that produced the drive and steer constants:
+
+```bash
+cd tools/calibration
+python3 -I list_entries.py logs/rio_2026-10-22_22-29-31_sysid_translation.wpilog   # what is in a log
+python3 -I extract.py  logs/rio_2026-10-22_22-29-31_sysid_translation.wpilog        # -> data.pkl (all numeric series)
+python3 -I extract2.py logs/rio_2026-10-22_22-44-46_steer.wpilog    steer.pkl
+python3 -I extract2.py logs/rio_2026-10-22_22-48-01_rotation.wpilog rot.pkl
+python3 -I states.py   logs/rio_2026-10-22_22-29-31_sysid_translation.wpilog        # SysId test windows (quasistatic/dynamic, fwd/rev)
+python3 -I fit.py        # drive kS / kV / kA per module from voltage vs velocity
+python3 -I rise.py       # dynamic-test rise times / overshoot, a check on kA
+python3 -I steerfit.py   # steer motor model (rotor inertia, current limit) against logged moves
+python3 -I steerfit2.py  # steer motion profile (accel, cruise, delay) against the same moves
+```
+
+`fit.py`, `curve.py`, `dyn.py`, `rise.py`, `steer.py` and `steer2.py` have the SysId test windows hard-coded
+(`tests = {'QF': (t0, t1), ...}`); update them from `states.py` output for new logs. The results go into `K` and the
+header comment in `sim_src.html`.
+
+---
+
+## 11. Troubleshooting and known limits
+
+- **Blank or slow page:** use Chrome/Edge with hardware acceleration. Settings → Graphics *Low*, or turn off the arena.
+- **No controller:** press a button after the page loads; browsers hide gamepads until then. Rumble needs Chrome/Edge.
+- **Settings look stuck:** they persist in localStorage (`drivetrainer5829`). Settings → *Reset to TunerConstants*.
+- The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
+  squish except in the hopper squeeze). The defender is a simple blocking bot.

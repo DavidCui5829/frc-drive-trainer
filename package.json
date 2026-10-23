@@ -1,0 +1,22 @@
+{
+  "name": "frc-drive-trainer",
+  "version": "2026.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser FRC driver-training simulator (2026 REBUILT edition)",
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "bash tests/run_all.sh",
+    "deploy": "cd dist/vercel && npx vercel deploy --prod"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/extensions": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1",
+    "draco3dgltf": "^1.5.7",
+    "gl-matrix": "^3.4.3",
+    "meshoptimizer": "^0.22.0",
+    "meshoptimizer-v1": "npm:meshoptimizer@^1.3.0",
+    "playwright": "1.56.1"
+  }
+}

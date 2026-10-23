@@ -1,0 +1,112 @@
+import { Document } from '@gltf-transform/core';
+import { io, cfgMatrix, tris } from './robot_common.mjs';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptSimplifier as MS2 } from 'meshoptimizer-v1';
+import { weldPrimitive, simplifyPrimitive, join, prune, quantize, meshopt } from '@gltf-transform/functions';
+import fs from 'fs';
+await MeshoptEncoder.ready;await MeshoptSimplifier.ready;await MS2.ready;
+const [dir,outPath,metaJson]=process.argv.slice(2);const meta=JSON.parse(metaJson);
+const ABS=+(process.env.ABS||0.0025);
+const cfg=JSON.parse(fs.readFileSync(dir+'/config.json'));const M=cfgMatrix(cfg.rotations,cfg.position);
+io.registerDependencies({'meshopt.encoder':MeshoptEncoder});
+const src=await io.read(dir+'/model.glb');
+// optional painted model (all components merged, same CAD frame): copy its colours onto our split geometry by nearest surface
+import { MeshoptDecoder } from 'meshoptimizer';await MeshoptDecoder.ready;io.registerDependencies({'meshopt.decoder':MeshoptDecoder});
+let paintLookup=null;
+if(process.env.PAINT){const pd=await io.read(process.env.PAINT);const C=[],CI=[],colList=[],colIdx=new Map();
+  for(const {V,ix,mat} of tris(pd,M)){const c=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const k=c.map(v=>v.toFixed(3)).join(',');let ci=colIdx.get(k);if(ci===undefined){ci=colList.length;colList.push(c);colIdx.set(k,ci);}
+    const n=ix?ix.length:V.length/3;for(let f=0;f<n;f+=3){const a=(ix?ix[f]:f)*3,b=(ix?ix[f+1]:f+1)*3,c2=(ix?ix[f+2]:f+2)*3;C.push((V[a]+V[b]+V[c2])/3,(V[a+1]+V[b+1]+V[c2+1])/3,(V[a+2]+V[b+2]+V[c2+2])/3);CI.push(ci);}}
+  const n=CI.length,R=0.006,cell=(x,y,z)=>((Math.floor(x/R)+600)*1200+(Math.floor(y/R)+600))*1200+(Math.floor(z/R)+600);
+  const keys=new Float64Array(n);for(let i=0;i<n;i++)keys[i]=cell(C[3*i],C[3*i+1],C[3*i+2]);
+  const order=new Uint32Array(n);for(let i=0;i<n;i++)order[i]=i;order.sort((a,b)=>keys[a]-keys[b]);const sk=new Float64Array(n);for(let i=0;i<n;i++)sk[i]=keys[order[i]];
+  const lb=k=>{let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(sk[m]<k)lo=m+1;else hi=m;}return lo;};
+  paintLookup=(x,y,z)=>{let best=-1,bd=0.012*0.012;const ix0=Math.floor(x/R),iy0=Math.floor(y/R),iz0=Math.floor(z/R);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const k=((ix0+dx+600)*1200+(iy0+dy+600))*1200+(iz0+dz+600);for(let p=lb(k);p<n&&sk[p]===k;p++){const i=order[p];const ex=C[3*i]-x,ey=C[3*i+1]-y,ez=C[3*i+2]-z,d=ex*ex+ey*ey+ez*ez;if(d<bd){bd=d;best=i;}}}
+    return best<0?null:colList[CI[best]];};
+  console.log('paint: triangles',n,'colours',colList.length);}
+let painted=0,unpainted=0,fixed=0;
+// split one primitive's triangles by painted colour (falls back to the original colour)
+function regroup(V,ix,col){if(!paintLookup)return [[col,ix]];const g=new Map();const n=ix?ix.length:V.length/3;
+  for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2;const pc=paintLookup((V[a*3]+V[b*3]+V[c*3])/3,(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,(V[a*3+2]+V[b*3+2]+V[c*3+2])/3);
+    let cc=pc||col;if(pc)painted++;else unpainted++;
+    // symmetry fixes: recolour regions that are painted on one side only
+    if(meta.paintFix){const x=(V[a*3]+V[b*3]+V[c*3])/3,y=(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,z=(V[a*3+2]+V[b*3+2]+V[c*3+2])/3;for(const F of meta.paintFix){const [x0,x1,y0,y1,z0,z1]=F.box;if(x>=x0&&x<=x1&&y>=y0&&y<=y1&&z>=z0&&z<=z1&&Math.abs(cc[0]-F.from[0])<0.05&&Math.abs(cc[1]-F.from[1])<0.05&&Math.abs(cc[2]-F.from[2])<0.05){cc=[...F.to,cc[3]];fixed++;break;}}}const k=cc.map(v=>v.toFixed(3)).join(',');let e=g.get(k);if(!e){e=[cc,[]];g.set(k,e);}e[1].push(a,b,c);}
+  return [...g.values()].map(([cc,arr])=>[cc,new Uint32Array(arr)]);}
+// module centers from wheel floor contacts
+const q={};const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+for(const {V} of tris(src,M))for(let i=0;i<V.length;i+=3){for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],V[i+k]);hi[k]=Math.max(hi[k],V[i+k]);}if(V[i+1]<0.008){const k=(V[i]>0?'F':'B')+(V[i+2]<0?'L':'R');(q[k]??=[]).push([V[i],V[i+2]]);}}
+const mods={};for(const [k,pts] of Object.entries(q)){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of pts){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}mods[k]={x:(x0+x1)/2,z:(z0+z1)/2};}
+const mc=Object.values(mods);const fx=Math.max(...mc.map(m=>Math.abs(m.x)))+0.0667,fz=Math.max(...mc.map(m=>Math.abs(m.z)))+0.0667;
+const out=new Document();const buf=out.createBuffer();const scene=out.createScene('robot');const buckets=new Map();
+function bucket(group,key,col){const kk=group+'|'+key;if(!buckets.has(kk)){const tr=col[3]<0.99;const m=out.createMaterial(key).setBaseColorFactor([col[0],col[1],col[2],tr?0.32:1]).setMetallicFactor(0).setRoughnessFactor(tr?0.15:0.6);if(tr)m.setAlphaMode('BLEND').setDoubleSided(true);const mesh=out.createMesh(kk);buckets.set(kk,{mesh,mat:m,group});}return buckets.get(kk);}
+function addTris(group,V,ix,col,filter,keyOverride){const key=keyOverride||((col[3]<0.99?'t_':'c_')+col.slice(0,3).map(v=>Math.round(v*100)).join('_'));const keep=[];
+  const n=ix?ix.length:V.length/3;for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2;if(filter&&!filter(a,b,c,V))continue;keep.push(a,b,c);}
+  if(!keep.length)return 0;const B=bucket(group,key,col);const p=out.createPrimitive().setMaterial(B.mat);
+  p.setAttribute('POSITION',out.createAccessor().setType('VEC3').setArray(new Float32Array(V)).setBuffer(buf));p.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(keep)).setBuffer(buf));B.mesh.addPrimitive(p);return keep.length/3;}
+let cut=0,bump=0,kept=0;
+const bumpCol=new Map();
+{const RM0=meta.modR||0.078,HM0=meta.modH||0.23;for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const key=col.slice(0,3).map(v=>v.toFixed(3)).join(',');const n=ix?ix.length:V.length/3;
+  for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2;const x=(V[a*3]+V[b*3]+V[c*3])/3,y=(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,z=(V[a*3+2]+V[b*3+2]+V[c*3+2])/3;
+    if(y<(meta.bumperTop||0.19)&&(Math.abs(x)>fx+0.004||Math.abs(z)>fz+0.004)){const ux=V[b*3]-V[a*3],uy=V[b*3+1]-V[a*3+1],uz=V[b*3+2]-V[a*3+2],vx=V[c*3]-V[a*3],vy=V[c*3+1]-V[a*3+1],vz=V[c*3+2]-V[a*3+2];const ar=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;bumpCol.set(key,(bumpCol.get(key)||0)+ar);}}}}
+const bumpKeys=[...bumpCol].sort((a,b)=>b[1]-a[1]);const totA=bumpKeys.reduce((a,b)=>a+b[1],0);const keepBump=new Set(bumpKeys.filter(([k,a])=>a>0.12*totA).map(([k])=>k));
+console.log('bumper colours by area',bumpKeys.slice(0,5).map(([k,a])=>k+':'+a.toFixed(3)).join(' | '),'keep',[...keepBump].join(' '));
+const RM=meta.modR||0.078,HM=meta.modH||0.23;
+for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];
+  const cen=(a,b,c)=>[(V[a*3]+V[b*3]+V[c*3])/3,(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,(V[a*3+2]+V[b*3+2]+V[c*3+2])/3];
+  const SQ=meta.modSq||0,SQ0=meta.modSqLo||0.115,SQ1=meta.modSqHi||0.285;
+  const inMod=(x,y,z)=>(y<HM&&mc.some(m=>Math.hypot(x-m.x,z-m.z)<RM))||(SQ>0&&y>=SQ0&&y<SQ1&&mc.some(m=>Math.abs(x-m.x)<SQ&&Math.abs(z-m.z)<SQ));
+  const isBump=(x,y,z)=>y<(meta.bumperTop||0.19)&&(Math.abs(x)>fx+0.004||Math.abs(z)>fz+0.004);
+  const bcol=[...[...keepBump][0].split(',').map(Number),1];
+  // CAD bumper lettering: flatten it into the bumper face so it disappears under the fabric (the sim draws the number)
+  {const ck=col.slice(0,3).map(v=>v.toFixed(3)).join(',');if(!keepBump.has(ck)){const n=ix?ix.length:V.length/3;const hx=Math.max(Math.abs(lo[0]),hi[0])-0.0005,hz=Math.max(Math.abs(lo[2]),hi[2])-0.0005;let fl=0;
+    for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const [x,y,z]=cen(...id);if(!isBump(x,y,z)||inMod(x,y,z))continue;fl++;
+      const front=Math.abs(x)-fx>Math.abs(z)-fz;for(const q of id){if(front)V[q*3]=Math.sign(x)*hx;else V[q*3+2]=Math.sign(z)*hz;}}
+    if(fl)console.log('flattened lettering tris',fl,'colour',ck);}}
+  // also flatten the recess walls of engraved lettering: every bumper vertex within 7 mm of an outer face goes onto that face
+  {const n=ix?ix.length:V.length/3;const hx=Math.max(Math.abs(lo[0]),hi[0])-0.0005,hz=Math.max(Math.abs(lo[2]),hi[2])-0.0005;
+    for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const [x,y,z]=cen(...id);if(!isBump(x,y,z)||inMod(x,y,z))continue;
+      for(const q of id){if(Math.abs(V[q*3])>hx-0.007)V[q*3]=Math.sign(V[q*3])*hx;if(Math.abs(V[q*3+2])>hz-0.007)V[q*3+2]=Math.sign(V[q*3+2])*hz;}}}
+  for(const [pc,sub] of regroup(V,ix,col)){
+    bump+=addTris('chassis',V,sub,bcol,(a,b,c)=>{const [x,y,z]=cen(a,b,c);return !inMod(x,y,z)&&isBump(x,y,z);},'bumper');
+    kept+=addTris('chassis',V,sub,pc,(a,b,c)=>{const [x,y,z]=cen(a,b,c);if(inMod(x,y,z)){cut++;return false;}return !isBump(x,y,z);});}}
+console.log('painted tris',painted,'unpainted',unpainted,'symmetry-fixed',fixed);
+console.log('chassis tris',kept,'bumper tris',bump,'cut (old modules)',cut);
+// components: pivot-centred
+const comps=[];
+for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[cfg.position[0]-cc.zeroedPosition[0],cfg.position[1]-cc.zeroedPosition[1],cfg.position[2]-cc.zeroedPosition[2]];const piv=[pAS[0],pAS[2],-pAS[1]];
+  const d=await io.read(dir+'/model_'+c+'.glb');let n=0;
+  for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}for(const [pc,sub] of regroup(V,ix,col))n+=addTris('comp_'+c,V2,sub,pc,null);}
+  comps.push({pivot:piv,tris:n,...(meta.comps&&meta.comps[c]||{})});console.log('component',c,'pivot',piv.map(v=>+v.toFixed(4)),'tris',n);}
+// one node per group
+const groups=new Map();for(const B of buckets.values()){if(!groups.has(B.group)){const node=out.createNode(B.group);scene.addChild(node);groups.set(B.group,node);}const node=groups.get(B.group);const child=out.createNode(B.mesh.getName()).setMesh(B.mesh);node.addChild(child);}
+for(let c=0;c<comps.length;c++){const node=groups.get('comp_'+c);if(node)node.setTranslation(comps[c].pivot);}
+await out.transform(join({keepMeshes:true,keepNamed:false}),prune());
+const t=[0,0,0];let before=0,after=0;
+for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const c0=p.getIndices().getCount()/3;before+=c0;weldPrimitive(p,{tolerance:0.0004});
+  const pa=p.getAttribute('POSITION');const l=[1e9,1e9,1e9],h=[-1e9,-1e9,-1e9];for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++){l[k]=Math.min(l[k],t[k]);h[k]=Math.max(h[k],t[k]);}}
+  const rad=Math.max(0.005,Math.hypot(h[0]-l[0],h[1]-l[1],h[2]-l[2])/2);simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:0.02,error:Math.min(1,ABS*0.6/rad),lockBorder:false});
+  const ix=p.getIndices();const c1=ix.getCount()/3;if(c1>3000){const r=MS2.simplifySloppy(new Uint32Array(ix.getArray()),new Float32Array(p.getAttribute('POSITION').getArray()),3,null,Math.floor(c1*0.5)*3,Math.min(1,ABS/rad));if(r&&r[0]&&r[0].length>=3)ix.setArray(new Uint32Array(r[0]));}
+  after+=p.getIndices().getCount()/3;}
+for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const ix=p.getIndices();if(!ix||ix.getCount()<3||!p.getAttribute('POSITION')||p.getAttribute('POSITION').getCount()<3){p.dispose();}}
+for(const m of out.getRoot().listMeshes())if(!m.listPrimitives().length)m.dispose();
+// smooth shading with creases: average face normals around each vertex, but only across edges flatter than CREASE degrees
+const CREASE=+(process.env.CREASE||38),cosT=Math.cos(CREASE*Math.PI/180);let vin=0,vout=0;
+for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const pa=p.getAttribute('POSITION'),ixa=p.getIndices();const P=pa.getArray(),I=ixa.getArray(),nt=I.length/3,nv=pa.getCount();vin+=nv;
+  const fa=new Float32Array(nt*3),fu=new Float32Array(nt*3);
+  for(let t=0;t<nt;t++){const a=I[3*t]*3,b=I[3*t+1]*3,c=I[3*t+2]*3;const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1e-12;fa[3*t]=nx;fa[3*t+1]=ny;fa[3*t+2]=nz;fu[3*t]=nx/l;fu[3*t+1]=ny/l;fu[3*t+2]=nz/l;}
+  const cnt=new Uint32Array(nv+1);for(let i=0;i<I.length;i++)cnt[I[i]+1]++;for(let i=0;i<nv;i++)cnt[i+1]+=cnt[i];const adj=new Uint32Array(I.length),fill=cnt.slice();for(let i=0;i<I.length;i++)adj[fill[I[i]]++]=(i/3)|0;
+  const pos2=[],nor2=[],idx2=new Uint32Array(I.length),key=new Map();
+  for(let i=0;i<I.length;i++){const v=I[i],t=(i/3)|0;let nx=0,ny=0,nz=0;
+    for(let k=cnt[v];k<cnt[v+1];k++){const f=adj[k];if(fu[3*f]*fu[3*t]+fu[3*f+1]*fu[3*t+1]+fu[3*f+2]*fu[3*t+2]>=cosT){nx+=fa[3*f];ny+=fa[3*f+1];nz+=fa[3*f+2];}}
+    const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;const kk=v*1e6+(Math.round(nx*40)+50)*1e4+(Math.round(ny*40)+50)*100+(Math.round(nz*40)+50);
+    let id=key.get(kk);if(id===undefined){id=pos2.length/3;key.set(kk,id);pos2.push(P[3*v],P[3*v+1],P[3*v+2]);nor2.push(nx,ny,nz);}idx2[i]=id;}
+  vout+=pos2.length/3;
+  p.setAttribute('POSITION',out.createAccessor().setType('VEC3').setArray(new Float32Array(pos2)).setBuffer(buf));
+  p.setAttribute('NORMAL',out.createAccessor().setType('VEC3').setArray(new Float32Array(nor2)).setBuffer(buf));
+  p.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(idx2)).setBuffer(buf));}
+console.log('normals: vertices',vin,'->',vout,'crease',CREASE);
+await out.transform(prune(),quantize({quantizePosition:14,quantizeNormal:8}),meshopt({encoder:MeshoptEncoder,level:'high'}));
+scene.setExtras({name:cfg.name,modules:mods,bumper:{x0:lo[0],x1:hi[0],z0:lo[2],z1:hi[2]},height:hi[1],frame:{fx,fz},comps});
+await io.write(outPath,out);
+console.log('tris',before,'->',after,'size',fs.statSync(outPath).size,'modules',JSON.stringify(Object.fromEntries(Object.entries(mods).map(([k,v])=>[k,[+v.x.toFixed(4),+v.z.toFixed(4)]]))),'frame half',fx.toFixed(3),fz.toFixed(3));
