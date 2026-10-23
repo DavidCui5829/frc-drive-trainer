@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';const rx=+(process.argv[4]||0.5);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3}));},robot);
+await page.goto('file://'+dir+'/index.html');
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.keyboard.press('Enter');await page.keyboard.press('p');
+const r=await page.evaluate((rx)=>{const P=player;piecesOn=false;spawnBalls();rebuildBallMesh();const run=(s,f)=>{for(let i=0;i<4000*s;i++){__sim.step();if(f&&i%200===0)f();}};let ap={lx:0,ly:0,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=false;return ap;};
+  P.x=6.0;P.y=4.035;P.th=0;P.vx=P.vy=P.w=0;run(0.4);ap={lx:0,ly:-1,rx:rx};const t0=simTime;const rows=[];
+  run(1.4,()=>{const c=Math.cos(P.th),s=Math.sin(P.th);const m=P.mods.map((md,i)=>{const rfx=md.px*c-md.py*s,rfy=md.px*s+md.py*c,vcx=P.vx-P.w*rfy,vcy=P.vy+P.w*rfx;const ux=Math.cos(P.th+md.az),uy=Math.sin(P.th+md.az);const vlong=vcx*ux+vcy*uy;const surf=md.wr/K.driveRatio*K.wheelR;return [+md.cmdSpeed.toFixed(2),+surf.toFixed(2),+vlong.toFixed(2),Math.round(md.I),+(md.Nw||0).toFixed(0)];});
+    rows.push([+(simTime-t0).toFixed(2),+Math.hypot(P.vx,P.vy).toFixed(2),+P.w.toFixed(2),+battery.V.toFixed(2),JSON.stringify(m)]);});
+  return rows;},rx);
+for(const x of r)console.log(x.join(' '));await browser.close();

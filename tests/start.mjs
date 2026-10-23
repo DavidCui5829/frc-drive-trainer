@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname; // three.js r128 copies so tests run offline
-const dir = process.argv[2] || new URL('../dist', import.meta.url).pathname;const al=process.argv[3]||'blue';
+const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const al=process.argv[3]||'blue';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));

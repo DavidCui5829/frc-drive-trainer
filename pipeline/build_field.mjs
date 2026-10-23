@@ -17,6 +17,8 @@ const buckets=new Map();const tags=[];const fuel=[];
 function bucket(key,col,panel){if(!buckets.has(key)){const m=out.createMaterial(key).setBaseColorFactor(panel?[0.85,0.9,0.95,0.18]:[col[0],col[1],col[2],1]).setMetallicFactor(0).setRoughnessFactor(panel?0.1:0.7);if(panel)m.setAlphaMode('BLEND').setDoubleSided(true);const mesh=out.createMesh(key);const node=out.createNode(key).setMesh(mesh);outScene.addChild(node);buckets.set(key,{mesh,mat:m});}return buckets.get(key);}
 const t=[0,0,0];
 function worldBBox(mesh,w){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const p of mesh.listPrimitives()){const a=p.getAttribute('POSITION');for(let i=0;i<a.getCount();i++){a.getElement(i,t);for(let k=0;k<3;k++){const v=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}}return {mn,mx};}
+// clear polycarbonate parts of the field elements (rendered transparent): the hub's lower front/rear panels and funnel
+const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base/;
 let kept=0,dropped=0;const stat=new Map();
 async function proc(path,skipRe,isPerim){
   const doc=await io.read(path);for(const e of doc.getRoot().listExtensionsUsed())if(e.extensionName==='KHR_draco_mesh_compression')e.dispose();
@@ -29,7 +31,7 @@ async function proc(path,skipRe,isPerim){
       const isTape=/Gaffer Tape/.test(elName);
       if(/AprilTag/.test(nm)&&/Vinyl/.test(nm)){const id=(nm.match(/ID(\d+)/)||[])[1];const ctr=[(bb.mn[0]+bb.mx[0])/2,(bb.mn[1]+bb.mx[1])/2,(bb.mn[2]+bb.mx[2])/2];const thin=ext.indexOf(Math.min(...ext));tags.push({id:+id,c:ctr,ext,thin});}
       if(!isTape&&diag<+MINDIAG){dropped++;return;}
-      const sorted=ext.slice().sort((a,b)=>a-b);const panel=isPerim&&sorted[0]<0.008&&sorted[1]>0.25;
+      const sorted=ext.slice().sort((a,b)=>a-b);const panel=(isPerim&&sorted[0]<0.008&&sorted[1]>0.25)||CLEAR.test(nm);
       const M=mat4.create();mat4.multiply(M,toThree,w);if(isTape){const T=mat4.fromTranslation(mat4.create(),[0,0.004,0]);mat4.multiply(M,T,M);}
       for(const p of mesh.listPrimitives()){const mat=p.getMaterial();const col=mat?mat.getBaseColorFactor():[0.7,0.7,0.7,1];const key=(panel?'poly':'c')+'_'+col.slice(0,3).map(v=>Math.round(v*100)).join('_');const B=bucket(key,col,panel);
         const np=out.createPrimitive().setMode(p.getMode()).setMaterial(B.mat);

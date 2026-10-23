@@ -32,6 +32,20 @@ function regroup(V,ix,col){if(!paintLookup)return [[col,ix]];const g=new Map();c
     // symmetry fixes: recolour regions that are painted on one side only
     if(meta.paintFix){const x=(V[a*3]+V[b*3]+V[c*3])/3,y=(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,z=(V[a*3+2]+V[b*3+2]+V[c*3+2])/3;for(const F of meta.paintFix){const [x0,x1,y0,y1,z0,z1]=F.box;if(x>=x0&&x<=x1&&y>=y0&&y<=y1&&z>=z0&&z<=z1&&Math.abs(cc[0]-F.from[0])<0.05&&Math.abs(cc[1]-F.from[1])<0.05&&Math.abs(cc[2]-F.from[2])<0.05){cc=[...F.to,cc[3]];fixed++;break;}}}const k=cc.map(v=>v.toFixed(3)).join(',');let e=g.get(k);if(!e){e=[cc,[]];g.set(k,e);}e[1].push(a,b,c);}
   return [...g.values()].map(([cc,arr])=>[cc,new Uint32Array(arr)]);}
+// optional: thin flat plates of the given colours are polycarbonate in the real robot (the export lost their transparency).
+// Split those colours into connected pieces; pieces at most `thick` thick and at least `area` m² become clear.
+let clearN=0;
+function clearSplit(V,ix,col,off){const CP=meta.clearPlates;if(!CP||col[3]<0.99)return [[col,ix]];const same=c=>c.every((v,k)=>Math.abs(v-col[k])<0.03);
+  const byCol=CP.colors.some(same),pts=(CP.pieces||[]).filter(q=>same(q.color)).map(q=>q.at.map((v,k)=>v-(off?off[k]:0)));if(!byCol&&!pts.length)return [[col,ix]];
+  const n=ix?ix.length:V.length/3,nv=V.length/3,rep=new Int32Array(nv),key=new Map();
+  for(let i=0;i<nv;i++){const k=Math.round(V[i*3]*1e4)+','+Math.round(V[i*3+1]*1e4)+','+Math.round(V[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rep[i]=key.get(k);}
+  const par=new Int32Array(nv).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};
+  const at=j=>rep[ix?ix[j]:j];for(let t=0;t<n;t+=3){par[f(at(t))]=f(at(t+1));par[f(at(t+1))]=f(at(t+2));}
+  const box=new Map();for(let t=0;t<n;t+=3){const r=f(at(t));let b=box.get(r);if(!b){b=[1e9,1e9,1e9,-1e9,-1e9,-1e9];box.set(r,b);}for(let j=0;j<3;j++){const v=(ix?ix[t+j]:t+j)*3;for(let k=0;k<3;k++){b[k]=Math.min(b[k],V[v+k]);b[k+3]=Math.max(b[k+3],V[v+k]);}}}
+  const clear=new Set();for(const [r,b] of box){const e=[b[3]-b[0],b[4]-b[1],b[5]-b[2]].sort((p,q)=>p-q);if(byCol&&e[0]<=(CP.thick||0.008)&&e[1]*e[2]>=(CP.area||0.01))clear.add(r);
+    if(pts.some(q=>q.every((v,k)=>v>=b[k]-0.003&&v<=b[k+3]+0.003)))clear.add(r);}
+  if(!clear.size)return [[col,ix]];const A=[],B=[];for(let t=0;t<n;t+=3){const id=[ix?ix[t]:t,ix?ix[t+1]:t+1,ix?ix[t+2]:t+2];(clear.has(f(at(t)))?A:B).push(...id);}
+  clearN+=A.length/3;return [[[...(CP.to||[0.82,0.82,0.82]),0.5],new Uint32Array(A)],[col,new Uint32Array(B)]].filter(e=>e[1].length);}
 // module centers from wheel floor contacts
 const q={};const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
 for(const {V} of tris(src,M))for(let i=0;i<V.length;i+=3){for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],V[i+k]);hi[k]=Math.max(hi[k],V[i+k]);}if(V[i+1]<0.008){const k=(V[i]>0?'F':'B')+(V[i+2]<0?'L':'R');(q[k]??=[]).push([V[i],V[i+2]]);}}
@@ -66,20 +80,41 @@ for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5
   {const n=ix?ix.length:V.length/3;const hx=Math.max(Math.abs(lo[0]),hi[0])-0.0005,hz=Math.max(Math.abs(lo[2]),hi[2])-0.0005;
     for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const [x,y,z]=cen(...id);if(!isBump(x,y,z)||inMod(x,y,z))continue;
       for(const q of id){if(Math.abs(V[q*3])>hx-0.007)V[q*3]=Math.sign(V[q*3])*hx;if(Math.abs(V[q*3+2])>hz-0.007)V[q*3+2]=Math.sign(V[q*3+2])*hz;}}}
-  for(const [pc,sub] of regroup(V,ix,col)){
+  for(const [pc0,sub0] of regroup(V,ix,col))for(const [pc,sub] of clearSplit(V,sub0,pc0)){
     bump+=addTris('chassis',V,sub,bcol,(a,b,c)=>{const [x,y,z]=cen(a,b,c);return !inMod(x,y,z)&&isBump(x,y,z);},'bumper');
     kept+=addTris('chassis',V,sub,pc,(a,b,c)=>{const [x,y,z]=cen(a,b,c);if(inMod(x,y,z)){cut++;return false;}return !isBump(x,y,z);});}}
+if(meta.clearPlates)console.log('clear polycarbonate tris',clearN);
 console.log('painted tris',painted,'unpainted',unpainted,'symmetry-fixed',fixed);
 console.log('chassis tris',kept,'bumper tris',bump,'cut (old modules)',cut);
+// optional separately-exported moving part (e.g. the 9995 hood): an Onshape export (Z up, origin on the floor) mapped into the
+// component export frame (x, z-floor, -y), turned about the turret axis and offset by the registration (inspect/refine.mjs).
+// The copy that is baked into the component export is cut out by proximity, and the part becomes its own node that pivots.
+let hood=null;const HC=0.004,hoodCut=new Set();const hk=(x,y,z)=>Math.floor(x/HC)+','+Math.floor(y/HC)+','+Math.floor(z/HC);
+if(meta.hood){const Hm=meta.hood,a=Hm.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[cx,cz]=Hm.axis,[tx,ty,tz]=Hm.t||[0,0,0];
+  const xf=(x,y,z)=>{const X=x,Y=z-Hm.floor,Z=-y,dx=X-cx,dz=Z-cz,m=[cx+dx*c+dz*s+tx,Y+ty,cz-dx*s+dz*c+tz];return [M[0]*m[0]+M[4]*m[1]+M[8]*m[2]+M[12],M[1]*m[0]+M[5]*m[1]+M[9]*m[2]+M[13],M[2]*m[0]+M[6]*m[1]+M[10]*m[2]+M[14]];};
+  const hd=await io.read(Hm.path);const I4=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);const list=[];
+  for(const {V,ix,mat} of tris(hd,I4)){const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){const r=xf(V[i],V[i+1],V[i+2]);V2[i]=r[0];V2[i+1]=r[1];V2[i+2]=r[2];}
+    list.push({V:V2,ix,col:mat?mat.getBaseColorFactor():[0.6,0.6,0.6,1]});
+    const n=ix?ix.length:V2.length/3,R=Math.ceil((Hm.cut||0.006)/HC);for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];
+      for(const w of [[1/3,1/3,1/3],[1,0,0],[0,1,0],[0,0,1],[0.5,0.5,0],[0,0.5,0.5],[0.5,0,0.5]]){const x=w[0]*V2[id[0]*3]+w[1]*V2[id[1]*3]+w[2]*V2[id[2]*3],y=w[0]*V2[id[0]*3+1]+w[1]*V2[id[1]*3+1]+w[2]*V2[id[2]*3+1],z=w[0]*V2[id[0]*3+2]+w[1]*V2[id[1]*3+2]+w[2]*V2[id[2]*3+2];
+        const i0=Math.floor(x/HC),j0=Math.floor(y/HC),k0=Math.floor(z/HC);for(let dx=-R;dx<=R;dx++)for(let dy=-R;dy<=R;dy++)for(let dz=-R;dz<=R;dz++)hoodCut.add((i0+dx)+','+(j0+dy)+','+(k0+dz));}}}
+  const piv=xf(...Hm.pivot);let far=null,fd=-1;for(const L of list)for(let i=0;i<L.V.length;i+=3){const d=Math.hypot(L.V[i]-piv[0],L.V[i+1]-piv[1]);if(d>fd){fd=d;far=[L.V[i]-piv[0],L.V[i+1]-piv[1]];}}
+  hood={list,pivot:piv,comp:Hm.comp||0,sign:far&&far[0]>=0?1:-1,minY:Math.min(...list.map(L=>{let m=9;for(let i=1;i<L.V.length;i+=3)m=Math.min(m,L.V[i]);return m;}))};
+  console.log('hood: parts',list.length,'pivot',piv.map(v=>+v.toFixed(4)),'far end',far&&far.map(v=>+v.toFixed(3)),'cut cells',hoodCut.size);}
 // components: pivot-centred
 const comps=[];
 for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[cfg.position[0]-cc.zeroedPosition[0],cfg.position[1]-cc.zeroedPosition[1],cfg.position[2]-cc.zeroedPosition[2]];const piv=[pAS[0],pAS[2],-pAS[1]];
   const d=await io.read(dir+'/model_'+c+'.glb');let n=0;
-  for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}for(const [pc,sub] of regroup(V,ix,col))n+=addTris('comp_'+c,V2,sub,pc,null);}
+  let hcut=0;const cutF=(hood&&hood.comp===c)?(A,B,C2,VV)=>{const x=(VV[A*3]+VV[B*3]+VV[C2*3])/3,y=(VV[A*3+1]+VV[B*3+1]+VV[C2*3+1])/3,z=(VV[A*3+2]+VV[B*3+2]+VV[C2*3+2])/3;if(y>hood.minY-0.005&&hoodCut.has(hk(x,y,z))){hcut++;return false;}return true;}:null;
+  for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}for(const [pc0,sub0] of regroup(V,ix,col))for(const [pc,sub] of clearSplit(V2,sub0,pc0,piv))n+=addTris('comp_'+c,V2,sub,pc,cutF?(A,B,C2)=>cutF(A,B,C2,V):null);}
+  if(hcut)console.log('component',c,'removed baked-in hood tris',hcut);
   comps.push({pivot:piv,tris:n,...(meta.comps&&meta.comps[c]||{})});console.log('component',c,'pivot',piv.map(v=>+v.toFixed(4)),'tris',n);}
+// the hood: its own group, pivot-centred
+if(hood){let hn=0;for(const L of hood.list){const V2=new Float32Array(L.V.length);for(let i=0;i<L.V.length;i+=3){V2[i]=L.V[i]-hood.pivot[0];V2[i+1]=L.V[i+1]-hood.pivot[1];V2[i+2]=L.V[i+2]-hood.pivot[2];}hn+=addTris('hood',V2,L.ix,L.col,null);}console.log('hood tris',hn);}
 // one node per group
-const groups=new Map();for(const B of buckets.values()){if(!groups.has(B.group)){const node=out.createNode(B.group);scene.addChild(node);groups.set(B.group,node);}const node=groups.get(B.group);const child=out.createNode(B.mesh.getName()).setMesh(B.mesh);node.addChild(child);}
+const groups=new Map();for(const B of buckets.values()){if(!groups.has(B.group)){const node=out.createNode(B.group);if(B.group!=='hood')scene.addChild(node);groups.set(B.group,node);}const node=groups.get(B.group);const child=out.createNode(B.mesh.getName()).setMesh(B.mesh);node.addChild(child);}
 for(let c=0;c<comps.length;c++){const node=groups.get('comp_'+c);if(node)node.setTranslation(comps[c].pivot);}
+if(hood&&groups.get('hood')){const hn=groups.get('hood'),parent=groups.get('comp_'+hood.comp),pp=comps[hood.comp].pivot;hn.setTranslation([hood.pivot[0]-pp[0],hood.pivot[1]-pp[1],hood.pivot[2]-pp[2]]).setExtras({sign:hood.sign,hood:true});(parent||scene).addChild(hn);}
 await out.transform(join({keepMeshes:true,keepNamed:false}),prune());
 const t=[0,0,0];let before=0,after=0;
 for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const c0=p.getIndices().getCount()/3;before+=c0;weldPrimitive(p,{tolerance:0.0004});
@@ -107,6 +142,6 @@ for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){con
   p.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(idx2)).setBuffer(buf));}
 console.log('normals: vertices',vin,'->',vout,'crease',CREASE);
 await out.transform(prune(),quantize({quantizePosition:14,quantizeNormal:8}),meshopt({encoder:MeshoptEncoder,level:'high'}));
-scene.setExtras({name:cfg.name,modules:mods,bumper:{x0:lo[0],x1:hi[0],z0:lo[2],z1:hi[2]},height:hi[1],frame:{fx,fz},comps});
+scene.setExtras({name:cfg.name,hood:hood?{pivot:hood.pivot,sign:hood.sign}:null,modules:mods,bumper:{x0:lo[0],x1:hi[0],z0:lo[2],z1:hi[2]},height:hi[1],frame:{fx,fz},comps});
 await io.write(outPath,out);
 console.log('tris',before,'->',after,'size',fs.statSync(outPath).size,'modules',JSON.stringify(Object.fromEntries(Object.entries(mods).map(([k,v])=>[k,[+v.x.toFixed(4),+v.z.toFixed(4)]]))),'frame half',fx.toFixed(3),fz.toFixed(3));

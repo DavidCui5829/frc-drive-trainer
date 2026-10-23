@@ -1,0 +1,20 @@
+import { chromium } from 'playwright';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3}));},robot);
+await page.goto('file://'+dir+'/index.html');
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.keyboard.press('Enter');await page.keyboard.press('p');
+const SC=+(process.argv[4]||120);const r=await page.evaluate((SC)=>{S.slipCurrent=SC;const P=player;piecesOn=false;spawnBalls();rebuildBallMesh();const run=(s,f)=>{for(let i=0;i<4000*s;i++){__sim.step();if(i%80===0){if(P.x>10.4)P.x-=4.4;if(f)f();}}};let ap={lx:0,ly:0,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=false;return ap;};
+  const out={};
+  const resp=(name,ly,rx,y0)=>{P.x=6.0;P.y=y0;P.th=0;P.vx=P.vy=P.w=0;run(0.4);ap={lx:0,ly:-ly,rx:0};run(ly?1.6:0.2);const v0=Math.hypot(P.vx,P.vy);ap={lx:0,ly:-ly,rx};const t0=simTime,tr=[];let t63=null,t90=null,wmax=0;
+    run(1.0,()=>{const t=simTime-t0;tr.push([+t.toFixed(2),+(-P.w).toFixed(2)]);wmax=Math.max(wmax,-P.w);});
+    const wss=tr[tr.length-1][1];for(const [t,w] of tr){if(t63===null&&w>=0.63*wss)t63=t;if(t90===null&&w>=0.9*wss)t90=t;}
+    out[name]={v0:+v0.toFixed(2),vEnd:+Math.hypot(P.vx,P.vy).toFixed(2),wss,t63,t90,trace:tr.filter((_,i)=>i%2===0).map(x=>x[1]).join(' ')};ap={lx:0,ly:0,rx:0};run(0.8);};
+  const launch=(name,ly,rx)=>{P.x=6.0;P.y=2.4;P.th=0;P.vx=P.vy=P.w=0;run(0.4);ap={lx:0,ly:-ly,rx};const t0=simTime,tr=[];run(1.0,()=>{tr.push([+(simTime-t0).toFixed(2),+Math.hypot(P.vx,P.vy).toFixed(2),+(-P.w).toFixed(2),P.mods.map(md=>+(md.wr/K.driveRatio*K.wheelR).toFixed(1)).join('/')]);});out[name]=tr.filter((_,i)=>i%3===0).map(x=>x.join(',')).join('  ');ap={lx:0,ly:0,rx:0};run(0.8);};
+  launch('launchFullFull',1,1);launch('launchFullHalf',1,0.5);
+  return out;},SC);
+console.log(robot,'slipCurrent',SC,JSON.stringify(r,null,1));await browser.close();
