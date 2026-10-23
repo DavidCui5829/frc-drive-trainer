@@ -2472,8 +2472,8 @@ function frame(now){
   arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);if(menuOpen)menuFrame(now,dt);
-  if((frameN++%(S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
-  if(SPLIT)renderSplit(dt);else{updateCamera(dt);renderer.render(scene,camera);}
+  if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
+  if(SPLIT)renderSplit(dt);else{updateCamera(dt);renderMain();}
   adaptQuality(dt);
   updateHud(now);if(SPLIT)updateSplitHud();
   requestAnimationFrame(frame);
@@ -2486,7 +2486,7 @@ function applyPR(pr){QUAL.pr=pr;renderer.setPixelRatio(pr);resize();}
 function adaptQuality(dt){const q=S.quality||'auto';if(q==='high'){if(QUAL.pr!==QUAL.max)applyPR(QUAL.max);return;}if(q==='low'){if(QUAL.pr!==Math.min(1,QUAL.max*0.75))applyPR(Math.min(1,QUAL.max*0.75));return;}
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
   if(fps<48&&QUAL.pr>0.6){applyPR(Math.max(0.6,+(QUAL.pr-0.25).toFixed(2)));QUAL.good=0;}else if(fps>57){if(++QUAL.good>=3&&QUAL.pr<QUAL.max){applyPR(Math.min(QUAL.max,+(QUAL.pr+0.25).toFixed(2)));QUAL.good=0;}}else QUAL.good=0;}
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);
 
 /* ---------------- UI wiring ---------------- */
@@ -2603,7 +2603,7 @@ window.closeMenu=closeMenu;window.openMenu=openMenu;window.nav=nav;
 const PV={r:null,scene:null,cam:null,objs:{},models:{},cad:null,last:0,loading:false};
 function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});PV.r.setPixelRatio(1);PV.r.setSize(520,390,false);PV.r.outputEncoding=THREE.sRGBEncoding;PV.r.toneMapping=THREE.ACESFilmicToneMapping;PV.r.toneMappingExposure=1.15;
   PV.scene=new THREE.Scene();PV.scene.background=new THREE.Color(0x1b1d21);PV.scene.add(new THREE.HemisphereLight(0xffffff,0x2b2b2b,1.0));const d=new THREE.DirectionalLight(0xffffff,1.7);d.position.set(2,4,3);PV.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.6);d2.position.set(-3,2,-2);PV.scene.add(d2);
-  const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,0.915,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.scale.z=0.62;PV.scene.add(ring);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
 function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
   for(const k of ROSTER){const P=ROBOTS[k];if(P.kind==='none'){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
@@ -2694,6 +2694,7 @@ const SCHEMA=[
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
+  {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
   {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'rumble',l:'Controller rumble',t:'check',hint:'Short pulse for every fuel picked up, long buzz when the hopper is full.'},
@@ -2725,6 +2726,7 @@ function buildSettings(){
       if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
       if(f.rebuild===8){rebuildSDFs();}
       if(f.rebuild===10){applyNet();rebuildRobots();rebuildSDFs();if(typeof drawStart==='function')drawStart();}
+      if(f.rebuild===11){applyRealistic();syncMenu();}
       if(f.rebuild===9){if(f.k==='robot'){const P=ROBOTS[v];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();setTimeout(()=>location.reload(),60);}};
     el.addEventListener(f.t==='range'?'input':'change',on);}
   $('freshBatt').onclick=()=>{battery.ah=0;toast('Fresh battery');};
@@ -2733,6 +2735,34 @@ function buildSettings(){
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
 $('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
 $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus.';
+
+/* ---------------- realistic graphics (opt-in: Single player setup or Settings → Realistic graphics) ----------------
+   Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every
+   frame, a faint arena haze and a tighter depth range. The post-processing scripts load from the CDN on first use. */
+const PP_URL='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
+const PP_FILES=['postprocessing/EffectComposer.js','shaders/CopyShader.js','postprocessing/RenderPass.js','postprocessing/ShaderPass.js','shaders/LuminosityHighPassShader.js','postprocessing/UnrealBloomPass.js',
+  'shaders/SAOShader.js','shaders/DepthLimitedBlurShader.js','shaders/UnpackDepthRGBAShader.js','postprocessing/SAOPass.js','shaders/GammaCorrectionShader.js','shaders/FXAAShader.js','shaders/VignetteShader.js'];
+let PP=null,ppLoading=false;const FOG0=scene.fog;
+function loadPP(cb){if(THREE.EffectComposer&&THREE.SAOPass&&THREE.UnrealBloomPass&&THREE.FXAAShader&&THREE.VignetteShader)return cb();if(ppLoading)return;ppLoading=true;let i=0;
+  const next=()=>{if(i>=PP_FILES.length){ppLoading=false;cb();return;}const sc=document.createElement('script');sc.src=PP_URL+PP_FILES[i++];sc.onload=next;sc.onerror=()=>{ppLoading=false;toast('Realistic graphics: effects could not load (offline?). Shadows and haze still apply.',true);};document.head.appendChild(sc);};next();}
+function buildPP(){// render targets with a 24-bit depth buffer (depth+stencil); the default 16-bit one z-fights on the field panels
+  const pr=renderer.getPixelRatio(),rt=new THREE.WebGLRenderTarget(innerWidth*pr,innerHeight*pr,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,stencilBuffer:true});
+  const c=new THREE.EffectComposer(renderer,rt);c.addPass(new THREE.RenderPass(scene,camera));
+  const sao=new THREE.SAOPass(scene,camera,!!renderer.capabilities.isWebGL2,true);sao.beautyRenderTarget.stencilBuffer=true;if(sao.supportsDepthTextureExtension){const dt=sao.beautyRenderTarget.depthTexture;dt.type=THREE.UnsignedIntType;for(const m of [sao.saoMaterial,sao.vBlurMaterial,sao.hBlurMaterial])m.uniforms.tDepth.value=dt;}  // r128 bug: passes the flag, not the texture
+  Object.assign(sao.params,{saoBias:1.2,saoIntensity:0.008,saoScale:2,saoKernelRadius:14,saoMinResolution:0,saoBlur:true,saoBlurRadius:8,saoBlurStdDev:5,saoBlurDepthCutoff:0.004});c.addPass(sao);
+  const bloom=new THREE.UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.32,0.55,0.9);c.addPass(bloom);
+  c.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
+  const fx=new THREE.ShaderPass(THREE.FXAAShader);c.addPass(fx);
+  const vig=new THREE.ShaderPass(THREE.VignetteShader);vig.uniforms.offset.value=0.92;vig.uniforms.darkness.value=0.85;c.addPass(vig);
+  PP={c,sao,bloom,fx,vig};ppResize();}
+function ppResize(){if(!PP)return;const w=innerWidth,h=innerHeight,pr=renderer.getPixelRatio();PP.c.setPixelRatio(pr);PP.c.setSize(w,h);PP.fx.uniforms.resolution.value.set(1/(w*pr),1/(h*pr));}
+function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
+  if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  sun.shadow.bias=on?-0.0002:-0.0006;sun.shadow.normalBias=on?0.02:0;  // finer shadow map: normal offset instead of a big depth bias (no acne stripes)
+  renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.04:1.12;
+  for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
+  document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});}
+function renderMain(){if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}
 
 /* ---------------- local splitscreen: two drivers, one screen ----------------
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
@@ -2807,7 +2837,7 @@ buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();s
 loadCad();
 if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});}
 loadRobotModels();
-setPressed('s',S.station);resize();syncMenu();document.body.classList.add('menu-on');
+setPressed('s',S.station);resize();applyRealistic();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
 window.__sim={player,battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>
