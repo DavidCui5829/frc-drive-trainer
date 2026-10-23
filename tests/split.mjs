@@ -1,0 +1,41 @@
+// splitscreen: both drivers move independently (P1 W, P2 arrow up), each intakes, screenshot of the two views
+import { chromium } from 'playwright';
+import path from 'node:path';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));page.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE: '+m.text());});
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+const p2=process.argv[3]||'9995',al2=process.argv[4]||'blue';
+await page.addInitScript(([p2,al2])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,alliance:'blue',station:1,p2:{robot:p2,alliance:al2,station:3}}));},[p2,al2]);
+await page.goto('file://'+dir+'/index.html');
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.evaluate(()=>startSplit('free'));
+await page.waitForFunction(()=>SPLIT&&SPLIT.c[1].mesh,null,{timeout:120000});
+await page.waitForTimeout(800);
+const pos=()=>page.evaluate(()=>SPLIT.c.map(c=>({x:+c.player.x.toFixed(3),y:+c.player.y.toFixed(3),th:+c.player.th.toFixed(3),al:c.S.alliance,team:c.RP.team||'MK5n'})));
+const p0=await pos();console.log('start',JSON.stringify(p0));
+const run=sec=>page.evaluate(n=>{for(let i=0;i<n;i++)step();},Math.round(sec*4000));
+await page.keyboard.down('s');await run(1.5);await page.keyboard.up('s');await run(0.6);
+const p1=await pos();console.log('after P1 S',JSON.stringify(p1));
+await page.keyboard.down('ArrowUp');await run(1.5);await page.keyboard.up('ArrowUp');await run(0.6);
+const p2b=await pos();console.log('after P2 up',JSON.stringify(p2b));
+await page.keyboard.down('.');await run(0.8);await page.keyboard.up('.');await run(0.4);
+const p3=await pos();console.log('after P2 rotate',JSON.stringify(p3));
+const d1=Math.hypot(p1[0].x-p0[0].x,p1[0].y-p0[0].y),d1b=Math.hypot(p1[1].x-p0[1].x,p1[1].y-p0[1].y);
+const d2=Math.hypot(p2b[1].x-p1[1].x,p2b[1].y-p1[1].y),d2a=Math.hypot(p2b[0].x-p1[0].x,p2b[0].y-p1[0].y);
+console.log('P1 moved',d1.toFixed(2),'P2 during P1',d1b.toFixed(2),'| P2 moved',d2.toFixed(2),'P1 during P2',d2a.toFixed(2),'| P2 turned',(p3[1].th-p2b[1].th).toFixed(2));
+// intake test: drive P2 into the neutral fuel with Right Shift
+await page.evaluate(()=>{const B=SPLIT.c[1];B.player.x=7.0;B.player.y=2.4;B.player.th=0;});
+await page.keyboard.down('ShiftRight');await run(0.6);await page.keyboard.down('ArrowUp');await run(2.5);await page.keyboard.up('ArrowUp');await run(0.8);await page.keyboard.up('ShiftRight');
+await page.evaluate(()=>{const A=SPLIT.c[0];A.player.x=7.0;A.player.y=5.6;A.player.th=0;});
+await page.keyboard.down('ShiftLeft');await run(0.6);await page.keyboard.down('w');await run(2.5);await page.keyboard.up('w');await run(0.8);await page.keyboard.up('ShiftLeft');
+console.log('held',JSON.stringify(await page.evaluate(()=>SPLIT.c.map(c=>c.RS.held))));
+await page.waitForTimeout(2500);await page.screenshot({path:dir+'/split.png'});
+// match start with both
+await page.evaluate(()=>{$('b-match').click();});await run(1.5);
+console.log('match',JSON.stringify(await page.evaluate(()=>({on:match.on,phase:match.phase,held:SPLIT.c.map(c=>c.RS.held),teams:[allianceTeams('blue'),allianceTeams('red')]}))));
+await run(6);await page.waitForTimeout(2500);console.log('auto',JSON.stringify(await page.evaluate(()=>({phase:match.phase,t:+match.t.toFixed(1),score:GAME.score,held:SPLIT.c.map(c=>c.RS.held)}))));await page.screenshot({path:dir+'/split_match.png'});
+await page.evaluate(()=>{endSplit();});await page.waitForTimeout(500);console.log('ended',await page.evaluate(()=>SPLIT===null&&!document.body.classList.contains('split')));
+console.log('ERRORS',JSON.stringify(errs));await browser.close();
