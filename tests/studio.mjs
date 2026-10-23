@@ -14,7 +14,7 @@ await page.goto('file://'+dir+'/index.html');
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');await page.waitForTimeout(300);
 await page.addStyleTag({content:'#pausedTag,#toast,#bcast,.hud{display:none!important}'});
-const views=process.env.TURRET?{tleft:[0,0.1,1],tright:[0,0.1,-1],tiso:[-0.9,0.7,1.0]}:{warm:[0.9,0.85,-1.1],right:[0,0.15,-1],left:[0,0.15,1],rear:[-1,0.12,0],front:[1,0.12,0],iso:[0.9,0.85,-1.1]};
+const views=process.env.TOP?{warm:[0.9,0.85,-1.1],top:[0.001,1,0],side:[0,0.05,-1]}:process.env.TURRET?{tleft:[0,0.1,1],tright:[0,0.1,-1],tiso:[-0.9,0.7,1.0]}:{warm:[0.9,0.85,-1.1],right:[0,0.15,-1],left:[0,0.15,1],rear:[-1,0.12,0],front:[1,0.12,0],iso:[0.9,0.85,-1.1]};
 for(const [nm,d] of Object.entries(views)){
   await page.evaluate(([d,studio])=>{const P=player;P.x=8.27;P.y=4.035;P.th=0;P.vx=P.vy=P.w=0;piecesOn=false;spawnBalls();rebuildBallMesh();
     RS.slide=+(window.__SLIDE??1);RS.turret=0;if(RP.shot){RS.hoodDeg=RP.shot.hoodMin+(window.__HOOD||0)*(RP.shot.hoodMax-RP.shot.hoodMin);}window.__camHold=true;
