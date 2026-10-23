@@ -1,0 +1,24 @@
+// hopper net: fill the hopper (intake fully out) until it refuses fuel; report capacity, bulge, trench height rule; render it
+import { chromium } from 'playwright';
+import path from 'node:path';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';const net=process.argv[4]!=='off';
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
+const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(([r,n])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3,uiOff:true,net:n}));},[robot,net]);
+await page.goto('file://'+dir+'/index.html');
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
+await page.keyboard.press('Enter');await page.waitForTimeout(300);
+const r=await page.evaluate(()=>{const P=player;P.x=8.27;P.y=4.035;P.th=0;P.vx=P.vy=P.w=0;piecesOn=false;spawnBalls();
+  RS.deploy=1;RS.slide=1;RS.want=true;RS.push=RP.push?RP.push.ext:0;let added=0;
+  for(let k=0;k<200;k++){const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'floor'};if(!hopAdd(o,(Math.random()-0.5)*0.4))break;balls.push(o);added++;for(let i=0;i<40;i++)stepHopper(0.004);}
+  for(let i=0;i<600;i++)stepHopper(0.004);rebuildBallMesh();
+  const z=netZone();return {cap:RP.cap,base:RP._base&&RP._base.cap,added,held:RS.held,zone:z&&{x0:+z.x0.toFixed(3),x1:+z.x1.toFixed(3),rim:z.rim},fuelTop:+(RS.fuelTop||0).toFixed(3),netUp:!!RS.netUp,body:bodyHeight(),h:robotHeight(),trench:TRENCH_CLEAR};});
+console.log(robot,'net',net,JSON.stringify(r));
+await page.keyboard.press('p');await page.addStyleTag({content:'#pausedTag,#toast,#bcast,.hud{display:none!important}'});
+for(const [nm,d] of [['iso',[1.0,0.9,-1.1]],['side',[0,0.12,-1]]]){
+  await page.evaluate(([d])=>{window.__camHold=true;const cam=__sim.camera;const t=fp(player.x+0.15,player.y,0.45);const L=Math.hypot(...d),D=4.2;cam.position.set(t.x+d[0]/L*D,t.y+d[1]/L*D,t.z+d[2]/L*D);cam.up.set(0,1,0);cam.lookAt(t);cam.fov=22;cam.updateProjectionMatrix();},[d]);
+  await page.waitForTimeout(900);await page.screenshot({path:dir+`/net_${robot}_${nm}.png`});}
+console.log('ERRORS',JSON.stringify(errs));await browser.close();

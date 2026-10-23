@@ -508,6 +508,8 @@ const ROBOTS={
     modX:0.2543,modY:0.3175,hx:0.4085,hy:0.4720,frameHX:0.322,frameHY:0.385,kind:'turret',cap:48,
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
     hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.20,r:0.17},belt:1.6},
+    // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
+    netZone:{x0:0.31,x1:0.075,slide:0.305},
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
@@ -553,8 +555,18 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 /* ---------- hopper net: a taller net on top of the hopper holds more fuel, but the robot no longer fits under
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
+/* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
+   walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
+function netZone(slide){if(S.net===false||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
+  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:RP._base?RP._base.top:H.top}:null;}
+// highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();if(!z)return top;const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);if(d<=0)return top;
+  const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
+  return Math.max(top,Math.min(edge,z.rim-R+(R+NET.h)*dome));}
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
-  const on=S.net!==false;RP.hop.top=B.top+(on?NET.h:0);RP.height=on?Math.max(B.height,B.top+NET.h+0.03):B.height;RP._netAdd=on?Math.max(0,B.top+NET.h+0.03-(RP.heightCAD||B.height)):0;RP.cap=on?Math.round(B.cap*1.7):B.cap;}
+  const on=S.net!==false;RP.hop.top=B.top;RP.height=B.height;
+  // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
+  let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*NET.h*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
 applyNet();
 
 /* ---------- field map: lowest obstacle height + bump height on a 2 cm grid (from the CAD) ---------- */
@@ -579,7 +591,7 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
 function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
-function robotHeight(){return Math.max(bodyHeight(),netTop());}
+function robotHeight(){return Math.max(bodyHeight(),RS.netUp?netTop():0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){const h=RP._base?RP._base.height:RP.height;return S.tallCAD&&RP.heightCAD?RP.heightCAD:h;}
 function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?RP._base.top+NET.h+0.03:0;}
@@ -603,8 +615,8 @@ function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p
 // height-aware: the bumper outline is checked against obstacles lower than the robot body, the hopper net (narrower,
 // over the hopper only) against obstacles lower than the net top. So a robot with a net still clears the tower supports
 // with its bumpers, but its net cannot go under the trench.
-function netPoints(b){if(!b.isPlayer||!FMAP.sdfN||!RP.hop)return null;const H=RP.hop,x0=H.x0,x1=hopFront(),p=[],st=0.03;
-  for(let x=x0;x<=x1+1e-9;x+=st)p.push([x,H.y0],[x,H.y1]);for(let y=H.y0+st;y<H.y1-1e-9;y+=st)p.push([x0,y],[x1,y]);return p;}
+function netPoints(b){if(!b.isPlayer||!FMAP.sdfN||!RP.hop||!RS.netUp)return null;const z=netZone();if(!z)return null;const x0=z.x0,x1=z.x1,p=[],st=0.03;
+  for(let x=x0;x<=x1+1e-9;x+=st)p.push([x,z.y0],[x,z.y1]);for(let y=z.y0+st;y<z.y1-1e-9;y+=st)p.push([x0,y],[x1,y]);return p;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=b.isPlayer?FMAP.sdfN:null;
@@ -959,7 +971,8 @@ function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const d
 function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;const E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
-  outer:for(const z of [E.z,zt])for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(hopFree(x,y,z)){spot=[x,y,z];break outer;}}
+  const zs=[E.z,zt];if(netZone())zs.push(zt+0.08,zt+0.16,zt+0.24);
+  outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
   if(!spot)return false;
   o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);RS.held=RS.hb.length;return true;}
 function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);RS.held=RS.hb.length;}
@@ -978,7 +991,7 @@ function stepHopper(dt){
   // it only stops when the fuel is packed too hard to fit, then keeps closing as fuel is shot out
   if(H.ext&&H.ext.map!=='deploy'){const tgt=clamp((RS.deploy-0.4)/0.6,0,1),rate=dt/(RS.slapRate<2?1.0:0.3);
     if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);else if(tgt<RS.slide&&RS.jam<0.012&&RS.pack<0.010)RS.slide=Math.max(tgt,RS.slide-rate);}
-  RS.jam=0;RS.pack=0;const n=RS.hb.length;if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
+  RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;RS.netUp=!!z&&mt>z.rim+0.01&&mt>bodyHeight()+0.005;}  // fuel pushing the net up above the rimif(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -1002,7 +1015,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
   if(H.ext&&o.hx<H.ext.from){const dx=o.hx-H.ext.from,dz=o.hz-H.ext.floor,d=Math.hypot(dx,dz);if(d<R&&d>1e-9){o.hx=H.ext.from+dx/d*R;o.hz=H.ext.floor+dz/d*R;const vn=(o.hvx*dx+o.hvz*dz)/d;if(vn<0){o.hvx-=1.2*vn*dx/d;o.hvz-=1.2*vn*dz/d;}}}
-  if(o.hz>H.top-R){o.hz=H.top-R;if(o.hvz>0)o.hvz=0;}}
+  {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(o.hvz>0)o.hvz=0;}}}
 // what the shooter can actually reach: fuel sitting at the feeder (turret) or in the back row (dumper lanes)
 function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+0.06)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
@@ -2081,19 +2094,21 @@ let NETTEX=null;
 function netTex(){if(NETTEX)return NETTEX;const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.clearRect(0,0,128,128);g.strokeStyle='rgba(22,22,24,0.95)';g.lineWidth=3;
   for(let k=-128;k<=256;k+=32){g.beginPath();g.moveTo(k,0);g.lineTo(k+128,128);g.stroke();g.beginPath();g.moveTo(k,128);g.lineTo(k+128,0);g.stroke();}
   NETTEX=new THREE.CanvasTexture(c);NETTEX.wrapS=NETTEX.wrapT=THREE.RepeatWrapping;NETTEX.anisotropy=4;return NETTEX;}
-// four net walls + corner posts above the hopper (robot frame: x fwd, y up, z = -left)
-function buildNet(grp){const H=RP.hop,B=RP._base,y0=B.top-0.03,y1=H.top,ht=y1-y0,g=new THREE.Group();
-  const mat=new THREE.MeshStandardMaterial({map:netTex(),transparent:true,alphaTest:0.3,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x222226});
-  const post=new THREE.MeshStandardMaterial({color:0x2a2c30,roughness:0.5,metalness:0.6});
-  const mk=(w)=>{const t=netTex().clone();t.needsUpdate=true;t.repeat.set(Math.max(1,w/0.05),Math.max(1,ht/0.05));const m=mat.clone();m.map=t;return new THREE.Mesh(new THREE.PlaneGeometry(1,ht),m);};
-  const L=mk(0.6),R=mk(0.6),Bk=mk(H.y1-H.y0),F=mk(H.y1-H.y0);[L,R,Bk,F].forEach(m=>{m.position.y=y0+ht/2;m.castShadow=false;g.add(m);});
-  Bk.rotation.y=Math.PI/2;Bk.scale.x=H.y1-H.y0;Bk.position.set(H.x0,y0+ht/2,-(H.y0+H.y1)/2);F.rotation.y=Math.PI/2;F.scale.x=H.y1-H.y0;
-  const posts=[];for(let i=0;i<4;i++){const p=new THREE.Mesh(new THREE.CylinderGeometry(0.009,0.009,ht+0.03,8),post);p.position.y=y0+ht/2;g.add(p);posts.push(p);}
-  grp.add(g);linearize(g);return {g,L,R,F,posts,H};}
-function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const H=N.H,x0=H.x0,x1=H.x1,len=x1-x0,cx=(x0+x1)/2;N.L.scale.x=len;N.L.position.set(cx,N.L.position.y,-H.y1);N.R.scale.x=len;N.R.position.set(cx,N.R.position.y,-H.y0);N.F.position.set(x1,N.F.position.y,-(H.y0+H.y1)/2);[[x0,H.y0],[x0,H.y1],[x1,H.y0],[x1,H.y1]].forEach((c,i)=>{N.posts[i].position.x=c[0];N.posts[i].position.z=-c[1];});}
-function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const H=N.H,x0=H.x0,x1=hopFront(),len=Math.max(0.05,x1-x0),cx=(x0+x1)/2;
-  N.L.scale.x=len;N.L.position.set(cx,N.L.position.y,-H.y1);N.R.scale.x=len;N.R.position.set(cx,N.R.position.y,-H.y0);N.F.position.set(x1,N.F.position.y,-(H.y0+H.y1)/2);
-  const c=[[x0,H.y0],[x0,H.y1],[x1,H.y0],[x1,H.y1]];N.posts.forEach((p,i)=>{p.position.x=c[i][0];p.position.z=-c[i][1];});}
+// the net: a grid pinned at the hopper rim; each frame its points rise over the fuel pushing up into it
+function buildNet(grp){const g=new THREE.Group(),NX=24,NY=20,geo=new THREE.PlaneGeometry(1,1,NX,NY);geo.rotateX(-Math.PI/2);
+  const t=netTex().clone();t.needsUpdate=true;t.repeat.set(2,2);
+  // soft alpha (no hard alpha test): far away the cords blend into a dark veil instead of vanishing
+  const mat=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x15171a});
+  const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:''};}
+function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(const o of RS.hb)if(o.hz+R>z.rim-0.01)up.push(o);
+  {const t=N.m.material.map;t.repeat.set(Math.max(0.5,(z.x1-z.x0)/0.24),Math.max(0.5,(z.y1-z.y0)/0.24));}  // ~6 cm diamonds
+  const key=z.x0.toFixed(3)+z.x1.toFixed(3)+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
+  for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
+    let h=z.rim;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
+    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e),-y);}
+  P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
+function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
+function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);}
 function animateComps(mesh){updateNet(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
   if(RP.kind==='dumper'){const ia=clamp(RS.deploy/0.6,0,1),sl=RS.slide||0;
@@ -2682,7 +2697,7 @@ const SCHEMA=[
   {g:'Robot'},
   {k:'robot',l:'Robot',t:'select',o:[['5829','5829 · dumper, slapdown intake'],['9995','9995 · turret shooter, rack intake'],['mk5n','MK5n drive base only']],rebuild:9,hint:'All three drive on your MK5n swerve (TunerConstants).'},
   {k:'field',l:'Field',t:'select',o:[['rebuilt','REBUILT 2026 (official CAD)'],['practice','Generic practice field']],rebuild:9},
-  {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A net on top of the hopper roughly doubles capacity, but the robot no longer fits under the trench.'},
+  {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
   {k:'tallCAD',l:'Use exact CAD height (9995)',t:'check',rebuild:8,hint:'9995 measures 22.46 in, 0.21 in over the 22.25 in trench. Off = 22.2 in.'},
   {k:'team',l:'Team number',t:'text',rebuild:1},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
