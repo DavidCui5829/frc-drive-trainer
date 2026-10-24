@@ -99,6 +99,10 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
+**Online** (Multiplayer → Online): host a room and share the 4-letter code, or join one. Up to six drivers, each on their
+own computer; the host's page runs the match and the others see it in real time with their own robot predicted
+locally. Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
+
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
 position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
 picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (pulses at most every

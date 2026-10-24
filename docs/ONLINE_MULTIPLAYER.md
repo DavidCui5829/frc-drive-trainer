@@ -1,3 +1,36 @@
+# Online multiplayer
+
+**Status: built (option A below).** Menu → Multiplayer → Online. One driver clicks *Host a room* and reads out the
+4-letter code; up to five teammates type it and click *Join*. Everyone drives the robot, alliance and station they
+picked in Single player (the host moves a joiner to the next free station if theirs is taken). The host starts a
+practice match or free drive for everyone; anyone can leave, and the host closing the room ends it for all.
+
+How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
+
+- **Transport:** WebRTC data channels via [PeerJS](https://peerjs.com) 1.5.4 (loaded from cdnjs on first use), its free
+  public signalling server and its default STUN/TURN servers. Room code `ABCD` = peer id `awtybots5829-rebuilt-abcd`.
+  Nothing to run or pay for. The single-file build works too, as long as the browser can reach those servers.
+- **Host authoritative:** the host's page runs the match. Each joiner is one more driver context on the host (the same
+  machinery as splitscreen), fed by the joiner's controls (sticks after deadband, buttons), ~30 messages a second; if
+  none arrive for a second the robot gets neutral controls. Robot-vs-robot contacts are checked for every pair.
+- **Snapshots:** 20 a second: every robot's pose, velocity, module angles, mechanism state, battery; the clock, phase,
+  shift order and score; fuel as 16-bit cm positions, only the pieces that moved, with a full refresh every 2 s and
+  for each new joiner. Match sounds and the results screen are sent as events.
+- **Joiners:** other robots and the fuel are drawn 100 ms in the past, interpolated between snapshots. The joiner's own
+  robot is **predicted**: the page runs the same drivetrain physics for it locally, so it answers the sticks at once,
+  and each snapshot pulls it toward the host's state extrapolated by half the measured round trip (eased over
+  ~120 ms; snapped if more than 1 m or 1 rad off). Prediction runs at the host's measured sim speed, so a slow host
+  computer doesn't make joiners run ahead.
+- **Test:** `tests/online.mjs` opens two browsers, hosts, joins, drives the joiner, starts a match and leaves.
+
+Limits: the host's computer does all the physics for everyone (a slow laptop slows the match for all); fuel pickups
+and collisions with other robots are host-only, so a joiner sees them corrected a moment later; no TURN of our own
+(PeerJS's shared TURN covers most school and home networks, but not all).
+
+---
+
+## Original options and recommendation (kept for reference)
+
 # Online multiplayer: options and recommendation
 
 Scope: up to ~10 AwtyBots members, a few at a time (one match = up to 6 drivers). No public matchmaking, no accounts.

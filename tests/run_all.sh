@@ -33,4 +33,10 @@ run shoot.mjs "$D" 5829 '[{"x":3.52,"y":0.66,"th":0,"n":16},{"x":5.75,"y":0.66,"
 run shoot.mjs "$D" 9995 '[{"x":3.52,"y":0.66,"th":0,"n":16},{"x":5.75,"y":0.66,"th":3.14,"n":16}]'
 run start.mjs "$D" blue
 run start.mjs "$D" red
+run settings.mjs "$D"
+run shots.mjs "$D"
+run trenchstop.mjs "$D"
+run hubwall.mjs "$D" 5829
+run hubwall.mjs "$D" 9995
+run online.mjs "$D"
 exit $fail
