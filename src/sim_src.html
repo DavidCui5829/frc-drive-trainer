@@ -34,6 +34,7 @@ body{font-family:var(--f-body);font-size:14px;-webkit-font-smoothing:antialiased
 #score .clock .m{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-top:2px}
 /* toolbar */
 body.ui-off .hud:not(#toast):not(#pausedTag){display:none!important}
+body.no-tools #tools,body.no-info #drill,body.no-tele #tele{display:none!important}
 #uiShow{display:none;position:fixed;z-index:30;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));font:600 12px var(--f-body);letter-spacing:.04em;color:var(--text);border:0;padding:7px 12px;cursor:pointer;opacity:.5}
 #uiShow:hover{opacity:1}body.ui-off #uiShow{display:block}
 #tools{top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-end}
@@ -78,21 +79,50 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 /* toast */
 #toast{top:calc(84px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 22px var(--f-display);letter-spacing:.05em;text-transform:uppercase;padding:6px 16px;opacity:0;transition:opacity .25s}
 #toast.show{opacity:1}
-/* drawer */
-#drawer{position:fixed;z-index:11;top:0;right:0;bottom:0;width:min(360px,100%);background:var(--panel-solid);border-left:1px solid var(--line);transform:translateX(102%);transition:transform .22s ease;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-#drawer.open{transform:none}
-#drawer header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
-#drawer header h2{margin:0;font:700 20px var(--f-display);letter-spacing:.05em;text-transform:uppercase}
-#drawer .body{overflow-y:auto;padding:6px 16px 20px;padding-right:max(16px,env(safe-area-inset-right,0px))}
-#drawer h3{font:600 11px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:18px 0 6px}
-.field{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:6px 0;border-bottom:1px solid rgba(150,180,200,.08)}
-.field label{font-size:13px}
-.field .v{font-family:var(--f-mono);font-size:12px;color:var(--dim)}
-.field input[type=range]{grid-column:1/3;width:100%;accent-color:var(--piece)}
-.field small{grid-column:1/3;color:var(--dim);font-size:11px;line-height:1.35}
-.field select,.field input[type=text]{background:#0a0e12;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:4px 6px;font:13px var(--f-body)}
-.field input[type=checkbox]{width:18px;height:18px;accent-color:var(--piece)}
-#drawer .foot{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+/* settings: full-screen, tabbed (General / Display / Robot / Keyboard / Controller); every change saves at once */
+#drawer{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;background:radial-gradient(1000px 600px at 50% -10%,rgba(19,90,50,.32),rgba(5,10,7,0) 60%),#050a07;opacity:0;visibility:hidden;transition:opacity .16s ease,visibility .16s;padding-top:env(safe-area-inset-top,0px)}
+#drawer.open{opacity:1;visibility:visible}
+#drawer .sx-title{font:800 clamp(40px,7vh,68px)/1 var(--f-display);letter-spacing:.02em;text-transform:uppercase;margin:clamp(14px,4vh,40px) 0 clamp(12px,3vh,26px)}
+#drawer .sx-w{width:min(980px,calc(100% - 32px));box-sizing:border-box}
+.sx-tabs{display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:12px;background:#0b130e}
+.sx-tabs button{flex:1;min-width:0;padding:11px 6px;border:0;border-radius:8px;background:none;color:var(--dim);font:700 clamp(14px,1.6vw,18px) var(--f-display);letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.sx-tabs button:hover{color:var(--text)}
+.sx-tabs button[aria-selected=true]{background:var(--gold);color:#16130a}
+.sx-body{flex:1;min-height:0;overflow-y:auto;padding:6px 0 18px;scrollbar-width:thin}
+.sx-gh{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 8px;font-size:15px;color:var(--text)}
+.sx-gh .st{font-size:14px;color:var(--dim)}.sx-gh .st i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#6b756c;margin-right:8px;vertical-align:1px}.sx-gh .st.on i{background:var(--ok)}
+.sx-card{border:1px solid var(--line);border-radius:12px;background:rgba(14,23,18,.92);overflow:hidden}
+.sx-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;min-height:64px}
+.sx-row+.sx-row{border-top:1px solid var(--line)}
+.sx-lab{min-width:0;font-size:17px}.sx-lab small{display:block;font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.35;max-width:520px}
+.sx-lab .sub{font-size:14px;color:var(--dim);margin-left:10px}
+.sx-ctl{flex:0 0 auto;display:flex;align-items:center}
+.sx-box{width:min(490px,46vw);height:52px;display:flex;align-items:center;gap:14px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:#0a110c}
+.sx-box output{min-width:62px;text-align:right;font:600 16px var(--f-body);color:var(--text)}
+.sx-box input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:22px;background:none;cursor:pointer;--p:50%}
+.sx-box input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold) var(--p),#2b352d var(--p))}
+.sx-box input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold) var(--p),#2b352d var(--p))}
+.sx-box input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:#f3f1ea;border:0;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sx-box input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#f3f1ea;border:0}
+.sx-box input[type=range]:focus-visible::-webkit-slider-thumb{outline:2px solid var(--gold-2);outline-offset:2px}
+.sx-cyc{justify-content:space-between;padding:0 6px}
+.sx-cyc button{width:40px;height:40px;border:0;border-radius:8px;background:none;color:var(--dim);font-size:22px;cursor:pointer}.sx-cyc button:hover{color:var(--text);background:rgba(255,255,255,.05)}
+.sx-cyc span{flex:1;text-align:center;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sx-tog{display:flex;padding:4px;border:1px solid var(--line);border-radius:10px;background:#0a110c}
+.sx-tog button{min-width:58px;padding:7px 14px;border:0;border-radius:7px;background:none;color:var(--dim);font:600 15px var(--f-body);cursor:pointer}
+.sx-tog button[aria-pressed=true]{background:#f3f1ea;color:#121510}
+.sx-key{min-width:150px;height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:#0a110c;color:var(--text);font:600 16px var(--f-body);cursor:pointer}
+.sx-key:hover{border-color:var(--gold)}.sx-key.wait{border-color:var(--gold);color:var(--gold-2);animation:sxBlink 1s infinite}
+@keyframes sxBlink{50%{opacity:.55}}
+.sx-txt{width:120px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#0a110c;color:var(--text);font:600 16px var(--f-body)}
+.sx-act{height:44px;padding:0 18px;border:1px solid var(--line);border-radius:10px;background:#0a110c;color:var(--text);font:600 15px var(--f-body);cursor:pointer}.sx-act:hover{border-color:var(--gold)}
+.sx-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 24px;padding:14px 20px}
+.sx-map div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(170,200,150,.08);font-size:14px}.sx-map b{color:var(--gold-2);font-weight:600}
+.sx-note{display:flex;justify-content:space-between;gap:16px;margin:14px 2px 0;font-size:14px;color:var(--dim)}
+.sx-bar{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;gap:12px;padding:14px max(16px,4vw) calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:rgba(5,9,6,.9)}
+.sx-big{min-width:min(300px,42vw);height:60px;border:1px solid var(--line);border-radius:10px;background:#0b130e;color:var(--text);font:700 22px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+.sx-big:hover{border-color:var(--gold);color:var(--gold-2)}
+@media (max-width:720px){.sx-row{flex-wrap:wrap;padding:12px 14px}.sx-ctl{flex:1 1 100%}.sx-box{width:100%}.sx-tabs button{font-size:13px;letter-spacing:.02em}.sx-note{flex-direction:column;gap:4px}}
 /* help */
 #help{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.62);padding:16px}
 #help .card{max-width:760px;width:100%;max-height:100%;overflow:auto;background:var(--panel-solid);border:1px solid var(--line);border-radius:10px;padding:22px 24px}
@@ -114,6 +144,26 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .mscr[hidden]{display:none!important}
 #scr-home{justify-content:center;padding-bottom:28px}
 .mseason{font:500 22px var(--f-body);color:#a3a6ab;margin:0 0 6px 6px}
+/* team logo (assets/logo.png when present) */
+.tlogo{display:none;object-fit:contain}.has-logo .tlogo{display:inline-block}
+.mseason .tlogo{width:64px;height:64px;vertical-align:middle;margin:-10px 12px -8px 0}
+#loader .tlogo{width:clamp(90px,14vh,150px);height:auto;margin-bottom:14px;filter:drop-shadow(0 6px 24px rgba(0,0,0,.6))}
+/* leaderboard */
+.lbwrap{width:100%;max-width:920px;margin:0 auto}
+.lbme{display:flex;justify-content:space-between;gap:12px;margin:6px 2px 10px;color:#a3a6ab;font-size:15px}.lbme b{color:var(--gold-2)}
+.lbt{width:100%;border-collapse:collapse;font-size:17px}
+.lbt th{text-align:left;font:600 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#8d958e;padding:6px 14px;border-bottom:1px solid #213026}
+.lbt td{padding:11px 14px;border-bottom:1px solid #18221b}.lbt tr.me td{background:rgba(225,176,65,.12)}
+.lbt .rk{width:52px;font:800 22px var(--f-display);color:var(--gold)}.lbt .v{text-align:right;font:700 21px var(--f-display);white-space:nowrap}.lbt .rb{color:#a3a6ab;width:90px}
+.lbt .empty td{color:#8d958e;text-align:center;padding:28px}
+/* first visit: driver name */
+#nameDlg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(3,6,4,.82);backdrop-filter:blur(6px);padding:16px}
+#nameDlg form{width:min(460px,100%);box-sizing:border-box;padding:28px;border-radius:14px;border:1px solid var(--line);background:#0c140f;text-align:center}
+#nameDlg h2{margin:6px 0 8px;font:800 36px/1 var(--f-display);text-transform:uppercase}#nameDlg p{margin:0 0 18px;color:#a3a6ab;line-height:1.45}
+#nameDlg input{width:100%;box-sizing:border-box;height:52px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#070c09;color:var(--text);font:600 20px var(--f-body);text-align:center}
+#nameDlg input:focus{outline:2px solid var(--gold);outline-offset:1px}
+#nameDlg .row{display:flex;gap:10px;margin-top:16px}#nameDlg .row button{flex:1}
+#nameDlg .tlogo{width:96px;height:96px}
 .mtitle{margin:0;font:800 clamp(84px,14vw,190px)/.86 var(--f-display);letter-spacing:-.01em;color:#ecebe7;text-transform:uppercase}
 .mlist{display:flex;flex-direction:column;gap:4px;margin-top:34px;max-width:840px}
 .mitem{all:unset;cursor:pointer;display:flex;align-items:center;gap:22px;padding:4px 26px 4px 0;border-radius:14px;font:700 clamp(34px,5vw,60px)/1.08 var(--f-display);text-transform:uppercase;color:#6f7175}
@@ -296,7 +346,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   </div>
   <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span>Match results from this simulation</span></footer>
 </div>
-<div id="loader" role="status" aria-live="polite"><div class="ld-in"><div class="ld-team">AwtyBots · FRC 5829 · Drive Trainer</div><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="ld-bar"><i></i></div><div class="ld-txt" id="ldTxt">Loading</div></div></div>
+<div id="loader" role="status" aria-live="polite"><div class="ld-in"><img class="tlogo" alt="" data-logo><div class="ld-team">AwtyBots · FRC 5829 · Drive Trainer</div><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="ld-bar"><i></i></div><div class="ld-txt" id="ldTxt">Loading</div></div></div>
 <div id="stage"></div>
 
 <div id="score" class="hud panel">
@@ -354,7 +404,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <div id="hint" class="hud panel">
   <div id="pad"><i></i><span id="padTxt">No controller — press any button on it</span></div>
   <span class="det"><b>Left stick</b> drive · <b>Right stick</b> rotate · <b>A</b> X-brake · <b>B</b> point wheels · <b>LB</b> reset heading<br></span>
-  <span class="det">Keys: <b>WASD</b> drive · <b>J/L</b> or <b>Q/E</b> turn · <b>L-Shift</b> intake · <b>Space</b> shoot · <b>O</b> outtake · <b>G</b> retract · <b>X</b> brake · <b>Z</b> slow · <b>F</b> heading · <b>R</b> reset · <b>C</b> view · <b>P</b> pause · <b>U</b> hide UI</span><span class="min"><b>WASD</b> drive · <b>Q/E</b> turn · <b>L-Shift</b> intake · <b>Space</b> shoot · <b>H</b> all controls</span>
+  <span class="det" id="hintKeys"></span><span class="min" id="hintMin"></span>
 </div>
 
 <div id="toast" class="hud panel"></div>
@@ -362,10 +412,12 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <div id="pausedTag" class="hud panel" hidden>Paused</div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
 
-<aside id="drawer" aria-label="Settings">
-  <header><h2>Settings</h2><button class="btn line" id="closeSet">Close</button></header>
-  <div class="body" id="setBody"></div>
-</aside>
+<div id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
+  <h1 class="sx-title">Settings</h1>
+  <div class="sx-tabs sx-w" role="tablist" id="setTabs"><button data-tab="general">General</button><button data-tab="display">Display</button><button data-tab="robot">Robot</button><button data-tab="keyboard">Keyboard</button><button data-tab="controller">Controller</button></div>
+  <div class="sx-body sx-w" id="setBody"></div>
+  <div class="sx-bar"><button class="sx-big" id="closeSet">Back</button><button class="sx-big" id="defaults">Reset</button></div>
+</div>
 
 <div id="plan" hidden>
   <div class="card">
@@ -377,13 +429,14 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 </div>
 <div id="menu">
   <section class="mscr" id="scr-home">
-    <div class="mseason"><b class="mteam">AwtyBots · FRC 5829</b> · 2026 season</div>
+    <div class="mseason"><img class="tlogo" alt="AwtyBots" data-logo><b class="mteam">AwtyBots · FRC 5829</b> · 2026 season</div>
     <h1 class="mtitle">Rebuilt</h1>
     <div class="mlist" id="homeList">
       <button class="mitem" data-nav="resume" id="hResume" hidden>Resume</button>
       <button class="mitem" data-nav="single">Singleplayer</button>
       <button class="mitem" data-nav="multi">Multiplayer</button>
       <button class="mitem" data-nav="drills">Drills</button>
+      <button class="mitem" data-nav="leader">Leaderboard</button>
       <button class="mitem" data-nav="plan">Training plan</button>
       <button class="mitem" data-nav="settings">Settings</button>
       <button class="mitem" data-nav="controls">Controls</button>
@@ -405,7 +458,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spOpt"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
-        <div class="mseg2 small" id="spTog"><button data-t="net">Hopper net</button><button data-t="def">Defender</button><button data-t="sound">Sound</button><button data-t="real">Realistic graphics</button></div>
+        <div class="mseg2 small" id="spTog"><button data-t="net">Hopper net</button><button data-t="pieces">Game pieces</button><button data-t="def">Defender</button><button data-t="sound">Sound</button><button data-t="real">Realistic graphics</button></div>
       </div>
       <div>
         <div class="mlabrow"><span class="mlab">Starting spot</span><button class="mlink" id="spReset">&#8634; Reset spot</button></div>
@@ -460,6 +513,19 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
   </section>
 
+  <section class="mscr" id="scr-leader" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
+    <h2 class="mh">Leaderboard</h2>
+    <div class="lbwrap">
+      <div class="mseg2" id="lbBoards"><button data-b="match">Practice match</button><button data-b="targets">Targets</button><button data-b="gates">Gates</button><button data-b="aim">Aim</button><button data-b="snaps">Snaps</button><button data-b="cycles">Cycles</button><button data-b="calls">Calls</button></div>
+      <div class="mseg2 small" id="lbRobots"><span class="lb">Robot</span><button data-r="all">All</button><button data-r="5829">5829</button><button data-r="9995">9995</button><button data-r="mk5n">MK5n</button></div>
+      <div class="lbme"><span id="lbMe"></span><span id="lbState"></span></div>
+      <table class="lbt" id="lbTab"></table>
+      <div class="mhint" id="lbNote">Your best practice-match score and drill times post automatically. Only stock drivetrain settings count (speed, grip, current limits, rotation rate).</div>
+    </div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
+  </section>
+
   <section class="mscr" id="scr-rules" hidden>
     <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
     <h2 class="mh">Rules</h2>
@@ -479,6 +545,8 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
   </section>
 </div>
+<div id="nameDlg" hidden><form id="nameForm" autocomplete="off"><img class="tlogo" alt="" data-logo><h2>Welcome, driver</h2><p>Pick a name for the AwtyBots leaderboard. Your best match score and drill times post under it. You can change it later in Settings.</p>
+  <input id="nameIn" maxlength="20" placeholder="Driver name" aria-label="Driver name" spellcheck="false"><div class="row"><button type="button" class="mbig2" id="nameSkip">Skip</button><button type="submit" class="mbig2 go">Continue</button></div></form></div>
 <div id="help" hidden>
   <div class="card">
     <h1>5829 <span>Drive</span> Trainer</h1>
@@ -524,14 +592,15 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:64,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,tol:'normal',ballCount:44,vectors:false};
-let S=Object.assign({},DEFAULTS);
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
+if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
 let BEST={targets:null,gates:null,aim:null,snaps:null,cycles:null,calls:null};
 try{const b=localStorage.getItem('drivetrainer5829best');if(b)Object.assign(BEST,JSON.parse(b));}catch(e){}
-function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}}
+function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}if(typeof lbSyncBest==='function')lbSyncBest();}
 
 /* ---------------- constants ---------------- */
 const K={driveRatio:6.026785714285714,wheelR:2*IN,modX:10.875*IN,modY:10.875*IN,physX:10.875*IN,physY:10.875*IN,
@@ -560,7 +629,7 @@ const ROBOTS={
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
     hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.20,r:0.17},belt:1.6},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
-    netZone:{x0:0.31,x1:0.075,slide:0.305},
+    netZone:{x0:0.31,x1:0.31,slide:0.305},
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
@@ -569,9 +638,12 @@ const ROBOTS={
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
       ferryRpm:[[1,1290],[1.5,1704],[2,2059],[3,2667],[4,3194],[5,3669],[6,4110],[7,4525],[8,4920],[9,5300],[10,5500],[13,5500]]}},
-  '5829':{key:'5829',name:'5829 · dumper',team:'5829',model:'r5829',mass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
+  '5829':{key:'5829',name:'5829 · dumper',team:'5829',model:'r5829',finish:'real',
+    // CAD colours that differ from the real robot (team photos): orange plates are black, roller sleeves royal blue, compliant wheels bright green
+    recolor:[[[0.96,0.47,0],[0.014,0.014,0.015]],[[0.94,0.24,0],[0.014,0.014,0.015]],[[1,0.53,0],[0.014,0.014,0.015]],[[0.34,0.62,0.85],[0.012,0.085,0.66]],[[0.55,0.76,0.90],[0.012,0.085,0.66]],[[0.10,0.43,0.03],[0.03,0.50,0.04]],[[0.10,0.56,0.51],[0.62,0.63,0.64]]],  // linear RGB; teal truss plates are raw aluminiummass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
     modX:0.2985,modY:0.2985,hx:0.440,hy:0.440,frameHX:0.343,frameHY:0.343,kind:'dumper',cap:48,
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
+    netZone:{rim:0.521},
     hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
     intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
@@ -609,7 +681,8 @@ const NET={h:0.24};
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 function netZone(slide){if(S.net===false||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
-  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:RP._base?RP._base.top:H.top}:null;}
+  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:netRim()}:null;}
+function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();if(!z)return top;const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);if(d<=0)return top;
   const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
@@ -648,11 +721,11 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?netTop():0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){const h=RP._base?RP._base.height:RP.height;return S.tallCAD&&RP.heightCAD?RP.heightCAD:h;}
-function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?RP._base.top+NET.h+0.03:0;}
+function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
-function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=netTop()>bodyHeight()+0.01?buildSDF(netTop()):null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16);}
+function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=netTop()>bodyHeight()+0.01?buildSDF(netTop()):null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16);}
 // grid sampling in field coords (grid i grows with CAD x = 8.27 - x, j with CAD y = 4.035 - y)
 function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
   if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
@@ -671,6 +744,9 @@ function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p
 // with its bumpers, but its net cannot go under the trench.
 function netPoints(b){if(!b.isPlayer||!FMAP.sdfN||!RP.hop||!RS.netUp)return null;const z=netZone();if(!z)return null;const x0=z.x0,x1=z.x1,p=[],st=0.03;
   for(let x=x0;x<=x1+1e-9;x+=st)p.push([x,z.y0],[x,z.y1]);for(let y=z.y0+st;y<z.y1-1e-9;y+=st)p.push([x0,y],[x1,y]);return p;}
+// 5829 hood (rear, above the shooter): raised, it stands above the trench roof (0.565 m) and stops the robot from being pushed under
+const HOOD_PTS=[];for(let lx=-0.34;lx<=-0.139;lx+=0.05)for(const ly of [-0.30,0,0.30])HOOD_PTS.push([lx,ly]);
+function hoodUnder(b){if(!FMAP.sdfH)return false;const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of HOOD_PTS)if(sdfAt(FMAP.sdfH,b.x+lx*c-ly*s,b.y+lx*s+ly*c)<-0.03)return true;return false;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=b.isPlayer?FMAP.sdfN:null;
@@ -678,6 +754,8 @@ function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
   const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
+  // 5829: with the hood up the back of the robot is ~0.62 m tall and hits the trench (hood points vs the 0.62 m map)
+  if(b.isPlayer&&RP.kind==='dumper'&&RS.hood>0.1&&FMAP.sdfH){const H=FMAP.sdfH;for(const [lx,ly] of HOOD_PTS){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(H,px,py);if(d<0)pen.push([d,lx,ly,H]);}}
   const np=nsd?netPoints(b):null;if(np)for(const [lx,ly] of np){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(nsd,px,py);if(d<0)pen.push([d,lx,ly,nsd]);}
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
@@ -1076,21 +1154,23 @@ function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o 
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
-function rumble(ms,strong,weak){if(S.rumble===false)return;try{const g=pad.gp,a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:weak,strongMagnitude:strong});}catch(e){}}
-function onIntake(){if(simTime-RS.rumbleT>0.07){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
+function rumble(ms,strong,weak){const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=pad.gp,a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
+function onIntake(){if(simTime-RS.rumbleT>0.35){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
 function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
-  if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);toast('Auto over · 3 s scoring');}}
+  if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(Math.random()<0.5?'red':'blue');
-      match.phase='teleop';match.t=140;match.ph=1;toast((SHIFT.first==='blue'?'Blue':'Red')+(a.blue===a.red?' drawn by FMS':' scored more in auto')+': their hub is off in Shift 1');}}
-  else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){const live=ph.active[ownAl()];toast(ph.label+(ph.idx===6?': both hubs live':live?': your hub is LIVE, score':': your hub is off, collect fuel'));matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
+      match.phase='teleop';match.t=140;match.ph=1;}}
+  else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,250);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,2800);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
+// a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
+function disableIfOff(){if(robotsEnabled())return;RS.want=RS.shoot=RS.eject=RS.retract=false;player.req={type:'field',vx:0,vy:0,w:0};}
 function robotsEnabled(){return !(match.on&&(match.over||match.phase==='delay'||match.phase==='post'));}
 function hubPhase(){const both={blue:true,red:true};if(!(match.on&&FM==='rebuilt'))return {idx:0,left:0,active:both,label:'',code:''};
   if(match.phase==='auto')return {idx:0,left:match.t,active:both,label:'Auto',code:'A'};
@@ -1191,7 +1271,9 @@ function stepShooter(dt){
     aimX=tx;aimY=ty;d=Math.hypot(tgt.x-rx,tgt.y-ry);}
   SHOT.d=d;RS.aimX=aimX;RS.aimY=aimY;
   // hood (tucks near the trench) and flywheel
-  const tucked=nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
+  // hub shots (5829): the hood stays up against the trench and is the hard stop; it only tucks if it is already under the trench.
+  // Ferry shots keep the team code's lock (0.8 m buffer + 0.5 s lookahead) so the robot can drive under while holding shoot.
+  const tucked=RP.kind==='dumper'&&mode==='hub'?hoodUnder(b):nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   RS.hoodT=hoodT;RS.hoodDeg+=clamp(hoodT-RS.hoodDeg,-SH.hoodRate*dt,SH.hoodRate*dt);const hoodOK=Math.abs(RS.hoodDeg-RS.hoodT)<=SH.hoodTol;
   RS.rpmT=rpmT;RS.rpm+=clamp((rpmT-RS.rpm)/SH.fwTau*dt,-SH.fwAccel*dt,SH.fwAccel*dt);
@@ -1551,6 +1633,15 @@ function defenderBrain(){
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
+// rebindable keys (Settings → Keyboard), stored as KeyboardEvent.code so they follow the key's position, not the layout
+const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'KeyE',intake:'ShiftLeft',shoot:'Space',eject:'KeyO',retract:'KeyG',brake:'KeyX',slow:'KeyZ',seed:'KeyF',reset:'KeyR',view:'KeyC',pause:'KeyP',hideUI:'KeyU'};
+const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
+  ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset robot'],['view','Change view'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
+const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
+// fixed extras (arrows, J/L turn) unless the driver bound that key to something else
+const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
+function keyName(c){if(!c)return '—';const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
+  return m[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');}
 const kb={lx:0,ly:0,rx:0};
 let pad={on:false,blocked:false,id:''}, prevBtn=[], helpOpen=false, paused=false, menuOpen=true, menuStarted=false;
 addEventListener('keydown',e=>{
@@ -1560,41 +1651,44 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(helpOpen&&k!=='h'){closeHelp();return;}
   if(menuOpen){menuKey(e,k);return;}
+  if(settingsOpen()){if(k==='escape')closeSettings();return;}
   if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
-  if(k==='f')seed();
-  else if(k==='r')resetAll();
-  else if(k==='c')cycleCam();
+  const ec=e.code;
+  if(ec===kbCode('seed'))seed();
+  else if(ec===kbCode('reset'))resetAll();
+  else if(ec===kbCode('view'))cycleCam();
   else if(k==='\\'&&SPLIT){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
-  else if(k==='p')togglePause();
-  else if(k==='u')toggleUI();
+  else if(ec===kbCode('pause'))togglePause();
+  else if(ec===kbCode('hideUI'))toggleUI();
   else if(k==='h')helpOpen?closeHelp():openHelp();
   else if(k==='1'||k==='2'||k==='3')setStation(+k);
-  else if(k==='escape'){if($('drawer').classList.contains('open'))$('drawer').classList.remove('open');else if(planOpen)closePlan();else openMenu();}
+  else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openMenu();}
 });
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
 addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}});
 addEventListener('blur',()=>{keys.clear();codes.clear();});
-const kIntake=()=>codes.has('ShiftLeft'),kShoot=()=>keys.has(' ')||!!window.__forceShoot,kEject=()=>keys.has('o'),kRetract=()=>keys.has('g');
+const kIntake=()=>kdA('intake'),kShoot=()=>kdA('shoot')||!!window.__forceShoot,kEject=()=>kdA('eject'),kRetract=()=>kdA('retract');
 function readPad(){
   let gp=null;
-  try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected){gp=p;break;}}catch(e){pad.blocked=true;}
+  try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected&&(S.padSel==='auto'||!S.padSel||p.id===S.padSel)){gp=p;break;}
+    if(!gp)for(const p of pads)if(p&&p.connected){gp=p;break;}}catch(e){pad.blocked=true;}
   pad.on=!!gp;pad.id=gp?gp.id:'';pad.gp=gp;
   return gp;
 }
 let stick={lx:0,ly:0,rx:0,a:false,b:false};
 function pollInput(dt){
   const gp=readPad();
-  const slow=(codes.has('ShiftRight')||keys.has('z'))?0.5:1;
-  const tgt={lx:((keys.has('d')?1:0)-(keys.has('a')?1:0))*slow,ly:((keys.has('s')?1:0)-(keys.has('w')?1:0))*slow,rx:((keys.has('e')||keys.has('l')||keys.has('arrowright')?1:0)-(keys.has('q')||keys.has('j')||keys.has('arrowleft')?1:0))*slow};
+  const slow=(kAlt('ShiftRight')||kdA('slow'))?0.5:1;
+  const tgt={lx:((kdA('right')?1:0)-(kdA('left')?1:0))*slow,ly:((kdA('back')?1:0)-(kdA('fwd')?1:0))*slow,rx:((kdA('rotR')||kAlt('KeyL')||kAlt('ArrowRight')?1:0)-(kdA('rotL')||kAlt('KeyJ')||kAlt('ArrowLeft')?1:0))*slow};
   const dk=5*Math.max(0,dt);for(const k of ['lx','ly','rx'])kb[k]+=clamp(tgt[k]-kb[k],-dk,dk);
-  let lx=kb.lx,ly=kb.ly,rx=kb.rx,a=keys.has('x'),b=false;
+  let lx=kb.lx,ly=kb.ly,rx=kb.rx,a=kdA('brake'),b=false;
   if(gp){
     const ax=gp.axes;const glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;
     if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
-    const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed);
+    const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed);
     a=a||bt(0);b=bt(1);
     const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;RS.want=av(6)>0.3||kIntake();RS.shoot=av(7)>0.3||kShoot();RS.eject=bt(5)||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
-    const edge=i=>bt(i)&&!prevBtn[i];
+    const edge=i=>bt(i)&&!prevBtn[mb(i)];
     if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
     else if(menuOpen)menuPad(edge);
     else{
@@ -1647,7 +1741,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){pollInput(0.02);robotPeriodic();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -1675,22 +1769,26 @@ function step(){
 const stageEl=$('stage');
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
-renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 stageEl.appendChild(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0f14);scene.fog=new THREE.Fog(0x0d1116,34,85);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090c);scene.fog=new THREE.Fog(0x090c10,30,80);
 let camera=new THREE.PerspectiveCamera(S.fov,1,0.04,200);
 const fp=(x,y,h)=>new THREE.Vector3(x-L/2,h,-(y-W/2));
 
-scene.add(new THREE.HemisphereLight(0xe8eeff,0x3a3e44,0.42));
-const sun=new THREE.DirectionalLight(0xffffff,0.95);sun.position.set(-3,16,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+/* cinematic arena light: dim ambient, a warm key from the stage truss (the shadow caster), two soft pools of light over the
+   field that fall off toward the walls, and a cool back light that rims the robots */
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2d33,0.30));
+const sun=new THREE.DirectionalLight(0xfff0dc,1.12);sun.position.set(-4,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40});sun.shadow.bias=-0.0006;scene.add(sun);
-const fill=new THREE.DirectionalLight(0xbfd3ff,0.25);fill.position.set(6,9,-8);scene.add(fill);
+const fill=new THREE.DirectionalLight(0xbfd3ff,0.16);fill.position.set(6,9,-8);scene.add(fill);
+const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);scene.add(rim);
+for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
 /* image-based light: a dark hall with rows of bright overhead fixtures, baked once into an environment map */
 {const es=new THREE.Scene();
  es.add(new THREE.Mesh(new THREE.BoxGeometry(70,26,50),new THREE.MeshBasicMaterial({color:new THREE.Color(0.03,0.034,0.04),side:THREE.BackSide})));
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(70,50).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(0.11,0.115,0.12)}));fl.position.y=-1.2;es.add(fl);
- const lampM=new THREE.MeshBasicMaterial({color:new THREE.Color(7,6.7,6.1),side:THREE.DoubleSide});
+ const lampM=new THREE.MeshBasicMaterial({color:new THREE.Color(8.5,8.0,7.2),side:THREE.DoubleSide});
  for(let i=-4;i<=4;i++)for(let j=-2;j<=2;j++){const l=new THREE.Mesh(new THREE.PlaneGeometry(2.0,0.9),lampM);l.rotation.x=Math.PI/2;l.position.set(i*5.5,10,j*6.5);es.add(l);}
  for(const [c,x] of [[new THREE.Color(0.05,0.12,0.5),-34.9],[new THREE.Color(0.5,0.06,0.07),34.9]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(30,6),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));b.rotation.y=Math.PI/2;b.position.set(x,3,0);es.add(b);}
  const scr=new THREE.Mesh(new THREE.PlaneGeometry(10,5.6),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.7,1.9),side:THREE.DoubleSide}));scr.rotation.y=Math.PI/2;scr.position.set(34.8,8,0);es.add(scr);
@@ -1755,6 +1853,10 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
  g.setAttribute('uv2',uv.clone());
  const gc=FM==='rebuilt'?grittyCarpet():null;
  window.CARPET=addMesh(g,new THREE.MeshStandardMaterial(gc?{map:gc.map,normalMap:gc.normalMap,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1}),new THREE.Vector3(0,0,0),0,null,false,true);}
+ // photo carpet (grey loop pile, ~16 cm tile) replaces the procedural grit once it has loaded
+ if(gc&&assetURL('carpet')){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
+   TL.load(assetURL('carpet'),t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
+   if(assetURL('carpet_n'))TL.load(assetURL('carpet_n'),t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
 function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,new THREE.MeshStandardMaterial({color,roughness:0.6}),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
 if(FM==='practice'){tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
 tape(5.9,0.02,5.9,W-0.02,0.05,0x2a5bd7);tape(L-5.9,0.02,L-5.9,W-0.02,0.05,0xd6323c);
@@ -2132,11 +2234,14 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
       const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));if(nor)G.setAttribute('normal',new THREE.BufferAttribute(nor,3));G.setAttribute('color',new THREE.BufferAttribute(col,3));G.setIndex(new THREE.BufferAttribute(idx,1));G.computeBoundingSphere();
       const M0=ms[0].material.clone();M0.vertexColors=true;M0.color.setRGB(1,1,1);M0.userData.lin=1;M0.needsUpdate=true;const mesh=new THREE.Mesh(G,M0);mesh.castShadow=ms[0].castShadow;mesh.receiveShadow=true;P.add(mesh);after++;}}
   return [before,after];}
+// team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
+function loadRobotGLB(model,cb){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));});}
 function loadRobotModels(){if(RP.kind==='none')return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
-  loadGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
+  loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
   loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
 function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
+      if(P&&P.recolor&&m.name!=='bumper'){const c=m.color;for(const [f,t] of P.recolor)if(Math.abs(c.r-f[0])<0.03&&Math.abs(c.g-f[1])<0.03&&Math.abs(c.b-f[2])<0.03){m.color.setRGB(t[0],t[1],t[2]);break;}}
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
       m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);return root;}
@@ -2160,10 +2265,45 @@ function realFinish(o){const m=o.material,c=m.color,r=c.r,g=c.g,b=c.b,mx=Math.ma
   else if(r>0.5&&g<0.1&&b<0.1){met=0.55;rough=0.35;}                                        // red-anodised shaft collars
   else{met=0.06;rough=0.5;}                                                                  // orange / tan plastics
   if(col)m.color.copy(col);m.metalness=met;m.roughness=rough;m.envMapIntensity=1.25;m.flatShading=!o.geometry.attributes.normal;m.needsUpdate=true;}
+/* bumpers: rebuilt from the CAD as one continuous pad per side. The CAD halves have chamfered ends (a V-notch with a step at
+   each joint) and chamfered corners; real bumpers butt square. Each side keeps the CAD cross-section (convex hull of that
+   side's profile) and runs straight to a 90-degree mitred corner; a real opening (over 9 cm) in a side stays open. */
+function bumperShell(root){if(root.userData.shell)return root.userData.shell;const T=[];root.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),v=new THREE.Vector3(),m=new THREE.Matrix4();
+  root.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='bumper')return;m.multiplyMatrices(inv,o.matrixWorld);const pa=o.geometry.attributes.position,ix=o.geometry.index,n=ix?ix.count:pa.count;
+    // meshopt-quantized positions are normalized ints; r128's getX does not dequantize
+    const dq=pa.normalized?(pa.array instanceof Int16Array?32767:pa.array instanceof Uint16Array?65535:pa.array instanceof Int8Array?127:255):1;
+    for(let f=0;f+2<n;f+=3){const t=[];for(let k=0;k<3;k++){const q=ix?ix.getX(f+k):f+k;v.set(pa.getX(q)/dq,pa.getY(q)/dq,pa.getZ(q)/dq).applyMatrix4(m);t.push([v.x,v.y,v.z]);}T.push(t);}});
+  const out=[];root.userData.shell=out;if(!T.length)return out;
+  const ext={};for(const [a,sg] of [[0,1],[0,-1],[2,1],[2,-1]]){let e=0;for(const t of T)for(const p of t)e=Math.max(e,sg*p[a]);ext[a+''+sg]=e;}
+  const cr=(o,p,q)=>(p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]);
+  for(const [a,sg] of [[0,1],[0,-1],[2,1],[2,-1]]){const O=ext[a+''+sg],u=a===0?2:0,Op=ext[u+'1'],Om=ext[u+'-1'],iv=[];
+    for(const t of T)if(t.every(p=>Math.abs(sg*p[a]-O)<0.0015)){const us=t.map(p=>p[u]);iv.push([Math.min(...us),Math.max(...us)]);}
+    if(!iv.length)continue;iv.sort((p,q)=>p[0]-q[0]);const mg=[iv[0].slice()];
+    for(const q of iv.slice(1)){const l=mg[mg.length-1];if(q[0]<=l[1]+0.09)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());}  // joints (< 9 cm) close up
+    // cross-section of this side, away from the corners and the joints
+    const pts=[];for(const t of T)for(const p of t){const d=sg*p[a];if(d<O-0.14||p[u]>Op-0.13||p[u]<-Om+0.13)continue;pts.push([d,p[1]]);}
+    if(pts.length<4)continue;pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const L=[],U=[];
+    for(const p of pts){while(L.length>=2&&cr(L[L.length-2],L[L.length-1],p)<=0)L.pop();L.push(p);}
+    for(const p of pts.slice().reverse()){while(U.length>=2&&cr(U[U.length-2],U[U.length-1],p)<=0)U.pop();U.push(p);}
+    const H=L.slice(0,-1).concat(U.slice(0,-1)),k=H.length;if(k<3)continue;
+    const flip=a===0?sg<0:sg>0,at=(d,y,uu)=>a===0?[sg*d,y,uu]:[uu,y,sg*d];
+    const per=[0];for(let i=1;i<=k;i++)per.push(per[i-1]+Math.hypot(H[i%k][0]-H[i-1][0],H[i%k][1]-H[i-1][1]));
+    for(const [p0,p1] of mg){const toP=p1>Op-0.16,toM=p0<-Om+0.16;
+      const us=d=>toM?-(Om-(O-d)):p0,ue=d=>toP?(Op-(O-d)):p1;  // mitred 45-degree joint = square outside corner
+      const P=[],UV=[],S=0.15;const tri=(A,B,C,ta,tb,tc)=>{if(flip){P.push(...A,...C,...B);UV.push(...ta,...tc,...tb);}else{P.push(...A,...B,...C);UV.push(...ta,...tb,...tc);}};
+      for(let i=0;i<k;i++){const j=(i+1)%k,[di,yi]=H[i],[dj,yj]=H[j];const A0=at(di,yi,us(di)),B0=at(dj,yj,us(dj)),A1=at(di,yi,ue(di)),B1=at(dj,yj,ue(dj));
+        const a0=[us(di)/S,per[i]/S],b0=[us(dj)/S,per[i+1]/S],a1=[ue(di)/S,per[i]/S],b1=[ue(dj)/S,per[i+1]/S];tri(A0,B0,B1,a0,b0,b1);tri(A0,B1,A1,a0,b1,a1);}
+      for(let i=1;i<k-1;i++){const c=(q)=>[H[q][0]/S,H[q][1]/S];
+        tri(at(H[0][0],H[0][1],us(H[0][0])),at(H[i+1][0],H[i+1][1],us(H[i+1][0])),at(H[i][0],H[i][1],us(H[i][0])),c(0),c(i+1),c(i));
+        tri(at(H[0][0],H[0][1],ue(H[0][0])),at(H[i][0],H[i][1],ue(H[i][0])),at(H[i+1][0],H[i+1][1],ue(H[i+1][0])),c(0),c(i),c(i+1));}
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));geo.computeVertexNormals();out.push(geo);}}
+  return out;}
 function buildRealRobot(bot,colorMat,label){
   const grp=new THREE.Group();const R=ROBOT3D.clone(true);grp.add(R);
   const bmat=colorMat.clone();bmat.map=fabricTex;bmat.roughness=0.82;bmat.flatShading=true;const bmatF=bmat;
   R.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='bumper')o.material=o.geometry.attributes.normal?bmat:bmatF;});
+  {const sh=bumperShell(ROBOT3D);if(sh.length){R.traverse(o=>{if(o.isMesh&&o.material===bmat)o.visible=false;});for(const g of sh){const sm=new THREE.Mesh(g,bmat);sm.castShadow=sm.receiveShadow=true;grp.add(sm);}}}
   // fabric backing just inside each bumper face: seals hairline seams left where the CAD lettering was
   {const yb=(bot.bumperBottom||0.036)+0.064;for(const [x,z,r,wd] of [[bot.hx-0.002,0,Math.PI/2,2*bot.hy-0.02],[-bot.hx+0.002,0,-Math.PI/2,2*bot.hy-0.02],[0,-bot.hy+0.002,Math.PI,2*bot.hx-0.02],[0,bot.hy-0.002,0,2*bot.hx-0.02]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(wd,0.07),bmat);p.position.set(x,yb-0.004,z);p.rotation.y=r;grp.add(p);}}
   const tex=numberTex(label),nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
@@ -2431,7 +2571,7 @@ function updateCamera(dt){
   if(camMode==='ds'){
     const e=dsEye();camera.position.copy(fp(e.x,e.y,S.eye));
     let yaw=0,pitch=-0.2;
-    if(S.headTrack){const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);yaw=clamp(wrapPi(Math.atan2(dy,dx)-e.fwd),-0.85,0.85);pitch=clamp(-Math.atan2(S.eye-0.1,d),-0.6,-0.08);}
+    if(S.headTrack){const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy);yaw=clamp(wrapPi(Math.atan2(dy,dx)-e.fwd),-0.85,0.85);pitch=clamp(-Math.atan2(S.eye-0.1,d),-0.3,-0.12);}
     const k=1-Math.exp(-dt*5);look.yaw+=(yaw-look.yaw)*k;look.pitch+=(pitch-look.pitch)*k;
     const Y=e.fwd+look.yaw+look.dragYaw,Pt=look.pitch+look.dragPitch;
     const tgt=fp(e.x+Math.cos(Y)*Math.cos(Pt)*10,e.y+Math.sin(Y)*Math.cos(Pt)*10,S.eye+Math.sin(Pt)*10);
@@ -2439,20 +2579,20 @@ function updateCamera(dt){
   }else if(camMode==='top'){
     const red=S.alliance==='red';camera.position.set(0,17.5,0.001);camera.up.set(red?-1:1,0,0);camera.lookAt(0,0,0);
   }else{
-    // field-centric third person: behind the robot as seen from your driver station and a little to the side; the robot's
-    // rotation does not move the camera
-    const red=S.alliance==='red',bx=red?1:-1,DB=2.3,DS=0.9;let want=fp(P.x+bx*DB,P.y-bx*DS,1.75),rate=6;
+    // field-centric third person: straight behind the robot as seen from your driver station, high and back, looking
+    // down the field (the robot sits just below the centre of the view); the robot's rotation does not move the camera
+    const red=S.alliance==='red',bx=red?1:-1,DB=CHASE.back,DS=0;let want=fp(P.x+bx*DB,P.y,CHASE.h),rate=6;
     if(FM==='rebuilt'&&FMAP.sdfD){let f=1;const n=48;for(let k=1;k<=n;k++){const t=k/n,x=P.x+bx*DB*t,y=P.y-bx*DS*t;if(sdfAt(FMAP.sdfD,x,y)<0.22){f=Math.max(0.1,(k-1)/n);break;}}
       camClip.f+=(f-camClip.f)*(f<camClip.f?1:1-Math.exp(-dt*4));
       if(camClip.f<0.999){const o=fp(P.x,P.y,1.15);want=o.clone().lerp(want,camClip.f);rate=14;}}
-    camera.position.lerp(want,1-Math.exp(-dt*rate));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*1.0,P.y,0.25));
-    const cf=Math.max(S.fov,72);if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
+    camera.position.lerp(want,1-Math.exp(-dt*rate));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
+    const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
 }
 let dragging=null;
 renderer.domElement.addEventListener('pointerdown',e=>{if(camMode==='ds'){dragging={x:e.clientX,y:e.clientY,yaw:look.dragYaw,pitch:look.dragPitch};renderer.domElement.setPointerCapture(e.pointerId);}});
-renderer.domElement.addEventListener('pointermove',e=>{if(dragging){look.dragYaw=clamp(dragging.yaw-(e.clientX-dragging.x)*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-(e.clientY-dragging.y)*0.004,-0.6,0.4);}});
+renderer.domElement.addEventListener('pointermove',e=>{if(dragging){look.dragYaw=clamp(dragging.yaw-(e.clientX-dragging.x)*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-(e.clientY-dragging.y)*0.004,-0.2,0.2);}});
 renderer.domElement.addEventListener('pointerup',()=>{dragging=null;});
 renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPitch=0;});
 
@@ -2630,8 +2770,9 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   cycleState=null;
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
+const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*2.3,P.y-bx*0.9,1.75));}}
+function setCam(c){camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 function fullReset(){stopMatchAudio();if(typeof hideResults==='function')hideResults();
@@ -2650,12 +2791,12 @@ $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
 $('b-pieces').onclick=()=>{piecesOn=!piecesOn;$('b-pieces').setAttribute('aria-pressed',String(piecesOn));spawnBalls();rebuildBallMesh();};
 $('b-def').onclick=()=>{defOn=!defOn;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();};
-$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);toast(FM==='rebuilt'?(match.phase==='auto'?(S.autoMode==='drive'?'AUTO 0:20 · you drive (practice)':S.autoMode==='off'?'AUTO 0:20 · robot holds still':'AUTO 0:20 · robot shoots its preload'):'Teleop · 2:20 · 8 fuel preloaded'):'Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 $('b-reset').onclick=()=>resetAll();
 $('b-sound').onclick=()=>{initAudio();soundOn=!soundOn;if(AC&&AC.state==='suspended')AC.resume();$('b-sound').setAttribute('aria-pressed',String(soundOn));};
 $('b-help').onclick=()=>openHelp();
-$('b-set').onclick=()=>$('drawer').classList.toggle('open');
-$('closeSet').onclick=()=>$('drawer').classList.remove('open');
+$('b-set').onclick=()=>settingsOpen()?closeSettings():openSettings();
+$('closeSet').onclick=closeSettings;
 $('startBtn').onclick=()=>closeHelp();
 /* ---------------- main menu (FRS-style screens: home, single player, robots, multiplayer, drills, rules) ---------------- */
 let mScreen='home';const mStack=[];let robSel=null,rotHold=0,startDirty=false;
@@ -2671,9 +2812,9 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==fa
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
-  if(scr==='resume'){closeMenu();return;}if(scr==='settings'){$('drawer').classList.add('open');return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
+  if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);
-  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='multi')pvLoadAll();syncMenu();}
+  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}syncMenu();}
 function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden);if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));homeIdx=i;}
 let homeIdx=0;
 function syncMenu(){const k=rkey(),I=RINFO[k];
@@ -2685,7 +2826,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   $('spGo').textContent=m==='match'?'Start match':'Start driving';
   document.querySelectorAll('#spOpt [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===S.station)));
   document.querySelectorAll('#spOpt [data-cam]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cam===camMode)));
-  const tg={net:S.net!==false,def:defOn,sound:soundOn,real:!!S.realistic};document.querySelectorAll('#spTog button').forEach(b=>{b.setAttribute('aria-pressed',String(!!tg[b.dataset.t]));if(b.dataset.t==='net')b.hidden=RP.kind==='none';});
+  const tg={net:S.net!==false,def:defOn,sound:soundOn,real:!!S.realistic,pieces:$('b-pieces').getAttribute('aria-pressed')==='true'};document.querySelectorAll('#spTog button').forEach(b=>{b.setAttribute('aria-pressed',String(!!tg[b.dataset.t]));if(b.dataset.t==='net')b.hidden=RP.kind==='none';});
   // robots
   if(mScreen==='robots'){const g=$('rGrid');if(!g.children.length)g.innerHTML=ROSTER.map(r=>`<button class="rtile" data-k="${r}"><canvas width="520" height="390"></canvas><div class="lab"><b>${RINFO[r].num}</b><div>${RINFO[r].name}<small>${RINFO[r].loc}</small></div></div></button>`).join('');
     g.querySelectorAll('.rtile').forEach(t=>{t.setAttribute('aria-pressed',String(t.dataset.k===robSel));t.onclick=()=>{robSel=t.dataset.k;syncMenu();};});
@@ -2698,7 +2839,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
     document.querySelectorAll('#p2St [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===(p2.station||3))));}
   drawStart();}
 function openMenu(){menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
-function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');$('drawer').classList.remove('open');document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
 function startFromMenu(m){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();}
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
@@ -2710,10 +2851,10 @@ function mMove(dx,dy){const L=mFocusables();if(!L.length)return;let cur=L.find(b
   if(best){cur.classList.remove('gpf');best.classList.add('gpf');best.focus({preventScroll:true});best.scrollIntoView({block:'nearest'});}}
 function mActivate(){const cur=mFocusables().find(b=>b.classList.contains('gpf'))||(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#menu button'));
   if(mScreen==='home'&&!cur){const it=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden)[homeIdx];if(it)it.click();return;}if(cur)cur.click();}
-function menuPad(edge){if(edge(12))mMove(0,-1);else if(edge(13))mMove(0,1);else if(edge(14))mMove(-1,0);else if(edge(15))mMove(1,0);else if(edge(0))mActivate();
+function menuPad(edge){if(settingsOpen()){if(edge(1))closeSettings();return;}if(edge(12))mMove(0,-1);else if(edge(13))mMove(0,1);else if(edge(14))mMove(-1,0);else if(edge(15))mMove(1,0);else if(edge(0))mActivate();
   else if(edge(1)){if(mScreen!=='home')nav('back');else if(menuStarted)closeMenu();}else if(edge(9)){if(mScreen==='single')$('spGo').click();else if(menuStarted)closeMenu();}}
 function menuKey(e,k){if(k==='h'){openHelp();return;}
-  if(k==='escape'||k==='backspace'){if($('drawer').classList.contains('open'))$('drawer').classList.remove('open');else if(mScreen!=='home')nav('back');else if(menuStarted)closeMenu();return;}
+  if(k==='escape'||k==='backspace'){if(settingsOpen()){if(k==='escape')closeSettings();}else if(mScreen!=='home')nav('back');else if(menuStarted)closeMenu();return;}
   if(mScreen==='single'&&(k==='j'||k==='l')){rotHold=k==='j'?1:-1;return;}
   if(k==='arrowup'||k==='w'){e.preventDefault();mMove(0,-1);return;}if(k==='arrowdown'||k==='s'){e.preventDefault();mMove(0,1);return;}
   if(k==='arrowleft'||k==='a'){e.preventDefault();mMove(-1,0);return;}if(k==='arrowright'||k==='d'){e.preventDefault();mMove(1,0);return;}
@@ -2728,7 +2869,7 @@ document.querySelectorAll('#spOpt [data-st]').forEach(b=>b.onclick=()=>{setStati
 document.querySelectorAll('#spOpt [data-cam]').forEach(b=>b.onclick=()=>{setCam(b.dataset.cam);syncMenu();});
 document.querySelectorAll('#spTog button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
   if(t==='net'){S.net=S.net===false;saveS();applyNet();rebuildRobots();rebuildSDFs();pvClear();buildSettings();}
-  else if(t==='def')$('b-def').click();else if(t==='sound')$('b-sound').click();else if(t==='real'){S.realistic=!S.realistic;saveS();if(typeof applyRealistic==='function')applyRealistic();buildSettings();}syncMenu();});
+  else if(t==='def')$('b-def').click();else if(t==='pieces')$('b-pieces').click();else if(t==='sound')$('b-sound').click();else if(t==='real'){S.realistic=!S.realistic;saveS();if(typeof applyRealistic==='function')applyRealistic();buildSettings();}syncMenu();});
 $('spGo').onclick=()=>startFromMenu(S.spMode||'match');
 $('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}S.robot=robSel;const P=ROBOTS[robSel];S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();$('rGo').textContent='Loading…';setTimeout(()=>location.reload(),60);};
 document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{endSplit();const g=b.dataset.go;if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
@@ -2747,7 +2888,7 @@ function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,pr
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
 function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
-  for(const k of ROSTER){const P=ROBOTS[k];if(P.kind==='none'){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
+  for(const k of ROSTER){const P=ROBOTS[k];if(P.kind==='none'){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
 function pvClear(){for(const o of Object.values(PV.objs))if(PV.scene)PV.scene.remove(o);PV.objs={};}
 function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(P.kind==='none'?!PV.cad:!PV.models[P.model]))return null;pvInit();
   const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
@@ -2805,80 +2946,144 @@ $('startHere').onclick=()=>{const x=ax(player.x),y=ay(player.y),th=wrapPi(player
 if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)nav(sc);},0);}
 function openHelp(){helpOpen=true;$('help').hidden=false;}
 function closeHelp(){helpOpen=false;$('help').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+  $('defaults').onclick=()=>{
+  if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
+  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance'].includes(f.k))ks.push(f.k);}
+  for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 
 const SCHEMA=[
-  {g:'Robot'},
+  {g:'Robot & field',tab:'general'},
   {k:'robot',l:'Robot',t:'select',o:[['5829','5829 · dumper, slapdown intake'],['9995','9995 · turret shooter, rack intake'],['mk5n','MK5n drive base only']],rebuild:9,hint:'All three drive on your MK5n swerve (TunerConstants).'},
   {k:'field',l:'Field',t:'select',o:[['rebuilt','REBUILT 2026 (official CAD)'],['practice','Generic practice field']],rebuild:9},
+  {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
+  {k:'team',l:'Team number',t:'text',rebuild:1},
+  {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
   {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
   {k:'tallCAD',l:'Use exact CAD height (9995)',t:'check',rebuild:8,hint:'9995 measures 22.46 in, 0.21 in over the 22.25 in trench. Off = 22.2 in.'},
-  {k:'team',l:'Team number',t:'text',rebuild:1},
+  {g:'Match',tab:'general'},
+  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['shoot','Robot backs up and shoots its preload'],['drive','I drive during AUTO (practice)'],['off','Robot holds still'],['skip','Skip AUTO, teleop only']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
+  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
+  {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
+  {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
+  {g:'Driving',tab:'general'},
+  {k:'fieldCentric',l:'Field-centric',t:'check'},
+  {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
+  {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
+  {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
+  {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
+  {k:'defSpeed',l:'Defender speed',t:'range',min:1.5,max:5,step:0.1,u:'m/s'},
+  {g:'Graphics',tab:'display'},
+  {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
+  {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
+  {k:'arena',l:'Arena crowd, staff & big screen',t:'check',hint:'Turn off on slower laptops.'},
+  {g:'Driver station view',tab:'display'},
+  {k:'fov',l:'Field of view',t:'range',min:40,max:85,step:1,u:'°'},
+  {k:'eye',l:'Eye height',t:'range',min:1.3,max:1.95,step:0.01,u:'m'},
+  {k:'headTrack',l:'Head follows robot',t:'check',hint:'Drag the view to look around; double-click to recenter.'},
+  {g:'On screen while driving',tab:'display'},
+  {k:'hudTools',l:'Tool buttons',t:'check',rebuild:12,hint:'Drill, view, station and match buttons (top right). Off: set these up in the menu (Esc) before you start.'},
+  {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
+  {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
+  {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
+  {k:'frontMark',l:'Green front marker',t:'check'},
+  {k:'vectors',l:'Show module vectors',t:'check'},
+  {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
   {k:'moi',l:'Rotational inertia',t:'range',min:2,max:10,step:0.1,u:'kg·m²',rebuild:1},
   {k:'bumperIn',l:'Bumper outer size',t:'range',min:30,max:36,step:0.25,u:'in',rebuild:1},
   {k:'mu',l:'Wheel grip (μ)',t:'range',min:0.8,max:1.5,step:0.01,u:''},
-  {k:'frontMark',l:'Green front marker',t:'check'},
-  {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {g:'Drivetrain (TunerConstants)'},
+  {k:'battR',l:'Battery + wiring resistance',t:'range',min:12,max:45,step:1,u:'mΩ'},
+  {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (resets sag).'},
+  {g:'Drivetrain (TunerConstants)',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
   {k:'maxRot',l:'MaxAngularRate (custom)',t:'range',min:0.25,max:2.5,step:0.05,u:'rot/s'},
-  {k:'deadband',l:'Deadband',t:'range',min:0,max:20,step:1,u:'%'},
   {k:'supplyLimit',l:'Drive supply limit',t:'range',min:20,max:80,step:1,u:'A'},
   {k:'slipCurrent',l:'Slip current (stator)',t:'range',min:40,max:150,step:1,u:'A'},
   {k:'steerKP',l:'Steer kP',t:'range',min:20,max:150,step:1,u:''},
   {k:'steerKD',l:'Steer kD',t:'range',min:0,max:1,step:0.01,u:''},
-  {k:'fieldCentric',l:'Field-centric',t:'check'},
   {k:'pro',l:'Simulate Pro + CAN FD',t:'check',hint:'FusedCANcoder steer feedback at 1 kHz and 250 Hz module updates instead of 100 Hz.'},
-  {g:'Driver'},
-  {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
-  {k:'eye',l:'Eye height',t:'range',min:1.3,max:1.95,step:0.01,u:'m'},
-  {k:'fov',l:'Field of view',t:'range',min:40,max:85,step:1,u:'°'},
-  {k:'headTrack',l:'Head follows robot',t:'check',hint:'Drag the view to look around; double-click to recenter.'},
+  {g:'Keyboard',tab:'keyboard'},
+  {k:'_keys',t:'keys'},
+  {g:'Controller',tab:'controller',st:'pad'},
+  {k:'padSel',l:'Device',t:'device'},
+  {k:'padFlip',l:'Flip A / B and X / Y',t:'check',hint:'For Nintendo-style layouts.'},
+  {k:'rumbleStr',l:'Rumble strength',t:'range',min:0,max:100,step:5,u:'%',off:true},
+  {k:'deadband',l:'Stick deadzone',t:'range',min:0,max:20,step:1,u:'%',hint:'Rescaled per axis like YAGSL deadband(0.1). Raise it if the robot creeps with the sticks released.'},
   {k:'rotAxis',l:'Rotation stick axis',t:'select',o:[['2','Axis 2 (standard)'],['3','Axis 3'],['4','Axis 4']]},
-  {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
-  {k:'vectors',l:'Show module vectors',t:'check'},
-  {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
-  {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
-  {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
-  {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
-  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
-  {k:'rumble',l:'Controller rumble',t:'check',hint:'Short pulse for every fuel picked up, long buzz when the hopper is full.'},
-  {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
-  {g:'Field'},
-  {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
-  {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
-  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['shoot','Robot backs up and shoots its preload'],['drive','I drive during AUTO (practice)'],['off','Robot holds still'],['skip','Skip AUTO, teleop only']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
-  {k:'defSpeed',l:'Defender speed',t:'range',min:1.5,max:5,step:0.1,u:'m/s'},
-  {k:'battR',l:'Battery + wiring resistance',t:'range',min:12,max:45,step:1,u:'mΩ'},
-  {k:'arena',l:'Arena crowd, staff & big screen',t:'check',hint:'Turn off on slower laptops.'},
+  {g:'Buttons',tab:'controller'},
+  {k:'_padmap',t:'padmap'},
 ];
+let setTab='general',rebindA=null;
+const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics: Auto lowers the resolution when the frame rate drops.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
+  keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
+const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold)'],['LT','Intake (hold)'],['RB','Outtake'],['LB','Retract intake'],['A','X-brake'],['B','Point wheels'],['X','Reset robot'],['Y','Hide UI'],['Back','Change view'],['Start','Restart match / reset'],['D-pad ↓','Reset heading'],['D-pad ← / →','Driver station 1–3']];
+function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
+  if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
+function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();
+  if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
+  if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
+  if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
+  if(f.rebuild===8){rebuildSDFs();}
+  if(f.rebuild===10){applyNet();rebuildRobots();rebuildSDFs();if(typeof drawStart==='function')drawStart();}
+  if(f.rebuild===11){applyRealistic();syncMenu();}
+  if(f.rebuild===12)applyHud();
+  if(f.rebuild===9){if(f.k==='robot'){const P=ROBOTS[v];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();setTimeout(()=>location.reload(),60);}}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){
-  const body=$('setBody');let h='';
+  document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===setTab)));
+  $('defaults').textContent=setTab==='keyboard'||setTab==='controller'?'Reset controls':setTab==='robot'?'Reset to TunerConstants':'Reset to defaults';
+  const body=$('setBody');let h='',open=false;const close=()=>{if(open){h+='</div>';open=false;}};
+  const lab=(f,sub)=>`<div class="sx-lab">${esc(f.l)}${sub?`<span class="sub">${esc(sub)}</span>`:''}${f.hint?`<small>${esc(f.hint)}</small>`:''}</div>`;
+  let tab=null;
   for(const f of SCHEMA){
-    if(f.g){h+=`<h3>${f.g}</h3>`;continue;}
-    const v=S[f.k];
-    if(f.t==='range')h+=`<div class="field"><label for="f-${f.k}">${f.l}</label><span class="v" id="v-${f.k}">${fmtV(f,v)}</span><input type="range" id="f-${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}">${f.hint?`<small>${f.hint}</small>`:''}</div>`;
-    else if(f.t==='check')h+=`<div class="field"><label for="f-${f.k}">${f.l}</label><input type="checkbox" id="f-${f.k}" ${v?'checked':''}>${f.hint?`<small>${f.hint}</small>`:''}</div>`;
-    else if(f.t==='select')h+=`<div class="field"><label for="f-${f.k}">${f.l}</label><select id="f-${f.k}">${f.o.map(([a,b])=>`<option value="${a}" ${String(v)===a?'selected':''}>${b}</option>`).join('')}</select></div>`;
-    else h+=`<div class="field"><label for="f-${f.k}">${f.l}</label><input type="text" id="f-${f.k}" value="${v}" maxlength="5" size="6"></div>`;
+    if(f.g){tab=f.tab;if(tab!==setTab)continue;close();
+      const st=f.st==='pad'?`<span class="st${pad.on?' on':''}"><i></i>${pad.on?'Connected':'Not connected'}</span>`:'';
+      h+=`<div class="sx-gh"><span>${esc(f.g)}</span>${st}</div><div class="sx-card">`;open=true;continue;}
+    if(tab!==setTab)continue;
+    const v=S[f.k],id='f-'+f.k;
+    if(f.t==='range'){const pc=((v-f.min)/(f.max-f.min)*100).toFixed(1);
+      h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><div class="sx-box"><input type="range" id="${id}" aria-label="${esc(f.l)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" style="--p:${pc}%"><output id="v-${f.k}">${rangeTxt(f,v)}</output></div></div></div>`;}
+    else if(f.t==='check')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><div class="sx-tog" role="group" aria-label="${esc(f.l)}" id="${id}"><button data-v="0" aria-pressed="${!v}">Off</button><button data-v="1" aria-pressed="${!!v}">On</button></div></div></div>`;
+    else if(f.t==='select'||f.t==='device'){const o=f.t==='device'?padList():f.o,i=Math.max(0,o.findIndex(x=>String(x[0])===String(v)));
+      const sub=f.t==='device'?(pad.on?pad.id.replace(/\s*\(.*$/,'').slice(0,32):'No controller found'):'';
+      h+=`<div class="sx-row">${lab(f,sub)}<div class="sx-ctl"><div class="sx-box sx-cyc" id="${id}"><button data-d="-1" aria-label="Previous">‹</button><span data-d="1">${esc(o[i][1])}</span><button data-d="1" aria-label="Next">›</button></div></div></div>`;}
+    else if(f.t==='text')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><input class="sx-txt" type="text" id="${id}" value="${esc(v==null?'':v)}" maxlength="${f.max||5}"${f.max>5?' style="width:240px"':''}></div></div>`;
+    else if(f.t==='action')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><button class="sx-act" id="${id}">${esc(f.b)}</button></div></div>`;
+    else if(f.t==='keys'){let first=true;for(const [a,l] of KEYLAB){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;}first=false;continue;}
+        h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
+    else if(f.t==='padmap')h+=`<div class="sx-map">${PADMAP.map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
   }
-  h+=`<div class="foot"><button class="btn line" id="freshBatt">Fresh battery</button><button class="btn line" id="defaults">Reset to TunerConstants</button></div>`;
+  close();
+  h+=`<div class="sx-note"><span>${TAB_NOTE[setTab]}</span><span>Changes save automatically.</span></div>`;
   body.innerHTML=h;
-  for(const f of SCHEMA){if(!f.k)continue;const el=$('f-'+f.k);
-    const on=()=>{let v=f.t==='check'?el.checked:f.t==='range'?parseFloat(el.value):el.value;if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.t==='range')$('v-'+f.k).textContent=fmtV(f,v);saveS();
-      if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
-      if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
-      if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
-      if(f.rebuild===8){rebuildSDFs();}
-      if(f.rebuild===10){applyNet();rebuildRobots();rebuildSDFs();if(typeof drawStart==='function')drawStart();}
-      if(f.rebuild===11){applyRealistic();syncMenu();}
-      if(f.rebuild===9){if(f.k==='robot'){const P=ROBOTS[v];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();setTimeout(()=>location.reload(),60);}};
-    el.addEventListener(f.t==='range'?'input':'change',on);}
-  $('freshBatt').onclick=()=>{battery.ah=0;toast('Fresh battery');};
-  $('defaults').onclick=()=>{const keep={team:S.team,alliance:S.alliance,station:S.station};S=Object.assign({},DEFAULTS,keep);saveS();buildSettings();rebuildRobots();buildGhost();toast('Reset to TunerConstants values');};
+  for(const f of SCHEMA){if(!f.k)continue;const el=$('f-'+f.k);if(!el)continue;
+    if(f.t==='range')el.addEventListener('input',()=>{const v=parseFloat(el.value);el.style.setProperty('--p',((v-f.min)/(f.max-f.min)*100).toFixed(1)+'%');$('v-'+f.k).textContent=rangeTxt(f,v);setVal(f,v);});
+    else if(f.t==='check')el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v==='1';el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setVal(f,v);});
+    else if(f.t==='select'||f.t==='device')el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const o=f.t==='device'?padList():f.o;let i=o.findIndex(x=>String(x[0])===String(S[f.k]));i=((i<0?0:i)+(+b.dataset.d)+o.length)%o.length;
+      el.querySelector('span').textContent=o[i][1];setVal(f,f.t==='device'?o[i][0]:o[i][0]);});
+    else if(f.t==='text')el.addEventListener('change',()=>setVal(f,el.value));
+    else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};}
+  body.querySelectorAll('.sx-key').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;buildSettings();});
 }
+function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
+  const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
+  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> menu`;
+  $('hintMin').innerHTML=`${base} · <b>Esc</b> menu · <b>H</b> all controls`;}
+function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
+function settingsOpen(){return $('drawer').classList.contains('open');}
+function openSettings(tab){if(tab)setTab=tab;rebindA=null;buildSettings();$('drawer').classList.add('open');}
+function closeSettings(){rebindA=null;$('drawer').classList.remove('open');}
+// key capture for rebinding runs before every other key handler
+addEventListener('keydown',e=>{if(!rebindA||!settingsOpen())return;e.preventDefault();e.stopImmediatePropagation();
+  if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();}
+  rebindA=null;buildSettings();keyHints();},true);
+keyHints();applyHud();
+document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;buildSettings();$('setBody').scrollTop=0;});
+addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
+addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
 $('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
 $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus.';
@@ -2892,7 +3097,7 @@ function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=t
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
-  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);}}
+  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);if(!S.driverName&&!S.askedName&&(!navigator.webdriver||window.__nameTest))setTimeout(openNameDlg,500);}}
 
 /* ---------------- realistic graphics (opt-in: Single player setup or Settings → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every
@@ -2917,7 +3122,7 @@ function ppResize(){if(!PP)return;const w=innerWidth,h=innerHeight,pr=renderer.g
 function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   sun.shadow.bias=on?-0.0002:-0.0006;sun.shadow.normalBias=on?0.02:0;  // finer shadow map: normal offset instead of a big depth bias (no acne stripes)
-  renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.04:1.12;
+  renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
   for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
   document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});}
 function renderMain(){if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}
@@ -2972,7 +3177,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();
     if(tick%40===0)terrainSolve(P);
-    if(tick%80===0){pollSplit(c,0.02);robotPeriodic();if(FM==='rebuilt')stepMech(0.02);}
+    if(tick%80===0){pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
@@ -3003,13 +3208,43 @@ function showResults(){if(!match.over)return;const a=GAME.autoFuel,sc=GAME.score
   const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
     $(al==='blue'?'rsScB':'rsScR').textContent=T[al].total;
-    const D=drivers().filter(d=>d.al===al);$(al==='blue'?'rsTeamsB':'rsTeamsR').innerHTML=D.map(d=>`<div class="rs-card"><i>${d.team==='5829'?'AB':d.team.slice(0,2)}</i>${d.team}</div>`).join('');
+    const D=drivers().filter(d=>d.al===al);$(al==='blue'?'rsTeamsB':'rsTeamsR').innerHTML=D.map(d=>`<div class="rs-card"><i>${d.team==='5829'&&assetURL('logo')?`<img src="${assetURL('logo')}" alt="" style="width:100%;height:100%;object-fit:contain">`:d.team==='5829'?'AB':d.team.slice(0,2)}</i>${d.team}</div>`).join('');
     $(al==='blue'?'rsProgB':'rsProgR').innerHTML=(win==='tie'?'Tie':win===al?'Winner':'Loser')+`<small>${T[al].total} points · ${T[al].auto+T[al].tele} fuel scored</small>`;}
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
   $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+row('Inactive hub (0 pts)','dead')+
     '<tr class="na"><td colspan="3">Tower climbs and fouls are not simulated</td></tr>';
-  $('results').classList.add('on');document.body.classList.add('results-on');}
+  $('results').classList.add('on');document.body.classList.add('results-on');
+  if(!SPLIT&&FM==='rebuilt')lbSubmit('match',T[ownAl()].total);}
+/* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
+const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
+const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / target'},gates:{u:'s / lap'},aim:{u:'s / lap'},snaps:{u:'s / snap'},cycles:{u:'s / cycle'},calls:{u:'s / call'}};
+const LB={board:'match',robot:'all',seq:0};
+// scores only count with the stock drivetrain (nothing that makes the robot faster or grippier than the real one)
+function lbLegal(){const D=DEFAULTS;return S.speedAt12<=D.speedAt12+1e-9&&S.mu<=D.mu+1e-9&&S.supplyLimit<=D.supplyLimit&&S.slipCurrent<=D.slipCurrent&&S.rotCap!=='custom'&&(S.speedLimit||100)>=100&&!window.__ap;}
+function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:S.robot||'mk5n'})}).then(r=>r.ok?r.json():null).catch(()=>null);}
+let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
+function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=BEST[k];if(v==null||!(v>0))continue;const key=k+'|'+(S.robot||'mk5n')+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
+  lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}
+function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2);}
+function lbLoad(){const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
+  document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
+  $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
+  fetch(LB_URL+'?board='+b+'&robot='+LB.robot,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
+    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${e.name.toLowerCase()===me?'me':''}"><td class="rk">${i+1}</td><td>${esc(e.name)}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
+    $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
+   .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only (drive-trainer-5829.vercel.app).</td></tr>';});}
+document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});
+document.querySelectorAll('#lbRobots button').forEach(x=>x.onclick=()=>{LB.robot=x.dataset.r;lbLoad();});
+// first visit: ask for a driver name (once; Skip remembers the choice)
+function openNameDlg(){const d=$('nameDlg');d.hidden=false;$('nameIn').value=S.driverName||'';setTimeout(()=>$('nameIn').focus(),50);}
+function closeNameDlg(){$('nameDlg').hidden=true;S.askedName=true;saveS();if(mScreen==='leader')lbLoad();}
+$('nameForm').onsubmit=e=>{e.preventDefault();const v=$('nameIn').value.replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,20);if(!v){$('nameIn').focus();return;}S.driverName=v;closeNameDlg();buildSettings();lbSyncBest();};
+$('nameSkip').onclick=()=>closeNameDlg();$('lbName').onclick=()=>openNameDlg();
+$('nameDlg').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeNameDlg();});
+/* team logo: assets/logo.png (favicon, loader, menu, name prompt) */
+{const u=assetURL('logo');if(u){document.body.classList.add('has-logo');document.querySelectorAll('img[data-logo]').forEach(i=>i.src=u);let l=document.querySelector('link[rel=icon]');if(!l){l=document.createElement('link');l.rel='icon';document.head.appendChild(l);}l.href=u;}}
 function hideResults(){clearTimeout(resultsTimer);$('results').classList.remove('on');document.body.classList.remove('results-on');}
 $('rsAgain').onclick=()=>fullReset();$('rsMenu').onclick=()=>{hideResults();openMenu();};
 

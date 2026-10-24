@@ -1,0 +1,22 @@
+// 5829 pushed into the trench from its alliance zone while shooting: it keeps aiming at the hub (never ferries) and the
+// raised hood stops it at the trench edge. Without shooting (hood down) the same push drives it under the trench.
+import { chromium } from 'playwright';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
+const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue'}));});
+await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.keyboard.press('Enter');await page.keyboard.press('p');
+const R=await page.evaluate(()=>{const P=player,out={};const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%200===0)f();}};
+  const go=(shoot)=>{let ap={lx:0,ly:-0.7,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=shoot;return ap;};
+    spawnBalls();rebuildBallMesh();P.x=3.2;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;RS.deploy=0;run(0.2);preloadFuel(16);const s0=GAME.shotsFired;
+    let xmax=0,modes=new Set();run(5,()=>{xmax=Math.max(xmax,P.x);if(shoot)modes.add(RS.shot.mode);});window.__ap=null;
+    return {xmax:+xmax.toFixed(3),modes:[...modes],shots:GAME.shotsFired-s0,hood:+RS.hood.toFixed(2)};};
+  out.shooting=go(true);out.driving=go(false);return out;});
+console.log(JSON.stringify(R));
+const ok=R.shooting.xmax<4.03&&R.shooting.modes.every(m=>m==='hub')&&R.shooting.shots>0&&R.driving.xmax>4.6;
+console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

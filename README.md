@@ -99,6 +99,36 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
+**Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
+position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
+picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (pulses at most every
+0.35 s while intaking) and the stick deadzone.
+
+**On-screen while driving:** only the broadcast scoreboard and the controller box (bottom right). Drill buttons, the
+drill/shot panel and speed/battery can be turned back on in Settings → Display; otherwise set things up in the menu
+(Esc) before you start. Match phases and shifts show on the scoreboard and with the field audio, with no text pop-ups.
+
+### Settings
+
+Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, match and practice options),
+**Display** (graphics, driver-station view, on-screen panels), **Robot** (mass, grip, TunerConstants drivetrain values,
+fresh battery), **Keyboard** (rebinding), **Controller**. Off/On toggles, sliders with live values and ‹ › selectors;
+every change saves at once. *Reset* resets only the open tab (*Reset controls* on the Keyboard and Controller tabs).
+
+### Leaderboard and driver name
+
+On the first visit the page asks for a driver name (Skip is fine; change it later in Settings → General or on the
+Leaderboard screen). Your best **practice match** score (single player) and your best **drill** times post
+automatically, per robot, and only with stock drivetrain settings (no higher `kSpeedAt12`, grip, current limits, custom
+rotation rate or speed limit). Menu → Leaderboard shows the top 50 per board, filterable by robot.
+
+The backend is one Vercel function, `deploy/api/lb.js`, on a public Vercel Blob store (`drive-trainer-leaderboard`,
+connected to the project, which gives the function `BLOB_READ_WRITE_TOKEN`). Every score is its own tiny blob whose
+path carries the data (`lb/<board>/<value>_<robot>_<name hex>_<time>.txt`), so a read is one `list()` call and two
+drivers posting at once never overwrite each other; a driver's older, worse entry is deleted. The leaderboard only
+works on the hosted copy (the single-file build shows "online only"). Scores are not authenticated: it is a team
+practice board, not an anti-cheat system.
+
 ---
 
 ## 3. Repository layout
@@ -227,6 +257,20 @@ occlusion, Unreal bloom, gamma, FXAA, a light vignette; 4096 sun shadows redrawn
 arena haze. The effect render targets use a 24-bit depth buffer (the default 16-bit one z-fights on the field panels),
 and r128's `SAOPass` has a bug on its depth-texture path (it passes the flag instead of the texture) that `buildPP`
 patches. Off by default; Graphics: Auto still lowers resolution if the frame rate drops.
+
+**Lighting (always on):** a dim hemisphere ambient, a warm key light from the stage truss that casts the shadows, two
+soft spot-light pools over the field that fall off toward the walls, a cool back light that rims the robots, and an
+environment map of a dark hall with overhead fixtures for reflections. ACES filmic tone mapping.
+
+**Carpet:** `assets/carpet.jpg` + `carpet_n.jpg`, a seamless 512 px tile (~16 cm of carpet) made from a photo of grey
+loop-pile field carpet: lighting and local contrast flattened, then made tileable with minimum-error seam cuts
+(image quilting) instead of cross-fades so the loops stay sharp; the normal map comes from the same height field.
+
+**Friction:** wheel tread on carpet μ = 1.15 (MK5n 4 in wheels with nitrile tread; published values for nitrile and
+similar treads on FRC carpet are about 1.1–1.2), elastic up to the friction circle, then sliding friction that falls off
+gently with slip speed. Fuel rolling on carpet decelerates at 0.55 + 0.25·v m/s² (rolling-resistance coefficient
+≈ 0.056 plus pile drag), so a ball rolled at 3 m/s stops after about 4.4 m; landing keeps 32 % of the vertical speed
+and 72 % of the horizontal speed.
 
 ### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
 
@@ -358,6 +402,22 @@ is under a pixel), `tests/hubview.mjs`, `tests/towerview.mjs`.
 
 ---
 
+### 6.5 Add-on parts (`build_extra.mjs`)
+
+Some sub-assemblies are missing from the AdvantageScope exports: the 9995 hopper floor rollers (the stands are there,
+the rollers are not) and the 5829 indexer belts toward the shooter. They come from separate Onshape exports and are
+registered onto the built robot automatically:
+
+1. `node inspect/dumppts.mjs <glb> <out.bin> 0.006` samples both models into point clouds (grouped by sub-assembly).
+2. A Python script (numpy + scipy) tries the 24 axis-aligned orientations, finds the best translation for each with an
+   FFT cross-correlation of 1 cm occupancy grids, then refines the top candidates with ICP (rotation + translation)
+   using only the structural parts that exist in both models (plates, tubes, motors). The winner is the candidate whose
+   structural parts match and whose new parts land in empty space (9995: 55 % of plate points within 3 mm, 2 % of the
+   rollers touching existing geometry; 5829: 55 % and 0 %).
+3. `node build_extra.mjs <export.glb> ../assets/r9995_x.glb '{"R":…,"t":…,"groups":[…]}'` writes the chosen
+   sub-assemblies (rollers, belts, pulleys) in the robot frame as one black mesh, simplified and meshopt-compressed
+   (~60–75 KB). The page loads `<model>_x` with the robot and adds it to the chassis.
+
 ## 7. Testing
 
 ```bash
@@ -398,6 +458,9 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
 
 - **Vercel (current live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
+  `dist/vercel/` also carries `api/lb.js` + `package.json` (the leaderboard function and its `@vercel/blob` dependency);
+  the Blob store must be connected to the project (`vercel storage connect drive-trainer-leaderboard --auth token
+  --add-rw-token`).
 - **Single file:** share `dist/index.html` directly; it works offline after the first load of three.js.
 - **claude.ai artifact:** publish `dist/index.html` (or `dist/standalone.html`).
 - Realistic graphics fetch the three r128 post-processing scripts from jsdelivr the first time they are switched on.

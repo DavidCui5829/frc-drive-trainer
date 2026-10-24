@@ -13,12 +13,12 @@ await page.screenshot({ path: dir+'/f_'+tag+'_help.png' });
 await page.keyboard.press('Enter'); await page.waitForTimeout(500);
 const out={};
 for(const m of ['free','targets','gates','aim','snaps','cycles','calls']){
-  const id='#m-'+m;if(await page.$(id)){await page.click(id);}else{await page.evaluate(m=>__sim.setMode(m),m);}
+  await page.evaluate(m=>{const e=document.getElementById('m-'+m);if(e)e.click();else __sim.setMode(m);},m);
   await page.waitForTimeout(250);
   const r=await page.evaluate(()=>{let t0=performance.now();for(let i=0;i<4000*1.5;i++){__sim.stick&&0;__sim.step();}return {ms:+(performance.now()-t0).toFixed(0),mode:__sim.st.mode,x:+__sim.player.x.toFixed(2),drill:document.getElementById('drill').innerText.slice(0,80).replace(/\n/g,' | ')};});
   out[m]=r;
 }
-await page.click('#m-free').catch(()=>{});await page.waitForTimeout(800);
+await page.evaluate(()=>document.getElementById('m-free').click()).catch(()=>{});await page.waitForTimeout(800);
 await page.screenshot({ path: dir+'/f_'+tag+'_ds.png' });
 const fps=await page.evaluate(()=>document.getElementById('tFps')?document.getElementById('tFps').innerText:'');
 console.log(tag,JSON.stringify(out),'fps',fps);

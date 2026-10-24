@@ -21,12 +21,15 @@ async function proc(file,filter){const doc=await io.read(file);const top=doc.get
       const V=new Float32Array(pa.getCount()*3);for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++)V[i*3+k]=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];}
       for(let f=0;f<cnt;f+=3){const ia=ix?ix.getScalar(f):f,ib=ix?ix.getScalar(f+1):f+1,ic=ix?ix.getScalar(f+2):f+2;const a=[V[ia*3],V[ia*3+1],V[ia*3+2]],b=[V[ib*3],V[ib*3+1],V[ib*3+2]],c2=[V[ic*3],V[ic*3+1],V[ic*3+2]];n++;
         const zmin=Math.min(a[2],b[2],c2[2]),zmax=Math.max(a[2],b[2],c2[2]);
+        if(kind==='plate'){rasterTri(a,b,c2,(k,z)=>{z=Math.min(z,0.006);if(z>bump[k])bump[k]=z;});continue;}
         if(kind==='bump'||kind==='depot'){if(zmax<0.4)rasterTri(a,b,c2,(k,z)=>{if(z>bump[k])bump[k]=z;});}
         else if(zmax>=ZLO&&zmin<=2.0){const zl=Math.max(ZLO,zmin);rasterTri(a,b,c2,(k,z)=>{const zz=Math.max(zl,Math.min(z,zmax));if(zz<minz[k])minz[k]=zz;if(zz>maxz[k])maxz[k]=zz;if(zmin<=ZHI)occ[k]=1;});}
       }}});}
   console.log(file.split('/').pop(),'tris processed',n);}
 // per-part overrides: the TOWER BASE is a floor plate with 0.5-0.8 cm edges (manual 5.8), robots drive over it
-const partKind=(n,k)=>/Tower Base|Hook Tape/.test(n)?'bump':k;
+// TOWER BASE: a thin floor plate (manual 5.8: 0.5-0.8 cm edges) that robots drive over; its brackets would read as 4-5 cm bumps,
+// so it is rasterized as a plate capped at 6 mm. Hook tape on the carpet is ignored.
+const partKind=(n,k)=>/Hook Tape/.test(n)?null:/Tower Base/.test(n)?'plate':k;
 const field=n=>/Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter/.test(n)?null:/Bump/.test(n)?'bump':/Depot/.test(n)?'depot':'solid';
 await proc(process.argv[2],field);
 await proc(process.argv[3],n=>'solid');

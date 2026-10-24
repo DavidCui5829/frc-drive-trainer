@@ -1,0 +1,6 @@
+{
+  "name": "drive-trainer-5829",
+  "private": true,
+  "description": "Static sim + leaderboard API (api/lb.js)",
+  "dependencies": { "@vercel/blob": "^2.0.0" }
+}

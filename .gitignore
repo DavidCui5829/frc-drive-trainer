@@ -5,3 +5,4 @@ __pycache__/
 tests/*.png
 dist/*.png
 .vercel/
+.DS_Store
