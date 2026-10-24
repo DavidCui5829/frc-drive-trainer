@@ -28,16 +28,22 @@ R.joinerSeat=await B.evaluate(()=>[S.alliance,S.station]);           // station 
 R.joinerSeesHost=await B.evaluate(()=>{const h=SPLIT.c.find(c=>c.netId===0);return !!h&&h.RP.key==='5829';});
 // B leaves the room screen for the field, then backs up toward its wall for a while (forward is the trench, which its raised net can't pass)
 R.joinerInLobby=await B.evaluate(()=>menuOpen&&mScreen==='online'&&!document.getElementById('onLobby').hidden);await B.evaluate(()=>document.getElementById('netDrive').click());await A.evaluate(()=>document.getElementById('netDrive').click());
+await A.evaluate(()=>{useCtx(SPLIT.c[0]);preloadFuel(8);});   // the host's robot carries fuel while the joiner drives
 const x0=await A.evaluate(()=>SPLIT.c[1].player.x);
-await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:0.8,rx:0});});await B.waitForTimeout(9000);await B.evaluate(()=>{window.__ap=null;});await B.waitForTimeout(800);
+await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:0.8,rx:0});});await B.waitForTimeout(9000);R.hostHeldOnJoiner=await B.evaluate(()=>{const c=SPLIT.c.find(x=>x.netId===0),P=c.player,im=ballMesh.instanceMatrix.array;let n=0,worst=0;balls.forEach((o,i)=>{if(o.st==='held'&&o.own===c.RS){n++;worst=Math.max(worst,Math.hypot(im[i*16+12]+L/2-P.x,W/2-im[i*16+14]-P.y));}});return {n,worst:+worst.toFixed(2),net:c.RS.hb.length};});
+await B.evaluate(()=>{window.__ap=null;});await B.waitForTimeout(800);
 const x1=await A.evaluate(()=>SPLIT.c[1].player.x);R.remoteMoved=+(x1-x0).toFixed(2);
 R.joinerOwnPose=await B.evaluate(()=>+player.x.toFixed(2));R.hostPoseOfJoiner=+x1.toFixed(2);
 // host starts a match; B follows the clock and the fuel
 await A.evaluate(()=>document.getElementById('netMatch').click());await B.waitForTimeout(2500);
 R.clientMatch=await B.evaluate(()=>({on:match.on,phase:match.phase,t:+match.t.toFixed(1),balls:balls.length,visible:balls.filter(o=>o.st!=='hub').length}));
+// fuel held in a robot is drawn inside that robot on the joiner (own robot predicted ahead, others interpolated), sampled while robots move
+R.heldOnJoiner=await B.evaluate(async()=>{let worst=0,own=0,host=0;for(let t=0;t<12;t++){await new Promise(r=>setTimeout(r,150));const im=ballMesh.instanceMatrix.array;
+  for(const c of SPLIT.c){const P=c.player;balls.forEach((o,i)=>{if(o.st!=='held'||o.own!==c.RS)return;if(c===SPLIT.c[0])own++;else host++;const wx=im[i*16+12]+L/2,wy=W/2-im[i*16+14];worst=Math.max(worst,Math.hypot(wx-P.x,wy-P.y));});}}
+  return {own,host,worst:+worst.toFixed(2)};});
 R.hostBalls=await A.evaluate(()=>balls.length);R.remoteIn=await A.evaluate(()=>{const c=SPLIT.c[1];return {age:Math.round(performance.now()-c.inAt),ly:c.netIn.ly};});
 await B.evaluate(()=>netLeave());await A.waitForTimeout(2500);
 R.hostAfterLeave=await A.evaluate(()=>SPLIT.c.length);
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
-const ok=R.joinerInLobby&&R.hostSeesJoiner&&R.joinerSeesHost&&Math.abs(R.remoteMoved)>0.3&&R.clientMatch.on&&R.clientMatch.balls===R.hostBalls&&R.hostAfterLeave===1&&!errs.length;
+const ok=R.heldOnJoiner.own>0&&R.heldOnJoiner.worst<0.7&&R.hostHeldOnJoiner.n===8&&R.hostHeldOnJoiner.worst<0.7&&R.joinerInLobby&&R.hostSeesJoiner&&R.joinerSeesHost&&Math.abs(R.remoteMoved)>0.3&&R.clientMatch.on&&R.clientMatch.balls===R.hostBalls&&R.hostAfterLeave===1&&!errs.length;
 console.log(ok?'PASS':'FAIL');for(const b of browsers)await b.close();process.exit(ok?0:1);
