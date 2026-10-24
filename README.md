@@ -151,6 +151,9 @@ assets/                   Build-ready models the page loads (output of pipeline/
 build.py                  src + assets -> dist/index.html, dist/standalone.html, dist/vercel/
 deploy/vercel.json        static hosting config (cache headers)
 pipeline/                 Node scripts that turn CAD exports into assets/ (section 6)
+  import_robot.mjs, import/  team robot importer: CAD + robot code -> robots/<key>/ (6.6)
+robots/<key>/             imported robots: robot.json (input), profile.json + report.md (+ model.glb); build.py adds them
+src/robot_import.js       adds imported robots to the menus (build.py injects it)
   inspect/                measuring helpers used while tuning (footprints, widths, node trees, materials)
 cad/                      the raw inputs the assets were built from
   field/andymark_perimeter.glb        FE-2026-03 AndyMark perimeter assembly (REUSABLE NEXT YEAR)
@@ -450,6 +453,54 @@ registered onto the built robot automatically:
    sub-assemblies (rollers, belts, pulleys) in the robot frame as one black mesh, simplified and meshopt-compressed
    (~60–75 KB). The page loads `<model>_x` with the robot and adds it to the chassis.
 
+### 6.6 Importing a team robot (CAD + robot code)
+
+`pipeline/import_robot.mjs` turns a team's CAD export and robot code into a sim robot without editing `sim_src.html`.
+The design notes and the code-side options (parsing constants, or running the real code over HALSim / NT4) are in
+[`docs/ROBOT_IMPORT.md`](docs/ROBOT_IMPORT.md).
+
+**What a team provides**
+
+- **CAD:** an AdvantageScope custom-asset folder (`config.json` + `model.glb` + `model_N.glb`; see 6.4, and
+  `cad/robots/9995/README.md` for the STEP → GLB export). A single `.glb` also works for measuring, with `frame`
+  rotations in `robot.json`, but then no model is built.
+- **Robot code:** the repo folder (Java, C++ or Python). The importer reads PathPlanner `settings.json` (mass, MOI,
+  bumpers, module offsets), YAGSL `deploy/swerve/*.json` or CTRE Tuner X `TunerConstants` (drivetrain), every numeric
+  constant (`double`, WPILib units, `Units.inchesToMeters`, C++ `2_in`, Python assignments), and every
+  `InterpolatingDoubleTreeMap` filled with `put(...)` or with a `for (... : List.of(Pair.of(...)))` loop.
+
+**Steps**
+
+```bash
+npm run import-robot -- robots/1234 --cad path/to/advantagescope --code path/to/robot-repo   # writes a draft robots/1234/robot.json
+# edit robots/1234/robot.json: kind, component roles, overrides (below)
+npm run import-robot -- robots/1234                                                         # profile.json, report.md, model.glb
+python3 build.py                                                                            # the robot is on the robot screen as "1234*"
+```
+
+`robot.json`:
+
+| Key | Meaning |
+|---|---|
+| `key`, `team`, `name`, `info{title,loc,tags}` | menu key (keep it different from 5829 / 9995 / mk5n), bumper number, names on the robot screen |
+| `kind` | which sim mechanism code drives it: `turret` (turret shooter, like 9995), `dumper` (aims with the chassis, like 5829) or `none` |
+| `cad`, `code` | paths, relative to the robot folder |
+| `components[]` | one `{role}` per AdvantageScope component, in its order: `turret`, `intake-slide` (turret kind), `hood`, `intake-slapdown`, `hopper-slide` (dumper kind), or `fixed`. The model gets them in the order the page animates |
+| `model` | `{"build": {build_robot.mjs options}, "env": {"ABS": 0.0015}, "heapMB": 8000}` builds `model.glb` from the CAD (the 6.4 options such as `PAINT`, `clearPlates`, `modSq` go here); `{"asset": "r9995"}` reuses a model build.py already ships |
+| `set` | overrides by profile path (`"shot.hubMin": 1.4`), or values from the code: `{"code": "PushoutConstants.PUSHOUT_EXTENDED_POS", "scale": 0.016489}` (any expression over the team's constants; `"unit": "deg"` converts degrees to radians), `{"table": "hubHoodTable"}` |
+
+Each profile value is taken from, in order: `set`, the team code, the CAD measurement (module positions, bumper box,
+frame, height, belly and bumper clearance, a CG height estimate, the turret pivot), and finally the built-in robot of
+the same kind (9995 for `turret`, 5829 for `dumper`), so the robot always runs. `report.md` lists every value with its
+source (file and line). Go through its "From the template robot" section: those are the other robot's numbers (hopper
+box, intake zone, ball paths). What the code says about the drivetrain (ratios, wheel size, free speed, motors) is
+reported but not applied, because every robot drives on the sim's MK5n model (4.2). PathPlanner autos are listed, not
+imported. An imported robot works offline and on Vercel; online, every player in the room needs the same build.
+
+`pipeline/import/examples/9995` and `examples/5829` re-import the two built-in robots from their real code
+(`tests/fixtures/code/`, copied from `awtybots/Offseason-Kraken` NTX @ 694b80f and `awtybots/Goldfire4-Rookie` @ c8166f5)
+and their CAD; `tests/import.mjs` checks the result against the hand-made `ROBOTS` entries.
+
 ## 7. Testing
 
 ```bash
@@ -481,6 +532,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `matchflow.mjs` | full match: audio order, 5829 hopper stays out while shooting, driver takeover in auto, Start restart |
 | `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
 | `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
+| `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |
+| `imported.mjs <dist> [keys]` | a dist built with `ROBOTS_DIR` lists the imported robots on the robot screen and buttons, and loads one with its profile and components (`run_all.sh` also drives, shoots and intakes with them) |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.

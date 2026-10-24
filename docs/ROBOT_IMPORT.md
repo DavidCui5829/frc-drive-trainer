@@ -1,0 +1,78 @@
+# Robot import: CAD + robot code → sim robot (design)
+
+Status: **MVP built** on branch `claude/robot-import-4a4f25`. How to use it: README section 6.6. The "MVP as built" section at the end says where the build differs from this plan.
+
+## What happens today (5829 and 9995, by hand)
+
+| Piece | Where it comes from | How much was manual |
+|---|---|---|
+| Mesh, colours | AdvantageScope custom-asset folder (`config.json` + `model.glb` + `model_N.glb`), via STEP → CAD Assistant → GLB | `build_robot.mjs` automates mesh cleanup, but each robot needed a hand-tuned JSON blob (`modSq`, `paintFix`, `clearPlates`, a separately registered `hood`), plus `recolor` rules in `ROBOTS` |
+| Module positions, bumper box, frame, height | Measured from the CAD (`build_robot.mjs` finds wheel floor contacts; `inspect/foot.mjs` etc.) | Numbers copied by hand into `ROBOTS` (`modX/modY/hx/hy/frameHX/height/belly`) |
+| Mass, MOI | PathPlanner `settings.json` (`robotMass`, `robotMOI`) | Copied by hand; CG height estimated |
+| Drivetrain physics | One `TunerConstants.java` (the MK5n) → global `K` + SysId fits | Same for every robot; not per-robot |
+| Mechanisms | AdvantageScope components give each part's pivot, nothing else | Joint type, axis and range hard-coded in the render code (`comp_0` rotates about Y, …) and the mechanism kind (`turret` / `dumper`) is code in `sim_src.html` |
+| Shooter, intake, hopper | Team code: hood / RPM `InterpolatingDoubleTreeMap` tables, turret limits, pushout positions, zones | Copied by hand into `shot{}`, `turret{}`, `push{}`, `intake{}`; hopper box measured from CAD |
+
+So the work splits into three kinds: things already in standard files (AdvantageScope config, PathPlanner settings, CTRE Tuner X `TunerConstants`), things that can be measured from the mesh, and things that need a human to say what a part is.
+
+## CAD side
+
+**Accepted formats, best first**
+
+1. **AdvantageScope custom-asset folder** (recommended). Teams already make it for log replay; it fixes the robot frame and gives one file per moving component with its pivot. This is what 5829 and 9995 used.
+2. **Single GLB / glTF** of the whole robot: fine for a robot with no moving parts, or as a first pass. Components can then be picked by sub-assembly name.
+3. **STEP** (Onshape/SolidWorks/Fusion export): converted with `occt-import-js` (OpenCascade compiled to WASM; runs in Node and the browser), which keeps the assembly tree and colours. Replaces the CAD Assistant step. Stretch for the MVP.
+4. **Onshape link**: needs Onshape API keys per team. Not planned; export STEP instead.
+
+**Automated from the mesh:** frame orientation check (wheels on the floor, front = intake side), module positions, wheel radius, bumper outline and colour, frame size, height, belly clearance, CG height (uniform-density estimate, overridable), decimation/compression (existing `build_robot.mjs` code, refactored into functions).
+
+**Mass and MOI:** meshes carry no mass. Take them from PathPlanner `settings.json` (the team measured or estimated them already); fall back to weighing input + `m·(L²+W²)/12`.
+
+**What a team tags (once, in a small `robot.json` next to the CAD):** for each component, its role (`turret`, `hood`, `intake-slide`, `intake-slapdown`, `hopper-slide`, `fixed`), joint (`revolute` axis / `prismatic` axis) and range; the hopper box if it cannot be found automatically. The importer writes a draft `robot.json` with its guesses, so the team only corrects it.
+
+## Code side (the hard part)
+
+| Option | What it gives | Student setup | Windows | Deployed site |
+|---|---|---|---|---|
+| **(a) Parse constants from the repo** | Swerve geometry, gear ratios, wheel radius, kSpeedAt12Volts, current limits, steer gains (CTRE `TunerConstants` in Java/C++/Python, YAGSL JSON), mass/MOI/bumpers (PathPlanner), shooter tables (`InterpolatingDoubleTreeMap.put`), limits/positions (named constants), auto paths (`.path`/`.auto` files) | None: point at a folder or zip | Yes | Yes (pure parsing, can run in the browser) |
+| **(b) Run the real code (WPILib desktop sim) and bridge** | The team's actual commands, state machines, auto routines | WPILib install + `./gradlew simulateJava` + a bridge class in their code | Yes | No / fragile: needs the robot program on the same machine; Chrome 142+ Local Network Access prompts for `localhost` from a public https page |
+| **(c) Hybrid** | (a) by default, (b) as an opt-in "live code" mode | (a) none; (b) as above | Yes | (a) yes, (b) local only |
+
+Why (b) is not a drop-in: `halsim_ws_server` mirrors only HAL devices (PWM, DIO, encoders, joysticks, DS state). Both our teams drive Krakens with **Phoenix 6**, whose simulation lives in each device's `SimState` and is fed by the robot code's own `simulationPeriodic`, not by HALSim; REV SPARKs are reported as poorly supported over the websocket too. A real bridge would need a small Java/Python `SimBridge` class in the team code that sends motor voltages out and reads rotor positions/gyro back over NetworkTables 4 (itself a WebSocket protocol), with the browser sim stepping in lockstep with the robot loop. Doable, but per-vendor and a big lift for students.
+
+**Recommendation: (c), building (a) now.** (a) covers almost everything that was done by hand for 5829/9995, works on Vercel and on Windows with zero setup, and every value it extracts is listed with its source file and line so a student can check it. The importer maps the team's mechanisms onto the sim's existing behaviours (turret shooter, dumper, slide/slapdown intake) with the parsed numbers. (b) is a later, local-only "drive your real code" mode; the NT4 bridge design is noted for it.
+
+## Upload flow
+
+1. Team gathers: the AdvantageScope asset folder (or a GLB / STEP), and their robot code repo (folder or zip).
+2. Run `npm run import-robot -- --cad <folder|glb> --code <repo> --team 1234`.
+3. The importer writes `robots/1234/robot.json` (profile + tags, every value with its source: `code:TunerConstants.java:42`, `cad:measured`, `pathplanner`, `default`, or `TODO`), `assets/r1234.glb`, and a short report listing what it could not find.
+4. The team fixes the TODOs in `robot.json`, re-runs; `npm run build` picks up every `robots/*/robot.json` and adds it to the robot menu. No edits to `sim_src.html` per robot.
+5. Later (phase 2): the same importer runs in the browser on an "Import robot" page, so a team can drop the files on the deployed site, preview and drive the robot locally (stored in the browser), and download the robot pack to send in.
+
+## MVP scope (this branch)
+
+- `pipeline/import/` (new files): code parsers (CTRE `TunerConstants` Java/C++/Python, PathPlanner `settings.json`, AdvantageScope `config.json`, `InterpolatingDoubleTreeMap` tables), mesh measurement, `robot.json` writer, report; CLI `pipeline/import_robot.mjs` + `npm run import-robot`.
+- Refactor `build_robot.mjs` options to be driven by `robot.json` (existing commands keep working).
+- `build.py`: inject `robots/*/robot.json` profiles + models; `sim_src.html`: one small hook merging them into `ROBOTS`/`ROSTER`, plus per-robot drivetrain constants where the sim already reads them.
+- Mechanisms: reuse the existing `turret` / `dumper` kinds, with component motion driven by the tagged joints instead of hard-coded per robot.
+- Tests: parser unit tests against the 5829/9995 values already in `ROBOTS` (fixtures from their code), an end-to-end import of `cad/robots/5829` that must land within tolerance of the hand-tuned numbers, and a Playwright run (`full.mjs`) on an imported robot; wired into `tests/run_all.sh`. README section.
+- Not in the MVP: STEP input, the browser import page, live robot code (b), new mechanism kinds, auto-path playback.
+
+## MVP as built
+
+- `pipeline/import_robot.mjs` + `pipeline/import/` (`consts.mjs` constants and tables, `code.mjs` PathPlanner / YAGSL / CTRE,
+  `measure.mjs` CAD, `profile.mjs` merge + report), `npm run import-robot`. With no `robot.json`, it writes a draft first.
+- Both 2026 team repos turned out to use **YAGSL**, not CTRE swerve, so YAGSL JSON is parsed too. CTRE `TunerConstants` is
+  covered by the MK5n file in `tools/calibration/reference/` and by C++ / Python samples in `tests/import.mjs`.
+- Re-importing 9995 and 5829 reproduces the hand-made profiles: mass, MOI, modules, bumper box, frame, belly,
+  bumper clearance and CAD height within 3 mm, all hood/RPM tables, hood limits, distance ranges, tolerances, the turret
+  pivot and limits, and the pushout positions (from `robot.json` with the rotations-to-metres scale). The imported 9995
+  scores 24/24 in `shoot.mjs`, like the original.
+- **Narrower than planned:** (1) mechanisms move along the axes the existing `turret` / `dumper` code uses; `components[]`
+  roles only choose the comp_N order, and there are no free joint axes yet. (2) Drivetrain constants from the code are
+  reported but not applied, because the sim's drive physics is one shared MK5n model (`K`, settings) that every robot uses.
+- Measured but still taken from the template robot: hopper box, intake capture zone, ball entry and feed paths, intake
+  collision outline. The report lists them under "From the template robot".
+- Follow-ups: STEP input (`occt-import-js`), a browser import page, per-robot drivetrain physics, generic joints,
+  PathPlanner auto playback, live robot code over NT4 (option b).
