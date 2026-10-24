@@ -108,8 +108,8 @@ Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
 position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
-picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (pulses at most every
-0.35 s while intaking) and the stick deadzone.
+picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (one short pulse per fuel taken in, at most every
+0.2 s; no rumble when the hopper fills or when shooting) and the stick deadzone.
 
 **On-screen while driving:** only the broadcast scoreboard and the controller box (bottom right). Drill buttons, the
 drill/shot panel and speed/battery can be turned back on in Settings → Display; otherwise set things up in the menu
