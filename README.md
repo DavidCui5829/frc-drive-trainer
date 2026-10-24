@@ -10,8 +10,12 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
 - **Robots:** 5829 (Goldfire4, wide rear shooter + slapdown intake + sliding hopper) and 9995 (Offseason-Kraken, turret +
   rack-and-pinion intake), built from each team's CAD, with mechanisms that behave like their robot code
   (shot lookup tables, auto-aim, hood tuck under the trench, intake/hopper state machines).
-- **Game:** fuel on the floor and in the hopper, shooting with drag and backspin lift, hub scoring with the alliance shifts,
-  2:20 practice matches with the G303 start rule, drills, a training plan, a defender bot and a hanging arena screen.
+- **Game:** fuel on the floor and in the hopper, shooting with drag and backspin lift, hub scoring with the alliance shifts
+  and hub lights, full practice matches (20 s auto + 2:20 teleop) with the G303 start rule, drills, a training plan, a
+  defender bot, an FRC-broadcast score bar and a hanging arena screen.
+- **Two drivers on one screen:** local splitscreen (two controllers, or controller + keyboard, or both on the keyboard).
+- **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
+  screen so the game opens fully rendered, and the AwtyBots green-and-gold theme.
 
 Live copy: <https://drive-trainer-5829.vercel.app>
 
@@ -42,8 +46,11 @@ python3 build.py            # writes dist/index.html (self-contained, ~6.7 MB)
 open dist/index.html        # or double-click it; Chrome or Edge recommended (gamepad + rumble)
 ```
 
-The page opens on the **main menu**. Pick a mode, robot, field, alliance, driver station, camera and starting position,
-then *Start driving*. `Esc` brings the menu back at any time (the sim pauses while it is open).
+The page shows a loading screen (REBUILT fills in gold while the field, robots, collision maps and shaders load), then
+the **main menu**: Singleplayer · Multiplayer · Drills · Training plan · Settings · Controls. *Singleplayer* has the robot
+card (with *Change* → the roster), alliance, mode, station/view, toggles (net, defender, sound, realistic graphics) and a
+full-field map to drag your starting spot (hold `J`/`L` to turn it). `Esc` brings the menu back at any time (the sim pauses
+while it is open).
 
 Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
 
@@ -78,6 +85,17 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
 | D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
+
+**Splitscreen** (Multiplayer → Splitscreen). Two controllers: one each. One controller: player 1 on the keyboard, player 2
+on the controller. No controller: both on the keyboard.
+
+| | Player 1 (left) | Player 2 (right) |
+|---|---|---|
+| Drive / turn | W A S D · Q / E (or J / L) | arrow keys · `,` / `.` |
+| Intake · shoot · brake | Left Shift · Space · X | Right Shift · Enter · `/` |
+| Camera | C | `\` (or the controller's View button) |
+
+Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
 ---
 
@@ -166,8 +184,35 @@ Fuel is a 0.15 m foam ball, 0.215 kg. 456 fuel: 360 in the neutral zone, 24 per 
 CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the hopper in the robot frame: gravity with tilt,
 the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
 backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
-back to `floor`. Matches follow the REBUILT timeline: 10 s transition, four 25 s alliance shifts (one hub inactive,
-random first), 30 s end game. Inactive hubs score 0.
+back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot runs a simple auto: back up and shoot its
+8 preloaded fuel), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
+alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
+counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
+pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
+
+**Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
+and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
+plate, `netZone`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
+(`hopCeil`), which adds capacity; while fuel bulges the net above the rim the robot is too tall for the trench (the
+collision switches to the taller map for the net footprint). The alliance slots on the score bar only show real drivers
+(you, player 2 in splitscreen); the empty ones are left for online players later.
+
+### 4.6 Splitscreen (two drivers, one page)
+
+The sim keeps its per-robot state in a handful of globals (`player`, `RS`, `RP`, `battery`, `stick`, `S`, `camera`,
+the collision maps, the robot mesh). A splitscreen driver is a *context* object holding its own copies;
+`useCtx(c)` points the globals at it before that driver's input, mechanisms, physics and hopper run (`stepSplit`), and
+`renderSplit` draws the scene twice with scissored viewports. Fuel, hubs and the match run once. Player 2 gets a copy of
+the settings with its own robot, alliance, station and start spot (`startSplit`). This is also the shape online
+multiplayer would use: one context per remote driver.
+
+### 4.7 Realistic graphics
+
+Opt-in (`S.realistic`). Loads three r128's post-processing scripts from the CDN on first use (`loadPP`): SAO ambient
+occlusion, Unreal bloom, gamma, FXAA, a light vignette; 4096 sun shadows redrawn every frame with a normal bias; a thin
+arena haze. The effect render targets use a 24-bit depth buffer (the default 16-bit one z-fights on the field panels),
+and r128's `SAOPass` has a bug on its depth-texture path (it passes the flag instead of the texture) that `buildPP`
+patches. Off by default; Graphics: Auto still lowers resolution if the frame rate drops.
 
 ### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
 
@@ -179,6 +224,8 @@ random first), 30 s end game. Inactive hubs score 0.
 | `frameHX/HY`, `belly`, `bumperBottom`, `height` | frame half size, belly pan and bumper clearance, overall height (trench) |
 | `kind` | `none` / `turret` / `dumper`, picks the mechanism code |
 | `cap`, `hop{...}` | hopper capacity and box (x0..x1, y0..y1, floor, top), extension, entry, feed |
+| `netZone{x0,x1,slide}` | where the hopper net spans (default: the whole hopper top, following the hopper slide) |
+| `finish:'real'` | map the CAD colours to real finishes (`realFinish`: aluminium, anodised, rubber, polycarbonate, plywood) |
 | `intake{...}` | type (`slide`/`slapdown`), capture zone, width, rate (fuel/s) |
 | `app{...}` | collision outline of the deployed intake/hopper (`hw` rollers for fuel, `hwW` sides for walls/robots) |
 | `turret{...}`, `push{...}`, `dump{...}` | turret pose/limits/slew; 9995 pushout positions; 5829 shooter lanes |
@@ -220,7 +267,9 @@ ABS=0.0015 SLOPPY=1.0 node build_field.mjs ../cad/field/rebuilt_2026_field_eleme
 
 What it does: reads both GLBs; records every node named `GE-26900: Fuel` as a fuel position and every `AprilTag … Vinyl`
 part as a tag; drops carpet, seaming, scoring table and the welded perimeter (from the element file); merges parts into
-one mesh per colour (clear polycarbonate panels become a transparent material); simplifies each part with an error
+one mesh per colour (clear polycarbonate panels become a transparent material: thin perimeter panels, plus the parts
+matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic; `DROP` removes the tower
+vinyl, which z-fights once simplified); simplifies each part with an error
 budget per element type (hubs 10 mm, bumps 20 mm, guardrails/stations/trench/tower/outpost 8 mm, other 5 mm); quantizes
 and meshopt-compresses. Args after the paths: weld/simplify ratio, error, and the minimum part size kept (m).
 CAD axes: x toward the blue wall, origin at field centre; the page converts with `x = 8.27 + x_cad, y = 4.035 − y_cad`.
@@ -234,7 +283,8 @@ python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png
 
 `raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
 is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
-everything else is a solid obstacle with its lowest surface height recorded.
+everything else is a solid obstacle with its lowest surface height recorded. `partKind` overrides single parts: the
+tower base plates and hook tape are drivable (robots pass behind the tower over them).
 
 ### 6.3 MK5n drive base and modules
 
@@ -255,9 +305,10 @@ Each robot is an **AdvantageScope custom-asset export**: `config.json` + `model.
 `advantagescope/` (see `cad/robots/9995/README.md`).
 
 ```bash
-# 9995: comp_0 = turret, comp_1 = linear slide intake
-ABS=0.0015 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/9995 ../assets/r9995.glb \
-  '{"comps":[{"kind":"turret"},{"kind":"slide"}]}'
+# 9995: comp_0 = turret, comp_1 = linear slide intake; the hood is a separate export that pivots inside the turret;
+#       thin orange plates and the curved turret sheet are clear polycarbonate on the real robot
+ABS=0.0015 node --max-old-space-size=14000 build_robot.mjs ../cad/robots/9995 ../assets/r9995.glb \
+  '{"comps":[{"kind":"turret"},{"kind":"slide"}],"clearPlates":{"colors":[[0.94,0.24,0],[0.96,0.47,0]],"thick":0.008,"area":0.01,"to":[0.8,0.82,0.84],"pieces":[{"color":[0.82,0.82,0.82],"at":[0.066,0.433,-0.23]}]},"hood":{"path":"../cad/robots/9995/hood.glb","floor":0.101,"axis":[0.1252,0.2007],"yaw":171.75,"t":[-0.0045,0.012,-0.0095],"pivot":[0.196,-0.177,0.357],"comp":0,"cut":0.006}}'
 
 # 5829: comp_0 = hood, comp_1 = slapdown, comp_2 = sliding hopper; colours from the painted full-robot GLB
 PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/5829 ../assets/r5829.glb \
@@ -271,13 +322,25 @@ computes creased normals (`CREASE`, default 38°) so rollers look smooth, simpli
 `PAINT` copies colours from a painted export by nearest-triangle lookup; `paintFix` recolours a box
 `[xmin,xmax,ymin,ymax,zmin,zmax]` (robot frame, three.js axes) where the painted file is wrong.
 
+`clearPlates` turns connected pieces of the listed colours that are at most `thick` thick and at least `area` m² into
+clear polycarbonate (the export lost their transparency), plus any piece of `pieces[].color` containing `pieces[].at`
+(robot frame). `hood` adds a separately exported part as its own pivoting node under component `comp`: the Onshape export
+(Z up) is mapped to `(x, z − floor, −y)`, turned `yaw`° about the turret `axis` and moved by `t` (found with
+`inspect/azimuth.mjs` + `inspect/refine.mjs`: plate-normal azimuth histograms, then a local fit), and the copy baked into
+the component export is cut out within `cut` m. The page rotates it with the hood angle (20.6° down … 46.6° up, as in the
+9995 code).
+
 How the page moves each component is in the robot-assembly / mechanism render code (search `C.comp_1`):
 9995 `comp_0` rotates about Y with the turret angle and `comp_1` slides along X; 5829 `comp_0` rotates with the hood,
 `comp_1` rotates down to `intake.angle` (150°) and `comp_2` slides `hopperSlide` (0.281 m).
 
 Measuring helpers in `pipeline/inspect/`: `foot.mjs` (footprint at bumper height, `Y0`/`Y1` env for other heights),
 `iwidth.mjs` (width of a component per x band), `ifront.mjs` (front of the deployed slapdown), `tree.mjs`/`hier.mjs`
-(node tree), `mats.mjs`/`fmats.mjs` (materials), `analyze_robot.mjs`.
+(node tree), `mats.mjs`/`fmats.mjs`/`matstats.mjs`/`matlist.mjs` (materials), `matbox.mjs`/`colorparts.mjs`/`components.mjs`
+(where a colour is, split into connected pieces), `hmap.mjs`/`htris.mjs`/`hplates.mjs`/`topz.mjs` (top-down maps of
+horizontal surfaces and heights: hopper covers, wall tops), `hubparts.mjs`/`parts.mjs`/`bounds.mjs` (field parts),
+`analyze_robot.mjs`. Render checks: `tests/studio.mjs` (robot on white, CAD-screenshot angles), `tests/pick.mjs` (what
+is under a pixel), `tests/hubview.mjs`, `tests/towerview.mjs`.
 
 ---
 
@@ -301,6 +364,13 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `wt.mjs` | mass, weight transfer, robot-robot shove, wall contact |
 | `menu.mjs`, `start.mjs` | main menu flows (incl. a fake gamepad) and the starting-position picker / G303 |
 | `hopvis.mjs` | renders 5829 before/after shooting to eyeball the hopper |
+| `loader.mjs` | loading screen fills, waits for field + robots + previews, then fades out |
+| `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
+| `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
+| `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
+| `realistic.mjs` | realistic graphics on/off renders (post-processing served from `tests/vendor/pp/`) |
+| `ui.mjs` | screenshots of every menu screen, the match HUD and phone width |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
@@ -312,7 +382,8 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
 - **Vercel (current live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
 - **Single file:** share `dist/index.html` directly; it works offline after the first load of three.js.
-- **claude.ai artifact:** publish `dist/standalone.html`.
+- **claude.ai artifact:** publish `dist/index.html` (or `dist/standalone.html`).
+- Realistic graphics fetch the three r128 post-processing scripts from jsdelivr the first time they are switched on.
 - GitHub Pages also works: serve `dist/vercel/`.
 
 ---

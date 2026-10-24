@@ -15,4 +15,7 @@ const r=await page.evaluate(()=>{const P=player;piecesOn=false;spawnBalls();rebu
   const sd=FMAP.sdfP;out.sdf={};for(const y of [3.4,3.8,4.0,4.3,4.7,5.0])out.sdf[y]=[0.3,0.45,0.6,0.7,0.8,0.9,1.0,1.1].map(x=>+sdfAt(sd,x,y).toFixed(2)).join(' ');
   for(const x0 of [0.5,0.53,0.56]){P.x=x0;P.y=5.9;P.th=0;P.vx=P.vy=P.w=0;run(0.3);ap={lx:0.35,ly:0,rx:0};const path=[];run(4.0,()=>path.push(P.x.toFixed(2)+','+P.y.toFixed(2)));ap={lx:0,ly:0,rx:0};run(0.2);out['x0='+x0]=path.join(' ');}
   return out;});
-console.log(robot,JSON.stringify(r,null,1));await browser.close();
+console.log(robot,JSON.stringify(r,null,1));
+// pass = at least one lane gets from y 5.9 to below 2.0 behind the tower
+const passed=Object.keys(r).filter(k=>k.startsWith('x0=')).some(k=>{const pts=r[k].split(' ');return +pts[pts.length-1].split(',')[1]<2.0;});
+console.log('ERRORS',JSON.stringify(passed?[]:['CHECK: no lane behind the tower']));await browser.close();
