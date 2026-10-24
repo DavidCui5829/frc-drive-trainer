@@ -48,8 +48,9 @@ open dist/index.html        # or double-click it; Chrome or Edge recommended (ga
 
 The page shows a loading screen (REBUILT fills in gold while the field, robots, collision maps and shaders load), then
 the **main menu**: Singleplayer · Multiplayer · Drills · Training plan · Settings · Controls. *Singleplayer* has the robot
-card (with *Change* → the roster), alliance, mode, station/view, toggles (net, defender, sound, realistic graphics) and a
-full-field map to drag your starting spot (hold `J`/`L` to turn it). `Esc` brings the menu back at any time (the sim pauses
+card (with *Change* → the roster, which swaps the robot in place without reloading), alliance, station, mode, view
+and a full-field map to drag your starting spot along the starting line (hold `J`/`L` or scroll to turn it). The
+on/off options (hopper net, game pieces, defender, sound, realistic graphics) live in Settings. `Esc` brings the menu back at any time (the sim pauses
 while it is open).
 
 Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
@@ -117,7 +118,8 @@ is the bold strip inside the timer box, in the colour of the alliance whose hub 
 
 ### Settings
 
-Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, match and practice options),
+Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, game pieces, defender robot,
+match and practice options, **Sound**: robot sounds, FRC field audio and one *Volume* slider for all of it),
 **Display** (graphics, driver-station view, on-screen panels), **Robot** (mass, grip, TunerConstants drivetrain values,
 fresh battery), **Keyboard** (rebinding), **Controller**. Off/On toggles, sliders with live values and ‹ › selectors;
 every change saves at once. *Reset* resets only the open tab (*Reset controls* on the Keyboard and Controller tabs).
@@ -405,12 +407,27 @@ PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 
   '{"modSq":0.075,"paintFix":[{"box":[-0.36,0.36,0.10,0.53,0.31,0.375],"from":[0.82,0.82,0.82],"to":[0.0103,0.0103,0.0103]}],"comps":[{"kind":"hood"},{"kind":"slapdown"},{"kind":"fixed"}]}'
 ```
 
-`build_robot.mjs` applies the AdvantageScope rotations/position, cuts out the CAD's own swerve modules (the page draws
-MK5n modules at `modX/modY` instead; `modSq` is the half-size of the square cut around each old module), keeps one
+`build_robot.mjs` applies the AdvantageScope rotations/position, removes the CAD's own swerve modules (the page draws
+MK5n modules at `modX/modY` instead), keeps one
 node per moving component (`comp_0…`), recolours bumpers, flattens bumper lettering (the page draws its own numbers),
 computes creased normals (`CREASE`, default 38°) so rollers look smooth, simplifies to the `ABS` error (m) and compresses.
 `PAINT` copies colours from a painted export by nearest-triangle lookup; `paintFix` recolours a box
 `[xmin,xmax,ymin,ymax,zmin,zmax]` (robot frame, three.js axes) where the painted file is wrong.
+
+**Removing the old modules never cuts a part.** Each corner has a module zone (a cylinder of radius `modR`, default 7.8 cm,
+up to `modH`, default 23 cm, plus with `modSq` a square of that half-size between 11.5 and 28.5 cm). Whole connected
+parts are removed only when at least `modPartFrac` (default 0.5) of their surface is inside a zone **and** they reach no
+more than `modReach` (default 14.5 cm) from the module axis, i.e. they are module-sized. Every other part (plates, gussets,
+rails, ramps that pass over a module) is kept whole. The build prints what it decided:
+
+- `mostly inside a module zone but larger than a module part, so kept` — check these are not old module parts;
+- `parts that cross a module zone but stay whole` — inside fraction and area of each;
+- `non-bumper parts in the bumper band` — lettering, plywood, ramps; only thin lettering on the outer face is flattened.
+
+Then check the result by eye before committing: `node tests/robotcheck.mjs dist <robot> <old dist>` renders the robot
+from four corners, front and back, old build next to new, into one image. Colour rules in the page (`recolor` in
+`ROBOTS`) can still hide a part (a part turned into clear Lexan reads as missing), so look at that image after any colour
+change too.
 
 `clearPlates` turns connected pieces of the listed colours that are at most `thick` thick and at least `area` m² into
 clear polycarbonate (the export lost their transparency), plus any piece of `pieces[].color` containing `pieces[].at`
@@ -481,6 +498,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `matchflow.mjs` | full match: audio order, 5829 hopper stays out while shooting, driver takeover in auto, Start restart |
 | `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
 | `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
+| `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
+| `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
+| `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.

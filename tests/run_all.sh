@@ -42,4 +42,7 @@ run online.mjs "$D"
 run online_tabs.mjs "$D"
 run lobby.mjs "$D"
 run battery.mjs "$D"
+run robotswap.mjs "$D"
+run fuelhit.mjs "$D" 5829
+run trenchrt.mjs "$D"
 exit $fail

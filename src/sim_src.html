@@ -401,7 +401,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <div class="rs-teams b" id="rsTeamsB"></div>
     <table class="rs-tab" id="rsTab"></table>
     <div class="rs-teams r" id="rsTeamsR"></div>
-    <div class="rs-bot"><div class="rs-prog b" id="rsProgB"></div><div class="rs-actions"><button class="mbig2 go" id="rsAgain">Next match</button><button class="mbig2" id="rsMenu">Menu</button></div><div class="rs-prog r" id="rsProgR"></div></div>
+    <div class="rs-bot"><div class="rs-prog b" id="rsProgB"></div><div class="rs-actions"><button class="mbig2 go" id="rsAgain">Next match</button><button class="mbig2 go" id="rsLobby" hidden>Return to lobby</button><button class="mbig2" id="rsMenu">Menu</button></div><div class="rs-prog r" id="rsProgR"></div></div>
   </div>
   <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span>Match results from this simulation</span></footer>
 </div>
@@ -519,14 +519,11 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
-        <div class="mseg2 small" id="spTog"><button data-t="net">Hopper net</button><button data-t="pieces">Game pieces</button><button data-t="def">Defender</button><button data-t="sound">Sound</button><button data-t="real">Realistic graphics</button></div>
       </div>
       <div id="spStartSlot"><div id="startPicker">
         <div class="mlabrow"><span class="mlab">Starting spot</span><button class="mlink" id="spReset">&#8634; Reset spot</button></div>
         <canvas id="startMap" aria-label="The field from above. Drag your robot to place it; hold J or L to turn it."></canvas>
         <div class="mhint">Drag to place it, hold <kbd>J</kbd> or <kbd>L</kbd> to turn it. <span id="startRule"></span></div>
-        <div class="mseg2 small" id="startPre"></div>
-        <div class="mseg2 small" id="startRot"><button data-r="0">Face field</button><button data-r="90">Face left</button><button data-r="-90">Face right</button><button data-r="180">Face driver</button><button id="startFree" aria-pressed="false">Anywhere (free drive)</button><button id="startHere">Use the robot's current spot</button></div>
       </div>
       </div>
     </div>
@@ -704,10 +701,11 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;
+if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
 let BEST={targets:null,gates:null,aim:null,snaps:null,cycles:null,calls:null};
@@ -754,7 +752,7 @@ const ROBOTS={
     // CAD colours vs the real robot (team photos and notes), linear RGB: orange hood/shooter plates (back half) are clear Lexan; the small
     // rollers are black silicone wraps on aluminium; the round side covers are AwtyBots green; compliant wheels bright green;
     // the teal truss plates raw aluminium
-    recolor:[[[0.96,0.47,0],'clear',{xMax:-0.08}],[[0.94,0.24,0],'clear',{xMax:-0.08}],[[1,0.53,0],'clear',{xMax:-0.08}],[[0.82,0.49,0.21],'clear'],
+    recolor:[[[0.96,0.47,0],'clear',{xMax:-0.08}],[[0.94,0.24,0],[0.38,0.38,0.38],{xMax:-0.03}] /* right rear ramp: same grey as the other two, not Lexan */,[[1,0.53,0],'clear',{xMax:-0.08}],[[0.82,0.49,0.21],'clear'],
       [[0.96,0.47,0],[0.014,0.014,0.015]],[[0.94,0.24,0],[0.014,0.014,0.015]],[[1,0.53,0],[0.014,0.014,0.015]],  // orange at the front (ramps, gussets): black like the photos
       [[0.34,0.62,0.85],[0.012,0.012,0.013]],[[0.55,0.76,0.90],[0.0065,0.231,0.0685]],[[0.04,0.12,0.46],[0.0065,0.231,0.0685],{node:'chassis'}],
       [[0.10,0.43,0.03],[0.03,0.50,0.04]],[[0.10,0.56,0.51],[0.62,0.63,0.64]]],
@@ -765,7 +763,7 @@ const ROBOTS={
     hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
     intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
-    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:12.5,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
+    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
       hubHood:[[1.4,22.53],[1.8,22.53],[2,22.58],[2.25,26.13],[2.5,28.23],[3,30.73],[3.5,32.63],[4,34.18],[4.5,35.43],[5,36.43],[5.5,37.33],[6,38.13],[6.5,38.78],[7,39.43],[7.5,39.98],[8,40.48],[8.5,40.98],[9,41.43]],
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
@@ -889,6 +887,8 @@ function hoodProfile(M){if(RP._hoodProf!==undefined)return RP._hoodProf;if(!M||!
   node.rotation.z=save[0];if(T)T.rotation.y=save[1];M.updateMatrixWorld(true);
   RP._hoodProf=[...cells.values()].filter(c=>Math.max(...c.h)>TRENCH_CLEAR-0.03).map(c=>[c.lx-tx,c.ly-ty,c.h]);return RP._hoodProf;}
 // the hood points above the trench clearance right now (robot frame), at the hood's current angle (and turret angle)
+// deepest point of the hood inside the trench roof at hood angle deg (negative = inside), with the robot where it is
+function hoodDepth(b,deg){const keep=RS.hoodDeg;RS.hoodDeg=deg;let m=1;try{const hp=hoodPts();if(hp&&hp.length){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of hp){const d=sdfAt(FMAP.sdfTr,b.x+lx*c-ly*s,b.y+lx*s+ly*c);if(d<m)m=d;}}}finally{RS.hoodDeg=keep;}return m;}
 function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return null;const sh=RP.shot,u=clamp(((RS.hoodDeg||sh.hoodMin)-sh.hoodMin)/(sh.hoodMax-sh.hoodMin),0,1),f=u*4,i0=Math.min(3,Math.floor(f)),w=f-i0;
   const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=[];
   for(const [lx,ly,h] of pr){const hh=h[i0]+(h[i0+1]-h[i0])*w;if(hh<=TRENCH_CLEAR)continue;out.push(tur?[tx+lx*ca-ly*sa,ty+lx*sa+ly*ca,hh]:[lx,ly,hh]);}return out;}
@@ -1302,7 +1302,11 @@ function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o 
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
-function rumble(ms,strong,weak){const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=pad.gp,a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
+// the robot being simulated right now is driven on this machine (online, the host also runs everyone else's robot)
+function localCtx(){return !SPLIT||!SPLIT.online||CUR===SPLIT.c[0];}
+// the controller of the robot being simulated: online only your own; local splitscreen each player's own pad
+function ctxPad(){if(!SPLIT)return pad.gp;if(SPLIT.online)return CUR===SPLIT.c[0]?pad.gp:null;return CUR&&CUR.gp!==undefined?CUR.gp:(CUR===SPLIT.c[0]?pad.gp:null);}
+function rumble(ms,strong,weak){const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=ctxPad(),a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
 function onIntake(){if(simTime-RS.rumbleT>0.35){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const SHIFT={first:'red'};
@@ -1380,7 +1384,7 @@ function stepMech(dt){
   const facingWall=Math.cos(wrapPi(b.th-(S.alliance==='red'?0:Math.PI)))>0.8;
   RS.atOutpost=RS.rollersOn&&opx<RB.outpost.x1+0.1&&opy<RB.outpost.y1+0.2&&facingWall;
   RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap){const o=balls.find(q=>q.st==='store'&&q.al===al);if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){GAME.outpost[al]--;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
-  if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;rumble(320,0.9,0.5);toast('Hopper full');}
+  if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;rumble(320,0.9,0.5);if(localCtx())toast('Hopper full');}
   // outtake / unjam back out through the intake
   RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
   RS.cool-=dt;stepShooter(dt);updateApp();
@@ -1423,7 +1427,13 @@ function stepShooter(dt){
   // 9995 keeps the team code's lock (0.8 m buffer + 0.5 s lookahead).
   const tucked=RP.kind==='dumper'?false:nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
-  RS.hoodT=hoodT;RS.hoodDeg+=clamp(hoodT-RS.hoodDeg,-SH.hoodRate*dt,SH.hoodRate*dt);const hoodOK=Math.abs(RS.hoodDeg-RS.hoodT)<=SH.hoodTol;
+  // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is
+  // pushed down), so pressing shoot half under the trench never shoves the robot out sideways
+  {const step=clamp(hoodT-RS.hoodDeg,-SH.hoodRate*dt,SH.hoodRate*dt);let blocked=false;
+    if(FMAP.sdfTr&&b.isPlayer){const now=hoodDepth(b,RS.hoodDeg);if(now<-0.002){RS.hoodDeg=Math.max(SH.hoodMin,RS.hoodDeg-SH.hoodRate*dt);blocked=true;}
+      else if(step>0&&hoodDepth(b,RS.hoodDeg+step)<-0.002)blocked=true;}
+    if(!blocked)RS.hoodDeg+=step;RS.hoodBlocked=blocked&&hoodT>RS.hoodDeg+SH.hoodTol;}
+  RS.hoodT=hoodT;const hoodOK=Math.abs(RS.hoodDeg-RS.hoodT)<=SH.hoodTol;
   RS.rpmT=rpmT;RS.rpm+=clamp((rpmT-RS.rpm)/SH.fwTau*dt,-SH.fwAccel*dt,SH.fwAccel*dt);
   // aim: turret angle (9995) or robot heading with the back on the target (5829)
   let aimErr=180,tolDeg=0,reach=true;
@@ -1439,7 +1449,7 @@ function stepShooter(dt){
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting)
   if(!RS.shoot)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&(aimed||RS.shotLatch);
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?'hood moving':aimErr>tolDeg?'aiming':'';
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
@@ -1599,7 +1609,7 @@ function ballVsPoly(o,pts){
 }
 
 /* ---------------- drills ---------------- */
-let mode='free', piecesOn=true, defOn=false;
+let mode='free', piecesOn=S.pieces!==false, defOn=false;S.defender=false; // the defender never starts on its own after a reload
 let targetState={list:[],i:0,t:0,hold:0,splits:[],running:false,done:false};
 let gateState={i:0,t:0,running:false,penalty:0,laps:[],last:null};
 let match={on:false,t:135,over:false,phase:'teleop',ph:0,post:0};
@@ -1764,7 +1774,7 @@ function buildPlan(){let h='';for(const l of PLAN){h+=`<div class="lvl"><h3>Leve
 function bestFor(t){const f={gates:BEST.gates,targets:BEST.targets,aim:BEST.aim,snaps:BEST.snaps,cycles:BEST.cycles,calls:BEST.calls}[t.mode];return f===null||f===undefined?'':'best '+f.toFixed(2)+' s';}
 function startPlanTask(id){const t=planTaskById(id);if(!t)return;const c=t.cfg||{};
   if(c.speedLimit!==undefined)S.speedLimit=c.speedLimit;if(c.tol)S.tol=c.tol;if(c.aimAssist!==undefined)S.aimAssist=c.aimAssist;saveS();buildSettings();
-  const wantDef=!!c.def;if(defOn!==wantDef){defOn=wantDef;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();}
+  const wantDef=!!c.def;S.defender=wantDef;saveS();if(defOn!==wantDef){defOn=wantDef;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();}
   if(c.match){match.on=true;match.t=135;match.over=false;$('b-match').setAttribute('aria-pressed','true');}else if(match.on){match.on=false;$('b-match').setAttribute('aria-pressed','false');}
   setMode(t.mode,true);planTask=t;planTask.t0=simTime;closePlan();toast(t.name+' · '+t.goal);}
 function openPlan(){buildPlan();planOpen=true;$('plan').hidden=false;}
@@ -2920,16 +2930,18 @@ renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPit
    start · end of auto: End then Resume · every shift change · 30 s: Warning · 0 s: End · before the results: Match Result.
    A new announcement stops the previous one; a reset or a new match stops everything. */
 const MSND={};let msGen=0,resultsTimer=0;
-function msEl(k){if(MSND[k]!==undefined)return MSND[k];const u=assetURL(k);MSND[k]=u?new Audio(u):null;if(MSND[k])MSND[k].preload='auto';else console.warn('match audio missing:',k);return MSND[k];}
+function msEl(k){if(MSND[k]!==undefined)return MSND[k];const u=assetURL(k);MSND[k]=u?new Audio(u):null;if(MSND[k]){MSND[k].preload='auto';MSND[k].volume=vol();}else console.warn('match audio missing:',k);return MSND[k];}
 function stopMatchAudio(keepGen){if(!keepGen){msGen++;clearTimeout(resultsTimer);}for(const a of Object.values(MSND))if(a){a.onended=null;a.pause();try{a.currentTime=0;}catch(e){}}}
 function matchSnd(list){if(ONL.role==='host')netBroadcast({t:'snd',l:list});if(S.matchAudio===false)return;stopMatchAudio(true);const g=++msGen;let i=0;window.__msLog=window.__msLog||[];window.__msLog.push([+simTime.toFixed(2),list.join('+')]);
   const next=()=>{if(g!==msGen||i>=list.length)return;const a=msEl(list[i++]);if(!a){next();return;}try{a.currentTime=0;}catch(e){}a.onended=next;const p=a.play();if(p&&p.catch)p.catch(()=>{});};next();}
 /* ---------------- audio ---------------- */
-let AC=null,whine=null,whineGain=null,crowdGain=null,soundOn=false;
-function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();whine=AC.createOscillator();whine.type='sawtooth';const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;whineGain=AC.createGain();whineGain.gain.value=0;whine.connect(lp);lp.connect(whineGain);whineGain.connect(AC.destination);whine.start();
+let AC=null,whine=null,whineGain=null,crowdGain=null,soundOn=false,master=null;
+const vol=()=>Math.max(0,Math.min(1,(S.volume??80)/100));
+function applyVolume(){if(master)master.gain.value=vol();for(const a of Object.values(MSND))if(a)a.volume=vol();}
+function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();whine=AC.createOscillator();whine.type='sawtooth';const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;whineGain=AC.createGain();whineGain.gain.value=0;whine.connect(lp);lp.connect(whineGain);master=AC.createGain();master.gain.value=vol();master.connect(AC.destination);whineGain.connect(master);whine.start();
   const nb=AC.createBuffer(1,AC.sampleRate*4,AC.sampleRate),d=nb.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){last=(last+0.02*(Math.random()*2-1))/1.02;d[i]=last*3.5;}const fade=2000;for(let i=0;i<fade;i++){const t=i/fade;d[i]*=t;d[d.length-1-i]*=t;}
-  const crowd=AC.createBufferSource();crowd.buffer=nb;crowd.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=650;bp.Q.value=0.5;crowdGain=AC.createGain();crowdGain.gain.value=0;crowd.connect(bp);bp.connect(crowdGain);crowdGain.connect(AC.destination);crowd.start();}catch(e){AC=null;}}
-function blip(freq,dur,vol,type){if(!AC||!soundOn)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=freq;g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
+  const crowd=AC.createBufferSource();crowd.buffer=nb;crowd.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=650;bp.Q.value=0.5;crowdGain=AC.createGain();crowdGain.gain.value=0;crowd.connect(bp);bp.connect(crowdGain);crowdGain.connect(master);crowd.start();}catch(e){AC=null;}}
+function blip(freq,dur,vol,type){if(!AC||!soundOn)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=freq;g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);o.connect(g);g.connect(master||AC.destination);o.start();o.stop(AC.currentTime+dur);}
 function playDing(){blip(1320,0.18,0.12,'sine');setTimeout(()=>blip(1760,0.2,0.1,'sine'),90);}
 function playBuzzer(){blip(140,0.9,0.25,'sawtooth');}
 let lastClack=0;function playClack(v){if(performance.now()-lastClack<90)return;lastClack=performance.now();blip(220+v*200,0.05,0.08+0.15*v,'square');}
@@ -3113,13 +3125,21 @@ function togglePause(){paused=!paused;$('pausedTag').hidden=!paused;}
 $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 ['ds','top','chase'].forEach(c=>$('c-'+c).onclick=()=>setCam(c));
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
-$('b-pieces').onclick=()=>{piecesOn=!piecesOn;$('b-pieces').setAttribute('aria-pressed',String(piecesOn));spawnBalls();rebuildBallMesh();};
-$('b-def').onclick=()=>{defOn=!defOn;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();};
+$('b-pieces').onclick=()=>{S.pieces=!piecesOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
+$('b-def').onclick=()=>{S.defender=!defOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
+// Settings → Game pieces / Defender robot / Robot sounds drive the runtime switches (and the tool buttons show them)
+function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
+  if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
+  if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
+  if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
 $('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
-$('b-sound').onclick=()=>{initAudio();soundOn=!soundOn;if(AC&&AC.state==='suspended')AC.resume();$('b-sound').setAttribute('aria-pressed',String(soundOn));};
+$('b-sound').onclick=()=>{S.sound=!soundOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
+$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
+// audio may only start after a click or key press: switch saved sound on at the first one
+{const first=()=>{removeEventListener('pointerdown',first,true);removeEventListener('keydown',first,true);if(S.sound&&!soundOn)syncToggles();};addEventListener('pointerdown',first,true);addEventListener('keydown',first,true);}
 $('b-help').onclick=()=>openHelp();
 $('b-set').onclick=()=>settingsOpen()?closeSettings():openSettings();
 $('closeSet').onclick=closeSettings;
@@ -3154,7 +3174,6 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   {const lock=!!ONL.role||!!ONL.pend;document.querySelectorAll('#onRob button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});document.querySelectorAll('#onAll button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.al===al));b.disabled=lock;});
    document.querySelectorAll('#onSt [data-st]').forEach(b=>{b.setAttribute('aria-pressed',String(+b.dataset.st===S.station));b.disabled=lock;});if($('onLock'))$('onLock').hidden=!lock;}
   document.querySelectorAll('#spView [data-cam]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cam===camMode)));
-  const tg={net:S.net!==false,def:defOn,sound:soundOn,real:!!S.realistic,pieces:$('b-pieces').getAttribute('aria-pressed')==='true'};document.querySelectorAll('#spTog button').forEach(b=>{b.setAttribute('aria-pressed',String(!!tg[b.dataset.t]));if(b.dataset.t==='net')b.hidden=RP.kind==='none';});
   // robots
   if(mScreen==='robots'){const g=$('rGrid');if(!g.children.length)g.innerHTML=ROSTER.map(r=>`<button class="rtile" data-k="${r}"><canvas width="520" height="390"></canvas><div class="lab"><b>${RINFO[r].num}</b><div>${RINFO[r].name}</div></div></button>`).join('');
     g.querySelectorAll('.rtile').forEach(t=>{t.setAttribute('aria-pressed',String(t.dataset.k===robSel));t.onclick=()=>{robSel=t.dataset.k;syncMenu();};});
@@ -3198,11 +3217,23 @@ document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{const v=b.d
 document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b.dataset.m;saveS();syncMenu();});
 document.querySelectorAll('#spSt [data-st]').forEach(b=>b.onclick=()=>{setStation(+b.dataset.st);syncMenu();});
 document.querySelectorAll('#spView [data-cam]').forEach(b=>b.onclick=()=>{setCam(b.dataset.cam);syncMenu();});
-document.querySelectorAll('#spTog button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;
-  if(t==='net'){S.net=S.net===false;saveS();applyNet();rebuildRobots();rebuildSDFs();pvClear();buildSettings();}
-  else if(t==='def')$('b-def').click();else if(t==='pieces')$('b-pieces').click();else if(t==='sound')$('b-sound').click();else if(t==='real'){S.realistic=!S.realistic;saveS();if(typeof applyRealistic==='function')applyRealistic();buildSettings();}syncMenu();});
 $('spGo').onclick=()=>startFromMenu(S.spMode||'match');
-$('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}S.robot=robSel;const P=ROBOTS[robSel];S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();$('rGo').textContent='Loading…';setTimeout(()=>location.reload(),60);};
+$('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}$('rGo').textContent='Loading…';swapRobot(robSel,()=>nav('single'));};
+/* change the player's robot in place (no reload): the menu previews already load every roster model, so this swaps the
+   model, footprint, collision map and mechanism state and keeps the field, fuel and match as they are. Online the robot
+   is part of your seat in the room, which still goes through the room (rejoin / reopen). */
+function swapRobot(k,cb){const P=ROBOTS[k];if(!P)return;
+  if(SPLIT&&SPLIT.online){S.robot=k;S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();setTimeout(()=>location.reload(),60);return;}
+  pvLoadAll();const model=P.kind==='none'?null:(P.model===RP.model&&ROBOT3D)||PV.models[P.model],cad=CAD||PV.cad;
+  if(!FMAP.ready||!MODS3D||(P.kind==='none'?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
+  if(SPLIT)endSplit();
+  hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
+  S.robot=k;S.mass=P.mass;S.moi=P.moi;saveS();
+  RP=P;ROBOT3D=model;CAD=cad;RS=JSON.parse(RS_TPL);applyNet();
+  player=makeBot(true);rebuildRobots();rebuildSDFs();buildGhost();resetMech();
+  spawnPlayer();
+  rebuildBallMesh();pvClear();window.__robotKey=k;if(typeof keyHints==='function')keyHints();
+  if(settingsOpen())buildSettings();syncMenu();toast(RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed');if(cb)cb();}
 document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{endSplit();const g=b.dataset.go;if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
 document.querySelectorAll('#spInput button').forEach(b=>b.onclick=()=>{S.splitInput=b.dataset.v;saveS();syncMenu();});
 document.querySelectorAll('#p1All button').forEach(b=>b.onclick=()=>{if(b.dataset.al!==(S.alliance==='red'?'red':'blue')){const t=document.querySelector('#spAll [data-al="'+b.dataset.al+'"]');if(t)t.click();}syncMenu();});
@@ -3271,19 +3302,12 @@ function drawStart(){const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const 
   g.beginPath();cor.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath();g.fillStyle=L2.ok?'rgba(236,235,231,0.16)':'rgba(255,179,64,0.22)';g.fill();g.strokeStyle=L2.ok?'#ecebe7':'#ffb340';g.lineWidth=2;g.stroke();
   const tip=Pt(fx+(player.hx+0.26)*ct,fy+(player.hx+0.26)*st),bl=Pt(fx+(player.hx+0.05)*ct-0.17*st,fy+(player.hx+0.05)*st+0.17*ct),br=Pt(fx+(player.hx+0.05)*ct+0.17*st,fy+(player.hx+0.05)*st-0.17*ct);
   g.beginPath();g.moveTo(...tip);g.lineTo(...bl);g.lineTo(...br);g.closePath();g.fillStyle=L2.ok?'#ecebe7':'#ffb340';g.fill();
-  $('startPre').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!c.free&&Math.abs(+b.dataset.y-c.y)<0.03&&(b.dataset.u==='1')===!!p.under)));
-  $('startRot').querySelectorAll('[data-r]').forEach(b=>{const r=+b.dataset.r;b.setAttribute('aria-pressed',String(Math.abs(wrapPi((c.th-r)*Math.PI/180))<0.01));});
-  $('startFree').setAttribute('aria-pressed',String(!!c.free));
   const hd=Math.round(((c.th%360)+540)%360-180);
   $('startRule').innerHTML=(L2.ok?'<span class="chip ok">Match legal</span>':'<span class="chip warn">Not match legal</span>')+(p.under?'<span class="chip">Under the trench</span>':'')+
     (L2.ok?`Bumpers on your starting line${p.under?', under the trench':''}, clear of the bumps, heading ${hd}°.`:(L2.bump?'Touching a bump. ':'Bumpers are off the starting line. ')+'Free drive starts here; a practice match moves it onto the line.');}
-$('startPre').innerHTML=START_PRESETS.map(([id,l,y,u])=>`<button data-y="${y}" data-u="${u}">${l}</button>`).join('');
-$('startPre').querySelectorAll('button').forEach(b=>b.onclick=()=>{const u=b.dataset.u==='1';if(u&&!canUnder(startCfg().th*Math.PI/180,+b.dataset.y)){toast(robotHeight()>=TRENCH_CLEAR?'Too tall for the trench (net on)':'Turn the robot to fit the trench lane',true);return;}setStart({y:+b.dataset.y,free:false,x:null,under:u});});
-$('startRot').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>setStart({th:+b.dataset.r}));
-$('startFree').onclick=()=>{const c=startCfg();setStart({free:!c.free,x:c.free?null:(c.x!=null?c.x:startPose(true).x)});};
+// a named spot on the starting line (START_PRESETS id); used by tests and the online lobby defaults
+function startPreset(id){const P=START_PRESETS.find(q=>q[0]===id);if(!P)return false;const u=!!P[3];if(u&&!canUnder(startCfg().th*Math.PI/180,P[2]))return false;setStart({y:P[2],free:false,x:null,under:u});return true;}
 $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false});
-$('startHere').onclick=()=>{const x=ax(player.x),y=ay(player.y),th=wrapPi(player.th+(S.alliance==='red'?Math.PI:0)),L2=startLegal(x,y,th);
-  setStart({x,y,th:Math.round(th*180/Math.PI),free:!L2.onLine});toast(L2.ok?'Start set: match legal':'Start set (free drive only)');};
 {const cv=$('startMap');let drag=false;const at=e=>{const r=cv.getBoundingClientRect(),k=r.width/16.54;let fx=(e.clientX-r.left)/k,fy=8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
     const yy=clamp(y,0.3,8.07-0.3);if(c.free){setStart({x:clamp(x,0.3,8.0),y:yy});return;}
     // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
@@ -3315,9 +3339,14 @@ const SCHEMA=[
   {k:'tallCAD',l:'Use exact CAD height (9995)',t:'check',rebuild:8,hint:'9995 measures 22.46 in, 0.21 in over the 22.25 in trench. Off = 22.2 in.'},
   {g:'Match',tab:'general'},
   {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['shoot','Robot backs up and shoots its preload'],['drive','I drive during AUTO (practice)'],['off','Robot holds still'],['skip','Skip AUTO, teleop only']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
-  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
+  {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
+  {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
   {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
+  {g:'Sound',tab:'general'},
+  {k:'sound',l:'Robot sounds',t:'check',rebuild:13,hint:'Drivetrain whine, crowd, scoring and contact sounds.'},
+  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
+  {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
@@ -3383,7 +3412,9 @@ function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();
   if(f.rebuild===10){applyNet();rebuildRobots();rebuildSDFs();if(typeof drawStart==='function')drawStart();}
   if(f.rebuild===11){applyRealistic();syncMenu();}
   if(f.rebuild===12)applyHud();
-  if(f.rebuild===9){if(f.k==='robot'){const P=ROBOTS[v];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();setTimeout(()=>location.reload(),60);}}
+  if(f.rebuild===13)syncToggles();
+  if(f.rebuild===14)applyVolume();
+  if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){
@@ -3453,7 +3484,7 @@ function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=t
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
   const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);if(!S.driverName&&!S.askedName&&(!navigator.webdriver||window.__nameTest))setTimeout(openNameDlg,500);}}
 
-/* ---------------- realistic graphics (opt-in: Single player setup or Settings → Realistic graphics) ----------------
+/* ---------------- realistic graphics (opt-in: Settings → Display → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every
    frame, a faint arena haze and a tighter depth range. The post-processing scripts load from the CDN on first use. */
 const PP_URL='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/';
@@ -3515,7 +3546,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   const lay=(SPLIT.c[0].S.splitInput)||'auto';let gp=null,useKb=true;
   if(lay==='kbpad'){gp=c.i===1?(pads[0]||null):null;useKb=c.i===0;}else if(lay==='padpad'){gp=pads[c.i]||null;useKb=false;}else if(lay==='kb'){gp=null;}
   else gp=pads.length>=2?pads[c.i]:(pads.length===1&&c.i===1?pads[0]:null);
-  c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';if(c.i===0)pad.gp=gp;
+  c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';c.gp=gp;if(c.i===0)pad.gp=gp;
   const p1=c.i===0,kd=k=>useKb&&keys.has(k),slow=p1&&kd('z')?0.5:1;
   const tgt=p1?{lx:((kd('d')?1:0)-(kd('a')?1:0))*slow,ly:((kd('s')?1:0)-(kd('w')?1:0))*slow,rx:((kd('e')||kd('l')?1:0)-(kd('q')||kd('j')?1:0))*slow}
               :{lx:(kd('arrowright')?1:0)-(kd('arrowleft')?1:0),ly:(kd('arrowdown')?1:0)-(kd('arrowup')?1:0),rx:(kd('.')||kd('>')?1:0)-(kd(',')||kd('<')?1:0)};
@@ -3829,7 +3860,7 @@ function updateSplitHud(){const el=$('splitHud');let h='';
    Built from the final match state when the match ends (after the Match Result sound). Only categories the sim scores are
    shown: fuel in AUTO and TELEOP (1 point each in an active hub) and fuel that went into an inactive hub (0 points). */
 let RESULT=null;
-function showResults(){if(!match.over)return;const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
+function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
   const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0}};
   // defender fouls credit the driver's alliance (Table 6-6: MINOR 5, MAJOR 15)
   const fp=GAME.foulPts||0;if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}
@@ -3876,7 +3907,11 @@ $('nameDlg').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Esca
 /* team logo: assets/logo.png (favicon, loader, menu, name prompt) */
 {const u=assetURL('logo');if(u){document.body.classList.add('has-logo');document.querySelectorAll('img[data-logo]').forEach(i=>i.src=u);let l=document.querySelector('link[rel=icon]');if(!l){l=document.createElement('link');l.rel='icon';document.head.appendChild(l);}l.href=u;}}
 function hideResults(){clearTimeout(resultsTimer);$('results').classList.remove('on');document.body.classList.remove('results-on');}
-$('rsAgain').onclick=()=>fullReset();$('rsMenu').onclick=()=>{hideResults();openMenu();};
+// online the host starts matches from the room, so the results offer only the room or the main menu (leaves the room)
+function rsButtons(){const on=typeof netLive==='function'&&netLive();$('rsAgain').hidden=on;$('rsLobby').hidden=!on;$('rsMenu').textContent=on?'Return to menu':'Menu';}
+$('rsAgain').onclick=()=>fullReset();
+$('rsLobby').onclick=()=>{hideResults();openMenu();nav('online');};
+$('rsMenu').onclick=()=>{hideResults();if(typeof netLive==='function'&&netLive())netLeave();openMenu();};
 
 /* ---------------- boot ---------------- */
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
