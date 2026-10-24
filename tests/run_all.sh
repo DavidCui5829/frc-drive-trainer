@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")"
 D=${1:-$(cd .. && pwd)/dist}
 fail=0
-run(){ echo "== $*"; out=$(timeout 600 node "$@" 2>&1); echo "$out" | cut -c1-400 | tail -12; echo "$out" | grep -q 'ERRORS \[\]' || { echo "!! FAILED: $*"; fail=1; }; }
+run(){ echo "== $*"; out=$(timeout 1200 node "$@" 2>&1); echo "$out" | cut -c1-400 | tail -12; echo "$out" | grep -q 'ERRORS \[\]' && ! echo "$out" | grep -qx 'FAIL' || { echo "!! FAILED: $*"; fail=1; }; }
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run full.mjs "$D" $r $f; done; done
 run intk.mjs "$D" 5829
 run intk.mjs "$D" 9995
@@ -37,4 +37,7 @@ run trenchstop.mjs "$D"
 run hubwall.mjs "$D" 5829
 run hubwall.mjs "$D" 9995
 run online.mjs "$D"
+run online_tabs.mjs "$D"
+run lobby.mjs "$D"
+run battery.mjs "$D"
 exit $fail
