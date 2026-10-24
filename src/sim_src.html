@@ -471,7 +471,7 @@ const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
 const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
-  mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,quality:'auto',mu:1.15,frontMark:true,
+  mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:64,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,tol:'normal',ballCount:44,vectors:false};
 let S=Object.assign({},DEFAULTS);
@@ -524,7 +524,7 @@ const ROBOTS={
     hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
     intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
-    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:12.5,trenchHX:0.595+0.8,trenchY:1.285+0.8,trenchLook:0.5,
+    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:12.5,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
       hubHood:[[1.4,22.53],[1.8,22.53],[2,22.58],[2.25,26.13],[2.5,28.23],[3,30.73],[3.5,32.63],[4,34.18],[4.5,35.43],[5,36.43],[5.5,37.33],[6,38.13],[6.5,38.78],[7,39.43],[7.5,39.98],[8,40.48],[8.5,40.98],[9,41.43]],
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
@@ -579,6 +579,9 @@ function loadFieldMap(src,done){
   fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(finish)
     .catch(()=>{const img=new Image();img.onload=()=>finish(img);img.src=src;});
 }
+function loadFieldTop(src){if(!src)return;fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bmp=>{
+  const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data,N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
+  for(let p=0;p<N;p++)t[p]=d[4*p];FMAP.top=t;}).catch(e=>console.warn('fieldtop',e));}
 // squared Euclidean distance transform (Felzenszwalb) of a binary mask; returns distance (cells) to nearest target cell
 function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for(let i=0;i<N;i++)f[i]=mask[i]===target?0:INF;
   const n=Math.max(NX,NY),v=new Int32Array(n),z=new Float64Array(n+1),g=new Float64Array(n),dd=new Float64Array(n);
@@ -745,11 +748,10 @@ function applyRequest(b){
   if(r.type==='brake'){for(const md of b.mods)setModule(b,md,Math.atan2(md.my,md.mx),0);return;}
   if(r.type==='point'){for(const md of b.mods)setModule(b,md,r.angle,0);return;}
   let vx=r.vx,vy=r.vy,w=r.w;
-  if(r.type==='auto'){const h=b.th;vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
+  if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
     const ms=S.speedAt12;
-    if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}
-    if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;
+    if(!b.isPlayer||RP.kind==='none'){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}
     if(S.fieldCentric||!b.isPlayer){
       const op=b.isPlayer?(S.alliance==='red'?Math.PI:0):0;
       const fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
@@ -990,10 +992,9 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
-  // the extension rides on the slapdown linkage: it comes back in with the slapdown and squeezes the foam fuel together;
-  // it only stops when the fuel is packed too hard to fit, then keeps closing as fuel is shot out
-  if(H.ext&&H.ext.map!=='deploy'){const tgt=clamp((RS.deploy-0.4)/0.6,0,1),rate=dt/(RS.slapRate<2?1.0:0.3);
-    if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);else if(tgt<RS.slide&&RS.jam<0.012&&RS.pack<0.010)RS.slide=Math.max(tgt,RS.slide-rate);}
+  // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
+  // slapdown retracts (LB, or the 3 s pack while shooting). A match reset brings it back in.
+  if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
   RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;RS.netUp=!!z&&mt>z.rim+0.01&&mt>bodyHeight()+0.005;}  // fuel pushing the net up above the rimif(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
@@ -1031,12 +1032,12 @@ const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
 function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
-  if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;playBuzzer();toast('Auto over · 3 s scoring');}}
+  if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);toast('Auto over · 3 s scoring');}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(Math.random()<0.5?'red':'blue');
-      match.phase='teleop';match.t=140;match.ph=1;bells();toast((SHIFT.first==='blue'?'Blue':'Red')+(a.blue===a.red?' drawn by FMS':' scored more in auto')+': their hub is off in Shift 1');}}
-  else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){const live=ph.active[ownAl()];toast(ph.label+(ph.idx===6?': both hubs live':live?': your hub is LIVE, score':': your hub is off, collect fuel'));if(ph.idx===6)blip(520,0.6,0.1,'sawtooth');else blip(live?740:330,0.12,0.12,'triangle');}}
-    if(match.t<=0){match.t=0;match.phase='post';match.post=3;playBuzzer();}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';toast('Match over');}}
+      match.phase='teleop';match.t=140;match.ph=1;toast((SHIFT.first==='blue'?'Blue':'Red')+(a.blue===a.red?' drawn by FMS':' scored more in auto')+': their hub is off in Shift 1');}}
+  else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){const live=ph.active[ownAl()];toast(ph.label+(ph.idx===6?': both hubs live':live?': your hub is LIVE, score':': your hub is off, collect fuel'));matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
+    if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,250);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 function robotsEnabled(){return !(match.on&&(match.over||match.phase==='delay'||match.phase==='post'));}
@@ -1059,10 +1060,15 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
+// zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
+function shotZoneH(x){const z=shotZone(x),m=RS.zoneM;if(!m||z===m){RS.zoneM=z;return z;}const ox=ax(x),H=0.15;
+  if((m==='alliance'&&ox<RB.zoneX+H)||(m==='neutral'&&ox>RB.zoneX-H&&ox<L-RB.zoneX+H)||(m==='opponent'&&ox>L-RB.zoneX-H))return m;RS.zoneM=z;return z;}
 function shotZone(x){const ox=ax(x);if(ox<RB.zoneX)return 'alliance';if(ox>L-RB.zoneX)return 'opponent';return 'neutral';}
-function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6],[14.3,2]]:[[2.1,2],[2.1,6]];let best=pts[0],bd=1e9;for(const p of pts){const d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;best=p;}}return {x:best[0],y:best[1]};}
+function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6],[14.3,2]]:[[2.1,2],[2.1,6]];let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;bi=i;}});
+  // keep the current ferry spot unless the other one is clearly closer (no flip-flop on the field centre line)
+  const ci=RS.ferryI;if(ci===0||ci===1){const dc=Math.hypot(pts[ci][0]-px,pts[ci][1]-py);if(dc<bd+0.5)bi=ci;}RS.ferryI=bi;return {x:pts[bi][0],y:pts[bi][1]};}
 function nearTrench(b,look){const SH=RP.shot;for(let t=0;t<=look+1e-9;t+=0.05){const x=b.x+b.vx*t,y=b.y+b.vy*t;const inX=Math.abs(x-RB.hubs[0].x)<=SH.trenchHX||Math.abs(x-RB.hubs[1].x)<=SH.trenchHX;const inY=y<=SH.trenchY||y>=W-SH.trenchY;if(inX&&inY)return true;}return false;}
 // launch speed for a fixed exit angle, solved with the sim's drag so the fuel drops in at the target height (cached per angle)
 const SHOTTAB={};
@@ -1088,7 +1094,6 @@ function stepMech(dt){
     if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}
     RS.shootT=RS.shoot?RS.shootT+dt:0;if(RS.shootT>3&&!RS.want&&RS.slapT>0){RS.slapT=0;RS.slapRate=1/1.6;}
     const e=RS.slapT-RS.deploy;RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);
-    if(RP.hop&&RP.hop.ext&&RS.slide>0.02)RS.deploy=Math.max(RS.deploy,0.4+0.6*RS.slide-0.03); // linked: a hopper held out by fuel holds the slapdown out
     RS.rollersOn=RS.want&&RS.deploy>0.95;}
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
@@ -1121,7 +1126,7 @@ function stepShooter(dt){
   const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th),turret=RP.kind==='turret';
   // launch point: turret (9995) or the back of the robot (5829)
   const lx=turret?RP.turret.x:SH.x,ly=turret?RP.turret.y:0;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,pz=(b.tz||0)+SH.z;
-  const zone=shotZone(b.x);let mode='none',tgt=null,dz=0,tolM=0;
+  const zone=shotZoneH(b.x);let mode='none',tgt=null,dz=0,tolM=0;
   if(zone==='alliance'){mode='hub';const h=hubOf(ownAl());tgt={x:h.x,y:h.y};dz=RB.openZ+0.10-pz;tolM=SH.tolM;}
   else if(zone==='neutral'){mode='ferry';tgt=ferryTarget(px,py);dz=0.12-pz;tolM=SH.ferryTolM;}
   const SHOT=RS.shot;SHOT.mode=mode;SHOT.why='';
@@ -1144,7 +1149,7 @@ function stepShooter(dt){
   if(turret){const T=RP.turret;RS.turretT=wrapPi(Math.atan2(aimY-py,aimX-px)-b.th);
     // pick the equivalent angle inside the cable limits closest to where the turret is now
     let best=null;for(const k of [-2,-1,0,1]){const a=RS.turretT+k*TAU;if(a>=T.min&&a<=T.max&&(best===null||Math.abs(a-RS.turret)<Math.abs(best-RS.turret)))best=a;}reach=best!==null;
-    if(best!==null&&RS.shoot){const e=best-RS.turret;RS.turret+=clamp(e,-T.slew*dt,T.slew*dt);}
+    if(best!==null&&mode!=='none'){const e=best-RS.turret;RS.turret+=clamp(e,-T.slew*dt,T.slew*dt);}  // tracks its target all the time; RT only fires
     aimErr=Math.abs(wrapPi(RS.turretT-RS.turret))*180/Math.PI;tolDeg=T.tolDeg;}
   else{aimErr=Math.abs(wrapPi(Math.atan2(aimY-py,aimX-px)-(b.th+Math.PI)))*180/Math.PI;tolDeg=Math.atan2(tolM,Math.max(0.1,d))*180/Math.PI;}
   RS.dumpAng=aimErr;RS.dumpDist=d;RS.hood=clamp((RS.hoodDeg-SH.hoodMin)/(SH.hoodMax-SH.hoodMin),0,1);
@@ -1164,7 +1169,7 @@ function stepShooter(dt){
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
 function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')return null;
-  let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<S.deadband/100;if(idle){vx=0;vy=0;}
+  let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
   const c=Math.cos(b.th),s=Math.sin(b.th),px=b.x+RP.shot.x*c,py=b.y+RP.shot.x*s;
   const tgt=Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI,err=wrapPi(tgt-b.th);const d=Math.max(0.5,Math.hypot(RS.aimX-b.x,RS.aimY-b.y));
@@ -1174,17 +1179,39 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   return {type:'auto',fx,fy,w:clamp(6.5*err+wff,-MaxAng,MaxAng)};}
 
 /* 3D flight + hubs, 500 Hz (called from stepBalls) */
+function scoreHub(o,h){o.inHub=null;o.st='hub';o.t=0.5+Math.random()*0.6;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
+  if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}
+  else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}o.shot=false;}
+// highest / lowest obstacle surface in the 2 cm cell under (x,y): fuel in the air hits the trench, tower, guardrails, walls
+function fieldTop(x,y){if(!FMAP.top)return 0;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 0;return FMAP.top[j*FMAP.NX+i]/100;}
+function fieldLow(x,y){const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 9;return FMAP.minz[j*FMAP.NX+i]/1000;}
+function inHubBox(x,y){for(const h of RB.hubs)if(Math.abs(x-h.x)<RB.hubHalf+0.25&&Math.abs(y-h.y)<RB.hubHalf+0.25)return true;return false;}
+function airBlocked(x,y,z){const T=fieldTop(x,y);return T>0&&z-BALL_R<T&&z+BALL_R>fieldLow(x,y)&&!inHubBox(x,y);}
 function stepAir(o,dt){
   const sp=Math.hypot(o.vx,o.vy,o.vz),k=(o.kd||0.023)*sp;
   o.vx-=k*o.vx*dt;o.vy-=k*o.vy*dt;o.vz-=(GRAV+k*o.vz)*dt;
   if(o.lift){const vh=Math.hypot(o.vx,o.vy)||1e-6,kl=o.lift*k;o.vx-=kl*o.vz*(o.vx/vh)*dt;o.vy-=kl*o.vz*(o.vy/vh)*dt;o.vz+=kl*vh*dt;}
-  const pz=o.z;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
+  const pz=o.z,px0=o.x,py0=o.y;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
+  if(o.inHub){const h=o.inHub,dx=o.x-h.x,dy=o.y-h.y,hw=Math.max(0.16,RB.openHalf-(RB.openZ-o.z)*0.9)-BALL_R; // funnel walls narrow to the sensors
+    if(Math.abs(dx)>hw){const sg=Math.sign(dx);o.x=h.x+sg*hw;if(o.vx*sg>0)o.vx=-o.vx*0.3;}if(Math.abs(dy)>hw){const sg=Math.sign(dy);o.y=h.y+sg*hw;if(o.vy*sg>0)o.vy=-o.vy*0.3;}
+    if(o.vz>0&&o.z>RB.openZ-0.02){o.inHub=null;}else{if(o.z<RB.openZ-0.32)scoreHub(o,h);return;}}
+  // field structures (trench, tower, guardrails, walls; hubs are handled below): land on top, or bounce off the side
+  if(FMAP.top){const sp2=Math.hypot(o.vx,o.vy)||1,lx=o.x+o.vx/sp2*BALL_R*0.7,ly=o.y+o.vy/sp2*BALL_R*0.7;
+    if(airBlocked(lx,ly,o.z)){const T=fieldTop(lx,ly);
+      if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;if(o.vz<0)o.vz=-o.vz*0.35;o.vx*=0.85;o.vy*=0.85;}
+      else{const bx=airBlocked(lx,py0,o.z),by=airBlocked(px0,ly,o.z);if(bx||!by)o.vx=-o.vx*0.4;if(by||!bx)o.vy=-o.vy*0.4;o.x=px0;o.y=py0;}
+      o.lift=0;o.kd=0;}}
   for(const h of RB.hubs){const dx=o.x-h.x,dy=o.y-h.y;
     // backstop net on the neutral side of the funnel catches overshots
     const nside=h.alliance==='blue'?1:-1;if(o.z>1.66&&o.z<3.0&&Math.abs(dy)<0.72&&dx*nside>0.58&&dx*nside<0.75&&o.vx*nside>0){o.vx*=-0.18;o.vy*=0.4;}
     if(Math.abs(dx)<RB.hubHalf+BALL_R&&Math.abs(dy)<RB.hubHalf+BALL_R){
-      // coming down onto the funnel: it guides the fuel into the hub
-      if(o.vz<0&&pz>=RB.openZ&&o.z<RB.openZ&&Math.abs(dx)<RB.openHalf&&Math.abs(dy)<RB.openHalf){o.st='hub';o.t=0.7+Math.random()*0.7;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}o.shot=false;return;}
+      // rim: the top edge of the opening (square ring at openZ). Fuel bounces off it and may still go in or out
+      {const oh=RB.openHalf;let cx,cy;if(Math.abs(dx)<oh&&Math.abs(dy)<oh){if(oh-Math.abs(dx)<oh-Math.abs(dy)){cx=Math.sign(dx)*oh;cy=dy;}else{cx=dx;cy=Math.sign(dy)*oh;}}else{cx=clamp(dx,-oh,oh);cy=clamp(dy,-oh,oh);}
+        const rx=dx-cx,ry=dy-cy,rz=o.z-RB.openZ,rd=Math.hypot(rx,ry,rz);
+        if(rd<BALL_R&&rd>1e-6){const nx=rx/rd,ny=ry/rd,nz=rz/rd;o.x+=nx*(BALL_R-rd);o.y+=ny*(BALL_R-rd);o.z+=nz*(BALL_R-rd);const vn=o.vx*nx+o.vy*ny+o.vz*nz;
+          if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;o.vz-=1.45*vn*nz;o.vx*=0.9;o.vy*=0.9;}o.lift=0;}}
+      // through the opening: keep flying (visible) down the funnel; it counts at the sensors below, not at the rim
+      if(o.vz<0&&pz>=RB.openZ&&o.z<RB.openZ&&Math.abs(dx)<RB.openHalf&&Math.abs(dy)<RB.openHalf){o.inHub=h;o.lift=0;return;}
       const solid=o.z<RB.bodyZ||(o.z<RB.openZ&&(Math.abs(dx)>RB.openHalf||Math.abs(dy)>RB.openHalf));
       if(solid){o.lift=0;o.kd=0; // hit the hub body or the outside of the funnel: bounce outward
         if(Math.abs(dx)>Math.abs(dy)){o.x=h.x+Math.sign(dx)*(RB.hubHalf+BALL_R);o.vx=-o.vx*0.35;}else{o.y=h.y+Math.sign(dy)*(RB.hubHalf+BALL_R);o.vy=-o.vy*0.35;}}}}
@@ -1495,7 +1522,7 @@ addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
 addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}});
 addEventListener('blur',()=>{keys.clear();codes.clear();});
-const kIntake=()=>codes.has('ShiftLeft'),kShoot=()=>keys.has(' '),kEject=()=>keys.has('o'),kRetract=()=>keys.has('g');
+const kIntake=()=>codes.has('ShiftLeft'),kShoot=()=>keys.has(' ')||!!window.__forceShoot,kEject=()=>keys.has('o'),kRetract=()=>keys.has('g');
 function readPad(){
   let gp=null;
   try{const pads=navigator.getGamepads?navigator.getGamepads():[];for(const p of pads)if(p&&p.connected){gp=p;break;}}catch(e){pad.blocked=true;}
@@ -1522,7 +1549,8 @@ function pollInput(dt){
       if(edge(4)&&!hasMech())seed();
       if(edge(2))resetAll();
       if(edge(3))toggleUI();
-      if(edge(9)){if(hasMech())seed();else resetAll();}
+      if(edge(9))fullReset();
+      if(edge(13))seed();
       if(edge(8))cycleCam();
       if(edge(14))setStation(Math.max(1,S.station-1));
       if(edge(15))setStation(Math.min(3,S.station+1));
@@ -1531,7 +1559,7 @@ function pollInput(dt){
   }
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
-  stick.lx=clamp(lx,-1,1);stick.ly=clamp(ly,-1,1);stick.rx=clamp(rx,-1,1);stick.a=a;stick.b=b;
+  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
 function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
@@ -1540,7 +1568,8 @@ function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode
   if(e>0.08&&!RS.autoShooting){const v=Math.min(2.2,3*e);P.req={type:'auto',fx:ex/e*v,fy:ey/e*v,w:0};RS.shoot=false;}
   else{RS.autoShooting=true;RS.shoot=RS.held>0;P.req={type:'field',vx:0,vy:0,w:0};}}
 function robotPeriodic(){
-  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&S.autoMode!=='drive'){autoRoutine();RS.aligning=false;
+  if(match.on&&match.phase==='auto'&&(stick.lx||stick.ly||stick.rx||stick.a||stick.b||RS.want||RS.shoot||RS.eject||RS.retract))RS.autoTaken=true;
+  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&S.autoMode!=='drive'&&!RS.autoTaken){autoRoutine();RS.aligning=false;
     if(RS.shoot&&RP.kind==='dumper'&&S.autoAlign!==false){const A=autoAlignReq(S.speedAt12,maxAngRate(player));if(A){player.req=A;RS.aligning=true;}}
     else if(RS.shoot&&RP.kind==='turret')player.req={type:'brake'};return;}
   RS.autoShooting=false;
@@ -1550,11 +1579,13 @@ function robotPeriodic(){
   else if(stick.b)player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)+(S.alliance==='red'?Math.PI:0)-(player.th-player.offset)+((S.alliance==='red')?0:0)};
   else player.req={type:'field',vx:-stick.ly*MaxSpeed,vy:-stick.lx*MaxSpeed,w:-stick.rx*MaxAng};
   RS.aligning=false;if(FM==='rebuilt'&&RS.shoot&&S.autoAlign!==false&&RP.kind==='dumper'&&!stick.a&&!stick.b){const A=autoAlignReq(MaxSpeed,MaxAng);if(A){player.req=A;RS.aligning=true;}}
-  if(FM==='rebuilt'&&RS.shoot&&RP.kind==='turret'&&player.req.type==='field'){if(Math.hypot(stick.lx,stick.ly)<S.deadband/100&&Math.abs(stick.rx)<S.deadband/100)player.req={type:'brake'};else{player.req.vx*=0.8;player.req.vy*=0.8;player.req.w*=0.5;}}
+  if(FM==='rebuilt'&&RS.shoot&&RP.kind==='turret'&&player.req.type==='field'){if(Math.hypot(stick.lx,stick.ly)<1e-6&&Math.abs(stick.rx)<1e-6)player.req={type:'brake'};else{player.req.vx*=0.8;player.req.vy*=0.8;player.req.w*=0.5;}}
   if(stick.b){ // PointWheelsAt uses a robot-relative module direction: Rotation2d(-leftY,-leftX)
     player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)};
   }
 }
+// YAGSL SwerveInputStream.deadband (team robots): per axis, rescaled so output starts at 0 at the band edge (no jump, no drift)
+function dbAxis(v){if(RP.kind==='none')return v;const d=(S.deadband||10)/100,a=Math.abs(v);return a<=d?0:Math.sign(v)*(a-d)/(1-d);}
 function seed(){const op=S.alliance==='red'?Math.PI:0;player.offset=player.th-op;toast('Heading reset');}
 
 /* ---------------- simulation loop ---------------- */
@@ -2356,12 +2387,14 @@ function updateCamera(dt){
   }else if(camMode==='top'){
     const red=S.alliance==='red';camera.position.set(0,17.5,0.001);camera.up.set(red?-1:1,0,0);camera.lookAt(0,0,0);
   }else{
-    const hx=Math.cos(P.th),hy=Math.sin(P.th);let want=fp(P.x-hx*2.4,P.y-hy*2.4,1.5),rate=6;
-    // keep the chase camera out of the hub, tower and walls: ray from above the robot back to the camera spot
-    if(FM==='rebuilt'&&FMAP.sdfD){let f=1;const n=48;for(let k=1;k<=n;k++){const t=k/n,x=P.x-hx*2.4*t,y=P.y-hy*2.4*t;if(sdfAt(FMAP.sdfD,x,y)<0.22){f=Math.max(0.1,(k-1)/n);break;}}
+    // field-centric third person: behind the robot as seen from your driver station and a little to the side; the robot's
+    // rotation does not move the camera
+    const red=S.alliance==='red',bx=red?1:-1,DB=2.3,DS=0.9;let want=fp(P.x+bx*DB,P.y-bx*DS,1.75),rate=6;
+    if(FM==='rebuilt'&&FMAP.sdfD){let f=1;const n=48;for(let k=1;k<=n;k++){const t=k/n,x=P.x+bx*DB*t,y=P.y-bx*DS*t;if(sdfAt(FMAP.sdfD,x,y)<0.22){f=Math.max(0.1,(k-1)/n);break;}}
       camClip.f+=(f-camClip.f)*(f<camClip.f?1:1-Math.exp(-dt*4));
       if(camClip.f<0.999){const o=fp(P.x,P.y,1.15);want=o.clone().lerp(want,camClip.f);rate=14;}}
-    camera.position.lerp(want,1-Math.exp(-dt*rate));camera.up.set(0,1,0);camera.lookAt(fp(P.x+hx*1.2,P.y+hy*1.2,0.2));
+    camera.position.lerp(want,1-Math.exp(-dt*rate));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*1.0,P.y,0.25));
+    const cf=Math.max(S.fov,72);if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
 }
@@ -2371,6 +2404,14 @@ renderer.domElement.addEventListener('pointermove',e=>{if(dragging){look.dragYaw
 renderer.domElement.addEventListener('pointerup',()=>{dragging=null;});
 renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPitch=0;});
 
+/* ---------------- match audio: the FRC field sounds (assets/audio), fired once per event by matchTick ----------------
+   start · end of auto: End then Resume · every shift change · 30 s: Warning · 0 s: End · before the results: Match Result.
+   A new announcement stops the previous one; a reset or a new match stops everything. */
+const MSND={};let msGen=0,resultsTimer=0;
+function msEl(k){if(MSND[k]!==undefined)return MSND[k];const u=assetURL(k);MSND[k]=u?new Audio(u):null;if(MSND[k])MSND[k].preload='auto';else console.warn('match audio missing:',k);return MSND[k];}
+function stopMatchAudio(keepGen){if(!keepGen){msGen++;clearTimeout(resultsTimer);}for(const a of Object.values(MSND))if(a){a.onended=null;a.pause();try{a.currentTime=0;}catch(e){}}}
+function matchSnd(list){if(S.matchAudio===false)return;stopMatchAudio(true);const g=++msGen;let i=0;window.__msLog=window.__msLog||[];window.__msLog.push([+simTime.toFixed(2),list.join('+')]);
+  const next=()=>{if(g!==msGen||i>=list.length)return;const a=msEl(list[i++]);if(!a){next();return;}try{a.currentTime=0;}catch(e){}a.onended=next;const p=a.play();if(p&&p.catch)p.catch(()=>{});};next();}
 /* ---------------- audio ---------------- */
 let AC=null,whine=null,whineGain=null,crowdGain=null,soundOn=false;
 function initAudio(){if(AC)return;try{AC=new (window.AudioContext||window.webkitAudioContext)();whine=AC.createOscillator();whine.type='sawtooth';const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;whineGain=AC.createGain();whineGain.gain.value=0;whine.connect(lp);lp.connect(whineGain);whineGain.connect(AC.destination);whine.start();
@@ -2538,8 +2579,14 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){camMode=c;setPressed('c',c);if(c==='chase'){const P=player;camera.position.copy(fp(P.x-2.4*Math.cos(P.th),P.y-2.4*Math.sin(P.th),1.5));}}
+function setCam(c){camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*2.3,P.y-bx*0.9,1.75));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
+// Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
+function fullReset(){stopMatchAudio();if(typeof hideResults==='function')hideResults();
+  const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
+  if(match.on){match.on=false;$('b-match').click();}
+  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;}
+  each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
 function toggleUI(force){const off=force!==undefined?force:!document.body.classList.contains('ui-off');document.body.classList.toggle('ui-off',off);S.uiOff=off;saveS();}
@@ -2551,7 +2598,7 @@ $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
 $('b-pieces').onclick=()=>{piecesOn=!piecesOn;$('b-pieces').setAttribute('aria-pressed',String(piecesOn));spawnBalls();rebuildBallMesh();};
 $('b-def').onclick=()=>{defOn=!defOn;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();};
-$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){resetAll();if(FM==='rebuilt'){if(SPLIT)splitEach(()=>preloadFuel(8));else preloadFuel(8);}toast(FM==='rebuilt'?(match.phase==='auto'?(S.autoMode==='drive'?'AUTO 0:20 · you drive (practice)':S.autoMode==='off'?'AUTO 0:20 · robot holds still':'AUTO 0:20 · robot shoots its preload'):'Teleop · 2:20 · 8 fuel preloaded'):'Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){resetAll();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);toast(FM==='rebuilt'?(match.phase==='auto'?(S.autoMode==='drive'?'AUTO 0:20 · you drive (practice)':S.autoMode==='off'?'AUTO 0:20 · robot holds still':'AUTO 0:20 · robot shoots its preload'):'Teleop · 2:20 · 8 fuel preloaded'):'Teleop · 2:15');}};
 $('b-reset').onclick=()=>resetAll();
 $('b-sound').onclick=()=>{initAudio();soundOn=!soundOn;if(AC&&AC.state==='suspended')AC.resume();$('b-sound').setAttribute('aria-pressed',String(soundOn));};
 $('b-help').onclick=()=>openHelp();
@@ -2737,6 +2784,7 @@ const SCHEMA=[
   {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
   {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
+  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
   {k:'rumble',l:'Controller rumble',t:'check',hint:'Short pulse for every fuel picked up, long buzz when the hopper is full.'},
   {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
   {g:'Field'},
@@ -2856,8 +2904,8 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
-    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))seed();if(edge(8))cycleCam();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
-  stick.lx=clamp(lx,-1,1);stick.ly=clamp(ly,-1,1);stick.rx=clamp(rx,-1,1);stick.a=a;stick.b=b;}
+    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(8))cycleCam();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
+  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();
     if(tick%40===0)terrainSolve(P);
@@ -2886,7 +2934,7 @@ function updateSplitHud(){const el=$('splitHud');let h='';
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
 buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();spawnPlayer();spawnBalls();rebuildBallMesh();buildGateVisuals();buildDrillVisuals();buildSettings();linearize(scene);
 loadCad();
-if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});}
+if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
 loadRobotModels();
 setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);

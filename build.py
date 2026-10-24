@@ -16,10 +16,18 @@ DIST = os.path.join(ROOT, 'dist')
 FILES = {
     'field':     ('field_m.glb',   'model/gltf-binary'),  # field elements + perimeter, visual only
     'fieldmap':  ('fieldmap.png',  'image/png'),          # 2 cm collision grid: R,G = lowest obstacle (mm), B = bump height (mm)
+    'fieldtop':  ('fieldtop.png',  'image/png'),          # same grid: highest obstacle surface (cm), for fuel in the air
     'mk5n_base': ('mk5n_base.glb', 'model/gltf-binary'),  # bare MK5n drive base
     'mk5n_mods': ('mk5n_mods.glb', 'model/gltf-binary'),  # MK5n modules with Krakens (steer parts are separate nodes)
     'r9995':     ('r9995.glb',     'model/gltf-binary'),  # team 9995 robot (comp_0 turret, comp_1 slide intake)
     'r5829':     ('r5829.glb',     'model/gltf-binary'),  # team 5829 robot (comp_0 hood, comp_1 slapdown, comp_2 hopper)
+    # match audio (FRC field sounds supplied by the team)
+    'a_start':   ('audio/start.mp3',        'audio/mpeg'),    # match start
+    'a_end':     ('audio/end.mp3',          'audio/mpeg'),    # end of auto, end of match
+    'a_resume':  ('audio/resume.mp3',       'audio/mpeg'),    # teleop resumes after auto
+    'a_shift':   ('audio/shift_change.mp3', 'audio/mpeg'),    # every hub shift change
+    'a_warning': ('audio/warning.mp3',      'audio/mpeg'),    # end game, 30 s left
+    'a_result':  ('audio/match_result.mp3', 'audio/mpeg'),    # right before the results screen
 }
 
 src = open(SRC, encoding='utf-8').read()
@@ -46,6 +54,7 @@ open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8').write(wrap(art))
 vd = os.path.join(DIST, 'vercel')
 os.makedirs(os.path.join(vd, 'assets'), exist_ok=True)
 for k, (f, mt) in FILES.items():
+    os.makedirs(os.path.dirname(os.path.join(vd, 'assets', f)), exist_ok=True)
     shutil.copy(os.path.join(A, f), os.path.join(vd, 'assets', f))
 shutil.copy(os.path.join(ROOT, 'deploy', 'vercel.json'), os.path.join(vd, 'vercel.json'))
 urls = {k: 'assets/' + f for k, (f, mt) in FILES.items()}
