@@ -45,4 +45,5 @@ run battery.mjs "$D"
 run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
+run lbview.mjs "$D"
 exit $fail

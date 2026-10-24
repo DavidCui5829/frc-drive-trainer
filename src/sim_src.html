@@ -169,6 +169,13 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .lbt td{padding:11px 14px;border-bottom:1px solid #18221b}.lbt tr.me td{background:rgba(225,176,65,.12)}
 .lbt .rk{width:52px;font:800 22px var(--f-display);color:var(--gold)}.lbt .v{text-align:right;font:700 21px var(--f-display);white-space:nowrap}.lbt .rb{color:var(--fg-2);width:90px}
 .lbt .empty td{color:var(--fg-3);text-align:center;padding:28px}
+/* podium: gold, silver and bronze lining on the top three (a coloured edge, a soft tint and the medal colour on the rank) */
+.lbt tr.p1,.lbt tr.p2,.lbt tr.p3{--m:#e6b84a;--mt:rgba(230,184,74,.13)}.lbt tr.p2{--m:#c9ced6;--mt:rgba(201,206,214,.10)}.lbt tr.p3{--m:#cd8a52;--mt:rgba(205,138,82,.11)}
+.lbt tr.p1,.lbt tr.p2,.lbt tr.p3{background:linear-gradient(90deg,var(--mt),transparent 75%)}.lbt tr.p1 td,.lbt tr.p2 td,.lbt tr.p3 td{border-bottom-color:color-mix(in srgb,var(--m) 35%,transparent)}
+.lbt tr.p1 td:first-child,.lbt tr.p2 td:first-child,.lbt tr.p3 td:first-child{box-shadow:inset 4px 0 0 var(--m)}
+.lbt tr.p1 .rk,.lbt tr.p2 .rk,.lbt tr.p3 .rk{color:var(--m);text-shadow:0 0 12px color-mix(in srgb,var(--m) 45%,transparent)}
+.lbt tr.p1 td:nth-child(2){font-weight:700}.lbt tr.me.p1 td,.lbt tr.me.p2 td,.lbt tr.me.p3 td{background:rgba(225,176,65,.07)}
+.lbt .rk{color:var(--fg-3)}
 /* first visit: driver name */
 #nameDlg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(3,6,4,.82);backdrop-filter:blur(6px);padding:16px}
 #nameDlg form{width:min(460px,100%);box-sizing:border-box;padding:28px;border-radius:14px;border:1px solid var(--line);background:#0c140f;text-align:center}
@@ -519,6 +526,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
+        <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only.</div>
       </div>
       <div id="spStartSlot"><div id="startPicker">
         <div class="mlabrow"><span class="mlab">Starting spot</span><button class="mlink" id="spReset">&#8634; Reset spot</button></div>
@@ -627,10 +635,10 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <h2 class="mh">Leaderboard</h2>
     <div class="lbwrap">
       <div class="mseg2" id="lbBoards"><button data-b="match">Practice match</button><button data-b="targets">Targets</button><button data-b="gates">Gates</button><button data-b="aim">Aim</button><button data-b="snaps">Snaps</button><button data-b="cycles">Cycles</button><button data-b="calls">Calls</button></div>
-      <div class="mseg2 small" id="lbRobots"><span class="lb">Robot</span><button data-r="all">All</button><button data-r="5829">5829</button><button data-r="9995">9995</button><button data-r="mk5n">MK5n</button></div>
+      <div class="mseg2 small" id="lbRobots"><span class="lb">Robot</span><button data-r="5829">5829</button><button data-r="9995">9995</button><button data-r="mk5n">MK5n</button></div>
       <div class="lbme"><span id="lbMe"></span><span id="lbState"></span></div>
       <table class="lbt" id="lbTab"></table>
-      <div class="mhint" id="lbNote">Your best practice-match score and drill times post automatically. Only stock drivetrain settings count (speed, grip, current limits, rotation rate).</div>
+      <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
   </section>
@@ -906,7 +914,11 @@ function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
     if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;const d=sdfAt(sdx,px,py);if(d>=0)continue;
-    const g=sdfGrad(sdx,px,py),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;hit(b,impulseStatic(b,px,py,g[0]/gl,g[1]/gl,-d,0.12,0.35));done.push([px,py]);}
+    const g=sdfGrad(sdx,px,py),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;
+    // the hood against the trench roof stops the robot's motion into it but never shoves the robot out (at most 8 cm/s of
+    // correction): the hood is what gives way (stepMech pushes it down), so a robot turning or raising its hood next
+    // to the trench does not jump sideways
+    const hoodHit=sdx===FMAP.sdfTr;hit(b,impulseStatic(b,px,py,g[0]/gl,g[1]/gl,hoodHit?Math.min(-d,2e-5):-d,hoodHit?0:0.12,0.35));done.push([px,py]);}
 }
 
 /* ---------- bump terrain: rigid robot resting on its wheels, belly pan and bumpers ----------
@@ -1319,7 +1331,7 @@ function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
       match.phase='teleop';match.t=140;match.ph=1;}}
   else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
@@ -1520,9 +1532,20 @@ function stepHubBall(o,dt){o.t-=dt;if(o.t>0)return;const h=hubOf(o.al),n=o.al===
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
 // fuel-fuel contacts: 16 cm cells, rebuilt by counting sort each pass into flat typed arrays (no per-pass allocations)
-/* foam fuel against bumper fabric barely bounces (restitution 0.12), and carpet drags a rolling ball hard
-   (1.4 + 0.55 v m/s^2): one knocked away at 4.5 m/s rolls about 3.5 m, not half the field */
-const FUEL_E=0.12,FUEL_ROLL=[1.4,0.55];
+/* fuel on carpet, from the two materials. Fuel (2026 manual): a 5.91 in high-density foam ball, 0.448-0.5 lb, modelled
+   as a solid sphere (I = 2/5 m r^2). Field carpet: low-pile nylon.
+   - foam against bumper fabric over pool-noodle foam barely bounces: restitution 0.12
+   - sliding: a bumper hits a ball at its equator, so it leaves with no spin and slides; kinetic friction of foam on
+     nylon pile (mu_k 0.5) slows the centre at mu_k g and spins the ball up (5/2 mu_k g at the contact) until it rolls,
+     at 5/7 of the speed it left with. This is what keeps a hard knock from carrying across the field
+   - rolling: foam and pile deform under the contact (hysteresis), rolling resistance Crr 0.14, felt by a rolling solid
+     sphere as 5/7 Crr g = 0.98 m/s^2; plus air drag 1/2 rho Cd A v^2 (Cd 0.47 at Re ~ 5e4) on the rolling mass 7/5 m
+   o.rvx / o.rvy: the speed the ball's spin alone would roll it at (omega x r); equal to (vx, vy) once it rolls */
+const FUEL_E=0.12,FUEL_MU=0.5,FUEL_CRR=0.14,FUEL_A0=5/7*FUEL_CRR*9.81,FUEL_KD=0.5*1.204*0.47*Math.PI*0.075**2/(1.4*0.215);
+function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-ry,sl=Math.hypot(sx,sy);
+  if(sl>1e-3){const dv=Math.min(FUEL_MU*9.81*dt,sl/3.5),ux=sx/sl,uy=sy/sl;o.vx-=ux*dv;o.vy-=uy*dv;rx+=ux*dv*2.5;ry+=uy*dv*2.5;}else{rx=o.vx;ry=o.vy;}
+  const sp=Math.hypot(o.vx,o.vy);if(sp>1e-4){const k=Math.max(0,1-Math.min(sp,(FUEL_A0+FUEL_KD*sp*sp)*dt)/sp);o.vx*=k;o.vy*=k;rx*=k;ry*=k;}
+  o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
 const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1);let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
 function stepBallsRebuilt(dt0,full){
@@ -1537,12 +1560,13 @@ function stepBallsRebuilt(dt0,full){
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);
-    if(sp<0.015){o.sl=(o.sl||0)+dt;if(o.sl>0.4){o.vx=o.vy=0;sp=0;
+    if(sp<0.015){o.sl=(o.sl||0)+dt;if(o.sl>0.4){o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep: only wake if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       let near=false;for(const b of bots){const r=Math.max(b.hx,b.app?b.app.x1:0)+0.3;if(Math.abs(o.x-b.x)<r+b.hy&&Math.abs(o.y-b.y)<r+b.hy){near=true;break;}}
       if(!near){GL.push(o);continue;}}}else o.sl=0;
-    if(sp>1e-4){const dec=Math.min(sp,(FUEL_ROLL[0]+FUEL_ROLL[1]*sp)*dt);o.vx-=o.vx/sp*dec;o.vy-=o.vy/sp*dec;}
-    const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y);o.vx-=GRAV*0.71*g[0]*dt;o.vy-=GRAV*0.71*g[1]*dt;}
+    if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
+    // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
+    const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.z=hz+BALL_R;
     if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;}
     if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.45;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.45;}
@@ -1591,7 +1615,7 @@ function stepBalls(dt){
   const bots=defOn?[player,defender]:[player];
   for(const o of balls){
     const sp=Math.hypot(o.vx,o.vy);
-    if(sp>1e-4){const dec=Math.min(sp,(FUEL_ROLL[0]+FUEL_ROLL[1]*sp)*dt);o.vx-=o.vx/sp*dec;o.vy-=o.vy/sp*dec;}
+    if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     o.x+=o.vx*dt;o.y+=o.vy*dt;
     for(const ed of boundaryEdges){const d=(o.x-ed.p[0])*ed.nx+(o.y-ed.p[1])*ed.ny-BALL_R;if(d<0){o.x-=ed.nx*d;o.y-=ed.ny*d;const vn=o.vx*ed.nx+o.vy*ed.ny;if(vn<0){o.vx-=1.45*vn*ed.nx;o.vy-=1.45*vn*ed.ny;}}}
     for(const p of staticPolys)ballVsPoly(o,p);
@@ -1649,7 +1673,7 @@ function stepTargets(dt){
   const slow=Math.hypot(player.vx,player.vy)<0.25&&Math.abs(player.w)<0.4;
   T.inTol=dp<tol.p&&da<tol.a;
   if(T.inTol&&slow){T.hold+=dt;if(T.hold>0.3){T.splits.push(T.t-(T.splits.reduce((a,b)=>a+b,0)));T.i++;T.hold=0;playDing();
-    if(T.i>=T.list.length){T.running=false;T.done=true;const avg=T.t/T.list.length;if(BEST.targets===null||avg<BEST.targets){BEST.targets=avg;saveBest();toast('New best · '+avg.toFixed(2)+' s per target');}else toast('Done · '+avg.toFixed(2)+' s per target');recordResult('targets',{avg});}}}
+    if(T.i>=T.list.length){T.running=false;T.done=true;const avg=T.t/T.list.length;lbDrill('targets',avg,T.t);if(BEST.targets===null||avg<BEST.targets){BEST.targets=avg;saveBest();toast('New best · '+avg.toFixed(2)+' s per target');}else toast('Done · '+avg.toFixed(2)+' s per target');recordResult('targets',{avg});}}}
   else T.hold=0;
   T.dp=dp;T.da=da;
 }
@@ -1662,7 +1686,7 @@ function stepGates(dt){
   if(prevPos){const g=GATES[G.i];if(g&&segCross(prevPos,cur,g.a,g.b)){const mvx=cur[0]-prevPos[0],mvy=cur[1]-prevPos[1];if(mvx*g.dir[0]+mvy*g.dir[1]>0){
     if(G.i===0){G.running=true;G.t=0;G.penalty=0;}
     G.i++;playDing();
-    if(G.i>=GATES.length){const lap=G.t+G.penalty;G.laps.unshift(lap);G.laps=G.laps.slice(0,5);G.running=false;G.i=0;if(BEST.gates===null||lap<BEST.gates){BEST.gates=lap;saveBest();toast('New best lap · '+lap.toFixed(2)+' s');}else toast('Lap · '+lap.toFixed(2)+' s');recordResult('gates',{lap,hits:Math.round(G.penalty/0.5)});}
+    if(G.i>=GATES.length){const lap=G.t+G.penalty;lbDrill('gates',lap,G.t);G.laps.unshift(lap);G.laps=G.laps.slice(0,5);G.running=false;G.i=0;if(BEST.gates===null||lap<BEST.gates){BEST.gates=lap;saveBest();toast('New best lap · '+lap.toFixed(2)+' s');}else toast('Lap · '+lap.toFixed(2)+' s');recordResult('gates',{lap,hits:Math.round(G.penalty/0.5)});}
   }}}
   prevPos=cur;
 }
@@ -1675,7 +1699,7 @@ let aimState=null,snapState=null,cycleState=null,callState=null,planTask=null;
 let PLAN_DONE={};try{const pd=localStorage.getItem('drivetrainer5829plan');if(pd)PLAN_DONE=JSON.parse(pd)||{};}catch(e){}
 function savePlan(){try{localStorage.setItem('drivetrainer5829plan',JSON.stringify(PLAN_DONE));}catch(e){}}
 const spd=()=>Math.hypot(player.vx,player.vy);
-function newBest(key,v,lowerIsBetter=true){const b=BEST[key];if(b===null||b===undefined||(lowerIsBetter?v<b:v>b)){BEST[key]=v;saveBest();return true;}return false;}
+function newBest(key,v,lowerIsBetter=true){if(typeof lbDrill==='function')lbDrill(key,v,v);const b=BEST[key];if(b===null||b===undefined||(lowerIsBetter?v<b:v>b)){BEST[key]=v;saveBest();return true;}return false;}
 // Aim on the move: 16 rings around your hub, front of the robot pointed at the hub the whole time
 function startAim(){const h=ownHub(),R=FM==='rebuilt'?2.4:2.35,a0=S.alliance==='red'?0:Math.PI,rings=[];if(FM==='rebuilt'){const A=55*Math.PI/180;for(let k=0;k<16;k++){const f=k<8?k/7:(15-k)/7;const a=a0+(-A+2*A*f)*(S.alliance==='red'?-1:1);rings.push({x:h.x+R*Math.cos(a),y:h.y+R*Math.sin(a)});}aimState={rings,i:0,t:0,run:false,done:false,aimT:0,moveT:0,err:0};return;}for(let k=0;k<16;k++){const a=a0+k*TAU/8;rings.push({x:h.x+R*Math.cos(a),y:h.y+R*Math.sin(a)});}
   aimState={rings,i:0,t:0,run:false,done:false,aimT:0,moveT:0,err:0};}
@@ -1776,7 +1800,7 @@ function bestFor(t){const f={gates:BEST.gates,targets:BEST.targets,aim:BEST.aim,
 function startPlanTask(id){const t=planTaskById(id);if(!t)return;const c=t.cfg||{};
   if(c.speedLimit!==undefined)S.speedLimit=c.speedLimit;if(c.tol)S.tol=c.tol;if(c.aimAssist!==undefined)S.aimAssist=c.aimAssist;saveS();buildSettings();
   const wantDef=!!c.def;S.defender=wantDef;saveS();if(defOn!==wantDef){defOn=wantDef;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();}
-  if(c.match){match.on=true;match.t=135;match.over=false;$('b-match').setAttribute('aria-pressed','true');}else if(match.on){match.on=false;$('b-match').setAttribute('aria-pressed','false');}
+  if(c.match){match.on=true;match.t0=simTime;match.t=135;match.over=false;$('b-match').setAttribute('aria-pressed','true');}else if(match.on){match.on=false;$('b-match').setAttribute('aria-pressed','false');}
   setMode(t.mode,true);planTask=t;planTask.t0=simTime;closePlan();toast(t.name+' · '+t.goal);}
 function openPlan(){buildPlan();planOpen=true;$('plan').hidden=false;}
 function closePlan(){planOpen=false;$('plan').hidden=true;lastT=performance.now();}
@@ -2892,6 +2916,9 @@ const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector
 
 /* ---------------- cameras ---------------- */
 let camMode='ds';
+// leaderboard runs must be driven in driver-station view the whole way: VIEW.backAt is when the camera last came back to it
+const VIEW={backAt:-1e9,name:''};const dsSince=t0=>camMode==='ds'&&VIEW.backAt<=t0;
+const VIEWNAME={top:'Overhead',chase:'Chase'};
 let look={yaw:0,pitch:0,dragYaw:0,dragPitch:0};
 function dsEye(){const st=S.station,red=S.alliance==='red';if(FM==='rebuilt')return red?{x:L+0.62,y:RB.stations.red[st-1],fwd:Math.PI}:{x:-0.62,y:RB.stations.blue[st-1],fwd:0};const y0=FIELD.cy,stW=(W-2*FIELD.cy)/3;
   // station 1 = left as seen by the driver
@@ -3108,7 +3135,7 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
 const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
+function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host restarts online matches
@@ -3133,7 +3160,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -3166,7 +3193,7 @@ function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].f
 let homeIdx=0;
 function syncMenu(){const k=rkey(),I=RINFO[k];
   $('hResume').hidden=!menuStarted;if(!document.querySelector('#homeList .mitem.sel'))homeSel(0);
-  $('homeNote').innerHTML=`${I.num} ${I.name} on your MK5n swerve (TunerConstants + SysId) · official REBUILT field CAD<br>Mouse, keyboard (<kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>) or controller (D-pad, A, B)`;
+  $('homeNote').innerHTML=`Mouse, keyboard (<kbd>↑</kbd><kbd>↓</kbd> <kbd>Enter</kbd> <kbd>Esc</kbd>) or controller (D-pad, A, B)`;
   $('spNum').textContent=I.num;$('spName').textContent=I.name;$('spLoc').textContent=I.loc;
   const al=S.alliance==='red'?'red':'blue';document.querySelectorAll('#spAll button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.al===al)));
   const m=S.spMode||'match';document.querySelectorAll('#spMode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
@@ -3877,19 +3904,20 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
     (fp?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
     '<tr class="na"><td colspan="3">'+(fp?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
   $('results').classList.add('on');document.body.classList.add('results-on');
-  lbMatch(T[ownAl()].total-fp);if(ONL.role==='host')netBroadcast({t:'res'});}
+  if(ONL.role==='host')netBroadcast({t:'res'});}
 // practice-match score to the leaderboard, with the outcome on the results screen (best per driver and robot is kept)
-function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · '+t;};const robot=RINFO[S.robot]?RINFO[S.robot].num:'MK5n';
+function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · '+t;};const robot=RINFO[RP.key]?RINFO[RP.key].num:'MK5n';
   if(SPLIT)return say(SPLIT.online?'online matches are not ranked':'splitscreen matches are not ranked');
   if(FM!=='rebuilt')return say('only the REBUILT field is ranked');
   if(!S.driverName)return say('set a driver name to save your score');
+  if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
   say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say('could not save the score (offline?)');
     say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`:`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);});}
 /* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
 const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
 const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / target'},gates:{u:'s / lap'},aim:{u:'s / lap'},snaps:{u:'s / snap'},cycles:{u:'s / cycle'},calls:{u:'s / call'}};
-const LB={board:'match',robot:'all',seq:0};
+const LB={board:'match',robot:null,seq:0};   // robot: the board shown (defaults to the robot you drive)
 // scores only count with the stock drivetrain (nothing that makes the robot faster or grippier than the real one)
 function lbLegal(){return !lbWhyNot();}
 // why a run would not count ('' = it counts): shown on the results screen
@@ -3897,16 +3925,22 @@ function lbWhyNot(){const D=DEFAULTS,bad=[];if(S.speedAt12>D.speedAt12+1e-9)bad.
   if(S.rotCap==='custom')bad.push('turn rate');if((S.speedLimit||100)<100)bad.push('practice speed limit '+S.speedLimit+'%');if(window.__ap)bad.push('autopilot');
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:S.robot||'mk5n'})}).then(r=>r.ok?r.json():null).catch(()=>null);}
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds'})}).then(r=>r.ok?r.json():null).catch(()=>null);}
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
-function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=BEST[k];if(v==null||!(v>0))continue;const key=k+'|'+(S.robot||'mk5n')+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
+// drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
+// settings; kept per drill and robot apart from the personal bests (which count any view)
+let LBEST={};try{LBEST=JSON.parse(localStorage.getItem('drivetrainer5829lbest')||'{}');}catch(e){}
+function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot())return;
+  if(!dsSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station view only',true);return;}
+  const key=k+'|'+RP.key;if(LBEST[key]!=null&&LBEST[key]<=v)return;LBEST[key]=v;try{localStorage.setItem('drivetrainer5829lbest',JSON.stringify(LBEST));}catch(e){}lbSyncBest();}
+function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
   lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}
 function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2);}
-function lbLoad(){const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
+function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
   document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
   $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
   fetch(LB_URL+'?board='+b+'&robot='+LB.robot,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
-    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${e.name.toLowerCase()===me?'me':''}"><td class="rk">${i+1}</td><td>${esc(e.name)}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
+    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
    .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only (drive-trainer-5829.vercel.app).</td></tr>';});}
 document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});
