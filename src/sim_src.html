@@ -254,7 +254,8 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
 .bc-sc{min-width:clamp(56px,7vw,110px);display:flex;align-items:center;justify-content:center;font:800 clamp(28px,3.6vw,52px) var(--f-display);color:#fff;font-variant-numeric:tabular-nums}
 .bc-sc.b{background:#2565d6}.bc-sc.r{background:#e1262f}
 .bc-clock{background:#fff;color:#111;min-width:clamp(90px,9vw,132px);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
-.bc-clock b{font:800 clamp(28px,3.4vw,48px) var(--f-display);font-variant-numeric:tabular-nums}.bc-clock small{font:700 11px var(--f-display);letter-spacing:.08em;color:#444;margin-top:3px;text-transform:uppercase;white-space:nowrap}
+.bc-clock b{font:800 clamp(25px,2.8vw,38px) var(--f-display);font-variant-numeric:tabular-nums}.bc-clock small{font:800 clamp(12px,1.25vw,16px) var(--f-display);letter-spacing:.05em;color:#111;margin-top:2px;text-transform:uppercase;white-space:nowrap}
+.bc-clock small i{font-style:normal;font-size:1.25em;font-variant-numeric:tabular-nums;margin-left:6px;vertical-align:-1px}.bc-clock small i.warn{color:#d01f2a}
 .bc-side{display:flex;align-items:center;gap:10px;margin:0 clamp(4px,1.2vw,18px)}
 .bc-arr{width:44px;height:44px;background:#ffe11f;color:#111;display:flex;align-items:center;justify-content:center;font:900 30px/1 var(--f-body);visibility:hidden}
 .bc-arr.on{visibility:visible}.bc-arr.warn{animation:bcpulse .35s infinite alternate}
@@ -2826,9 +2827,11 @@ function countPiecesInZone(){if(FM==='rebuilt')return GAME.score[ownAl()];let n=
 let BCK='';
 function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.classList.toggle('bc-on',on);if(!on)return;{const h=Math.round($('bcast').getBoundingClientRect().height);if(h&&h!==updateBcast.h){updateBcast.h=h;document.body.style.setProperty('--bch',h+'px');}}
   const ph=hubPhase(),t=match.on?(match.phase==='post'||match.over?0:Math.max(0,match.t)):0,me=String((RP&&RP.team)||S.team||'5829');
-  const phase=!match.on?'Free drive':match.over?'Final':match.phase==='post'?'Final scoring':match.phase==='delay'?'Auto scoring':match.phase==='auto'?'Auto':ph.idx===1?'Transition':ph.idx===6?'End game':ph.label+' · :'+String(Math.ceil(ph.left)).padStart(2,'0');
-  const k=[t|0,phase,GAME.score.blue,GAME.score.red,GAME.fuel.blue,GAME.fuel.red,ph.active.blue,ph.active.red,hubLightMode('blue'),hubLightMode('red'),match.on,S.alliance,S.station,me,SPLIT?SPLIT.c.map(c=>c.S.alliance+c.S.station).join(','):''].join('|');if(k===BCK)return;BCK=k;
-  $('bcTitle').textContent=match.on?(match.over?'Practice Match · Final':'Practice Match'):'Free Drive';$('bcClock').textContent=fmtClock(Math.ceil(t));$('bcPhase').textContent=phase;
+  const phase=!match.on?'Free drive':match.over?'Final':match.phase==='post'?'Final scoring':match.phase==='delay'?'Auto scoring':match.phase==='auto'?'Auto':ph.idx===1?'Transition':ph.idx===6?'End game':ph.label;
+  // shift countdown next to the shift name under the match clock, red for the last 5 s
+  const sl=ph.idx>=2&&ph.idx<=5&&match.phase==='teleop'&&!match.over?Math.ceil(ph.left):-1;
+  const k=[t|0,phase,sl,GAME.score.blue,GAME.score.red,GAME.fuel.blue,GAME.fuel.red,ph.active.blue,ph.active.red,hubLightMode('blue'),hubLightMode('red'),match.on,S.alliance,S.station,me,SPLIT?SPLIT.c.map(c=>c.S.alliance+c.S.station).join(','):''].join('|');if(k===BCK)return;BCK=k;
+  $('bcTitle').textContent=match.on?(match.over?'Practice Match · Final':'Practice Match'):'Free Drive';$('bcClock').textContent=fmtClock(Math.ceil(t));$('bcPhase').innerHTML=phase+(sl>=0?`<i class="${sl<=5?'warn':''}">${fmtClock(sl)}</i>`:'');
   $('bcScB').textContent=GAME.score.blue;$('bcScR').textContent=GAME.score.red;$('bcHubB').textContent=GAME.fuel.blue;$('bcHubR').textContent=GAME.fuel.red;
   for(const al of ['blue','red']){const el=$(al==='blue'?'bcArrB':'bcArrR'),m=hubLightMode(al);el.classList.toggle('on',match.on&&ph.active[al]&&!match.over);el.classList.toggle('warn',m==='pulse');
     $(al==='blue'?'bcTeamsB':'bcTeamsR').innerHTML=allianceTeams(al).map(n=>`<span class="${n?'me':''}">${n}</span>`).join('');}}
