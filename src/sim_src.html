@@ -403,7 +403,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <div class="rs-teams r" id="rsTeamsR"></div>
     <div class="rs-bot"><div class="rs-prog b" id="rsProgB"></div><div class="rs-actions"><button class="mbig2 go" id="rsAgain">Next match</button><button class="mbig2 go" id="rsLobby" hidden>Return to lobby</button><button class="mbig2" id="rsMenu">Menu</button></div><div class="rs-prog r" id="rsProgR"></div></div>
   </div>
-  <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span>Match results from this simulation</span></footer>
+  <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span id="rsLb">Match results from this simulation</span></footer>
 </div>
 <div id="loader" role="status" aria-live="polite"><div class="ld-in"><img class="tlogo" alt="" data-logo><div class="ld-team">AwtyBots · FRC 5829 · Drive Trainer</div><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="ld-bar"><i></i></div><div class="ld-txt" id="ldTxt">Loading</div></div></div>
 <div id="stage"></div>
@@ -1307,7 +1307,8 @@ function localCtx(){return !SPLIT||!SPLIT.online||CUR===SPLIT.c[0];}
 // the controller of the robot being simulated: online only your own; local splitscreen each player's own pad
 function ctxPad(){if(!SPLIT)return pad.gp;if(SPLIT.online)return CUR===SPLIT.c[0]?pad.gp:null;return CUR&&CUR.gp!==undefined?CUR.gp:(CUR===SPLIT.c[0]?pad.gp:null);}
 function rumble(ms,strong,weak){const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=ctxPad(),a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
-function onIntake(){if(simTime-RS.rumbleT>0.35){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
+// one short pulse per fuel taken in, at most one every 0.2 s (a fast intake rumbles steadily at that rate)
+function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
@@ -3876,13 +3877,25 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
     (fp?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
     '<tr class="na"><td colspan="3">'+(fp?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
   $('results').classList.add('on');document.body.classList.add('results-on');
-  if(!SPLIT&&FM==='rebuilt')lbSubmit('match',T[ownAl()].total-fp);if(ONL.role==='host')netBroadcast({t:'res'});}
+  lbMatch(T[ownAl()].total-fp);if(ONL.role==='host')netBroadcast({t:'res'});}
+// practice-match score to the leaderboard, with the outcome on the results screen (best per driver and robot is kept)
+function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · '+t;};const robot=RINFO[S.robot]?RINFO[S.robot].num:'MK5n';
+  if(SPLIT)return say(SPLIT.online?'online matches are not ranked':'splitscreen matches are not ranked');
+  if(FM!=='rebuilt')return say('only the REBUILT field is ranked');
+  if(!S.driverName)return say('set a driver name to save your score');
+  const why=lbWhyNot();if(why)return say('not counted. '+why);
+  say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say('could not save the score (offline?)');
+    say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`:`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);});}
 /* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
 const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
 const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / target'},gates:{u:'s / lap'},aim:{u:'s / lap'},snaps:{u:'s / snap'},cycles:{u:'s / cycle'},calls:{u:'s / call'}};
 const LB={board:'match',robot:'all',seq:0};
 // scores only count with the stock drivetrain (nothing that makes the robot faster or grippier than the real one)
-function lbLegal(){const D=DEFAULTS;return S.speedAt12<=D.speedAt12+1e-9&&S.mu<=D.mu+1e-9&&S.supplyLimit<=D.supplyLimit&&S.slipCurrent<=D.slipCurrent&&S.rotCap!=='custom'&&(S.speedLimit||100)>=100&&!window.__ap;}
+function lbLegal(){return !lbWhyNot();}
+// why a run would not count ('' = it counts): shown on the results screen
+function lbWhyNot(){const D=DEFAULTS,bad=[];if(S.speedAt12>D.speedAt12+1e-9)bad.push('top speed');if(S.mu>D.mu+1e-9)bad.push('grip');if(S.supplyLimit>D.supplyLimit||S.slipCurrent>D.slipCurrent)bad.push('current limits');
+  if(S.rotCap==='custom')bad.push('turn rate');if((S.speedLimit||100)<100)bad.push('practice speed limit '+S.speedLimit+'%');if(window.__ap)bad.push('autopilot');
+  return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
   return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:S.robot||'mk5n'})}).then(r=>r.ok?r.json():null).catch(()=>null);}
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}

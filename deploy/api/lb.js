@@ -6,7 +6,7 @@
 const { put, list, del } = require('@vercel/blob');
 
 const BOARDS = {
-  match:   { hi: true, min: 0,   max: 600 },  // practice match points (single player, full speed)
+  match:   { hi: true, min: 0,   max: 3000 }, // practice match points (single player, full speed); fuel recirculates, so no game cap
   targets: { min: 0.3, max: 60 },             // s per target
   gates:   { min: 3,   max: 300 },            // s per lap incl. contact penalties
   aim:     { min: 1,   max: 300 },            // s per lap
