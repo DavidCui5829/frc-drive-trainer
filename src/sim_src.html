@@ -725,6 +725,9 @@ function sizeBot(b){const h=S.bumperIn*IN/2;b.hx=h;b.hy=h;b.m=b.isPlayer?S.mass:
 let player=makeBot(true);const defender=makeBot(false);
 let battery={V:12.6,Isum:0,ah:0,brown:false,brownT:0};
 
+// steering feedback history: the last 64 ticks of module azimuth / rate in a ring buffer (no per-tick allocations)
+function histPush(b){if(!b.hr){b.hr=new Float64Array(64*8);b.hn=0;b.hi=0;}const o=b.hi*8;for(let i=0;i<4;i++){b.hr[o+2*i]=b.mods[i].az;b.hr[o+2*i+1]=b.mods[i].azv;}b.hi=(b.hi+1)&63;if(b.hn<64)b.hn++;}
+function histRead(b,lag){for(let i=0;i<4;i++){const md=b.mods[i];if(!b.hn){md.meas=md.az;md.measV=md.azv;continue;}const o=((b.hi-1-Math.min(lag,b.hn-1)+128)&63)*8;md.meas=b.hr[o+2*i];md.measV=b.hr[o+2*i+1];}}
 function spawnPlayer(){
   const red=S.alliance==='red';
   player.x=red?L-(FM==='rebuilt'?2.1:1.3):(FM==='rebuilt'?2.1:1.3);player.y=W/2;player.th=red?Math.PI:0;
@@ -732,7 +735,7 @@ function spawnPlayer(){
   if(FM==='rebuilt'&&mode==='free'){const p=startPose(match.on);player.x=ax(p.x);player.y=ay(p.y);player.th=wrapPi(p.th+(red?Math.PI:0));}
   player.vx=player.vy=player.w=0;player.offset=0;
   for(const md of player.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.measV=md.wr=0;md.vcmd=0;}
-  player.hist.length=0;
+  player.hn=0;
 }
 function spawnDefender(){defender.x=L/2;defender.y=W/2+(S.alliance==='red'?-1:1)*2.6;defender.th=S.alliance==='red'?0:Math.PI;defender.vx=defender.vy=defender.w=0;for(const md of defender.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
 
@@ -1193,14 +1196,16 @@ function stepAir(o,dt){
 function stepHubBall(o,dt){o.t-=dt;if(o.t>0)return;const h=hubOf(o.al),n=o.al==='blue'?1:-1;
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
-const BGRID=new Map();
+// fuel-fuel contacts: 16 cm cells, rebuilt by counting sort each pass into flat typed arrays (no per-pass allocations)
+const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
+const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1);let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held<RP.cap;
     const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=I.halfW;}ins.push(it);}
   if(SPLIT)useCtx(SPLIT.c[0]);
-  if(full)BGRID.clear();
+  if(full)GL.length=0;
   for(const o of balls){
     if(o.st==='air'){stepAir(o,dt0);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
@@ -1209,7 +1214,7 @@ function stepBallsRebuilt(dt0,full){
     if(sp<0.015){o.sl=(o.sl||0)+dt;if(o.sl>0.4){o.vx=o.vy=0;sp=0;
       // asleep: only wake if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       let near=false;for(const b of bots){const r=Math.max(b.hx,b.app?b.app.x1:0)+0.3;if(Math.abs(o.x-b.x)<r+b.hy&&Math.abs(o.y-b.y)<r+b.hy){near=true;break;}}
-      if(!near){const key=((o.x/0.16)|0)*1000+((o.y/0.16)|0);let arr=BGRID.get(key);if(!arr){arr=[];BGRID.set(key,arr);}arr.push(o);continue;}}}else o.sl=0;
+      if(!near){GL.push(o);continue;}}}else o.sl=0;
     if(sp>1e-4){const dec=Math.min(sp,(0.55+0.25*sp)*dt);o.vx-=o.vx/sp*dec;o.vy-=o.vy/sp*dec;}
     const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y);o.vx-=GRAV*0.71*g[0]*dt;o.vy-=GRAV*0.71*g[1]*dt;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.z=hz+BALL_R;
@@ -1226,12 +1231,16 @@ function stepBallsRebuilt(dt0,full){
     if(got)continue;
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,0.35,0.2);}
     for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,0.35,0.2);o.sl=0;}}}
-    const key=((o.x/0.16)|0)*1000+((o.y/0.16)|0);let arr=BGRID.get(key);if(!arr){arr=[];BGRID.set(key,arr);}arr.push(o);
+    GL.push(o);
   }
-  if(full)for(const [key,arr] of BGRID){const gx=Math.floor(key/1000),gy=key%1000;
-    for(const [ox,oy] of [[0,0],[1,0],[0,1],[1,1],[1,-1]]){const other=(ox||oy)?BGRID.get((gx+ox)*1000+gy+oy):arr;if(!other)continue;
-      for(let i=0;i<arr.length;i++){const a=arr[i];for(let j=(other===arr?i+1:0);j<other.length;j++){const c=other[j];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
-        if(d2<4*BALL_R*BALL_R&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}
+  if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}GSTART.fill(0);
+    for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;GKEY[i]=k;GSTART[k+1]++;}
+    for(let k=0;k<GW*GH;k++)GSTART[k+1]+=GSTART[k];GCUR.set(GSTART);for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
+    const R2=4*BALL_R*BALL_R;
+    for(let k=0;k<GW*GH;k++){const a0=GSTART[k],a1=GSTART[k+1];if(a0===a1)continue;
+      for(let f=0;f<5;f++){const nk=k+GOFF[f],b0=GSTART[nk],b1=GSTART[nk+1];if(b0===b1)continue;
+        for(let p=a0;p<a1;p++){const a=GL[GORD[p]];for(let q=(f===0?p+1:b0);q<b1;q++){const c=GL[GORD[q]];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
+          if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
 }
 
 function spawnBalls(){
@@ -1560,13 +1569,12 @@ function step(){
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
   for(const b of defOn?[player,defender]:[player]){
-    if(tick%fbTicks===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);const h=b.hist[Math.max(0,b.hist.length-1-lag)];for(let i=0;i<4;i++){const md=b.mods[i];if(h){md.meas=h[i][0];md.measV=h[i][1];}else{md.meas=md.az;md.measV=md.azv;}}}
+    if(tick%fbTicks===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(b,lag);}
     if(tick%4===0)for(const md of b.mods)steerControl(b,md,0.001);
   }
   let I=physBot(player,PH,battery.V,enabled);
   if(defOn)physBot(defender,PH,12.4,true);
-  player.hist.push(player.mods.map(m=>[m.az,m.azv]));if(player.hist.length>64)player.hist.shift();
-  if(defOn){defender.hist.push(defender.mods.map(m=>[m.az,m.azv]));if(defender.hist.length>64)defender.hist.shift();}
+  histPush(player);if(defOn)histPush(defender);
   if(tick%4===0){collideBot(player);if(defOn){collideBot(defender);collideBots(player,defender);}}
   if(tick%8===0&&balls.length){if(FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full)stepHopper(0.004);}else stepBalls(0.002);}
   // battery (roboRIO brownout at 6.75 V)
@@ -2855,9 +2863,9 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
     if(tick%40===0)terrainSolve(P);
     if(tick%80===0){pollSplit(c,0.02);robotPeriodic();if(FM==='rebuilt')stepMech(0.02);}
     if(tick%(S.pro?16:40)===0)applyRequest(P);
-    if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);const h=P.hist[Math.max(0,P.hist.length-1-lag)];for(let i=0;i<4;i++){const md=P.mods[i];if(h){md.meas=h[i][0];md.measV=h[i][1];}else{md.meas=md.az;md.measV=md.azv;}}}
+    if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
-    let I=physBot(P,PH,battery.V,enabled);P.hist.push(P.mods.map(m=>[m.az,m.azv]));if(P.hist.length>64)P.hist.shift();
+    let I=physBot(P,PH,battery.V,enabled);histPush(P);
     if(tick%4===0)collideBot(P);
     I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;battery.ah+=I*PH/3600;battery.V=K.Voc-0.18*battery.ah-battery.Isum*S.battR/1000;
     if(!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('P'+(c.i+1)+' brownout',true);}
