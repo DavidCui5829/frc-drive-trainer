@@ -3037,11 +3037,12 @@ function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o
   o.rotation.y=ang;const w=cv.width,h=cv.height,da=w/h;if(PV.r.domElement.width!==w||PV.r.domElement.height!==h)PV.r.setSize(w,h,false);
   const cam=PV.cam,fv=cam.fov*Math.PI/180,fh=2*Math.atan(Math.tan(fv/2)*da),dist=o.userData.pvR/Math.sin(Math.min(fv,fh)/2)*1.04,dir=new THREE.Vector3(2.15,1.25,2.15).normalize();
   cam.aspect=da;cam.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0,o.userData.pvY,0));cam.near=Math.max(0.05,dist-3);cam.far=dist+3;cam.lookAt(0,o.userData.pvY,0);cam.updateProjectionMatrix();
-  PV.r.render(PV.scene,cam);cv.getContext('2d').drawImage(PV.r.domElement,0,0,w,h);}
+  PV.r.render(PV.scene,cam);cv.getContext('2d').drawImage(PV.r.domElement,0,0,w,h);return true;}
 function menuFrame(now,dt){if(rotHold){const c=startCfg();S.start=Object.assign(c,{th:c.th+rotHold*120*dt});startDirty=true;if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();}drawStart();}else if(startDirty){startDirty=false;saveS();}
   if(now-PV.last<60||window.__noDraw)return;PV.last=now;const a=now/1000*0.55;
   if(mScreen==='single'){pvLoadAll();pvDraw(rkey(),$('spPrev'),a);}
-  else if(mScreen==='robots')document.querySelectorAll('#rGrid .rtile').forEach(t=>pvDraw(t.dataset.k,t.querySelector('canvas'),t.dataset.k===robSel?a:0.7));
+  // roster: only the selected robot turns; the others are drawn once (each preview is a full WebGL render)
+  else if(mScreen==='robots')document.querySelectorAll('#rGrid .rtile').forEach(t=>{const cv=t.querySelector('canvas'),sel=t.dataset.k===robSel;if(sel||cv.dataset.still!=='1'){const ok=pvDraw(t.dataset.k,cv,sel?a:0.7);cv.dataset.still=!sel&&ok?'1':'0';}});
   else if(mScreen==='multi')pvDraw(ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995',$('p2Prev'),a);
   else if(mScreen==='online'){pvLoadAll();pvDraw(rkey(),$(netLive()?'onPrevL':'onPrev'),a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
 /* starting spot: the whole field from above (blue on the left), like the real field drawings */

@@ -376,7 +376,7 @@ Each robot is an **AdvantageScope custom-asset export**: `config.json` + `model.
 # 9995: comp_0 = turret, comp_1 = linear slide intake; the hood is a separate export that pivots inside the turret;
 #       thin orange plates and the curved turret sheet are clear polycarbonate on the real robot
 ABS=0.0015 node --max-old-space-size=14000 build_robot.mjs ../cad/robots/9995 ../assets/r9995.glb \
-  '{"comps":[{"kind":"turret"},{"kind":"slide"}],"clearPlates":{"colors":[[0.94,0.24,0],[0.96,0.47,0]],"thick":0.008,"area":0.01,"to":[0.8,0.82,0.84],"pieces":[{"color":[0.82,0.82,0.82],"at":[0.066,0.433,-0.23]}]},"hood":{"path":"../cad/robots/9995/hood.glb","floor":0.101,"axis":[0.1252,0.2007],"yaw":171.75,"t":[-0.0045,0.012,-0.0095],"pivot":[0.196,-0.177,0.357],"comp":0,"cut":0.006}}'
+  '{"comps":[{"kind":"turret"},{"kind":"slide"}],"clearPlates":{"colors":[[0.94,0.24,0],[0.96,0.47,0]],"thick":0.008,"area":0.01,"to":[0.8,0.82,0.84],"pieces":[{"color":[0.82,0.82,0.82],"at":[0.066,0.433,-0.23]}]},"hood":{"path":"../cad/robots/9995/hood.glb","floor":0.101,"axis":[0.1252,0.2007],"yaw":171.75,"t":[-0.0045,0.012,-0.0095],"pivot":[0.196,-0.177,0.357],"comp":0,"cut":0.006,"drop":[[-0.272,-0.217,0.502,0.556,-0.30,-0.08]]}}'
 
 # 5829: comp_0 = hood, comp_1 = slapdown, comp_2 = sliding hopper; colours from the painted full-robot GLB
 PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/5829 ../assets/r5829.glb \
