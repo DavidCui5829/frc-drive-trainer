@@ -99,7 +99,11 @@ if(meta.hood){const Hm=meta.hood,a=Hm.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a
       const e=Math.max(Math.hypot(P[0][0]-P[1][0],P[0][1]-P[1][1],P[0][2]-P[1][2]),Math.hypot(P[1][0]-P[2][0],P[1][1]-P[2][1],P[1][2]-P[2][2]),Math.hypot(P[2][0]-P[0][0],P[2][1]-P[0][1],P[2][2]-P[0][2])),m=Math.max(1,Math.ceil(e/0.004));
       for(let a=0;a<=m;a++)for(let b=0;b<=m-a;b++){const u=a/m,v=b/m,w=1-u-v;hoodCut.add(hk(u*P[0][0]+v*P[1][0]+w*P[2][0],u*P[0][1]+v*P[1][1]+w*P[2][1],u*P[0][2]+v*P[1][2]+w*P[2][2]));}}}
   const piv=xf(...Hm.pivot);let far=null,fd=-1;for(const L of list)for(let i=0;i<L.V.length;i+=3){const d=Math.hypot(L.V[i]-piv[0],L.V[i+1]-piv[1]);if(d>fd){fd=d;far=[L.V[i]-piv[0],L.V[i+1]-piv[1]];}}
-  hood={list,pivot:piv,comp:Hm.comp||0,sign:far&&far[0]>=0?1:-1,minY:Math.min(...list.map(L=>{let m=9;for(let i=1;i<L.V.length;i+=3)m=Math.min(m,L.V[i]);return m;}))};
+  // bounding box of every connected part of the separate hood (for finding its baked-in copy)
+  const boxes=[];for(const L of list){const V=L.V,ix=L.ix,nv=V.length/3,par=new Int32Array(nv).map((_,i)=>i),key=new Map(),rp=new Int32Array(nv);for(let i=0;i<nv;i++){const k=Math.round(V[i*3]*1e4)+','+Math.round(V[i*3+1]*1e4)+','+Math.round(V[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rp[i]=key.get(k);}
+    const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};const m=ix?ix.length:nv;for(let t=0;t+2<m;t+=3){const a=rp[ix?ix[t]:t],b=rp[ix?ix[t+1]:t+1],c=rp[ix?ix[t+2]:t+2];par[f(a)]=f(b);par[f(b)]=f(c);}
+    const bx=new Map();for(let i=0;i<nv;i++){const r=f(rp[i]);let b=bx.get(r);if(!b){b={lo:[9,9,9],hi:[-9,-9,-9]};bx.set(r,b);}for(let k=0;k<3;k++){const v=V[i*3+k];if(v<b.lo[k])b.lo[k]=v;if(v>b.hi[k])b.hi[k]=v;}}for(const b of bx.values())boxes.push(b);}
+  hood={list,boxes,pivot:piv,comp:Hm.comp||0,sign:far&&far[0]>=0?1:-1,minY:Math.min(...list.map(L=>{let m=9;for(let i=1;i<L.V.length;i+=3)m=Math.min(m,L.V[i]);return m;}))};
   console.log('hood: parts',list.length,'pivot',piv.map(v=>+v.toFixed(4)),'far end',far&&far.map(v=>+v.toFixed(3)),'cut cells',hoodCut.size);}
 // components: pivot-centred
 const comps=[];
@@ -109,10 +113,12 @@ for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[c
   // the component export still contains the hood: drop every connected part of it that lies mostly on the separate hood
   const pieceKeep=(VV,ixx)=>{const n=ixx?ixx.length:VV.length/3,nv=VV.length/3,rep=new Int32Array(nv),key=new Map();for(let i=0;i<nv;i++){const k=Math.round(VV[i*3]*1e4)+','+Math.round(VV[i*3+1]*1e4)+','+Math.round(VV[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rep[i]=key.get(k);}
     const par=new Int32Array(nv).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};const at=j=>rep[ixx?ixx[j]:j];for(let t=0;t<n;t+=3){par[f(at(t))]=f(at(t+1));par[f(at(t+1))]=f(at(t+2));}
-    // judge each part by its vertices (a big plate whose corners are far from the hood stays)
-    const tot=new Map(),near=new Map(),seen=new Uint8Array(nv);for(let t=0;t<n;t++){const q=ixx?ixx[t]:t;if(seen[q])continue;seen[q]=1;const r=f(rep[q]),x=VV[q*3],y=VV[q*3+1],z=VV[q*3+2];
-      tot.set(r,(tot.get(r)||0)+1);if(y>hood.minY-0.01&&nearHood(x,y,z))near.set(r,(near.get(r)||0)+1);}
-    const drop=new Set();for(const [r,t] of tot)if((near.get(r)||0)>=0.6*t)drop.add(r);return t=>!drop.has(f(at(t)));};
+    // a part is the baked-in copy of a hood part only if its bounding box matches one of the hood's parts (same centre
+    // within 6 mm, same size within 4 mm or 10 %); parts that merely sit next to the hood (the helical track, side
+    // plates, bearings) stay
+    const box=new Map(),seen=new Uint8Array(nv);for(let t=0;t<n;t++){const q=ixx?ixx[t]:t;if(seen[q])continue;seen[q]=1;const r=f(rep[q]);let b=box.get(r);if(!b){b={lo:[9,9,9],hi:[-9,-9,-9]};box.set(r,b);}for(let k=0;k<3;k++){const v=VV[q*3+k];if(v<b.lo[k])b.lo[k]=v;if(v>b.hi[k])b.hi[k]=v;}}
+    const same=(a,h)=>{for(let k=0;k<3;k++){const ca=(a.lo[k]+a.hi[k])/2,ch=(h.lo[k]+h.hi[k])/2,da=a.hi[k]-a.lo[k],dh=h.hi[k]-h.lo[k];if(Math.abs(ca-ch)>0.006||Math.abs(da-dh)>Math.max(0.004,0.1*dh))return false;}return true;};
+    const drop=new Set();for(const [r,b] of box)if(hood.boxes.some(h=>same(b,h)))drop.add(r);if(drop.size)console.log('  hood duplicates dropped (parts):',drop.size,'of',box.size);return t=>!drop.has(f(at(t)));};
   const cutF=null;
   for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}
     let ix2=ix;if(hood&&hood.comp===c){const keep=pieceKeep(V,ix),m=ix?ix.length:V.length/3,k2=[];for(let t=0;t<m;t+=3){if(keep(t))k2.push(ix?ix[t]:t,ix?ix[t+1]:t+1,ix?ix[t+2]:t+2);else hcut++;}ix2=new Uint32Array(k2);}
