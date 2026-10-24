@@ -16,6 +16,8 @@ run hopshoot.mjs "$D"
 run appcol.mjs "$D" 5829
 run wt.mjs "$D" 5829
 run wt.mjs "$D" 9995
+run defender.mjs "$D" 5829
+run defender.mjs "$D" 9995
 run menu.mjs "$D"
 run loader.mjs "$D"
 run split.mjs "$D" 9995 blue
