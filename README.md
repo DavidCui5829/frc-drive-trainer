@@ -180,7 +180,7 @@ injects the assets. Search for these section banners in the file:
 | `physics: robot` | `makeBot`, `spawnPlayer`, CTRE `SwerveRequest` handling, steer controller, `physBot` (4 kHz) |
 | `collisions` | impulses, robot-robot contact over the full bumper outline |
 | `REBUILT gameplay` | fuel states, hopper physics, intake, outpost, hub phases, mechanisms from the team code, shooting |
-| `drills` / `training drills` / `defender AI` | targets, gates, aim, snaps, cycles, coach calls, training plan |
+| `drills` / `training drills` / `defender AI` | targets, gates, aim, snaps, cycles, coach calls, training plan; the defender (4.8) |
 | `input` / `simulation loop` | keyboard + gamepad, fixed-step loop |
 | `venue`, `CAD assets`, `robot assembly`, `cameras`, `HUD` | rendering |
 | `UI wiring` / `main menu` / `starting position picker` | toolbar, menu, start map |
@@ -281,6 +281,28 @@ similar treads on FRC carpet are about 1.1–1.2), elastic up to the friction ci
 gently with slip speed. Fuel rolling on carpet decelerates at 0.55 + 0.25·v m/s² (rolling-resistance coefficient
 ≈ 0.056 plus pile drag), so a ball rolled at 3 m/s stops after about 4.4 m; landing keeps 32 % of the vertical speed
 and 72 % of the horizontal speed.
+
+### 4.8 Defender
+
+`defenderBrain()` drives the opposing robot and `defenderRules()` referees it (tests can replace the brain; the referee
+still runs). The defender sees the driver with a reaction delay and extrapolates their velocity, leads toward whatever the
+drill or game says they want next (target, gate, loading station), and guards: it shadows the driver between them and the
+score pose in Cycles, or their hub once they carry fuel or are in their alliance zone. It drives around field elements
+with A* on a 25 cm grid over the collision map (bumps cost 3×; below 2.5 m/s it cannot climb them, so it uses the trench
+lanes) and keeps its bumpers square to the lane while doing so. Settings → General → *Defender skill* sets reaction time,
+prediction, lead, guarding and ramming speed (Easy / Normal / Hard); *Defender speed* is its top speed.
+
+Rules it follows (2026 Game Manual, TU22) and the referee checks:
+
+| Rule | What the defender does |
+|---|---|
+| G418 3-count on PINS | A PIN = contact, driver held under 0.3 m/s, defender pushing. It breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
+| G420 TOWER protection | Last 30 s: keeps off a driver whose bumpers touch their tower. Referee: MAJOR FOUL per contact |
+| G403 AUTO | Stays on its own side of the CENTER LINE. Referee: MAJOR FOUL for crossing, plus one per contact while across |
+| G416 | Closing speed near the driver is capped (no ramming) |
+
+Fouls credit the driver's alliance (MINOR 5, MAJOR 15, Table 6-6) on the results screen; the leaderboard keeps the fuel
+score only. Settings → Display → *Defender foul pop-ups* turns the on-screen foul note off.
 
 ### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
 
@@ -446,6 +468,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `hopret.mjs`, `hopshoot.mjs` | 5829 hopper comes back in on retract and after shooting |
 | `appcol.mjs` | deployed intake collides with walls and pushes fuel |
 | `wt.mjs` | mass, weight transfer, robot-robot shove, wall contact |
+| `defender.mjs <dist> <robot>` | defender breaks off pins in time (no fouls), referee fouls a robot that holds a pin, paths around the hub, stays on its side in AUTO, keeps off a driver on its tower |
 | `menu.mjs`, `start.mjs` | main menu flows (incl. a fake gamepad) and the starting-position picker / G303 |
 | `hopvis.mjs` | renders 5829 before/after shooting to eyeball the hopper |
 | `loader.mjs` | loading screen fills, waits for field + robots + previews, then fades out |
@@ -554,4 +577,4 @@ header comment in `sim_src.html`.
 - **No controller:** press a button after the page loads; browsers hide gamepads until then. Rumble needs Chrome/Edge.
 - **Settings look stuck:** they persist in localStorage (`drivetrainer5829`). Settings → *Reset to TunerConstants*.
 - The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
-  squish except in the hopper squeeze). The defender is a simple blocking bot.
+  squish except in the hopper squeeze). The defender is one robot (no alliance partners), so G419 (two robots shutting down play) never applies.

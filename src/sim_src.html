@@ -662,7 +662,7 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;
@@ -973,7 +973,7 @@ function spawnPlayer(){
   for(const md of player.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.measV=md.wr=0;md.vcmd=0;}
   player.hn=0;
 }
-function spawnDefender(){defender.x=L/2;defender.y=W/2+(S.alliance==='red'?-1:1)*2.6;defender.th=S.alliance==='red'?0:Math.PI;defender.vx=defender.vy=defender.w=0;for(const md of defender.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
+function spawnDefender(){defender.x=L/2;defender.y=W/2+(S.alliance==='red'?-1:1)*2.6;defender.th=S.alliance==='red'?0:Math.PI;defender.vx=defender.vy=defender.w=0;for(const md of defender.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}if(typeof resetDefender==='function')resetDefender();}
 
 /* CTRE SwerveRequest application (runs at module-update rate) */
 function applyRequest(b){
@@ -1180,7 +1180,7 @@ let balls=[];
 /* ---------------- REBUILT gameplay: fuel states, intake, hopper, shooting / dumping, hub scoring ----------------
    fuel states: 'floor' (rolling on carpet / bumps), 'air' (ballistic), 'held' (in a robot hopper),
    'hub' (inside a hub, exits on the neutral side), 'store' (outpost supply behind the alliance wall) */
-const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0};
+const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0};
 let RS={held:0,deploy:0,want:false,shoot:false,eject:false,turret:0,turretT:0,hood:0,cool:0,capTok:0,ejCool:0,feedCool:0,lastShot:-9,inZone:false,ferry:false};
 const hasMech=()=>RP.kind!=='none';
 const hubOf=al=>RB.hubs.find(h=>h.alliance===al);
@@ -1727,19 +1727,127 @@ function closePlan(){planOpen=false;$('plan').hidden=true;lastT=performance.now(
 let planOpen=false;
 function stepPlanTimer(){if(planTask&&planTask.timer&&mode===planTask.mode&&simTime-planTask.t0>=planTask.timer){PLAN_DONE[planTask.id]={at:Date.now()};savePlan();toast('Done: '+planTask.name);planTask=null;}}
 
-/* ---------------- defender AI ---------------- */
+/* ---------------- defender AI ----------------
+   One opposing robot that plays defence inside the 2026 Game Manual (TU22) rules:
+   G418 3-count on PINS: may not PIN for more than 3 s. The count ends once the robots have been 72.0 in (1.83 m) apart,
+        or either robot has been 72.0 in from where the PIN started, for more than 3 s (the count pauses meanwhile).
+        MINOR FOUL, then a MAJOR FOUL for every further 3 s.
+   G420 TOWER protection: no contact with an opponent touching its TOWER in the last 30 s of the MATCH. MAJOR FOUL.
+   G403 in AUTO a robot may not completely cross the CENTER LINE. MAJOR FOUL, plus a MAJOR FOUL per contact with an opponent.
+   G416 not combat robotics: no reckless ramming, so the closing speed at contact is capped.
+   Table 6-6: a MINOR FOUL credits 5 points to the opponent, a MAJOR FOUL 15.
+   Skill levels: reaction delay, how far ahead it predicts the driver, how much it leads to the driver's goal, ramming speed,
+   whether it guards the hub / score pose, and how much spare time it leaves when breaking off a pin. */
+const DEF_LV={easy:{react:0.35,look:0.2,lead:0.3,ram:1.2,guard:false,slack:0.6},
+  normal:{react:0.15,look:0.5,lead:0.55,ram:2.0,guard:true,slack:0.3},
+  hard:{react:0.05,look:0.9,lead:0.8,ram:2.6,guard:true,slack:0.1}};
+const PIN_SEP=1.83,PIN_T=3,FOUL_PTS={minor:5,major:15};
+const DEF={seen:null,seenT:-9,push:0,pin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0,touch:false,crossed:false,autoTouch:false,towerTouch:false};
+function defLv(){return DEF_LV[S.defLevel]||DEF_LV.normal;}
+function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,path:null,pathT:-9,pathGoal:null,touch:false,crossed:false,autoTouch:false,towerTouch:false});}
+// bumper-to-bumper gap between two robots (separating-axis lower bound; negative = overlapping)
+function botGap(a,b){const dx=b.x-a.x,dy=b.y-a.y;let g=-1e9;
+  for(const [r,o] of [[a,b],[b,a]])for(const th of [r.th,r.th+Math.PI/2]){const nx=Math.cos(th),ny=Math.sin(th);
+    const ext=q=>Math.abs(q.hx*Math.cos(q.th-th))+Math.abs(q.hy*Math.sin(q.th-th));g=Math.max(g,Math.abs(dx*nx+dy*ny)-ext(r)-ext(o));}
+  return g;}
+// the driver's TOWER (blue box in RB, mirrored for red) and whether the player's bumpers touch it
+function ownTower(){const t=RB.tower;if(S.alliance!=='red')return t;const [x0,y0]=rbMirror(t.x1,t.y1),[x1,y1]=rbMirror(t.x0,t.y0);return {x0,x1,y0,y1};}
+function touchingTower(b){const t=ownTower(),c=Math.cos(b.th),s=Math.sin(b.th),m=0.04;
+  for(const [lx,ly] of botPts(b)){const x=b.x+lx*c-ly*s,y=b.y+lx*s+ly*c;if(x>t.x0-m&&x<t.x1+m&&y>t.y0-m&&y<t.y1+m)return true;}return false;}
+const towerProtected=()=>FM==='rebuilt'&&match.on&&match.phase==='teleop'&&match.t<=30;
+const inAuto=()=>match.on&&match.phase==='auto';
+// G403: the defender's own side of the CENTER LINE is the far half from the driver
+function defAcross(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]])if(ax(b.x+lx*c-ly*s)>=L/2)return false;return true;}
+
+/* coarse path planning on the field map: 25 cm cells, blocked where the defender's bumpers would hit an obstacle
+   lower than 0.5 m (it fits under the trench), A* with 8 neighbours, then the farthest waypoint in line of sight.
+   Bumps cost 3x (slower to cross); below 2.5 m/s the defender cannot climb them, so they are blocked. */
+const PG=0.25;
+const defBumpBlock=()=>S.defSpeed<2.5;
+function defGrid(){const sd=FMAP.sdfD,r=Math.max(defender.hx,defender.hy)+0.04,bb=defBumpBlock();if(DEF.grid&&DEF.gridSd===sd&&DEF.gridR===r&&DEF.grid.bb===bb)return DEF.grid;
+  const nx=Math.ceil(L/PG),ny=Math.ceil(W/PG),free=new Uint8Array(nx*ny);
+  // 0 blocked, 1 carpet, 3 bump (bumps are widened by the half diagonal so no bumper corner reaches the ramp)
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=(i+0.5)*PG,y=(j+0.5)*PG;let c=sdfAt(sd,x,y)>=r?1:0;if(c&&nearBump(x,y))c=bb?0:3;free[j*nx+i]=c;}
+  DEF.grid={nx,ny,free,r,bb};DEF.gridSd=sd;DEF.gridR=r;return DEF.grid;}
+function nearBump(x,y){const rb=Math.hypot(defender.hx,defender.hy)+0.02,q=rb*0.7071;
+  for(const [ox,oy] of [[0,0],[rb,0],[-rb,0],[0,rb],[0,-rb],[q,q],[q,-q],[-q,q],[-q,-q]])if(bumpAt(x+ox,y+oy)>0.01)return true;return false;}
+function lineClear(x0,y0,x1,y1,r){const sd=FMAP.sdfD,n=Math.ceil(Math.hypot(x1-x0,y1-y0)/0.1);for(let k=1;k<=n;k++){const t=k/n,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;if(sdfAt(sd,x,y)<r||nearBump(x,y))return false;}return true;}
+function nearestFree(G,i,j){if(G.free[j*G.nx+i])return [i,j];for(let rr=1;rr<8;rr++)for(let dj=-rr;dj<=rr;dj++)for(let di=-rr;di<=rr;di++){const a=i+di,b=j+dj;if(a>=0&&b>=0&&a<G.nx&&b<G.ny&&G.free[b*G.nx+a])return [a,b];}return [i,j];}
+function planPath(x0,y0,x1,y1){const G=defGrid(),{nx,ny}=G,cell=(x,y)=>[clamp(Math.floor(x/PG),0,nx-1),clamp(Math.floor(y/PG),0,ny-1)];
+  const [si,sj]=nearestFree(G,...cell(x0,y0)),[gi,gj]=nearestFree(G,...cell(x1,y1)),S0=sj*nx+si,G0=gj*nx+gi,N=nx*ny;
+  const g=new Float32Array(N).fill(1e9),from=new Int32Array(N).fill(-1),done=new Uint8Array(N),open=[S0],h=k=>{const dx=Math.abs(k%nx-gi),dy=Math.abs(((k/nx)|0)-gj);return Math.max(dx,dy)+0.414*Math.min(dx,dy);};
+  g[S0]=0;const f=new Float32Array(N).fill(1e9);f[S0]=h(S0);
+  while(open.length){let bi=0;for(let q=1;q<open.length;q++)if(f[open[q]]<f[open[bi]])bi=q;const k=open[bi];open[bi]=open[open.length-1];open.pop();
+    if(k===G0)break;if(done[k])continue;done[k]=1;const i=k%nx,j=(k/nx)|0;
+    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const a=i+di,b=j+dj;if(a<0||b<0||a>=nx||b>=ny)continue;const n=b*nx+a;
+      if(!G.free[n]||done[n]||(di&&dj&&(!G.free[j*nx+a]||!G.free[b*nx+i])))continue;const c=g[k]+(di&&dj?1.414:1)*G.free[n];if(c<g[n]){g[n]=c;f[n]=c+h(n);from[n]=k;open.push(n);}}}
+  if(from[G0]<0&&G0!==S0)return null;const pts=[[x1,y1]];for(let k=from[G0];k>=0&&k!==S0;k=from[k])pts.push([(k%nx+0.5)*PG,(((k/nx)|0)+0.5)*PG]);return pts.reverse();}
+// where to drive next on the way to (gx,gy): straight if the line is clear, else the farthest visible waypoint of the plan
+function defSteer(gx,gy){const D=defender;if(FM!=='rebuilt'||!FMAP.sdfD)return [gx,gy];const r=defGrid().r*0.9;
+  if(lineClear(D.x,D.y,gx,gy,r)){DEF.path=null;return [gx,gy];}
+  const pg=DEF.pathGoal;if(!DEF.path||simTime-DEF.pathT>0.3||!pg||Math.hypot(pg[0]-gx,pg[1]-gy)>0.5){DEF.path=planPath(D.x,D.y,gx,gy);DEF.pathT=simTime;DEF.pathGoal=[gx,gy];}
+  const P=DEF.path;if(!P||!P.length)return [gx,gy];
+  for(let k=P.length-1;k>=0;k--)if(lineClear(D.x,D.y,P[k][0],P[k][1],r))return P[k];return P[0];}
+
+// what the driver is going for next, if the drill or game says so
+function driverGoal(px,py){
+  if(mode==='targets'&&targetState.running){const tg=targetState.list[targetState.i];if(tg)return {x:tg.x,y:tg.y,kind:'lead'};}
+  if(mode==='gates'){const g=GATES[gateState.i];if(g)return {x:g.c[0],y:g.c[1],kind:'gate'};}
+  if(mode==='cycles'&&cycleState&&!cycleState.done){const C=cycleState;return C.phase==='toPick'?{x:C.pick.x,y:C.pick.y,kind:'lead'}:{x:C.score.x,y:C.score.y,kind:'guard'};}
+  if(FM==='rebuilt'&&hasMech()&&(RS.held>=Math.max(4,0.3*(RP.cap||30))||inOwnZone(px))){const h=ownHub();return {x:h.x,y:h.y,kind:'guard'};}
+  return null;}
 function defenderBrain(){
-  let gx=player.x,gy=player.y;
-  if(mode==='targets'&&targetState.running){const tg=targetState.list[targetState.i];if(tg){gx=player.x+(tg.x-player.x)*0.55;gy=player.y+(tg.y-player.y)*0.55;}}
-  else if(mode==='gates'){const g=GATES[gateState.i];if(g){gx=g.c[0];gy=g.c[1];}}
-  const dx=gx-defender.x,dy=gy-defender.y,d=Math.hypot(dx,dy);
-  const sp=Math.min(S.defSpeed,d*2.2);
-  const vx=d>1e-3?dx/d*sp:0,vy=d>1e-3?dy/d*sp:0;
-  const want=Math.atan2(player.y-defender.y,player.x-defender.x);
-  const w=clamp(wrapPi(want-defender.th)*3,-3,3);
-  const c=Math.cos(defender.th),s=Math.sin(defender.th);
-  defender.req={type:'robot',vx:vx*c+vy*s,vy:-vx*s+vy*c,w};
+  const D=defender,P=player,lv=defLv(),dt=0.02;
+  if(!robotsEnabled()){D.req={type:'brake'};DEF.push=0;return;}
+  // the defender sees the driver with a reaction delay and extrapolates
+  if(!DEF.seen||simTime-DEF.seenT>=lv.react){DEF.seen={x:P.x,y:P.y,vx:P.vx,vy:P.vy};DEF.seenT=simTime;}
+  const sn=DEF.seen,la=lv.look+(simTime-DEF.seenT);
+  const px=clamp(sn.x+sn.vx*la,0.4,L-0.4),py=clamp(sn.y+sn.vy*la,0.4,W-0.4);
+  const rr=Math.max(P.hx,P.hy)+Math.max(D.hx,D.hy);
+  let gx=px,gy=py,state='chase';const goal=driverGoal(px,py);
+  if(goal){if(goal.kind==='gate'){gx=goal.x;gy=goal.y;state='gate';}
+    else if(goal.kind==='guard'&&lv.guard){const dx=goal.x-px,dy=goal.y-py,d=Math.hypot(dx,dy)||1,k=Math.min(d*0.6,rr+0.05);gx=px+dx/d*k;gy=py+dy/d*k;state='guard';}
+    else{gx=px+(goal.x-px)*lv.lead;gy=py+(goal.y-py)*lv.lead;state='lead';}}
+  const away=()=>{const dx=D.x-P.x,dy=D.y-P.y,d=Math.hypot(dx,dy)||1;return [P.x+dx/d*(rr+PIN_SEP+0.5),P.y+dy/d*(rr+PIN_SEP+0.5)];};
+  // G418: break off early enough to be 72 in away before the 3-count runs out (time to drive 1.83 m from a standstill), stay away until it ends
+  const pinOut=PIN_T-PIN_SEP/S.defSpeed-0.6-lv.slack;
+  if(DEF.pin&&(DEF.pin.t>=pinOut||DEF.pin.out)){DEF.pin.out=true;[gx,gy]=away();state='unpin';}
+  // G420: hands off a driver on its TOWER in the last 30 s
+  else if(towerProtected()&&touchingTower(P)){const dx=D.x-P.x,dy=D.y-P.y,d=Math.hypot(dx,dy)||1;gx=P.x+dx/d*(rr+0.9);gy=P.y+dy/d*(rr+0.9);state='tower';}
+  // G403: in AUTO stay on its own side of the CENTER LINE (the robot centre keeps half the bumpers back)
+  if(inAuto()){const lim=L/2+0.05;if(ax(gx)<lim)gx=ax(lim);}
+  gx=clamp(gx,0.4,L-0.4);gy=clamp(gy,0.4,W-0.4);
+  const [sx,sy]=defSteer(gx,gy);const dx=sx-D.x,dy=sy-D.y,d=Math.hypot(dx,dy),dg=Math.hypot(gx-D.x,gy-D.y);
+  const sp=Math.min(S.defSpeed,Math.max(dg*2.2,d>1e-3&&dg>0.3?1:0));
+  let vx=d>1e-3?dx/d*sp:0,vy=d>1e-3?dy/d*sp:0;
+  // G416: no ramming, cap the closing speed near the driver
+  const ux=P.x-D.x,uy=P.y-D.y,ud=Math.hypot(ux,uy)||1,nx=ux/ud,ny=uy/ud,gap=botGap(P,D);
+  let close=vx*nx+vy*ny;if(gap<0.6&&close>lv.ram){vx-=(close-lv.ram)*nx;vy-=(close-lv.ram)*ny;close=lv.ram;}
+  DEF.push=close;DEF.state=state;
+  // face the driver; while threading a planned path keep the bumpers square to the travel direction (narrow lanes)
+  let want=Math.atan2(P.y-D.y,P.x-D.x);if(DEF.path&&gap>1.0&&d>1e-3){const tv=Math.atan2(dy,dx);want=tv+Math.round(wrapPi(D.th-tv)/(Math.PI/2))*(Math.PI/2);}
+  const w=clamp(wrapPi(want-D.th)*3,-3,3);
+  const c=Math.cos(D.th),s=Math.sin(D.th);
+  D.req={type:'robot',vx:vx*c+vy*s,vy:-vx*s+vy*c,w};
 }
+// referee for the defender: G418 pin count, G420 tower contact, G403 center line. Runs even when a test replaces defenderBrain.
+function foul(kind,rule,why){GAME.foulPts=(GAME.foulPts||0)+FOUL_PTS[kind];GAME.fouls=(GAME.fouls||0)+1;
+  if(S.foulToast!==false)toast((kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · +'+FOUL_PTS[kind],true);}
+function defenderRules(dt){const D=defender,P=player,gap=botGap(P,D),touch=gap<0.04;
+  // a PIN: in contact, the driver is held still and the defender is pushing into it
+  const pinning=touch&&Math.hypot(P.vx,P.vy)<0.3&&DEF.push>0.15;
+  if(!DEF.pin&&pinning)DEF.pin={t:0,px:P.x,py:P.y,dx:D.x,dy:D.y,sepT:0,movT:0,n:0,out:false};
+  const pn=DEF.pin;
+  if(pn){const sep=gap>=PIN_SEP,mov=Math.hypot(P.x-pn.px,P.y-pn.py)>=PIN_SEP||Math.hypot(D.x-pn.dx,D.y-pn.dy)>=PIN_SEP;
+    pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;
+    if(pn.sepT>PIN_T||pn.movT>PIN_T)DEF.pin=null;
+    else if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418','pin over 3 s');pn.n++;}}}
+  // G420: any contact with a driver on its TOWER in the last 30 s (once per contact)
+  const tw=touch&&towerProtected()&&touchingTower(P);if(tw&&!DEF.towerTouch)foul('major','G420','tower contact');DEF.towerTouch=tw;
+  // G403: completely across the CENTER LINE in AUTO, plus each contact while across
+  if(inAuto()){const across=defAcross(D);if(across&&!DEF.crossed)foul('major','G403','crossed center line');DEF.crossed=across;
+    const at=across&&touch;if(at&&!DEF.autoTouch)foul('major','G403','contact in auto');DEF.autoTouch=at;}else DEF.crossed=DEF.autoTouch=false;
+  DEF.touch=touch;}
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
@@ -1852,7 +1960,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn){defenderBrain();defenderRules(0.02);}if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -2911,7 +3019,7 @@ function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
   const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
   if(match.on){match.on=false;$('b-match').click();}
-  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;}
+  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;}
   each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
@@ -2924,7 +3032,7 @@ $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
 $('b-pieces').onclick=()=>{piecesOn=!piecesOn;$('b-pieces').setAttribute('aria-pressed',String(piecesOn));spawnBalls();rebuildBallMesh();};
 $('b-def').onclick=()=>{defOn=!defOn;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();};
-$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -3121,6 +3229,7 @@ const SCHEMA=[
   {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defSpeed',l:'Defender speed',t:'range',min:1.5,max:5,step:0.1,u:'m/s'},
+  {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Graphics',tab:'display'},
   {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
   {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
@@ -3134,6 +3243,7 @@ const SCHEMA=[
   {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
   {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
+  {k:'foulToast',l:'Defender foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when the defender breaks a rule. Foul points still count on the results screen.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
@@ -3624,7 +3734,9 @@ function updateSplitHud(){const el=$('splitHud');let h='';
    shown: fuel in AUTO and TELEOP (1 point each in an active hub) and fuel that went into an inactive hub (0 points). */
 let RESULT=null;
 function showResults(){if(!match.over)return;const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
-  const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red}};
+  const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0}};
+  // defender fouls credit the driver's alliance (Table 6-6: MINOR 5, MAJOR 15)
+  const fp=GAME.foulPts||0;if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}
   const win=T.blue.total>T.red.total?'blue':T.red.total>T.blue.total?'red':'tie';RESULT={T,win,n:S.matchNo||1};
   const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
@@ -3634,9 +3746,10 @@ function showResults(){if(!match.over)return;const a=GAME.autoFuel,sc=GAME.score
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
   $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+row('Inactive hub (0 pts)','dead')+
-    '<tr class="na"><td colspan="3">Tower climbs and fouls are not simulated</td></tr>';
+    (fp?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
+    '<tr class="na"><td colspan="3">Tower climbs are not simulated'+(fp?'':'; no fouls')+'</td></tr>';
   $('results').classList.add('on');document.body.classList.add('results-on');
-  if(!SPLIT&&FM==='rebuilt')lbSubmit('match',T[ownAl()].total);if(ONL.role==='host')netBroadcast({t:'res'});}
+  if(!SPLIT&&FM==='rebuilt')lbSubmit('match',T[ownAl()].total-fp);if(ONL.role==='host')netBroadcast({t:'res'});}
 /* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
 const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
 const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / target'},gates:{u:'s / lap'},aim:{u:'s / lap'},snaps:{u:'s / snap'},cycles:{u:'s / cycle'},calls:{u:'s / call'}};
