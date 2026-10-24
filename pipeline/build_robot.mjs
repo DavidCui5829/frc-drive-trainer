@@ -118,7 +118,10 @@ for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[c
     // plates, bearings) stay
     const box=new Map(),seen=new Uint8Array(nv);for(let t=0;t<n;t++){const q=ixx?ixx[t]:t;if(seen[q])continue;seen[q]=1;const r=f(rep[q]);let b=box.get(r);if(!b){b={lo:[9,9,9],hi:[-9,-9,-9]};box.set(r,b);}for(let k=0;k<3;k++){const v=VV[q*3+k];if(v<b.lo[k])b.lo[k]=v;if(v>b.hi[k])b.hi[k]=v;}}
     const same=(a,h)=>{for(let k=0;k<3;k++){const ca=(a.lo[k]+a.hi[k])/2,ch=(h.lo[k]+h.hi[k])/2,da=a.hi[k]-a.lo[k],dh=h.hi[k]-h.lo[k];if(Math.abs(ca-ch)>0.006||Math.abs(da-dh)>Math.max(0.004,0.1*dh))return false;}return true;};
-    const drop=new Set();for(const [r,b] of box)if(hood.boxes.some(h=>same(b,h)))drop.add(r);if(drop.size)console.log('  hood duplicates dropped (parts):',drop.size,'of',box.size);return t=>!drop.has(f(at(t)));};
+    // hood.drop: boxes [x0,x1,y0,y1,z0,z1] (robot frame) around baked-in hood parts the matching misses (the separate
+    // export stores the 9995 hood roller as loose slivers 3.5 cm from its baked copy); a part entirely inside one goes
+    const inDrop=b=>(meta.hood.drop||[]).some(D=>b.lo[0]>=D[0]&&b.hi[0]<=D[1]&&b.lo[1]>=D[2]&&b.hi[1]<=D[3]&&b.lo[2]>=D[4]&&b.hi[2]<=D[5]);
+    const drop=new Set();for(const [r,b] of box)if(hood.boxes.some(h=>same(b,h))||inDrop(b))drop.add(r);if(drop.size)console.log('  hood duplicates dropped (parts):',drop.size,'of',box.size);return t=>!drop.has(f(at(t)));};
   const cutF=null;
   for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}
     let ix2=ix;if(hood&&hood.comp===c){const keep=pieceKeep(V,ix),m=ix?ix.length:V.length/3,k2=[];for(let t=0;t<m;t+=3){if(keep(t))k2.push(ix?ix[t]:t,ix?ix[t+1]:t+1,ix?ix[t+2]:t+2);else hcut++;}ix2=new Uint32Array(k2);}
