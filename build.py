@@ -37,6 +37,9 @@ FILES = {
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
     FILES['logo'] = ('logo.png', 'image/png')
+# optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
+if os.path.exists(os.path.join(A, 'faces.jpg')):
+    FILES['faces'] = ('faces.jpg', 'image/jpeg')
 
 # imported robots (pipeline/import_robot.mjs): robots/<key>/profile.json, plus robots/<key>/model.glb when it was built.
 # They join the robot menu through src/robot_import.js; ROBOTS_DIR points somewhere else (the tests use a temp folder).
