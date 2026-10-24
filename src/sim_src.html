@@ -639,8 +639,13 @@ const ROBOTS={
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
       ferryRpm:[[1,1290],[1.5,1704],[2,2059],[3,2667],[4,3194],[5,3669],[6,4110],[7,4525],[8,4920],[9,5300],[10,5500],[13,5500]]}},
   '5829':{key:'5829',name:'5829 · dumper',team:'5829',model:'r5829',finish:'real',
-    // CAD colours that differ from the real robot (team photos): orange plates are black, roller sleeves royal blue, compliant wheels bright green
-    recolor:[[[0.96,0.47,0],[0.014,0.014,0.015]],[[0.94,0.24,0],[0.014,0.014,0.015]],[[1,0.53,0],[0.014,0.014,0.015]],[[0.34,0.62,0.85],[0.012,0.085,0.66]],[[0.55,0.76,0.90],[0.012,0.085,0.66]],[[0.10,0.43,0.03],[0.03,0.50,0.04]],[[0.10,0.56,0.51],[0.62,0.63,0.64]]],  // linear RGB; teal truss plates are raw aluminiummass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
+    // CAD colours vs the real robot (team photos and notes), linear RGB: orange hood/shooter plates are clear Lexan; the small
+    // shooter rollers (back of the robot, and the hood's) are black silicone wraps on aluminium; other roller sleeves royal
+    // blue; compliant wheels bright green; the teal truss plates raw aluminium
+    recolor:[[[0.96,0.47,0],'clear'],[[0.94,0.24,0],'clear'],[[1,0.53,0],'clear'],[[0.82,0.49,0.21],'clear'],
+      [[0.34,0.62,0.85],[0.012,0.012,0.013],{xMax:-0.12}],[[0.34,0.62,0.85],[0.012,0.012,0.013],{node:'comp_0'}],
+      [[0.34,0.62,0.85],[0.012,0.085,0.66]],[[0.55,0.76,0.90],[0.012,0.085,0.66]],[[0.10,0.43,0.03],[0.03,0.50,0.04]],[[0.10,0.56,0.51],[0.62,0.63,0.64]]],
+    mass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
     modX:0.2985,modY:0.2985,hx:0.440,hy:0.440,frameHX:0.343,frameHY:0.343,kind:'dumper',cap:48,
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
     netZone:{rim:0.521},
@@ -686,7 +691,8 @@ function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._ba
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();if(!z)return top;const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);if(d<=0)return top;
   const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
-  return Math.max(top,Math.min(edge,z.rim-R+(R+NET.h)*dome));}
+  let cz=Math.min(edge,z.rim-R+(R+NET.h)*dome);const P=player;if(P&&cz>top){const c=Math.cos(P.th),s=Math.sin(P.th),oh=overheadAt(P.x+x*c-y*s,P.y+x*s+y*c);if(oh<9&&oh>0.3)cz=Math.min(cz,oh-(P.tz||0)-R-0.004);}
+  return Math.max(top,cz);}
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
   const on=S.net!==false;RP.hop.top=B.top;RP.height=B.height;
   // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
@@ -718,14 +724,14 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
 function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
-function robotHeight(){return Math.max(bodyHeight(),RS.netUp?netTop():0);}
+function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){const h=RP._base?RP._base.height:RP.height;return S.tallCAD&&RP.heightCAD?RP.heightCAD:h;}
 function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
-function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=netTop()>bodyHeight()+0.01?buildSDF(netTop()):null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16);}
+function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);FMAP.sdfT=buildSDF(0.80);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16);}
 // grid sampling in field coords (grid i grows with CAD x = 8.27 - x, j with CAD y = 4.035 - y)
 function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
   if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
@@ -739,24 +745,31 @@ function bumpGrad(x,y){const h=0.02;return [(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h),
 function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p;const p=[],st=0.025;
   for(let u=-b.hx;u<=b.hx+1e-9;u+=st){p.push([u,b.hy],[u,-b.hy]);}for(let v=-b.hy+st;v<b.hy-1e-9;v+=st){p.push([b.hx,v],[-b.hx,v]);}
   b._ep={hx:b.hx,hy:b.hy,p};return p;}
-// height-aware: the bumper outline is checked against obstacles lower than the robot body, the hopper net (narrower,
-// over the hopper only) against obstacles lower than the net top. So a robot with a net still clears the tower supports
-// with its bumpers, but its net cannot go under the trench.
-function netPoints(b){if(!b.isPlayer||!FMAP.sdfN||!RP.hop||!RS.netUp)return null;const z=netZone();if(!z)return null;const x0=z.x0,x1=z.x1,p=[],st=0.03;
-  for(let x=x0;x<=x1+1e-9;x+=st)p.push([x,z.y0],[x,z.y1]);for(let y=z.y0+st;y<z.y1-1e-9;y+=st)p.push([x0,y],[x1,y]);return p;}
+// height-aware: the bumper outline is checked against obstacles lower than the robot body, and wherever fuel pushes the
+// hopper net up, those points of the net against the trench (0.565 m) or the tower supports (0.72 m) by their height.
+/* how high the net is pushed, on a 5 cm grid over the net (robot frame): only fuel above the hopper's own limit (the
+   walls, or the net rim if higher) raises it; the dome follows the fuel like the drawn net. Points above the robot top
+   are what can hit the trench (0.565 m) or the tower supports (0.72 m). */
+function netField(z){const out=[];if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005,up=[];
+  for(const o of RS.hb)if(o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1)up.push(o);if(!up.length)return out;const bh=bodyHeight()+0.005;
+  for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;}
+    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh)out.push([x,y,h]);}
+  return out;}
+// lowest overhead obstacle (m) at a field point, from the 2 cm CAD grid (99 = open)
+function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 99;const v=FMAP.minz[j*FMAP.NX+i];return v>=60000?99:v/1000;}
 // 5829 hood (rear, above the shooter): raised, it stands above the trench roof (0.565 m) and stops the robot from being pushed under
 const HOOD_PTS=[];for(let lx=-0.34;lx<=-0.139;lx+=0.05)for(const ly of [-0.30,0,0.30])HOOD_PTS.push([lx,ly]);
 function hoodUnder(b){if(!FMAP.sdfH)return false;const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of HOOD_PTS)if(sdfAt(FMAP.sdfH,b.x+lx*c-ly*s,b.y+lx*s+ly*c)<-0.03)return true;return false;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
-  const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=b.isPlayer?FMAP.sdfN:null;
+  const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=b.isPlayer&&RS.netPts&&RS.netPts.length?FMAP.sdfH:null;
   if(sdfAt(sd,b.x,b.y)>reach&&(!nsd||sdfAt(nsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
   const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
   // 5829: with the hood up the back of the robot is ~0.62 m tall and hits the trench (hood points vs the 0.62 m map)
   if(b.isPlayer&&RP.kind==='dumper'&&RS.hood>0.1&&FMAP.sdfH){const H=FMAP.sdfH;for(const [lx,ly] of HOOD_PTS){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(H,px,py);if(d<0)pen.push([d,lx,ly,H]);}}
-  const np=nsd?netPoints(b):null;if(np)for(const [lx,ly] of np){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(nsd,px,py);if(d<0)pen.push([d,lx,ly,nsd]);}
+  if(nsd)for(const [lx,ly,h] of RS.netPts){const sd2=h>0.715?FMAP.sdfT:h>0.562?FMAP.sdfH:null;if(!sd2)continue;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd2,px,py);if(d<0)pen.push([d,lx,ly,sd2]);}
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
     if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;const d=sdfAt(sdx,px,py);if(d>=0)continue;
@@ -1124,7 +1137,9 @@ function stepHopper(dt){
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
   // slapdown retracts (LB, or the 3 s pack while shooting). A match reset brings it back in.
   if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
-  RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;RS.netUp=!!z&&mt>z.rim+0.01&&mt>bodyHeight()+0.005;}  // fuel pushing the net up above the rimif(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
+  RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
+    RS.netPts=netField(z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
+  if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -1854,9 +1869,9 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
  const gc=FM==='rebuilt'?grittyCarpet():null;
  window.CARPET=addMesh(g,new THREE.MeshStandardMaterial(gc?{map:gc.map,normalMap:gc.normalMap,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1}),new THREE.Vector3(0,0,0),0,null,false,true);}
  // photo carpet (grey loop pile, ~16 cm tile) replaces the procedural grit once it has loaded
- if(gc&&assetURL('carpet')){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
-   TL.load(assetURL('carpet'),t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
-   if(assetURL('carpet_n'))TL.load(assetURL('carpet_n'),t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
+ if(FM==='rebuilt'&&window.CARPET&&(window.ASSETS||{}).carpet){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
+   TL.load((window.ASSETS||{}).carpet,t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
+   if((window.ASSETS||{}).carpet_n)TL.load((window.ASSETS||{}).carpet_n,t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
 function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,new THREE.MeshStandardMaterial({color,roughness:0.6}),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
 if(FM==='practice'){tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
 tape(5.9,0.02,5.9,W-0.02,0.05,0x2a5bd7);tape(L-5.9,0.02,L-5.9,W-0.02,0.05,0xd6323c);
@@ -2239,9 +2254,23 @@ function loadRobotGLB(model,cb){loadGLB(model,g=>{const u=assetURL(model+'_x');i
 function loadRobotModels(){if(RP.kind==='none')return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
   loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
   loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
-function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';
+// split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
+// the mesh itself when every triangle passes, or null when none does
+function splitMesh(root,o,test){const g=o.geometry,ix=g.index,pa=g.attributes.position;if(!ix)return test(0,0,0)?o:null;
+  const dq=pa.normalized?(pa.array instanceof Int16Array?32767:pa.array instanceof Uint16Array?65535:pa.array instanceof Int8Array?127:255):1;
+  root.updateMatrixWorld(true);const m=new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(o.matrixWorld),v=new THREE.Vector3(),A=[],B=[];
+  const cx=q=>{v.set(pa.getX(q)/dq,pa.getY(q)/dq,pa.getZ(q)/dq).applyMatrix4(m);return [v.x,v.y,v.z];};
+  for(let f=0;f+2<ix.count;f+=3){const a=ix.getX(f),b=ix.getX(f+1),c=ix.getX(f+2),p=cx(a),q=cx(b),r=cx(c);(test((p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3,(p[2]+q[2]+r[2])/3)?B:A).push(a,b,c);}
+  if(!B.length)return null;if(!A.length)return o;g.setIndex(A);
+  const g2=new THREE.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);g2.setIndex(B);
+  const o2=new THREE.Mesh(g2,o.material);o2.position.copy(o.position);o2.quaternion.copy(o.quaternion);o2.scale.copy(o.scale);o2.name=o.name+'_r';o.parent.add(o2);return o2;}
+function applyRecolor(root,P){if(!P||!P.recolor)return;const list=[];root.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material)&&o.material.name!=='bumper')list.push(o);});
+  for(const o of list)for(const [f,t,opt] of P.recolor){const c=o.material.color;if(Math.abs(c.r-f[0])>0.03||Math.abs(c.g-f[1])>0.03||Math.abs(c.b-f[2])>0.03)continue;
+    if(opt&&opt.node){let n=o,ok=false;while(n){if(n.name===opt.node){ok=true;break;}n=n.parent;}if(!ok)continue;}
+    const tg=opt&&opt.xMax!=null?splitMesh(root,o,x=>x<opt.xMax):o;if(!tg)continue;
+    const mt=tg.material.clone();if(t==='clear'){mt.color.setRGB(0.8,0.82,0.84);mt.transparent=true;mt.opacity=0.3;}else mt.color.setRGB(t[0],t[1],t[2]);tg.material=mt;if(tg===o)break;}}
+function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';applyRecolor(root,P);
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
-      if(P&&P.recolor&&m.name!=='bumper'){const c=m.color;for(const [f,t] of P.recolor)if(Math.abs(c.r-f[0])<0.03&&Math.abs(c.g-f[1])<0.03&&Math.abs(c.b-f[2])<0.03){m.color.setRGB(t[0],t[1],t[2]);break;}}
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
       m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);return root;}
@@ -2280,13 +2309,16 @@ function bumperShell(root){if(root.userData.shell)return root.userData.shell;con
   for(const [a,sg] of [[0,1],[0,-1],[2,1],[2,-1]]){const O=ext[a+''+sg],u=a===0?2:0,Op=ext[u+'1'],Om=ext[u+'-1'],iv=[];
     for(const t of T)if(t.every(p=>Math.abs(sg*p[a]-O)<0.0015)){const us=t.map(p=>p[u]);iv.push([Math.min(...us),Math.max(...us)]);}
     if(!iv.length)continue;iv.sort((p,q)=>p[0]-q[0]);const mg=[iv[0].slice()];
-    for(const q of iv.slice(1)){const l=mg[mg.length-1];if(q[0]<=l[1]+0.09)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());}  // joints (< 9 cm) close up
+    for(const q of iv.slice(1)){const l=mg[mg.length-1];if(q[0]<=l[1]+0.25)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());}  // joints and holes in the export (< 25 cm) close up
     // cross-section of this side, away from the corners and the joints
-    const pts=[];for(const t of T)for(const p of t){const d=sg*p[a];if(d<O-0.14||p[u]>Op-0.13||p[u]<-Om+0.13)continue;pts.push([d,p[1]]);}
-    if(pts.length<4)continue;pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const L=[],U=[];
+    // (slices across the side: a long flat face has no vertices in the middle, so cut the triangles with planes u = c)
+    const pts=[];for(const c of [-0.2,-0.12,-0.04,0.04,0.12,0.2]){if(c>Op-0.13||c<-Om+0.13)continue;
+      for(const t of T){if(!t.every(p=>sg*p[a]>=O-0.14))continue;for(let k=0;k<3;k++){const P=t[k],Q=t[(k+1)%3],s1=P[u]-c,s2=Q[u]-c;if((s1<0)!==(s2<0)){const f=s1/(s1-s2);pts.push([sg*(P[a]+(Q[a]-P[a])*f),P[1]+(Q[1]-P[1])*f]);}}}}
+    if(pts.length<4){out.length=0;return out;}  // a side we cannot rebuild: keep the CAD bumper
+    pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]);const L=[],U=[];
     for(const p of pts){while(L.length>=2&&cr(L[L.length-2],L[L.length-1],p)<=0)L.pop();L.push(p);}
     for(const p of pts.slice().reverse()){while(U.length>=2&&cr(U[U.length-2],U[U.length-1],p)<=0)U.pop();U.push(p);}
-    const H=L.slice(0,-1).concat(U.slice(0,-1)),k=H.length;if(k<3)continue;
+    const H=L.slice(0,-1).concat(U.slice(0,-1)),k=H.length;if(k<3){out.length=0;return out;}
     const flip=a===0?sg<0:sg>0,at=(d,y,uu)=>a===0?[sg*d,y,uu]:[uu,y,sg*d];
     const per=[0];for(let i=1;i<=k;i++)per.push(per[i-1]+Math.hypot(H[i%k][0]-H[i-1][0],H[i%k][1]-H[i-1][1]));
     for(const [p0,p1] of mg){const toP=p1>Op-0.16,toM=p0<-Om+0.16;
@@ -3147,7 +3179,7 @@ function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=RO
   Object.assign(B,{S:S2,RP:P,ROBOT3D:P.kind==='none'?null:model,CAD:CAD||PV.cad,RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:A.sdfN});
   useCtx(B);player=makeBot(true);sizeBot(player);applyNet();
-  if(P!==A.RP){FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=netTop()>bodyHeight()+0.01?buildSDF(netTop()):null;}
+  if(P!==A.RP){FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;}
   resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||'MK5n');linearize(playerMesh);scene.add(playerMesh);
   spawnPlayer();ctxSave(B);useCtx(A);buildSigns();
   document.body.classList.add('split');closeMenu();
