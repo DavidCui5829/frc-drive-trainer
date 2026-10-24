@@ -2253,8 +2253,17 @@ function buildPeople(list){
   mk(PEOPLE_G.legs,lam(),list,p=>p.pants||0x23262b);
   mk(PEOPLE_G.torso,lam(),norm,p=>p.shirt);
   mk(PEOPLE_G.torso,new THREE.MeshLambertMaterial({map:refTex}),refs,null);
-  mk(PEOPLE_G.head,lam(),list,p=>p.skin);
+  mk(PEOPLE_G.head,lam(),list.filter(p=>p.face==null),p=>p.skin);
+  for(const p of list)if(p.face!=null){const hd=new THREE.Mesh(FACE_GEO,faceMat(p.face));hd.position.copy(fp(p.x,p.y,1.62*(p.h||1)));hd.rotation.y=p.rot||0;hd.castShadow=true;staffGroup.add(hd);}
 }
+// four AwtyBots teammates on the sidelines wear their own faces: one sphere per head, its texture a wrap from the atlas
+const FACE_GEO=new THREE.SphereGeometry(0.115,32,20);let FACE_TEX=null;const FACE_MATS=[];
+const faceWrap=(m,i)=>{const c=FACE_TEX.clone();c.repeat.set(1,0.25);c.offset.set(0,1-(i+1)*0.25);c.needsUpdate=true;m.map=c;m.needsUpdate=true;};
+function faceMat(i){if(FACE_MATS[i])return FACE_MATS[i];const m=new THREE.MeshLambertMaterial({color:0xffffff}),url=(window.ASSETS||{}).faces;FACE_MATS[i]=m;
+  if(!url){m.color.set(SKINS[i%SKINS.length]).convertSRGBToLinear();return m;}
+  if(!FACE_TEX)FACE_TEX=new THREE.TextureLoader().load(url,t=>{t.encoding=THREE.sRGBEncoding;FACE_MATS.forEach((mm,k)=>{if(mm&&!mm.map)faceWrap(mm,k);});});
+  else if(FACE_TEX.image)faceWrap(m,i);
+  return m;}
 /* team number signs + stack lights above every station */
 const signGroup=new THREE.Group();scene.add(signGroup);
 function buildSigns(){
@@ -2272,7 +2281,8 @@ function buildSigns(){
       if(drv&&!mine){const shirt=SHIRTS[(Number(tn)||7+i)%SHIRTS.length];for(let k=0;k<3;k++)people.push({x:x+out*(k===2?1.25:0.78),y:y+(k===2?0.1:(k-0.5)*0.55),rot:Math.PI/2,shirt,skin:skin(),h:0.93+((Number(tn)+k*37)%13)/100});}
     }}
   for(const [x,y] of [[L/2-3,-0.75],[L/2+3,-0.75],[L/2-3,W+0.75],[L/2+3,W+0.75]])people.push({x,y,ref:true,pants:0x15171a,skin:skin()});
-  for(const [x,y] of [[2.6,-1.3],[L-2.6,-1.3],[2.6,W+1.3],[L-2.6,W+1.3],[L/2-5.5,W+1.0]])people.push({x,y,shirt:0xf2d024,pants:0x2b2f36,skin:skin()});
+  [[2.6,-1.3],[L-2.6,-1.3],[2.6,W+1.3],[L-2.6,W+1.3]].forEach(([x,y],i)=>{const tx=x<L/2?0:L,dx=tx-x,dy=W/2-y;people.push({x,y,face:i,rot:Math.atan2(dx,-dy),shirt:0x1d5c37,pants:0x23262b,h:[0.95,1.02,0.99,1][i]});});
+  people.push({x:L/2-5.5,y:W+1.0,shirt:0xf2d024,pants:0x2b2f36,skin:skin()});
   for(const dx of [-1,0,1])people.push({x:L/2+dx,y:-2.75,shirt:dx===0?0x1b2a4a:0x3b4048,skin:skin()});
   buildPeople(people);drawLowerThird();linearize(signGroup);
 }

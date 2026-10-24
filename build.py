@@ -37,6 +37,9 @@ FILES = {
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
     FILES['logo'] = ('logo.png', 'image/png')
+# optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
+if os.path.exists(os.path.join(A, 'faces.jpg')):
+    FILES['faces'] = ('faces.jpg', 'image/jpeg')
 
 src = open(SRC, encoding='utf-8').read()
 assert src.count('window.ASSETS=__ASSETS__;') == 1
