@@ -99,9 +99,11 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
-**Online** (Multiplayer → Online): host a room and share the 4-letter code, or join one. Up to six drivers, each on their
-own computer; the host's page runs the match and the others see it in real time with their own robot predicted
-locally. Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
+**Online** (Menu → Online): host a room and share the 4-letter code or the invite link, or join one. Up to six
+drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
+robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
+starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
 position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
@@ -110,7 +112,8 @@ picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rum
 
 **On-screen while driving:** only the broadcast scoreboard and the controller box (bottom right). Drill buttons, the
 drill/shot panel and speed/battery can be turned back on in Settings → Display; otherwise set things up in the menu
-(Esc) before you start. Match phases and shifts show on the scoreboard and with the field audio, with no text pop-ups.
+(Esc) before you start. Match phases and shifts show on the scoreboard and with the field audio, with no text pop-ups: the shift countdown
+is the bold strip inside the timer box, in the colour of the alliance whose hub is live.
 
 ### Settings
 
@@ -221,7 +224,7 @@ CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the ho
 the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
 backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
 back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot runs a simple auto: back up and shoot its
-8 preloaded fuel), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
+8 preloaded fuel; every match starts on a fresh battery), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
 counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
 pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
@@ -238,8 +241,11 @@ collision switches to the taller map for the net footprint). The alliance slots 
 **Auto:** the robot runs its preload auto until the driver touches any input, then the driver has it for the rest of AUTO.
 **Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
 at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
-retracts. **Trench:** 5829 tucks its hood (and will not fire) only while its footprint is under the trench; the team code
-uses a 0.8 m buffer. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
+retracts. **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
+(once aligned it keeps firing for as long as RT is held); 9995 tucks its hood near the trench (team code, 0.8 m
+buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised hood (5829 up
+to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the 0.565 m trench roof where the hood really is; stowed,
+both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
 the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
 **Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
 Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
