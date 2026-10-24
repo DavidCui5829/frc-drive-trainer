@@ -24,6 +24,11 @@ run tower.mjs "$D" 5829 net
 run tower.mjs "$D" 9995 net
 run match.mjs "$D"
 run ui.mjs "$D"
+run matchflow.mjs "$D"
+run results.mjs "$D"
+run rtdrift.mjs "$D" 5829
+run shoot.mjs "$D" 5829 '[{"x":3.52,"y":0.66,"th":0,"n":16},{"x":5.75,"y":0.66,"th":3.14,"n":16}]'
+run shoot.mjs "$D" 9995 '[{"x":3.52,"y":0.66,"th":0,"n":16},{"x":5.75,"y":0.66,"th":3.14,"n":16}]'
 run start.mjs "$D" blue
 run start.mjs "$D" red
 exit $fail

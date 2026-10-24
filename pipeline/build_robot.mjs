@@ -89,15 +89,15 @@ console.log('chassis tris',kept,'bumper tris',bump,'cut (old modules)',cut);
 // optional separately-exported moving part (e.g. the 9995 hood): an Onshape export (Z up, origin on the floor) mapped into the
 // component export frame (x, z-floor, -y), turned about the turret axis and offset by the registration (inspect/refine.mjs).
 // The copy that is baked into the component export is cut out by proximity, and the part becomes its own node that pivots.
-let hood=null;const HC=0.004,hoodCut=new Set();const hk=(x,y,z)=>Math.floor(x/HC)+','+Math.floor(y/HC)+','+Math.floor(z/HC);
+let hood=null;const HC=0.008,hoodCut=new Set();const hk=(x,y,z)=>Math.floor(x/HC)+','+Math.floor(y/HC)+','+Math.floor(z/HC);
 if(meta.hood){const Hm=meta.hood,a=Hm.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[cx,cz]=Hm.axis,[tx,ty,tz]=Hm.t||[0,0,0];
   const xf=(x,y,z)=>{const X=x,Y=z-Hm.floor,Z=-y,dx=X-cx,dz=Z-cz,m=[cx+dx*c+dz*s+tx,Y+ty,cz-dx*s+dz*c+tz];return [M[0]*m[0]+M[4]*m[1]+M[8]*m[2]+M[12],M[1]*m[0]+M[5]*m[1]+M[9]*m[2]+M[13],M[2]*m[0]+M[6]*m[1]+M[10]*m[2]+M[14]];};
   const hd=await io.read(Hm.path);const I4=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);const list=[];
   for(const {V,ix,mat} of tris(hd,I4)){const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){const r=xf(V[i],V[i+1],V[i+2]);V2[i]=r[0];V2[i+1]=r[1];V2[i+2]=r[2];}
     list.push({V:V2,ix,col:mat?mat.getBaseColorFactor():[0.6,0.6,0.6,1]});
-    const n=ix?ix.length:V2.length/3,R=Math.ceil((Hm.cut||0.006)/HC);for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];
-      for(const w of [[1/3,1/3,1/3],[1,0,0],[0,1,0],[0,0,1],[0.5,0.5,0],[0,0.5,0.5],[0.5,0,0.5]]){const x=w[0]*V2[id[0]*3]+w[1]*V2[id[1]*3]+w[2]*V2[id[2]*3],y=w[0]*V2[id[0]*3+1]+w[1]*V2[id[1]*3+1]+w[2]*V2[id[2]*3+1],z=w[0]*V2[id[0]*3+2]+w[1]*V2[id[1]*3+2]+w[2]*V2[id[2]*3+2];
-        const i0=Math.floor(x/HC),j0=Math.floor(y/HC),k0=Math.floor(z/HC);for(let dx=-R;dx<=R;dx++)for(let dy=-R;dy<=R;dy++)for(let dz=-R;dz<=R;dz++)hoodCut.add((i0+dx)+','+(j0+dy)+','+(k0+dz));}}}
+    const n=ix?ix.length:V2.length/3;for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const P=id.map(q=>[V2[q*3],V2[q*3+1],V2[q*3+2]]);
+      const e=Math.max(Math.hypot(P[0][0]-P[1][0],P[0][1]-P[1][1],P[0][2]-P[1][2]),Math.hypot(P[1][0]-P[2][0],P[1][1]-P[2][1],P[1][2]-P[2][2]),Math.hypot(P[2][0]-P[0][0],P[2][1]-P[0][1],P[2][2]-P[0][2])),m=Math.max(1,Math.ceil(e/0.004));
+      for(let a=0;a<=m;a++)for(let b=0;b<=m-a;b++){const u=a/m,v=b/m,w=1-u-v;hoodCut.add(hk(u*P[0][0]+v*P[1][0]+w*P[2][0],u*P[0][1]+v*P[1][1]+w*P[2][1],u*P[0][2]+v*P[1][2]+w*P[2][2]));}}}
   const piv=xf(...Hm.pivot);let far=null,fd=-1;for(const L of list)for(let i=0;i<L.V.length;i+=3){const d=Math.hypot(L.V[i]-piv[0],L.V[i+1]-piv[1]);if(d>fd){fd=d;far=[L.V[i]-piv[0],L.V[i+1]-piv[1]];}}
   hood={list,pivot:piv,comp:Hm.comp||0,sign:far&&far[0]>=0?1:-1,minY:Math.min(...list.map(L=>{let m=9;for(let i=1;i<L.V.length;i+=3)m=Math.min(m,L.V[i]);return m;}))};
   console.log('hood: parts',list.length,'pivot',piv.map(v=>+v.toFixed(4)),'far end',far&&far.map(v=>+v.toFixed(3)),'cut cells',hoodCut.size);}
@@ -105,8 +105,18 @@ if(meta.hood){const Hm=meta.hood,a=Hm.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a
 const comps=[];
 for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[cfg.position[0]-cc.zeroedPosition[0],cfg.position[1]-cc.zeroedPosition[1],cfg.position[2]-cc.zeroedPosition[2]];const piv=[pAS[0],pAS[2],-pAS[1]];
   const d=await io.read(dir+'/model_'+c+'.glb');let n=0;
-  let hcut=0;const cutF=(hood&&hood.comp===c)?(A,B,C2,VV)=>{const x=(VV[A*3]+VV[B*3]+VV[C2*3])/3,y=(VV[A*3+1]+VV[B*3+1]+VV[C2*3+1])/3,z=(VV[A*3+2]+VV[B*3+2]+VV[C2*3+2])/3;if(y>hood.minY-0.005&&hoodCut.has(hk(x,y,z))){hcut++;return false;}return true;}:null;
-  for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}for(const [pc0,sub0] of regroup(V,ix,col))for(const [pc,sub] of clearSplit(V2,sub0,pc0,piv))n+=addTris('comp_'+c,V2,sub,pc,cutF?(A,B,C2)=>cutF(A,B,C2,V):null);}
+  let hcut=0;const nearHood=(x,y,z)=>{const i=Math.floor(x/HC),j=Math.floor(y/HC),k=Math.floor(z/HC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let d=-1;d<=1;d++)if(hoodCut.has((i+a)+','+(j+b)+','+(k+d)))return true;return false;};
+  // the component export still contains the hood: drop every connected part of it that lies mostly on the separate hood
+  const pieceKeep=(VV,ixx)=>{const n=ixx?ixx.length:VV.length/3,nv=VV.length/3,rep=new Int32Array(nv),key=new Map();for(let i=0;i<nv;i++){const k=Math.round(VV[i*3]*1e4)+','+Math.round(VV[i*3+1]*1e4)+','+Math.round(VV[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rep[i]=key.get(k);}
+    const par=new Int32Array(nv).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};const at=j=>rep[ixx?ixx[j]:j];for(let t=0;t<n;t+=3){par[f(at(t))]=f(at(t+1));par[f(at(t+1))]=f(at(t+2));}
+    // judge each part by its vertices (a big plate whose corners are far from the hood stays)
+    const tot=new Map(),near=new Map(),seen=new Uint8Array(nv);for(let t=0;t<n;t++){const q=ixx?ixx[t]:t;if(seen[q])continue;seen[q]=1;const r=f(rep[q]),x=VV[q*3],y=VV[q*3+1],z=VV[q*3+2];
+      tot.set(r,(tot.get(r)||0)+1);if(y>hood.minY-0.01&&nearHood(x,y,z))near.set(r,(near.get(r)||0)+1);}
+    const drop=new Set();for(const [r,t] of tot)if((near.get(r)||0)>=0.6*t)drop.add(r);return t=>!drop.has(f(at(t)));};
+  const cutF=null;
+  for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}
+    let ix2=ix;if(hood&&hood.comp===c){const keep=pieceKeep(V,ix),m=ix?ix.length:V.length/3,k2=[];for(let t=0;t<m;t+=3){if(keep(t))k2.push(ix?ix[t]:t,ix?ix[t+1]:t+1,ix?ix[t+2]:t+2);else hcut++;}ix2=new Uint32Array(k2);}
+    for(const [pc0,sub0] of regroup(V,ix2,col))for(const [pc,sub] of clearSplit(V2,sub0,pc0,piv))n+=addTris('comp_'+c,V2,sub,pc,null);}
   if(hcut)console.log('component',c,'removed baked-in hood tris',hcut);
   comps.push({pivot:piv,tris:n,...(meta.comps&&meta.comps[c]||{})});console.log('component',c,'pivot',piv.map(v=>+v.toFixed(4)),'tris',n);}
 // the hood: its own group, pivot-centred

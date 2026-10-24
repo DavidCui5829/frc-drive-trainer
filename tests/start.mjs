@@ -15,6 +15,6 @@ for(const [robot,net] of [['5829',false],['5829',true],['9995',false]]){
   console.log(robot,'net',net,JSON.stringify(res));
   for(const r of res)if(!r[3])errs.push(`CHECK: ${robot} ${r[0]} not on the line / on a bump`);
   if(robot==='5829'&&!res.some(r=>r[4]))errs.push('CHECK: 5829 should fit under the trench while the net is not bulging');
-  if(robot==='9995'&&res.some(r=>r[4]))errs.push('CHECK: 9995 (0.564 m) should not fit under the 0.565 m trench with margin');
+  if(robot==='9995'&&!res.some(r=>r[4]))errs.push('CHECK: 9995 (0.564 m) should fit under the 0.5652 m trench');
   await page.close();}
 console.log('ERRORS',JSON.stringify(errs));await browser.close();

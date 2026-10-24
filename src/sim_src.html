@@ -177,7 +177,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 @media (max-width:860px){.msingle,.mrob{grid-template-columns:1fr}.mbig2{min-width:0;flex:1 1 40%}.mfoot2 .sp{display:none}.mitem{font-size:34px}}
 /* ---- broadcast scoreboard (REBUILT free drive + practice match) ---- */
 #bcast{top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;width:min(1240px,calc(100vw - 16px));filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
-body.bc-on #bcast{display:flex}body.bc-on #score{display:none!important}
+body.bc-on #bcast{display:flex;transform:translateX(-50%) scale(.8);transform-origin:50% 0}body.split.bc-on #bcast{transform:translateX(-50%) scale(.7)}body.bc-on #score{display:none!important}
 #splitHud,#splitBar{display:none}
 body.split #tools,body.split #drill,body.split #tele,body.split #hint,body.split #score{display:none!important}
 body.split #splitBar{display:block;left:50%;top:calc(var(--bch,104px) + 10px);bottom:0;width:4px;margin-left:-2px;background:#0b0d10;pointer-events:none}
@@ -245,8 +245,57 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
 .ld-bar{height:3px;background:#0f1a12;margin-top:22px;border-radius:2px;overflow:hidden}
 .ld-bar i{display:block;height:100%;width:var(--p);background:linear-gradient(90deg,var(--green),var(--gold));box-shadow:0 0 12px rgba(225,176,65,.55);transition:width .25s linear}
 .ld-txt{margin-top:16px;font:500 17px var(--f-body);color:#b6c1b4}
+
+/* ---- post-match results (after the Match Result sound): blue left, red right, scores up top, breakdown in the middle ---- */
+#results{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;color:#fff;background:#05070a;font-family:var(--f-display);--mY:var(--gold)}
+body.results-on #uiShow,body.results-on .hud{display:none!important}
+#results.on{display:flex}
+.rs-head{display:flex;align-items:stretch;height:clamp(44px,7.5vh,70px);background:#0b0e12;flex:none}
+.rs-brand{background:var(--green-dk);color:var(--gold);display:flex;align-items:center;padding:0 clamp(12px,2vw,26px);font:800 clamp(15px,2vw,26px) var(--f-display);letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.rs-match{flex:1;display:flex;align-items:center;justify-content:center;font:600 clamp(16px,2.4vw,32px) var(--f-body);white-space:nowrap;overflow:hidden}
+.rs-game{background:#fff;color:#d01f2a;display:flex;align-items:center;padding:0 clamp(12px,2vw,26px);font:italic 900 clamp(16px,2.4vw,32px) var(--f-display)}
+.rs-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(120px,19%) minmax(120px,19%) 1fr;grid-template-rows:auto 1fr auto;background:linear-gradient(90deg,#0a3a8c 0 50%,#7a0c12 50% 100%)}
+.rs-ban{display:flex;align-items:center;justify-content:center;gap:.4em;font:900 clamp(34px,6vw,96px)/1 var(--f-display);text-transform:uppercase;min-height:clamp(110px,24vh,240px)}
+.rs-ban.win{background:#ffe500;color:#0b0b0b}.rs-ban.tie{background:#d9dbe0;color:#111}
+.rs-ban svg{width:.85em;height:.85em;flex:none}
+.rs-sc{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 6px}
+.rs-sc.b{background:#1565c0}.rs-sc.r{background:#e3121c}
+.rs-al{font:800 clamp(14px,2vw,30px) var(--f-display);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+.rs-n{font:900 clamp(48px,9vw,150px)/1 var(--f-display);font-variant-numeric:tabular-nums}
+.rs-tab{grid-column:2/4;grid-row:2;align-self:start;width:100%;border-collapse:collapse;background:#fff;color:#0b0b0b;font:800 clamp(14px,2.1vw,30px) var(--f-display);text-transform:uppercase}
+.rs-tab th{background:#d9dbe0;padding:.18em 0;text-align:center}.rs-tab td{padding:.12em .4em;border-top:1px solid #e3e5e9}
+.rs-tab td:first-child{text-align:left;font-size:1.25em}.rs-tab td:last-child{text-align:right;font-size:1.25em}.rs-tab td:nth-child(2){text-align:center;font-size:.8em}
+.rs-tab tr.na td{color:#7b8089;font:600 clamp(11px,1.1vw,15px) var(--f-body);text-transform:none;text-align:center}
+.rs-teams{grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,clamp(110px,12vw,190px)));gap:10px;align-content:center;justify-content:center;padding:12px}
+.rs-teams.b{grid-column:1}.rs-teams.r{grid-column:4}
+.rs-card{display:flex;align-items:center;gap:10px;padding:8px 12px;font:700 clamp(16px,2vw,30px) var(--f-display);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.rs-teams.b .rs-card{background:#1565c0}.rs-teams.r .rs-card{background:#e3121c}
+.rs-card i{width:1.4em;height:1.4em;flex:none;border-radius:4px;background:var(--green-dk);color:var(--gold);font:800 .55em/1.4em var(--f-display);font-style:normal;display:flex;align-items:center;justify-content:center}
+.rs-bot{grid-column:1/5;grid-row:3;display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:end;padding:0 clamp(12px,2vw,26px) clamp(10px,2vh,20px)}
+.rs-prog{padding:10px 16px;text-align:center;font:800 clamp(16px,2.1vw,30px) var(--f-display);text-transform:uppercase}
+.rs-prog small{display:block;font:600 clamp(12px,1.2vw,18px) var(--f-body);text-transform:none;opacity:.9}
+.rs-prog.b{background:#1565c0}.rs-prog.r{background:#e3121c}
+.rs-actions{display:flex;gap:10px}
+.rs-foot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;color:#111;padding:8px clamp(12px,2vw,26px);font:700 clamp(12px,1.4vw,20px) var(--f-body)}
+.rs-foot b{color:var(--green-dk)}
+@media (max-width:760px){.rs-body{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto}.rs-ban{grid-column:span 1;min-height:80px}.rs-sc{grid-row:2}.rs-sc.b{grid-column:1}.rs-sc.r{grid-column:2}.rs-ban#rsBanB{grid-column:1;grid-row:1}.rs-ban#rsBanR{grid-column:2;grid-row:1}
+  .rs-tab{grid-column:1/3;grid-row:3}.rs-teams{grid-row:4}.rs-teams.b{grid-column:1}.rs-teams.r{grid-column:2}.rs-bot{grid-column:1/3;grid-row:5;grid-template-columns:1fr 1fr}.rs-actions{grid-column:1/3;grid-row:2;justify-content:center}}
 </style>
 
+<div id="results" role="dialog" aria-label="Match results">
+  <header class="rs-head"><div class="rs-brand">AwtyBots · Drive Trainer</div><div class="rs-match" id="rsMatch"></div><div class="rs-game">REBUILT</div></header>
+  <div class="rs-body">
+    <div class="rs-ban" id="rsBanB"></div>
+    <div class="rs-sc b"><div class="rs-al">Blue alliance</div><div class="rs-n" id="rsScB">0</div></div>
+    <div class="rs-sc r"><div class="rs-al">Red alliance</div><div class="rs-n" id="rsScR">0</div></div>
+    <div class="rs-ban" id="rsBanR"></div>
+    <div class="rs-teams b" id="rsTeamsB"></div>
+    <table class="rs-tab" id="rsTab"></table>
+    <div class="rs-teams r" id="rsTeamsR"></div>
+    <div class="rs-bot"><div class="rs-prog b" id="rsProgB"></div><div class="rs-actions"><button class="mbig2 go" id="rsAgain">Next match</button><button class="mbig2" id="rsMenu">Menu</button></div><div class="rs-prog r" id="rsProgR"></div></div>
+  </div>
+  <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span>Match results from this simulation</span></footer>
+</div>
 <div id="loader" role="status" aria-live="polite"><div class="ld-in"><div class="ld-team">AwtyBots · FRC 5829 · Drive Trainer</div><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="ld-bar"><i></i></div><div class="ld-txt" id="ldTxt">Loading</div></div></div>
 <div id="stage"></div>
 
@@ -384,6 +433,8 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
     <h2 class="mh">Multiplayer</h2>
     <div class="mmulti">
       <div class="pcard"><h3>Splitscreen</h3><p>Two drivers on one screen. Two controllers: one each. One controller: player 1 on the keyboard, player 2 on the controller. No controller: player 1 WASD + Q/E (Left Shift intake, Space shoot), player 2 arrows + , and . (Right Shift intake, Enter shoot, / brake). P2 camera: \ key or the controller's Back button.</p>
+        <div class="mlab">Controls</div><div class="mseg2 small" id="spInput"><button data-v="auto">Auto</button><button data-v="kbpad">P1 keyboard · P2 controller</button><button data-v="padpad">Two controllers</button><button data-v="kb">Both on keyboard</button></div>
+        <div class="mlab">Player 1 robot</div><div class="mseg2" id="p1Rob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
         <div class="mlab">Player 2 robot</div><div class="mseg2" id="p2Rob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
         <canvas class="rprev" id="p2Prev" width="520" height="250"></canvas>
         <div class="mlab">Player 2 alliance</div><div class="mall" id="p2All"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
@@ -541,7 +592,7 @@ const START_PRESETS=[['ltrenchU','Under left trench',8.07-0.64,1],['ltrench','Le
 const TRENCH_CLEAR=0.5652; // 22.25 in
 function startCfg(){return Object.assign({y:8.07/2,th:0,x:null,free:false,under:false},S.start||{});}
 // the footprint fits in a trench lane and the robot fits under the trench (no net)
-function canUnder(th,y){const ey=extY(th,player);return robotHeight()<TRENCH_CLEAR-0.005&&((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01));}
+function canUnder(th,y){const ey=extY(th,player);return robotHeight()<=TRENCH_CLEAR-0.001&&((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01));}
 const extX=(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY=(th,b)=>Math.abs(b.hx*Math.sin(th))+Math.abs(b.hy*Math.cos(th));
 // onLine: put the front of the bumper footprint 1 cm short of the far edge of the line, 4 cm clear of the bump
 function startPose(onLine){const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,player),ey=extY(th,player),y=clamp(c.y,ey+0.01,8.07-ey-0.01);
@@ -1509,6 +1560,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(helpOpen&&k!=='h'){closeHelp();return;}
   if(menuOpen){menuKey(e,k);return;}
+  if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
   if(k==='f')seed();
   else if(k==='r')resetAll();
   else if(k==='c')cycleCam();
@@ -2480,7 +2532,7 @@ function updateHud(now){
 }
 function countPiecesInZone(){if(FM==='rebuilt')return GAME.score[ownAl()];let n=0;for(const o of balls)for(const h of HUBS)if(Math.hypot(o.x-h.x,o.y-h.y)<HEX_R+0.45)n++;return n;}
 let BCK='';
-function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.classList.toggle('bc-on',on);if(!on)return;{const h=$('bcast').offsetHeight;if(h&&h!==updateBcast.h){updateBcast.h=h;document.body.style.setProperty('--bch',h+'px');}}
+function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.classList.toggle('bc-on',on);if(!on)return;{const h=Math.round($('bcast').getBoundingClientRect().height);if(h&&h!==updateBcast.h){updateBcast.h=h;document.body.style.setProperty('--bch',h+'px');}}
   const ph=hubPhase(),t=match.on?(match.phase==='post'||match.over?0:Math.max(0,match.t)):0,me=String((RP&&RP.team)||S.team||'5829');
   const phase=!match.on?'Free drive':match.over?'Final':match.phase==='post'?'Final scoring':match.phase==='delay'?'Auto scoring':match.phase==='auto'?'Auto':ph.idx===1?'Transition':ph.idx===6?'End game':ph.label+' · :'+String(Math.ceil(ph.left)).padStart(2,'0');
   const k=[t|0,phase,GAME.score.blue,GAME.score.red,GAME.fuel.blue,GAME.fuel.red,ph.active.blue,ph.active.red,hubLightMode('blue'),hubLightMode('red'),match.on,S.alliance,S.station,me,SPLIT?SPLIT.c[1].S.alliance+SPLIT.c[1].S.station:''].join('|');if(k===BCK)return;BCK=k;
@@ -2598,7 +2650,7 @@ $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
 $('b-pieces').onclick=()=>{piecesOn=!piecesOn;$('b-pieces').setAttribute('aria-pressed',String(piecesOn));spawnBalls();rebuildBallMesh();};
 $('b-def').onclick=()=>{defOn=!defOn;$('b-def').setAttribute('aria-pressed',String(defOn));if(defOn)spawnDefender();};
-$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){resetAll();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);toast(FM==='rebuilt'?(match.phase==='auto'?(S.autoMode==='drive'?'AUTO 0:20 · you drive (practice)':S.autoMode==='off'?'AUTO 0:20 · robot holds still':'AUTO 0:20 · robot shoots its preload'):'Teleop · 2:20 · 8 fuel preloaded'):'Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);toast(FM==='rebuilt'?(match.phase==='auto'?(S.autoMode==='drive'?'AUTO 0:20 · you drive (practice)':S.autoMode==='off'?'AUTO 0:20 · robot holds still':'AUTO 0:20 · robot shoots its preload'):'Teleop · 2:20 · 8 fuel preloaded'):'Teleop · 2:15');}};
 $('b-reset').onclick=()=>resetAll();
 $('b-sound').onclick=()=>{initAudio();soundOn=!soundOn;if(AC&&AC.state==='suspended')AC.resume();$('b-sound').setAttribute('aria-pressed',String(soundOn));};
 $('b-help').onclick=()=>openHelp();
@@ -2641,7 +2693,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
       rspec(robSel).map(([n,v,f])=>`<div class="sbar"><div class="t"><span>${n}</span><span>${v}</span></div>${bars(f)}</div>`).join('')+`</div><div class="tags">${R.tags.map(t=>`<span>${t}</span>`).join('')}</div>`+
       `<div class="rnote">All three drive on the MK5n swerve model. Mechanism behaviour follows each team's robot code; capacity is with${S.net!==false?'':'out'} the hopper net.</div>`;
     $('rGo').textContent='Drive '+R.num;}
-  if(mScreen==='multi'){const p2=S.p2||{};const rk=ROBOTS[p2.robot]?p2.robot:'9995';document.querySelectorAll('#p2Rob button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===rk)));
+  if(mScreen==='multi'){const si=S.splitInput||'auto';document.querySelectorAll('#spInput button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===si)));document.querySelectorAll('#p1Rob button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===rkey())));const p2=S.p2||{};const rk=ROBOTS[p2.robot]?p2.robot:'9995';document.querySelectorAll('#p2Rob button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===rk)));
     const a2=p2.alliance==='red'?'red':'blue';document.querySelectorAll('#p2All button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.al===a2)));
     document.querySelectorAll('#p2St [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===(p2.station||3))));}
   drawStart();}
@@ -2680,6 +2732,8 @@ document.querySelectorAll('#spTog button').forEach(b=>b.onclick=()=>{const t=b.d
 $('spGo').onclick=()=>startFromMenu(S.spMode||'match');
 $('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}S.robot=robSel;const P=ROBOTS[robSel];S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();$('rGo').textContent='Loading…';setTimeout(()=>location.reload(),60);};
 document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{endSplit();const g=b.dataset.go;if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
+document.querySelectorAll('#spInput button').forEach(b=>b.onclick=()=>{S.splitInput=b.dataset.v;saveS();syncMenu();});
+document.querySelectorAll('#p1Rob button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k===rkey())return;S.robot=k;const P=ROBOTS[k];S.mass=P.mass;S.moi=P.moi;S._mscr='multi';saveS();b.textContent='Loading…';setTimeout(()=>location.reload(),60);});
 document.querySelectorAll('#p2Rob button').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{robot:b.dataset.k});saveS();syncMenu();});
 document.querySelectorAll('#p2All button').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{alliance:b.dataset.al});saveS();syncMenu();});
 document.querySelectorAll('#p2St [data-st]').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{station:+b.dataset.st});saveS();syncMenu();});
@@ -2728,7 +2782,7 @@ function drawStart(){const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const 
   $('startRot').querySelectorAll('[data-r]').forEach(b=>{const r=+b.dataset.r;b.setAttribute('aria-pressed',String(Math.abs(wrapPi((c.th-r)*Math.PI/180))<0.01));});
   $('startFree').setAttribute('aria-pressed',String(!!c.free));
   const hd=Math.round(((c.th%360)+540)%360-180);
-  $('startRule').innerHTML=(L2.ok?'<span class="chip ok">Match legal</span>':'<span class="chip warn">Not match legal</span>')+
+  $('startRule').innerHTML=(L2.ok?'<span class="chip ok">Match legal</span>':'<span class="chip warn">Not match legal</span>')+(p.under?'<span class="chip">Under the trench</span>':'')+
     (L2.ok?`Bumpers on your starting line${p.under?', under the trench':''}, clear of the bumps, heading ${hd}°.`:(L2.bump?'Touching a bump. ':'Bumpers are off the starting line. ')+'Free drive starts here; a practice match moves it onto the line.');}
 $('startPre').innerHTML=START_PRESETS.map(([id,l,y,u])=>`<button data-y="${y}" data-u="${u}">${l}</button>`).join('');
 $('startPre').querySelectorAll('button').forEach(b=>b.onclick=()=>{const u=b.dataset.u==='1';if(u&&!canUnder(startCfg().th*Math.PI/180,+b.dataset.y)){toast(robotHeight()>=TRENCH_CLEAR?'Too tall for the trench (net on)':'Turn the robot to fit the trench lane',true);return;}setStart({y:+b.dataset.y,free:false,x:null,under:u});});
@@ -2738,8 +2792,13 @@ $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false})
 $('startHere').onclick=()=>{const x=ax(player.x),y=ay(player.y),th=wrapPi(player.th+(S.alliance==='red'?Math.PI:0)),L2=startLegal(x,y,th);
   setStart({x,y,th:Math.round(th*180/Math.PI),free:!L2.onLine});toast(L2.ok?'Start set: match legal':'Start set (free drive only)');};
 {const cv=$('startMap');let drag=false;const at=e=>{const r=cv.getBoundingClientRect(),k=r.width/16.54;let fx=(e.clientX-r.left)/k,fy=8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
-    const yy=clamp(y,0.3,8.07-0.3);setStart(c.free?{x:clamp(x,0.3,8.0),y:yy}:{y:yy,under:x>START_LINE[1]+0.04&&canUnder(c.th*Math.PI/180,yy)});};
-  cv.addEventListener('pointerdown',e=>{drag=true;cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
+    const yy=clamp(y,0.3,8.07-0.3);if(c.free){setStart({x:clamp(x,0.3,8.0),y:yy});return;}
+    // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
+    const th=c.th*Math.PI/180,ey=extY(th,player),lane=yy<1.285?0:yy>6.785?1:-1;
+    if(lane>=0&&x>START_LINE[0]-0.35){const yc=lane===0?clamp(yy,ey+0.011,1.28-ey):clamp(yy,6.79+ey,8.059-ey);
+      if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(robotHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
+    setStart({y:yy,under:false});};
+  cv.addEventListener('pointerdown',e=>{drag={warned:0};cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
   cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
   cv.addEventListener('wheel',e=>{e.preventDefault();const c=startCfg();setStart({th:c.th+(e.deltaY>0?-5:5)});},{passive:false});
   addEventListener('resize',()=>{if(menuOpen)drawStart();});}
@@ -2893,13 +2952,17 @@ function endSplit(){if(!SPLIT)return;const A=SPLIT.c[0],B=SPLIT.c[1];useCtx(A);s
   SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();}
 // splitscreen inputs. Two controllers: one each. One controller: P1 keyboard, P2 controller. None: both on the keyboard.
 function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){}
-  const gp=pads.length>=2?pads[c.i]:(pads.length===1&&c.i===1?pads[0]:null);if(c.i===0)pad.gp=gp;
-  const p1=c.i===0,kd=k=>keys.has(k),slow=p1&&kd('z')?0.5:1;
+  // input layout (multiplayer screen): auto, P1 keyboard + P2 controller, two controllers, or both on the keyboard
+  const lay=(SPLIT.c[0].S.splitInput)||'auto';let gp=null,useKb=true;
+  if(lay==='kbpad'){gp=c.i===1?(pads[0]||null):null;useKb=c.i===0;}else if(lay==='padpad'){gp=pads[c.i]||null;useKb=false;}else if(lay==='kb'){gp=null;}
+  else gp=pads.length>=2?pads[c.i]:(pads.length===1&&c.i===1?pads[0]:null);
+  c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';if(c.i===0)pad.gp=gp;
+  const p1=c.i===0,kd=k=>useKb&&keys.has(k),slow=p1&&kd('z')?0.5:1;
   const tgt=p1?{lx:((kd('d')?1:0)-(kd('a')?1:0))*slow,ly:((kd('s')?1:0)-(kd('w')?1:0))*slow,rx:((kd('e')||kd('l')?1:0)-(kd('q')||kd('j')?1:0))*slow}
               :{lx:(kd('arrowright')?1:0)-(kd('arrowleft')?1:0),ly:(kd('arrowdown')?1:0)-(kd('arrowup')?1:0),rx:(kd('.')||kd('>')?1:0)-(kd(',')||kd('<')?1:0)};
   const dk=5*Math.max(0,dt);for(const k of ['lx','ly','rx'])c.kb[k]+=clamp(tgt[k]-c.kb[k],-dk,dk);
   let lx=c.kb.lx,ly=c.kb.ly,rx=c.kb.rx,a=p1?kd('x'):kd('/'),b=false;
-  const kIn=p1?codes.has('ShiftLeft'):codes.has('ShiftRight'),kSh=p1?kd(' '):(codes.has('Enter')||codes.has('NumpadEnter')),kEj=p1&&kd('o'),kRt=p1&&kd('g');
+  const kIn=useKb&&(p1?codes.has('ShiftLeft'):codes.has('ShiftRight')),kSh=useKb&&(p1?kd(' '):(codes.has('Enter')||codes.has('NumpadEnter'))),kEj=p1&&kd('o'),kRt=p1&&kd('g');
   RS.want=kIn;RS.shoot=kSh;RS.eject=kEj;RS.retract=kRt;
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
@@ -2927,8 +2990,28 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
   useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);}
 function updateSplitHud(){const el=$('splitHud');let h='';
   SPLIT.c.forEach(c=>{const P=c.player,sp=Math.hypot(P.vx,P.vy),cap=c.RP.kind==='none'?'':` · fuel <b>${c.RS.held}</b>/${c.RP.cap}`;
-    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${c.RP.team||'MK5n'}</b> · ${c.S.alliance} ${c.S.station}${cap} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
+    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${c.RP.team||'MK5n'}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;}}
+
+/* ---------------- post-match results screen ----------------
+   Built from the final match state when the match ends (after the Match Result sound). Only categories the sim scores are
+   shown: fuel in AUTO and TELEOP (1 point each in an active hub) and fuel that went into an inactive hub (0 points). */
+let RESULT=null;
+function showResults(){if(!match.over)return;const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
+  const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red}};
+  const win=T.blue.total>T.red.total?'blue':T.red.total>T.blue.total?'red':'tie';RESULT={T,win,n:S.matchNo||1};
+  const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
+  for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
+    $(al==='blue'?'rsScB':'rsScR').textContent=T[al].total;
+    const D=drivers().filter(d=>d.al===al);$(al==='blue'?'rsTeamsB':'rsTeamsR').innerHTML=D.map(d=>`<div class="rs-card"><i>${d.team==='5829'?'AB':d.team.slice(0,2)}</i>${d.team}</div>`).join('');
+    $(al==='blue'?'rsProgB':'rsProgR').innerHTML=(win==='tie'?'Tie':win===al?'Winner':'Loser')+`<small>${T[al].total} points · ${T[al].auto+T[al].tele} fuel scored</small>`;}
+  $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
+  const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
+  $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+row('Inactive hub (0 pts)','dead')+
+    '<tr class="na"><td colspan="3">Tower climbs and fouls are not simulated</td></tr>';
+  $('results').classList.add('on');document.body.classList.add('results-on');}
+function hideResults(){clearTimeout(resultsTimer);$('results').classList.remove('on');document.body.classList.remove('results-on');}
+$('rsAgain').onclick=()=>fullReset();$('rsMenu').onclick=()=>{hideResults();openMenu();};
 
 /* ---------------- boot ---------------- */
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;

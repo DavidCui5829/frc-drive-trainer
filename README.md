@@ -79,15 +79,17 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | LB | Retract intake (team robots) / reset heading (bare drive base) | G | Retract intake |
 | A (hold) | X-brake | X | X-brake |
 | B (hold) | Point wheels at left stick | Z / Right Shift | Half speed |
-| Start | Reset heading (team robots) / reset robot | F | Reset heading |
+| Start | **Restart the match** (robots, fuel, clock, score) | F | Reset heading |
+| D-pad ↓ | Reset heading | Enter (results screen) | Next match |
 | X | Reset robot | R | Reset robot |
 | View | Change camera | C | Change camera |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
 | D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
 
-**Splitscreen** (Multiplayer → Splitscreen). Two controllers: one each. One controller: player 1 on the keyboard, player 2
-on the controller. No controller: both on the keyboard.
+**Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
+each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
+controllers* or *Both on keyboard*. Each player's inputs only reach their own robot.
 
 | | Player 1 (left) | Player 2 (right) |
 |---|---|---|
@@ -197,6 +199,18 @@ plate, `netZone`). Fuel that fits through the opening can stack above the walls 
 collision switches to the taller map for the net footprint). The alliance slots on the score bar only show real drivers
 (you, player 2 in splitscreen); the empty ones are left for online players later.
 
+**Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
+`RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
+**Auto:** the robot runs its preload auto until the driver touches any input, then the driver has it for the rest of AUTO.
+**Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
+at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
+retracts. **Trench:** 5829 tucks its hood (and will not fire) only while its footprint is under the trench; the team code
+uses a 0.8 m buffer. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
+the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
+**Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
+Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
+an inactive hub (tower climbs and fouls are not simulated), team cards for the real drivers.
+
 ### 4.6 Splitscreen (two drivers, one page)
 
 The sim keeps its per-robot state in a handful of globals (`player`, `RS`, `RP`, `battery`, `stick`, `S`, `camera`,
@@ -278,7 +292,7 @@ CAD axes: x toward the blue wall, origin at field centre; the page converts with
 
 ```bash
 node raster.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andymark_perimeter.glb /tmp/fm
-python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png
+python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png ../assets/fieldtop.png   # + top heights for fuel in the air
 ```
 
 `raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
@@ -371,6 +385,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
 | `realistic.mjs` | realistic graphics on/off renders (post-processing served from `tests/vendor/pp/`) |
 | `ui.mjs` | screenshots of every menu screen, the match HUD and phone width |
+| `matchflow.mjs` | full match: audio order, 5829 hopper stays out while shooting, driver takeover in auto, Start restart |
+| `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
+| `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
