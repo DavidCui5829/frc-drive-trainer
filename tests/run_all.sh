@@ -42,4 +42,16 @@ run online.mjs "$D"
 run online_tabs.mjs "$D"
 run lobby.mjs "$D"
 run battery.mjs "$D"
+# imported robots (pipeline/import_robot.mjs): re-import 5829 and 9995 from their code + CAD (reusing their models), build
+# a second dist with them, and drive, shoot and intake with the imported profiles
+IMP=$(mktemp -d)
+run import.mjs "$IMP/robots"
+if ROBOTS_DIR="$IMP/robots" DIST="$IMP/dist" python3 ../build.py > /dev/null; then
+  run imported.mjs "$IMP/dist"
+  run full.mjs "$IMP/dist" i9995 rebuilt
+  run full.mjs "$IMP/dist" i5829 rebuilt
+  run shoot.mjs "$IMP/dist" i9995 '[{"x":2.6,"y":4.0,"th":0,"n":24},{"x":3.0,"y":5.6,"th":0,"n":24,"strafe":0.15}]'
+  run intk.mjs "$IMP/dist" i5829
+else echo "!! FAILED: build with imported robots"; fail=1; fi
+rm -rf "$IMP"
 exit $fail

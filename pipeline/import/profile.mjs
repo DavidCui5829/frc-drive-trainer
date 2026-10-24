@@ -19,7 +19,7 @@ export const ROLE_KIND = { turret: 'turret', 'intake-slide': 'slide', hood: 'hoo
 
 // the ROBOTS table as the page defines it
 export function simRobots(src = path.join(ROOT, 'src/sim_src.html')) {
-  const s = fs.readFileSync(src, 'utf8'), a = s.indexOf('const ROBOTS='), b = s.indexOf('\nlet RP=', a);
+  const s = fs.readFileSync(src, 'utf8'), a = s.indexOf('const ROBOTS='), b = s.indexOf('}}};', a) + 3;  // the table literal ends with the last robot's shot block
   if (a < 0 || b < 0) throw new Error('ROBOTS not found in ' + src);
   return new Function('IN', 'TAU', 'return ' + s.slice(a + 'const ROBOTS='.length, b).trim().replace(/;$/, ''))(0.0254, Math.PI * 2);
 }

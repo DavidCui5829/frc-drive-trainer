@@ -728,6 +728,7 @@ const ROBOTS={
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
       ferryRpm:[[2,1065],[2.5,1240],[3,1400],[4,1680],[5,1930],[6,2160],[7,2375],[8,2575],[9,2770],[10,2955]]}}};
+Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
 let RP=ROBOTS[S.robot]||ROBOTS['5829'];
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
 if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS['5829'];S.mass=P0.mass;S.moi=P0.moi;S._mv=2;saveS();}
@@ -3047,6 +3048,7 @@ const RINFO={'5829':{num:'5829',name:'Goldfire 4',loc:'awtybots · Goldfire4-Roo
   '9995':{num:'9995',name:'Kraken (Offseason)',loc:'awtybots · Offseason-Kraken NTX robot code',tags:['Turret','Adjustable hood','Shoots on the move','Rack-and-pinion intake','Ferries 1–13 m']},
   mk5n:{num:'MK5n',name:'Drive base',loc:'SDS MK5n R2 · Kraken X60 + X44',tags:['Drive base only','TunerConstants','SysId-fitted']}};
 const ROSTER=['5829','9995','mk5n'];
+if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==false&&P.kind!=='none';
