@@ -241,8 +241,8 @@ collision switches to the taller map for the net footprint). The alliance slots 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
 `RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
 **Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
-**Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone, on the bump,
-at the trench) and ferries only once the whole robot is past the neutral-zone edge of its bump (10 cm leeway, 8 cm
+**Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone,
+the near half of the bump, at the trench) and ferries once the robot's centre is past the middle of its bump (8 cm
 hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
 retracts, and while shooting (from 1.5 s after RT is pressed) it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
 stalls on packed fuel), so it is fully in once the hopper is empty. The intake rollers spin while it agitates and carry fuel

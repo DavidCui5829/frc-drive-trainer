@@ -1,6 +1,6 @@
-// Hub or ferry by position (both alliances): the shooter aims at the hub anywhere short of the ferry line (alliance zone,
-// on the bump, at the trench) and ferries only once the whole robot is past the neutral-zone edge of its bump (10 cm
-// leeway, 8 cm hysteresis), the opponent's alliance zone included.   node tests/shotmode.mjs <dist> <robot>
+// Hub or ferry by position (both alliances): the switch is the middle of the bump. The shooter aims at the hub with the
+// robot's centre short of it (alliance zone, near half of the bump) and ferries past it (far half of the bump, neutral
+// zone, the opponent's alliance zone), with 8 cm of hysteresis.   node tests/shotmode.mjs <dist> <robot>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';
@@ -14,13 +14,14 @@ await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{tim
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player,out=[];window.__noDraw=1;piecesOn=false;spawnBalls();rebuildBallMesh();
   window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};
-  const line=RB.bumpX[1]-0.10;
-  // back: where the robot's nearest bumper edge to its own wall sits (alliance-relative x); th: heading
-  const at=(al,back,th,y)=>{S.alliance=al;const ex=extX(th,P),xa=back+ex,x=al==='red'?L-xa:xa;P.x=x;P.y=al==='red'?W-y:y;P.th=th;P.vx=P.vy=P.w=0;
+  const line=(RB.bumpX[0]+RB.bumpX[1])/2;
+  // cx: where the robot's centre sits (alliance-relative x); th: heading
+  const at=(al,cx,th,y)=>{S.alliance=al;const xa=cx,x=al==='red'?L-xa:xa;P.x=x;P.y=al==='red'?W-y:y;P.th=th;P.vx=P.vy=P.w=0;
     for(let i=0;i<400;i++){__sim.step();P.x=x;P.vx=P.vy=0;}return RS.shot.mode;};
   for(const al of ['blue','red']){RS.zoneM=null;
-    const c=[['alliance zone',2.0,0,'hub'],['robot on the bump',4.2,0,'hub'],['bumper on the line',line-0.03,0,'hub'],['just past (leeway)',line+0.11,0,'ferry'],
-      ['back within hysteresis',line-0.05,0,'ferry'],['back off the line',line-0.12,0,'hub'],['sideways, past',line+0.11,Math.PI/2,'ferry'],
+    const c=[['alliance zone',2.0,0,'hub'],['near half of the bump',line-0.25,0,'hub'],['just short of the middle',line-0.03,0,'hub'],
+      ['past the middle',line+0.10,0,'ferry'],['back within hysteresis',line-0.05,0,'ferry'],['back off the middle',line-0.12,0,'hub'],
+      ['sideways, past',line+0.10,Math.PI/2,'ferry'],['far half of the bump',line+0.35,0,'ferry'],
       ['opponent zone',13.5,0,'ferry'],['back to the alliance zone',3.0,Math.PI,'hub']];
     for(const [name,back,th,want] of c){const got=at(al,back,th,6.2);out.push({al,name,back:+back.toFixed(2),want,got});}}
   window.__ap=null;S.alliance='blue';return out;});

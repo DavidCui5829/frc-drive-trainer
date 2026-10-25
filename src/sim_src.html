@@ -1495,12 +1495,12 @@ Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodD
 function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
-// hub or ferry: ferry only once the whole robot (bumpers) is past the neutral-zone edge of your bump (10 cm leeway);
-// anywhere short of that (alliance zone, on the bump, at or in the trench) aims and shoots at the hub. Past that line,
-// the opponent's alliance zone included, both robots ferry. 8 cm of hysteresis so the mode does not flicker on the line.
-const FERRY_LEEWAY=0.10,FERRY_HYST=0.08;
-function shotModeH(b){const back=ax(b.x)-extX(b.th,b),line=RB.bumpX[1]-FERRY_LEEWAY,m=RS.zoneM;let z=back>=line?'ferry':'hub';
-  if(m&&m!==z&&Math.abs(back-line)<FERRY_HYST)z=m;RS.zoneM=z;return z;}
+// hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
+// of the bump, at or in the trench) it aims and shoots at the hub; past it, the opponent's alliance zone included, both
+// robots ferry. 8 cm of hysteresis so the mode does not flicker on the line.
+const FERRY_HYST=0.08,ferryLine=()=>(RB.bumpX[0]+RB.bumpX[1])/2;
+function shotModeH(b){const cx=ax(b.x),line=ferryLine(),m=RS.zoneM;let z=cx>=line?'ferry':'hub';
+  if(m&&m!==z&&Math.abs(cx-line)<FERRY_HYST)z=m;RS.zoneM=z;return z;}
 function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6],[14.3,2]]:[[2.1,2],[2.1,6]];let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;bi=i;}});
   // keep the current ferry spot unless the other one is clearly closer (no flip-flop on the field centre line)
   const ci=RS.ferryI;if(ci===0||ci===1){const dc=Math.hypot(pts[ci][0]-px,pts[ci][1]-py);if(dc<bd+0.5)bi=ci;}RS.ferryI=bi;return {x:pts[bi][0],y:pts[bi][1]};}
