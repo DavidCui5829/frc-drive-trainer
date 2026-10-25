@@ -787,13 +787,18 @@ const ROBOTS={
   '9995':{key:'9995',name:'9995 · turret shooter',team:'9995',model:'r9995',finish:'real',mass:57.0,moi:7.8,cgH:0.22,heightCAD:0.5704,height:0.5640,belly:0.036,bumperBottom:0.036,
     modX:0.2543,modY:0.3175,hx:0.4085,hy:0.4720,frameHX:0.322,frameHY:0.385,kind:'turret',cap:48,
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
-    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.20,r:0.17},route:'back',belt:1.6},
+    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.04,r:0.13},route:'back',belt:2.4,
+      // the blue plate under the turret (from the CAD): slopes down toward the front, z = z0 + k (x - x0), and closes off the
+      // turret-side corner beyond its diagonal edge y = x + c, so the fuel stays in the open section and feeds at its corner
+      ramp:{x0:0.05,z0:0.315,k:-0.5,c:0.13},
+      // the turret base over the back of that corner (its CAD bounds): fuel on the plate cannot sit under it
+      blocks:[{x0:-1,x1:0.035,y0:0.03,y1:1,z0:0.36,z1:2}]},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
     netZone:{x0:0.31,x1:0.31,slide:0.305},
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
-    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:9.15,trenchHX:0.6,trenchY:1.266,trenchLook:0,
+    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:9.7,trenchHX:0.6,trenchY:1.266,trenchLook:0,
       hubHood:[[1,20.6],[1.5,20.6],[2,20.7],[2.5,22.9],[3,24.6],[3.5,25.8],[4,26.7],[4.5,27.5],[5,28.1],[5.5,30.4],[6,34.3],[6.5,39.7],[7,46.3],[7.5,46.5],[8,46.3]],
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
@@ -1391,7 +1396,7 @@ function stepHopper(dt){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
     if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
-      if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=Math.abs(dy)>0.01?Math.sign(dy):0;const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}
+      if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
       else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   const D=2*BALL_R,D2=D*D;
@@ -1408,9 +1413,26 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
   if(H.ext&&o.hx<H.ext.from){const dx=o.hx-H.ext.from,dz=o.hz-H.ext.floor,d=Math.hypot(dx,dz);if(d<R&&d>1e-9){o.hx=H.ext.from+dx/d*R;o.hz=H.ext.floor+dz/d*R;const vn=(o.hvx*dx+o.hvz*dz)/d;if(vn<0){o.hvx-=1.2*vn*dx/d;o.hvz-=1.2*vn*dz/d;}}}
+  if(H.ramp)hopRamp(o,H);
+  if(H.blocks)for(const B of H.blocks)hopBox(o,B);
   {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(o.hvz>0)o.hvz=0;}}}
+function hopBox(o,B){const R=BALL_R,qx=clamp(o.hx,B.x0,B.x1),qy=clamp(o.hy,B.y0,B.y1),qz=clamp(o.hz,B.z0,B.z1);let dx=o.hx-qx,dy=o.hy-qy,dz=o.hz-qz,d=Math.hypot(dx,dy,dz);
+  if(d>=R)return;if(d<1e-9){dx=1;dy=dz=0;d=1;o.hx=B.x1;}const nx=dx/d,ny=dy/d,nz=dz/d,pen=R-(d<1?d:0);o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;
+  const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
+// 9995 blue plate: solid below its sloped plane and beyond its diagonal edge (both inside the hopper wall y1)
+function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2;
+  const d1=(o.hz-(P.z0+P.k*(o.hx-P.x0)))/q1,d2=(o.hx+P.c-o.hy)/S2;if(d1>=R||d2>=R)return;
+  let nx,ny,nz,pen;
+  if(d1>=0&&d2>=0){// nearest the edge line, which ends at the hopper wall (the plate's front tip)
+    const ex=1/Math.sqrt(2+P.k*P.k),dir=[ex,ex,P.k*ex],qx=P.x0,qy=P.x0+P.c,qz=P.z0;let t=(o.hx-qx)*dir[0]+(o.hy-qy)*dir[1]+(o.hz-qz)*dir[2];
+    t=Math.min(t,(H.y1-qy)/dir[1]);const px=qx+t*dir[0],py=qy+t*dir[1],pz=qz+t*dir[2],dx=o.hx-px,dy=o.hy-py,dz=o.hz-pz,d=Math.hypot(dx,dy,dz);
+    if(d>=R||d<1e-9)return;nx=dx/d;ny=dy/d;nz=dz/d;pen=R-d;}
+  else if(d1>=0||(d2<0&&-d1<-d2)){nx=-P.k/q1;ny=0;nz=1/q1;pen=R-d1;}   // on the plate
+  else{nx=1/S2;ny=-1/S2;nz=0;pen=R-d2;}                            // against its diagonal edge
+  o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
 // what the shooter can actually reach: fuel sitting at the feeder (turret) or in the back row (dumper lanes)
-function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+0.06)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
+// (fuel squeezed up a little in the queue at the feed opening still drops into it)
+function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
