@@ -241,8 +241,9 @@ collision switches to the taller map for the net footprint). The alliance slots 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
 `RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
 **Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
-**Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
-at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
+**Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone, on the bump,
+at the trench) and ferries only once the whole robot is past the neutral-zone edge of its bump (10 cm leeway, 8 cm
+hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
 retracts, and while shooting it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
 stalls on packed fuel), so it is fully in once the hopper is empty. **Aim hold (5829, RT with the stick idle):** once the
 robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
@@ -510,6 +511,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, every fuel leaves through the shooter |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
+| `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
 | `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |

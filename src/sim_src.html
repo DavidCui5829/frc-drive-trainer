@@ -1379,9 +1379,12 @@ Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodD
 function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
-function shotZoneH(x){const z=shotZone(x),m=RS.zoneM;if(!m||z===m){RS.zoneM=z;return z;}const ox=ax(x),H=0.15;
-  if((m==='alliance'&&ox<RB.zoneX+H)||(m==='neutral'&&ox>RB.zoneX-H&&ox<L-RB.zoneX+H)||(m==='opponent'&&ox>L-RB.zoneX-H))return m;RS.zoneM=z;return z;}
-function shotZone(x){const ox=ax(x);if(ox<RB.zoneX)return 'alliance';if(ox>L-RB.zoneX)return 'opponent';return 'neutral';}
+// hub or ferry: ferry only once the whole robot (bumpers) is past the neutral-zone edge of your bump (10 cm leeway);
+// anywhere short of that (alliance zone, on the bump, at or in the trench) aims and shoots at the hub. Past that line,
+// the opponent's alliance zone included, both robots ferry. 8 cm of hysteresis so the mode does not flicker on the line.
+const FERRY_LEEWAY=0.10,FERRY_HYST=0.08;
+function shotModeH(b){const back=ax(b.x)-extX(b.th,b),line=RB.bumpX[1]-FERRY_LEEWAY,m=RS.zoneM;let z=back>=line?'ferry':'hub';
+  if(m&&m!==z&&Math.abs(back-line)<FERRY_HYST)z=m;RS.zoneM=z;return z;}
 function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6],[14.3,2]]:[[2.1,2],[2.1,6]];let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;bi=i;}});
   // keep the current ferry spot unless the other one is clearly closer (no flip-flop on the field centre line)
   const ci=RS.ferryI;if(ci===0||ci===1){const dc=Math.hypot(pts[ci][0]-px,pts[ci][1]-py);if(dc<bd+0.5)bi=ci;}RS.ferryI=bi;return {x:pts[bi][0],y:pts[bi][1]};}
@@ -1447,9 +1450,9 @@ function stepShooter(dt){
   const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th),turret=RP.kind==='turret';
   // launch point: turret (9995) or the back of the robot (5829)
   const lx=turret?RP.turret.x:SH.x,ly=turret?RP.turret.y:0;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,pz=(b.tz||0)+SH.z;
-  const zone=shotZoneH(b.x);let mode='none',tgt=null,dz=0,tolM=0;
-  if(zone==='alliance'){mode='hub';const h=hubOf(ownAl());tgt={x:h.x,y:h.y};dz=RB.openZ+0.10-pz;tolM=SH.tolM;}
-  else if(zone==='neutral'){mode='ferry';tgt=ferryTarget(px,py);dz=0.12-pz;tolM=SH.ferryTolM;}
+  const mode=shotModeH(b);let tgt,dz,tolM;
+  if(mode==='hub'){const h=hubOf(ownAl());tgt={x:h.x,y:h.y};dz=RB.openZ+0.10-pz;tolM=SH.tolM;}
+  else{tgt=ferryTarget(px,py);dz=0.12-pz;tolM=SH.ferryTolM;}
   const SHOT=RS.shot;SHOT.mode=mode;SHOT.why='';
   let rpmT=SH.idle,hoodT=SH.hoodMin,sol=null,aimX=b.x,aimY=b.y,d=0;
   if(tgt){
@@ -1487,7 +1490,7 @@ function stepShooter(dt){
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting)
   if(!RS.shoot)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&(aimed||RS.shotLatch);
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
@@ -2049,6 +2052,210 @@ function pollInput(dt){
 /* preload AUTO: back straight off the starting line (out of the trench lane if it starts under the trench) until the
    whole robot is clear of the trench, bumps and hub, then drive to a shooting spot that stays inside the alliance zone,
    then aim and fire. Driving the straight line from the start to the spot put a corner into the trench side. */
+/* ==== PPLIB BEGIN ====
+   PathPlannerLib 2026.1.2 (the version 5829 and 9995 run), ported from its Java source where it decides the motion:
+   path points (PathPlannerPath.createPath / precalcValues), trajectory generation (PathPlannerTrajectory: the module-force
+   forward and reverse passes, timing, events), sampling and interpolation, alliance flipping (FlippingUtil, rotational),
+   the PPHolonomicDriveController and WPILib's PIDController. tests/pplib.mjs checks it against the real Java library.
+   Field origin on the blue alliance wall, metres, seconds, radians. No DOM or three.js in here. */
+const PPL=(()=>{
+  const FX=16.54,FY=8.07,TI=0.05,TS=0.2,D2R=Math.PI/180;
+  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  const c01=t=>t<0?0:t>1?1:t;                                     // MathUtil.clamp(t,0,1) (NaN stays NaN, as in Java)
+  const lerp=(a,b,t)=>a+(b-a)*c01(t);                             // MathUtil.interpolate
+  const rlerp=(a,b,t)=>wrap(a+wrap(b-a)*c01(t));                  // Rotation2d.interpolate
+  const clampR=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
+  const ang=(x,y)=>Math.hypot(x,y)>1e-6?Math.atan2(y,x):0;        // Translation2d.getAngle (a zero vector is 0)
+  const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1]);
+  const li=(p,q,t)=>[lerp(p[0],q[0],t),lerp(p[1],q[1],t)];
+  const cubic=(a,b,c,d,t)=>{const q0=li(li(a,b,t),li(b,c,t),t),q1=li(li(b,c,t),li(c,d,t),t);return li(q0,q1,t);};
+  function radius(a,b,c){const ux=a[0]-b[0],uy=a[1]-b[1],vx=c[0]-b[0],vy=c[1]-b[1],sign=(ux*vy-uy*vx)<0?1:-1;   // GeometryUtil.calculateRadius
+    const ab=dist(a,b),bc=dist(b,c),ac=dist(a,c),p=(ab+bc+ac)/2,area=Math.sqrt(Math.abs(p*(p-ab)*(p-bc)*(p-ac)));return sign*(ab*bc*ac)/(4*area);}
+  function inputModulus(x,lo,hi){const m=hi-lo;x-=Math.trunc((x-lo)/m)*m;x-=Math.trunc((x-hi)/m)*m;return x;}
+  const flipP=p=>[FX-p[0],FY-p[1]],flipR=r=>wrap(r-Math.PI);
+
+  // ---------- path ----------
+  const cons=j=>({maxV:+j.maxVelocity,maxA:+j.maxAcceleration,maxW:+j.maxAngularVelocity*D2R,maxAW:+j.maxAngularAcceleration*D2R,volt:+j.nominalVoltage,unlimited:!!j.unlimited});
+  const unlimitedC=v=>({maxV:Infinity,maxA:Infinity,maxW:Infinity,maxAW:Infinity,volt:v,unlimited:true});
+  const xy=o=>[+o.x,+o.y];
+  function pathFromJson(j,name){
+    if(!j||!Array.isArray(j.waypoints)||j.waypoints.length<2)throw new Error('a path needs at least 2 waypoints');
+    const P={name,folder:j.folder??null,
+      wps:j.waypoints.map(w=>({a:xy(w.anchor),p:w.prevControl?xy(w.prevControl):null,n:w.nextControl?xy(w.nextControl):null})),
+      rts:(j.rotationTargets||[]).map(r=>({pos:+r.waypointRelativePos,rot:+r.rotationDegrees*D2R})).sort((a,b)=>a.pos-b.pos),
+      pz:(j.pointTowardsZones||[]).map(z=>({name:z.name,tgt:xy(z.fieldPosition),off:+z.rotationOffset*D2R,min:+z.minWaypointRelativePos,max:+z.maxWaypointRelativePos})),
+      cz:(j.constraintZones||[]).map(z=>({min:+z.minWaypointRelativePos,max:+z.maxWaypointRelativePos,c:cons(z.constraints)})),
+      ev:(j.eventMarkers||[]).map(m=>({name:m.name,pos:+m.waypointRelativePos,end:m.endWaypointRelativePos!=null?+m.endWaypointRelativePos:-1,cmd:m.command||null})).sort((a,b)=>a.pos-b.pos),
+      gc:cons(j.globalConstraints),ideal:j.idealStartingState?{v:+j.idealStartingState.velocity,rot:+j.idealStartingState.rotation*D2R}:null,
+      goal:{v:+j.goalEndState.velocity,rot:+j.goalEndState.rotation*D2R},reversed:!!j.reversed,flipped:false,idealT:null};
+    for(let i=0;i<P.wps.length;i++){if(i>0&&!P.wps[i].p||i<P.wps.length-1&&!P.wps[i].n)throw new Error('waypoint '+i+' is missing a control point');}
+    P.pts=createPath(P);precalc(P);return P;}
+  function consFor(P,pos){for(const z of P.cz)if(pos>=z.min&&pos<=z.max)return z.c;return P.gc.unlimited?unlimitedC(P.gc.volt):P.gc;}
+  function zoneFor(P,pos){for(const z of P.pz)if(pos>=z.min&&pos<=z.max)return z;return null;}
+  function samplePath(P,pos){const n=P.wps.length;pos=clampR(pos,0,n-1);let i=Math.floor(pos);if(i===n-1)i--;const t=pos-i;
+    return cubic(P.wps[i].a,P.wps[i].n,P.wps[i+1].p,P.wps[i+1].a,t);}
+  const mk=(p,rt,c,w)=>({p,rt,c,d:0,maxV:Infinity,w});
+  function createPath(P){const un=P.rts.slice(),pts=[],nseg=P.wps.length-1;const last=()=>pts[pts.length-1];
+    pts.push(mk(samplePath(P,0),null,consFor(P,0),0));
+    let pos=TI;
+    while(pos<nseg){let position=samplePath(P,pos);const distance=dist(last().p,position);
+      if(distance<=0.01){pos=Math.min(pos+TI,nseg);continue;}
+      const prevW=pos-TI,delta=distance-TS;
+      if(delta>TS*0.25){const ci=(TS*TI)/distance;pos=pos-TI+ci;position=samplePath(P,pos);
+        if(dist(last().p,position)-TS>TS*0.25){pos=pos-ci*0.5;position=samplePath(P,pos);}}
+      else if(delta<-TS*0.25){const ci=(TS*TI)/distance;pos=pos-TI+ci;position=samplePath(P,pos);
+        if(dist(last().p,position)-TS<-TS*0.25){pos=pos+ci*0.5;position=samplePath(P,pos);}}
+      let target=null;const prevPoint=last();
+      while(un.length&&un[0].pos>=prevW&&un[0].pos<=pos){
+        if(Math.abs(un[0].pos-prevW)<0.001)prevPoint.rt=un.shift();
+        else if(Math.abs(un[0].pos-pos)<0.001)target=un.shift();
+        else{const t=un.shift();pts.push(mk(samplePath(P,t.pos),t,consFor(P,t.pos),t.pos));}}
+      pts.push(mk(position,target,consFor(P,pos),pos));pos=Math.min(pos+TI,nseg);}
+    let trueInc=nseg-(pos-TI);pos=nseg;let invalid=true;
+    while(invalid){let position=samplePath(P,pos);const distance=dist(last().p,position);
+      if(distance<=0.01){if(pts.length<2)pts.push(mk(position,null,consFor(P,pos),pos));break;}
+      const prevPos=pos-trueInc,delta=distance-TS;
+      if(delta>TS*0.25){const ci=(TS*trueInc)/distance;pos=pos-trueInc+ci;trueInc=ci;position=samplePath(P,pos);
+        if(dist(last().p,position)-TS>TS*0.25){pos=pos-ci*0.5;trueInc=ci*0.5;position=samplePath(P,pos);}}
+      else invalid=false;
+      if(un.length&&Math.abs(un[0].pos-prevPos)<=Math.abs(un[0].pos-pos))last().rt=un.shift();
+      pts.push(mk(position,null,consFor(P,pos),pos));pos=nseg;}
+    for(let i=1;i<pts.length-1;i++){
+      const z=zoneFor(P,pts[i].w);if(z)pts[i].rt={pos:pts[i].w,rot:wrap(ang(z.tgt[0]-pts[i].p[0],z.tgt[1]-pts[i].p[1])+z.off)};
+      const r=radius(pts[i-1].p,pts[i].p,pts[i+1].p);if(!Number.isFinite(r))continue;const c=pts[i].c;
+      if(Math.abs(r)<0.25){const b1=lerp(pts[i-1].w,pts[i].w,0.33),b2=lerp(pts[i-1].w,pts[i].w,0.67),a1=lerp(pts[i].w,pts[i+1].w,0.33),a2=lerp(pts[i].w,pts[i+1].w,0.67);
+        pts.splice(i,0,mk(samplePath(P,b2),null,c,b2));pts.splice(i,0,mk(samplePath(P,b1),null,c,b1));
+        pts.splice(i+3,0,mk(samplePath(P,a2),null,c,a2));pts.splice(i+3,0,mk(samplePath(P,a1),null,c,a1));i+=4;}
+      else if(Math.abs(r)<0.5){const bw=lerp(pts[i-1].w,pts[i].w,0.5),aw=lerp(pts[i].w,pts[i+1].w,0.5);
+        pts.splice(i,0,mk(samplePath(P,bw),null,c,bw));pts.splice(i+2,0,mk(samplePath(P,aw),null,c,aw));i+=2;}}
+    return pts;}
+  function curveR(i,pts){const n=pts.length;if(n<3)return Infinity;if(i===0)return radius(pts[0].p,pts[1].p,pts[2].p);
+    if(i===n-1)return radius(pts[n-3].p,pts[n-2].p,pts[n-1].p);return radius(pts[i-1].p,pts[i].p,pts[i+1].p);}
+  function precalc(P){const pts=P.pts;
+    for(let i=0;i<pts.length;i++){const q=pts[i];if(!q.c)q.c=P.gc;const r=curveR(i,pts);
+      q.maxV=Number.isFinite(r)?Math.min(Math.sqrt(q.c.maxA*Math.abs(r)),q.c.maxV):q.c.maxV;if(i)q.d=pts[i-1].d+dist(pts[i-1].p,q.p);}
+    const L=pts[pts.length-1];L.rt={pos:-1,rot:P.goal.rot};L.maxV=P.goal.v;}
+  function flipPath(P){return Object.assign({},P,{flipped:!P.flipped,
+    wps:P.wps.map(w=>({a:flipP(w.a),p:w.p&&flipP(w.p),n:w.n&&flipP(w.n)})),rts:P.rts.map(r=>({pos:r.pos,rot:flipR(r.rot)})),
+    pz:P.pz.map(z=>Object.assign({},z,{tgt:flipP(z.tgt)})),ideal:P.ideal&&{v:P.ideal.v,rot:flipR(P.ideal.rot)},goal:{v:P.goal.v,rot:flipR(P.goal.rot)},
+    pts:P.pts.map(q=>({p:flipP(q.p),rt:q.rt&&{pos:q.rt.pos,rot:flipR(q.rt.rot)},c:q.c,d:q.d,maxV:q.maxV,w:q.w})),idealT:P.idealT&&flipTraj(P.idealT)});}
+  const initialHeading=P=>ang(P.pts[1].p[0]-P.pts[0].p[0],P.pts[1].p[1]-P.pts[0].p[1]);
+
+  // ---------- robot config (RobotConfig.fromGUISettings, ModuleConfig, WPILib DCMotor) ----------
+  const MOTORS={krakenX60:[12,7.09,366,2,628.3185307179587],krakenX60FOC:[12,9.37,483,2,607.3745796940267],falcon500:[12,4.69,257,1.5,668.1120376634294],
+    falcon500FOC:[12,5.84,304,1.5,636.6961111275315],vortex:[12,3.6,211,3.6,710.4188187317719],NEO:[12,2.6,105,1.8,594.3893300591889],
+    CIM:[12,2.42,133,2.7,556.0618996853934],miniCIM:[12,1.41,89,3,611.5633698988131]};
+  function dcm(V,Ts,Is,If,ws,n){const o={V,Ts:Ts*n,Is:Is*n,If:If*n,ws};o.R=V/o.Is;o.Kv=ws/(V-o.R*o.If);o.Kt=o.Ts/o.Is;return o;}
+  const curI=(m,w,v)=>-1/m.Kv/m.R*w+1/m.R*v,torq=(m,i)=>i*m.Kt;
+  function inv3(a){const[[A,B,C],[D,E,F],[G,H,I]]=a,co=[E*I-F*H,-(D*I-F*G),D*H-E*G],det=A*co[0]+B*co[1]+C*co[2];
+    return [[co[0]/det,-(B*I-C*H)/det,(B*F-C*E)/det],[co[1]/det,(A*I-C*G)/det,-(A*F-C*D)/det],[co[2]/det,-(A*H-B*G)/det,(A*E-B*D)/det]];}
+  function config(st){
+    if(st.holonomicMode===false)throw new Error('settings.json is for a differential drive; only swerve is supported');
+    const T=MOTORS[st.driveMotorType];if(!T)throw new Error('unknown drive motor "'+st.driveMotorType+'"');
+    const g=+st.driveGearing,b=dcm(...T,1),m=dcm(b.V,b.Ts*g,b.Is,b.If,b.ws/g,1);
+    const mc={r:+st.driveWheelRadius,maxV:+st.maxDriveSpeed,cof:+st.wheelCOF,m,ilim:+st.driveCurrentLimit};
+    const maxI=curI(m,mc.maxV/mc.r,12);mc.tLoss=Math.max(torq(m,Math.min(maxI,mc.ilim)),0);
+    const mods=[['fl'],['fr'],['bl'],['br']].map(([k])=>[+st[k+'ModuleX'],+st[k+'ModuleY']]);
+    const cfg={mass:+st.robotMass,moi:+st.robotMOI,mc,mods,piv:mods.map(q=>Math.hypot(q[0],q[1]))};
+    cfg.wff=mc.cof*((cfg.mass/4)*9.8);cfg.mtf=cfg.wff*mc.r;
+    const a=[[0,0,0],[0,0,0],[0,0,0]];for(const [x,y] of mods){const r1=[1,0,-y],r2=[0,1,x];for(let i=0;i<3;i++)for(let k=0;k<3;k++)a[i][k]+=r1[i]*r1[k]+r2[i]*r2[k];}
+    cfg.ataInv=inv3(a);return cfg;}
+  const fromField=(s,r)=>{const c=Math.cos(r),sn=Math.sin(r);return {vx:s.vx*c+s.vy*sn,vy:-s.vx*sn+s.vy*c,w:s.w};};
+  const fromRobot=(s,r)=>{const c=Math.cos(r),sn=Math.sin(r);return {vx:s.vx*c-s.vy*sn,vy:s.vx*sn+s.vy*c,w:s.w};};
+  const modSpeeds=(cfg,s)=>cfg.mods.map(([x,y])=>Math.hypot(s.vx-s.w*y,s.vy+s.w*x));
+  function toChassis(cfg,ms){let a0=0,a1=0,a2=0;cfg.mods.forEach(([x,y],i)=>{const ux=ms[i].v*Math.cos(ms[i].ang),uy=ms[i].v*Math.sin(ms[i].ang);a0+=ux;a1+=uy;a2+=-y*ux+x*uy;});
+    const M=cfg.ataInv;return {vx:M[0][0]*a0+M[0][1]*a1+M[0][2]*a2,vy:M[1][0]*a0+M[1][1]*a1+M[1][2]*a2,w:M[2][0]*a0+M[2][1]*a1+M[2][2]*a2};}
+  function desat(ms,ds,maxMod,maxT,maxR){let real=0;for(const s of ms)real=Math.max(real,Math.abs(s.v));if(real===0)return;
+    const tp=Math.abs(maxT)>1e-8?Math.hypot(ds.vx,ds.vy)/maxT:0,rp=Math.abs(maxR)>1e-8?Math.abs(ds.w)/Math.abs(maxR):0,mp=Math.max(tp,rp);
+    let sc=Math.min(1,maxMod/real);if(mp>0)sc=Math.min(sc,1/mp);for(const s of ms)s.v*=sc;}
+
+  // ---------- trajectory ----------
+  // Java's PriorityQueue (binary heap): equal timestamps come out in the same order as on the robot
+  function PQ(){const h=[];const lt=(a,b)=>a.ts<b.ts;
+    return {add(e){h.push(e);let k=h.length-1;while(k>0){const p=(k-1)>>>1;if(!lt(e,h[p]))break;h[k]=h[p];k=p;}h[k]=e;},
+      peek:()=>h[0],size:()=>h.length,
+      poll(){const r=h[0],x=h.pop();if(h.length){let k=0;const n=h.length,half=n>>>1;while(k<half){let c=2*k+1;const rr=c+1;if(rr<n&&lt(h[rr],h[c]))c=rr;if(!lt(h[c],x))break;h[k]=h[c];k=c;}h[k]=x;}return r;}};}
+  function nextRT(P,s){for(let i=s;i<P.pts.length-1;i++)if(P.pts[i].rt)return i;return P.pts.length-1;}
+  const cosI=(a,b,t)=>rlerp(a,b,(1-Math.cos(t*Math.PI))/2);
+  function genStates(S,P,startRot,cfg){const pts=P.pts;let pi=0,pr=startRot,ni=nextRT(P,0),nr=pts[ni].rt.rot;
+    for(let i=0;i<pts.length;i++){const p=pts[i];if(i>ni){pi=ni;pr=nr;ni=nextRT(P,i);nr=pts[ni].rt.rot;}
+      const rot=cosI(pr,nr,(p.d-pts[pi].d)/(pts[ni].d-pts[pi].d));
+      const s={t:0,x:p.p[0],y:p.p[1],rot,c:p.c,w:p.w,dpos:0,heading:0,fs:{vx:0,vy:0,w:0},lv:0,mod:[]};
+      if(i!==pts.length-1){const hx=pts[i+1].p[0]-s.x,hy=pts[i+1].p[1]-s.y;s.heading=Math.hypot(hx,hy)<=1e-6?0:Math.atan2(hy,hx);}else s.heading=S[i-1].heading;
+      if(i)s.dpos=Math.hypot(s.x-S[i-1].x,s.y-S[i-1].y);
+      const c=Math.cos(rot),sn=Math.sin(rot);
+      for(let m=0;m<4;m++){const [mx,my]=cfg.mods[m],o={fx:s.x+mx*c-my*sn,fy:s.y+mx*sn+my*c,dpos:0,fang:0,ang:0,v:0};if(i)o.dpos=Math.hypot(o.fx-S[i-1].mod[m].fx,o.fy-S[i-1].mod[m].fy);s.mod.push(o);}
+      S.push(s);}
+    for(let i=0;i<S.length;i++)for(let m=0;m<4;m++){const o=S[i].mod[m];
+      if(i!==S.length-1){const nx=S[i+1].mod[m].fx-o.fx,ny=S[i+1].mod[m].fy-o.fy;o.fang=Math.hypot(nx,ny)<=1e-6?0:Math.atan2(ny,nx);}else o.fang=S[i-1].mod[m].fang;
+      o.ang=wrap(o.fang-S[i].rot);}}
+  // net force and torque from the four modules (forward pass: accelerating, friction fights the motor; reverse: braking)
+  function forces(cfg,s,ref,rev){const mc=cfg.mc;let fx=0,fy=0,tt=0;
+    for(let m=0;m<4;m++){const cd=Math.min(curI(mc.m,ref.mod[m].v/mc.r,s.c.volt),mc.ilim);let at=torq(mc.m,cd)-(rev?0:mc.tLoss);at=Math.min(at,cfg.mtf);const f=at/mc.r;
+      const fa=s.mod[m].fang+(rev?Math.PI:0),vx=f*Math.cos(fa),vy=f*Math.sin(fa);fx+=vx;fy+=vy;
+      const atm=ang(s.mod[m].fx-s.x,s.mod[m].fy-s.y),th=Math.hypot(vx,vy)<=1e-6?-atm:Math.atan2(vy,vx)-atm;tt+=f*cfg.piv[m]*Math.sin(th);}
+    let ax=fx/cfg.mass,ay=fy/cfg.mass;const acc=Math.hypot(ax,ay);if(acc>s.c.maxA){ax*=s.c.maxA/acc;ay*=s.c.maxA/acc;}
+    return modSpeeds(cfg,fromField({vx:ax,vy:ay,w:clampR(tt/cfg.moi,-s.c.maxAW,s.c.maxAW)},s.rot)).map(Math.abs);}
+  function evenDT(s,prev,next){let maxDT=0,real=0;
+    for(let m=0;m<4;m++){const pd=Math.abs(wrap(s.mod[m].ang-prev.mod[m].ang))/D2R,dt=next.mod[m].dpos/s.mod[m].v;if(Number.isFinite(dt)){real=Math.max(dt,real);if(pd<60)maxDT=Math.max(dt,maxDT);}}
+    if(maxDT===0)maxDT=real;
+    if(maxDT>0)for(let m=0;m<4;m++){if(Math.abs(wrap(s.mod[m].ang-prev.mod[m].ang))/D2R>=60)continue;s.mod[m].v=next.mod[m].dpos/maxDT;}}
+  function fwdPass(S,cfg){
+    for(let i=1;i<S.length-1;i++){const pv=S[i-1],s=S[i],nx=S[i+1],am=forces(cfg,s,pv,false);
+      for(let m=0;m<4;m++){s.mod[m].v=Math.sqrt(Math.abs(pv.mod[m].v**2+2*am[m]*s.mod[m].dpos));
+        const cr=radius([pv.mod[m].fx,pv.mod[m].fy],[s.mod[m].fx,s.mod[m].fy],[nx.mod[m].fx,nx.mod[m].fy]);
+        if(Number.isFinite(cr))s.mod[m].v=Math.min(s.mod[m].v,Math.sqrt((cfg.wff*Math.abs(cr))/(cfg.mass/4)));}
+      evenDT(s,pv,nx);desat(s.mod,toChassis(cfg,s.mod),cfg.mc.maxV,s.c.maxV,s.c.maxW);
+      s.fs=fromRobot(toChassis(cfg,s.mod),s.rot);s.lv=Math.hypot(s.fs.vx,s.fs.vy);}}
+  function revPass(S,cfg){
+    for(let i=S.length-2;i>0;i--){const s=S[i],nx=S[i+1],am=forces(cfg,s,nx,true);
+      for(let m=0;m<4;m++)s.mod[m].v=Math.min(Math.sqrt(Math.abs(nx.mod[m].v**2+2*am[m]*nx.mod[m].dpos)),s.mod[m].v);
+      evenDT(s,S[i-1],nx);desat(s.mod,toChassis(cfg,s.mod),cfg.mc.maxV,Math.min(s.c.maxV,s.lv),Math.min(s.c.maxW,Math.abs(s.fs.w)));
+      s.fs=fromRobot(toChassis(cfg,s.mod),s.rot);s.lv=Math.hypot(s.fs.vx,s.fs.vy);}}
+  // startSpeeds are robot-relative ChassisSpeeds, as FollowPathCommand passes them
+  function generate(P,startSpeeds,startRot,cfg){const S=[];genStates(S,P,startRot,cfg);
+    const fs=fromRobot(startSpeeds,S[0].rot),init=modSpeeds(cfg,fs);for(let m=0;m<4;m++)S[0].mod[m].v=init[m];   // (field speeds into the kinematics, as in Java)
+    S[0].t=0;S[0].fs=fs;S[0].lv=Math.hypot(fs.vx,fs.vy);
+    fwdPass(S,cfg);
+    const L=S[S.length-1],efs={vx:P.goal.v*Math.cos(L.heading),vy:P.goal.v*Math.sin(L.heading),w:0},es=modSpeeds(cfg,fromField(efs,L.rot));
+    for(let m=0;m<4;m++)L.mod[m].v=es[m];L.fs=efs;L.lv=P.goal.v;
+    revPass(S,cfg);
+    const q=PQ();
+    for(const k of P.ev){if(k.cmd)q.add({kind:'sched',ts:k.pos,mk:k});
+      if(k.end>=0){if(k.cmd)q.add({kind:'cancel',ts:k.end,mk:k});q.add({kind:'trigger',ts:k.pos,mk:k,on:true});q.add({kind:'trigger',ts:k.end,mk:k,on:false});}
+      else q.add({kind:'oneshot',ts:k.pos,mk:k});}
+    for(const z of P.pz){q.add({kind:'zone',ts:z.min,name:z.name,on:true});q.add({kind:'zone',ts:z.max,name:z.name,on:false});}
+    const events=[];
+    for(let i=1;i<S.length;i++){const a=S[i-1],b=S[i],sv=a.lv+b.lv;b.t=Math.abs(sv)<1e-6||Math.abs(b.dpos)<1e-6?a.t:a.t+(2*b.dpos)/sv;
+      while(q.size()&&Math.abs(q.peek().ts-a.w)<=Math.abs(q.peek().ts-b.w)){const e=q.poll();e.ts=a.t;events.push(e);}}
+    while(q.size()){const e=q.poll();e.ts=S[S.length-1].t;events.push(e);}
+    const T={S,events,T:S[S.length-1].t};
+    T.bad=S.some(s=>!Number.isFinite(s.t+s.x+s.y+s.rot+s.fs.vx+s.fs.vy+s.fs.w));return T;}
+  function flipTraj(T){return {S:T.S.map(s=>Object.assign({},s,{x:FX-s.x,y:FY-s.y,rot:flipR(s.rot),heading:flipR(s.heading),fs:{vx:-s.fs.vx,vy:-s.fs.vy,w:s.fs.w}})),events:T.events,T:T.T,bad:T.bad};}
+  function idealTraj(P,cfg){if(!P.idealT&&P.ideal){const h=initialHeading(P),f={vx:P.ideal.v*Math.cos(h),vy:P.ideal.v*Math.sin(h),w:0};
+      P.idealT=generate(P,fromField(f,P.ideal.rot),P.ideal.rot,cfg);}return P.idealT;}
+  function interp(a,b,t){const lt=lerp(a.t,b.t,t);if(lt-a.t<0)return interp(b,a,1-t);
+    const lv=lerp(a.lv,b.lv,t),h=a.heading;let x=a.x,y=a.y,it=a.t+0.01;
+    for(;;){const ilv=lerp(a.lv,lv,(it-a.t)/(lt-a.t)),vx=ilv*Math.cos(h),vy=ilv*Math.sin(h);
+      if(it>=lt-0.01){const dt=lt-it;x+=vx*dt;y+=vy*dt;break;}x+=vx*0.01;y+=vy*0.01;it+=0.01;}
+    return {t:lt,x,y,rot:rlerp(a.rot,b.rot,t),heading:h,lv,fs:{vx:lerp(a.fs.vx,b.fs.vx,t),vy:lerp(a.fs.vy,b.fs.vy,t),w:lerp(a.fs.w,b.fs.w,t)}};}
+  function sample(T,time){const S=T.S;if(time<=S[0].t)return S[0];if(time>=T.T)return S[S.length-1];
+    let lo=1,hi=S.length-1;while(lo!==hi){const mid=(lo+hi)>>1;if(S[mid].t<time)lo=mid+1;else hi=mid;}
+    const s=S[lo],p=S[lo-1];if(Math.abs(s.t-p.t)<1e-3)return s;return interp(p,s,(time-p.t)/(s.t-p.t));}
+
+  // ---------- PPHolonomicDriveController + WPILib PIDController (PIDConstants: iZone defaults to 1.0) ----------
+  function pid(k,cont){const o={kP:+k.kP||0,kI:+k.kI||0,kD:+k.kD||0,iZ:k.iZone??1,err:0,prev:0,tot:0};
+    o.reset=()=>{o.err=o.prev=o.tot=0;};
+    o.calc=(meas,sp)=>{o.prev=o.err;o.err=cont?inputModulus(sp-meas,-Math.PI,Math.PI):sp-meas;const der=(o.err-o.prev)/0.02;
+      if(Math.abs(o.err)>o.iZ)o.tot=0;else if(o.kI!==0)o.tot=clampR(o.tot+o.err*0.02,-o.iZ/o.kI,o.iZ/o.kI);return o.kP*o.err+o.kI*o.tot+o.kD*der;};return o;}
+  function holonomic(tr,rot){const X=pid(tr,false),Y=pid(tr,false),R=pid(rot,true);
+    return {reset(){X.reset();Y.reset();R.reset();},
+      calc(pose,ts){const xf=X.calc(pose.x,ts.x),yf=Y.calc(pose.y,ts.y),rf=R.calc(pose.rot,ts.rot);
+        return fromField({vx:ts.fs.vx+xf,vy:ts.fs.vy+yf,w:ts.fs.w+rf},pose.rot);}};}
+
+  return {FX,FY,pathFromJson,flipPath,config,generate,idealTraj,sample,holonomic,fromField,fromRobot,initialHeading,flipP,flipR,wrap,samplePath};
+})();
+/* ==== PPLIB END ==== */
 function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
   const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
   RS.want=false;
