@@ -47,4 +47,6 @@ run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
 run lbview.mjs "$D"
 run onlinealign.mjs "$D"
+run autostart.mjs "$D" 5829
+run autostart.mjs "$D" 9995
 exit $fail

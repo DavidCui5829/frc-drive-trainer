@@ -240,7 +240,7 @@ collision switches to the taller map for the net footprint). The alliance slots 
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
 `RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
-**Auto:** the robot runs its preload auto until the driver touches any input, then the driver has it for the rest of AUTO.
+**Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
 **Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
 at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
 retracts. **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
@@ -499,6 +499,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
 | `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
 | `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
+| `autostart.mjs <dist> <robot>` | practice-match AUTO from every starting spot, both alliances: no impacts on the way, preload fired |
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |

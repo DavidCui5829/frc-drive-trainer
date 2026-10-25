@@ -1357,7 +1357,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 function shotZoneH(x){const z=shotZone(x),m=RS.zoneM;if(!m||z===m){RS.zoneM=z;return z;}const ox=ax(x),H=0.15;
@@ -2014,9 +2014,16 @@ function pollInput(dt){
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
+/* preload AUTO: back straight off the starting line (out of the trench lane if it starts under the trench) until the
+   whole robot is clear of the trench, bumps and hub, then drive to a shooting spot that stays inside the alliance zone,
+   then aim and fire. Driving the straight line from the start to the spot put a corner into the trench side. */
 function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
-  const SH=RP.shot,dWant=Math.max(SH.hubMin+0.7,2.1),dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1;
-  const tx=h.x+dx/d*dWant,ty=h.y+dy/d*dWant,ex=tx-P.x,ey=ty-P.y,e=Math.hypot(ex,ey);RS.want=false;
+  const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
+  RS.want=false;
+  if(!RS.autoBacked){const off=sx*(P.x-xSafe);if(off>0.02){const v=Math.min(2.0,0.4+3*off);P.req={type:'auto',fx:-sx*v,fy:0,w:0};RS.shoot=false;return;}RS.autoBacked=true;}
+  const dWant=Math.max(SH.hubMin+0.7,2.1),dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1;
+  let tx=h.x+dx/d*dWant,ty=h.y+dy/d*dWant;if(sx*(tx-xSafe)>0)tx=xSafe;ty=clamp(ty,P.hy+0.3,W-P.hy-0.3);
+  const ex=tx-P.x,ey=ty-P.y,e=Math.hypot(ex,ey);
   if(e>0.08&&!RS.autoShooting){const v=Math.min(2.2,3*e);P.req={type:'auto',fx:ex/e*v,fy:ey/e*v,w:0};RS.shoot=false;}
   else{RS.autoShooting=true;RS.shoot=RS.held>0;P.req={type:'field',vx:0,vy:0,w:0};}}
 function robotPeriodic(){
