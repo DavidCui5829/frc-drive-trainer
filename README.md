@@ -28,7 +28,7 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 1. [Quick start](#1-quick-start)
 2. [Controls](#2-controls)
 3. [Repository layout](#3-repository-layout)
-4. [How the simulator is put together](#4-how-the-simulator-is-put-together)
+4. [How the simulator is put together](#4-how-the-simulator-is-put-together) (PathPlanner autos: [4.9](#49-pathplanner-autos))
 5. [Where every number comes from](#5-where-every-number-comes-from)
 6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models)
 7. [Testing](#7-testing)
@@ -249,11 +249,13 @@ stalls on packed fuel), so it is fully in once the hopper is empty. **Aim hold (
 robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
 sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
 side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
-stayed within 3°.) **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
-(once aligned it keeps firing for as long as RT is held); 9995 tucks its hood near the trench (team code, 0.8 m
-buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised hood (5829 up
-to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the 0.565 m trench roof where the hood really is; stowed,
-both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
+stayed within 3°.) **Trench:** 5829 has no trench lock: with its hood up it backs into the trench until the hood is
+right against the trench's crossbar, a hard stop it shoots from (once aligned it keeps firing for as long as RT is
+held); a defender shoving it holds it there too (the hood does not fold). 9995 tucks its hood near the trench (team
+code, 0.8 m buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised
+hood (5829 up to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the trench's crossbar (underside 0.565 m,
+at 4.54-4.70 m from the alliance wall; read from the field CAD, the rest of the trench is open above) where the hood
+really is; stowed, both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
 the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
 **Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
 Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
@@ -311,6 +313,37 @@ Rules it follows (2026 Game Manual, TU22) and the referee checks:
 
 Fouls credit the driver's alliance (MINOR 5, MAJOR 15, Table 6-6) on the results screen; the leaderboard keeps the fuel
 score only. Settings → Display → *Defender foul pop-ups* turns the on-screen foul note off.
+
+### 4.9 PathPlanner autos
+
+**Autos** on the home menu runs your team's PathPlanner autos the way the robot code does, so the people who write the
+autos can see whether one works before it goes on the robot.
+
+- **Import** the robot project's `src/main/deploy/pathplanner` folder (autos, paths, `settings.json`, `navgrid.json`),
+  or single files. They stay in this browser. Without a `settings.json`, the team's own one for the robot picked in
+  Singleplayer is used (5829 goldfire4-rookie, 9995 offseason-kraken).
+- **Same math as the robot:** the `PPLIB` block in `sim_src.html` is PathPlannerLib 2026.1.2 (the version both robots
+  run) ported from its Java source: path points, trajectory generation with the module-force passes, sampling, red
+  alliance flipping (the origin stays on blue), and the PPHolonomicDriveController with the gains from both robots'
+  `SwerveSubsystem` (translation P 10, rotation P 8). `tests/pplib.mjs` checks it against the real Java library: on all
+  72 of the team's trajectories and on the test paths in `tests/pplib/` it agrees to under 0.001 mm and 0.0001 s.
+- **Same commands:** PathPlannerAuto and CommandUtil build the auto (sequential, parallel, race, deadline groups, waits,
+  `resetOdom`), FollowPathCommand picks the ideal trajectory or regenerates one from the robot's speed exactly as the
+  library does, and its EventScheduler runs the event markers (they are cancelled when their path ends). The named
+  commands are the ones each robot registers in `RobotContainer`, with the same finish behaviour: a `RunCommand` never
+  ends, `withTimeout` ends it; 5829: `extend`, `Intake`, `shoot` (AimAtTarget + shooting, slow retract after 3 s, 5 s
+  timeout), `test`; 9995: `extend intake`, `retract intake`, `intake`, `Control All Shooting`, `Shoot With Timeout`
+  (4 s), `Shoot and Intake`. They drive the sim's mechanisms (slapdown/pushout, rollers, shooter).
+- **Checks before running:** missing path files, named commands the robot does not register, a command that never
+  finishes with more of the auto after it, an event-marker command that needs the drivetrain (the robot code throws),
+  a marker at the very end of a path (cancelled right away), paths that do not join up, more than 20 s of paths and
+  waits, and where a planned path would run the bumpers into the field.
+- **Run in a match:** the robot is placed at the auto's starting pose and the auto runs in the 20 s AUTO with the sim's
+  drivetrain physics, fuel and field. Afterwards a report shows when it finished (or what was still running at 20 s),
+  each path's planned and actual time and tracking error, field hits, the command timeline and fuel shot and scored.
+- **Not modelled:** odometry drift (the controller sees the true pose, as if vision keeps it right), PathPlanner's
+  per-module force feedforwards (the sim's drive motors run their own velocity loop), EventTriggers and
+  `PointTowardsZone` triggers (neither robot binds any), Choreo autos, pathfinding commands.
 
 ### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
 
@@ -511,6 +544,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, every fuel leaves through the shooter |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
+| `pplib.mjs` | the PathPlannerLib port against the real Java library (points, trajectories, samples, both alliances) and its Python build (event timing); no browser |
+| `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
 | `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
 | `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |

@@ -1,6 +1,7 @@
 // 5829 driven into the trench from its alliance zone while shooting: it keeps aiming at the hub (never ferries) and the
-// raised hood stops it at the trench edge (the hood does not fold) whether the driver lets go, keeps pushing, or a
-// defender shoves it; without shooting (hood down) the same push drives it under the trench.
+// raised hood is a hard stop right against the trench's crossbar (the only overhead part; the hood does not fold)
+// whether the driver lets go, keeps pushing, or a defender shoves it; without shooting (hood down) the same push drives
+// it under the trench. The bar is found from the field data, the hood from the robot CAD.
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -13,16 +14,24 @@ await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000})
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player,out={};const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%200===0)f();}};
+  let barX=null;for(let x=3.9;x<5.4&&barX===null;x+=0.005)if(fieldTop(x,0.66)>0&&fieldLow(x,0.66)>=0.45&&fieldLow(x,0.66)<=0.7)barX=x;out.barX=+barX.toFixed(3);
+  // the raised hood's furthest point toward the trench (field x)
+  const hoodFront=()=>{const hp=hoodPts();if(!hp||!hp.length)return -9;const c=Math.cos(P.th),s=Math.sin(P.th);let m=-9;for(const [lx,ly,h] of hp)if(h>TRENCH_CLEAR)m=Math.max(m,P.x+lx*c-ly*s);return m;};
   // push: how long the stick pushes toward the trench (then it is let go)
   const go=(shoot,push)=>{let ap={lx:0,ly:-0.7,rx:0},t=0;window.__ap=()=>{RS.want=false;RS.shoot=shoot;t+=0.02;return t<push?ap:{lx:0,ly:0,rx:0};};
     spawnBalls();rebuildBallMesh();P.x=3.2;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;RS.deploy=0;run(0.2);preloadFuel(16);const s0=GAME.shotsFired;
-    let xmax=0,modes=new Set();run(5,()=>{xmax=Math.max(xmax,P.x);if(shoot)modes.add(RS.shot.mode);});window.__ap=null;
-    return {xmax:+xmax.toFixed(3),modes:[...modes],shots:GAME.shotsFired-s0,hood:+RS.hood.toFixed(2)};};
+    let xmax=0,hf=-9,modes=new Set();run(5,()=>{xmax=Math.max(xmax,P.x);hf=Math.max(hf,hoodFront());if(shoot)modes.add(RS.shot.mode);});window.__ap=null;
+    return {xmax:+xmax.toFixed(3),gap:+(barX-hf).toFixed(3),modes:[...modes],shots:GAME.shotsFired-s0,hood:+RS.hood.toFixed(2)};};
   out.shooting=go(true,0.9);out.pushOn=go(true,5);out.driving=go(false,5);
-  // shoved by a defender toward the trench while aiming (stick idle): the hood holds it at the trench edge
-  {window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};spawnBalls();rebuildBallMesh();P.x=3.5;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;run(0.3);preloadFuel(8);
-    let xmax=0;for(let i=0;i<4000*4;i++){if(i%20===0)P.vx+=0.02;__sim.step();xmax=Math.max(xmax,P.x);}window.__ap=null;out.shoved={xmax:+xmax.toFixed(3)};}
+  // shoved by the defender (driving into it at full power) toward the trench while aiming: the hood holds at the bar
+  {const D=defender,brain=window.defenderBrain;window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};spawnBalls();rebuildBallMesh();P.x=3.7;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;run(0.3);preloadFuel(8);
+    defOn=true;spawnDefender();let k=0.3;do{D.x=P.x-k;D.y=P.y;D.th=0;D.vx=D.vy=D.w=0;k+=0.005;}while(botGap(P,D)<0.015&&k<3);
+    window.defenderBrain=()=>{D.req={type:'robot',vx:4,vy:0,w:0};DEF.push=4;};
+    let xmax=0,hf=-9;run(4,()=>{xmax=Math.max(xmax,P.x);hf=Math.max(hf,hoodFront());});window.__ap=null;window.defenderBrain=brain;defOn=false;out.shoved={xmax:+xmax.toFixed(3),gap:+(barX-hf).toFixed(3)};}
   return out;});
 console.log(JSON.stringify(R));
-const ok=R.shooting.xmax<4.03&&R.shooting.modes.every(m=>m==='hub')&&R.shooting.shots>0&&R.pushOn.xmax<4.03&&R.pushOn.shots>0&&R.shoved.xmax<4.08&&R.driving.xmax>4.6;
+// against the bar: the hood ends no more than 3 cm short of it and no more than 3.5 cm into it (the hood's collision
+// points are 5 cm apart in the CAD and the field map has 2 cm cells)
+const atBar=g=>g>-0.035&&g<0.03;
+const ok=atBar(R.shooting.gap)&&R.shooting.modes.every(m=>m==='hub')&&R.shooting.shots>0&&atBar(R.pushOn.gap)&&R.pushOn.shots>0&&atBar(R.shoved.gap)&&R.driving.xmax>R.barX+0.3;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);
