@@ -1,7 +1,7 @@
 // 5829 agitation while shooting: fuel collides with the slapdown where it is drawn (checked against the mesh's own
 // vertices: no fuel sinks into it); the slapdown starts in when shooting starts and comes in only as far as the fuel lets
 // it (it stalls rather than lift fuel over itself)
-// it (its plate pushes fuel toward the shooter and stalls on packed fuel; the hopper wall does not move); every fuel
+// it, starting 1.5 s after RT (its plate pushes fuel toward the shooter and stalls on packed fuel; the hopper wall does not move); every fuel
 // leaves through the shooter (none lost or crushed) and the slapdown ends up fully in once the hopper is empty.
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -29,7 +29,7 @@ const R=await page.evaluate(()=>{closeMenu();startFromMenu('free');window.__noDr
     for(let i=0;i<40;i++){run(0.25);const t=0.25*(i+1);if(firstIn==null&&RS.deploy<0.97)firstIn=t;if(tEmpty==null&&RS.held===0)tEmpty=t;
       // the plate never sits deep in the fuel (it stalls instead of crushing)
       maxNeedGap=Math.max(maxNeedGap,RS.armJam);maxPhase=Math.max(maxPhase,phase());if(i%4===3)log.push([t,RS.held,+RS.deploy.toFixed(2)]);}
-    // anything left sits on top of the folded intake (outside the arc its tip sweeps); put the intake down and shoot again: it all goes
+    // (anything left would be stuck on the folded intake); put the intake down and shoot again: it all goes
     const left1=RS.held;window.__ap=()=>{RS.want=true;RS.shoot=false;return {lx:0,ly:0,rx:0};};run(1.0);window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};run(5);
     window.__ap=null;return {left1,leftAfter:RS.held,loaded:h0,fired:GAME.shotsFired-s0,left:RS.held,tEmpty,firstIn,endDeploy:+RS.deploy.toFixed(2),maxNeedGap:+maxNeedGap.toFixed(2),maxPhaseCm:+(maxPhase*100).toFixed(1),log};};
   return {cap:RP.cap,full:trial(RP.cap),half:trial(24)};});
@@ -37,6 +37,8 @@ console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
 // fuel may touch the slapdown but not sink into it by more than 1.5 cm (1 cm voxels plus the solver's slack)
 // the first agitation fires at least 90% (all of a half hopper) and ends fully in; the rest goes after the intake is put down again
 const good=t=>t.fired>=0.9*t.loaded&&t.endDeploy<0.05&&t.maxNeedGap<0.06&&t.maxPhaseCm<=1.5&&t.leftAfter===0;
-// it starts in as soon as shooting starts; with a full hopper the fuel holds it out longer than with half a hopper
-const ok=good(R.full)&&good(R.half)&&R.half.left1===0&&R.half.firstIn<=0.5&&R.full.log[1][2]>=R.half.log[1][2]&&!errs.length;
+// it starts in 1.5 s after RT is pressed (not before); with a full hopper the fuel holds it out longer than with half a hopper
+// with the intake rollers spinning while it agitates, nothing is left between the net and the folded slapdown: a full
+// hopper empties in the first agitation too
+const ok=good(R.full)&&good(R.half)&&R.full.left1===0&&R.half.left1===0&&R.half.firstIn>=1.5&&R.half.firstIn<=2.0&&R.full.firstIn>=1.5&&R.full.log[1][2]>=R.half.log[1][2]&&!errs.length;
 console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);

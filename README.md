@@ -244,8 +244,13 @@ collision switches to the taller map for the net footprint). The alliance slots 
 **Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone, on the bump,
 at the trench) and ferries only once the whole robot is past the neutral-zone edge of its bump (10 cm leeway, 8 cm
 hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
-retracts, and while shooting it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
-stalls on packed fuel), so it is fully in once the hopper is empty. **Aim hold (5829, RT with the stick idle):** once the
+retracts, and while shooting (from 1.5 s after RT is pressed) it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
+stalls on packed fuel), so it is fully in once the hopper is empty. The intake rollers spin while it agitates and carry fuel
+resting on the slapdown back over its roller, so nothing stays between the net and the folded slapdown (the robot code's RT
+command does not run the intake yet; autos run it only with the "Intake" command). The hopper floor runs back under the
+folded slapdown to the wall in front of the shooter (from the CAD). **9995 hopper:** the floor rollers carry fuel straight back,
+then the back wall carries it sideways to the turret feed at the corner beside the blue plate under the turret; the plate
+and the turret base over it are solid, so fuel only feeds along that path (about 9 fuel/s shot). **Aim hold (5829, RT with the stick idle):** once the
 robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
 sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
 side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
@@ -542,7 +547,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
-| `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, every fuel leaves through the shooter |
+| `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
+| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 9 fuel/s shot |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
 | `pplib.mjs` | the PathPlannerLib port against the real Java library (points, trajectories, samples, both alliances) and its Python build (event timing); no browser |
 | `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
@@ -552,7 +558,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
-speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
+speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 9 fuel/s (fuel shot, first to last shot).
 
 ---
 

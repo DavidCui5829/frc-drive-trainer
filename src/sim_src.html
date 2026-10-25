@@ -798,7 +798,7 @@ const ROBOTS={
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
-    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:9.7,trenchHX:0.6,trenchY:1.266,trenchLook:0,
+    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:10.5,trenchHX:0.6,trenchY:1.266,trenchLook:0,
       hubHood:[[1,20.6],[1.5,20.6],[2,20.7],[2.5,22.9],[3,24.6],[3.5,25.8],[4,26.7],[4.5,27.5],[5,28.1],[5.5,30.4],[6,34.3],[6.5,39.7],[7,46.3],[7.5,46.5],[8,46.3]],
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
@@ -815,7 +815,9 @@ const ROBOTS={
     modX:0.2985,modY:0.2985,hx:0.440,hy:0.440,frameHX:0.343,frameHY:0.343,kind:'dumper',cap:48,
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
     netZone:{rim:0.521},
-    hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
+    // back wall from the CAD: the floor runs back under the folded slapdown to the wall in front of the shooter (x -0.17,
+    // with a short ramp up to it), so fuel the slapdown sweeps in drops behind its roller to the shooter lanes
+    hop:{x0:-0.15,x1:0.343,y0:-0.32,y1:0.32,floor:0.19,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
     intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
     shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
@@ -1317,7 +1319,8 @@ function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
    fuel is checked in the slapdown's own frame at the angle the slapdown is drawn at, so fuel collides with it exactly
    where it is on screen. Coming in while shooting, it pushes the fuel toward the shooter (agitation); where packed fuel
    will not move, the slapdown motor stalls (RS.armJam). */
-const SLAP_VS=0.01;
+const AGIT_DELAY=1.5;   // s from RT to the 5829 slapdown starting to agitate
+const SLAP_VS=0.01;const SLAP_ROLL={x:-0.235,z:0.15,r:0.09,v:3.0};   // intake roller axis and compliant-wheel radius in the slapdown frame (from the CAD), surface speed m/s
 const slapAngle=()=>-RS.deploy*(window.__slapA||RP.intake.angle||1.92);   // drawn and simulated: + turns forward toward up
 function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared distance transform (Felzenszwalb)
   for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
@@ -1351,14 +1354,24 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
   const d=slapDist(F,lx,ly,lz);if(d>=BALL_R)return;const h=F.VS;
   let gx=slapDist(F,lx+h,ly,lz)-slapDist(F,lx-h,ly,lz),gy=slapDist(F,lx,ly+h,lz)-slapDist(F,lx,ly-h,lz),gz=slapDist(F,lx,ly,lz+h)-slapDist(F,lx,ly,lz-h);
   const gl=Math.hypot(gx,gy,gz);if(gl<1e-9)return;gx/=gl;gy/=gl;gz/=gl;
-  const nx=gx*c-gz*s,nz=gx*s+gz*c,ny=gy,pen=BALL_R-d,svx=-w*rz,svz=w*rx;   // normal back in the hopper frame; surface velocity
+  const nx=gx*c-gz*s,nz=gx*s+gz*c,ny=gy,svx=-w*rz,svz=w*rx;   // normal back in the hopper frame; surface velocity
+  // foam fuel pinned between the floor and the slapdown above it squeezes by up to 1.2 cm (it passes under the folded
+  // slapdown's compliant wheels on the floor belt)
+  const pen=BALL_R-d-(nz<-0.5&&o.hz<hopFloor(o.hx)+BALL_R+0.012?0.012:0);if(pen<=0)return;
   // coming in (agitating), the slapdown cannot lift fuel up past the hopper rim and over itself: that fuel is trapped
   // between it and the top of the hopper, so the slapdown motor stalls there (as the real one does on its current limit)
   // until that fuel has slid back over the tip into the hopper (trapped fuel is pushed back, toward the hopper)
   const rin=RS.slapT<RS.deploy-1e-3,into=svx*nx+svz*nz>0.02,over=rin&&into&&nz>0.3&&o.hz+nz*pen>RP.hop.top-BALL_R;   // (fuel just resting on it is not pushed)
   if(last&&rin&&into&&Math.max(pen,over?0.02:0)>RS.armJam)RS.armJam=Math.max(pen,over?0.02:0);
   if(over){o.hx-=pen*0.6;if(o.hvx>-0.3)o.hvx=-0.3;}else{o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;}
-  const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
+  const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}
+  // the spinning intake roller (the full-width tube at the arm's tip, axis SLAP_ROLL in the slapdown frame) drags the fuel
+  // it touches along its surface, intake direction: up its front, back over its top, down its back, into the hopper
+  if(last&&RS.slapSpin){const R0=SLAP_ROLL,qx=lx-R0.x,qz=lz-R0.z,qr=Math.hypot(qx,qz);if(qr<R0.r+BALL_R+0.02&&qr>1e-6){
+    // grip by friction (the harder the fuel presses on it, its own weight included, the more it is carried), on fuel riding its upper half: fuel
+    // under it or low in front of it sits on the floor belt, which carries it
+    const rx2=(qx*c-qz*s)/qr,rz2=(qx*s+qz*c)/qr,press=Math.max(0,-vn)+pen*250+GRAV*0.004*Math.max(0,rz2),tx=-rz2,tz=rx2,vt=o.hvx*tx+o.hvz*tz,dv=Math.min((R0.v-vt)*0.35,1.2*press);   // compliant rubber wheels on foam: friction 1.2
+    if(dv>0&&rz2>0){o.hvx+=tx*dv;o.hvz+=tz*dv;}}}}
 function hopFloor(x){const H=RP.hop;return (H.ext&&x>=H.ext.from)?H.ext.floor:H.floor;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
@@ -1432,7 +1445,8 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
   o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
 // what the shooter can actually reach: fuel sitting at the feeder (turret) or in the back row (dumper lanes)
 // (fuel squeezed up a little in the queue at the feed opening still drops into it)
-function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
+// 9995: only fuel that has come along the back wall to the feed corner (not from over the plate)
+function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
@@ -1515,13 +1529,17 @@ function stepMech(dt){
     if(AM.on){if(AM.slapT!=null){RS.slapT=AM.slapT;RS.slapRate=AM.slapRate;}}   // an auto's slapdown commands (the robot code's own timing)
     else{if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}}
     RS.shootT=RS.shoot?RS.shootT+dt:0;
-    // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): no fixed wait; the
-    // slapdown starts in when shooting starts and comes in as far as the fuel lets it (see hopSlap), so how far it goes
+    // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): 1.5 s after RT the
+    // slapdown starts in and comes in as far as the fuel lets it (see hopSlap), so how far it goes
     // follows how much fuel is left, and the plate keeps the fuel packed toward the shooter as it empties
-    if(!AM.on&&RS.shoot&&!RS.want&&RS.slapT>0){RS.slapT=0;RS.slapRate=1/2.5;}
+    // it waits AGIT_DELAY after RT is pressed before it starts coming in
+    if(!AM.on&&RS.shoot&&!RS.want&&RS.slapT>0&&RS.shootT>=AGIT_DELAY){RS.slapT=0;RS.slapRate=1/2.5;}
     const e=RS.slapT-RS.deploy,stall=e<0&&RS.armJam>0.008,d0=RS.deploy;   // fuel it cannot push any further: the motor stalls
     if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
-    RS.rollersOn=(AM.on?AM.roll:RS.want)&&RS.deploy>0.95;}
+    // the intake rollers spin with LT and while the slapdown agitates (RT), so fuel on the slapdown is fed back over it
+    // into the hopper (an auto runs them only when it runs the robot code's intake command);
+    // fuel is picked up off the floor only when it is down
+    RS.slapSpin=AM.on?AM.roll:RS.want||(RS.shoot&&RS.shootT>=AGIT_DELAY);RS.rollersOn=RS.slapSpin&&RS.deploy>0.95;}
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
   const al=ownAl(),opx=ax(b.x),opy=ay(b.y);
@@ -1606,6 +1624,7 @@ function stepShooter(dt){
 }
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
+const AIM_DECEL=10,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
 function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')return null;
   let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
@@ -1613,7 +1632,11 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   const tgt=Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI,err=wrapPi(tgt-b.th);const d=Math.max(0.5,Math.hypot(RS.aimX-b.x,RS.aimY-b.y));
   const ux=(RS.aimX-b.x)/d,uy=(RS.aimY-b.y)/d,wff=(uy*b.vx-ux*b.vy)/d;
   const tolDeg=Math.atan2(RP.shot.shotTol||RP.shot.tolM,d)*180/Math.PI;
-  const w=clamp(6.5*err+wff,-MaxAng,MaxAng);
+  // heading loop with a stopping profile: never faster than it can still stop in the angle left (decel AIM_DECEL), so it
+  // does not swing past the target and back (backlash); near the target it is the plain P loop
+  // (steered on the error AIM_LEAD s ahead: the drivetrain takes that long to follow a new turn rate)
+  const ad=window.__aimA||AIM_DECEL,ep=err-((b.w||0)-wff)*(window.__aimL??AIM_LEAD),wp=Math.sign(ep)*Math.min(6.5*Math.abs(ep),Math.sqrt(2*ad*Math.abs(ep)));
+  const w=clamp(wp+wff,-MaxAng,MaxAng);
   // aim hold: once the robot has stopped with the stick idle, every wheel points tangential (square to its radius) and only
   // turns the robot. A push has to slide the treads sideways as with an X-lock, but the heading loop keeps the shooter on
   // the target (an X-lock cannot turn, so a shove knocks it off aim). Held while pushed; the stick lets go of it.
