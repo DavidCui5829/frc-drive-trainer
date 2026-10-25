@@ -1,0 +1,12 @@
+# FRC Drive Trainer: notes for AI assistants
+
+Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
+results, end each task with the five-point report).
+
+Project specifics:
+
+- The whole sim is one file, `src/sim_src.html`; `python3 build.py` writes `dist/` (`dist/vercel` is what gets
+  deployed). Run the headless tests in `tests/` (`bash tests/run_all.sh`, or one script: `node tests/<name>.mjs dist`).
+  Run browser tests one at a time: SwiftShader is slow, and parallel runs time out.
+- Robot models come from `pipeline/build_robot.mjs`; after a rebuild, check them with `node tests/robotcheck.mjs`.
+- Always commit and push changes for this simulator, and deploy when asked.

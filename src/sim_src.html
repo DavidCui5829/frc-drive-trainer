@@ -130,7 +130,7 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 .sx-map div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid rgba(170,200,150,.08);font-size:14px}.sx-map b{color:var(--gold-2);font-weight:600}
 .sx-note{display:flex;justify-content:space-between;gap:16px;margin:14px 2px 0;font-size:14px;color:var(--dim)}
 .sx-bar{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-4) max(16px,4vw) calc(var(--sp-4) + env(safe-area-inset-bottom,0px));border-top:1px solid var(--stroke);background:rgba(5,9,6,.92)}
-.sx-big{min-width:min(220px,42vw);height:var(--h-big);padding:0 var(--sp-5);border:1px solid var(--stroke);border-radius:var(--r-2);background:var(--s-2);color:var(--fg);font:700 19px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:border-color .12s,background .12s}
+.sx-big{min-width:min(220px,42vw);height:var(--h-big);padding:0 var(--sp-5);border:1px solid var(--stroke);border-radius:var(--r-2);background:var(--s-2);color:var(--fg);font:700 19px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:border-color .12s,background .12s}.sx-big:disabled{opacity:.55;cursor:default}@media (max-width:640px){.sx-bar .sx-big{min-width:0;flex:1 1 0;padding:0 10px;font-size:15px}}
 .sx-big:hover{border-color:var(--stroke-2);background:var(--s-3)}
 @media (max-width:720px){.sx-row{flex-wrap:wrap;padding:12px 14px}.sx-ctl{flex:1 1 100%}.sx-box{width:100%}.sx-tabs button{font-size:13px;letter-spacing:.02em}.sx-note{flex-direction:column;gap:4px}}
 /* help */
@@ -482,7 +482,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   <h1 class="sx-title">Settings</h1>
   <div class="sx-tabs sx-w" role="tablist" id="setTabs"><button data-tab="general">General</button><button data-tab="display">Display</button><button data-tab="robot">Robot</button><button data-tab="keyboard">Keyboard</button><button data-tab="controller">Controller</button></div>
   <div class="sx-body sx-w" id="setBody"></div>
-  <div class="sx-bar"><button class="sx-big" id="closeSet">Back</button><button class="sx-big danger" id="defaults">Reset</button></div>
+  <div class="sx-bar"><button class="sx-big" id="closeSet">Back</button><button class="sx-big" id="lbFix" title="Puts back only the settings the leaderboard checks">Leaderboard settings</button><button class="sx-big danger" id="defaults">Reset</button></div>
 </div>
 
 <div id="plan" hidden>
@@ -909,7 +909,7 @@ function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
-  if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
+  if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
   if(nsd)for(const [lx,ly,h] of RS.netPts){const sd2=h>0.715?FMAP.sdfT:h>0.562?FMAP.sdfH:null;if(!sd2)continue;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd2,px,py);if(d<0)pen.push([d,lx,ly,sd2]);}
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
@@ -1224,8 +1224,9 @@ function solveContacts(L,p,q,who){if(!L.length)return;L.sort((u,v)=>v[0]-u[0]);c
 function collideBots(a,b){
   const reach=Math.hypot(Math.max(a.hx,a.app?a.app.x1:0),a.hy)+Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),b.hy);if(Math.hypot(a.x-b.x,a.y-b.y)>reach)return;
   for(const [p,q] of [[a,b],[b,a]])if(p.app){const W2=p.app.hwW||p.app.hw,ap=[];for(let y=-W2;y<=W2+1e-9;y+=0.06)ap.push([p.app.x1,y]);for(let x=p.app.x0+0.06;x<p.app.x1;x+=0.06)ap.push([x,W2],[x,-W2]);solveContacts(boxContacts(p,q,ap),p,q,a);}
-  solveContacts(boxContacts(a,b,botPts(a)),a,b,a);
-  solveContacts(boxContacts(b,a,botPts(b)),b,a,a);
+  const ca=boxContacts(a,b,botPts(a)),cb=boxContacts(b,a,botPts(b));if(ca.length||cb.length)a.botT=b.botT=simTime;  // robots touching (used by the hood fold)
+  solveContacts(ca,a,b,a);
+  solveContacts(cb,b,a,a);
 }
 
 /* ---------------- game pieces ---------------- */
@@ -1439,6 +1440,12 @@ function stepShooter(dt){
   // 5829: no trench lock while shooting; the raised hood is the hard stop against the trench (see collideBotSDF).
   // 9995 keeps the team code's lock (0.8 m buffer + 0.5 s lookahead).
   const tucked=RP.kind==='dumper'?false:nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
+  // raised hood against the trench: a bump is a hard stop (square up and shoot from it); keep pushing into the trench
+  // (your stick, or a defender shoving you) for a third of a second and the hood folds down so the robot goes under
+  if(b.isPlayer&&FMAP.sdfTr&&RS.hoodN&&simTime-(RS.hoodHitT??-9)<0.15){const op=S.alliance==='red'?Math.PI:0,sx=-stick.ly,sy=-stick.lx,fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),
+      o=b.offset||0,nx=RS.hoodN[0]*Math.cos(o)+RS.hoodN[1]*Math.sin(o),ny=-RS.hoodN[0]*Math.sin(o)+RS.hoodN[1]*Math.cos(o);
+    const pushed=fx*nx+fy*ny<-0.25||simTime-(b.botT??-9)<0.25;if(pushed){if(!RS.pushT0)RS.pushT0=simTime;if(simTime-RS.pushT0>0.35)RS.tuckT=simTime;}else RS.pushT0=0;}else RS.pushT0=0;
+  const folded=simTime-(RS.tuckT??-9)<0.6;if(folded)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is
   // pushed down), so pressing shoot half under the trench never shoves the robot out sideways
@@ -1462,7 +1469,7 @@ function stepShooter(dt){
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting)
   if(!RS.shoot)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&(aimed||RS.shotLatch);
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked||folded?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
@@ -1483,7 +1490,7 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   const tolDeg=Math.atan2(RP.shot.shotTol||RP.shot.tolM,d)*180/Math.PI;
   if(idle&&Math.abs(err)*180/Math.PI<=tolDeg&&Math.hypot(b.vx,b.vy)<0.15)return {type:'brake'};
   // hood against the trench: the trench is the hard stop, so the push into it goes no further while the robot squares up to shoot
-  if(RS.hoodN&&simTime-RS.hoodT<0.15){const o=b.offset||0,nx=RS.hoodN[0]*Math.cos(o)+RS.hoodN[1]*Math.sin(o),ny=-RS.hoodN[0]*Math.sin(o)+RS.hoodN[1]*Math.cos(o),vn=fx*nx+fy*ny;if(vn<0){fx-=vn*nx;fy-=vn*ny;}}
+  if(RS.hoodN&&simTime-(RS.hoodHitT??-9)<0.15){const o=b.offset||0,nx=RS.hoodN[0]*Math.cos(o)+RS.hoodN[1]*Math.sin(o),ny=-RS.hoodN[0]*Math.sin(o)+RS.hoodN[1]*Math.cos(o),vn=fx*nx+fy*ny;if(vn<0){fx-=vn*nx;fy-=vn*ny;}}
   return {type:'auto',fx,fy,w:clamp(6.5*err+wff,-MaxAng,MaxAng)};}
 
 /* 3D flight + hubs, 500 Hz (called from stepBalls) */
@@ -3352,9 +3359,13 @@ function openHelp(){helpOpen=true;$('help').hidden=false;}
 function closeHelp(){helpOpen=false;$('help').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
-  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance'].includes(f.k))ks.push(f.k);}
+  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
+// put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
+const LB_KEYS=['speedAt12','mu','supplyLimit','slipCurrent','rotCap','speedLimit'];
+function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Your settings count for the leaderboard.';}
+$('lbFix').onclick=()=>{const why=lbWhyNot();if(!why)return;for(const k of LB_KEYS)S[k]=DEFAULTS[k];saveS();buildSettings();toast('Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
 
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
@@ -3432,7 +3443,7 @@ const TAB_NOTE={general:'Robot, field and match options. Changing the robot or f
 const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold)'],['LT','Intake (hold)'],['RB','Outtake'],['LB','Retract intake'],['A','X-brake'],['B','Point wheels'],['X','Reset robot'],['Y','Hide UI'],['Back','Change view'],['Start','Restart match / reset'],['D-pad ↓','Reset heading'],['D-pad ← / →','Driver station 1–3']];
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
-function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();
+function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
@@ -3445,7 +3456,7 @@ function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();
   if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
-function buildSettings(){
+function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState,0);
   document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===setTab)));
   $('defaults').textContent=setTab==='keyboard'||setTab==='controller'?'Reset controls':setTab==='robot'?'Reset to TunerConstants':'Reset to defaults';
   const body=$('setBody');let h='',open=false;const close=()=>{if(open){h+='</div>';open=false;}};
