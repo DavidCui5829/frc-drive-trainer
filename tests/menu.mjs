@@ -1,4 +1,4 @@
-// main menu flow: home -> single player -> change robot (reload) -> alliance -> start match -> Esc/resume -> drills -> splitscreen
+// main menu flow: home -> single player -> change robot (in place, no reload) -> alliance -> start match -> Esc/resume -> drills -> splitscreen
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR = new URL('./vendor', import.meta.url).pathname; // three.js r128 copies so tests run offline
@@ -17,8 +17,8 @@ log.push(['home',await st()]);ok((await st()).scr==='home','menu opens on home')
 await click('#homeList [data-nav="single"]');await page.waitForTimeout(200);ok((await st()).scr==='single','single player screen');
 await click('#scr-single [data-nav="robots"]');await page.waitForTimeout(400);ok((await st()).scr==='robots','robot roster');
 await click('#rGrid [data-k="9995"]');await page.waitForTimeout(200);
-await Promise.all([page.waitForNavigation({timeout:150000}),click('#rGo')]);await ready();await page.waitForTimeout(300);
-log.push(['after reload',await st()]);ok((await st()).robot==='9995'&&(await st()).scr==='single','9995 loaded, back on single player');
+await page.evaluate(()=>{window.__noReload=1;});await click('#rGo');await page.waitForFunction(()=>RP===ROBOTS['9995']&&mScreen==='single',null,{timeout:150000});await page.waitForTimeout(300);
+log.push(['after swap',await st()]);ok((await st()).robot==='9995'&&(await st()).scr==='single'&&await page.evaluate(()=>window.__noReload===1),'9995 swapped in place (no reload), back on single player');
 await click('#spAll [data-al="red"]');await page.waitForTimeout(200);ok((await st()).al==='red','red alliance');
 await click('#spMode [data-m="match"]');await click('#spGo');await page.waitForTimeout(400);
 log.push(['match',await st()]);ok((await st()).match&&!(await st()).menu,'match started, menu closed');
