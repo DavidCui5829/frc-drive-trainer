@@ -3625,6 +3625,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
    in cm, only the pieces that moved, with a full refresh every 2 s. */
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,prevB:null,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
+const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=3;
 // STUN finds each computer's public address; the PeerJS TURN servers relay the link when a direct one is blocked
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
@@ -3744,7 +3745,7 @@ function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.l
   const prev=ONL.prevB,prevH=ONL.prevH,full=!prev||prev.length!==B.length||ONL.seq%40===0;let bi=null,bp=null,bh=null;
   if(!full){const ix=[];for(let i=0;i<n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);bi=new Uint16Array(ix);bp=new Int16Array(ix.length*3);bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});}
   ONL.prevB=B;ONL.prevH=H;ONL.seq++;const r4=v=>Math.round((+v||0)*1e4)/1e4;
-  const rb=SPLIT.c.map(c=>{const P=c.player,R=c.RS;return [c.netId,c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V)];});
+  const rb=SPLIT.c.map(c=>{const P=c.player,R=c.RS;return [c.netId,c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode)];});
   const base={t:'s',k:ONL.seq,st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   for(const conn of ONL.conns.keys()){if(!conn.open)continue;const msg=Object.assign({},base);if(full||conn.needFull){msg.full=1;msg.b=B.buffer.slice(0);msg.h=H.buffer.slice(0);conn.needFull=false;}else{msg.bi=bi.buffer.slice(0);msg.bp=bp.buffer.slice(0);msg.bh=bh.buffer.slice(0);}try{conn.send(msg);}catch(e){}}}
 /* a hidden or covered browser tab gets few or no animation frames, which would freeze the room. While hosting, a worker
@@ -3824,7 +3825,9 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
     if(c===SPLIT.c[0]){const L0=Q[Q.length-1],own=L0.s.rb.find(r=>r[0]===id)||rB,age=((now-L0.at)/1000+ONL.rtt/2000)*ONL.rate,vx=own[24]||0,vy=own[25]||0,w=own[26]||0;
       const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
       if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}
-      if(own[27])battery.V=own[27];}
+      if(own[27])battery.V=own[27];
+      // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
+      if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
     else{P.x=Lr(rA[4],rB[4]);P.y=Lr(rA[5],rB[5]);P.th=La(rA[6],rB[6]);P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];

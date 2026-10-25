@@ -46,4 +46,5 @@ run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
 run lbview.mjs "$D"
+run onlinealign.mjs "$D"
 exit $fail
