@@ -787,7 +787,7 @@ const ROBOTS={
   '9995':{key:'9995',name:'9995 · turret shooter',team:'9995',model:'r9995',finish:'real',mass:57.0,moi:7.8,cgH:0.22,heightCAD:0.5704,height:0.5640,belly:0.036,bumperBottom:0.036,
     modX:0.2543,modY:0.3175,hx:0.4085,hy:0.4720,frameHX:0.322,frameHY:0.385,kind:'turret',cap:48,
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
-    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.20,r:0.17},belt:1.6},
+    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.20,r:0.17},route:'back',belt:1.6},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
     netZone:{x0:0.31,x1:0.31,slide:0.305},
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
@@ -1389,7 +1389,10 @@ function stepHopper(dt){
   const front=hopFront(),belt=H.belt||1.6,dmp=1-0.6*dt;
   for(const o of RS.hb){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
-    if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
+    if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
+      // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
+      if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=Math.abs(dy)>0.01?Math.sign(dy):0;const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}
+      else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   const D=2*BALL_R,D2=D*D;
   const iters=n>16?3:2;for(let it=0;it<iters;it++){
