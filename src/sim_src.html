@@ -811,7 +811,7 @@ const ROBOTS={
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
     netZone:{rim:0.521},
     hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
-    intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,slapArm:{px:0.3016,pz:0.2413,len:0.307,a0:150.3*Math.PI/180,r:0.032},app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
+    intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
     shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
       hubHood:[[1.4,22.53],[1.8,22.53],[2,22.58],[2.25,26.13],[2.5,28.23],[3,30.73],[3.5,32.63],[4,34.18],[4.5,35.43],[5,36.43],[5.5,37.33],[6,38.13],[6.5,38.78],[7,39.43],[7.5,39.98],[8,40.48],[8.5,40.98],[9,41.43]],
@@ -1307,18 +1307,53 @@ function takeStore(al){const o=balls.find(b=>b.st==='store'&&b.al===al);if(o){GA
 /* ---------- hopper: held fuel is simulated inside the hopper (robot frame: x fwd, y left, z up, metres from floor) ---------- */
 Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
 function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
-/* 5829 slapdown inside the hopper: retracted, the intake folds into the front top of the hopper (CAD: pivot 0.302 m
-   forward, 0.241 m up; its full-width cross plate 0.307 m from the pivot at 150 deg, i.e. over the front of the hopper
-   at 0.39 m). Deploying turns it 150 deg out and down in front of the robot. Coming back in, that plate sweeps up
-   through the hopper extension and down into the hopper: it is what pushes the fuel toward the shooter (agitation).
-   Fuel is pushed out of its way; where packed fuel will not move, the slapdown motor stalls (RS.armJam). */
-function slapArm(){const A=RP.slapArm;if(!A)return null;const a=A.a0-(RP.intake.angle||A.sweep)*RS.deploy;return {x:A.px+A.len*Math.cos(a),z:A.pz+A.len*Math.sin(a),a,r:A.r};}
-function hopArm(o,M,w){const dx=o.hx-M.x,dz=o.hz-M.z,d=Math.hypot(dx,dz),m=BALL_R+M.r;if(d>=m||d<1e-9)return;const pen=m-d;
-  const nx=dx/d,nz=dz/d,A=RP.slapArm;
-  // a moving plate pushes only what is ahead of it (it moves away from fuel behind it, it does not pin it to the floor)
-  const moving=Math.abs(w)>0.05,ahead=Math.sign(w)*(-Math.sin(M.a)*nx+Math.cos(M.a)*nz);if(moving&&ahead<0)return;
-  if(moving&&pen>RS.armJam)RS.armJam=pen;o.hx+=nx*pen;o.hz+=nz*pen;
-  const avx=-w*(M.z-A.pz),avz=w*(M.x-A.px),vn=(o.hvx-avx)*nx+(o.hvz-avz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvz-=1.2*vn*nz;}}
+/* 5829 slapdown inside the hopper, from its CAD. Every triangle of the slapdown (rollers, cross tube, side plates) is
+   sampled into a 1 cm voxel grid around its pivot in the retracted pose and turned into a distance field. Each step the
+   fuel is checked in the slapdown's own frame at the angle the slapdown is drawn at, so fuel collides with it exactly
+   where it is on screen. Coming in while shooting, it pushes the fuel toward the shooter (agitation); where packed fuel
+   will not move, the slapdown motor stalls (RS.armJam). */
+const SLAP_VS=0.01;
+const slapAngle=()=>-RS.deploy*(window.__slapA||RP.intake.angle||1.92);   // drawn and simulated: + turns forward toward up
+function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared distance transform (Felzenszwalb)
+  for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
+  k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}}
+function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
+  if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
+  const save=N.rotation.z;N.rotation.z=0;M.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(M.matrixWorld).invert(),m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(N.matrixWorld).applyMatrix4(inv);
+  const VS=SLAP_VS,NX=84,NY=72,NZ=84,ox=-0.42,oy=-0.36,oz=-0.42,NN=NX*NY*NZ,f=new Float64Array(NN).fill(1e20);
+  const A=new THREE.Vector3(),B=new THREE.Vector3(),Cc=new THREE.Vector3();
+  N.traverse(o=>{if(!o.isMesh)return;m.multiplyMatrices(inv,o.matrixWorld);const P=o.geometry.attributes.position,ar=P.array,I=o.geometry.index;
+    const q=P.normalized?(ar instanceof Int16Array?32767:ar instanceof Uint16Array?65535:ar instanceof Int8Array?127:ar instanceof Uint8Array?255:1):1;
+    const get=(v,i)=>v.fromBufferAttribute(P,i).divideScalar(q).applyMatrix4(m),nt=(I?I.count:P.count)/3;
+    for(let t=0;t<nt;t++){get(A,I?I.getX(3*t):3*t);get(B,I?I.getX(3*t+1):3*t+1);get(Cc,I?I.getX(3*t+2):3*t+2);
+      const n=Math.max(1,Math.ceil(Math.max(A.distanceTo(B),B.distanceTo(Cc),Cc.distanceTo(A))/(VS*0.5)));
+      for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,w=j/n,r=1-u-w,x=A.x*r+B.x*u+Cc.x*w-pv.x,y=-(A.z*r+B.z*u+Cc.z*w),z=A.y*r+B.y*u+Cc.y*w-pv.y;
+        const gi=Math.floor((x-ox)/VS),gj=Math.floor((y-oy)/VS),gk=Math.floor((z-oz)/VS);if(gi>=0&&gj>=0&&gk>=0&&gi<NX&&gj<NY&&gk<NZ)f[(gk*NY+gj)*NX+gi]=0;}}});
+  N.rotation.z=save;M.updateMatrixWorld(true);
+  const L=Math.max(NX,NY,NZ),fi=new Float64Array(L),di=new Float64Array(L),v=new Int32Array(L),zz=new Float64Array(L+1);
+  const pass=(n,idx)=>{for(let i=0;i<n;i++)fi[i]=f[idx(i)];edt1(fi,n,di,v,zz);for(let i=0;i<n;i++)f[idx(i)]=di[i];};
+  for(let k=0;k<NZ;k++)for(let j=0;j<NY;j++)pass(NX,i=>(k*NY+j)*NX+i);
+  for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++)pass(NY,j=>(k*NY+j)*NX+i);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)pass(NZ,k=>(k*NY+j)*NX+i);
+  const d=new Float32Array(NN);for(let i=0;i<NN;i++)d[i]=Math.sqrt(f[i])*VS-VS*0.5;   // distance to the surface (voxel centre to its face)
+  RP._slapF={px:pv.x,pz:pv.y,ox,oy,oz,NX,NY,NZ,VS,d};return RP._slapF;}
+function slapDist(F,x,y,z){const gx=(x-F.ox)/F.VS-0.5,gy=(y-F.oy)/F.VS-0.5,gz=(z-F.oz)/F.VS-0.5,i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
+  if(i<0||j<0||k<0||i>=F.NX-1||j>=F.NY-1||k>=F.NZ-1)return 1;const u=gx-i,v=gy-j,w=gz-k,D=F.d,NX=F.NX,NXY=F.NX*F.NY,b=(k*F.NY+j)*NX+i;
+  const l=(o)=>D[b+o]*(1-u)+D[b+o+1]*u,a0=l(0)*(1-v)+l(NX)*v,a1=l(NXY)*(1-v)+l(NXY+NX)*v;return a0*(1-w)+a1*w;}
+// one fuel against the slapdown at angle th (rad), turning at w (rad/s); last: the final solver pass (records stalls)
+function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s=Math.sin(th),lx=rx*c+rz*s,lz=-rx*s+rz*c,ly=o.hy;
+  const d=slapDist(F,lx,ly,lz);if(d>=BALL_R)return;const h=F.VS;
+  let gx=slapDist(F,lx+h,ly,lz)-slapDist(F,lx-h,ly,lz),gy=slapDist(F,lx,ly+h,lz)-slapDist(F,lx,ly-h,lz),gz=slapDist(F,lx,ly,lz+h)-slapDist(F,lx,ly,lz-h);
+  const gl=Math.hypot(gx,gy,gz);if(gl<1e-9)return;gx/=gl;gy/=gl;gz/=gl;
+  const nx=gx*c-gz*s,nz=gx*s+gz*c,ny=gy,pen=BALL_R-d,svx=-w*rz,svz=w*rx;   // normal back in the hopper frame; surface velocity
+  // coming in (agitating), the slapdown cannot lift fuel up past the hopper rim and over itself: that fuel is trapped
+  // between it and the top of the hopper, so the slapdown motor stalls there (as the real one does on its current limit)
+  // until that fuel has slid back over the tip into the hopper (trapped fuel is pushed back, toward the hopper)
+  const rin=RS.slapT<RS.deploy-1e-3,into=svx*nx+svz*nz>0.02,over=rin&&into&&nz>0.3&&o.hz+nz*pen>RP.hop.top-BALL_R;   // (fuel just resting on it is not pushed)
+  if(last&&rin&&into&&Math.max(pen,over?0.02:0)>RS.armJam)RS.armJam=Math.max(pen,over?0.02:0);
+  if(over){o.hx-=pen*0.6;if(o.hvx>-0.3)o.hvx=-0.3;}else{o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;}
+  const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
 function hopFloor(x){const H=RP.hop;return (H.ext&&x>=H.ext.from)?H.ext.floor:H.floor;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
@@ -1361,7 +1396,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const M=slapArm(),aw=RS.armW||0;if(M&&!it)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(M)hopArm(o,M,aw);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);}}
 }
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hx<H.x0+R){o.hx=H.x0+R;if(o.hvx<0)o.hvx=-o.hvx*e;}
@@ -1456,11 +1491,11 @@ function stepMech(dt){
     else{if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}}
     RS.shootT=RS.shoot?RS.shootT+dt:0;
     // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): no fixed wait; the
-    // slapdown starts in when shooting starts and comes in as far as the fuel lets it (see slapArm), so how far it goes
+    // slapdown starts in when shooting starts and comes in as far as the fuel lets it (see hopSlap), so how far it goes
     // follows how much fuel is left, and the plate keeps the fuel packed toward the shooter as it empties
     if(!AM.on&&RS.shoot&&!RS.want&&RS.slapT>0){RS.slapT=0;RS.slapRate=1/2.5;}
     const e=RS.slapT-RS.deploy,stall=e<0&&RS.armJam>0.008,d0=RS.deploy;   // fuel it cannot push any further: the motor stalls
-    if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(RP.intake.angle||2.6)*(RS.deploy-d0)/Math.max(dt,1e-4);
+    if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
     RS.rollersOn=(AM.on?AM.roll:RS.want)&&RS.deploy>0.95;}
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
@@ -3235,8 +3270,9 @@ function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=
 function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);}
 function animateComps(mesh){updateNet(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
-  if(RP.kind==='dumper'){const ia=clamp(RS.deploy/0.6,0,1),sl=RS.slide||0;
-    if(C.comp_1)C.comp_1.node.rotation.z=-ia*(window.__slapA||RP.intake.angle||1.92);if(C.comp_2)C.comp_2.node.position.x=C.comp_2.pos.x+sl*(RP.hopperSlide||0);if(C.comp_0)C.comp_0.node.rotation.z=RS.hood*((RP.shot.hoodMax-RP.shot.hoodMin)*Math.PI/180);}}
+  if(RP.kind==='dumper'){const sl=RS.slide||0;
+    // the slapdown is drawn at the same angle the hopper fuel collides with (hopSlap)
+    if(C.comp_1)C.comp_1.node.rotation.z=slapAngle();if(C.comp_2)C.comp_2.node.position.x=C.comp_2.pos.x+sl*(RP.hopperSlide||0);if(C.comp_0)C.comp_0.node.rotation.z=RS.hood*((RP.shot.hoodMax-RP.shot.hoodMin)*Math.PI/180);}}
 /* MoSim-style carpet: fine gritty fibre texture with a normal map */
 function grittyCarpet(){
   const S2=512,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');g.fillStyle='#5d5c68';g.fillRect(0,0,S2,S2);
