@@ -243,7 +243,12 @@ collision switches to the taller map for the net footprint). The alliance slots 
 **Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
 **Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
 at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
-retracts. **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
+retracts, and while shooting it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
+stalls on packed fuel), so it is fully in once the hopper is empty. **Aim hold (5829, RT with the stick idle):** once the
+robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
+sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
+side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
+stayed within 3°.) **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
 (once aligned it keeps firing for as long as RT is held); 9995 tucks its hood near the trench (team code, 0.8 m
 buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised hood (5829 up
 to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the 0.565 m trench roof where the hood really is; stowed,
@@ -298,7 +303,7 @@ Rules it follows (2026 Game Manual, TU22) and the referee checks:
 
 | Rule | What the defender does |
 |---|---|
-| G418 3-count on PINS | A PIN = contact, driver held under 0.3 m/s, defender pushing. It breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
+| G418 3-count on PINS | A PIN = contact while the pinned robot is held still (under 0.3 m/s) against the field (wall, hub, trench, tower) and the other robot pushes into it; a shove across open carpet is not a PIN. Counted both ways: the defender pinning the driver, and the driver pinning the defender (fouls then go to the defender's alliance). The HUD shows the count. The defender breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
 | G420 TOWER protection | Last 30 s: keeps off a driver whose bumpers touch their tower. Referee: MAJOR FOUL per contact |
 | G403 AUTO | Stays on its own side of the CENTER LINE. Referee: MAJOR FOUL for crossing, plus one per contact while across |
 | G416 | Closing speed near the driver is capped (no ramming) |
@@ -503,6 +508,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, every fuel leaves through the shooter |
+| `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
+| `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 

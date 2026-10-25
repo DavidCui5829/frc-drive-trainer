@@ -343,6 +343,8 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
 #callBanner{position:fixed;z-index:6;left:50%;top:96px;transform:translateX(-50%);font:800 56px var(--f-display);letter-spacing:.06em;color:var(--piece);text-shadow:0 2px 18px rgba(0,0,0,.7);pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
 #callBanner.show{opacity:1}
 @media (max-width:560px){#callBanner{font-size:34px;top:80px}#plan .task{grid-template-columns:22px 1fr auto}#plan .task .bt{display:none}}
+#pinTag{top:calc(128px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:10px;padding:6px 14px;border-radius:var(--r-2);font:700 17px var(--f-body);color:var(--fg)}
+#pinTag b{font:800 26px/1 var(--f-display);color:var(--warn)}#pinTag.me b{color:var(--danger)}#pinTag small{color:var(--fg-2);font-weight:600}
 #pausedTag{top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font:800 40px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;padding:16px 28px;border-radius:var(--r-3)}
 #pausedTag small{font:500 14px var(--f-body);letter-spacing:0;text-transform:none;color:var(--fg-2)}#pausedTag kbd{margin:0 2px}
 @media (max-width:820px){#hint{display:none}#drill{width:220px}#score .side{min-width:96px;padding:0 10px}#score .side b{font-size:24px}}
@@ -475,6 +477,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 
 <div id="toast" class="hud panel"></div>
 <button id="uiShow" class="panel pe" title="Show the on-screen panels (U or Y)">Show UI</button>
+<div id="pinTag" class="hud panel" hidden role="status"></div>
 <div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> menu</small></div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
 
@@ -769,7 +772,7 @@ const ROBOTS={
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
     netZone:{rim:0.521},
     hop:{x0:-0.02,x1:0.343,y0:-0.32,y1:0.32,floor:0.21,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
-    intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
+    intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,slapArm:{px:0.3016,pz:0.2413,len:0.307,a0:150.3*Math.PI/180,r:0.032},app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
     shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
       hubHood:[[1.4,22.53],[1.8,22.53],[2,22.58],[2.25,26.13],[2.5,28.23],[3,30.73],[3.5,32.63],[4,34.18],[4.5,35.43],[5,36.43],[5.5,37.33],[6,38.13],[6.5,38.78],[7,39.43],[7.5,39.98],[8,40.48],[8.5,40.98],[9,41.43]],
@@ -788,7 +791,11 @@ const START_PRESETS=[['ltrenchU','Under left trench',8.07-0.64,1],['ltrench','Le
 const TRENCH_CLEAR=0.5652; // 22.25 in
 function startCfg(){return Object.assign({y:8.07/2,th:0,x:null,free:false,under:false},S.start||{});}
 // the footprint fits in a trench lane and the robot fits under the trench (no net)
-function canUnder(th,y){const ey=extY(th,player);return robotHeight()<=TRENCH_CLEAR-0.001&&((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01));}
+// fits under the trench at the start of a match: the robot starts with its 8-fuel preload, which never lifts the net, so
+// this checks the starting height, not whatever the hopper holds right now (a full hopper from earlier play used to
+// make the starting spot refuse the trench)
+function startHeight(){return bodyHeight();}   // a flat net lies on the hopper rim, which is part of the body height
+function canUnder(th,y){const ey=extY(th,player);return startHeight()<=TRENCH_CLEAR-0.001&&((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01));}
 const extX=(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY=(th,b)=>Math.abs(b.hx*Math.sin(th))+Math.abs(b.hy*Math.cos(th));
 // onLine: put the front of the bumper footprint 1 cm short of the far edge of the line, 4 cm clear of the bump
 function startPose(onLine){const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,player),ey=extY(th,player),y=clamp(c.y,ey+0.01,8.07-ey-0.01);
@@ -911,7 +918,7 @@ function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
   if(nsd)for(const [lx,ly,h] of RS.netPts){const sd2=h>0.715?FMAP.sdfT:h>0.562?FMAP.sdfH:null;if(!sd2)continue;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd2,px,py);if(d<0)pen.push([d,lx,ly,sd2]);}
-  if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
+  if(!pen.length)return;b.fieldT=simTime;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
     if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;const d=sdfAt(sdx,px,py);if(d>=0)continue;
     const g=sdfGrad(sdx,px,py),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;
@@ -1034,6 +1041,7 @@ function applyRequest(b){
   const r=b.req;
   if(r.type==='brake'){for(const md of b.mods)setModule(b,md,Math.atan2(md.my,md.mx),0);return;}
   if(r.type==='point'){for(const md of b.mods)setModule(b,md,r.angle,0);return;}
+  if(r.type==='orbit'){for(const md of b.mods)setModule(b,md,Math.atan2(md.mx,-md.my),r.w*Math.hypot(md.mx,md.my));return;}  // wheels tangential, turning only
   let vx=r.vx,vy=r.vy,w=r.w;
   if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
@@ -1224,9 +1232,8 @@ function solveContacts(L,p,q,who){if(!L.length)return;L.sort((u,v)=>v[0]-u[0]);c
 function collideBots(a,b){
   const reach=Math.hypot(Math.max(a.hx,a.app?a.app.x1:0),a.hy)+Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),b.hy);if(Math.hypot(a.x-b.x,a.y-b.y)>reach)return;
   for(const [p,q] of [[a,b],[b,a]])if(p.app){const W2=p.app.hwW||p.app.hw,ap=[];for(let y=-W2;y<=W2+1e-9;y+=0.06)ap.push([p.app.x1,y]);for(let x=p.app.x0+0.06;x<p.app.x1;x+=0.06)ap.push([x,W2],[x,-W2]);solveContacts(boxContacts(p,q,ap),p,q,a);}
-  const ca=boxContacts(a,b,botPts(a)),cb=boxContacts(b,a,botPts(b));if(ca.length||cb.length)a.botT=b.botT=simTime;  // robots touching (used by the hood fold)
-  solveContacts(ca,a,b,a);
-  solveContacts(cb,b,a,a);
+  solveContacts(boxContacts(a,b,botPts(a)),a,b,a);
+  solveContacts(boxContacts(b,a,botPts(b)),b,a,a);
 }
 
 /* ---------------- game pieces ---------------- */
@@ -1235,7 +1242,7 @@ let balls=[];
 /* ---------------- REBUILT gameplay: fuel states, intake, hopper, shooting / dumping, hub scoring ----------------
    fuel states: 'floor' (rolling on carpet / bumps), 'air' (ballistic), 'held' (in a robot hopper),
    'hub' (inside a hub, exits on the neutral side), 'store' (outpost supply behind the alliance wall) */
-const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0};
+const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0,foulPtsOpp:0,foulsMe:0};
 let RS={held:0,deploy:0,want:false,shoot:false,eject:false,turret:0,turretT:0,hood:0,cool:0,capTok:0,ejCool:0,feedCool:0,lastShot:-9,inZone:false,ferry:false};
 const hasMech=()=>RP.kind!=='none';
 const hubOf=al=>RB.hubs.find(h=>h.alliance===al);
@@ -1256,8 +1263,20 @@ function spawnFuelRebuilt(){
 }
 function takeStore(al){const o=balls.find(b=>b.st==='store'&&b.al===al);if(o){GAME.outpost[al]--;}return o;}
 /* ---------- hopper: held fuel is simulated inside the hopper (robot frame: x fwd, y left, z up, metres from floor) ---------- */
-Object.assign(RS,{pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
+Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
 function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
+/* 5829 slapdown inside the hopper: retracted, the intake folds into the front top of the hopper (CAD: pivot 0.302 m
+   forward, 0.241 m up; its full-width cross plate 0.307 m from the pivot at 150 deg, i.e. over the front of the hopper
+   at 0.39 m). Deploying turns it 150 deg out and down in front of the robot. Coming back in, that plate sweeps up
+   through the hopper extension and down into the hopper: it is what pushes the fuel toward the shooter (agitation).
+   Fuel is pushed out of its way; where packed fuel will not move, the slapdown motor stalls (RS.armJam). */
+function slapArm(){const A=RP.slapArm;if(!A)return null;const a=A.a0-(RP.intake.angle||A.sweep)*RS.deploy;return {x:A.px+A.len*Math.cos(a),z:A.pz+A.len*Math.sin(a),a,r:A.r};}
+function hopArm(o,M,w){const dx=o.hx-M.x,dz=o.hz-M.z,d=Math.hypot(dx,dz),m=BALL_R+M.r;if(d>=m||d<1e-9)return;const pen=m-d;
+  const nx=dx/d,nz=dz/d,A=RP.slapArm;
+  // a moving plate pushes only what is ahead of it (it moves away from fuel behind it, it does not pin it to the floor)
+  const moving=Math.abs(w)>0.05,ahead=Math.sign(w)*(-Math.sin(M.a)*nx+Math.cos(M.a)*nz);if(moving&&ahead<0)return;
+  if(moving&&pen>RS.armJam)RS.armJam=pen;o.hx+=nx*pen;o.hz+=nz*pen;
+  const avx=-w*(M.z-A.pz),avz=w*(M.x-A.px),vn=(o.hvx-avx)*nx+(o.hvz-avz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvz-=1.2*vn*nz;}}
 function hopFloor(x){const H=RP.hop;return (H.ext&&x>=H.ext.from)?H.ext.floor:H.floor;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
@@ -1281,11 +1300,11 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
-  // slapdown retracts (LB, or the 3 s pack while shooting). A match reset brings it back in.
+  // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
   if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
   RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
     RS.netPts=netField(z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
-  if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;return;}
+  if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;RS.armJam=0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -1300,7 +1319,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    for(const o of RS.hb)hopWalls(o,front);}
+    const M=slapArm(),aw=RS.armW||0;if(M&&!it)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(M)hopArm(o,M,aw);}}
 }
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hx<H.x0+R){o.hx=H.x0+R;if(o.hvx<0)o.hvx=-o.hvx*e;}
@@ -1389,8 +1408,13 @@ function stepMech(dt){
     RS.deploy=RS.push/P.ext;RS.slide=RS.deploy;RS.rollersOn=(RS.want||RS.shoot)&&RS.push>0.2;}
   else{ // 5829 slapdown: LT puts it down and it stays down; LB retracts; shooting > 3 s slow-retracts it
     if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}
-    RS.shootT=RS.shoot?RS.shootT+dt:0;if(RS.shootT>3&&!RS.want&&RS.slapT>0){RS.slapT=0;RS.slapRate=1/1.6;}
-    const e=RS.slapT-RS.deploy;RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);
+    RS.shootT=RS.shoot?RS.shootT+dt:0;
+    // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): no fixed wait; the
+    // slapdown starts in when shooting starts and comes in as far as the fuel lets it (see slapArm), so how far it goes
+    // follows how much fuel is left, and the plate keeps the fuel packed toward the shooter as it empties
+    if(RS.shoot&&!RS.want&&RS.slapT>0){RS.slapT=0;RS.slapRate=1/2.5;}
+    const e=RS.slapT-RS.deploy,stall=e<0&&RS.armJam>0.008,d0=RS.deploy;   // fuel it cannot push any further: the motor stalls
+    if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(RP.intake.angle||2.6)*(RS.deploy-d0)/Math.max(dt,1e-4);
     RS.rollersOn=RS.want&&RS.deploy>0.95;}
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
@@ -1440,12 +1464,6 @@ function stepShooter(dt){
   // 5829: no trench lock while shooting; the raised hood is the hard stop against the trench (see collideBotSDF).
   // 9995 keeps the team code's lock (0.8 m buffer + 0.5 s lookahead).
   const tucked=RP.kind==='dumper'?false:nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
-  // raised hood against the trench: a bump is a hard stop (square up and shoot from it); keep pushing into the trench
-  // (your stick, or a defender shoving you) for a third of a second and the hood folds down so the robot goes under
-  if(b.isPlayer&&FMAP.sdfTr&&RS.hoodN&&simTime-(RS.hoodHitT??-9)<0.15){const op=S.alliance==='red'?Math.PI:0,sx=-stick.ly,sy=-stick.lx,fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),
-      o=b.offset||0,nx=RS.hoodN[0]*Math.cos(o)+RS.hoodN[1]*Math.sin(o),ny=-RS.hoodN[0]*Math.sin(o)+RS.hoodN[1]*Math.cos(o);
-    const pushed=fx*nx+fy*ny<-0.25||simTime-(b.botT??-9)<0.25;if(pushed){if(!RS.pushT0)RS.pushT0=simTime;if(simTime-RS.pushT0>0.35)RS.tuckT=simTime;}else RS.pushT0=0;}else RS.pushT0=0;
-  const folded=simTime-(RS.tuckT??-9)<0.6;if(folded)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is
   // pushed down), so pressing shoot half under the trench never shoves the robot out sideways
@@ -1469,7 +1487,7 @@ function stepShooter(dt){
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting)
   if(!RS.shoot)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&(aimed||RS.shotLatch);
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked||folded?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':mode==='none'?'opponent zone':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
@@ -1488,10 +1506,16 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   const tgt=Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI,err=wrapPi(tgt-b.th);const d=Math.max(0.5,Math.hypot(RS.aimX-b.x,RS.aimY-b.y));
   const ux=(RS.aimX-b.x)/d,uy=(RS.aimY-b.y)/d,wff=(uy*b.vx-ux*b.vy)/d;
   const tolDeg=Math.atan2(RP.shot.shotTol||RP.shot.tolM,d)*180/Math.PI;
-  if(idle&&Math.abs(err)*180/Math.PI<=tolDeg&&Math.hypot(b.vx,b.vy)<0.15)return {type:'brake'};
+  const w=clamp(6.5*err+wff,-MaxAng,MaxAng);
+  // aim hold: once the robot has stopped with the stick idle, every wheel points tangential (square to its radius) and only
+  // turns the robot. A push has to slide the treads sideways as with an X-lock, but the heading loop keeps the shooter on
+  // the target (an X-lock cannot turn, so a shove knocks it off aim). Held while pushed; the stick lets go of it.
+  if(simTime-(RS.aimHoldT??-9)>0.05)RS.aimHold=false;RS.aimHoldT=simTime;   // a new press of RT (or a new auto shot) starts over
+  if(idle&&(RS.aimHold||Math.hypot(b.vx,b.vy)<0.15)){RS.aimHold=true;return {type:'orbit',w};}
+  RS.aimHold=false;
   // hood against the trench: the trench is the hard stop, so the push into it goes no further while the robot squares up to shoot
   if(RS.hoodN&&simTime-(RS.hoodHitT??-9)<0.15){const o=b.offset||0,nx=RS.hoodN[0]*Math.cos(o)+RS.hoodN[1]*Math.sin(o),ny=-RS.hoodN[0]*Math.sin(o)+RS.hoodN[1]*Math.cos(o),vn=fx*nx+fy*ny;if(vn<0){fx-=vn*nx;fy-=vn*ny;}}
-  return {type:'auto',fx,fy,w:clamp(6.5*err+wff,-MaxAng,MaxAng)};}
+  return {type:'auto',fx,fy,w};}
 
 /* 3D flight + hubs, 500 Hz (called from stepBalls) */
 function scoreHub(o,h){o.inHub=null;o.st='hub';o.t=0.5+Math.random()*0.6;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
@@ -1829,9 +1853,9 @@ const DEF_LV={easy:{react:0.35,look:0.2,lead:0.3,ram:1.2,guard:false,slack:0.6},
   normal:{react:0.15,look:0.5,lead:0.55,ram:2.0,guard:true,slack:0.3},
   hard:{react:0.05,look:0.9,lead:0.8,ram:2.6,guard:true,slack:0.1}};
 const PIN_SEP=1.83,PIN_T=3,FOUL_PTS={minor:5,major:15};
-const DEF={seen:null,seenT:-9,push:0,pin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0,touch:false,crossed:false,autoTouch:false,towerTouch:false};
+const DEF={seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0,touch:false,crossed:false,autoTouch:false,towerTouch:false};
 function defLv(){return DEF_LV[S.defLevel]||DEF_LV.normal;}
-function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,path:null,pathT:-9,pathGoal:null,touch:false,crossed:false,autoTouch:false,towerTouch:false});}
+function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,touch:false,crossed:false,autoTouch:false,towerTouch:false});}
 // bumper-to-bumper gap between two robots (separating-axis lower bound; negative = overlapping)
 function botGap(a,b){const dx=b.x-a.x,dy=b.y-a.y;let g=-1e9;
   for(const [r,o] of [[a,b],[b,a]])for(const th of [r.th,r.th+Math.PI/2]){const nx=Math.cos(th),ny=Math.sin(th);
@@ -1918,17 +1942,25 @@ function defenderBrain(){
   D.req={type:'robot',vx:vx*c+vy*s,vy:-vx*s+vy*c,w};
 }
 // referee for the defender: G418 pin count, G420 tower contact, G403 center line. Runs even when a test replaces defenderBrain.
-function foul(kind,rule,why){GAME.foulPts=(GAME.foulPts||0)+FOUL_PTS[kind];GAME.fouls=(GAME.fouls||0)+1;
-  if(S.foulToast!==false)toast((kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · +'+FOUL_PTS[kind],true);}
-function defenderRules(dt){const D=defender,P=player,gap=botGap(P,D),touch=gap<0.04;
-  // a PIN: in contact, the driver is held still and the defender is pushing into it
-  const pinning=touch&&Math.hypot(P.vx,P.vy)<0.3&&DEF.push>0.15;
-  if(!DEF.pin&&pinning)DEF.pin={t:0,px:P.x,py:P.y,dx:D.x,dy:D.y,sepT:0,movT:0,n:0,out:false};
-  const pn=DEF.pin;
-  if(pn){const sep=gap>=PIN_SEP,mov=Math.hypot(P.x-pn.px,P.y-pn.py)>=PIN_SEP||Math.hypot(D.x-pn.dx,D.y-pn.dy)>=PIN_SEP;
-    pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;
-    if(pn.sepT>PIN_T||pn.movT>PIN_T)DEF.pin=null;
-    else if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418','pin over 3 s');pn.n++;}}}
+// on: 'def' = a foul by the defender (points to the driver's alliance), 'me' = a foul by the driver (points to the defender's)
+function foul(kind,rule,why,on){const pts=FOUL_PTS[kind];if(on==='me'){GAME.foulPtsOpp=(GAME.foulPtsOpp||0)+pts;GAME.foulsMe=(GAME.foulsMe||0)+1;}else{GAME.foulPts=(GAME.foulPts||0)+pts;GAME.fouls=(GAME.fouls||0)+1;}
+  if(S.foulToast!==false)toast((on==='me'?'Your ':'')+(kind==='major'?'major':'minor')+' foul · '+rule+' '+why+' · +'+pts+(on==='me'?' to '+(ownAl()==='red'?'blue':'red'):''),true);}
+/* G418 PIN 3-count, one counter per pinning robot. A robot is PINNED when an opponent holds it still against the field
+   (wall, hub, trench, tower: contact with the field in the last 0.25 s), not when it is merely shoved across the carpet.
+   The count pauses while the robots are 72 in (1.83 m) apart or either has moved 72 in from where the PIN started, and
+   ends once that has lasted 3 s. Over 3 s: MINOR FOUL, then a MAJOR FOUL for every further 3 s. */
+function pinCount(pn,pinning,gap,A,B,dt,on){
+  if(!pn&&pinning)pn={t:0,px:A.x,py:A.y,dx:B.x,dy:B.y,sepT:0,movT:0,n:0,out:false};
+  if(!pn)return null;const sep=gap>=PIN_SEP,mov=Math.hypot(A.x-pn.px,A.y-pn.py)>=PIN_SEP||Math.hypot(B.x-pn.dx,B.y-pn.dy)>=PIN_SEP;
+  pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;if(pn.sepT>PIN_T||pn.movT>PIN_T)return null;
+  if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',on==='me'?'pinning the defender over 3 s':'pin over 3 s',on);pn.n++;}}
+  return pn;}
+function defenderRules(dt){const D=defender,P=player,gap=botGap(P,D),touch=gap<0.04,held=b=>simTime-(b.fieldT??-9)<0.25;
+  // the defender pins the driver: touching, the driver held still against the field, the defender pushing into it
+  DEF.pin=pinCount(DEF.pin,touch&&held(P)&&Math.hypot(P.vx,P.vy)<0.3&&DEF.push>0.15,gap,P,D,dt,'def');
+  // the driver pins the defender: same rule the other way (the driver's stick pushing toward it)
+  {const op=S.alliance==='red'?Math.PI:0,sx=-stick.ly,sy=-stick.lx,fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),ux=D.x-P.x,uy=D.y-P.y,ul=Math.hypot(ux,uy)||1;
+    DEF.ppin=pinCount(DEF.ppin,touch&&held(D)&&Math.hypot(D.vx,D.vy)<0.3&&(fx*ux+fy*uy)/ul>0.3,gap,D,P,dt,'me');}
   // G420: any contact with a driver on its TOWER in the last 30 s (once per contact)
   const tw=touch&&towerProtected()&&touchingTower(P);if(tw&&!DEF.towerTouch)foul('major','G420','tower contact');DEF.towerTouch=tw;
   // G403: completely across the CENTER LINE in AUTO, plus each contact while across
@@ -3008,7 +3040,11 @@ function drawModView(){
 }
 let lastHud=0;
 let fpsN=0,fpsT=performance.now();
-function updateHud(now){
+// G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
+function pinHud(){const el=$('pinTag');if(!el)return;const a=defOn&&!menuOpen?DEF.ppin||DEF.pin:null,run=a&&a.t>0&&a.sepT===0&&a.movT===0;
+  if(!run){if(!el.hidden)el.hidden=true;return;}const me=a===DEF.ppin,n=Math.min(9,Math.floor(a.t)+1);
+  el.className='hud panel'+(me?' me':'');el.innerHTML=(me?'You are pinning':'Pinned')+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the defender must back off by 3'}</small>`;el.hidden=false;}
+function updateHud(now){pinHud();
   fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
   if(now-lastHud<80)return;lastHud=now;
   const sp=Math.hypot(player.vx,player.vy);
@@ -3156,7 +3192,7 @@ function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
   const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
   if(match.on){match.on=false;$('b-match').click();}
-  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;}
+  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;GAME.foulPtsOpp=0;GAME.foulsMe=0;}
   each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
@@ -3355,7 +3391,7 @@ $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false})
     // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
     const th=c.th*Math.PI/180,ey=extY(th,player),lane=yy<1.285?0:yy>6.785?1:-1;
     if(lane>=0&&x>START_LINE[0]-0.35){const yc=lane===0?clamp(yy,ey+0.011,1.28-ey):clamp(yy,6.79+ey,8.059-ey);
-      if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(robotHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
+      if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(startHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
     setStart({y:yy,under:false});};
   cv.addEventListener('pointerdown',e=>{drag={warned:0};cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
   cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
@@ -3912,7 +3948,7 @@ let RESULT=null;
 function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
   const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0}};
   // defender fouls credit the driver's alliance (Table 6-6: MINOR 5, MAJOR 15)
-  const fp=GAME.foulPts||0;if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}
+  const fp=GAME.foulPts||0,fo=GAME.foulPtsOpp||0,opp=ownAl()==='red'?'blue':'red';if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}if(fo){T[opp].foul=fo;T[opp].total+=fo;}
   const win=T.blue.total>T.red.total?'blue':T.red.total>T.blue.total?'red':'tie';RESULT={T,win,n:S.matchNo||1};
   const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
@@ -3922,8 +3958,8 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
   $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+row('Inactive hub (0 pts)','dead')+
-    (fp?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
-    '<tr class="na"><td colspan="3">'+(fp?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
+    (fp||fo?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
+    '<tr class="na"><td colspan="3">'+(fp||fo?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
   $('results').classList.add('on');document.body.classList.add('results-on');
   if(ONL.role==='host')netBroadcast({t:'res'});}
 // practice-match score to the leaderboard, with the outcome on the results screen (best per driver and robot is kept)

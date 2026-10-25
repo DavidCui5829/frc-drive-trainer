@@ -49,4 +49,7 @@ run lbview.mjs "$D"
 run onlinealign.mjs "$D"
 run autostart.mjs "$D" 5829
 run autostart.mjs "$D" 9995
+run hopagit.mjs "$D"
+run aimhold.mjs "$D"
+run pin.mjs "$D"
 exit $fail
