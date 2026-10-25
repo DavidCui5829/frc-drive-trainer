@@ -48,8 +48,9 @@ open dist/index.html        # or double-click it; Chrome or Edge recommended (ga
 
 The page shows a loading screen (REBUILT fills in gold while the field, robots, collision maps and shaders load), then
 the **main menu**: Singleplayer · Multiplayer · Drills · Training plan · Settings · Controls. *Singleplayer* has the robot
-card (with *Change* → the roster), alliance, mode, station/view, toggles (net, defender, sound, realistic graphics) and a
-full-field map to drag your starting spot (hold `J`/`L` to turn it). `Esc` brings the menu back at any time (the sim pauses
+card (with *Change* → the roster, which swaps the robot in place without reloading), alliance, station, mode, view
+and a full-field map to drag your starting spot along the starting line (hold `J`/`L` or scroll to turn it). The
+on/off options (hopper net, game pieces, defender, sound, realistic graphics) live in Settings. `Esc` brings the menu back at any time (the sim pauses
 while it is open).
 
 Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
@@ -99,22 +100,26 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
-**Online** (Multiplayer → Online): host a room and share the 4-letter code, or join one. Up to six drivers, each on their
-own computer; the host's page runs the match and the others see it in real time with their own robot predicted
-locally. Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
+**Online** (Menu → Online): host a room and share the 4-letter code or the invite link, or join one. Up to six
+drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
+robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
+starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
 position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
-picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (pulses at most every
-0.35 s while intaking) and the stick deadzone.
+picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (one short pulse per fuel taken in, at most every
+0.2 s; no rumble when the hopper fills or when shooting) and the stick deadzone.
 
 **On-screen while driving:** only the broadcast scoreboard and the controller box (bottom right). Drill buttons, the
 drill/shot panel and speed/battery can be turned back on in Settings → Display; otherwise set things up in the menu
-(Esc) before you start. Match phases and shifts show on the scoreboard and with the field audio, with no text pop-ups.
+(Esc) before you start. Match phases and shifts show on the scoreboard and with the field audio, with no text pop-ups: the shift countdown
+is the bold strip inside the timer box, in the colour of the alliance whose hub is live.
 
 ### Settings
 
-Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, match and practice options),
+Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, game pieces, defender robot,
+match and practice options, **Sound**: robot sounds, FRC field audio and one *Volume* slider for all of it),
 **Display** (graphics, driver-station view, on-screen panels), **Robot** (mass, grip, TunerConstants drivetrain values,
 fresh battery), **Keyboard** (rebinding), **Controller**. Off/On toggles, sliders with live values and ‹ › selectors;
 every change saves at once. *Reset* resets only the open tab (*Reset controls* on the Keyboard and Controller tabs).
@@ -221,7 +226,7 @@ CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the ho
 the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
 backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
 back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot runs a simple auto: back up and shoot its
-8 preloaded fuel), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
+8 preloaded fuel; every match starts on a fresh battery), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
 counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
 pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
@@ -235,11 +240,20 @@ collision switches to the taller map for the net footprint). The alliance slots 
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
 `RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
-**Auto:** the robot runs its preload auto until the driver touches any input, then the driver has it for the rest of AUTO.
-**Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
-at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
-retracts. **Trench:** 5829 tucks its hood (and will not fire) only while its footprint is under the trench; the team code
-uses a 0.8 m buffer. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
+**Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
+**Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone, on the bump,
+at the trench) and ferries only once the whole robot is past the neutral-zone edge of its bump (10 cm leeway, 8 cm
+hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
+retracts, and while shooting it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
+stalls on packed fuel), so it is fully in once the hopper is empty. **Aim hold (5829, RT with the stick idle):** once the
+robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
+sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
+side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
+stayed within 3°.) **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
+(once aligned it keeps firing for as long as RT is held); 9995 tucks its hood near the trench (team code, 0.8 m
+buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised hood (5829 up
+to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the 0.565 m trench roof where the hood really is; stowed,
+both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
 the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
 **Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
 Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
@@ -290,7 +304,7 @@ Rules it follows (2026 Game Manual, TU22) and the referee checks:
 
 | Rule | What the defender does |
 |---|---|
-| G418 3-count on PINS | A PIN = contact, driver held under 0.3 m/s, defender pushing. It breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
+| G418 3-count on PINS | A PIN = contact while the pinned robot is held still (under 0.3 m/s) against the field (wall, hub, trench, tower) and the other robot pushes into it; a shove across open carpet is not a PIN. Counted both ways: the defender pinning the driver, and the driver pinning the defender (fouls then go to the defender's alliance). The HUD shows the count. The defender breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
 | G420 TOWER protection | Last 30 s: keeps off a driver whose bumpers touch their tower. Referee: MAJOR FOUL per contact |
 | G403 AUTO | Stays on its own side of the CENTER LINE. Referee: MAJOR FOUL for crossing, plus one per contact while across |
 | G416 | Closing speed near the driver is capped (no ramming) |
@@ -392,19 +406,34 @@ Each robot is an **AdvantageScope custom-asset export**: `config.json` + `model.
 # 9995: comp_0 = turret, comp_1 = linear slide intake; the hood is a separate export that pivots inside the turret;
 #       thin orange plates and the curved turret sheet are clear polycarbonate on the real robot
 ABS=0.0015 node --max-old-space-size=14000 build_robot.mjs ../cad/robots/9995 ../assets/r9995.glb \
-  '{"comps":[{"kind":"turret"},{"kind":"slide"}],"clearPlates":{"colors":[[0.94,0.24,0],[0.96,0.47,0]],"thick":0.008,"area":0.01,"to":[0.8,0.82,0.84],"pieces":[{"color":[0.82,0.82,0.82],"at":[0.066,0.433,-0.23]}]},"hood":{"path":"../cad/robots/9995/hood.glb","floor":0.101,"axis":[0.1252,0.2007],"yaw":171.75,"t":[-0.0045,0.012,-0.0095],"pivot":[0.196,-0.177,0.357],"comp":0,"cut":0.006}}'
+  '{"comps":[{"kind":"turret"},{"kind":"slide"}],"clearPlates":{"colors":[[0.94,0.24,0],[0.96,0.47,0]],"thick":0.008,"area":0.01,"to":[0.8,0.82,0.84],"pieces":[{"color":[0.82,0.82,0.82],"at":[0.066,0.433,-0.23]}]},"hood":{"path":"../cad/robots/9995/hood.glb","floor":0.101,"axis":[0.1252,0.2007],"yaw":171.75,"t":[-0.0045,0.012,-0.0095],"pivot":[0.196,-0.177,0.357],"comp":0,"cut":0.006,"drop":[[-0.272,-0.217,0.502,0.556,-0.30,-0.08]]}}'
 
 # 5829: comp_0 = hood, comp_1 = slapdown, comp_2 = sliding hopper; colours from the painted full-robot GLB
 PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 build_robot.mjs ../cad/robots/5829 ../assets/r5829.glb \
   '{"modSq":0.075,"paintFix":[{"box":[-0.36,0.36,0.10,0.53,0.31,0.375],"from":[0.82,0.82,0.82],"to":[0.0103,0.0103,0.0103]}],"comps":[{"kind":"hood"},{"kind":"slapdown"},{"kind":"fixed"}]}'
 ```
 
-`build_robot.mjs` applies the AdvantageScope rotations/position, cuts out the CAD's own swerve modules (the page draws
-MK5n modules at `modX/modY` instead; `modSq` is the half-size of the square cut around each old module), keeps one
+`build_robot.mjs` applies the AdvantageScope rotations/position, removes the CAD's own swerve modules (the page draws
+MK5n modules at `modX/modY` instead), keeps one
 node per moving component (`comp_0…`), recolours bumpers, flattens bumper lettering (the page draws its own numbers),
 computes creased normals (`CREASE`, default 38°) so rollers look smooth, simplifies to the `ABS` error (m) and compresses.
 `PAINT` copies colours from a painted export by nearest-triangle lookup; `paintFix` recolours a box
 `[xmin,xmax,ymin,ymax,zmin,zmax]` (robot frame, three.js axes) where the painted file is wrong.
+
+**Removing the old modules never cuts a part.** Each corner has a module zone (a cylinder of radius `modR`, default 7.8 cm,
+up to `modH`, default 23 cm, plus with `modSq` a square of that half-size between 11.5 and 28.5 cm). Whole connected
+parts are removed only when at least `modPartFrac` (default 0.5) of their surface is inside a zone **and** they reach no
+more than `modReach` (default 14.5 cm) from the module axis, i.e. they are module-sized. Every other part (plates, gussets,
+rails, ramps that pass over a module) is kept whole. The build prints what it decided:
+
+- `mostly inside a module zone but larger than a module part, so kept` — check these are not old module parts;
+- `parts that cross a module zone but stay whole` — inside fraction and area of each;
+- `non-bumper parts in the bumper band` — lettering, plywood, ramps; only thin lettering on the outer face is flattened.
+
+Then check the result by eye before committing: `node tests/robotcheck.mjs dist <robot> <old dist>` renders the robot
+from four corners, front and back, old build next to new, into one image. Colour rules in the page (`recolor` in
+`ROBOTS`) can still hide a part (a part turned into clear Lexan reads as missing), so look at that image after any colour
+change too.
 
 `clearPlates` turns connected pieces of the listed colours that are at most `thick` thick and at least `area` m² into
 clear polycarbonate (the export lost their transparency), plus any piece of `pieces[].color` containing `pieces[].at`
@@ -475,6 +504,17 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `matchflow.mjs` | full match: audio order, 5829 hopper stays out while shooting, driver takeover in auto, Start restart |
 | `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
 | `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
+| `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
+| `autostart.mjs <dist> <robot>` | practice-match AUTO from every starting spot, both alliances: no impacts on the way, preload fired |
+| `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
+| `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
+| `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, every fuel leaves through the shooter |
+| `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
+| `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
+| `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
+| `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
+| `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.

@@ -57,7 +57,14 @@ function addTris(group,V,ix,col,filter,keyOverride){const key=keyOverride||((col
   const n=ix?ix.length:V.length/3;for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2;if(filter&&!filter(a,b,c,V))continue;keep.push(a,b,c);}
   if(!keep.length)return 0;const B=bucket(group,key,col);const p=out.createPrimitive().setMaterial(B.mat);
   p.setAttribute('POSITION',out.createAccessor().setType('VEC3').setArray(new Float32Array(V)).setBuffer(buf));p.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(keep)).setBuffer(buf));B.mesh.addPrimitive(p);return keep.length/3;}
-let cut=0,bump=0,kept=0;
+let cut=0,bump=0,kept=0;const partial=[],zoneParts=[],oddDrops=[];
+const triArea=(V,a,b,c)=>{const ux=V[b*3]-V[a*3],uy=V[b*3+1]-V[a*3+1],uz=V[b*3+2]-V[a*3+2],vx=V[c*3]-V[a*3],vy=V[c*3+1]-V[a*3+1],vz=V[c*3+2]-V[a*3+2];return Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;};
+// connected parts of one primitive (vertices welded by position): returns vertex -> part id
+function pieces(V,ix){const nv=V.length/3,rep=new Int32Array(nv),key=new Map();
+  for(let i=0;i<nv;i++){const k=Math.round(V[i*3]*1e4)+','+Math.round(V[i*3+1]*1e4)+','+Math.round(V[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rep[i]=key.get(k);}
+  const par=new Int32Array(nv).map((_,i)=>i);const f=x=>{while(par[x]!==x){par[x]=par[par[x]];x=par[x];}return x;};
+  const n=ix?ix.length:nv;for(let t=0;t<n;t+=3){const a=rep[ix?ix[t]:t],b=rep[ix?ix[t+1]:t+1],c=rep[ix?ix[t+2]:t+2];par[f(a)]=f(b);par[f(b)]=f(c);}
+  return v=>f(rep[v]);}
 const bumpCol=new Map();
 {const RM0=meta.modR||0.078,HM0=meta.modH||0.23;for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const key=col.slice(0,3).map(v=>v.toFixed(3)).join(',');const n=ix?ix.length:V.length/3;
   for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2;const x=(V[a*3]+V[b*3]+V[c*3])/3,y=(V[a*3+1]+V[b*3+1]+V[c*3+1])/3,z=(V[a*3+2]+V[b*3+2]+V[c*3+2])/3;
@@ -71,6 +78,11 @@ for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5
   const inMod=(x,y,z)=>(y<HM&&mc.some(m=>Math.hypot(x-m.x,z-m.z)<RM))||(SQ>0&&y>=SQ0&&y<SQ1&&mc.some(m=>Math.abs(x-m.x)<SQ&&Math.abs(z-m.z)<SQ));
   const isBump=(x,y,z)=>y<(meta.bumperTop||0.19)&&(Math.abs(x)>fx+0.004||Math.abs(z)>fz+0.004);
   const bcol=[...[...keepBump][0].split(',').map(Number),1];
+  // report: every part that is not bumper-coloured but reaches into the bumper band (lettering, plywood, ramps, brackets)
+  {const ck=col.slice(0,3).map(v=>v.toFixed(3)).join(',');if(!keepBump.has(ck)){const P0=pieces(V,ix),st=new Map(),n=ix?ix.length:V.length/3;
+    for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2,r=P0(a),ar=triArea(V,a,b,c),[x,y,z]=cen(a,b,c);let q=st.get(r);if(!q){q={a:0,zone:0,lo:[9,9,9],hi:[-9,-9,-9]};st.set(r,q);}q.a+=ar;if(isBump(x,y,z))q.zone+=ar;
+      for(const v of [a,b,c])for(let k=0;k<3;k++){q.lo[k]=Math.min(q.lo[k],V[v*3+k]);q.hi[k]=Math.max(q.hi[k],V[v*3+k]);}}
+    for(const q of st.values())if(q.zone>0.0002)zoneParts.push({col:ck,cm2:+(q.a*1e4).toFixed(1),zone:+(q.zone/q.a).toFixed(2),lo:q.lo.map(v=>+v.toFixed(3)),hi:q.hi.map(v=>+v.toFixed(3))});}}
   // CAD bumper lettering: flatten it into the bumper face so it disappears under the fabric (the sim draws the number)
   {const ck=col.slice(0,3).map(v=>v.toFixed(3)).join(',');if(!keepBump.has(ck)){const n=ix?ix.length:V.length/3;const hx=Math.max(Math.abs(lo[0]),hi[0])-0.0005,hz=Math.max(Math.abs(lo[2]),hi[2])-0.0005;let fl=0;
     for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const [x,y,z]=cen(...id);if(!isBump(x,y,z)||inMod(x,y,z))continue;fl++;
@@ -80,12 +92,28 @@ for(const {V,ix,mat} of tris(src,M)){const col=mat?mat.getBaseColorFactor():[0.5
   {const n=ix?ix.length:V.length/3;const hx=Math.max(Math.abs(lo[0]),hi[0])-0.0005,hz=Math.max(Math.abs(lo[2]),hi[2])-0.0005;
     for(let f=0;f<n;f+=3){const id=[ix?ix[f]:f,ix?ix[f+1]:f+1,ix?ix[f+2]:f+2];const [x,y,z]=cen(...id);if(!isBump(x,y,z)||inMod(x,y,z))continue;
       for(const q of id){if(Math.abs(V[q*3])>hx-0.007)V[q*3]=Math.sign(V[q*3])*hx;if(Math.abs(V[q*3+2])>hz-0.007)V[q*3+2]=Math.sign(V[q*3+2])*hz;}}}
+  // old swerve modules go part by part: a connected part with most of its surface inside a module zone is dropped whole,
+  // every other part is kept whole, so plates, gussets and rails that pass over a module keep their real outline instead
+  // of being sliced along the zone boundary
+  const PV=pieces(V,ix),pin=new Map(),ptot=new Map();{const n=ix?ix.length:V.length/3;for(let f=0;f<n;f+=3){const a=ix?ix[f]:f,b=ix?ix[f+1]:f+1,c=ix?ix[f+2]:f+2,r=PV(a),ar=triArea(V,a,b,c);
+    ptot.set(r,(ptot.get(r)||0)+ar);if(inMod(...cen(a,b,c)))pin.set(r,(pin.get(r)||0)+ar);}}
+  const pbox=new Map();{const n=ix?ix.length:V.length/3;for(let f=0;f<n;f++){const v=ix?ix[f]:f,r=PV(v);if(!pin.has(r))continue;let q=pbox.get(r);if(!q){q={lo:[9,9,9],hi:[-9,-9,-9]};pbox.set(r,q);}for(let k=0;k<3;k++){q.lo[k]=Math.min(q.lo[k],V[v*3+k]);q.hi[k]=Math.max(q.hi[k],V[v*3+k]);}}}
+  const reachOf=q=>{const cx=(q.lo[0]+q.hi[0])/2,cz=(q.lo[2]+q.hi[2])/2,m=mc.reduce((a,b)=>Math.hypot(cx-b.x,cz-b.z)<Math.hypot(cx-a.x,cz-a.z)?b:a);return Math.max(Math.abs(q.lo[0]-m.x),Math.abs(q.hi[0]-m.x),Math.abs(q.lo[2]-m.z),Math.abs(q.hi[2]-m.z));};
+  const modPart=new Set();for(const [r,ai] of pin){const fr=ai/ptot.get(r),q=pbox.get(r),reach=reachOf(q);
+    if(fr>=(meta.modPartFrac||0.5)&&reach<=(meta.modReach||0.145))modPart.add(r);
+    else if(fr>=(meta.modPartFrac||0.5))oddDrops.push({kept:true,col:col.slice(0,3).map(v=>+v.toFixed(2)),cm2:+(ptot.get(r)*1e4).toFixed(1),inside:+fr.toFixed(2),reach:+reach.toFixed(3),lo:q.lo.map(v=>+v.toFixed(3)),hi:q.hi.map(v=>+v.toFixed(3))});
+    else if(fr>0.002)partial.push([+fr.toFixed(3),+(ptot.get(r)*1e4).toFixed(1)]);}
+  const gone=(a)=>modPart.has(PV(a));
   for(const [pc0,sub0] of regroup(V,ix,col))for(const [pc,sub] of clearSplit(V,sub0,pc0)){
-    bump+=addTris('chassis',V,sub,bcol,(a,b,c)=>{const [x,y,z]=cen(a,b,c);return !inMod(x,y,z)&&isBump(x,y,z);},'bumper');
-    kept+=addTris('chassis',V,sub,pc,(a,b,c)=>{const [x,y,z]=cen(a,b,c);if(inMod(x,y,z)){cut++;return false;}return !isBump(x,y,z);});}}
+    bump+=addTris('chassis',V,sub,bcol,(a,b,c)=>{const [x,y,z]=cen(a,b,c);return !gone(a)&&isBump(x,y,z);},'bumper');
+    kept+=addTris('chassis',V,sub,pc,(a,b,c)=>{const [x,y,z]=cen(a,b,c);if(gone(a)){cut++;return false;}return !isBump(x,y,z);});}}
+console.log('non-bumper parts in the bumper band (colour, area cm², share in band, box):');for(const q of zoneParts.sort((p,q)=>q.cm2-p.cm2).slice(0,60))console.log('  ',JSON.stringify(q));
+console.log('mostly inside a module zone but larger than a module part, so kept (check these):');for(const q of oddDrops.sort((p,q)=>q.cm2-p.cm2).slice(0,40))console.log('  ',JSON.stringify(q));
+console.log('parts that cross a module zone but stay whole (inside fraction, area cm²):',JSON.stringify(partial.sort((p,q)=>q[1]-p[1]).slice(0,40)));
 if(meta.clearPlates)console.log('clear polycarbonate tris',clearN);
 console.log('painted tris',painted,'unpainted',unpainted,'symmetry-fixed',fixed);
 console.log('chassis tris',kept,'bumper tris',bump,'cut (old modules)',cut);
+if(process.env.REPORT_ONLY)process.exit(0);
 // optional separately-exported moving part (e.g. the 9995 hood): an Onshape export (Z up, origin on the floor) mapped into the
 // component export frame (x, z-floor, -y), turned about the turret axis and offset by the registration (inspect/refine.mjs).
 // The copy that is baked into the component export is cut out by proximity, and the part becomes its own node that pivots.
@@ -118,7 +146,10 @@ for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[c
     // plates, bearings) stay
     const box=new Map(),seen=new Uint8Array(nv);for(let t=0;t<n;t++){const q=ixx?ixx[t]:t;if(seen[q])continue;seen[q]=1;const r=f(rep[q]);let b=box.get(r);if(!b){b={lo:[9,9,9],hi:[-9,-9,-9]};box.set(r,b);}for(let k=0;k<3;k++){const v=VV[q*3+k];if(v<b.lo[k])b.lo[k]=v;if(v>b.hi[k])b.hi[k]=v;}}
     const same=(a,h)=>{for(let k=0;k<3;k++){const ca=(a.lo[k]+a.hi[k])/2,ch=(h.lo[k]+h.hi[k])/2,da=a.hi[k]-a.lo[k],dh=h.hi[k]-h.lo[k];if(Math.abs(ca-ch)>0.006||Math.abs(da-dh)>Math.max(0.004,0.1*dh))return false;}return true;};
-    const drop=new Set();for(const [r,b] of box)if(hood.boxes.some(h=>same(b,h)))drop.add(r);if(drop.size)console.log('  hood duplicates dropped (parts):',drop.size,'of',box.size);return t=>!drop.has(f(at(t)));};
+    // hood.drop: boxes [x0,x1,y0,y1,z0,z1] (robot frame) around baked-in hood parts the matching misses (the separate
+    // export stores the 9995 hood roller as loose slivers 3.5 cm from its baked copy); a part entirely inside one goes
+    const inDrop=b=>(meta.hood.drop||[]).some(D=>b.lo[0]>=D[0]&&b.hi[0]<=D[1]&&b.lo[1]>=D[2]&&b.hi[1]<=D[3]&&b.lo[2]>=D[4]&&b.hi[2]<=D[5]);
+    const drop=new Set();for(const [r,b] of box)if(hood.boxes.some(h=>same(b,h))||inDrop(b))drop.add(r);if(drop.size)console.log('  hood duplicates dropped (parts):',drop.size,'of',box.size);return t=>!drop.has(f(at(t)));};
   const cutF=null;
   for(const {V,ix,mat} of tris(d,M)){const col=mat?mat.getBaseColorFactor():[0.5,0.5,0.5,1];const V2=new Float32Array(V.length);for(let i=0;i<V.length;i+=3){V2[i]=V[i]-piv[0];V2[i+1]=V[i+1]-piv[1];V2[i+2]=V[i+2]-piv[2];}
     let ix2=ix;if(hood&&hood.comp===c){const keep=pieceKeep(V,ix),m=ix?ix.length:V.length/3,k2=[];for(let t=0;t<m;t+=3){if(keep(t))k2.push(ix?ix[t]:t,ix?ix[t+1]:t+1,ix?ix[t+2]:t+2);else hcut++;}ix2=new Uint32Array(k2);}

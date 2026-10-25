@@ -42,4 +42,16 @@ run online.mjs "$D"
 run online_tabs.mjs "$D"
 run lobby.mjs "$D"
 run battery.mjs "$D"
+run robotswap.mjs "$D"
+run fuelhit.mjs "$D" 5829
+run trenchrt.mjs "$D"
+run lbview.mjs "$D"
+run onlinealign.mjs "$D"
+run autostart.mjs "$D" 5829
+run autostart.mjs "$D" 9995
+run hopagit.mjs "$D"
+run aimhold.mjs "$D"
+run pin.mjs "$D"
+run shotmode.mjs "$D" 5829
+run shotmode.mjs "$D" 9995
 exit $fail

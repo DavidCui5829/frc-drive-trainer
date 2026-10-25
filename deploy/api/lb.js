@@ -6,7 +6,7 @@
 const { put, list, del } = require('@vercel/blob');
 
 const BOARDS = {
-  match:   { hi: true, min: 0,   max: 600 },  // practice match points (single player, full speed)
+  match:   { hi: true, min: 0,   max: 3000 }, // practice match points (single player, full speed); fuel recirculates, so no game cap
   targets: { min: 0.3, max: 60 },             // s per target
   gates:   { min: 3,   max: 300 },            // s per lap incl. contact penalties
   aim:     { min: 1,   max: 300 },            // s per lap
@@ -57,6 +57,8 @@ module.exports = async (req, res) => {
       const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
       const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n';
       if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return res.status(400).json({ error: 'invalid score' });
+      // ranked runs are driven in driver-station view the whole way (the page checks; older pages without the check are refused)
+      if (body.view !== 'ds') return res.status(400).json({ error: 'driver station view only' });
       const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
       const mine = (await entries(board)).filter(x => x.name.toLowerCase() === name.toLowerCase() && x.robot === robot);
       const keep = mine.find(x => (B.hi ? x.value >= value : x.value <= value));
