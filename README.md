@@ -270,7 +270,7 @@ player's supply (`corralStep`); robots cannot follow. The alliance slots on the 
 **Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
 **Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone,
 the near half of the bump, at the trench) and ferries once the robot's centre is past the middle of its bump (8 cm
-hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
+hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. **9995 pushout:** agitates while shooting between 20 cm out and fully out (30.5 cm), not to flush, and turns around when packed fuel stops it for 0.15 s: the full stroke used to crush a full hopper and keep pressing, lifting the fuel over the turret feed out of reach (a jam). **5829 hopper:** slides out at the match start and stays out; only the slapdown
 retracts, and while shooting (from 1.5 s after RT is pressed) it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
 stalls on packed fuel), so it is fully in once the hopper is empty. The intake rollers spin while it agitates and carry fuel
 resting on the slapdown back over its roller, so nothing stays between the net and the folded slapdown (the robot code's RT
@@ -595,6 +595,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `jam9995.mjs` | 9995 jamming: a full hopper (48 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
 | `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 9 fuel/s shot |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |

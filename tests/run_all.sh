@@ -58,6 +58,7 @@ run autostart.mjs "$D" 5829
 run autostart.mjs "$D" 9995
 run hopagit.mjs "$D"
 run feed9995.mjs "$D"
+run jam9995.mjs "$D"
 run aimhold.mjs "$D"
 run aimstep.mjs "$D"
 run pin.mjs "$D"
