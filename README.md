@@ -113,9 +113,10 @@ room (it holds a random key) can refresh or remove it.
 **School Wi-Fi relay:** school and work networks usually block direct links between computers, so a joiner can find
 the room but not connect. Before hosting or joining, the page asks `deploy/api/turn.js` for short-lived Cloudflare TURN
 relay logins (including `turns:` on port 443, which such networks let through) and puts them ahead of the built-in
-STUN/TURN servers; a slow (>2.5 s) or missing answer falls back to the built-in list. To turn it on, create a TURN key
-in the Cloudflare dashboard (Realtime -> TURN Server, free tier) and set `CF_TURN_KEY_ID` and `CF_TURN_KEY_API_TOKEN` in
-the Vercel project's environment variables, then redeploy.
+STUN/TURN servers; a slow (>2.5 s) or missing answer falls back to the built-in list. To turn it on, set ONE of these in
+the Vercel project's environment variables, then redeploy: Cloudflare (`CF_TURN_KEY_ID`, `CF_TURN_KEY_API_TOKEN`),
+Metered (`METERED_DOMAIN`, `METERED_API_KEY`), or any fixed TURN login such as ExpressTURN's free plan (`TURN_URLS`
+comma separated, `TURN_USERNAME`, `TURN_CREDENTIAL`).
 Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
@@ -567,7 +568,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
 | `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
-| `api/turn.test.cjs` | node only: `deploy/api/turn.js` against a stand-in Cloudflare API (not configured, request shape, port-53 URLs dropped, caching, API error) |
+| `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
