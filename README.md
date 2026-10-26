@@ -104,6 +104,11 @@ Fuel, hubs, score and the match clock are shared; each driver has their own robo
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+**Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
+running) with a Join button, refreshed every 5 s; a host can untick "List this room" to keep it code-only. The list is
+`deploy/api/rooms.js` on the same Blob store: a hosting page registers its room and refreshes it every 20 s and on every
+roster change, closing the room removes it, and a room not refreshed for 60 s drops off; only the page that opened a
+room (it holds a random key) can refresh or remove it.
 Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
@@ -544,6 +549,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
+| `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |

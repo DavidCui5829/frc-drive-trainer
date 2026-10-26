@@ -1,0 +1,77 @@
+// Open online rooms (Vercel serverless function, Node, same Blob store as the leaderboard).
+// One blob per listed room; its path carries the data, so a read is one list() call:
+//   rooms/<CODE>_<host name hex>_<drivers>_<robot>_<match 0|1>_<key hash>.txt
+// A hosting page re-registers every 20 s; a room not refreshed for 60 s is gone (the host closed the tab or lost the
+// connection). Only the page that opened a room (it holds the key) can refresh or remove it.
+// GET    /api/rooms                                   -> { rooms:[{code,host,drivers,max,robot,match,age}] }
+// POST   /api/rooms {code,host,drivers,robot,match,key} -> { ok } (409 if another page holds that code)
+// DELETE /api/rooms?code=ABCD&key=...                  -> { ok }
+const { put, list, del } = require('@vercel/blob');
+const crypto = require('crypto');
+
+const MAX = 6, TTL = 60000, ROBOTS = ['5829', '9995', 'mk5n'];
+const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+const hex = s => Buffer.from(s, 'utf8').toString('hex');
+const unhex = s => Buffer.from(s, 'hex').toString('utf8');
+const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex').slice(0, 16);
+const validCode = c => /^[A-Z]{4}$/.test(c);
+
+async function rooms() {
+  const out = []; let cursor;
+  do {
+    const r = await list({ prefix: 'rooms/', limit: 1000, cursor });
+    for (const b of r.blobs) {
+      const p = b.pathname.split('/').pop().replace(/\.txt$/, '').replace(/-[A-Za-z0-9]+$/, '').split('_');
+      if (p.length !== 6 || !validCode(p[0])) continue;
+      out.push({ code: p[0], host: unhex(p[1]), drivers: +p[2], robot: p[3], match: p[4] === '1', hash: p[5],
+        at: new Date(b.uploadedAt).getTime(), url: b.url });
+    }
+    cursor = r.hasMore ? r.cursor : null;
+  } while (cursor);
+  return out;
+}
+
+module.exports = async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    const now = Date.now();
+    if (req.method === 'GET') {
+      const all = await rooms(), live = [], stale = [];
+      for (const r of all) (now - r.at < TTL ? live : stale).push(r);
+      if (stale.length) await del(stale.slice(0, 50).map(r => r.url)).catch(() => {});
+      // newest registration per code (a refresh puts the new blob before removing the old one)
+      const by = new Map();for (const r of live) { const o = by.get(r.code); if (!o || r.at > o.at) by.set(r.code, r); }
+      const out = [...by.values()].sort((a, b) => (a.drivers >= MAX) - (b.drivers >= MAX) || a.host.localeCompare(b.host))
+        .map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: MAX, robot: r.robot, match: r.match, age: Math.round((now - r.at) / 1000) }));
+      return res.status(200).json({ rooms: out });
+    }
+    if (req.method === 'POST') {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      const code = String(body.code || ''), key = String(body.key || ''), host = cleanName(body.host) || 'Host';
+      const drivers = Math.max(1, Math.min(MAX, Math.round(Number(body.drivers) || 1)));
+      const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n', match = body.match ? 1 : 0;
+      if (!validCode(code) || key.length < 16 || key.length > 64) return res.status(400).json({ error: 'invalid room' });
+      const h = keyHash(key), mine = (await rooms()).filter(r => r.code === code);
+      if (mine.some(r => r.hash !== h && now - r.at < TTL)) return res.status(409).json({ error: 'code in use' });
+      await put(`rooms/${code}_${hex(host)}_${drivers}_${robot}_${match}_${h}.txt`, '1',
+        { access: 'public', addRandomSuffix: true, contentType: 'text/plain' });
+      if (mine.length) await del(mine.map(r => r.url)).catch(() => {});
+      return res.status(200).json({ ok: true });
+    }
+    if (req.method === 'DELETE') {
+      const code = String(req.query.code || ''), key = String(req.query.key || '');
+      if (!validCode(code)) return res.status(400).json({ error: 'invalid room' });
+      const h = keyHash(key), mine = (await rooms()).filter(r => r.code === code && r.hash === h);
+      if (mine.length) await del(mine.map(r => r.url));
+      return res.status(200).json({ ok: true });
+    }
+    return res.status(405).json({ error: 'method' });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({ error: 'server' });
+  }
+};

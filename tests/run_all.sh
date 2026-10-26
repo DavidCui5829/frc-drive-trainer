@@ -44,6 +44,7 @@ run hubwall.mjs "$D" 9995
 run online.mjs "$D"
 run online_tabs.mjs "$D"
 run lobby.mjs "$D"
+run rooms.mjs "$D"
 run battery.mjs "$D"
 run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829
@@ -58,6 +59,7 @@ run aimhold.mjs "$D"
 run aimstep.mjs "$D"
 run pin.mjs "$D"
 node pplib.mjs || fail=1
+node api/rooms.test.cjs || fail=1
 run ppauto.mjs "$D"
 run shotmode.mjs "$D" 5829
 run shotmode.mjs "$D" 9995

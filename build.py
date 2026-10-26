@@ -71,7 +71,9 @@ shutil.copy(os.path.join(ROOT, 'deploy', 'vercel.json'), os.path.join(vd, 'verce
 # leaderboard API (Vercel function + Blob store) next to the static page
 shutil.copy(os.path.join(ROOT, 'deploy', 'package.json'), os.path.join(vd, 'package.json'))
 os.makedirs(os.path.join(vd, 'api'), exist_ok=True)
-shutil.copy(os.path.join(ROOT, 'deploy', 'api', 'lb.js'), os.path.join(vd, 'api', 'lb.js'))
+for f in sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))):   # the serverless functions (leaderboard, room list)
+    if f.endswith('.js'):
+        shutil.copy(os.path.join(ROOT, 'deploy', 'api', f), os.path.join(vd, 'api', f))
 urls = {k: 'assets/' + f for k, (f, mt) in FILES.items()}
 open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)))
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')
