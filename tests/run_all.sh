@@ -46,6 +46,8 @@ run online_tabs.mjs "$D"
 run lobby.mjs "$D"
 run rooms.mjs "$D"
 run netice.mjs "$D"
+run onlineauto.mjs "$D"
+run netjitter.mjs "$D"
 run battery.mjs "$D"
 run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829

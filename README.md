@@ -104,6 +104,11 @@ Fuel, hubs, score and the match clock are shared; each driver has their own robo
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+AUTO in a room is the host's *Practice match AUTO* setting for every robot (a PathPlanner auto is single player, so the
+standard auto runs instead); joiners predict their own robot with the mode the host sends. Snapshots are timed by the
+host's clock, and the others are drawn 80-350 ms behind depending on how late snapshots arrive (a relay over TCP
+delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
+freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
 **Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
 running) with a Join button, refreshed every 5 s; a host can untick "List this room" to keep it code-only. The list is
 `deploy/api/rooms.js` on the same Blob store: a hosting page registers its room and refreshes it every 20 s and on every
@@ -237,7 +242,9 @@ how the robot rests on wheels, belly pan and bumpers (it can high-centre), and t
 Fuel is a 0.15 m foam ball, 0.215 kg. 456 fuel: 360 in the neutral zone, 24 per depot, 24 per outpost (positions from the
 CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the hopper in the robot frame: gravity with tilt,
 the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
-backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
+backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables; the shot solver's trajectory tables
+are one set per 0.01 rad of launch angle covering every release height, built a few ms per frame after a robot loads so
+none is built mid-match) → `hub` (scored, exits the hub) →
 back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot runs a simple auto: back up and shoot its
 8 preloaded fuel; every match starts on a fresh battery), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
@@ -375,6 +382,8 @@ autos can see whether one works before it goes on the robot.
 - **Run in a match:** the robot is placed at the auto's starting pose and the auto runs in the 20 s AUTO with the sim's
   drivetrain physics, fuel and field. Afterwards a report shows when it finished (or what was still running at 20 s),
   each path's planned and actual time and tracking error, field hits, the command timeline and fuel shot and scored.
+- **Single player only:** in splitscreen and online the standard auto runs instead. If the chosen auto is gone (the list
+  was cleared), the standard auto runs, and clearing the list sets *Practice match AUTO* back to the standard auto.
 - **Not modelled:** odometry drift (the controller sees the true pose, as if vision keeps it right), PathPlanner's
   per-module force feedforwards (the sim's drive motors run their own velocity loop), EventTriggers and
   `PointTowardsZone` triggers (neither robot binds any), Choreo autos, pathfinding commands.
@@ -568,6 +577,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
 | `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
+| `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: both robots run the standard auto, the joiner's prediction stays on the host's pose; single player falls back too |
+| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |

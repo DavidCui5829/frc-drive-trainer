@@ -1568,10 +1568,27 @@ function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6]
 function nearTrench(b,look){const SH=RP.shot;for(let t=0;t<=look+1e-9;t+=0.05){const x=b.x+b.vx*t,y=b.y+b.vy*t;const inX=Math.abs(x-RB.hubs[0].x)<=SH.trenchHX||Math.abs(x-RB.hubs[1].x)<=SH.trenchHX;const inY=y<=SH.trenchY||y>=W-SH.trenchY;if(inX&&inY)return true;}return false;}
 // launch speed for a fixed exit angle, solved with the sim's drag so the fuel drops in at the target height (cached per angle)
 const SHOTTAB={};
-function shotTable(el,dz){const SH=RP.shot,kd=SH.k||0.023,lf=SH.lift||0,k=Math.round(el*400)+'_'+Math.round(dz*50)+'_'+kd+'_'+lf;let T=SHOTTAB[k];if(T)return T;T=[];const h=0.003;
-  for(let v=2.5;v<=19;v+=0.06){let x=0,z=0,vx=v*Math.cos(el),vz=v*Math.sin(el),t=0;for(let i=0;i<1600;i++){const sp=Math.hypot(vx,vz),kk=kd*sp,kl=lf*kk;const ax=-kk*vx-kl*vz,az=-GRAV-kk*vz+kl*vx;vx+=ax*h;vz+=az*h;const pz=z;x+=vx*h;z+=vz*h;t+=h;if(vz<0&&pz>=dz&&z<dz){T.push([v,x,t]);break;}if(vz<0&&z<dz)break;}}
-  SHOTTAB[k]=T;return T;}
-function solveShot(d,dz,el){const T=shotTable(el,dz);if(!T.length||d<T[0][1]||d>T[T.length-1][1])return null;for(let i=1;i<T.length;i++)if(T[i][1]>=d){const a=T[i-1],b2=T[i],u=(d-a[1])/((b2[1]-a[1])||1);return {v:a[0]+(b2[0]-a[0])*u,tof:a[2]+(b2[2]-a[2])*u};}return null;}
+// one set of trajectories per launch angle (the robot's drag and lift), recording where each ball comes down through every
+// 5 cm height level, so a new release height (the exit point moves with the hood) needs no new trajectories
+function shotTable(el,dz,SH){SH=SH||RP.shot;const kd=SH.k||0.023,lf=SH.lift||0,k=Math.round(el*400)+'_'+kd+'_'+lf;let E=SHOTTAB[k];
+  if(!E){E=SHOTTAB[k]=new Map();const h=0.003,ZMIN=-1.5;
+    for(let v=2.5;v<=19;v+=0.06){let x=0,z=0,vx=v*Math.cos(el),vz=v*Math.sin(el),t=0;for(let i=0;i<2400;i++){const sp=Math.hypot(vx,vz),kk=kd*sp,kl=lf*kk;const ax=-kk*vx-kl*vz,az=-GRAV-kk*vz+kl*vx;vx+=ax*h;vz+=az*h;const pz=z;x+=vx*h;z+=vz*h;t+=h;
+      if(vz<0)for(let l=Math.floor(pz*20);l/20>z;l--){let T=E.get(l);if(!T)E.set(l,T=[]);T.push([v,x,t]);}
+      if(z<ZMIN)break;}}}
+  return E.get(Math.round(dz*20))||[];}
+// built ahead, a few ms per frame, for every launch angle each robot's hood can reach (a table takes ~5-10 ms; built mid-
+// match it was a hitch, and online the host's hitch is everyone's)
+const SHOTWARM={q:[],seen:new Set()};
+function shotWarmTick(){if(ONL.role==='client')return;
+  for(const rp of SPLIT?SPLIT.c.map(c=>c.RP):[RP]){const SH=rp&&rp.shot;if(!SH||SH.hoodMin==null)continue;const key=(SH.k||0.023)+'_'+(SH.lift||0);if(SHOTWARM.seen.has(key))continue;SHOTWARM.seen.add(key);
+    for(let e=Math.floor((90-SH.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-SH.hoodMin)*Math.PI/1.8)+1;e++)SHOTWARM.q.push([e/100,SH]);}
+  const t0=performance.now();while(SHOTWARM.q.length&&performance.now()-t0<3){const [el,SH]=SHOTWARM.q.shift();shotTable(el,0,SH);}}
+function shotAt(T,d){if(!T.length||d<T[0][1]||d>T[T.length-1][1])return null;for(let i=1;i<T.length;i++)if(T[i][1]>=d){const a=T[i-1],b2=T[i],u=(d-a[1])/((b2[1]-a[1])||1);return {v:a[0]+(b2[0]-a[0])*u,tof:a[2]+(b2[2]-a[2])*u};}return null;}
+// tables on a fixed grid (0.01 rad of launch angle x 5 cm of height), blended between the four around the shot: the hood
+// angle follows distance continuously, and a table per exact angle meant a new ~1 ms table almost every shot frame
+function solveShot(d,dz,el){const ge=el*100,gz=dz*20,e0=Math.floor(ge),z0=Math.floor(gz),fe=ge-e0,fz=gz-z0;let v=0,tof=0,w=0;
+  for(let c=0;c<4;c++){const de=c&1,dd=c>>1,wt=(de?fe:1-fe)*(dd?fz:1-fz);if(wt<1e-6)continue;const r=shotAt(shotTable((e0+de)/100,(z0+dd)/20),d);if(!r)continue;v+=r.v*wt;tof+=r.tof*wt;w+=wt;}
+  return w>0?{v:v/w,tof:tof/w}:null;}
 /* intake / outpost / shooting control, 50 Hz */
 function stepMech(dt){
   if(!hasMech()){RS.held=0;return;}
@@ -2602,7 +2619,7 @@ function ppaCheck(name){const out=[],cfg=(()=>{try{return PPL.config(ppaSettings
   if(tPlan>20)out.push({msg:'Planned path and wait time is '+tPlan.toFixed(1)+' s, over the 20 s AUTO period'});
   return {problems:out,planned:tPlan,start:B.start,paths:B.paths,robot,cfg};}
 /* running it in a practice match (S.autoMode 'pp'): placed at the start pose when AUTO starts, cancelled when AUTO ends */
-function ppaStart(){const name=PPA.sel;let cfg;
+function ppaStart(){const name=PPA.sel||S.ppAuto;let cfg;
   const R=PPA.run={name,t0:PPCLK(),log:[],paths:[],cmd:null,over:false,finished:null,al:ownAl(),robot:ppaRobot(),fatal:null,hits:0,hitAt:[],target:null,trail:[],matchT0:match.t0,
     fuel0:RS.held,shots0:GAME.shotsFired,auto0:GAME.autoFuel[ownAl()]};
   const log=(what,n,where)=>R.log.push({t:+(PPCLK()-R.t0).toFixed(2),what,name:n||'',where:where||''});
@@ -2610,7 +2627,7 @@ function ppaStart(){const name=PPA.sel;let cfg;
   try{cfg=PPL.config(ppaSettings());const B=ppaBuild(name,cfg,log);const f=B.problems.find(p=>p.fatal);if(f)throw new Error(f.msg);R.cmd=B.cmd;R.problems=B.problems;
     if(B.start){const s=R.al==='red'?{x:PPL.FX-B.start.x,y:PPL.FY-B.start.y,rot:PPL.flipR(B.start.rot)}:B.start;placeBot(player,s.x,s.y,s.rot);}
     R.cmd.init();}
-  catch(e){R.fatal=e.message;R.cmd=null;log('error',e.message);toast('Auto not run: '+e.message,true);}
+  catch(e){R.fatal=e.message;R.cmd=null;AM.on=false;log('error',e.message);toast('Auto not run: '+e.message+'. The standard auto runs instead.',true);}
   ppaLines();}
 function placeBot(b,x,y,th){b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;b.offset=0;for(const md of b.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
 function ppaPeriodic(){const R=PPA.run;if(!R||R.over)return;AM.shoot=false;AM.aim=false;
@@ -2679,13 +2696,18 @@ function ppaFrame(){const g=PPA.lines;if(!g)return;const t=g.getObjectByName('ta
 $('ppFolder').onclick=()=>$('ppFolderIn').click();$('ppFiles').onclick=()=>$('ppFilesIn').click();
 $('ppFolderIn').onchange=e=>{ppaImport([...e.target.files],true);e.target.value='';};
 $('ppFilesIn').onchange=e=>{ppaImport([...e.target.files],false);e.target.value='';};
-$('ppClear').onclick=()=>{PPA.lib={autos:{},paths:{},settings:null,navgrid:null};PPA.sel=null;ppaSave();ppaUi();};
+$('ppClear').onclick=()=>{PPA.lib={autos:{},paths:{},settings:null,navgrid:null};PPA.sel=null;if(S.autoMode==='pp'){S.autoMode=DEFAULTS.autoMode;saveS();}ppaSave();ppaUi();};
 $('ppList').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;PPA.sel=b.dataset.a;S.ppAuto=PPA.sel;saveS();ppaUi();};
 $('ppAl').onclick=()=>{const t=document.querySelector('#spAll [data-al="'+(S.alliance==='red'?'blue':'red')+'"]');if(t)t.click();ppaUi();};   // same as the Singleplayer alliance buttons
 $('ppRun').onclick=()=>{if(!PPA.sel)return;S.autoMode='pp';S.ppAuto=PPA.sel;saveS();$('ppRep').hidden=true;startFromMenu('match');};
 $('ppRepX').onclick=()=>{$('ppRep').hidden=true;};
 /* ==== PPAUTO END ==== */
-function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
+/* the AUTO mode in effect. A PathPlanner auto is single player only (one PathPlanner run drives one robot), and it needs
+   an imported auto; otherwise the standard auto runs. In splitscreen and online the host's mode is the room's mode for
+   every robot: joiners predict their own robot with the mode the host sends, so both sides run the same AUTO. */
+function autoModeNow(){let m=SPLIT?(SPLIT.client?ONL.autoMode:SPLIT.c[0].S.autoMode):S.autoMode;
+  if(m==='pp'&&(SPLIT||!PPA.lib.autos[PPA.sel||S.ppAuto]))m=DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}
+function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||autoModeNow()==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
   const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
   RS.want=false;
   if(!RS.autoBacked){const off=sx*(P.x-xSafe);if(off>0.02){const v=Math.min(2.0,0.4+3*off);P.req={type:'auto',fx:-sx*v,fy:0,w:0};RS.shoot=false;return;}RS.autoBacked=true;}
@@ -2697,9 +2719,10 @@ function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||S.autoMode
 function robotPeriodic(){
   // a PathPlanner auto (Autos screen) runs the robot during AUTO; it is cancelled when AUTO ends or the match restarts
   if(PPA.run&&(!(match.on&&match.phase==='auto')||PPA.run.matchT0!==match.t0))ppaStop();
-  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&S.autoMode==='pp'){if(!PPA.run&&!(PPA.last&&PPA.last.matchT0===match.t0))ppaStart();ppaPeriodic();return;}
+  const am=autoModeNow();
+  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&am==='pp'){if(!PPA.run&&!(PPA.last&&PPA.last.matchT0===match.t0))ppaStart();if(PPA.run&&!PPA.run.fatal){ppaPeriodic();return;}}
   if(match.on&&match.phase==='auto'&&(stick.lx||stick.ly||stick.rx||stick.a||stick.b||RS.want||RS.shoot||RS.eject||RS.retract))RS.autoTaken=true;
-  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&S.autoMode!=='drive'&&!RS.autoTaken){autoRoutine();RS.aligning=false;
+  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&am!=='drive'&&!RS.autoTaken){autoRoutine();RS.aligning=false;
     if(RS.shoot&&RP.kind==='dumper'&&S.autoAlign!==false){const A=autoAlignReq(S.speedAt12,maxAngRate(player));if(A){player.req=A;RS.aligning=true;}}
     else if(RS.shoot&&RP.kind==='turret')player.req={type:'brake'};return;}
   RS.autoShooting=false;
@@ -3316,7 +3339,7 @@ function drawDash(t,d){const g=t.userData.c.getContext('2d'),W2=512,H2=320;d=d||
 // own station's dashboard follows the robot (4 Hz, only while the DS view can see it)
 let dashT=0;function dashTick(now){if(FM!=='rebuilt'||camMode!=='ds'||now-dashT<250)return;dashT=now;const t=DSP.dash[ownAl()+S.station];if(!t)return;const P=player;
   drawDash(t,{x:P.x,y:P.y,th:P.th,fuel:hasMech()?RS.held:0,ready:!!(RS.shot&&RS.shot.ready),intake:RS.deploy>0.9,v:battery.V,team:String((RP&&RP.team)||S.team||'5829'),
-    mode:match.on?(match.phase==='auto'?'Autonomous Enabled':'Teleop Enabled'):'Teleop Enabled',time:match.on?Math.floor(Math.max(0,match.t)/60)+':'+String(Math.floor(Math.max(0,match.t)%60)).padStart(2,'0'):'',auto:S.autoMode,rpm:Math.round(RS.rpm||0)});}
+    mode:match.on?(match.phase==='auto'?'Autonomous Enabled':'Teleop Enabled'):'Teleop Enabled',time:match.on?Math.floor(Math.max(0,match.t)/60)+':'+String(Math.floor(Math.max(0,match.t)%60)).padStart(2,'0'):'',auto:autoModeNow(),rpm:Math.round(RS.rpm||0)});}
 /* robot assembly: CAD body + MK5n modules at its module centres + alliance-coloured bumpers */
 function deqOf(a){if(!a.normalized)return 1;const A=a.array;return A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1;}
 function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.isMesh&&o.parent)parents.add(o.parent);});let before=0,after=0;
@@ -3856,7 +3879,7 @@ function syncBotMesh(bot,mesh){
   if(mesh.userData.rsl){const en=!battery.brown&&robotsEnabled()&&!paused;mesh.userData.rsl.emissiveIntensity=(!en||(simTime*2)%1<0.5)?1.2:0.03;}
 }
 let lastT=performance.now(),scrTick=0;
-function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg)dashTick(now);
+function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
   else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
@@ -3934,7 +3957,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(S.autoMode==='skip'?140:20):135;match.phase=FM==='rebuilt'?(S.autoMode==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -4528,7 +4551,7 @@ function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.l
   if(!full){const ix=[];for(let i=0;i<n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);bi=new Uint16Array(ix);bp=new Int16Array(ix.length*3);bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});}
   ONL.prevB=B;ONL.prevH=H;ONL.seq++;const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=SPLIT.c.map(c=>{const P=c.player,R=c.RS;return [c.netId,c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode)];});
-  const base={t:'s',k:ONL.seq,st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
+  const base={t:'s',k:ONL.seq,st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   for(const conn of ONL.conns.keys()){if(!conn.open)continue;const msg=Object.assign({},base);if(full||conn.needFull){msg.full=1;msg.b=B.buffer.slice(0);msg.h=H.buffer.slice(0);conn.needFull=false;}else{msg.bi=bi.buffer.slice(0);msg.bp=bp.buffer.slice(0);msg.bh=bh.buffer.slice(0);}try{conn.send(msg);}catch(e){}}}
 /* a hidden or covered browser tab gets few or no animation frames, which would freeze the room. While hosting, a worker
    timer (and each joiner's controls arriving) runs the simulation and the snapshots without drawing when frames stop. */
@@ -4582,9 +4605,17 @@ function netClientData(d){if(!d)return;
     if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);}
     else{const L0=ONL.snaps.length?ONL.snaps[ONL.snaps.length-1]:null;if(!L0||L0.B.length!==d.n*3)return;B=L0.B.slice();H=L0.H.slice();const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=d.bh?new Uint16Array(d.bh):null;
       for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh?bh[j]:0;}}
-    const at=performance.now(),pv=ONL.snaps[ONL.snaps.length-1];if(pv&&d.st>pv.s.st&&at>pv.at){const r=(d.st-pv.s.st)/((at-pv.at)/1000);ONL.rate=clamp(ONL.rate*0.85+r*0.15,0.1,1.2);}  // host sim speed vs real time
-    ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>10)ONL.snaps.shift();}}
-// joiner: send controls, then draw the host's state 100 ms behind (interpolated)
+    /* snapshot times come from the host's clock (its sim time), placed on this page's clock by the earliest any snapshot
+       has arrived: a link that delivers in bursts (a relay over TCP) then still gives evenly spaced snapshots to move between.
+       How late each one came sets how far behind the others are drawn. */
+    const now0=performance.now(),o=now0-d.st*1000;
+    if(ONL.off==null||o<ONL.off||o-ONL.off>1500)ONL.off=o;else ONL.off+=(now0-(ONL.lastRx||now0))*0.1*Math.min(1,(o-ONL.off)/200);   // follow a host that runs slow
+    ONL.lastRx=now0;const late=o-ONL.off;ONL.lateMax=Math.max((ONL.lateMax||0)*0.995,late);
+    const pv=ONL.snaps[ONL.snaps.length-1],at=Math.max(d.st*1000+ONL.off,pv?pv.at+1:0);   // a paused host still sends: keep order
+    // host sim speed vs real time, over 1 s windows (snapshot to snapshot it is mostly arrival jitter)
+    if(!ONL.rw)ONL.rw={at:now0,st:d.st};else if(now0-ONL.rw.at>=1000){const r=(d.st-ONL.rw.st)/((now0-ONL.rw.at)/1000);ONL.rate=clamp(ONL.rate*0.5+r*0.5,0.1,1.2);ONL.rw={at:now0,st:d.st};}
+    ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>16)ONL.snaps.shift();}}
+// joiner: send controls, then draw the host's state 80-350 ms behind (interpolated; more on a jittery link)
 /* client-side prediction (own robot only): the joiner runs the same drivetrain physics locally against the field, so its
    robot answers the sticks at once; each snapshot pulls the prediction toward the host's state, extrapolated by the
    one-way latency (snap if it is more than 1 m or 1 rad off, else ease in over ~120 ms). Fuel, mechanisms and the
@@ -4598,7 +4629,11 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();}  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
     try{ONL.host.send(z?{t:'in',p:Math.round(ONL.rtt)}:{t:'in',lx:stick.lx,ly:stick.ly,rx:stick.rx,a:stick.a,b:stick.b,w:RS.want,s:RS.shoot,e:RS.eject,r:RS.retract,p:Math.round(ONL.rtt)});}catch(e){}}
-  const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-100;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
+  /* others are drawn this far behind the newest snapshot. On a steady link 80 ms; on a jittery one (a relay over TCP
+     delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward instead of a freeze and a jump */
+  const want=clamp(80+(ONL.lateMax||0),80,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
+  const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
+  const ext=a===b?clamp((rt-b.at)/1000,0,0.2)*ONL.rate:0;   // past the newest snapshot: carry on at its velocity for up to 0.2 s
   const u=b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
   for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===ONL.me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
     if(c&&c!==SPLIT.c[0]&&(c.S.robot!==rB[1]||c.S.alliance!==rB[2])){netDropCtx(c);c=null;}   // that driver changed seat or robot
@@ -4610,7 +4645,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
       if(own[27])battery.V=own[27];
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
-    else{P.x=Lr(rA[4],rB[4]);P.y=Lr(rA[5],rB[5]);P.th=La(rA[6],rB[6]);P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
+    else{P.x=Lr(rA[4],rB[4])+(rB[24]||0)*ext;P.y=Lr(rA[5],rB[5])+(rB[25]||0)*ext;P.th=La(rA[6],rB[6])+(rB[26]||0)*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}
@@ -4622,14 +4657,14 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
       o.st='held';o.own=c.RS;o.hx=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.hy=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.hz=(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100;c.RS.hb.push(o);continue;}
     const uu=z0===-32768||HA[k]?1:u;o.st='air';o.own=null;o.x=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.y=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.z=(z0===-32768?z1:z0+(z1-z0)*uu)/100;}
-  const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];SHIFT.first=b.s.sh;
+  const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
 function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.prevB=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.prevB=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
