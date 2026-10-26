@@ -1604,9 +1604,10 @@ function stepMech(dt){
     if(AM.on?AM.agit:RS.shoot&&!RS.want){
       if(RS.agit===0)RS.agit=1;const tgt=RS.agit===1?(P.agitIn??P.flush):P.ext;RS.pushT=tgt;
       const there=Math.abs(RS.push-tgt)<0.004,stalled=!there&&Math.abs(RS.pushV)<0.01;RS.agitStall=stalled?(RS.agitStall||0)+dt:0;
-      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>0.1||RS.agitStall>0.15){RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}
+      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>0.05||RS.agitStall>0.15){RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}
     else if(RS.agit){RS.agit=0;RS.pushT=P.ext;}
-    const err=RS.pushT-RS.push,vmax=80*PUSH_M_PER_ROT,amax=80*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
+    // agitating moves faster (120 rot/s, 320 rot/s^2: about 0.66 s in and out) than deploying and retracting
+    const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120:80)*PUSH_M_PER_ROT,amax=(ag?320:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
     let nv=RS.pushV+clamp(vt-RS.pushV,-amax*dt,amax*dt);if(nv<0&&RS.jam>0.004)nv=0; // compliant: stalls against packed fuel
     RS.pushV=nv;RS.push=clamp(RS.push+nv*dt,0,P.ext);if(Math.abs(err)<0.002&&Math.abs(nv)<0.05){RS.push=RS.pushT;RS.pushV=0;}
     RS.deploy=RS.push/P.ext;RS.slide=RS.deploy;RS.rollersOn=(AM.on?AM.roll:RS.want||RS.shoot)&&RS.push>0.2;}
