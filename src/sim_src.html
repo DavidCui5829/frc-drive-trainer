@@ -1269,6 +1269,18 @@ function collideBot(b){
   }
   for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}
 }
+/* fuel in the air (bouncing, dropped, coming out of the hub) against robots: below a robot's frame top it hits the robot
+   like fuel on the floor does, and a deployed intake below its roller height (APP_TOP); coming down onto the top it lands
+   there and bounces (it rolls off as the robot moves) */
+const APP_TOP=0.30;
+function airVsBots(o,pz,bots,tops,ins){const R=BALL_R;
+  const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
+  bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;o.vx+=(b.vx-o.vx)*0.3;o.vy+=(b.vy-o.vy)*0.3;}
+    else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
+  for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
+    if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
+    else impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
 function circleVsBot(b,cx,cy,cr){
   const c=Math.cos(b.th),s=Math.sin(b.th),dx=cx-b.x,dy=cy-b.y,lx=dx*c+dy*s,ly=-dx*s+dy*c;
   const qx=clamp(lx,-b.hx,b.hx),qy=clamp(ly,-b.hy,b.hy);
@@ -1576,7 +1588,7 @@ function stepMech(dt){
   RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap){const o=balls.find(q=>q.st==='store'&&q.al===al);if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){GAME.outpost[al]--;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake / unjam back out through the intake
-  RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
+  RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.from=b;o.fromT=simTime;o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
   RS.cool-=dt;stepShooter(dt);updateApp();
 }
 // deployed intake + hopper extension (5829) or pushout (9995) stick out past the bumper: give them collision
@@ -1592,7 +1604,7 @@ function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c
   const scale=clamp(RS.rpm/Math.max(1,rpmT||RS.rpmT||1),0.55,1.08),el=(90-RS.hoodDeg)*Math.PI/180;
   const yaw=turret?b.th+RS.turret+(Math.random()-0.5)*0.025:b.th+Math.PI+(Math.random()-0.5)*0.02,e2=el+(Math.random()-0.5)*0.015,sp=sol.v*scale*(1+(Math.random()-0.5)*0.03);
   const ox=turret?px+Math.cos(yaw)*RP.turret.muzzle:b.x+SH.x*c-lane*s,oy=turret?py+Math.sin(yaw)*RP.turret.muzzle:b.y+SH.x*s+lane*c;
-  o.st='air';o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
+  o.st='air';o.from=b;o.fromT=simTime;o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
   RS.rpm-=SH.dip;RS.lastShot=simTime;RS.shotLog.push(simTime);if(RS.shotLog.length>40)RS.shotLog.shift();blip(turret?150:110,0.05,0.06,turret?'square':'sawtooth');}
 const bpsNow=()=>{const L2=RS.shotLog;let n=0;for(const t of L2)if(simTime-t<1)n++;return n;};
 function stepShooter(dt){
@@ -1742,10 +1754,12 @@ function stepBallsRebuilt(dt0,full){
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held<RP.cap;
     const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=I.halfW;}ins.push(it);}
+  // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
+  const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full)GL.length=0;
   for(const o of balls){
-    if(o.st==='air'){stepAir(o,dt0);continue;}
+    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.6)airVsBots(o,pz,bots,tops,ins);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);

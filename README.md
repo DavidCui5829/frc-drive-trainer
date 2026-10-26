@@ -237,7 +237,9 @@ plate, `netZone`). Fuel that fits through the opening can stack above the walls 
 (`hopCeil`), which adds capacity. The net is not a wall: driving under the trench bar (or the tower supports), the bar
 presses the fuel under it down (foam fuel squeezes up to 2 cm), and fuel it cannot press down because the pile under it
 is packed is squeezed out of the net and drops to the floor behind the robot (`netSqueezeOut`). The bar presses fuel in
-an open hopper the same way. The alliance slots on the score bar only show real drivers
+an open hopper the same way. Fuel in the air (bouncing, dropped, coming out of the hub) hits robots too: below a robot's frame
+top it bounces off the robot like fuel on the floor, a deployed intake is solid up to 0.30 m, and fuel coming down onto
+either lands on it (`airVsBots`); a robot's own shot or outtake leaves it freely. The alliance slots on the score bar only show real drivers
 (you, player 2 in splitscreen); the empty ones are left for online players later.
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
@@ -538,6 +540,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
 | `realistic.mjs` | realistic graphics on/off renders (post-processing served from `tests/vendor/pp/`) |
