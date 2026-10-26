@@ -1,6 +1,7 @@
 // 5829 auto-align (RT) step response: from a standstill 20, 60 and 150 degrees off, and right after a strafe or a drive,
 // the heading swings onto the hub without overshooting it and swinging back (no backlash): overshoot at most 1.5 degrees
 // (still, strafe) and inside the shot tolerance while still rolling; within 1 degree in 1.3 s from a standstill.
+// The drives last 0.5-1 s and end in hub range (driving 1 s forward would cross the ferry line at the bump's middle).
 // Prints the numbers.   node tests/aimstep.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -20,10 +21,10 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;piecesOn=false
    window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};const tr=[];let maxW=0,signs=0,last=null,peak=0;
    for(let i=0;i<4000*2.5;i++){__sim.step();if(i%80===0){const e=err();tr.push(+e.toFixed(1));if(last!=null&&Math.sign(e)!==Math.sign(last)&&Math.abs(e)>0.3)signs++;last=e;}}
    const tol=Math.atan2(RP.shot.shotTol||RP.shot.tolM,Math.hypot(RS.aimX-P.x,RS.aimY-P.y))*180/Math.PI;
-   const ab=tr.map(Math.abs),settle=ab.findIndex((v,i)=>ab.slice(i).every(q=>q<1));const pk=Math.max(0,...tr.slice(1).filter((v,i)=>Math.sign(v)!==Math.sign(tr[0])).map(Math.abs));out[name]={over:+pk.toFixed(1),settle:+(settle*0.02).toFixed(2),crossings:signs,tolDeg:+tol.toFixed(1)};};
- trial('still60',Math.PI-1.0);trial('still150',0.4);trial('still20',Math.PI+0.35);trial('moving',Math.PI-0.8,{lx:0,ly:-0.8,rx:0},1.0);trial('strafe',Math.PI-0.8,{lx:0.8,ly:0,rx:0},1.0);
+   const ab=tr.map(Math.abs),settle=ab.findIndex((v,i)=>ab.slice(i).every(q=>q<1));const pk=Math.max(0,...tr.slice(1).filter((v,i)=>Math.sign(v)!==Math.sign(tr[0])).map(Math.abs));out[name]={over:+pk.toFixed(1),settle:+(settle*0.02).toFixed(2),crossings:signs,tolDeg:+tol.toFixed(1),x:+P.x.toFixed(2),mode:RS.shot.mode,ferryLine:+ferryLine().toFixed(2)};};
+ trial('still60',Math.PI-1.0);trial('still150',0.4);trial('still20',Math.PI+0.35);trial('moving',Math.PI-0.8,{lx:0,ly:-0.8,rx:0},0.5);trial('strafe',Math.PI-0.8,{lx:0.8,ly:0,rx:0},1.0);
  window.__ap=null;return out;});
 for(const [k,v] of Object.entries(R))console.log(k.padEnd(9),JSON.stringify(v));
 const still=['still20','still60','still150'].map(k=>R[k]);
-const ok=still.every(t=>t.over<=1.5&&t.settle>=0&&t.settle<=1.3)&&R.strafe.over<=1.5&&R.moving.over<R.moving.tolDeg&&!errs.length;
+const ok=still.every(t=>t.over<=1.5&&t.settle>=0&&t.settle<=1.3)&&R.strafe.over<=1.5&&R.moving.over<R.moving.tolDeg&&Object.values(R).every(t=>t.mode==='hub')&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

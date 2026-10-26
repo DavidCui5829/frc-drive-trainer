@@ -1583,7 +1583,8 @@ function shotWarmTick(){if(ONL.role==='client')return;
   for(const rp of SPLIT?SPLIT.c.map(c=>c.RP):[RP]){const SH=rp&&rp.shot;if(!SH||SH.hoodMin==null)continue;const key=(SH.k||0.023)+'_'+(SH.lift||0);if(SHOTWARM.seen.has(key))continue;SHOTWARM.seen.add(key);
     for(let e=Math.floor((90-SH.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-SH.hoodMin)*Math.PI/1.8)+1;e++)SHOTWARM.q.push([e/100,SH]);}
   const t0=performance.now();while(SHOTWARM.q.length&&performance.now()-t0<3){const [el,SH]=SHOTWARM.q.shift();shotTable(el,0,SH);}}
-function shotAt(T,d){if(!T.length||d<T[0][1]||d>T[T.length-1][1])return null;for(let i=1;i<T.length;i++)if(T[i][1]>=d){const a=T[i-1],b2=T[i],u=(d-a[1])/((b2[1]-a[1])||1);return {v:a[0]+(b2[0]-a[0])*u,tof:a[2]+(b2[2]-a[2])*u};}return null;}
+function shotAt(T,d){const n=T.length;if(n<2||d<T[0][1]||d>T[n-1][1])return null;let lo=1,hi=n-1;while(lo<hi){const m=(lo+hi)>>1;if(T[m][1]>=d)hi=m;else lo=m+1;}   // first entry reaching d
+  const a=T[lo-1],b2=T[lo],u=(d-a[1])/((b2[1]-a[1])||1);return {v:a[0]+(b2[0]-a[0])*u,tof:a[2]+(b2[2]-a[2])*u};}
 // tables on a fixed grid (0.01 rad of launch angle x 5 cm of height), blended between the four around the shot: the hood
 // angle follows distance continuously, and a table per exact angle meant a new ~1 ms table almost every shot frame
 function solveShot(d,dz,el){const ge=el*100,gz=dz*20,e0=Math.floor(ge),z0=Math.floor(gz),fe=ge-e0,fz=gz-z0;let v=0,tof=0,w=0;
