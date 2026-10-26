@@ -1,5 +1,5 @@
 // Relay servers for school Wi-Fi: the page asks /api/turn for TURN logins before opening or joining a room and hands
-// them to PeerJS ahead of the built-in STUN/TURN servers; a slow (>2.5 s) or broken /api/turn falls back to the
+// them to PeerJS with one built-in STUN server; a slow (>2.5 s) or broken /api/turn falls back to the
 // built-in list without holding the join up; a join still works with the extra (here unreachable) relay in the list.
 //   node tests/netice.mjs <dist>
 import { chromium } from 'playwright';
@@ -38,7 +38,7 @@ const iceOnly=mode=>B.evaluate(()=>{NET_TURN.at=0;NET_TURN.servers=[];const t0=p
 await step('slow',async()=>{turnMode='slow';return await iceOnly();});
 await step('down',async()=>{turnMode='down';return await iceOnly();});
 await HA.b.close();await HB.b.close();
-const fake=FAKE.urls[0],ok=R.host.urls&&R.host.urls[0]===fake&&R.host.urls.includes('stun:stun.l.google.com:19302')&&R.join.urls&&R.join.urls[0]===fake&&R.join.calls>=2&&
+const fake=FAKE.urls[0],ok=R.host.urls&&R.host.urls[0]===fake&&R.host.urls.length===2&&R.host.urls[1]==='stun:stun.l.google.com:19302'&&R.join.urls&&R.join.urls[0]===fake&&R.join.calls>=2&&
   R.cached.newCalls===0&&R.cached.urls[0]===fake&&R.slow.ms>=2400&&R.slow.ms<3500&&!R.slow.urls.includes(fake)&&R.slow.urls.length>=R.slow.builtIn&&
   R.down.ms<2400&&!R.down.urls.includes(fake)&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);
