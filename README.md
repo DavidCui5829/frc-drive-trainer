@@ -239,7 +239,10 @@ presses the fuel under it down (foam fuel squeezes up to 2 cm), and fuel it cann
 is packed is squeezed out of the net and drops to the floor behind the robot (`netSqueezeOut`). The bar presses fuel in
 an open hopper the same way. Fuel in the air (bouncing, dropped, coming out of the hub) hits robots too: below a robot's frame
 top it bounces off the robot like fuel on the floor, a deployed intake is solid up to 0.30 m, and fuel coming down onto
-either lands on it (`airVsBots`); a robot's own shot or outtake leaves it freely. The alliance slots on the score bar only show real drivers
+either lands on it (`airVsBots`); a robot's own shot or outtake leaves it freely. **Outpost (game manual 5.9.2):** the upper panel and chute are clear
+polycarbonate, the lower panel is diamond plate like the rest of the alliance wall; fuel rolled or pushed at the 81 cm
+opening at its base (split by a pipe) goes through into the CORRAL behind the wall and, once at rest there, to the human
+player's supply (`corralStep`); robots cannot follow. The alliance slots on the score bar only show real drivers
 (you, player 2 in splitscreen); the empty ones are left for online players later.
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
@@ -408,7 +411,8 @@ ABS=0.0015 SLOPPY=1.0 node build_field.mjs ../cad/field/rebuilt_2026_field_eleme
 What it does: reads both GLBs; records every node named `GE-26900: Fuel` as a fuel position and every `AprilTag … Vinyl`
 part as a tag; drops carpet, seaming, scoring table and the welded perimeter (from the element file); merges parts into
 one mesh per colour (clear polycarbonate panels become a transparent material: thin perimeter panels, plus the parts
-matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic; `DROP` removes the tower
+matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic, the outpost's panels, chute
+and corral walls; `DROP` removes the tower
 vinyl, which z-fights once simplified); simplifies each part with an error
 budget per element type (hubs 10 mm, bumps 20 mm, guardrails/stations/trench/tower/outpost 8 mm, other 5 mm); quantizes
 and meshopt-compresses. Args after the paths: weld/simplify ratio, error, and the minimum part size kept (m).
@@ -540,6 +544,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |

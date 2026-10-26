@@ -1281,6 +1281,17 @@ function airVsBots(o,pz,bots,tops,ins){const R=BALL_R;
   for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
     else impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
+/* OUTPOST lower opening and CORRAL (game manual 5.9.2; positions from the field CAD, blue end, mirrored for red): fuel
+   rolls through the 81 cm wide opening at the base of the outpost (split by a pipe in the middle) into the CORRAL, a
+   91 x 95 cm floor area behind the wall walled by 20.6 cm polycarbonate. Robots cannot follow (it is 17.8 cm tall).
+   Returns true while the fuel is in the opening or the corral (then it is handled here, not by the field map). */
+const OUTPOST_OPEN={y0:0.262,y1:1.073,pipeX:-0.027,pipeY:0.666,pipeR:0.021,wall:-0.05},CORRAL={x0:-0.905,y0:0.212,y1:1.117};
+function corralStep(o){const R=BALL_R,red=o.x>L/2,s=red?-1:1;let x=red?L-o.x:o.x,y=red?W-o.y:o.y,vx=o.vx*s,vy=o.vy*s;const O=OUTPOST_OPEN,C=CORRAL;
+  const lane=y>O.y0+R*0.5&&y<O.y1-R*0.5;if(x>=R+0.02||(x>=O.wall&&!lane))return false;   // on the field, or against the wall beside the opening
+  if(x>=O.wall){if(y<O.y0+R){y=O.y0+R;if(vy<0)vy=-vy*0.3;}if(y>O.y1-R){y=O.y1-R;if(vy>0)vy=-vy*0.3;}   // in the opening
+    const dx=x-O.pipeX,dy=y-O.pipeY,d=Math.hypot(dx,dy),m=R+O.pipeR;if(d<m&&d>1e-6){x=O.pipeX+dx/d*m;y=O.pipeY+dy/d*m;const vn=(vx*dx+vy*dy)/d;if(vn<0){vx-=1.3*vn*dx/d;vy-=1.3*vn*dy/d;}}}
+  else{if(y<C.y0+R){y=C.y0+R;if(vy<0)vy=-vy*0.3;}if(y>C.y1-R){y=C.y1-R;if(vy>0)vy=-vy*0.3;}if(x<C.x0+R){x=C.x0+R;if(vx<0)vx=-vx*0.3;}}   // in the corral
+  o.x=red?L-x:x;o.y=red?W-y:y;o.vx=vx*s;o.vy=vy*s;return true;}
 function circleVsBot(b,cx,cy,cr){
   const c=Math.cos(b.th),s=Math.sin(b.th),dx=cx-b.x,dy=cy-b.y,lx=dx*c+dy*s,ly=-dx*s+dy*c;
   const qx=clamp(lx,-b.hx,b.hx),qy=clamp(ly,-b.hy,b.hy);
@@ -1763,6 +1774,8 @@ function stepBallsRebuilt(dt0,full){
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);
+    // fuel at rest in a CORRAL goes to that alliance's HUMAN PLAYER (the outpost supply the chute is fed from)
+    if((o.x<-0.06||o.x>L+0.06)&&sp<0.05){o.cT=(o.cT||0)+dt;if(o.cT>1){const al=o.x<0?'blue':'red';o.st='store';o.al=al;o.z=-5;o.vx=o.vy=0;o.cT=0;GAME.outpost[al]++;continue;}}else o.cT=0;
     if(sp<0.015){o.sl=(o.sl||0)+dt;if(o.sl>0.4){o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep: only wake if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       let near=false;for(const b of bots){const r=Math.max(b.hx,b.app?b.app.x1:0)+0.3;if(Math.abs(o.x-b.x)<r+b.hy&&Math.abs(o.y-b.y)<r+b.hy){near=true;break;}}
@@ -1771,9 +1784,10 @@ function stepBallsRebuilt(dt0,full){
     // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
     const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.z=hz+BALL_R;
-    if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;}
+    const cor=FM==='rebuilt'&&corralStep(o);
+    if(!cor){if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;}}
     if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.45;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.45;}
-    if(sd){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(BALL_R-d);o.y+=ny*(BALL_R-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}
+    if(sd&&!cor){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(BALL_R-d);o.y+=ny*(BALL_R-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}
     // intake: fuel in the mouth is grabbed by the spinning rollers and pulled in, not bumped away by the intake frame
     let inMouth=null,got=false;
     for(const it of ins){if(!it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
@@ -3099,7 +3113,7 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
   const d=pa.normalized?(pa.array instanceof Int16Array?32767:pa.array instanceof Uint16Array?65535:pa.array instanceof Int8Array?127:255):1;
   const wp=new Float32Array(pa.count*3);for(let k=0;k<pa.count;k++){v.set(pa.getX(k)/d,pa.getY(k)/d,pa.getZ(k)/d).applyMatrix4(M4);wp[3*k]=v.x+L/2;wp[3*k+1]=W/2-v.z;wp[3*k+2]=v.y;}
   const A=[],B=[],I=ix.array;for(let t=0;t<I.length;t+=3){const a=I[t],b=I[t+1],c=I[t+2];const cx=(wp[3*a]+wp[3*b]+wp[3*c])/3,mh=Math.max(wp[3*a+2],wp[3*b+2],wp[3*c+2]);
-    if((cx<0.25||cx>L-0.25)&&mh<0.97)B.push(a,b,c);else A.push(a,b,c);}
+    if(((cx>-0.06&&cx<0.25)||(cx>L-0.25&&cx<L+0.06))&&mh<0.97)B.push(a,b,c);else A.push(a,b,c);}   // the wall plane only (the outpost's corral and chute behind it stay clear)
   if(!B.length)return false;
   const uv=new Float32Array(pa.count*2);for(let k=0;k<pa.count;k++){uv[2*k]=wp[3*k+1]/0.35;uv[2*k+1]=wp[3*k+2]/0.35;}
   g.setAttribute('uv',new THREE.BufferAttribute(uv,2));const all=new (I.length>65535?Uint32Array:Uint16Array)(A.length+B.length);all.set(A,0);all.set(B,A.length);g.setIndex(new THREE.BufferAttribute(all,1));

@@ -19,7 +19,8 @@ const t=[0,0,0];
 function worldBBox(mesh,w){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const p of mesh.listPrimitives()){const a=p.getAttribute('POSITION');for(let i=0;i<a.getCount();i++){a.getElement(i,t);for(let k=0;k<3;k++){const v=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}}return {mn,mx};}
 // clear polycarbonate parts of the field elements (rendered transparent): the hub's lower front/rear panels and funnel,
 // and the tower's upper plastic. Its vinyl sits 6 mm in front of it and turns to jagged z-fighting once simplified: dropped.
-const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)/;
+// the outpost's upper and lower panels, its chute and the corral walls (game manual 5.9.2: polycarbonate) too
+const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
 const DROP=/Tower Upper Plastic Vinyl/;
 let kept=0,dropped=0;const stat=new Map();
 async function proc(path,skipRe,isPerim){
