@@ -4401,8 +4401,18 @@ const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.m
 // STUN finds each computer's public address; the PeerJS TURN servers relay the link when a direct one is blocked
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 const netRoom=c=>'awtybots5829-rebuilt-'+c.toLowerCase();
+// School and work Wi-Fi usually block direct links between computers (and the UDP that WebRTC uses), so the site's
+// /api/turn hands out Cloudflare TURN relay logins, including one on port 443 over TLS that such networks let through.
+// Asked once an hour; a slow or missing answer just leaves the built-in servers.
+const netApi=p=>(/\.vercel\.app$/.test(location.hostname)?'':'https://drive-trainer-5829.vercel.app')+'/api/'+p;
+const NET_TURN={at:0,servers:[]};
+function netIce(cb){const done=()=>{if(fin)return;fin=true;clearTimeout(tm);cb({...NET_ICE,iceServers:NET_TURN.servers.concat(NET_ICE.iceServers)});};let fin=false,tm=0;
+  if(NET_TURN.at&&performance.now()-NET_TURN.at<3600e3)return done();
+  tm=setTimeout(done,2500);
+  try{fetch(netApi('turn'),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{const l=d&&Array.isArray(d.iceServers)?d.iceServers.filter(x=>x&&x.urls):[];
+    if(l.length){NET_TURN.servers=l;NET_TURN.at=performance.now();}done();}).catch(done);}catch(e){done();}}
 const netLive=()=>ONL.role==='host'||ONL.role==='client';
-const NET_ROUTE="Found the room but couldn't open a link to the host's computer. School and work Wi-Fi often block links between computers: try a home network or a phone hotspot (both drivers can be on different networks).";
+const NET_ROUTE="Found the room but couldn't open a link to the host's computer, even through the relay. The network is blocking it: try a home network or a phone hotspot (both drivers can be on different networks).";
 function netLoad(cb,i){i=i||0;if(window.Peer)return cb();const sc=document.createElement('script');sc.src=PEERJS_URLS[i];sc.onload=cb;
   sc.onerror=()=>{sc.remove();if(i+1<PEERJS_URLS.length)netLoad(cb,i+1);else if(ONL.pend)netFail('Could not load the connection library. Check the internet connection.');};document.head.appendChild(sc);}
 function netSay(t){const el=$('netStatus');if(el)el.textContent=t;}
@@ -4454,8 +4464,8 @@ function netSeat(d){const taken=new Set(SPLIT.c.map(c=>c.S.alliance+c.S.station)
   for(const a of [al,al==='red'?'blue':'red'])for(const st of [1,2,3])if(!taken.has(a+st))return [a,st];return null;}
 // ---- host ----
 function netHost(code0){const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true);ONL.pend='host';ONL.try=()=>netHost();if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
-  netLoad(()=>{if(ONL.pend!=='host')return;pvLoadAll();const code=code0||netCode();let peer;
-    try{peer=new Peer(netRoom(code),{debug:0,config:NET_ICE});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open',re?'Reopening room '+code+'…':'Opening a room…');
+  netLoad(()=>netIce(ice=>{if(ONL.pend!=='host')return;pvLoadAll();const code=code0||netCode();let peer;
+    try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open',re?'Reopening room '+code+'…':'Opening a room…');
     peer.on('open',()=>{if(ONL.peer!==peer)return;ONL.rehostUntil=0;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
     peer.on('error',e=>{if(ONL.peer!==peer)return;
       if(e.type==='unavailable-id'){try{peer.destroy();}catch(x){}ONL.peer=null;   // code in use: the old room is still closing (reload) or another room has it
@@ -4463,7 +4473,7 @@ function netHost(code0){const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true)
       if(ONL.pend==='host'){netFail(netErr(e,code));return;}
       if(netLive()&&/network|server-error|socket/.test(e.type||''))toast("Lost the connection server. Drivers in the room keep playing; new drivers can't join until it reconnects.",true);});
     peer.on('connection',conn=>{conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
-    peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});});}
+    peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   const no=why=>{try{conn.send({t:'bye',why});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);};
   if(d.v!==NET_V){no("Your page and the host's page are different versions of the sim. Both reload the page, then join again.");return;}
@@ -4528,8 +4538,8 @@ function netBgKick(){const now=performance.now();if(ONL.role!=='host'||now-ONL.l
 function netJoin(code,re){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
   if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;
   netStage('lib',re?'Reconnecting to '+code+'…':'Getting ready…');netUi();
-  netLoad(()=>{if(ONL.pend!=='join')return;pvLoadAll();netStage('server',re?'Reconnecting to '+code+'…':'Reaching the connection server…');let peer;
-    try{peer=new Peer(undefined,{debug:0,config:NET_ICE});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;
+  netLoad(()=>netIce(ice=>{if(ONL.pend!=='join')return;pvLoadAll();netStage('server',re?'Reconnecting to '+code+'…':'Reaching the connection server…');let peer;
+    try{peer=new Peer(undefined,{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;
     peer.on('open',()=>{if(ONL.peer!==peer)return;netStage('route',re?'Reconnecting to '+code+'…':'Opening a link to room '+code+'…');
       const conn=peer.connect(netRoom(code),{reliable:true});ONL.host=conn;
       conn.on('open',()=>{if(ONL.host!==conn)return;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}});
@@ -4537,7 +4547,7 @@ function netJoin(code,re){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,
       conn.on('error',e=>{if(ONL.host===conn&&ONL.pend)netFail(netErr(e,code));});
       conn.on('close',()=>{if(ONL.host===conn)netHostLost();});});
     peer.on('error',e=>{if(ONL.peer!==peer)return;if(ONL.pend)netFail(netErr(e,code));});
-    peer.on('disconnected',()=>{if(ONL.peer===peer)setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});});}
+    peer.on('disconnected',()=>{if(ONL.peer===peer)setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 // the link to the host dropped: the host's page reloaded (robot change) or the network blinked. Get back in for a while.
 function netHostLost(){if(ONL.pend==='join'){netFail(ONL.stage==='hello'?'The host closed the link before letting you in. Try again in a moment.':NET_ROUTE);return;}
   if(ONL.role!=='client')return;const code=ONL.code;if(!ONL.retryUntil)ONL.retryUntil=Date.now()+30000;ONL.retryCode=code;
