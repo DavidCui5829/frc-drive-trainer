@@ -234,8 +234,10 @@ pulse = 3 s warning, white chase during the transition = this hub starts inactiv
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
 plate, `netZone`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
-(`hopCeil`), which adds capacity; while fuel bulges the net above the rim the robot is too tall for the trench (the
-collision switches to the taller map for the net footprint). The alliance slots on the score bar only show real drivers
+(`hopCeil`), which adds capacity. The net is not a wall: driving under the trench bar (or the tower supports), the bar
+presses the fuel under it down (foam fuel squeezes up to 2 cm), and fuel it cannot press down because the pile under it
+is packed is squeezed out of the net and drops to the floor behind the robot (`netSqueezeOut`). The bar presses fuel in
+an open hopper the same way. The alliance slots on the score bar only show real drivers
 (you, player 2 in splitscreen); the empty ones are left for online players later.
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
@@ -536,6 +538,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
 | `realistic.mjs` | realistic graphics on/off renders (post-processing served from `tests/vendor/pp/`) |
 | `ui.mjs` | screenshots of every menu screen, the match HUD and phone width |

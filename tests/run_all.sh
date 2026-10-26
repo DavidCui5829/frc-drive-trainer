@@ -22,6 +22,7 @@ run menu.mjs "$D"
 run loader.mjs "$D"
 run split.mjs "$D" 9995 blue
 run netfill.mjs "$D" 5829
+run netbar.mjs "$D"
 run tower.mjs "$D" 5829 net
 run tower.mjs "$D" 9995 net
 run match.mjs "$D"

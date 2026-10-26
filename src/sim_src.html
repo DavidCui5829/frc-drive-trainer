@@ -861,10 +861,22 @@ function netZone(slide){if(S.net===false||!RP.hop||RP.kind==='none')return null;
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();if(!z)return top;const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);if(d<=0)return top;
-  const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
-  let cz=Math.min(edge,z.rim-R+(R+NET.h)*dome);const P=player;if(P&&cz>top){const c=Math.cos(P.th),s=Math.sin(P.th),oh=overheadAt(P.x+x*c-y*s,P.y+x*s+y*c);if(oh<9&&oh>0.3)cz=Math.min(cz,oh-(P.tz||0)-R-0.004);}
-  return Math.max(top,cz);}
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();let cz=top;hopCeil.oh=false;
+  if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
+    if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
+      cz=Math.max(top,Math.min(edge,z.rim-R+(R+NET.h)*dome));}}
+  // an overhead bar (trench, tower supports) presses the fuel down (through the net, or in an open hopper): its underside
+  // against the top of the ball, so the edge of the bar starts pushing a ball down as soon as it reaches it; foam fuel
+  // squeezes by NET_SQ under it
+  const P=player;if(P&&RS.nearBar){const c=Math.cos(P.th),s=Math.sin(P.th),tz=P.tz||0,x0=P.x+x*c-y*s,y0=P.y+x*s+y*c;
+    // d: how far (horizontally) the nearest low overhead is from the fuel's centre (negative = right under it); checked
+    // where the fuel is now and where it will be at the next hopper step (4 ms), so a fast robot does not run the bar
+    // into the fuel between steps
+    for(const sd of [FMAP.sdfH,FMAP.sdfT])for(const k of [0,0.004]){const wx=x0+(P.vx||0)*k,wy=y0+(P.vy||0)*k,d=sdfAt(sd,wx,wy);if(d>=R)continue;let ox=wx,oy=wy;
+      if(d>0){const g=sdfGrad(sd,wx,wy),gl=Math.hypot(g[0],g[1])||1;ox-=g[0]/gl*(d+0.011);oy-=g[1]/gl*(d+0.011);}
+      const oh=overheadAt(ox,oy);if(oh<9&&oh>0.3){const lim=oh-tz-Math.sqrt(Math.max(0,R*R-Math.max(0,d)**2))-(z?0.004:0)+NET_SQ;if(lim<cz){cz=lim;hopCeil.oh=true;}}}}
+  return cz;}
+const NET_SQ=0.02;   // m a foam fuel squeezes under a bar pressing on the net
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
   const on=S.net!==false;RP.hop.top=B.top;RP.height=B.height;
   // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
@@ -932,8 +944,10 @@ function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p
    are what can hit the trench (0.565 m) or the tower supports (0.72 m). */
 function netField(z){const out=[];if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005,up=[];
   for(const o of RS.hb)if(o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1)up.push(o);if(!up.length)return out;const bh=bodyHeight()+0.005;
-  for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;}
-    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh)out.push([x,y,h]);}
+  // [x, y, net height, height of fuel right under it]: the slack net draped between fuel gives way under a bar, only the
+  // fuel itself (and the net on it) is hard
+  for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim,hh=0;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;if(r<R*0.9&&t>hh)hh=t;}
+    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh)out.push([x,y,h,hh]);}
   return out;}
 // lowest overhead obstacle (m) at a field point, from the 2 cm CAD grid (99 = open)
 function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 99;const v=FMAP.minz[j*FMAP.NX+i];return v>=60000?99:v/1000;}
@@ -958,7 +972,7 @@ function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return nu
   for(const [lx,ly,h] of pr){const hh=h[i0]+(h[i0+1]-h[i0])*w;if(hh<=TRENCH_CLEAR)continue;out.push(tur?[tx+lx*ca-ly*sa,ty+lx*sa+ly*ca,hh]:[lx,ly,hh]);}return out;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
-  const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=b.isPlayer&&RS.netPts&&RS.netPts.length?FMAP.sdfH:null;
+  const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,hsd=hp&&hp.length?FMAP.sdfTr:null;  // a raised hood: checked against the trench roof too
   if(sdfAt(sd,b.x,b.y)>reach&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
@@ -966,7 +980,6 @@ function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
-  if(nsd)for(const [lx,ly,h] of RS.netPts){const sd2=h>0.715?FMAP.sdfT:h>0.562?FMAP.sdfH:null;if(!sd2)continue;const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd2,px,py);if(d<0)pen.push([d,lx,ly,sd2]);}
   if(!pen.length)return;b.fieldT=simTime;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
     if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;const d=sdfAt(sdx,px,py);if(d>=0)continue;
@@ -1397,7 +1410,9 @@ function stepHopper(dt){
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
   if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
-  RS.jam=0;RS.pack=0;const n=RS.hb.length;{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
+  RS.jam=0;RS.pack=0;const n=RS.hb.length;
+  // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
+  RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
     RS.netPts=netField(z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
   if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;RS.armJam=0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
@@ -1418,7 +1433,20 @@ function stepHopper(dt){
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
     const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);}}
+  // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
+  // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
+  // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
+  if(RS.nearBar){const out=[],D=2*BALL_R;for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
+      for(const q of RS.hb){if(q===o||q.hz>o.hz)continue;const d=Math.hypot(o.hx-q.hx,o.hy-q.hy,o.hz-q.hz);if(D-d>crush)crush=D-d;}
+      if(crush>0.02)out.push([crush,o]);}
+    out.sort((p,q)=>q[0]-p[0]);for(const [,o] of out.slice(0,4))netSqueezeOut(o);}
 }
+function netSqueezeOut(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),vl=b.vx*c+b.vy*s,vy=-b.vx*s+b.vy*c,m=Math.hypot(vl,vy);
+  let ux=-1,uy=0;if(m>0.05){ux=-vl/m;uy=-vy/m;}
+  // out past the bumpers along u, from where the fuel is
+  const R=BALL_R,tx=ux>1e-6?(b.hx-o.hx)/ux:ux<-1e-6?(-b.hx-o.hx)/ux:1e9,ty=uy>1e-6?(b.hy-o.hy)/uy:uy<-1e-6?(-b.hy-o.hy)/uy:1e9,t=Math.min(tx,ty)+R+0.03;
+  const lx=o.hx+ux*t,ly=o.hy+uy*t;hopRemove(o);o.st='air';o.x=b.x+lx*c-ly*s;o.y=b.y+lx*s+ly*c;o.z=(b.tz||0)+netRim()+R+0.02;
+  o.vx=b.vx+(ux*c-uy*s)*0.8;o.vy=b.vy+(ux*s+uy*c)*0.8;o.vz=0.3;o.squeezedOut=true;RS.squeezed=(RS.squeezed||0)+1;}
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hx<H.x0+R){o.hx=H.x0+R;if(o.hvx<0)o.hvx=-o.hvx*e;}
   if(o.hx>front-R){RS.jam=Math.max(RS.jam,o.hx-(front-R));o.hx=front-R;if(o.hvx>0)o.hvx=-o.hvx*e;}
