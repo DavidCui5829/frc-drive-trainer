@@ -297,7 +297,16 @@ patches. Off by default; Graphics: Auto still lowers resolution if the frame rat
 
 **Lighting (always on):** a dim hemisphere ambient, a warm key light from the stage truss that casts the shadows, two
 soft spot-light pools over the field that fall off toward the walls, a cool back light that rims the robots, and an
-environment map of a dark hall with overhead fixtures for reflections. ACES filmic tone mapping.
+environment map of a dark hall with a grid of overhead point lights for reflections (the Lexan is glossy enough to pick
+them up). ACES filmic tone mapping. **Arena (from a photo of an event):** dark walls and stands, and a dark roof covered in a
+grid of bright point lights with soft glows.
+
+**Driver stations (from a photo of 5829's station):** on each shelf the laptop on an aluminium stand running an Elastic
+dashboard (your own station's is live: the robot on the field widget, fuel held, shooter ready, intake down, battery,
+mode and match time), a black and a green Xbox controller, the FMS e-stop box, a velcro strip and the ethernet / USB
+cables; hanging from the top rail on the drivers' side, a red dot-matrix team sign ("5829  Ready") and the amber stack
+light, kept to the right so it does not block the line to the hub. The shelf (aluminium) and the sponsor panel are
+solid, not polycarbonate.
 
 **Carpet:** `assets/carpet.jpg` + `carpet_n.jpg`, a seamless 512 px tile (~16 cm of carpet) made from a photo of grey
 loop-pile field carpet: lighting and local contrast flattened, then made tileable with minimum-error seam cuts
