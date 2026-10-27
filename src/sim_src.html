@@ -4556,7 +4556,7 @@ const netRoom=c=>'awtybots5829-rebuilt-'+c.toLowerCase();
 // STUN server is kept: browsers slow down when given many servers.
 // the hosted site (Cloudflare Worker cf/worker.js; the Vercel copy in deploy/ works the same way). A page served from
 // any http(s) address calls its own APIs; the single-file copy (file://) and the claude.ai preview use SITE_HOME
-const SITE_HOME='https://drive-trainer-5829.vercel.app/';
+const SITE_HOME='https://frc-drive-trainer.davidcuizhh1.workers.dev/';
 const ON_SITE=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),API_BASE=ON_SITE?'':SITE_HOME.replace(/\/$/,'');
 const netApi=p=>API_BASE+'/api/'+p;
 const NET_TURN={at:0,servers:[]};
