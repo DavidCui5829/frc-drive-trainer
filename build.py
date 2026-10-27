@@ -4,6 +4,7 @@ Outputs (all in dist/):
   index.html        one self-contained file (every model embedded as base64). Double-click to run, or share it.
   standalone.html   the same page without the <html>/<head> wrapper (what gets published as a claude.ai artifact).
   vercel/           index.html that loads assets/ as separate cached files, plus vercel.json. Deploy this folder.
+  vercel-cf/        the same page for Vercel with /api and /admin forwarded to the Cloudflare Worker (no Vercel storage).
 """
 import base64, json, os, shutil
 
@@ -112,6 +113,14 @@ shutil.copytree(os.path.join(vd, 'assets'), os.path.join(cfd, 'assets'))
 for f in ('index.html', 'version.json'):
     shutil.copy(os.path.join(vd, f), os.path.join(cfd, f))
 shutil.copytree(os.path.join(ROOT, 'cf', 'seed'), os.path.join(cfd, 'seed'))
+# Vercel copy for school networks that block workers.dev: the same page and assets as static files, and vercel.json
+# forwards /api/* and /admin to the Worker, so the browser only talks to vercel.app (no Vercel functions or storage)
+vcd = os.path.join(DIST, 'vercel-cf')
+shutil.rmtree(vcd, ignore_errors=True)
+shutil.copytree(os.path.join(vd, 'assets'), os.path.join(vcd, 'assets'))
+for f in ('index.html', 'version.json'):
+    shutil.copy(os.path.join(vd, f), os.path.join(vcd, f))
+shutil.copy(os.path.join(ROOT, 'deploy', 'vercel-cf.json'), os.path.join(vcd, 'vercel.json'))
 open(os.path.join(cfd, '_headers'), 'w').write('/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/seed/*\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
 print('version', VERSION['v'], '·', end=' ')
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')

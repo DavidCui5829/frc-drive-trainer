@@ -326,6 +326,7 @@ export default {
     if (p === '/admin') return new Response(ADMIN_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
       'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
     if (p === '/api/turn') return turn(env);
+    if (p === '/api/whoami') { const h = k => req.headers.get(k); return json({ cf: h('CF-Connecting-IP'), xff: h('X-Forwarded-For'), real: h('X-Real-IP'), vff: h('X-Vercel-Forwarded-For'), origin: h('Origin') }); }   // TEMP
     try {
       await init(env);
       if (p === '/api/lb') return await leaderboard(req, env, url);
