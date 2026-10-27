@@ -36,7 +36,25 @@ const cleanCfg = c => {
   return Object.keys(o).length ? o : null;
 };
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key' };
-const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS } });
+const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...CORS } });
+
+// ---------- abuse limits ----------
+// writes per connection (IP) per minute, counted in this Worker instance: enough for any driver, too few to flood
+// the free plan's daily writes
+const LIMITS = { score: 30, replay: 10, room: 30 }, hits = new Map();
+function tooMany(req, kind) {
+  const ip = req.headers.get('CF-Connecting-IP') || 'local', k = kind + '|' + ip, now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
+  h.push(now); hits.set(k, h);
+  if (hits.size > 5000) hits.clear();
+  return h.length > LIMITS[kind];
+}
+// constant-time comparison of the owner key
+function sameKey(a, b) {
+  a = String(a || ''); b = String(b || '');
+  let d = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) | 0) ^ (b.charCodeAt(i) | 0);
+  return d === 0;
+}
 
 // ---------- storage setup (once per Worker instance) ----------
 let ready = null;
@@ -52,6 +70,7 @@ async function setup(env) {
     'CREATE TABLE IF NOT EXISTS logs (at INTEGER NOT NULL, ev TEXT NOT NULL)',
     'CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT, drivers INTEGER, robot TEXT, match INTEGER, hash TEXT, at INTEGER)',
     'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
+    'CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)',
   ].map(q => env.DB.prepare(q)));
   const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
   if (seeded) return;
@@ -89,7 +108,20 @@ async function repKey(env, board, robot, name, ts) {
 }
 
 const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
-const ownerOk = (req, env) => !!env.ADMIN_KEY && String(env.ADMIN_KEY).length >= 8 && req.headers.get('X-Admin-Key') === String(env.ADMIN_KEY);
+// owner reads: the ADMIN_KEY secret (8+ characters), only from this site's own pages, and 10 wrong keys from one
+// connection lock owner reads from it for an hour
+async function ownerOk(req, env, url) {
+  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 8) return false;
+  const origin = req.headers.get('Origin');
+  if (origin && origin !== url.origin) return false;
+  const ip = req.headers.get('CF-Connecting-IP') || 'local', now = Date.now();
+  const f = await env.DB.prepare('SELECT n, at FROM fails WHERE ip = ?').bind(ip).first();
+  if (f && f.n >= 10 && now - f.at < 3600e3) return false;
+  if (sameKey(req.headers.get('X-Admin-Key'), env.ADMIN_KEY)) return true;
+  const n = f && now - f.at < 3600e3 ? f.n + 1 : 1;
+  await env.DB.prepare('INSERT OR REPLACE INTO fails (ip, n, at) VALUES (?, ?, ?)').bind(ip, n, now).run();
+  return false;
+}
 
 // every robot's top 10 on a board (best per driver is all the table keeps)
 async function ranked(env, board) {
@@ -112,7 +144,7 @@ async function pruneReps(env, board, top) {
 async function leaderboard(req, env, url) {
   const q = url.searchParams, m = req.method;
   if (m === 'GET' && (q.get('logs') || q.get('views'))) {
-    if (!ownerOk(req, env)) return json({ error: 'not found' }, 404);
+    if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
     if (q.get('logs')) {
       await env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(Date.now() - LOG_DAYS * 864e5).run();
       const { results } = await env.DB.prepare('SELECT at, ev FROM logs ORDER BY at DESC LIMIT 2000').all();
@@ -148,6 +180,7 @@ async function leaderboard(req, env, url) {
     return json({ board, entries });
   }
   if (m === 'PUT') {
+    if (tooMany(req, 'replay')) return json({ error: 'too many requests' }, 429);
     const board = String(q.get('board') || ''), B = BOARDS[board], robot = String(q.get('robot') || ''), name = cleanName(q.get('name')), ts = Number(q.get('ts'));
     const refuse = async (code, why) => { await logEv(env, { k: 'replay refused', board, robot, name, ts, why }); return json({ error: why }, code); };
     if (!B || !ROBOTS.includes(robot) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
@@ -163,6 +196,7 @@ async function leaderboard(req, env, url) {
     return json({ ok: true, rep: id });
   }
   if (m === 'POST') {
+    if (tooMany(req, 'score')) return json({ error: 'too many requests' }, 429);
     let body = {};
     try { body = await req.json(); } catch (e) {}
     const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
@@ -202,6 +236,7 @@ async function rooms(req, env, url) {
       .sort((a, b) => (a.drivers >= ROOM_MAX) - (b.drivers >= ROOM_MAX) || a.host.localeCompare(b.host));
     return json({ rooms: out });
   }
+  if (m === 'POST' || m === 'DELETE') { if (tooMany(req, 'room')) return json({ error: 'too many requests' }, 429); }
   if (m === 'POST') {
     let body = {};
     try { body = await req.json(); } catch (e) {}
@@ -257,6 +292,8 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     if (!p.startsWith('/api/') && p !== '/admin') return env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    const size = Number(req.headers.get('Content-Length') || 0);
+    if (size > (req.method === 'PUT' ? REP_MAX : 16384)) return json({ error: 'too large' }, 413);
     if (p === '/admin') return new Response(ADMIN_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
       'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
     if (p === '/api/turn') return turn(env);

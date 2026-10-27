@@ -112,6 +112,6 @@ shutil.copytree(os.path.join(vd, 'assets'), os.path.join(cfd, 'assets'))
 for f in ('index.html', 'version.json'):
     shutil.copy(os.path.join(vd, f), os.path.join(cfd, f))
 shutil.copytree(os.path.join(ROOT, 'cf', 'seed'), os.path.join(cfd, 'seed'))
-open(os.path.join(cfd, '_headers'), 'w').write('/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
+open(os.path.join(cfd, '_headers'), 'w').write('/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/seed/*\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
 print('version', VERSION['v'], '·', end=' ')
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')

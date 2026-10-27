@@ -58,6 +58,15 @@ try {
   R.bad = (await room({ code: 'ab', key: K1 })).code;
   await j('/api/rooms?code=ABCD&key=' + K1, { method: 'DELETE' });R.afterDel = (await j('/api/rooms')).d.rooms.length;
   R.turn = (await j('/api/turn')).d;R.admin = (await j('/admin')).code;R.page = (await fetch(U + '/')).headers.get('cache-control');
+  R.nosniff = (await fetch(U + '/')).headers.get('x-content-type-options');
+  // security: owner reads from another website are refused even with the right key; oversized bodies are refused;
+  // posting scores faster than 30 a minute is refused; 10 wrong owner keys lock owner reads for that connection
+  R.crossSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://evil.example' } })).code;
+  R.sameSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: U } })).code;
+  R.tooLarge = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', pad: 'x'.repeat(20000) }) })).code;
+  let flood = 0;for (let i = 0; i < 40; i++) { if ((await post('Flood' + i, 1)).code === 429) { flood = i; break; } }R.floodStopsAt = flood;
+  for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-xxxx' } });
+  R.lockedOut = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).code;
 } catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); stop(1); }
 console.log(JSON.stringify(R));
 const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep === 'application/octet-stream' && R.oldPage === 409 && R.drill === 200 && R.notDs === 400 &&
@@ -65,5 +74,6 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.logsNoKey === 404 && R.logsBadKey === 404 && R.logKinds.join() === 'new best,replay posted,replay refused,score kept,score refused' && R.cfg === '{"auto":"drive","stock":true,"mass":58.97,"rotCap":"bdriveb"}' &&
   R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&
   R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 &&
-  R.turn.provider === null && R.admin === 200 && R.page === 'no-cache';
+  R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
+  R.crossSite === 404 && R.sameSite === 200 && R.tooLarge === 413 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
 console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);

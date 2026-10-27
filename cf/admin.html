@@ -25,7 +25,7 @@ h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}a{color:var(--gold-2)}.emp
 <header><h1>Drive Trainer · owner<small>owner only (owner key)</small></h1>
 <nav role="tablist"><button role="tab" data-t="log" aria-selected="true">Activity</button><button role="tab" data-t="views">Replay views</button><button role="tab" data-t="board">Leaderboard</button></nav>
 <span class="sp"></span><span id="st">loading…</span><button class="btn" id="re">Refresh</button><button class="btn" id="out">Forget key</button></header>
-<form id="keyForm" hidden style="max-width:420px;margin:40px auto;padding:0 16px"><h2>Owner key</h2><p style="color:var(--dim)">The ADMIN_KEY secret set in the Cloudflare Worker settings. It is kept in this browser only.</p><div class="bar"><input id="keyIn" type="password" autocomplete="current-password" aria-label="Owner key" placeholder="Owner key"><button class="btn" type="submit">Open</button></div><p id="keyMsg" style="color:var(--red)"></p></form>
+<form id="keyForm" hidden style="max-width:420px;margin:40px auto;padding:0 16px"><h2>Owner key</h2><p style="color:var(--dim)">The ADMIN_KEY secret set in the Cloudflare Worker settings. It is kept only until this tab closes.</p><div class="bar"><input id="keyIn" type="password" autocomplete="current-password" aria-label="Owner key" placeholder="Owner key"><button class="btn" type="submit">Open</button></div><p id="keyMsg" style="color:var(--red)"></p></form>
 <main>
 <section id="t-log"><div class="cards" id="logCards"></div>
   <div class="bar"><input id="q" placeholder="Search driver, robot, reason…" aria-label="Search the log"><select id="kind" aria-label="Event type"><option value="">All events</option></select></div>
@@ -71,15 +71,15 @@ function drawBoards(){var box=$('boards');box.textContent='';var views={};D.view
     E.forEach(function(e,i){var rp;if(e.rep){rp=document.createElement('a');rp.href=PUB+'/?replay='+encodeURIComponent('match/'+e.rep).replace('%2F','/');rp.target='_blank';rp.rel='noopener';rp.textContent='Watch'}else rp=el('span','none','k bad');
       tb.appendChild(row([num(i+1),el('td',e.name),num(e.value),el('td',when(e.ts)),rp,num(views[runKey(e)]||0)]))});
     t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
-function key(){try{return localStorage.getItem('dt-owner-key')||''}catch(e){return ''}}
+function key(){try{return sessionStorage.getItem('dt-owner-key')||''}catch(e){return ''}}
 function askKey(msg){$('keyForm').hidden=false;document.querySelector('main').hidden=true;$('keyMsg').textContent=msg||'';$('st').textContent='';$('keyIn').focus()}
-$('keyForm').onsubmit=function(e){e.preventDefault();try{localStorage.setItem('dt-owner-key',$('keyIn').value.trim())}catch(x){}$('keyIn').value='';load()};
-$('out').onclick=function(){try{localStorage.removeItem('dt-owner-key')}catch(e){}askKey('')};
+$('keyForm').onsubmit=function(e){e.preventDefault();try{sessionStorage.setItem('dt-owner-key',$('keyIn').value.trim())}catch(x){}$('keyIn').value='';load()};
+$('out').onclick=function(){try{sessionStorage.removeItem('dt-owner-key')}catch(e){}askKey('')};
 function load(){if(!key()){askKey('');return}$('keyForm').hidden=true;document.querySelector('main').hidden=false;$('st').textContent='loading…';
   var j=function(u){return fetch(u,{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(r.status===404&&u.indexOf('board=')<0){var e=new Error('key');e.key=1;throw e}if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
   Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
-    drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{localStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
+    drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{sessionStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
 $('q').oninput=drawLog;$('kind').onchange=drawLog;$('re').onclick=load;load();
 </script></body></html>
