@@ -17,8 +17,8 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
 - **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
   screen so the game opens fully rendered, and the AwtyBots green-and-gold theme.
 
-Live copy: <https://frc-drive-trainer.davidcuizhh1.workers.dev> (Cloudflare). The old Vercel address,
-<https://drive-trainer-5829.vercel.app>, redirects there.
+Live copy: <https://drive-trainer-5829.vercel.app> (pages on Vercel, data on Cloudflare), also
+<https://5829-sim.pages.dev> and <https://frc-drive-trainer.davidcuizhh1.workers.dev> (all the same data).
 
 Everything is one HTML file plus a handful of compressed models. No server and no install: open `dist/index.html`.
 
@@ -710,8 +710,12 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
     `5829-sim`, framework preset None, build command empty, **root directory empty (the repo root: `wrangler.jsonc` there points the build at `pages/public`)**. Every push then deploys it too.
     Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev --service SITE=frc-drive-trainer` at the
     repo root.
-- **Vercel (old address, now a redirect):** `deploy/redirect/vercel.json` sends every path (with its query) to the
-  Cloudflare site; deploy that folder to the `drive-trainer-5829` project with `npx vercel deploy --prod`. The full
+- **Vercel (for school networks that block `workers.dev`):** `dist/vercel-cf/` (written by `build.py`) is the same page
+  as static files, and its `vercel.json` (from `deploy/vercel-cf.json`) forwards `/api/*` and `/admin` to the Worker with
+  Vercel's caching off, so the browser only talks to `vercel.app` and Vercel stores nothing (no functions, no Blob).
+  Deploy it to the `drive-trainer-5829` project after each change: `python3 build.py && cd dist/vercel-cf && npx vercel
+  deploy --prod`. The Worker counts limits and owner-key lockouts per player from Vercel's `X-Vercel-Forwarded-For`
+  (and per connection with a higher cap). `deploy/redirect/` is the plain redirect used before this. The full
   Vercel version is still buildable: `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
   `dist/vercel/` also carries `api/lb.js` + `package.json` (the leaderboard function and its `@vercel/blob` dependency);

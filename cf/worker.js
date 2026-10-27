@@ -39,14 +39,25 @@ const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...CORS } });
 
 // ---------- abuse limits ----------
-// writes per connection (IP) per minute, counted in this Worker instance: enough for any driver, too few to flood
-// the free plan's daily writes
-const LIMITS = { score: 30, replay: 10, room: 30 }, hits = new Map();
-function tooMany(req, kind) {
-  const ip = req.headers.get('CF-Connecting-IP') || 'local', k = kind + '|' + ip, now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
+// The pages on Vercel (for school networks that block workers.dev) reach this Worker through Vercel, so every player
+// arrives from Vercel's connection; Vercel names the player in X-Vercel-Forwarded-For (it overwrites any value a browser
+// sends). Limits count per player, and per connection with a higher cap, because a direct caller could fake that header.
+const conn = req => req.headers.get('CF-Connecting-IP') || 'local';
+const player = req => { const v = (req.headers.get('X-Vercel-Forwarded-For') || '').split(',')[0].trim(); return v ? 'v:' + v.slice(0, 64) : conn(req); };
+// the site's own pages: this Worker's address, the short Pages address and the Vercel copy
+const ORIGINS = ['https://5829-sim.pages.dev', 'https://drive-trainer-5829.vercel.app'];
+// writes per player per minute, counted in this Worker instance: enough for any driver, too few to flood the free
+// plan's daily writes (CONN_X times that per connection)
+const LIMITS = { score: 30, replay: 10, room: 30 }, CONN_X = 20, hits = new Map();
+function count(k) {
+  const now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
   h.push(now); hits.set(k, h);
+  return h.length;
+}
+function tooMany(req, kind) {
   if (hits.size > 5000) hits.clear();
-  return h.length > LIMITS[kind];
+  const byPlayer = count(kind + '|p|' + player(req)), byConn = count(kind + '|c|' + conn(req));
+  return byPlayer > LIMITS[kind] || byConn > LIMITS[kind] * CONN_X;
 }
 // constant-time comparison of the owner key
 function sameKey(a, b) {
@@ -109,17 +120,19 @@ async function repKey(env, board, robot, name, ts) {
 
 const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
 // owner reads: the ADMIN_KEY secret (6+ characters), only from this site's own pages, and 10 wrong keys from one
-// connection lock owner reads from it for an hour
+// player (50 from one connection) lock owner reads from it for an hour
 async function ownerOk(req, env, url) {
   if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 6) return false;
   const origin = req.headers.get('Origin');
-  if (origin && origin !== url.origin) return false;
-  const ip = req.headers.get('CF-Connecting-IP') || 'local', now = Date.now();
-  const f = await env.DB.prepare('SELECT n, at FROM fails WHERE ip = ?').bind(ip).first();
-  if (f && f.n >= 10 && now - f.at < 3600e3) return false;
+  if (origin && origin !== url.origin && !ORIGINS.includes(origin)) return false;
+  const now = Date.now(), ids = [[player(req), 10], ['c:' + conn(req), 50]], rows = [];
+  for (const [id, max] of ids) {
+    const f = await env.DB.prepare('SELECT n, at FROM fails WHERE ip = ?').bind(id).first(), live = f && now - f.at < 3600e3;
+    if (live && f.n >= max) return false;
+    rows.push([id, live ? f.n + 1 : 1]);
+  }
   if (sameKey(req.headers.get('X-Admin-Key'), env.ADMIN_KEY)) return true;
-  const n = f && now - f.at < 3600e3 ? f.n + 1 : 1;
-  await env.DB.prepare('INSERT OR REPLACE INTO fails (ip, n, at) VALUES (?, ?, ?)').bind(ip, n, now).run();
+  for (const [id, n] of rows) await env.DB.prepare('INSERT OR REPLACE INTO fails (ip, n, at) VALUES (?, ?, ?)').bind(id, n, now).run();
   return false;
 }
 
@@ -326,7 +339,6 @@ export default {
     if (p === '/admin') return new Response(ADMIN_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
       'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
     if (p === '/api/turn') return turn(env);
-    if (p === '/api/whoami') { const h = k => req.headers.get(k); return json({ cf: h('CF-Connecting-IP'), xff: h('X-Forwarded-For'), real: h('X-Real-IP'), vff: h('X-Vercel-Forwarded-For'), origin: h('Origin') }); }   // TEMP
     try {
       await init(env);
       if (p === '/api/lb') return await leaderboard(req, env, url);

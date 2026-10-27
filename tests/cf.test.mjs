@@ -71,6 +71,14 @@ try {
   R.crossSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://evil.example' } })).code;
   R.sameSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: U } })).code;
   R.tooLarge = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', pad: 'x'.repeat(20000) }) })).code;
+  // players behind Vercel (X-Vercel-Forwarded-For) are counted one by one: one player's flood or wrong keys do not
+  // stop another, and the Vercel copy may read owner data
+  R.vercelOwner = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://drive-trainer-5829.vercel.app' } })).code;
+  const vpost = (who, i) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': who }, body: JSON.stringify({ board: 'match', name: 'V' + i, value: 1, robot: '5829', view: 'ds', rv: 1 }) });
+  let vf = 0;for (let i = 0; i < 40; i++) { if ((await vpost('10.0.0.1', i)).code === 429) { vf = i; break; } }
+  R.vFlood = [vf, (await vpost('10.0.0.2', 99)).code];
+  for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-yyyy', 'X-Vercel-Forwarded-For': '10.0.0.3' } });
+  R.vLock = [(await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY, 'X-Vercel-Forwarded-For': '10.0.0.3' } })).code, (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY, 'X-Vercel-Forwarded-For': '10.0.0.4' } })).code];
   let flood = 0;for (let i = 0; i < 40; i++) { if ((await post('Flood' + i, 1)).code === 429) { flood = i; break; } }R.floodStopsAt = flood;
   for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-xxxx' } });
   R.lockedOut = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).code;
@@ -84,5 +92,5 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
   R.impNoKey === 404 && R.imp.join() === '200,1,1' && R.impAgain === 409 && R.impView &&
   R.impLog === '[{"at":"2026-10-27T03:00:00.000Z","k":"new best","board":"match","robot":"5829","name":"Old b","value":500,"cfg":{"auto":"drive"},"rank":2,"from":"vercel"}]' &&
-  R.crossSite === 404 && R.sameSite === 200 && R.tooLarge === 413 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
+  R.crossSite === 404 && R.sameSite === 200 && R.vercelOwner === 200 && R.vFlood[0] === 30 && R.vFlood[1] === 200 && R.vLock.join() === '404,200' && R.tooLarge === 413 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
 console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);
