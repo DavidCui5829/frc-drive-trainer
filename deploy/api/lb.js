@@ -21,7 +21,15 @@ const TOP = 10, REP_MAX = 4e6;
 const repKey = (board, robot, name, ts) => crypto.createHmac('sha256', process.env.BLOB_READ_WRITE_TOKEN || 'local')
   .update([board, robot, name.toLowerCase(), ts].join('|')).digest('hex').slice(0, 32);
 const repId = (robot, name, ts) => `${robot}_${hex(name)}_${ts}`;
-async function replays(board) {
+// Blob list() calls are the store's scarce "advanced operations" (2,000 a month on the free plan). Listings are kept in
+// this function instance for CACHE_MS and reused; this instance's own writes update them at once, and a miss that
+// matters (a replay id or a run that is not in the cached list) reads the store again before answering. GET board
+// listings are also cached by Vercel's CDN for a few seconds (see the GET handler).
+const CACHE_MS = 20000, memo = new Map();
+async function cached(key, fn, fresh) { const c = memo.get(key); if (!fresh && c && Date.now() - c.at < CACHE_MS) return c.v; const v = await fn(); memo.set(key, { at: Date.now(), v }); return v; }
+const replays = (board, fresh) => cached('r' + board, () => replaysRaw(board), fresh);
+const entries = (board, fresh) => cached('e' + board, () => entriesRaw(board), fresh);
+async function replaysRaw(board) {
   const out = new Map(); let cursor;
   do {
     const r = await list({ prefix: `lbrep/${board}/`, limit: 1000, cursor });
@@ -39,7 +47,7 @@ function topIds(all, hi) {
 // recordings whose run left the top 10 (or was replaced by a better one)
 async function pruneReplays(board, all, hi) {
   const keep = topIds(all, hi), reps = await replays(board), gone = [...reps].filter(([id]) => !keep.has(id)).map(([, url]) => url);
-  if (gone.length) await del(gone).catch(() => {});
+  if (gone.length) { await del(gone).catch(() => {}); for (const [id, url] of [...reps]) if (gone.includes(url)) reps.delete(id); }
 }
 
 const BOARDS = {
@@ -69,7 +77,7 @@ async function listAll(prefix) {
   return out;
 }
 
-async function entries(board) {
+async function entriesRaw(board) {
   const out = []; let cursor;
   do {
     const r = await list({ prefix: `lb/${board}/`, limit: 1000, cursor });
@@ -127,7 +135,7 @@ module.exports = async (req, res) => {
       const board = String(req.query.board || 'match'), B = BOARDS[board];
       if (!B) return res.status(400).json({ error: 'unknown board' });
       if (req.query.rep) {   // one recording, passed through so the page can read it from its own site
-        const id = String(req.query.rep), url = (await replays(board)).get(id);
+        const id = String(req.query.rep), url = (await replays(board)).get(id) || (await replays(board, true)).get(id);
         if (!url) return res.status(404).json({ error: 'no such replay' });
         const viewer = cleanName(req.query.by) || '(no name)';
         const [r] = await Promise.all([fetch(url), put(`views/${board}/${Date.now()}_${id}_${hex(viewer)}.txt`, '1', { access: 'public', addRandomSuffix: true, contentType: 'text/plain' }).catch(() => {})]);
@@ -136,6 +144,7 @@ module.exports = async (req, res) => {
         return res.status(200).send(Buffer.from(await r.arrayBuffer()));
       }
       const [all, reps] = await Promise.all([entries(board), replays(board)]); const rb = String(req.query.robot || 'all');
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=15, stale-while-revalidate=30');
       const e = rb !== 'all' ? all.filter(x => x.robot === rb) : all, top = topIds(all, !!B.hi);
       return res.status(200).json({ board, entries: bestPer(e, !!B.hi).slice(0, 50).map(({ url, ...r }) => {
         const id = repId(r.robot, r.name, r.ts); return reps.has(id) && top.has(id) ? { ...r, rep: id } : r; }) });
@@ -148,10 +157,10 @@ module.exports = async (req, res) => {
       let buf = req.body;
       if (!Buffer.isBuffer(buf)) { const parts = []; for await (const c of req) parts.push(c); buf = Buffer.concat(parts); }
       if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || buf.slice(0, 4).toString() === 'DTR1')) return refuse(400, 'not a replay');
-      const all = await entries(board), id = repId(robot, name, ts);
+      const id = repId(robot, name, ts);let all = await entries(board);if (!topIds(all, !!B.hi).has(id)) all = await entries(board, true);
       if (!topIds(all, !!B.hi).has(id)) return refuse(409, 'not in the top 10');
-      await put(`lbrep/${board}/${id}.dtreplay`, buf, { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream' });
-      await pruneReplays(board, all, !!B.hi);
+      const up = await put(`lbrep/${board}/${id}.dtreplay`, buf, { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream' });
+      (await replays(board)).set(id, up.url);await pruneReplays(board, all, !!B.hi);
       await logEv({ k: 'replay posted', board, robot, name, ts, kb: Math.round(buf.length / 1024) });
       return res.status(200).json({ ok: true, rep: id });
     }
@@ -172,10 +181,11 @@ module.exports = async (req, res) => {
       const keep = mine.find(x => (B.hi ? x.value >= value : x.value <= value));
       if (keep) { await logEv({ k: 'score kept', ...ev, value, best: keep.value }); return res.status(200).json({ ok: true, best: keep.value, improved: false }); }
       const ts = Date.now();
-      await put(`lb/${board}/${value}_${robot}_${hex(name)}_${ts}.txt`, '1', { access: 'public', addRandomSuffix: false, contentType: 'text/plain' });
+      const nb = await put(`lb/${board}/${value}_${robot}_${hex(name)}_${ts}.txt`, '1', { access: 'public', addRandomSuffix: false, contentType: 'text/plain' });
       if (mine.length) await del(mine.map(x => x.url));
+      const was = await entries(board), now = was.filter(x => !mine.includes(x)).concat([{ value, robot, name, ts, url: nb && nb.url }]);memo.set('e' + board, { at: (memo.get('e' + board) || {}).at || Date.now(), v: now });
       // where the run now stands among that robot's drivers; the top 10 may attach their recording
-      const all = (await entries(board)).filter(x => !mine.includes(x)).concat([{ value, robot, name, ts }]).filter((x, i, a) => a.findIndex(y => y.name === x.name && y.robot === x.robot && y.ts === x.ts) === i);
+      const all = now.filter((x, i, a) => a.findIndex(y => y.name === x.name && y.robot === x.robot && y.ts === x.ts) === i);
       const rank = bestPer(all.filter(x => x.robot === robot), !!B.hi).findIndex(x => x.ts === ts && x.name === name) + 1;
       if (mine.length) await pruneReplays(board, all.filter(x => !mine.some(m => m.ts === x.ts && m.name === x.name)), !!B.hi);
       await logEv({ k: 'new best', ...ev, value, ts, rank, was: mine.length ? (B.hi ? Math.max : Math.min)(...mine.map(x => x.value)) : null });

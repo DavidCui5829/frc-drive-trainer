@@ -37,10 +37,12 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   await call('PUT',{query:{board:'match',robot:'5829',name:'Pro10',ts:last.ts,key:last.repKey},body:gz});
   const g2=(await call('GET',{query:{board:'match',robot:'5829'}})).d.entries;R.acePruned=![...store.keys()].some(k=>k.includes('lbrep/')&&k.includes(Buffer.from('Ace').toString('hex')));
   R.aceRep2=(g2.find(e=>e.name==='Ace')||{}).rep||null;R.lateUp=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:gz})).code;
+  // ten board views in a row cost one listing of scores and one of recordings (cached), not twenty
+  {let n=0;const L0=blob.list;blob.list=async a=>{n++;return L0(a);};for(let i=0;i<10;i++)await call('GET',{query:{board:'match',robot:'5829'}});R.listsFor10Gets=n;blob.list=L0;}
   // improving your own best replaces the old recording's run
   const p2=(await post('Pro1',400)).d;R.pro1Rank=p2.rank;
   console.log(JSON.stringify({...R,first:{rank:a.rank,key:!!a.repKey},low:{rank:R.low.d.rank,key:!!R.low.d.repKey},other:{rank:R.other.d.rank},up:R.up.code}));
   const ok=R.oldPage===409&&R.oldDrill===200&&a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&R.views.length===2&&R.views.some(v=>v[0]===R.aceRep&&v[1]==='Viewer x')&&R.views.some(v=>v[1]==='(no name)')&&!R.viewsListed&&R.viewsPublic===404&&R.viewsPrivate.code===200&&R.viewsPrivate.total===2&&R.viewsPrivate.first.some(v=>v[0]==='Viewer x'&&v[1]==='Ace'&&v[2]==='5829')&&
-    R.logsPublic===404&&R.logsOther===404&&R.logs.code===200&&R.logs.newBest===16&&R.cfg==='{"auto":"drive","stock":true,"mass":57,"rotCap":"bdriveb"}'&&JSON.stringify(R.logs.refused)==='["reload the page to post scores"]'&&R.logs.repPosted===1&&JSON.stringify(R.logs.repRefused)==='["not a replay","not your run"]'&&
+    R.listsFor10Gets<=2&&R.logsPublic===404&&R.logsOther===404&&R.logs.code===200&&R.logs.newBest===16&&R.cfg==='{"auto":"drive","stock":true,"mass":57,"rotCap":"bdriveb"}'&&JSON.stringify(R.logs.refused)==='["reload the page to post scores"]'&&R.logs.repPosted===1&&JSON.stringify(R.logs.repRefused)==='["not a replay","not your run"]'&&
     R.acePruned&&R.aceRep2===null&&R.lateUp===409&&p2.rank===1&&!!p2.repKey;
   console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);})();

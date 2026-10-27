@@ -5060,7 +5060,7 @@ const ROOMS_URL=/\.vercel\.app$/.test(location.hostname)?'/api/rooms':'https://d
 const ROOMS={list:null,err:false,seq:0,pubT:0,key:null,listed:false,sig:''};
 function roomsPubOn(){try{return localStorage.getItem('drivetrainer5829room')!=='0';}catch(e){return true;}}
 function roomsKey(){if(!ROOMS.key){const a=new Uint8Array(16);crypto.getRandomValues(a);ROOMS.key=[...a].map(v=>v.toString(16).padStart(2,'0')).join('');}return ROOMS.key;}
-function roomsFetch(){const q=++ROOMS.seq;fetch(ROOMS_URL,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==ROOMS.seq)return;ROOMS.list=Array.isArray(d.rooms)?d.rooms:[];ROOMS.err=false;roomsUi();})
+function roomsFetch(){const q=++ROOMS.seq;fetch(ROOMS_URL).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==ROOMS.seq)return;ROOMS.list=Array.isArray(d.rooms)?d.rooms:[];ROOMS.err=false;roomsUi();})
   .catch(()=>{if(q!==ROOMS.seq)return;ROOMS.err=true;roomsUi();});}
 function roomsUi(){const el=$('netRooms');if(!el)return;const L=ROOMS.list;
   if(!L){el.innerHTML=`<div class="mhint">${ROOMS.err?'Could not load the room list. You can still join with a code.':'Looking for rooms…'}</div>`;return;}
@@ -5070,11 +5070,11 @@ function roomsUi(){const el=$('netRooms');if(!el)return;const L=ROOMS.list;
 function roomsPublish(force){if(ONL.role!=='host'||!ONL.code)return;
   if(!roomsPubOn()){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
   const n=netRosterNow().length,sig=[ONL.code,S.driverName,n,match.on].join('|'),now=performance.now();
-  if(!force&&sig===ROOMS.sig&&now-ROOMS.pubT<20000)return;ROOMS.sig=sig;ROOMS.pubT=now;
+  if(!force&&(sig===ROOMS.sig?now-ROOMS.pubT<60000:now-ROOMS.pubT<10000))return;ROOMS.sig=sig;ROOMS.pubT=now;   // refresh every 60 s; a change (drivers, match) at most every 10 s (the store's list/put calls are limited)
   fetch(ROOMS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:ONL.code,host:S.driverName||'Host',drivers:n,robot:S.robot,match:!!match.on,key:roomsKey()})})
     .then(r=>{ROOMS.listed=r.ok;}).catch(()=>{});}
 function roomsUnlist(code){if(!code)return;ROOMS.listed=false;ROOMS.sig='';try{fetch(ROOMS_URL+'?code='+encodeURIComponent(code)+'&key='+roomsKey(),{method:'DELETE',keepalive:true}).catch(()=>{});}catch(e){}}
-setInterval(()=>{if(ONL.role==='host')roomsPublish(false);else if(!$('menu').hidden&&mScreen==='online'&&!netLive()&&!ONL.pend)roomsFetch();},5000);
+let roomsT=0;setInterval(()=>{if(ONL.role==='host')roomsPublish(false);else if(!$('menu').hidden&&mScreen==='online'&&!netLive()&&!ONL.pend&&performance.now()-roomsT>15000){roomsT=performance.now();roomsFetch();}},5000);   // the room list: every 15 s while the Online screen is open
 addEventListener('pagehide',()=>{if(ONL.role==='host'&&ROOMS.listed)roomsUnlist(ONL.code);});
 /* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
 const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
@@ -5116,7 +5116,7 @@ function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2)
 function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
   document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
   $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
-  fetch(LB_URL+'?board='+b+'&robot='+LB.robot,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
+  fetch(LB_URL+'?board='+b+'&robot='+LB.robot).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
     const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
    .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only (drive-trainer-5829.vercel.app).</td></tr>';});}

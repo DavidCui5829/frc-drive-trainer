@@ -112,9 +112,9 @@ host's clock, and the others are drawn 80-350 ms behind depending on how late sn
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
 **Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
-running) with a Join button, refreshed every 5 s; a host can untick "List this room" to keep it code-only. The list is
-`deploy/api/rooms.js` on the same Blob store: a hosting page registers its room and refreshes it every 20 s and on every
-roster change, closing the room removes it, and a room not refreshed for 60 s drops off; only the page that opened a
+running) with a Join button, refreshed every 15 s; a host can untick "List this room" to keep it code-only. The list is
+`deploy/api/rooms.js` on the same Blob store: a hosting page registers its room and refreshes it every 60 s and on every
+roster change (at most every 10 s), closing the room removes it, and a room not refreshed for 150 s drops off; only the page that opened a
 room (it holds a random key) can refresh or remove it.
 
 **School Wi-Fi relay:** school and work networks usually block direct links between computers, so a joiner can find
@@ -168,6 +168,12 @@ and one whose run leaves the top 10 or is beaten by the same driver is deleted. 
 
 **Version.** The home screen shows the version bottom right: `v1.<number of commits>` from `build.py` and, on the
 hosted site, the first 7 characters of the build id (hover for the build date).
+
+**Blob usage.** The free plan allows 2,000 Blob "advanced operations" (put, list, copy) a month; past that Vercel pauses
+the site. So listings are reused: each function instance keeps the score, recording and room listings for 8-20 s
+(its own writes update them at once; a replay or run missing from the cached listing is looked up fresh), the CDN
+caches board and room-list answers for 10-15 s, the room list refreshes every 15 s, a hosted room every 60 s (rooms
+expire after 150 s), a score post lists once, and the owner page loads only when opened or refreshed.
 
 **Ranked runs use the real robot.** A practice match or drill attempt counts only if every setting that changes how the
 robot or field plays is at its default for the whole run: mass and rotational inertia (the chosen robot's own values),
@@ -638,10 +644,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all; a fresh profile and an old saved robot-AUTO both end on "I drive"; the CAD-height option is gone; each score and replay carries its settings |
 | `update.mjs` | a newer deployed build: banner during a match, then the reload screen (also in menus and online rooms); it waits while a score or recording is saving and takes the keyboard and controller (A reloads) |
 | `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
-| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses |
+| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses; 10 board views cost at most one listing of scores and one of recordings |
 | `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
-| `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
+| `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |

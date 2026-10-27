@@ -55,6 +55,12 @@ for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
     os.unlink(f.name)
     if r.returncode:
         raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
+# the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
+import glob
+for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+    r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
 
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))

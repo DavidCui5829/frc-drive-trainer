@@ -9,14 +9,19 @@
 const { put, list, del } = require('@vercel/blob');
 const crypto = require('crypto');
 
-const MAX = 6, TTL = 60000, ROBOTS = ['5829', '9995', 'mk5n'];
+const MAX = 6, TTL = 150000, ROBOTS = ['5829', '9995', 'mk5n'];
 const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const unhex = s => Buffer.from(s, 'hex').toString('utf8');
 const keyHash = k => crypto.createHash('sha256').update(String(k)).digest('hex').slice(0, 16);
 const validCode = c => /^[A-Z]{4}$/.test(c);
 
-async function rooms() {
+// list() is one of the store's scarce "advanced operations" (2,000 a month on the free plan): the listing is kept in this
+// instance for CACHE_MS and this instance's writes update it at once; GET answers are also cached by the CDN for 10 s
+const CACHE_MS = 8000;let memo = null;
+async function rooms(fresh) { if (!fresh && memo && Date.now() - memo.at < CACHE_MS) return memo.v; const v = await roomsRaw(); memo = { at: Date.now(), v }; return v; }
+const remember = v => { memo = { at: memo ? memo.at : Date.now(), v }; };
+async function roomsRaw() {
   const out = []; let cursor;
   do {
     const r = await list({ prefix: 'rooms/', limit: 1000, cursor });
@@ -42,7 +47,8 @@ module.exports = async (req, res) => {
     if (req.method === 'GET') {
       const all = await rooms(), live = [], stale = [];
       for (const r of all) (now - r.at < TTL ? live : stale).push(r);
-      if (stale.length) await del(stale.slice(0, 50).map(r => r.url)).catch(() => {});
+      if (stale.length) { await del(stale.slice(0, 50).map(r => r.url)).catch(() => {}); remember(all.filter(r => !stale.includes(r))); }
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=20');
       // newest registration per code (a refresh puts the new blob before removing the old one)
       const by = new Map();for (const r of live) { const o = by.get(r.code); if (!o || r.at > o.at) by.set(r.code, r); }
       const out = [...by.values()].sort((a, b) => (a.drivers >= MAX) - (b.drivers >= MAX) || a.host.localeCompare(b.host))
@@ -57,16 +63,17 @@ module.exports = async (req, res) => {
       if (!validCode(code) || key.length < 16 || key.length > 64) return res.status(400).json({ error: 'invalid room' });
       const h = keyHash(key), mine = (await rooms()).filter(r => r.code === code);
       if (mine.some(r => r.hash !== h && now - r.at < TTL)) return res.status(409).json({ error: 'code in use' });
-      await put(`rooms/${code}_${hex(host)}_${drivers}_${robot}_${match}_${h}.txt`, '1',
+      const nb = await put(`rooms/${code}_${hex(host)}_${drivers}_${robot}_${match}_${h}.txt`, '1',
         { access: 'public', addRandomSuffix: true, contentType: 'text/plain' });
       if (mine.length) await del(mine.map(r => r.url)).catch(() => {});
+      remember((await rooms()).filter(r => r.code !== code).concat([{ code, host, drivers, robot, match: !!match, hash: h, at: now, url: nb && nb.url }]));
       return res.status(200).json({ ok: true });
     }
     if (req.method === 'DELETE') {
       const code = String(req.query.code || ''), key = String(req.query.key || '');
       if (!validCode(code)) return res.status(400).json({ error: 'invalid room' });
-      const h = keyHash(key), mine = (await rooms()).filter(r => r.code === code && r.hash === h);
-      if (mine.length) await del(mine.map(r => r.url));
+      const h = keyHash(key);let mine = (await rooms()).filter(r => r.code === code && r.hash === h);if (!mine.length) mine = (await rooms(true)).filter(r => r.code === code && r.hash === h);
+      if (mine.length) { await del(mine.map(r => r.url)); remember((await rooms()).filter(r => !mine.includes(r))); }
       return res.status(200).json({ ok: true });
     }
     return res.status(405).json({ error: 'method' });

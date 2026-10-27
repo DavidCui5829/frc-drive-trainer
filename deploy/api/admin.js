@@ -1,6 +1,7 @@
 // Owner page: leaderboard activity log, who watched which replay, and the boards with their replay views.
 // GET /admin (rewrite in vercel.json) -> this page, but only on the owner's protected addresses (see _owner.js);
-// on the public site it is a plain 404. The page reads /api/lb?logs=1 and /api/lb?views=1 from the same address.
+// on the public site it is a plain 404. The page reads /api/lb?logs=1 and /api/lb?views=1 from the same address,
+// once when opened and again only on Refresh (each read lists the Blob store, a limited monthly allowance).
 const ownerHost = require('./_owner.js');
 
 const PAGE = String.raw`<!doctype html>
@@ -81,7 +82,7 @@ function load(){$('st').textContent='loading…';
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
     drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){$('st').textContent='could not load: '+e.message})}
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
-$('q').oninput=drawLog;$('kind').onchange=drawLog;$('re').onclick=load;load();setInterval(load,60000);
+$('q').oninput=drawLog;$('kind').onchange=drawLog;$('re').onclick=load;load();
 </script></body></html>`;
 
 module.exports = (req, res) => {
