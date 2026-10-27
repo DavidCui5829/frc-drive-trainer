@@ -164,6 +164,20 @@ leaderboard), and the link itself (`?replay=match/<id>`) opens the site and play
 stored as `lbrep/<board>/<robot>_<name hex>_<time>.dtreplay` and read through the function (`GET /api/lb?board=match&rep=<id>`),
 and one whose run leaves the top 10 or is beaten by the same driver is deleted. Drills are not recorded.
 
+**Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
+`version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
+build is out, a full-screen *New version out* screen with only a **Reload now** button takes over (keyboard and controller
+too: Enter or A reloads, nothing else gets through). During a match (single player, splitscreen or online) only a banner
+shows; the match finishes, its score and recording are saved (the screen waits for the upload, 30 s at most, and a
+recording still uploading is queued so it finishes after the reload), and then the reload is required before the next one.
+
+**Owner page (private).** `/admin` on the project's protected team address,
+`https://drive-trainer-5829-davidcuizhh1-2945s-projects.vercel.app/admin`, shows the leaderboard activity log (every score
+post: new best with rank, kept, refused and why; every recording upload or refusal), who watched which replay, and the
+practice-match boards with replay view counts. Vercel's Deployment Protection puts that address behind the owner's Vercel
+login; on the public site `/admin`, `?logs=1` and `?views=1` are plain 404s (`deploy/api/_owner.js`). Log records are
+`log/<time>_<event hex>` blobs, kept 90 days.
+
 ### Replays
 
 Every match played on the page (single player, splitscreen, or hosting a room) is recorded while it runs, as the same
@@ -296,7 +310,9 @@ resting on the slapdown back over its roller, so nothing stays between the net a
 command does not run the intake yet; autos run it only with the "Intake" command). The hopper floor runs back under the
 folded slapdown to the wall in front of the shooter (from the CAD). **9995 hopper:** the floor rollers carry fuel straight back,
 then the back wall carries it sideways to the turret feed at the corner beside the blue plate under the turret; the plate
-and the turret base over it are solid, so fuel only feeds along that path (about 9 fuel/s shot). **Aim hold (5829, RT with the stick idle):** once the
+and the turret base over it are solid, so fuel only feeds along that path (about 10.5 fuel/s shot). **9995 unjam:** when the
+feed finds no fuel for 0.5 s while firing with fuel inside, the hopper rollers run backwards for 0.3 s to break up the pile
+at the feed (the HUD says UNJAMMING), then it carries on shooting. **Aim hold (5829, RT with the stick idle):** once the
 robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
 sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
 side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
@@ -600,7 +616,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
-| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10 |
+| `update.mjs` | a newer deployed build: banner during a match, then the reload screen (also in menus and online rooms); it waits while a score or recording is saving and takes the keyboard and controller (A reloads) |
+| `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
+| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses |
+| `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
@@ -617,9 +636,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
-| `jam9995.mjs` | 9995 jamming: a full hopper (48 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
+| `jam9995.mjs` | 9995 jamming: a full hopper (48 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside; a forced 1 s jam starts the unjam after 0.5 s, runs the rollers backwards for 0.3 s, then the hopper empties |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
-| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 9 fuel/s shot |
+| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 10.5 fuel/s shot (9.9 to 11.1 per run) |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
 | `pplib.mjs` | the PathPlannerLib port against the real Java library (points, trajectories, samples, both alliances) and its Python build (event timing); no browser |
 | `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
@@ -629,7 +648,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
-speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 9 fuel/s (fuel shot, first to last shot).
+speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (fuel shot, first to last shot).
 
 ---
 

@@ -1,7 +1,7 @@
 // 9995 hopper flow (the routing drawn by the team): fuel runs straight back on the floor rollers, then along the back wall
 // to the turret feed at the corner beside the blue plate. The plate (sloped, under the turret) is solid: no fuel inside it,
 // and the turret only takes fuel from the back-wall corner, never from over or under the plate. Fire rate: fuel shot,
-// first to last shot, averages 9 per second (8.6 to 9.4 pooled over 12 loads of 16).   node tests/feed9995.mjs <dist>
+// first to last shot, averages 10.5 per second (12 loads of 16 pooled: 9.9 to 11.1, the loads are random and one run varies by about 0.5).   node tests/feed9995.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -27,6 +27,6 @@ const R=await page.evaluate(()=>{const P=player,H=RP.hop,Rp=H.ramp;window.__noDr
     fedX:[Math.min(...fed.map(f=>f[0])),Math.max(...fed.map(f=>f[0]))].map(v=>+v.toFixed(3)),fedY:[Math.min(...fed.map(f=>f[1])),Math.max(...fed.map(f=>f[1]))].map(v=>+v.toFixed(3)),
     fedOffPath:fed.filter(f=>f[0]>H.x0+BALL_R+0.035||f[1]>f[0]+Rp.c-BALL_R*Math.SQRT2+0.01).length,backWall:H.x0+BALL_R};});
 console.log(JSON.stringify(R));
-// every fuel shot (none lost), none sinks more than 1.5 cm into the plate, all fed from the back-wall corner, 9 per second
-const ok=R.shot===R.loaded&&R.plateCm<=1.5&&R.fedOffPath===0&&R.bps>=8.6&&R.bps<=9.4&&!errs.length;
+// every fuel shot (none lost), none sinks more than 1.5 cm into the plate, all fed from the back-wall corner, 10.5 per second
+const ok=R.shot===R.loaded&&R.plateCm<=1.5&&R.fedOffPath===0&&R.bps>=9.9&&R.bps<=11.1&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

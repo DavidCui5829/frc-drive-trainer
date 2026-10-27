@@ -51,6 +51,7 @@ run netjitter.mjs "$D"
 run replay.mjs "$D"
 run lbreplay.mjs "$D"
 run update.mjs "$D"
+run admin.mjs
 run battery.mjs "$D"
 run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829
@@ -71,6 +72,7 @@ node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
 node api/lb.test.cjs || fail=1
+node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"
 run shotmode.mjs "$D" 5829
 run shotmode.mjs "$D" 9995

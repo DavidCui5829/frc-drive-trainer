@@ -9,9 +9,12 @@
 // Recordings are kept only while their run is in its robot's top 10 (lbrep/<board>/<robot>_<name hex>_<ts>.dtreplay).
 // Each replay fetch also leaves a view record for the site owner: views/<board>/<time>_<replay id>_<viewer name hex>
 // (the viewer's driver name or "(no name)"; no address or anything else). The public site never returns them:
-// GET /api/lb?views=1 answers only on the deployment's own address (VERCEL_URL), which Vercel keeps behind the owner's
+// GET /api/lb?views=1 answers only on the owner's protected addresses (_owner.js), which Vercel keeps behind the owner's
 // Vercel login (Deployment Protection), so only the project owner can read the list.
+// Activity log for the owner: every score post (saved, kept, refused and why) and every recording upload leaves
+// log/<time>_<event json hex>; GET /api/lb?logs=1 (owner addresses only) lists them, newest first. 90 days are kept.
 const { put, list, del } = require('@vercel/blob');
+const ownerHost = require('./_owner.js');
 const crypto = require('crypto');
 const TOP = 10, REP_MAX = 4e6;
 // the upload key is an HMAC of the run, so only the page that posted it can attach a recording (no extra storage)
@@ -53,6 +56,14 @@ const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.\-]/g, '').replace
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const unhex = s => Buffer.from(s, 'hex').toString('utf8');
 
+// one activity record (never fails the request it describes)
+const logEv = ev => put(`log/${Date.now()}_${hex(JSON.stringify(ev))}.txt`, '1', { access: 'public', addRandomSuffix: true, contentType: 'text/plain' }).catch(() => {});
+async function listAll(prefix) {
+  const out = []; let cursor;
+  do { const r = await list({ prefix, limit: 1000, cursor }); out.push(...r.blobs); cursor = r.hasMore ? r.cursor : null; } while (cursor);
+  return out;
+}
+
 async function entries(board) {
   const out = []; let cursor;
   do {
@@ -79,8 +90,21 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
+    if (req.method === 'GET' && req.query.logs) {
+      if (!ownerHost(req)) return res.status(404).json({ error: 'not found' });
+      const out = [], old = [], cut = Date.now() - 90 * 864e5;
+      for (const b of await listAll('log/')) {
+        const p = b.pathname.split('/').pop().replace(/-[A-Za-z0-9]+\.txt$|\.txt$/, '').split('_'), at = +p[0];
+        if (p.length !== 2 || !Number.isFinite(at)) continue;
+        if (at < cut) { old.push(b.url); continue; }
+        try { out.push({ at: new Date(at).toISOString(), ...JSON.parse(unhex(p[1])) }); } catch (e) {}
+      }
+      if (old.length) await del(old).catch(() => {});
+      out.sort((a, b) => (a.at < b.at ? 1 : -1));
+      return res.status(200).json({ logs: out.slice(0, 2000), total: out.length });
+    }
     if (req.method === 'GET' && req.query.views) {
-      if (!process.env.VERCEL_URL || req.headers.host !== process.env.VERCEL_URL) return res.status(404).json({ error: 'not found' });
+      if (!ownerHost(req)) return res.status(404).json({ error: 'not found' });
       const out = []; let cursor;
       do {
         const r = await list({ prefix: 'views/', limit: 1000, cursor });
@@ -113,31 +137,35 @@ module.exports = async (req, res) => {
     }
     if (req.method === 'PUT') {
       const board = String(req.query.board || ''), B = BOARDS[board], robot = String(req.query.robot || ''), name = cleanName(req.query.name), ts = Number(req.query.ts);
-      if (!B || !ROBOTS.includes(robot) || !name || !Number.isFinite(ts)) return res.status(400).json({ error: 'invalid run' });
-      if (String(req.query.key || '') !== repKey(board, robot, name, ts)) return res.status(403).json({ error: 'not your run' });
+      const refuse = async (code, why) => { await logEv({ k: 'replay refused', board, robot, name, ts, why }); return res.status(code).json({ error: why }); };
+      if (!B || !ROBOTS.includes(robot) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
+      if (String(req.query.key || '') !== repKey(board, robot, name, ts)) return refuse(403, 'not your run');
       let buf = req.body;
       if (!Buffer.isBuffer(buf)) { const parts = []; for await (const c of req) parts.push(c); buf = Buffer.concat(parts); }
-      if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || buf.slice(0, 4).toString() === 'DTR1')) return res.status(400).json({ error: 'not a replay' });
+      if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || buf.slice(0, 4).toString() === 'DTR1')) return refuse(400, 'not a replay');
       const all = await entries(board), id = repId(robot, name, ts);
-      if (!topIds(all, !!B.hi).has(id)) return res.status(409).json({ error: 'not in the top 10' });
+      if (!topIds(all, !!B.hi).has(id)) return refuse(409, 'not in the top 10');
       await put(`lbrep/${board}/${id}.dtreplay`, buf, { access: 'public', addRandomSuffix: false, allowOverwrite: true, contentType: 'application/octet-stream' });
       await pruneReplays(board, all, !!B.hi);
+      await logEv({ k: 'replay posted', board, robot, name, ts, kb: Math.round(buf.length / 1024) });
       return res.status(200).json({ ok: true, rep: id });
     }
     if (req.method === 'POST') {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
       const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n';
-      if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return res.status(400).json({ error: 'invalid score' });
+      const ev = { board, robot, name, value: v, page: Number(body.rv) || 0 };
+      const refuse = async (code, why) => { await logEv({ k: 'score refused', ...ev, why }); return res.status(code).json({ error: why }); };
+      if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
       // ranked runs are driven in driver-station view the whole way (the page checks; older pages without the check are refused)
-      if (body.view !== 'ds') return res.status(400).json({ error: 'driver station view only' });
+      if (body.view !== 'ds') return refuse(400, 'driver station view only');
       // a practice match in the top 10 must come with its recording: pages from before recordings (an old open tab) cannot
       // post one, so their match scores are refused until the page is reloaded
-      if (board === 'match' && !(Number(body.rv) >= 1)) return res.status(409).json({ error: 'reload the page to post scores' });
+      if (board === 'match' && !(Number(body.rv) >= 1)) return refuse(409, 'reload the page to post scores');
       const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
       const mine = (await entries(board)).filter(x => x.name.toLowerCase() === name.toLowerCase() && x.robot === robot);
       const keep = mine.find(x => (B.hi ? x.value >= value : x.value <= value));
-      if (keep) return res.status(200).json({ ok: true, best: keep.value, improved: false });
+      if (keep) { await logEv({ k: 'score kept', ...ev, value, best: keep.value }); return res.status(200).json({ ok: true, best: keep.value, improved: false }); }
       const ts = Date.now();
       await put(`lb/${board}/${value}_${robot}_${hex(name)}_${ts}.txt`, '1', { access: 'public', addRandomSuffix: false, contentType: 'text/plain' });
       if (mine.length) await del(mine.map(x => x.url));
@@ -145,6 +173,7 @@ module.exports = async (req, res) => {
       const all = (await entries(board)).filter(x => !mine.includes(x)).concat([{ value, robot, name, ts }]).filter((x, i, a) => a.findIndex(y => y.name === x.name && y.robot === x.robot && y.ts === x.ts) === i);
       const rank = bestPer(all.filter(x => x.robot === robot), !!B.hi).findIndex(x => x.ts === ts && x.name === name) + 1;
       if (mine.length) await pruneReplays(board, all.filter(x => !mine.some(m => m.ts === x.ts && m.name === x.name)), !!B.hi);
+      await logEv({ k: 'new best', ...ev, value, ts, rank, was: mine.length ? (B.hi ? Math.max : Math.min)(...mine.map(x => x.value)) : null });
       return res.status(200).json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP ? { repKey: repKey(board, robot, name, ts) } : {}) });
     }
     return res.status(405).json({ error: 'method' });

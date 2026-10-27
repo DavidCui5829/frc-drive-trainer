@@ -540,7 +540,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 </div>
 <div id="updDlg" hidden role="alertdialog" aria-labelledby="updH"><div class="upd-card"><h3 id="updH">New version out</h3>
   <p>The drive trainer was updated. Reload to keep playing: scores, replays and online rooms need the newest version.</p><button id="updGo">Reload now</button></div></div>
-<div id="updBan" class="hud panel" hidden>New version out: the page reloads after this match</div>
+<div id="updBan" class="hud panel" hidden>New version out: you must reload after this match</div>
 <div id="repRec" class="hud panel" hidden>Recording video · <span id="repRecT">0:00</span> · <kbd>Esc</kbd> stop</div>
 
 <div id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
@@ -846,7 +846,7 @@ const ROBOTS={
   '9995':{key:'9995',name:'9995 · turret shooter',team:'9995',model:'r9995',finish:'real',mass:57.0,moi:7.8,cgH:0.22,heightCAD:0.5704,height:0.5640,belly:0.036,bumperBottom:0.036,
     modX:0.2543,modY:0.3175,hx:0.4085,hy:0.4720,frameHX:0.322,frameHY:0.385,kind:'turret',cap:48,
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
-    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.04,r:0.13},route:'back',belt:2.4,
+    hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.04,r:0.13},route:'back',belt:3.0,unjam:{after:0.5,rev:0.3,speed:0.8},
       // the blue plate under the turret (from the CAD): slopes down toward the front, z = z0 + k (x - x0), and closes off the
       // turret-side corner beyond its diagonal edge y = x + c, so the fuel stays in the open section and feeds at its corner
       ramp:{x0:0.05,z0:0.315,k:-0.5,c:0.13},
@@ -857,7 +857,7 @@ const ROBOTS={
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824,agitIn:0.20},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
-    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:10.5,trenchHX:0.6,trenchY:1.266,trenchLook:0,
+    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:12.2,trenchHX:0.6,trenchY:1.266,trenchLook:0,
       hubHood:[[1,20.6],[1.5,20.6],[2,20.7],[2.5,22.9],[3,24.6],[3.5,25.8],[4,26.7],[4.5,27.5],[5,28.1],[5.5,30.4],[6,34.3],[6.5,39.7],[7,46.3],[7.5,46.5],[8,46.3]],
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
@@ -1407,7 +1407,7 @@ function spawnFuelRebuilt(){
 }
 function takeStore(al){const o=balls.find(b=>b.st==='store'&&b.al===al);if(o){GAME.outpost[al]--;}return o;}
 /* ---------- hopper: held fuel is simulated inside the hopper (robot frame: x fwd, y left, z up, metres from floor) ---------- */
-Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
+Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,unjam:0,jamT:0,unjams:0,aimX:0,aimY:0,aligning:false,dumpReady:false});
 function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
 /* 5829 slapdown inside the hopper, from its CAD. Every triangle of the slapdown (rollers, cross tube, side plates) is
    sampled into a 1 cm voxel grid around its pivot in the retracted pose and turned into a distance field. Each step the
@@ -1504,10 +1504,10 @@ function stepHopper(dt){
   const front=hopFront(),belt=H.belt||1.6,dmp=1-0.6*dt;
   for(const o of RS.hb){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
-    if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
+    if((RS.feeding||RS.unjam>0)&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
       if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
-      else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
+      else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}const bv=RS.unjam>0?-belt*H.unjam.speed:belt;fx+=(tx*bv-o.hvx)*14;fy+=(ty*bv-o.hvy)*14;}   // unjam: reversed
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   const D=2*BALL_R,D2=D*D;
   const iters=n>16?3:2;for(let it=0;it<iters;it++){
@@ -1603,7 +1603,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.unjam=0;RS.jamT=0;RS.unjams=0;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -1751,11 +1751,16 @@ function stepShooter(dt){
   // except while the 9995 turret wraps: then it holds fire and lines up again before the next shot
   if(!RS.shoot||RS.wrap)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&(aimed||RS.shotLatch);
   SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':RS.wrap?'turret wrapping':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
-  RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
+  RS.firing=ready&&RS.held>0;
+  // unjam (9995): when the feed has found no fuel for UJ.after s while firing with fuel inside, the hopper rollers run
+  // backwards for UJ.rev s to break up the pile at the feed, then carry on shooting (stepHopper runs the belt reversed)
+  const UJ=RP.hop&&RP.hop.unjam;
+  if(UJ){if(RS.unjam>0){RS.unjam-=dt;RS.jamT=0;}else if(RS.firing){RS.jamT+=dt;if(RS.jamT>UJ.after){RS.unjam=UJ.rev;RS.jamT=0;RS.unjams++;}}else RS.jamT=0;}
+  RS.feeding=RS.firing&&!(RS.unjam>0);if(RS.unjam>0&&RS.shoot)SHOT.why='unjamming';
   if(sol)RS.lastSol=sol;
-  if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
+  if(RS.feeding){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
     lanes.forEach((lane,i)=>{RS.laneT[i]-=dt;if(RS.laneT[i]>0)return;const o=turret?hopPickFeed():hopPickLane(lane);if(!o){RS.laneT[i]=0.02+Math.random()*0.04;return;}
-      hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+Math.random()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
+      hopRemove(o);RS.jamT=0;o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+Math.random()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
       RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.7+Math.random()*0.6));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
   // fuel already in the feeder waits there while the turret wraps or lines up again (RT held), instead of leaving off target
   const hold=turret&&RS.shoot&&!ready;
@@ -2301,7 +2306,8 @@ function pollInput(dt){
     a=a||bt(0);b=bt(1);
     const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;RS.want=av(6)>0.3||kIntake();RS.shoot=av(7)>0.3||kShoot();RS.eject=bt(5)||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
     const edge=i=>bt(i)&&!prevBtn[mb(i)];
-    if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
+    if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
+    else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
     else if(menuOpen)menuPad(edge);
     else{
       if(edge(4)&&!hasMech())seed();
@@ -3910,7 +3916,7 @@ function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, ra
   let tip='';if(RP.kind==='turret')tip='Hold Space (RT) anywhere: in your alliance zone the turret, hood and flywheel aim at the hub (1 to 8 m tables); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
   else if(RP.kind==='dumper')tip='Hold Space (RT) anywhere in your alliance zone (1.4 to 9 m) or the neutral zone (ferry): the robot turns its back to the target, sets hood and flywheel from the team tables and fires once aimed. No shots under 1.15 m, from the opponent zone, or near a trench (hood tucks).';
   else tip='This is the bare drive base. Pick 9995 or 5829 under Settings → Robot to play the game.';
-  const H=RS.shot,st=!RS.shoot?'hold Space / RT':H.ready?(RS.held?'FIRING':'ready, hopper empty'):H.why;
+  const H=RS.shot,st=!RS.shoot?'hold Space / RT':H.ready?(RS.unjam>0?'UNJAMMING':RS.held?'FIRING':'ready, hopper empty'):H.why;
   const det=!!S.teleDetail;
   return `<h2>Free drive · REBUILT</h2><p>${nm}</p>`+(det?`<p>${tip}</p>`:'')+`<div class="rows">`+(hasMech()?`<span>Fuel in robot</span><span>${RS.held}${RS.full?' · full':''}</span><span>Shot</span><span>${H.mode==='none'?'no shot here':H.mode==='hub'?'hub':'ferry'} · ${H.d.toFixed(2)} m</span>`+(det?`<span>Hood</span><span>${RS.hoodDeg.toFixed(1)}° → ${RS.hoodT.toFixed(1)}°</span><span>Flywheel</span><span>${Math.round(RS.rpm)} / ${Math.round(RS.rpmT)} rpm</span><span>Fuel / s</span><span>${bpsNow()}</span>`:'')+`<span>Status</span><span>${st}</span>`:'')+`</div>`;}
 
@@ -4909,10 +4915,10 @@ function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}c
 /* updates: the hosted page knows its build (window.BUILD) and checks version.json every minute and when the tab comes
    back. A newer deploy must be loaded before playing on: in the menus a screen asks for the reload (nothing else can be
    used); during a match, a replay video or an online room it shows a banner and asks once that is over. */
-const UPD={newer:false};
+const UPD={newer:false,saving:0};   // saving: score / replay uploads still going (the reload waits for them)
 function updCheck(){if(!window.BUILD||!(/^https?:$/.test(location.protocol)||window.__updTest))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.build&&d.build!==window.BUILD){UPD.newer=true;updShow();}}).catch(()=>{});}
-function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||netLive()||!!REP.video;$('updBan').hidden=!busy;$('updDlg').hidden=busy;}
+function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!REP.video||UPD.saving>0;   // online too: the match finishes, then everyone reloads$('updBan').hidden=!busy;$('updDlg').hidden=busy;}
 $('updGo').onclick=()=>location.reload();
 addEventListener('keydown',e=>{if($('updDlg').hidden)return;if(e.key==='Enter'||e.key===' ')location.reload();e.preventDefault();e.stopImmediatePropagation();},true);   // the reload screen takes the keyboard
 setInterval(()=>{if(UPD.newer)updShow();},1000);setInterval(updCheck,60000);setTimeout(updCheck,15000);addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck();});
@@ -4997,14 +5003,15 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(!S.driverName)return say('set a driver name to save your score');
   if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
-  say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say(!r?'not saved':r.status===409?'not saved: a newer version of the trainer is out. Reload the page to save scores':r.status===0?'not saved: no connection to the leaderboard':r.status>=500?'not saved: the leaderboard server had an error, try again':'not saved: '+(r.error||'refused'));
+  UPD.saving++;let held=true;const done=()=>{if(held){held=false;UPD.saving--;}};setTimeout(done,30000);   // a newer build's reload screen waits for this (30 s at most)
+  say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok||!(r.improved&&r.repKey))done();if(!r||!r.ok)return say(!r?'not saved':r.status===409?'not saved: a newer version of the trainer is out. Reload the page to save scores':r.status===0?'not saved: no connection to the leaderboard':r.status>=500?'not saved: the leaderboard server had an error, try again':'not saved: '+(r.error||'refused'));
     say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);
-    if(r.improved&&r.repKey)lbPostReplay(r,match.t0,t=>say(`new best for ${robot}: ${Math.round(pts)} pts · #${r.rank} · ${t}`));});}
+    if(r.improved&&r.repKey)lbPostReplay(r,match.t0,t=>say(`new best for ${robot}: ${Math.round(pts)} pts · #${r.rank} · ${t}`),done);});}
 /* a run in its robot's top 10 posts its recording (kept in this browser too), so anyone can watch it from the leaderboard */
-function lbPostReplay(r,t0,say){let n=0;const robot=RP.key||'mk5n',name=S.driverName;
-  const go=()=>{const rep=REC.lastRep;if(!rep||rep.t0!==t0){if(++n<40)setTimeout(go,250);else say('no recording to post');return;}
-    rep.keep=true;repSave(rep);say('posting the replay…');const job={rep:rep.id,robot,name,ts:r.ts,key:r.repKey};
-    lbUpload(rep,job,3).then(ok=>{if(ok)say('replay posted for everyone');else{lbPendAdd(job);say('replay not posted yet (offline?): it retries automatically');}});};
+function lbPostReplay(r,t0,say,done=()=>{}){let n=0;const robot=RP.key||'mk5n',name=S.driverName;
+  const go=()=>{const rep=REC.lastRep;if(!rep||rep.t0!==t0){if(++n<40)setTimeout(go,250);else{say('no recording to post');done();}return;}
+    rep.keep=true;say('posting the replay…');const job={rep:rep.id,robot,name,ts:r.ts,key:r.repKey};
+    repSave(rep).then(()=>{lbPendAdd(job);return lbUpload(rep,job,3);}).then(ok=>{if(ok){lbPendSet(lbPend().filter(j=>j.rep!==job.rep));say('replay posted for everyone');}else say('replay not posted yet (offline?): it retries automatically');done();},()=>done());};
   go();}
 // upload a run's recording, a few tries; one that cannot go now is kept and retried when the page next opens
 function lbUpload(rep,job,tries){return repPack(rep).then(b=>{const send=n=>fetch(LB_URL+'?'+new URLSearchParams({board:'match',robot:job.robot,name:job.name,ts:job.ts,key:job.key}),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:b})
