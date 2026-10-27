@@ -1,0 +1,10 @@
+// Cloudflare Pages project "5829-sim" (the short address, 5829-sim.pages.dev). It builds from the repository root and
+// publishes pages/public, whose _worker.js hands every request to the frc-drive-trainer Worker (cf/) through the SITE
+// service binding, so both addresses are the same site and the same data. The Worker itself is configured in
+// cf/wrangler.jsonc.
+{
+  "name": "5829-sim",
+  "pages_build_output_dir": "pages/public",
+  "compatibility_date": "2026-09-01",
+  "services": [{ "binding": "SITE", "service": "frc-drive-trainer" }]
+}

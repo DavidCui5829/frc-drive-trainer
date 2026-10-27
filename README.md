@@ -704,12 +704,12 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
     connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the
     file is private, so it is not in this repository).
-  - **Short address (`5829-sim.pages.dev`, free):** `pages/` is a Cloudflare Pages site whose `_worker.js` hands every
-    request to the Worker through a service binding (`SITE`, in `pages/wrangler.jsonc`), so both addresses are the same
+  - **Short address (`5829-sim.pages.dev`, free):** `pages/public/_worker.js` (a Cloudflare Pages site) hands every
+    request to the Worker through a service binding (`SITE`, in the root `wrangler.jsonc`), so both addresses are the same
     site and data. Setup (once): Workers & Pages → Create → Pages → Connect to Git → this repo; project name
-    `5829-sim`, framework preset None, build command empty, **root directory `pages`**. Every push then deploys it too.
-    Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev public --service SITE=frc-drive-trainer` in
-    `pages`.
+    `5829-sim`, framework preset None, build command empty, **root directory empty (the repo root: `wrangler.jsonc` there points the build at `pages/public`)**. Every push then deploys it too.
+    Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev --service SITE=frc-drive-trainer` at the
+    repo root.
 - **Vercel (old address, now a redirect):** `deploy/redirect/vercel.json` sends every path (with its query) to the
   Cloudflare site; deploy that folder to the `drive-trainer-5829` project with `npx vercel deploy --prod`. The full
   Vercel version is still buildable: `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
