@@ -23,14 +23,17 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   R.views=[...store.keys()].filter(k=>k.startsWith('views/match/')).map(k=>{const p=k.split('/').pop().replace(/\.txt$/,'').split('_');return [p.slice(1,-1).join('_'),Buffer.from(p[p.length-1],'hex').toString()];});
   R.viewsListed=JSON.stringify((await call('GET',{query:{board:'match',robot:'5829'}})).d).includes('Viewer');
   process.env.VERCEL_URL='drive-trainer-5829-abc123def-team.vercel.app';
-  const callH=(host,query)=>new Promise(ok=>{const res={code:200,setHeader(){},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(){},end(){}};fn({method:'GET',query,headers:{host}},res);});
-  R.viewsPublic=(await callH('drive-trainer-5829.vercel.app',{views:'1'})).code;const vp=await callH(process.env.VERCEL_URL,{views:'1'});
+  const callH=(host,query,referer)=>new Promise(ok=>{const res={code:200,setHeader(){},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(){},end(){}};fn({method:'GET',query,headers:{host,referer}},res);});
+  R.viewsPublic=(await callH('drive-trainer-5829.vercel.app',{views:'1'})).code;const vp=await callH(process.env.VERCEL_URL,{views:'1',ap:'2'});
   R.viewsPrivate={code:vp.code,total:vp.d.total,first:vp.d.views&&vp.d.views.map(v=>[v.viewer,v.run.name,v.run.robot])};R.fetched=f.code===200&&Buffer.compare(f.b,gz)===0;
   R.missing=(await call('GET',{query:{board:'match',rep:'nope'}})).code;
   // the settings a run used ride along into the log, cleaned: known keys only, plain short values
   await call('POST',{body:{board:'match',name:'Cfg',value:7,robot:'9995',view:'ds',rv:1,cfg:{auto:'drive',stock:true,mass:57.00001,rotCap:'<b>drive</b>',evil:'x',net:{a:1}}}});
+  // an old copy of the owner page (no ap=2) is told to reload, and nothing is listed
+  {let n=0;const L0=blob.list;blob.list=async a=>{n++;return L0(a);};const T='drive-trainer-5829-team.vercel.app';
+   R.oldOwner=[(await callH(T,{logs:'1'})).code,(await callH(T,{views:'1'})).code,(await callH(T,{board:'match'},'https://'+T+'/admin')).code];R.oldOwnerLists=n;blob.list=L0;}
   // the activity log: owner addresses only (this deployment's address and the stable team address), newest first
-  const lp=await callH('drive-trainer-5829-team.vercel.app',{logs:'1'});R.logsPublic=(await callH('drive-trainer-5829.vercel.app',{logs:'1'})).code;R.logsOther=(await callH('evil-abc123def-team.vercel.app',{logs:'1'})).code;
+  const lp=await callH('drive-trainer-5829-team.vercel.app',{logs:'1',ap:'2'});R.logsPublic=(await callH('drive-trainer-5829.vercel.app',{logs:'1'})).code;R.logsOther=(await callH('evil-abc123def-team.vercel.app',{logs:'1'})).code;
   const kinds=lp.d.logs.map(e=>e.k);R.cfg=JSON.stringify((lp.d.logs.find(e=>e.name==='Cfg')||{}).cfg);R.logs={code:lp.code,total:lp.d.total,newBest:kinds.filter(k=>k==='new best').length,refused:lp.d.logs.filter(e=>e.k==='score refused').map(e=>e.why),repPosted:kinds.filter(k=>k==='replay posted').length,repRefused:lp.d.logs.filter(e=>e.k==='replay refused').map(e=>e.why).sort()};
   // ten better drivers push Ace out of the top 10; one of them uploads, which prunes Ace's recording
   let last;for(let i=1;i<=10;i++)last=(await post('Pro'+i,300+i)).d;
@@ -43,6 +46,6 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   const p2=(await post('Pro1',400)).d;R.pro1Rank=p2.rank;
   console.log(JSON.stringify({...R,first:{rank:a.rank,key:!!a.repKey},low:{rank:R.low.d.rank,key:!!R.low.d.repKey},other:{rank:R.other.d.rank},up:R.up.code}));
   const ok=R.oldPage===409&&R.oldDrill===200&&a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&R.views.length===2&&R.views.some(v=>v[0]===R.aceRep&&v[1]==='Viewer x')&&R.views.some(v=>v[1]==='(no name)')&&!R.viewsListed&&R.viewsPublic===404&&R.viewsPrivate.code===200&&R.viewsPrivate.total===2&&R.viewsPrivate.first.some(v=>v[0]==='Viewer x'&&v[1]==='Ace'&&v[2]==='5829')&&
-    R.listsFor10Gets<=2&&R.logsPublic===404&&R.logsOther===404&&R.logs.code===200&&R.logs.newBest===16&&R.cfg==='{"auto":"drive","stock":true,"mass":57,"rotCap":"bdriveb"}'&&JSON.stringify(R.logs.refused)==='["reload the page to post scores"]'&&R.logs.repPosted===1&&JSON.stringify(R.logs.repRefused)==='["not a replay","not your run"]'&&
+    R.listsFor10Gets<=2&&R.oldOwner.join()==='410,410,410'&&R.oldOwnerLists===0&&R.logsPublic===404&&R.logsOther===404&&R.logs.code===200&&R.logs.newBest===16&&R.cfg==='{"auto":"drive","stock":true,"mass":57,"rotCap":"bdriveb"}'&&JSON.stringify(R.logs.refused)==='["reload the page to post scores"]'&&R.logs.repPosted===1&&JSON.stringify(R.logs.repRefused)==='["not a replay","not your run"]'&&
     R.acePruned&&R.aceRep2===null&&R.lateUp===409&&p2.rank===1&&!!p2.repKey;
   console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);})();

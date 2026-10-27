@@ -103,6 +103,10 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
+    // the owner page (deploy/api/admin.js) marks its reads with ap=2. An older copy of the page left open re-read
+    // everything every minute (each read lists the store): its reads are answered without touching the store
+    if (req.method === 'GET' && ownerHost(req) && req.query.ap !== '2' && (req.query.logs || req.query.views || /\/admin(\?|$)/.test(String((req.headers || {}).referer || ''))))
+      return res.status(410).json({ error: 'reload this page' });
     if (req.method === 'GET' && req.query.logs) {
       if (!ownerHost(req)) return res.status(404).json({ error: 'not found' });
       const out = [], old = [], cut = Date.now() - 90 * 864e5;

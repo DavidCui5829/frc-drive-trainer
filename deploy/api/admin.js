@@ -78,7 +78,7 @@ function drawBoards(){var box=$('boards');box.textContent='';var views={};D.view
     t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
 function load(){$('st').textContent='loading…';
   var j=function(u){return fetch(u,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
-  Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
+  Promise.all([j('/api/lb?logs=1&ap=2'),j('/api/lb?views=1&ap=2'),j('/api/lb?board=match&ap=2')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
     drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){$('st').textContent='could not load: '+e.message})}
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
