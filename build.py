@@ -44,6 +44,18 @@ if os.path.exists(os.path.join(A, 'faces.jpg')):
 src = open(SRC, encoding='utf-8').read()
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
+# syntax check every inline script (node --check) before building anything: a broken edit (e.g. a // comment that cuts
+# off the rest of a line) stops the build here instead of shipping a page that never finishes loading
+import re, subprocess, tempfile
+for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
+    line0 = src.count('\n', 0, m.start(1))
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+        f.write('\n' * line0 + m.group(1))   # padded so error line numbers match src/sim_src.html
+    r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
+    os.unlink(f.name)
+    if r.returncode:
+        raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
+
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]

@@ -4918,7 +4918,7 @@ function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}c
 const UPD={newer:false,saving:0};   // saving: score / replay uploads still going (the reload waits for them)
 function updCheck(){if(!window.BUILD||!(/^https?:$/.test(location.protocol)||window.__updTest))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.build&&d.build!==window.BUILD){UPD.newer=true;updShow();}}).catch(()=>{});}
-function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!REP.video||UPD.saving>0;   // online too: the match finishes, then everyone reloads$('updBan').hidden=!busy;$('updDlg').hidden=busy;}
+function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!REP.video||UPD.saving>0;$('updBan').hidden=!busy;$('updDlg').hidden=busy;}   // online too: the match finishes, then everyone reloads
 $('updGo').onclick=()=>location.reload();
 addEventListener('keydown',e=>{if($('updDlg').hidden)return;if(e.key==='Enter'||e.key===' ')location.reload();e.preventDefault();e.stopImmediatePropagation();},true);   // the reload screen takes the keyboard
 setInterval(()=>{if(UPD.newer)updShow();},1000);setInterval(updCheck,60000);setTimeout(updCheck,15000);addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck();});
