@@ -9,10 +9,11 @@ const load=Module._load;Module._load=function(r,...a){if(r==='@vercel/blob')retu
 process.env.BLOB_READ_WRITE_TOKEN='test-secret';
 const fn=require(path.resolve(__dirname,'../../deploy/api/lb.js'));
 const call=(method,{query={},body}={})=>new Promise(ok=>{const res={code:200,h:{},setHeader(k,v){this.h[k]=v;},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(b){ok({code:this.code,b});},end(){ok({code:this.code});}};fn({method,query,body,headers:{host:'drive-trainer-5829.vercel.app'}},res);});
-const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds'}});
+const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds',rv:1}});
 const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
 (async()=>{const R={};
   for(let i=1;i<=11;i++)await post('D'+i,i*10);                       // D11 best (110) ... D1 last
+  R.oldPage=(await call('POST',{body:{board:'match',name:'Old',value:999,robot:'5829',view:'ds'}})).code;R.oldDrill=(await call('POST',{body:{board:'gates',name:'Old',value:20,robot:'5829',view:'ds'}})).code;
   R.first=await post('Ace',200);R.low=await post('Low',5);R.other=await post('Bot',50,'9995');
   const a=R.first.d;R.badKey=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:'x'.repeat(32)},body:gz})).code;
   R.notRep=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:Buffer.from('hello')})).code;
@@ -34,6 +35,6 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   // improving your own best replaces the old recording's run
   const p2=(await post('Pro1',400)).d;R.pro1Rank=p2.rank;
   console.log(JSON.stringify({...R,first:{rank:a.rank,key:!!a.repKey},low:{rank:R.low.d.rank,key:!!R.low.d.repKey},other:{rank:R.other.d.rank},up:R.up.code}));
-  const ok=a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&R.views.length===2&&R.views.some(v=>v[0]===R.aceRep&&v[1]==='Viewer x')&&R.views.some(v=>v[1]==='(no name)')&&!R.viewsListed&&R.viewsPublic===404&&R.viewsPrivate.code===200&&R.viewsPrivate.total===2&&R.viewsPrivate.first.some(v=>v[0]==='Viewer x'&&v[1]==='Ace'&&v[2]==='5829')&&
+  const ok=R.oldPage===409&&R.oldDrill===200&&a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&R.views.length===2&&R.views.some(v=>v[0]===R.aceRep&&v[1]==='Viewer x')&&R.views.some(v=>v[1]==='(no name)')&&!R.viewsListed&&R.viewsPublic===404&&R.viewsPrivate.code===200&&R.viewsPrivate.total===2&&R.viewsPrivate.first.some(v=>v[0]==='Viewer x'&&v[1]==='Ace'&&v[2]==='5829')&&
     R.acePruned&&R.aceRep2===null&&R.lateUp===409&&p2.rank===1&&!!p2.repKey;
   console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);})();

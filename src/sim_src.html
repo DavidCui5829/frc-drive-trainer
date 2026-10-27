@@ -3340,11 +3340,13 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
     red=mat(0xd2231c,{roughness:0.35}),yel=mat(0xf2c21b,{roughness:0.45}),teal=mat(0x2fa59a,{roughness:0.5}),velcro=mat(0x0d0d0e,{roughness:0.95});
   const box=(w,d,h,m,lx,ly,lz,P)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),m);o.position.set(lx,lz,ly);P.add(o);return o;};   // w along the wall (local y), d out from it (local x)
   const cyl=(r,h,m,lx,ly,lz,P,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg||16),m);o.position.set(lx,lz,ly);P.add(o);return o;};
-  // an Xbox controller lying flat (local frame: x toward the field, y to the driver's left)
-  const pad=(m,P,lx,ly,rot)=>{const g=new THREE.Group();g.position.set(lx,SHELF_Z+0.018,ly);g.rotation.y=rot+Math.PI;P.add(g);   // grips toward the driver
-    box(0.10,0.06,0.03,m,0.005,0,0,g);for(const s of [1,-1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.034,14,10),m);e.scale.set(1.25,0.5,1);e.position.set(-0.012,0,s*0.05);e.rotation.y=s*0.5;g.add(e);}
-    cyl(0.009,0.016,blk,0.014,0.026,0.018,g);cyl(0.009,0.016,blk,-0.012,-0.012,0.018,g);
-    [[0x2ecc40,0.0,-0.034],[0xe03030,0.012,-0.046],[0x2f6bff,0.012,-0.022],[0xf0c419,0.024,-0.034]].forEach(([c,a,b])=>cyl(0.004,0.006,mat(c),a+0.008,b,0.017,g,8));return g;};
+  // an Xbox controller lying flat
+  // (pad frame = the station frame: x toward the driver, so the grips are at +x, the triggers toward the wall; y to the
+  // driver's left: left stick on the left, the ABXY buttons on the right)
+  const pad=(m,P,lx,ly,rot)=>{const g=new THREE.Group();g.position.set(lx,SHELF_Z+0.018,ly);g.rotation.y=rot;P.add(g);
+    box(0.10,0.06,0.03,m,-0.005,0,0,g);for(const s of [1,-1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.034,14,10),m);e.scale.set(1.25,0.5,1);e.position.set(0.012,0,s*0.05);e.rotation.y=-s*0.5;g.add(e);}
+    cyl(0.009,0.016,blk,-0.014,0.026,0.018,g);cyl(0.009,0.016,blk,0.012,-0.012,0.018,g);
+    [[0x2ecc40,0.0,-0.034],[0xe03030,-0.012,-0.046],[0x2f6bff,-0.012,-0.022],[0xf0c419,-0.024,-0.034]].forEach(([c,a,b])=>cyl(0.004,0.006,mat(c),a-0.008,b,0.017,g,8));return g;};
   for(const side of ['blue','red']){const x=side==='blue'?0:L,out=side==='blue'?-1:1;
     addMesh(new THREE.PlaneGeometry(3,W+2).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.9}),fp(x+out*1.6,W/2,0.002),0,null,false,true);
     RB.stations[side].forEach((y,i)=>{
@@ -4983,10 +4985,18 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
 /* a run in its robot's top 10 posts its recording (kept in this browser too), so anyone can watch it from the leaderboard */
 function lbPostReplay(r,t0,say){let n=0;const robot=RP.key||'mk5n',name=S.driverName;
   const go=()=>{const rep=REC.lastRep;if(!rep||rep.t0!==t0){if(++n<40)setTimeout(go,250);else say('no recording to post');return;}
-    rep.keep=true;repSave(rep);say('posting the replay…');
-    repPack(rep).then(b=>fetch(LB_URL+'?'+new URLSearchParams({board:'match',robot,name,ts:r.ts,key:r.repKey}),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:b}))
-      .then(x=>say(x&&x.ok?'replay posted for everyone':'could not post the replay')).catch(()=>say('could not post the replay (offline?)'));};
+    rep.keep=true;repSave(rep);say('posting the replay…');const job={rep:rep.id,robot,name,ts:r.ts,key:r.repKey};
+    lbUpload(rep,job,3).then(ok=>{if(ok)say('replay posted for everyone');else{lbPendAdd(job);say('replay not posted yet (offline?): it retries automatically');}});};
   go();}
+// upload a run's recording, a few tries; one that cannot go now is kept and retried when the page next opens
+function lbUpload(rep,job,tries){return repPack(rep).then(b=>{const send=n=>fetch(LB_URL+'?'+new URLSearchParams({board:'match',robot:job.robot,name:job.name,ts:job.ts,key:job.key}),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:b})
+    .then(x=>x.ok?true:x.status===403||x.status===409?'gone':Promise.reject(x.status)).catch(e=>n>1?new Promise(ok=>setTimeout(ok,2000)).then(()=>send(n-1)):false);return send(tries);}).catch(()=>false);}
+function lbPend(){try{return JSON.parse(localStorage.getItem('drivetrainer5829pendrep')||'[]');}catch(e){return [];}}
+function lbPendSet(a){try{localStorage.setItem('drivetrainer5829pendrep',JSON.stringify(a));}catch(e){}}
+function lbPendAdd(job){lbPendSet(lbPend().filter(j=>j.rep!==job.rep).concat([job]));}
+async function lbPendRetry(){for(const job of lbPend()){let rep=null;try{rep=await repGet(job.rep);}catch(e){}
+  const r=rep?await lbUpload(rep,job,2):'gone';if(r)lbPendSet(lbPend().filter(j=>j.rep!==job.rep));}}   // posted, refused (left the top 10) or no longer here: done
+setTimeout(()=>{if(lbPend().length)lbPendRetry();},8000);
 const lbRepLink=id=>(/^https?:$/.test(location.protocol)&&/\.vercel\.app$/.test(location.hostname)?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?replay=match/'+encodeURIComponent(id);
 function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL+'?board='+encodeURIComponent(board)+'&rep='+encodeURIComponent(id)+'&by='+encodeURIComponent(S.driverName||'')).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status===404?'that replay is no longer on the leaderboard':'offline?'))
   .then(b=>repUnpack(b)).then(rep=>repWatch(rep,false,back)).catch(e=>toast('Could not load the replay: '+(e&&e.message||e),true));}
@@ -5026,7 +5036,7 @@ function lbWhyNot(){const D=DEFAULTS,bad=[];if(S.speedAt12>D.speedAt12+1e-9)bad.
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds'})}).then(r=>r.ok?r.json():null).catch(()=>null);}
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1})}).then(r=>r.ok?r.json():null).catch(()=>null);}
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
