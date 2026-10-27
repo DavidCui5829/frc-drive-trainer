@@ -132,7 +132,7 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 .sx-bar{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-4) max(16px,4vw) calc(var(--sp-4) + env(safe-area-inset-bottom,0px));border-top:1px solid var(--stroke);background:rgba(5,9,6,.92)}
 .sx-big{min-width:min(220px,42vw);height:var(--h-big);padding:0 var(--sp-5);border:1px solid var(--stroke);border-radius:var(--r-2);background:var(--s-2);color:var(--fg);font:700 19px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:border-color .12s,background .12s}.sx-big:disabled{opacity:.55;cursor:default}@media (max-width:640px){.sx-bar .sx-big{min-width:0;flex:1 1 0;padding:0 10px;font-size:15px}}
 .sx-big:hover{border-color:var(--stroke-2);background:var(--s-3)}
-@media (max-width:720px){.sx-row{flex-wrap:wrap;padding:12px 14px}.sx-ctl{flex:1 1 100%}.sx-box{width:100%}.sx-tabs button{font-size:13px;letter-spacing:.02em}.sx-note{flex-direction:column;gap:4px}}
+@media (max-width:720px){.sx-row{flex-wrap:wrap;padding:12px 14px}.sx-ctl{flex:1 1 100%}.sx-box{width:100%}.sx-tabs{overflow-x:auto;scrollbar-width:none}.sx-tabs::-webkit-scrollbar{display:none}.sx-tabs button{flex:0 0 auto;padding:9px 12px;font-size:13px;letter-spacing:.02em}.sx-note{flex-direction:column;gap:4px}}
 /* help */
 #help{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.62);padding:16px}
 #help .card{max-width:980px;width:100%;max-height:100%;overflow:auto;box-sizing:border-box;background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);padding:var(--sp-5) var(--sp-6)}
@@ -250,6 +250,11 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .lby-me{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:10px;background:var(--s-1);border:1px solid var(--stroke)}
 .lby-me canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0e1712}.lby-mei .mlab{margin-bottom:4px}.lby-mei .mseg2{margin:8px 0 6px}.lby-mei .netrow{margin:6px 0 0}
 .lby-rob b{font:800 22px var(--f-display);color:var(--gold-2);margin-right:8px}.lby-rob span{color:var(--fg-2);font-size:14px}
+/* short desktop windows (1366x768 laptops): everything fits above the button bar, nothing half hidden behind it */
+@media (min-width:861px) and (max-height:820px){.mh{margin:var(--sp-2) 0 var(--sp-3)}#spPrev{width:auto;height:118px;margin-left:auto;margin-right:auto}#onPrev{display:none}
+  .lby-me{padding:8px}.lby-me canvas{height:96px;width:auto;margin:0 auto}.lby-head{margin-bottom:2px}}
+@media (min-width:861px) and (max-height:740px){#spPrev{height:96px}.lby-code b{font-size:38px}.lby-stat{margin:4px 0 10px}.lby-teams{margin-bottom:10px}
+  .lby-slot{min-height:48px;padding:5px 10px}.lby-me canvas{height:80px}}
 @media (max-width:560px){.lby-teams{grid-template-columns:1fr}.lby-me{grid-template-columns:1fr}.lby-me canvas{max-width:260px}.lby-code b{font-size:38px}}
 .mseg2 button{all:unset;cursor:pointer;box-sizing:border-box;display:inline-flex;align-items:center;min-height:var(--h-chip);padding:0 14px;border-radius:var(--r-2);background:var(--s-2);border:1px solid var(--stroke);font:600 14px var(--f-body);transition:border-color .12s,background .12s}
 .mseg2 button:hover:not(:disabled){border-color:var(--stroke-2);background:var(--s-3)}
@@ -307,6 +312,8 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 #menu .gpf{outline:2px solid var(--mY);outline-offset:2px}
 .rules{max-width:920px;margin:0 auto 10px;font-size:16px;line-height:1.6;color:#d6d7da}.rules h3{font:800 26px var(--f-display);text-transform:uppercase;margin:20px 0 6px;color:#fff}.rules table{border-collapse:collapse;width:100%}.rules td,.rules th{border-bottom:1px solid var(--stroke);padding:6px 8px;text-align:left}.rules small{color:var(--fg-2)}
 @media (max-width:860px){.msingle,.mrob{grid-template-columns:1fr}.mbig2{min-width:0;flex:1 1 40%}.mfoot2 .sp{display:none}.mitem{font-size:34px}}
+/* phones: a compact button bar (three to a row, the main action full width) so it covers less of the screen */
+@media (max-width:560px){.mfoot2{gap:8px;padding-top:14px}.mbig2{height:44px;flex:1 1 28%;padding:0 6px;font-size:14px;letter-spacing:.03em;white-space:normal;text-align:center;line-height:1.1}.mbig2.go{flex-basis:100%}}
 /* ---- broadcast scoreboard (REBUILT free drive + practice match) ---- */
 #bcast{top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;width:min(1240px,calc(100vw - 16px));filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
 body.bc-on #bcast{display:flex;transform:translateX(-50%) scale(.8);transform-origin:50% 0}body.split.bc-on #bcast{transform:translateX(-50%) scale(.7)}body.bc-on #score{display:none!important}
@@ -416,7 +423,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 .rs-actions{display:flex;gap:10px}
 .rs-foot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;color:#111;padding:8px clamp(12px,2vw,26px);font:700 clamp(12px,1.4vw,20px) var(--f-body)}
 .rs-foot b{color:var(--green-dk)}
-@media (max-width:760px){.rs-body{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto}.rs-ban{grid-column:span 1;min-height:80px}.rs-sc{grid-row:2}.rs-sc.b{grid-column:1}.rs-sc.r{grid-column:2}.rs-ban#rsBanB{grid-column:1;grid-row:1}.rs-ban#rsBanR{grid-column:2;grid-row:1}
+@media (max-width:760px){.rs-brand{display:none}.rs-match{font-size:17px}.rs-body{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto}.rs-ban{grid-column:span 1;min-height:80px}.rs-sc{grid-row:2}.rs-sc.b{grid-column:1}.rs-sc.r{grid-column:2}.rs-ban#rsBanB{grid-column:1;grid-row:1}.rs-ban#rsBanR{grid-column:2;grid-row:1}
   .rs-tab{grid-column:1/3;grid-row:3}.rs-teams{grid-row:4}.rs-teams.b{grid-column:1}.rs-teams.r{grid-column:2}.rs-bot{grid-column:1/3;grid-row:5;grid-template-columns:1fr 1fr}.rs-actions{grid-column:1/3;grid-row:2;justify-content:center}}
 </style>
 
@@ -726,7 +733,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div><h4>Keyboard</h4>
         <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Main menu (start position, robot, modes)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
-        <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:20 timed</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through 9 gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl></div>
+        <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through 9 gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl></div>
     </div>
     <div class="model" id="modelTxt"></div>
     <div class="go"><button class="btn solid pe" id="startBtn">Close</button><span class="note" id="gpNote">Plug in a controller and press any button so the browser can see it.</span></div>
@@ -4259,7 +4266,8 @@ function setVal(f,v){if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();if(typ
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState,0);
-  document.querySelectorAll('#setTabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===setTab)));
+  document.querySelectorAll('#setTabs button').forEach(b=>{const on=b.dataset.tab===setTab;b.setAttribute('aria-selected',String(on));
+    if(on){const T=b.parentElement;if(T.scrollWidth>T.clientWidth)T.scrollLeft=Math.max(0,b.offsetLeft-(T.clientWidth-b.offsetWidth)/2);}});   // narrow screens scroll the tabs: keep the chosen one in view
   $('defaults').textContent=setTab==='keyboard'||setTab==='controller'?'Reset controls':setTab==='robot'?'Reset to TunerConstants':'Reset to defaults';
   const body=$('setBody');let h='',open=false;const close=()=>{if(open){h+='</div>';open=false;}};
   const lab=(f,sub)=>`<div class="sx-lab">${esc(f.l)}${sub?`<span class="sub">${esc(sub)}</span>`:''}${f.hint?`<small>${esc(f.hint)}</small>`:''}</div>`;
