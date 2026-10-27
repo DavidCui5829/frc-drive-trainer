@@ -1,7 +1,7 @@
 // 9995 turret wrap: holding RT while the robot keeps turning one way drives the turret into its cable limit, and it
 // unwinds the long way (up to a full turn). It must hold fire while it wraps (no fuel sprayed on the way round), then
 // line up and shoot again. Wrapping is worked out here from the turret's own angles and limits, independently of the sim's
-// flag. At most one fuel already in the feeder may leave as a wrap starts.   node tests/turretwrap.mjs <dist>
+// flag. Fuel already in the feeder waits there too.   node tests/turretwrap.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -25,5 +25,5 @@ const R=await page.evaluate(()=>{const P=player,T=RP.turret;window.__noDraw=1;pi
     out[dirn>0?'ccw':'cw']={wraps,shotsWrap,worstWrap,shotsAfter,maxSprayDeg:+maxSprayDeg.toFixed(0),flag:RS.wrap===undefined?'none':'ok'};}
   window.__ap=null;return out;});
 console.log(JSON.stringify(R));
-const ok=Object.values(R).every(v=>v.wraps>=1&&v.worstWrap<=1&&v.shotsAfter>0)&&!errs.length;
+const ok=Object.values(R).every(v=>v.wraps>=1&&v.shotsWrap===0&&v.shotsAfter>0)&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

@@ -1749,7 +1749,9 @@ function stepShooter(dt){
     lanes.forEach((lane,i)=>{RS.laneT[i]-=dt;if(RS.laneT[i]>0)return;const o=turret?hopPickFeed():hopPickLane(lane);if(!o){RS.laneT[i]=0.02+Math.random()*0.04;return;}
       hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+Math.random()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
       RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.7+Math.random()*0.6));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
-  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
+  // fuel already in the feeder waits there while the turret wraps or lines up again (RT held), instead of leaving off target
+  const hold=turret&&RS.shoot&&!ready;
+  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
   RS.shotV=sol?sol.v:0;
 }
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
