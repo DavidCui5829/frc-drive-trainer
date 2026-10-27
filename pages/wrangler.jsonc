@@ -1,8 +1,8 @@
-// The short address (awtybots.pages.dev): a Cloudflare Pages site that hands every request to the frc-drive-trainer
+// The short address (5829-sim.pages.dev): a Cloudflare Pages site that hands every request to the frc-drive-trainer
 // Worker, so the page, leaderboard, rooms, relay and owner page are the same site and the same data at either address.
 // Connected to this repository in the Cloudflare dashboard with root directory pages and no build command.
 {
-  "name": "awtybots",
+  "name": "5829-sim",
   "pages_build_output_dir": "public",
   "compatibility_date": "2026-09-01",
   "services": [{ "binding": "SITE", "service": "frc-drive-trainer" }]

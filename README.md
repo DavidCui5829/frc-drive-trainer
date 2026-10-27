@@ -704,10 +704,10 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
     connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the
     file is private, so it is not in this repository).
-  - **Short address (`awtybots.pages.dev`, free):** `pages/` is a Cloudflare Pages site whose `_worker.js` hands every
+  - **Short address (`5829-sim.pages.dev`, free):** `pages/` is a Cloudflare Pages site whose `_worker.js` hands every
     request to the Worker through a service binding (`SITE`, in `pages/wrangler.jsonc`), so both addresses are the same
     site and data. Setup (once): Workers & Pages → Create → Pages → Connect to Git → this repo; project name
-    `awtybots`, framework preset None, build command empty, **root directory `pages`**. Every push then deploys it too.
+    `5829-sim`, framework preset None, build command empty, **root directory `pages`**. Every push then deploys it too.
     Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev public --service SITE=frc-drive-trainer` in
     `pages`.
 - **Vercel (old address, now a redirect):** `deploy/redirect/vercel.json` sends every path (with its query) to the
