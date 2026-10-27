@@ -104,8 +104,10 @@ Fuel, hubs, score and the match clock are shared; each driver has their own robo
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
-AUTO in a room is the host's *Practice match AUTO* setting for every robot (a PathPlanner auto is single player, so the
-standard auto runs instead); joiners predict their own robot with the mode the host sends. Snapshots are timed by the
+AUTO in a room is each driver's own pick in the lobby (**I drive**, **Robot auto** or **Hold still**; locked during a
+match): it travels with the joiner's info and `pref` messages, the host runs it for that robot, the lobby list shows it,
+and the joiner predicts its own robot with the same pick. Room matches always have AUTO (no Skip), and PathPlanner autos
+are single player (a PathPlanner pick falls back to I drive). Snapshots are timed by the
 host's clock, and the others are drawn 80-350 ms behind depending on how late snapshots arrive (a relay over TCP
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
@@ -175,7 +177,9 @@ checked every frame, so changing one mid-match and putting it back still keeps t
 give no edge stay free (views, graphics, sound, controls, deadzone, field-centric, auto-align, aim aids, the defender).
 Settings → **Leaderboard settings** puts every locked one back. Each score post and replay carries the settings it was
 played with (`cfg`: those values, the AUTO mode and whether all stayed stock); the owner page shows them on each score.
-AUTO defaults to **I drive during AUTO** (an old saved robot-AUTO default switches over once).
+AUTO defaults to **I drive during AUTO** (an old saved robot-AUTO default switches over once). AUTO is picked on the
+Single player screen (I drive, Robot auto, Hold still, Skip AUTO, or your PathPlanner auto once one is imported), per
+player on the Splitscreen screen (P1 and P2 each: I drive, Robot auto, Hold still) and per driver in an online room.
 
 **Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
 `version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
@@ -431,8 +435,8 @@ autos can see whether one works before it goes on the robot.
 - **Run in a match:** the robot is placed at the auto's starting pose and the auto runs in the 20 s AUTO with the sim's
   drivetrain physics, fuel and field. Afterwards a report shows when it finished (or what was still running at 20 s),
   each path's planned and actual time and tracking error, field hits, the command timeline and fuel shot and scored.
-- **Single player only:** in splitscreen and online the standard auto runs instead. If the chosen auto is gone (the list
-  was cleared), the standard auto runs, and clearing the list sets *Practice match AUTO* back to the standard auto.
+- **Single player only:** in splitscreen and online it falls back to I drive. If the chosen auto is gone (the list
+  was cleared), it falls back to I drive, and clearing the list sets *Practice match AUTO* back to I drive.
 - **Not modelled:** odometry drift (the controller sees the true pose, as if vision keeps it right), PathPlanner's
   per-module force feedforwards (the sim's drive motors run their own velocity loop), EventTriggers and
   `PointTowardsZone` triggers (neither robot binds any), Choreo autos, pathfinding commands.
@@ -626,7 +630,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
 | `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
-| `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: both robots run the standard auto, the joiner's prediction stays on the host's pose; single player falls back too |
+| `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
+| `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: the room falls back to I drive (no PathPlanner run, robots move only when driven, the joiner's prediction stays on the host's pose); single player falls back to I drive and the driver can drive during AUTO |
 | `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |

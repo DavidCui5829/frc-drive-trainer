@@ -602,6 +602,8 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <canvas id="startMap" aria-label="The field from above. Drag your robot to place it; hold J or L to turn it."></canvas>
         <div class="mhint">Drag to place it, hold <kbd>J</kbd> or <kbd>L</kbd> to turn it. <span id="startRule"></span></div>
       </div>
+        <div class="mlab" style="margin-top:14px">Practice match AUTO</div>
+        <div class="mseg2 small apick" id="spAuto"><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button><button data-a="skip">Skip AUTO</button><button data-a="pp">PathPlanner</button></div>
       </div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" data-nav="rules">Rules</button><button class="mbig2" data-nav="settings">Settings</button><button class="mbig2 go" id="spGo">Start match</button></footer>
@@ -626,12 +628,14 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <canvas class="rprev" id="p1Prev" width="520" height="200"></canvas>
         <div class="mlab">Alliance</div><div class="mall" id="p1All"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
         <div class="mseg2 small" id="p1St"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
+        <div class="mseg2 small apick" id="p1Auto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
       </div>
       <div class="pcard mpl" id="mpP2"><div class="mplh"><span class="pn">P2</span><b>Player 2</b><span class="mpin" id="p2In"></span></div>
         <div class="mlab">Robot</div><div class="mseg2" id="p2Rob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
         <canvas class="rprev" id="p2Prev" width="520" height="200"></canvas>
         <div class="mlab">Alliance</div><div class="mall" id="p2All"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
         <div class="mseg2 small" id="p2St"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
+        <div class="mseg2 small apick" id="p2Auto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
       </div>
       <div class="pcard mpctl"><h3>Controls</h3><p>Two drivers, one screen. Pick who uses what; with controllers each player has the normal controller layout (<kbd>H</kbd> shows it).</p>
         <div class="mlab">Inputs</div><div class="mseg2 small" id="spInput"><button data-v="auto">Auto</button><button data-v="kbpad">P1 keyboard · P2 controller</button><button data-v="padpad">Two controllers</button><button data-v="kb">Both on keyboard</button></div>
@@ -676,6 +680,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-me"><canvas id="onPrevL" width="300" height="170"></canvas>
             <div class="lby-mei"><div class="mlab">Your robot</div><div class="lby-rob" id="lbyRob"></div>
               <div class="mseg2 small" id="lbyRobs"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
+              <div class="mseg2 small apick" id="lbyAuto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
               <div class="netrow"><span class="mlab">Driving as</span><b id="netName2"></b><button class="mlink" id="netRename2">Change</button></div></div></div>
           <div class="mhint" id="netLobbyHint"></div>
           <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
@@ -2778,8 +2783,12 @@ $('ppRepX').onclick=()=>{$('ppRep').hidden=true;};
 /* the AUTO mode in effect. A PathPlanner auto is single player only (one PathPlanner run drives one robot), and it needs
    an imported auto; otherwise the standard auto runs. In splitscreen and online the host's mode is the room's mode for
    every robot: joiners predict their own robot with the mode the host sends, so both sides run the same AUTO. */
-function autoModeNow(){let m=SPLIT?(SPLIT.client?ONL.autoMode:SPLIT.c[0].S.autoMode):S.autoMode;
-  if(m==='pp'&&(SPLIT||!PPA.lib.autos[PPA.sel||S.ppAuto]))m=DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}   // anything not set (or a PathPlanner auto that cannot run): the default, I drive
+// AUTO for the robot whose code is running (S = that robot's settings). Single player: any mode. Splitscreen and rooms:
+// each driver picks for their own robot (I drive / Robot auto / Hold still); the match is shared, so no Skip, and
+// PathPlanner autos are single player. Anything not set, or a PathPlanner auto that cannot run: the default, I drive.
+const AUTO_SHARED=['drive','shoot','off'],autoShared=m=>AUTO_SHARED.includes(m)?m:DEFAULTS.autoMode,AUTO_NAME={drive:'I drive',shoot:'Robot auto',off:'Hold still',skip:'Skip AUTO',pp:'PathPlanner'};
+function autoModeNow(){const m=S.autoMode;if(SPLIT)return autoShared(m);
+  if(m==='pp'&&!PPA.lib.autos[PPA.sel||S.ppAuto])return DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}   // anything not set (or a PathPlanner auto that cannot run): the default, I drive
 function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||autoModeNow()==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
   const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
   RS.want=false;
@@ -4100,7 +4109,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   $('spNum').textContent=I.num;$('spName').textContent=I.name;$('spLoc').textContent=I.loc;
   const al=S.alliance==='red'?'red':'blue';document.querySelectorAll('#spAll button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.al===al)));
   const m=S.spMode||'match';document.querySelectorAll('#spMode button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===m)));
-  $('spGo').textContent=m==='match'?'Start match':'Start driving';
+  $('spGo').textContent=m==='match'?'Start match':'Start driving';autoPickSync();
   document.querySelectorAll('#spSt [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===S.station)));
   {const lock=!!ONL.role||!!ONL.pend;document.querySelectorAll('#onRob button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});document.querySelectorAll('#onAll button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.al===al));b.disabled=lock;});
    document.querySelectorAll('#onSt [data-st]').forEach(b=>{b.setAttribute('aria-pressed',String(+b.dataset.st===S.station));b.disabled=lock;});if($('onLock'))$('onLock').hidden=!lock;}
@@ -4178,6 +4187,17 @@ function splitInputs(){let n=0;try{n=[...(navigator.getGamepads?navigator.getGam
 addEventListener('gamepadconnected',()=>{if(menuOpen&&mScreen==='multi')syncMenu();});addEventListener('gamepaddisconnected',()=>{if(menuOpen&&mScreen==='multi')syncMenu();});
 document.querySelectorAll('#p1Rob button').forEach(b=>b.onclick=()=>{const k=b.dataset.k;if(k===rkey())return;S.robot=k;const P=ROBOTS[k];S.mass=P.mass;S.moi=P.moi;S._mscr='multi';saveS();b.textContent='Loading…';setTimeout(()=>location.reload(),60);});
 document.querySelectorAll('#p2Rob button').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{robot:b.dataset.k});saveS();syncMenu();});
+// AUTO pickers: single player (any mode), splitscreen P1 / P2 and the online room (each driver's own robot)
+function autoPickSync(){const pp=PPA.lib.autos[PPA.sel||S.ppAuto]?(PPA.sel||S.ppAuto):'';
+  const set=(id,v)=>document.querySelectorAll('#'+id+' [data-a]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.a===v)));
+  set('spAuto',S.autoMode==='pp'&&!pp?DEFAULTS.autoMode:(S.autoMode||DEFAULTS.autoMode));
+  {const b=document.querySelector('#spAuto [data-a="pp"]');if(b){b.disabled=!pp;b.textContent=pp?'PathPlanner: '+pp:'PathPlanner';b.title=pp?'Your imported auto (Autos screen)':'Import an auto on the Autos screen first';}}
+  set('p1Auto',autoShared(S.autoMode));set('p2Auto',autoShared((S.p2||{}).auto));set('lbyAuto',autoShared(S.autoMode));
+  document.querySelectorAll('#lbyAuto [data-a]').forEach(b=>b.disabled=!!(match.on&&netLive()));}
+document.querySelectorAll('#spAuto [data-a],#p1Auto [data-a]').forEach(b=>b.onclick=()=>{S.autoMode=b.dataset.a;saveS();autoPickSync();});
+document.querySelectorAll('#p2Auto [data-a]').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{auto:b.dataset.a});saveS();if(SPLIT&&!SPLIT.online&&SPLIT.c[1])SPLIT.c[1].S.autoMode=b.dataset.a;autoPickSync();});
+document.querySelectorAll('#lbyAuto [data-a]').forEach(b=>b.onclick=()=>{if(match.on&&netLive()){toast('Change AUTO between matches',true);return;}
+  S.autoMode=b.dataset.a;saveS();if(ONL.role==='host')netRoster();else if(ONL.role==='client')netSend({t:'pref',auto:b.dataset.a});autoPickSync();});
 document.querySelectorAll('#p2All button').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{alliance:b.dataset.al});saveS();syncMenu();});
 document.querySelectorAll('#p2St [data-st]').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{station:+b.dataset.st});saveS();syncMenu();});
 $('mpGo').onclick=()=>{if(typeof startSplit==='function')startSplit('match');};$('mpFree').onclick=()=>{if(typeof startSplit==='function')startSplit('free');};
@@ -4466,7 +4486,7 @@ function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=RO
   endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
   const A={i:0,kb:{lx:0,ly:0,rx:0},prev:[]},B={i:1,kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A,B],m};CUR=A;ctxSave(A);
   // player 2 starts on its own spot: on the same alliance, the lane farthest from player 1
-  const S2=Object.assign({},S,{robot:k,alliance:p2.alliance==='red'?'red':'blue',station:p2.station||3,mass:P.mass,moi:P.moi});
+  const S2=Object.assign({},S,{robot:k,alliance:p2.alliance==='red'?'red':'blue',station:p2.station||3,mass:P.mass,moi:P.moi,autoMode:autoShared(p2.auto)});
   const c1=startCfg();if(S2.alliance===S.alliance){const ys=[0.66,8.07/2,8.07-0.66].sort((a,b)=>Math.abs(b-c1.y)-Math.abs(a-c1.y));S2.start={y:ys[0],th:0,x:null,free:false,under:false};}else S2.start=Object.assign({},S.start);
   Object.assign(B,{S:S2,RP:P,ROBOT3D:P.kind==='none'?null:model,CAD:CAD||PV.cad,RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:A.sdfN});
@@ -4547,7 +4567,7 @@ function netLoad(cb,i){i=i||0;if(window.Peer)return cb();const sc=document.creat
   sc.onerror=()=>{sc.remove();if(i+1<PEERJS_URLS.length)netLoad(cb,i+1);else if(ONL.pend)netFail('Could not load the connection library. Check the internet connection.');};document.head.appendChild(sc);}
 function netSay(t){const el=$('netStatus');if(el)el.textContent=t;}
 function netCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c;}
-function netInfo(){const c=startCfg();return {name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+function netInfo(){const c=startCfg();return {auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)conn.send(m);}catch(e){}}}
 function netErr(e,code){const t=e&&e.type||'';
   if(t==='peer-unavailable')return 'No room with code '+code+'. Check the code with the host (a new code is made each time a room opens) and that the host is still in the room.';
@@ -4578,7 +4598,7 @@ function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCt
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
   const model=P.kind==='none'?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D)return null;
-  const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi});
+  const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi,autoMode:autoShared(info.auto)});
   // the joiner's own starting spot if it sent one (same alliance as asked), else a station lane clear of the bumps
   let st0=info.start&&info.alliance===info.askedAl&&isFinite(+info.start.y)?info.start:null;
   if(st0&&!SPLIT.client&&SPLIT.c.some(c=>c.S.alliance===S2.alliance&&Math.abs(relY(c)-(+st0.y))<0.95))st0=null;  // spot taken: use the station lane
@@ -4630,6 +4650,7 @@ function netPref(c,d){if(typeof d.name==='string'){const v=d.name.replace(/[^A-Z
   if(d.start&&isFinite(+d.start.y)){const s2=d.start;c.S.start={x:s2.x==null||!isFinite(+s2.x)?null:clamp(+s2.x,0.3,8.2),y:clamp(+s2.y,0.3,W-0.3),th:+s2.th||0,free:!!s2.free,under:!!s2.under};
     if(!match.on)netInCtx(c,()=>{spawnPlayer();if(hasMech())resetMech();});}
   if(Array.isArray(d.seat))netReseat(c,d.seat[0]==='red'?'red':'blue',clamp(d.seat[1]|0,1,3));
+  if(typeof d.auto==='string'&&!match.on)c.S.autoMode=autoShared(d.auto);
   netRoster();}
 // move a driver to another station (host only, between matches); a new alliance means new bumper colours
 function netReseat(c,al,st){if(match.on){if(c===SPLIT.c[0])toast('Change seats between matches',true);return false;}
@@ -4640,7 +4661,7 @@ function netReseat(c,al,st){if(match.on){if(c===SPLIT.c[0])toast('Change seats b
     Object.assign(n,keep);n.conn=conn;ONL.conns.set(conn,n);try{conn.send({t:'seat',al,st});}catch(e){}}
   netRoster();return true;}
 function netRosterNow(){if(!SPLIT)return [];
-  if(ONL.role==='host')return SPLIT.c.map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),host:c===SPLIT.c[0],me:c===SPLIT.c[0]}));
+  if(ONL.role==='host')return SPLIT.c.map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),host:c===SPLIT.c[0],me:c===SPLIT.c[0]}));
   return ONL.roster.map(r=>Object.assign({},r,{me:r.id===ONL.me,ping:r.id===ONL.me?Math.round(ONL.rtt):r.ping}));}
 function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performance.now();ONL.roster=netRosterNow().map(r=>{const o=Object.assign({},r);delete o.me;return o;});netBroadcast({t:'roster',r:ONL.roster,code:ONL.code});netUi();if(typeof roomsPublish==='function')roomsPublish(false);}
 // a joiner's controls on the host (dropped to neutral if nothing arrives for a second)
@@ -4931,7 +4952,7 @@ function netLink(){const here=/^https?:$/.test(location.protocol)&&!/claude|loca
 function netCopy(t,what){if(!t)return;const ok=()=>toast(what+' copied');
   const fb=()=>{try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(ta);ta.select();const r=document.execCommand('copy');ta.remove();if(r)ok();else toast(what+': '+t);}catch(e){toast(what+': '+t);}};
   try{if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();}catch(e){fb();}}
-function netUi(){if(!$('netIdle'))return;const live=netLive(),host=ONL.role==='host';
+function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),host=ONL.role==='host';
   if(typeof syncMenu==='function'&&!$('menu').hidden&&mScreen==='online')syncMenu();
   $('onSetup').hidden=live;$('onLobby').hidden=!live;$('onFootIdle').hidden=live;$('onFootLobby').hidden=!live;$('onTitle').textContent=live?'Room':'Online';
   $('netName').textContent=$('netName2').textContent=S.driverName||'no name yet';netShowWait();
@@ -4941,7 +4962,7 @@ function netUi(){if(!$('netIdle'))return;const live=netLive(),host=ONL.role==='h
   $('netLobbyStat').innerHTML=host?`You're hosting · <b>${n}</b> of ${NET_MAX} drivers · keep this page open, it runs the match`:`In <b>${esc(ONL.hostName||'the host')}</b>'s room · <b>${Math.round(ONL.rtt)}</b> ms to the host`;
   let h='';for(const al of ['blue','red']){h+=`<div class="lby-al ${al}"><div class="lby-alh">${al==='red'?'Red':'Blue'} alliance</div>`;
     for(const st of [1,2,3]){const r=R.find(x=>x.al===al&&x.st===st);
-      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)}${r.host?'':r.ping?' · '+r.ping+' ms':''}</small></div>`;
+      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}</small></div>`;
       else h+=`<button class="lby-slot open" data-al="${al}" data-st="${st}"${lock?' disabled':''}><span class="n">${st}</span><b>Open</b><span class="tags"></span><small>${lock?'Match running':'Move here'}</small></button>`;}
     h+='</div>';}
   const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));}
