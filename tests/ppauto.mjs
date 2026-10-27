@@ -11,7 +11,7 @@ const files=[...fs.readdirSync(FIX+'/autos').map(f=>FIX+'/autos/'+f),...fs.readd
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });const errs=[],R={};
 async function open(robot){const page=await browser.newPage({ viewport:{ width:1000, height:700 } });page.on('pageerror',e=>errs.push(robot+': '+e.message));
   await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
-  await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',quality:'low',askedName:true,autoMode:'shoot'}));localStorage.removeItem('drivetrainer5829pp');},robot);
+  await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',quality:'low',askedName:true,autoMode:'shoot',_am:1}));localStorage.removeItem('drivetrainer5829pp');},robot);
   await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:200000});
   // the files go through the same importer the Autos screen's file pickers call
   await page.evaluate(async D=>{nav('autos');await ppaImport(D.map(([n,t])=>new File([t],n)),false);},files.map(f=>[path.basename(f),fs.readFileSync(f,'utf8')]));

@@ -810,12 +810,13 @@ const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
 const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
-  mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,tallCAD:false,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
+  mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'shoot',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
-if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;
+if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
+if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
 if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
@@ -845,7 +846,7 @@ const rbMirror=(x,y)=>[L-x,W-y];
    swerve physics from TunerConstants. */
 const ROBOTS={
   mk5n:{key:'mk5n',name:'MK5n drive base',team:null,model:'mk5n_base',mass:55,moi:5.5,cgH:0.12,height:0.17,belly:0.038,bumperBottom:0.03,kind:'none'},
-  '9995':{key:'9995',name:'9995 · turret shooter',team:'9995',model:'r9995',finish:'real',mass:57.0,moi:7.8,cgH:0.22,heightCAD:0.5704,height:0.5640,belly:0.036,bumperBottom:0.036,
+  '9995':{key:'9995',name:'9995 · turret shooter',team:'9995',model:'r9995',finish:'real',mass:57.0,moi:7.8,cgH:0.22,height:0.5640,belly:0.036,bumperBottom:0.036,
     modX:0.2543,modY:0.3175,hx:0.4085,hy:0.4720,frameHX:0.322,frameHY:0.385,kind:'turret',cap:48,
     hopper:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,z0:0.20,z1:0.52},
     hop:{x0:-0.04,x1:0.30,y0:-0.34,y1:0.34,floor:0.20,top:0.60,ext:{len:0.305,from:9,floor:0.20,map:'deploy'},entry:{dx:-0.09,z:0.30,vx:-1.8,vz:0.25},feed:{x:-0.03,y:0.04,r:0.13},route:'back',belt:3.0,unjam:{after:0.5,rev:0.3,speed:0.8},
@@ -971,7 +972,7 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
-function bodyHeight(){const h=RP._base?RP._base.height:RP.height;return S.tallCAD&&RP.heightCAD?RP.heightCAD:h;}
+function bodyHeight(){return RP._base?RP._base.height:RP.height;}   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
@@ -4274,9 +4275,8 @@ const SCHEMA=[
   {k:'team',l:'Team number',t:'text',rebuild:1},
   {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
   {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
-  {k:'tallCAD',l:'Use exact CAD height (9995)',t:'check',rebuild:8,hint:'9995 measures 22.46 in, 0.21 in over the 22.25 in trench. Off = 22.2 in.'},
   {g:'Match',tab:'general'},
-  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['shoot','Robot backs up and shoots its preload'],['drive','I drive during AUTO (practice)'],['off','Robot holds still'],['skip','Skip AUTO, teleop only'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
+  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive during AUTO (default)'],['shoot','Robot backs up and shoots its preload'],['off','Robot holds still'],['skip','Skip AUTO, teleop only'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
@@ -4798,7 +4798,7 @@ function recTick(){
   if(REC.on&&(REC.t0!==match.t0||!live)){if(match.over&&REC.t0===match.t0)recFrame();recFinish();}   // a match stopped early has already reset the score: keep its last frame
   if(!REC.on&&live&&simTime-match.t0<0.5)recStart();   // only from the start of a match
   if(REC.on&&simTime-REC.last>=0.05)recFrame();}
-function recStart(){Object.assign(REC,{on:true,t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
+function recStart(){Object.assign(REC,{on:true,cfg:lbCfg(),t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
 function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   for(const c of cs){const id=snapId(c);if(!REC.meta.has(id))REC.meta.set(id,{id,name:String(c.name||(SPLIT&&!SPLIT.online?'Player '+(id+1):'Driver')).slice(0,20),robot:c.S.robot,alliance:c.S.alliance});}
   const k=base.rb.length,r=new Float32Array(k*RB_N);base.rb.forEach((v,i)=>{for(let j=0;j<RB_N;j++)r[i*RB_N+j]=j===1||j===2?0:+v[j]||0;});   // robot and alliance are in meta
@@ -4809,7 +4809,7 @@ function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   REC.prevB=B;REC.prevH=H;REC.frames.push(f);}
 function recFinish(){REC.on=false;const F=REC.frames||[];REC.frames=[];if(F.length<40)return;   // under 2 s: nothing worth keeping
   const last=F[F.length-1];
-  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,t0:REC.t0,mode:REC.mode,dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
+  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,t0:REC.t0,mode:REC.mode,cfg:Object.assign(REC.cfg||{},{stock:!!(REC.cfg&&REC.cfg.stock)&&!(LBX.at>=REC.t0)}),dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
   REC.lastRep=rep;repSave(rep);}
 // storage: 'rep' holds whole replays, 'idx' only what the list shows (so the list does not load every replay)
 let repDbP=null;
@@ -5063,6 +5063,8 @@ const LB={board:'match',robot:null,seq:0};   // robot: the board shown (defaults
 function lbLegal(){return !lbWhyNot();}
 // checked every frame, not only at the end: a setting changed during a match (or a drill attempt) and put back before it
 // ends still keeps that run off the leaderboard (LBX.at = the last moment anything was off, LBX.why = what)
+// the settings a run used (sent with each score and kept in its replay, so the owner page can show them)
+function lbCfg(t0){const c={auto:autoModeNow()};for(const [k] of LB_LOCK)c[k]=k==='pieces'?piecesOn:S[k];c.stock=!lbWhyNot()&&!(t0!=null&&LBX.at>=t0);return c;}
 const LBX={at:-1e9,why:'',last:null};function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}}   // keeps the Leaderboard settings button current
 // why a run would not count ('' = it counts): shown on the results screen
 // Ranked runs use the real robot: every setting that changes how the robot or the field plays must be at its default
@@ -5070,7 +5072,7 @@ const LBX={at:-1e9,why:'',last:null};function lbWatch(){const w=lbWhyNot();if(w)
 // controls, field-centric, auto-align, aim aids, the defender (harder, not easier).
 const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper size'],['mu','grip'],['battR','battery resistance'],
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
-  ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tallCAD','CAD height'],['tol','target tolerance']];
+  ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
 function lbWhyNot(){const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
@@ -5079,7 +5081,7 @@ function lbWhyNot(){const bad=[];
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)

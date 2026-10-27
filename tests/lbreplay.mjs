@@ -21,7 +21,7 @@ await ctx.route('**/*',async r=>{const q=r.request(),u=q.url();
     return r.fulfill({status:200,headers:h,contentType:'application/json',body:JSON.stringify({board:'match',entries:[{name:'Lea',robot:'5829',value:40,ts:123,...(uploaded?{rep:ID}:{})},{name:'Other',robot:'5829',value:20,ts:99}]})});}
   for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});
   if(u.startsWith('file://')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();return r.abort();});
-await ctx.addInitScript(()=>{window.__lbTest=true;if(!localStorage.getItem('drivetrainer5829'))localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',station:2,askedName:true,driverName:'Lea',quality:'low',arena:false,autoMode:'shoot'}));});
+await ctx.addInitScript(()=>{window.__lbTest=true;if(!localStorage.getItem('drivetrainer5829'))localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',station:2,askedName:true,driverName:'Lea',quality:'low',arena:false,autoMode:'shoot',_am:1}));});
 const open=async url=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|status of 500|status of 409/.test(m.text()))errs.push('console: '+m.text());});   // 500: the server-down case this test sets up
   await p.goto(url,{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;};
 const page=await open(URL0);await page.evaluate(()=>{window.__noDraw=true;});

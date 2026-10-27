@@ -170,10 +170,12 @@ hosted site, the first 7 characters of the build id (hover for the build date).
 **Ranked runs use the real robot.** A practice match or drill attempt counts only if every setting that changes how the
 robot or field plays is at its default for the whole run: mass and rotational inertia (the chosen robot's own values),
 bumper size, grip, battery resistance, top speed, turn rate, current limits, steer kP / kD, Pro steering, the practice
-speed limit, fuel on the field, game pieces, the hopper net, 9995 CAD height and drill target tolerance (`LB_LOCK`). It is
+speed limit, fuel on the field, game pieces, the hopper net and drill target tolerance (`LB_LOCK`). It is
 checked every frame, so changing one mid-match and putting it back still keeps that run off the board. Preferences that
 give no edge stay free (views, graphics, sound, controls, deadzone, field-centric, auto-align, aim aids, the defender).
-Settings → **Leaderboard settings** puts every locked one back.
+Settings → **Leaderboard settings** puts every locked one back. Each score post and replay carries the settings it was
+played with (`cfg`: those values, the AUTO mode and whether all stayed stock); the owner page shows them on each score.
+AUTO defaults to **I drive during AUTO** (an old saved robot-AUTO default switches over once).
 
 **Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
 `version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
@@ -277,7 +279,7 @@ injects the assets. Search for these section banners in the file:
 
 `fieldmap.png` is an 840 × 420 grid (2 cm cells) over the field. Red+green = height of the lowest obstacle surface in the
 cell (mm, 16 bit), blue = drivable bump height (mm). At load the page builds signed distance fields for the player (its
-real height, so a 22.46 in robot hits the 22.25 in trench), the defender, and the fuel. Robots are checked along their
+real height: 9995 is 22.2 in and drives under the 22.25 in trench, a taller robot would hit it), the defender, and the fuel. Robots are checked along their
 bumper outline every 2.5 cm; the deployed intake/hopper adds its own outline. On the bumps a support-plane solver finds
 how the robot rests on wheels, belly pan and bumpers (it can high-centre), and the plane tilts the robot and the hopper fuel.
 
@@ -628,7 +630,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
-| `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all |
+| `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all; a fresh profile and an old saved robot-AUTO both end on "I drive"; the CAD-height option is gone; each score and replay carries its settings |
 | `update.mjs` | a newer deployed build: banner during a match, then the reload screen (also in menus and online rooms); it waits while a score or recording is saving and takes the keyboard and controller (A reloads) |
 | `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
 | `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses |
@@ -649,6 +651,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
 | `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |
 | `jam9995.mjs` | 9995 jamming: a full hopper (48 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside; a forced 1 s jam starts the unjam after 0.5 s, runs the rollers backwards for 0.3 s, then the hopper empties |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |

@@ -57,6 +57,11 @@ const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const unhex = s => Buffer.from(s, 'hex').toString('utf8');
 
 // one activity record (never fails the request it describes)
+// the settings a score was played with (sent by the page): known keys only, short plain values
+const CFG_KEYS = ['auto', 'stock', 'mass', 'moi', 'bumperIn', 'mu', 'battR', 'speedAt12', 'rotCap', 'supplyLimit', 'slipCurrent', 'steerKP', 'steerKD', 'pro', 'speedLimit', 'fuelCount', 'pieces', 'net', 'tol'];
+const cleanCfg = c => { if (!c || typeof c !== 'object') return null; const o = {};
+  for (const k of CFG_KEYS) { const v = c[k]; if (typeof v === 'number' && Number.isFinite(v)) o[k] = Math.round(v * 1e4) / 1e4; else if (typeof v === 'boolean') o[k] = v; else if (typeof v === 'string') o[k] = v.slice(0, 12).replace(/[^\w.-]/g, ''); }
+  return Object.keys(o).length ? o : null; };
 const logEv = ev => put(`log/${Date.now()}_${hex(JSON.stringify(ev))}.txt`, '1', { access: 'public', addRandomSuffix: true, contentType: 'text/plain' }).catch(() => {});
 async function listAll(prefix) {
   const out = []; let cursor;
@@ -154,7 +159,7 @@ module.exports = async (req, res) => {
       const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
       const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
       const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n';
-      const ev = { board, robot, name, value: v, page: Number(body.rv) || 0 };
+      const ev = { board, robot, name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
       const refuse = async (code, why) => { await logEv({ k: 'score refused', ...ev, why }); return res.status(code).json({ error: why }); };
       if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
       // ranked runs are driven in driver-station view the whole way (the page checks; older pages without the check are refused)

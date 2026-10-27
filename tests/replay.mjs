@@ -11,7 +11,7 @@ const browser=await chromium.launch({ args:['--use-gl=swiftshader','--enable-uns
 const ctx=await browser.newContext({ viewport:{width:900,height:560}, acceptDownloads:true });const page=await ctx.newPage();const errs=[],R={};
 page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED/.test(m.text()))errs.push('console: '+m.text());});   // ERR_FAILED: requests this test blocks
 await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();return r.abort();});
-await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',station:2,askedName:true,driverName:'Rec',quality:'low',arena:false,autoMode:'shoot',p2:{robot:'9995',alliance:'red',station:1}}));});
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',station:2,askedName:true,driverName:'Rec',quality:'low',arena:false,autoMode:'shoot',_am:1,p2:{robot:'9995',alliance:'red',station:1}}));});
 await page.goto(URL0,{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
 await page.evaluate(()=>{window.__noDraw=true;});
 const step=async(name,fn)=>{try{R[name]=await fn();}catch(e){R[name]='ERROR '+e.message.split('\n')[0];}console.log(name,JSON.stringify(R[name]).slice(0,400));};
