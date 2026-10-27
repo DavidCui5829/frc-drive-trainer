@@ -17,7 +17,8 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
 - **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
   screen so the game opens fully rendered, and the AwtyBots green-and-gold theme.
 
-Live copy: <https://drive-trainer-5829.vercel.app>
+Live copy: <https://frc-drive-trainer.davidcuizhh1.workers.dev> (Cloudflare). The old Vercel address,
+<https://drive-trainer-5829.vercel.app>, redirects there.
 
 Everything is one HTML file plus a handful of compressed models. No server and no install: open `dist/index.html`.
 
@@ -194,7 +195,7 @@ too: Enter or A reloads, nothing else gets through). During a match (single play
 shows; the match finishes, its score and recording are saved (the screen waits for the upload, 30 s at most, and a
 recording still uploading is queued so it finishes after the reload), and then the reload is required before the next one.
 
-**Owner page (private).** `/admin` on the project's protected team address,
+**Owner page (private).** On Cloudflare: `/admin` on the site with the owner key (see Deploying). The old Vercel version used `/admin` on the project's protected team address,
 `https://drive-trainer-5829-davidcuizhh1-2945s-projects.vercel.app/admin`, shows the leaderboard activity log (every score
 post: new best with rank, kept, refused and why; every recording upload or refusal), who watched which replay, and the
 practice-match boards with replay view counts. Vercel's Deployment Protection puts that address behind the owner's Vercel
@@ -699,7 +700,19 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
-- **Vercel (the old live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
+  - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
+    the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
+    connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the
+    file is private, so it is not in this repository).
+  - **Short address (`awtybots.pages.dev`, free):** `pages/` is a Cloudflare Pages site whose `_worker.js` hands every
+    request to the Worker through a service binding (`SITE`, in `pages/wrangler.jsonc`), so both addresses are the same
+    site and data. Setup (once): Workers & Pages → Create → Pages → Connect to Git → this repo; project name
+    `awtybots`, framework preset None, build command empty, **root directory `pages`**. Every push then deploys it too.
+    Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev public --service SITE=frc-drive-trainer` in
+    `pages`.
+- **Vercel (old address, now a redirect):** `deploy/redirect/vercel.json` sends every path (with its query) to the
+  Cloudflare site; deploy that folder to the `drive-trainer-5829` project with `npx vercel deploy --prod`. The full
+  Vercel version is still buildable: `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
   `dist/vercel/` also carries `api/lb.js` + `package.json` (the leaderboard function and its `@vercel/blob` dependency);
   the Blob store must be connected to the project (`vercel storage connect drive-trainer-leaderboard --auth token

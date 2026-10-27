@@ -1,0 +1,6 @@
+{
+  "redirects": [
+    { "source": "/", "destination": "https://frc-drive-trainer.davidcuizhh1.workers.dev/", "permanent": false },
+    { "source": "/:path*", "destination": "https://frc-drive-trainer.davidcuizhh1.workers.dev/:path*", "permanent": false }
+  ]
+}
