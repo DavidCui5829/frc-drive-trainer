@@ -50,6 +50,7 @@ run onlineauto.mjs "$D"
 run netjitter.mjs "$D"
 run replay.mjs "$D"
 run lbreplay.mjs "$D"
+run lbsettings.mjs "$D"
 run update.mjs "$D"
 run admin.mjs
 run battery.mjs "$D"

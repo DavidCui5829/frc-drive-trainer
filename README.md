@@ -167,6 +167,14 @@ and one whose run leaves the top 10 or is beaten by the same driver is deleted. 
 **Version.** The home screen shows the version bottom right: `v1.<number of commits>` from `build.py` and, on the
 hosted site, the first 7 characters of the build id (hover for the build date).
 
+**Ranked runs use the real robot.** A practice match or drill attempt counts only if every setting that changes how the
+robot or field plays is at its default for the whole run: mass and rotational inertia (the chosen robot's own values),
+bumper size, grip, battery resistance, top speed, turn rate, current limits, steer kP / kD, Pro steering, the practice
+speed limit, fuel on the field, game pieces, the hopper net, 9995 CAD height and drill target tolerance (`LB_LOCK`). It is
+checked every frame, so changing one mid-match and putting it back still keeps that run off the board. Preferences that
+give no edge stay free (views, graphics, sound, controls, deadzone, field-centric, auto-align, aim aids, the defender).
+Settings → **Leaderboard settings** puts every locked one back.
+
 **Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
 `version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
 build is out, a full-screen *New version out* screen with only a **Reload now** button takes over (keyboard and controller
@@ -620,6 +628,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
+| `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all |
 | `update.mjs` | a newer deployed build: banner during a match, then the reload screen (also in menus and online rooms); it waits while a score or recording is saving and takes the keyboard and controller (A reloads) |
 | `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
 | `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses |

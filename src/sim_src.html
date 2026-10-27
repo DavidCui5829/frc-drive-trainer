@@ -3974,7 +3974,7 @@ function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);s
       const sp=Math.hypot(o.vx,o.vy);if(sp>1e-3){axis.set(-o.vy/sp,0,-o.vx/sp);tmpQ.setFromAxisAngle(axis,sp*dt/BALL_R*(paused||helpOpen||menuOpen?0:1));o.q.premultiply(tmpQ);}
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   if(ONL.role==='host')netHostTick(now);
-  recTick();
+  recTick();lbWatch();
   if(bg)return;  // background tick while hosting: simulate and send, no drawing
   // ghost
   const gpz=ghostPose();ghost.visible=!!gpz;updateDrillVisuals(now);
@@ -4262,9 +4262,9 @@ function closeHelp(){helpOpen=false;$('help').hidden=true;lastT=performance.now(
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
-const LB_KEYS=['speedAt12','mu','supplyLimit','slipCurrent','rotCap','speedLimit'];
 function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Your settings count for the leaderboard.';}
-$('lbFix').onclick=()=>{const why=lbWhyNot();if(!why)return;for(const k of LB_KEYS)S[k]=DEFAULTS[k];if(S.autoMode==='pp')S.autoMode=DEFAULTS.autoMode;saveS();buildSettings();toast('Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
+$('lbFix').onclick=()=>{const why=lbWhyNot();if(!why)return;const was={fuel:S.fuelCount,pieces:piecesOn};for(const [k] of LB_LOCK)S[k]=lbDefault(k);if(S.autoMode==='pp')S.autoMode=DEFAULTS.autoMode;saveS();
+  applyNet();rebuildRobots();rebuildSDFs();buildGhost();if(was.fuel!==S.fuelCount&&piecesOn)spawnBalls(),rebuildBallMesh();syncToggles();buildSettings();toast('Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
 
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
@@ -5008,6 +5008,7 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(!S.driverName)return say('set a driver name to save your score');
   if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
+  if(LBX.at>=(match.t0??Infinity))return say('not counted. '+LBX.why.replace('Settings changed','Settings were changed')+' during the match');
   UPD.saving++;let held=true;const done=()=>{if(held){held=false;UPD.saving--;}};setTimeout(done,30000);   // a newer build's reload screen waits for this (30 s at most)
   say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok||!(r.improved&&r.repKey))done();if(!r||!r.ok)return say(!r?'not saved':r.status===409?'not saved: a newer version of the trainer is out. Reload the page to save scores':r.status===0?'not saved: no connection to the leaderboard':r.status>=500?'not saved: the leaderboard server had an error, try again':'not saved: '+(r.error||'refused'));
     say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);
@@ -5060,9 +5061,21 @@ const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / targ
 const LB={board:'match',robot:null,seq:0};   // robot: the board shown (defaults to the robot you drive)
 // scores only count with the stock drivetrain (nothing that makes the robot faster or grippier than the real one)
 function lbLegal(){return !lbWhyNot();}
+// checked every frame, not only at the end: a setting changed during a match (or a drill attempt) and put back before it
+// ends still keeps that run off the leaderboard (LBX.at = the last moment anything was off, LBX.why = what)
+const LBX={at:-1e9,why:'',last:null};function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}}   // keeps the Leaderboard settings button current
 // why a run would not count ('' = it counts): shown on the results screen
-function lbWhyNot(){const D=DEFAULTS,bad=[];if(S.speedAt12>D.speedAt12+1e-9)bad.push('top speed');if(S.mu>D.mu+1e-9)bad.push('grip');if(S.supplyLimit>D.supplyLimit||S.slipCurrent>D.slipCurrent)bad.push('current limits');
-  if(S.rotCap==='custom')bad.push('turn rate');if((S.speedLimit||100)<100)bad.push('practice speed limit '+S.speedLimit+'%');if(window.__ap)bad.push('autopilot');
+// Ranked runs use the real robot: every setting that changes how the robot or the field plays must be at its default
+// (mass and inertia: the chosen robot's own values). Preferences that give no edge stay free: views, graphics, sound,
+// controls, field-centric, auto-align, aim aids, the defender (harder, not easier).
+const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper size'],['mu','grip'],['battR','battery resistance'],
+  ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
+  ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tallCAD','CAD height'],['tol','target tolerance']];
+function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
+function lbWhyNot(){const bad=[];
+  for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
+    const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
+  if(window.__ap)bad.push('autopilot');
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
@@ -5071,7 +5084,7 @@ let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
 let LBEST={};try{LBEST=JSON.parse(localStorage.getItem('drivetrainer5829lbest')||'{}');}catch(e){}
-function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot())return;
+function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot()||LBX.at>=simTime-dur-0.05)return;
   if(!dsSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station view only',true);return;}
   const key=k+'|'+RP.key;if(LBEST[key]!=null&&LBEST[key]<=v)return;LBEST[key]=v;try{localStorage.setItem('drivetrainer5829lbest',JSON.stringify(LBEST));}catch(e){}lbSyncBest();}
 function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
