@@ -108,10 +108,10 @@ async function repKey(env, board, robot, name, ts) {
 }
 
 const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
-// owner reads: the ADMIN_KEY secret (8+ characters), only from this site's own pages, and 10 wrong keys from one
+// owner reads: the ADMIN_KEY secret (6+ characters), only from this site's own pages, and 10 wrong keys from one
 // connection lock owner reads from it for an hour
 async function ownerOk(req, env, url) {
-  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 8) return false;
+  if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 6) return false;
   const origin = req.headers.get('Origin');
   if (origin && origin !== url.origin) return false;
   const ip = req.headers.get('CF-Connecting-IP') || 'local', now = Date.now();
