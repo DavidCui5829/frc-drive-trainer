@@ -164,6 +164,9 @@ leaderboard), and the link itself (`?replay=match/<id>`) opens the site and play
 stored as `lbrep/<board>/<robot>_<name hex>_<time>.dtreplay` and read through the function (`GET /api/lb?board=match&rep=<id>`),
 and one whose run leaves the top 10 or is beaten by the same driver is deleted. Drills are not recorded.
 
+**Version.** The home screen shows the version bottom right: `v1.<number of commits>` from `build.py` and, on the
+hosted site, the first 7 characters of the build id (hover for the build date).
+
 **Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
 `version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
 build is out, a full-screen *New version out* screen with only a **Reload now** button takes over (keyboard and controller

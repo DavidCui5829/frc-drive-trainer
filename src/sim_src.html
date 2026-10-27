@@ -155,7 +155,8 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 /* screens and the results arrive with a short fade (none with reduced motion) */
 .mscr{animation:mIn .18s ease-out}#results.on{animation:mIn .28s ease-out}@keyframes mIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mscr,#results.on{animation:none}}
-#scr-home{justify-content:center;padding-bottom:28px}
+#scr-home{justify-content:center;padding-bottom:28px;position:relative}
+#verTag{position:absolute;right:clamp(16px,4vw,72px);bottom:12px;color:var(--fg-3);font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.02em;user-select:text}
 .mseason{font:500 clamp(16px,2.2vh,22px) var(--f-body);color:var(--fg-2);margin:0 0 6px 6px}
 /* team logo (assets/logo.png when present) */
 .tlogo{display:none;object-fit:contain}.has-logo .tlogo{display:inline-block}
@@ -576,6 +577,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <button class="mitem" data-nav="controls">Controls</button>
     </div>
     <div class="mfootnote" id="homeNote"></div>
+    <div id="verTag"></div>
   </section>
 
   <section class="mscr" id="scr-single" hidden>
@@ -4917,7 +4919,8 @@ function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}c
 /* updates: the hosted page knows its build (window.BUILD) and checks version.json every minute and when the tab comes
    back. A newer deploy must be loaded before playing on: in the menus a screen asks for the reload (nothing else can be
    used); during a match, a replay video or an online room it shows a banner and asks once that is over. */
-const UPD={newer:false,saving:0};   // saving: score / replay uploads still going (the reload waits for them)
+const UPD={newer:false,saving:0};
+{const v=window.VERSION||{},el=$('verTag');if(el){el.textContent=(v.v?'v'+v.v:'dev')+(window.BUILD?' · '+window.BUILD.slice(0,7):'');el.title=v.date?'Version '+v.v+', built '+v.date+(window.BUILD?' (build '+window.BUILD+')':''):'';}}   // version, bottom right of the home screen   // saving: score / replay uploads still going (the reload waits for them)
 function updCheck(){if(!window.BUILD||!(/^https?:$/.test(location.protocol)||window.__updTest))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.build&&d.build!==window.BUILD){UPD.newer=true;updShow();}}).catch(()=>{});}
 function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!REP.video||UPD.saving>0;$('updBan').hidden=!busy;$('updDlg').hidden=busy;}   // online too: the match finishes, then everyone reloads
