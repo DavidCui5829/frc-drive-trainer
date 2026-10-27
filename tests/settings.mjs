@@ -7,7 +7,7 @@ const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-u
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if(/fonts\.(googleapis|gstatic)/.test(u))return r.abort(); return r.continue(); });
-await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3}));});
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,quality:'low',arena:false}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.evaluate(()=>closeMenu());
