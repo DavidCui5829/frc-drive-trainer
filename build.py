@@ -75,5 +75,10 @@ for f in sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))):   # the server
     if f.endswith('.js'):
         shutil.copy(os.path.join(ROOT, 'deploy', 'api', f), os.path.join(vd, 'api', f))
 urls = {k: 'assets/' + f for k, (f, mt) in FILES.items()}
-open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)))
+# build id: the hosted page carries it and compares it with version.json, so an open tab knows when a newer one is deployed
+import hashlib
+page = src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)
+build = hashlib.sha1((page + ''.join(sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))))).encode('utf-8')).hexdigest()[:12]
+open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(page.replace('window.ASSETS=', 'window.BUILD=' + json.dumps(build) + ';window.ASSETS=', 1)))
+open(os.path.join(vd, 'version.json'), 'w', encoding='utf-8').write(json.dumps({'build': build}))
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')

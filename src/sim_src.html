@@ -266,6 +266,11 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 #repBar button:hover{border-color:var(--gold-2)}#repBar .rb-seg{display:flex;gap:4px}#repBar .rb-seg button[aria-pressed=true]{background:var(--gold);color:#16130a}
 #rbClock{font:700 14px var(--f-mono,monospace);color:var(--fg);min-width:42px;text-align:center}#rbSeek{width:clamp(120px,28vw,360px);accent-color:var(--gold-2)}
 #repRec{position:fixed;top:12px;right:12px;z-index:30;color:#ff6b6b;font:700 14px var(--f-body)}
+#updDlg{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(3,6,4,.82);backdrop-filter:blur(4px)}#updDlg[hidden],#updBan[hidden]{display:none}
+.upd-card{max-width:min(440px,calc(100vw - 32px));padding:26px 28px;border-radius:14px;background:var(--s-1);border:1px solid var(--gold-2);text-align:center;color:var(--fg)}
+.upd-card h3{margin:0 0 10px;font:800 26px var(--f-display);text-transform:uppercase;letter-spacing:.03em}.upd-card p{margin:0 0 18px;color:var(--fg-2);font:500 15px/1.45 var(--f-body)}
+.upd-card button{all:unset;cursor:pointer;padding:12px 26px;border-radius:9px;background:var(--gold);color:#16130a;font:800 17px var(--f-display);text-transform:uppercase;letter-spacing:.04em}
+#updBan{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:31;padding:8px 14px;color:var(--gold-2);font:700 14px var(--f-body)}
 body.replay #tele,body.replay #hint,body.replay #tools,body.replay #drill,body.replay #pausedTag,body.replay #splitHud,body.replay #splitBar{display:none!important}
 /* short desktop windows (1366x768 laptops): everything fits above the button bar, nothing half hidden behind it */
 @media (min-width:861px) and (max-height:820px){.mh{margin:var(--sp-2) 0 var(--sp-3)}#spPrev{width:auto;height:118px;margin-left:auto;margin-right:auto}#onPrev{display:none}
@@ -533,6 +538,9 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   <button id="rbBot" aria-label="Robot to follow">—</button>
   <button id="rbExit">Exit</button>
 </div>
+<div id="updDlg" hidden role="alertdialog" aria-labelledby="updH"><div class="upd-card"><h3 id="updH">New version out</h3>
+  <p>The drive trainer was updated. Reload to keep playing: scores, replays and online rooms need the newest version.</p><button id="updGo">Reload now</button></div></div>
+<div id="updBan" class="hud panel" hidden>New version out: the page reloads after this match</div>
 <div id="repRec" class="hud panel" hidden>Recording video · <span id="repRecT">0:00</span> · <kbd>Esc</kbd> stop</div>
 
 <div id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
@@ -4898,6 +4906,16 @@ function repVideoFrame(){const g=REP.vg;if(!g)return;const W2=1280,H2=720,src=re
   g.font='700 22px Arial';g.fillText('BLUE',x-260,46);g.fillText('RED',x+260,46);g.fillStyle='#111';g.font='800 30px Arial';g.fillText(clk,x,40);
   g.font='700 12px Arial';g.fillText(String(match.phase||'').toUpperCase(),x,64);}
 function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}catch(e){}}REP.video=null;REP.vg=null;$('repRec').hidden=true;repStop(true);if(keep)toast('Video saved');}
+/* updates: the hosted page knows its build (window.BUILD) and checks version.json every minute and when the tab comes
+   back. A newer deploy must be loaded before playing on: in the menus a screen asks for the reload (nothing else can be
+   used); during a match, a replay video or an online room it shows a banner and asks once that is over. */
+const UPD={newer:false};
+function updCheck(){if(!window.BUILD||!(/^https?:$/.test(location.protocol)||window.__updTest))return;
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.build&&d.build!==window.BUILD){UPD.newer=true;updShow();}}).catch(()=>{});}
+function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||netLive()||!!REP.video;$('updBan').hidden=!busy;$('updDlg').hidden=busy;}
+$('updGo').onclick=()=>location.reload();
+addEventListener('keydown',e=>{if($('updDlg').hidden)return;if(e.key==='Enter'||e.key===' ')location.reload();e.preventDefault();e.stopImmediatePropagation();},true);   // the reload screen takes the keyboard
+setInterval(()=>{if(UPD.newer)updShow();},1000);setInterval(updCheck,60000);setTimeout(updCheck,15000);addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck();});
 function netLink(){const here=/^https?:$/.test(location.protocol)&&!/claude|localhost|127\.0\.0\.1/.test(location.hostname);return (here?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?room='+ONL.code;}
 function netCopy(t,what){if(!t)return;const ok=()=>toast(what+' copied');
   const fb=()=>{try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(ta);ta.select();const r=document.execCommand('copy');ta.remove();if(r)ok();else toast(what+': '+t);}catch(e){toast(what+': '+t);}};

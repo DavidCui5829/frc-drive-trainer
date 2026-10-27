@@ -50,6 +50,7 @@ run onlineauto.mjs "$D"
 run netjitter.mjs "$D"
 run replay.mjs "$D"
 run lbreplay.mjs "$D"
+run update.mjs "$D"
 run battery.mjs "$D"
 run robotswap.mjs "$D"
 run fuelhit.mjs "$D" 5829
