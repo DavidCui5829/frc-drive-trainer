@@ -1730,16 +1730,19 @@ function stepShooter(dt){
   if(turret){const T=RP.turret;RS.turretT=wrapPi(Math.atan2(aimY-py,aimX-px)-b.th);
     // pick the equivalent angle inside the cable limits closest to where the turret is now
     let best=null;for(const k of [-2,-1,0,1]){const a=RS.turretT+k*TAU;if(a>=T.min&&a<=T.max&&(best===null||Math.abs(a-RS.turret)<Math.abs(best-RS.turret)))best=a;}reach=best!==null;
+    // wrapping: the cable limit makes it go the long way round to the target (up to a full turn), pointing everywhere on the way
+    RS.wrap=best!==null&&Math.abs(best-RS.turret)-Math.abs(wrapPi(best-RS.turret))>0.05;
     if(best!==null&&mode!=='none'){const e=best-RS.turret;RS.turret+=clamp(e,-T.slew*dt,T.slew*dt);}  // tracks its target all the time; RT only fires
     aimErr=Math.abs(wrapPi(RS.turretT-RS.turret))*180/Math.PI;tolDeg=T.tolDeg;}
-  else{aimErr=Math.abs(wrapPi(Math.atan2(aimY-py,aimX-px)-(b.th+Math.PI)))*180/Math.PI;tolDeg=Math.atan2(tolM,Math.max(0.1,d))*180/Math.PI;}
+  else{RS.wrap=false;aimErr=Math.abs(wrapPi(Math.atan2(aimY-py,aimX-px)-(b.th+Math.PI)))*180/Math.PI;tolDeg=Math.atan2(tolM,Math.max(0.1,d))*180/Math.PI;}
   RS.dumpAng=aimErr;RS.dumpDist=d;RS.hood=clamp((RS.hoodDeg-SH.hoodMin)/(SH.hoodMax-SH.hoodMin),0,1);
   const tooClose=mode==='hub'&&d<SH.minShot;
   const atSpeed=rpmT>0&&(RS.firing?RS.rpm>=rpmT*SH.floor:RS.rpm>=rpmT-SH.margin);
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
-  // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting)
-  if(!RS.shoot)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&(aimed||RS.shotLatch);
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting),
+  // except while the 9995 turret wraps: then it holds fire and lines up again before the next shot
+  if(!RS.shoot||RS.wrap)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&(aimed||RS.shotLatch);
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':RS.wrap?'turret wrapping':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.firing){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
