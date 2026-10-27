@@ -24,7 +24,7 @@ h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}a{color:var(--gold-2)}.emp
 </style></head><body>
 <header><h1>Drive Trainer · owner<small>owner only (owner key)</small></h1>
 <nav role="tablist"><button role="tab" data-t="log" aria-selected="true">Activity</button><button role="tab" data-t="views">Replay views</button><button role="tab" data-t="board">Leaderboard</button></nav>
-<span class="sp"></span><span id="st">loading…</span><button class="btn" id="re">Refresh</button><button class="btn" id="out">Forget key</button></header>
+<span class="sp"></span><span id="st">loading…</span><label class="btn" title="Load the log and replay views saved from the old Vercel site (once)">Import old logs<input id="impFile" type="file" accept=".json,application/json" hidden></label><button class="btn" id="re">Refresh</button><button class="btn" id="out">Forget key</button></header>
 <form id="keyForm" hidden style="max-width:420px;margin:40px auto;padding:0 16px"><h2>Owner key</h2><p style="color:var(--dim)">The ADMIN_KEY secret set in the Cloudflare Worker settings. It is kept only until this tab closes.</p><div class="bar"><input id="keyIn" type="password" autocomplete="current-password" aria-label="Owner key" placeholder="Owner key"><button class="btn" type="submit">Open</button></div><p id="keyMsg" style="color:var(--red)"></p></form>
 <main>
 <section id="t-log"><div class="cards" id="logCards"></div>
@@ -48,7 +48,7 @@ function ago(s){var m=(Date.now()-new Date(s))/6e4;return m<1?'just now':m<60?Ma
 function badge(k){var c=/refused/.test(k)?'bad':/posted/.test(k)?'rep':/new best/.test(k)?'good':'dim';return el('span',k,'k '+c)}
 function fill(tb,rows,cols,empty){tb.textContent='';if(!rows.length){var tr=document.createElement('tr'),td=el('td',empty,'empty');td.colSpan=cols;tr.appendChild(td);tb.appendChild(tr);return}rows.forEach(function(r){tb.appendChild(r)})}
 function cards(box,list){box.textContent='';list.forEach(function(c){var d=el('div',null,'card');d.appendChild(el('b',c[1]));d.appendChild(el('span',c[0]));box.appendChild(d)})}
-function detail(e){var p=[];if(e.why)p.push(e.why);if(e.rank)p.push('#'+e.rank+(e.board==='match'?' for '+e.robot:''));if(e.was!=null)p.push('was '+e.was);if(e.best!=null&&e.k==='score kept')p.push('best stays '+e.best);if(e.kb)p.push(e.kb+' KB');if(e.k&&e.k.indexOf('score')===0||e.k==='new best')p.push(e.page?'page v'+e.page:'old page');if(e.cfg)p.push('AUTO '+(e.cfg.auto||'?')+(e.cfg.stock===false?' · NOT stock':e.cfg.stock?' · stock settings':''));return p.join(' · ')}
+function detail(e){var p=[];if(e.why)p.push(e.why);if(e.rank)p.push('#'+e.rank+(e.board==='match'?' for '+e.robot:''));if(e.was!=null)p.push('was '+e.was);if(e.best!=null&&e.k==='score kept')p.push('best stays '+e.best);if(e.kb)p.push(e.kb+' KB');if(e.from==='vercel')p.push('old Vercel site');if(e.k&&e.k.indexOf('score')===0||e.k==='new best')p.push(e.page?'page v'+e.page:'old page');if(e.cfg)p.push('AUTO '+(e.cfg.auto||'?')+(e.cfg.stock===false?' · NOT stock':e.cfg.stock?' · stock settings':''));return p.join(' · ')}
 function cfgText(c){return c?Object.keys(c).map(function(k){return k+': '+c[k]}).join('\n'):''}
 function drawLog(){var q=$('q').value.trim().toLowerCase(),k=$('kind').value;
   var L=D.logs.filter(function(e){return(!k||e.k===k)&&(!q||JSON.stringify(e).toLowerCase().indexOf(q)>=0)});
@@ -75,11 +75,16 @@ function key(){try{return sessionStorage.getItem('dt-owner-key')||''}catch(e){re
 function askKey(msg){$('keyForm').hidden=false;document.querySelector('main').hidden=true;$('keyMsg').textContent=msg||'';$('st').textContent='';$('keyIn').focus()}
 $('keyForm').onsubmit=function(e){e.preventDefault();try{sessionStorage.setItem('dt-owner-key',$('keyIn').value.trim())}catch(x){}$('keyIn').value='';load()};
 $('out').onclick=function(){try{sessionStorage.removeItem('dt-owner-key')}catch(e){}askKey('')};
-function load(){if(!key()){askKey('');return}$('keyForm').hidden=true;document.querySelector('main').hidden=false;$('st').textContent='loading…';
+function load(){if(!key()){askKey('');return Promise.resolve()}$('keyForm').hidden=true;document.querySelector('main').hidden=false;$('st').textContent='loading…';
   var j=function(u){return fetch(u,{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(r.status===404&&u.indexOf('board=')<0){var e=new Error('key');e.key=1;throw e}if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
-  Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
+  return Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
     drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{sessionStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
+$('impFile').onchange=function(){var f=this.files[0];this.value='';if(!f)return;$('st').textContent='importing…';
+  f.text().then(function(t){return fetch('/api/lb?import=1',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Key':key()},body:t})}).then(function(r){return r.json().then(function(d){return[r.status,d]})})
+    .then(function(x){var d=x[1],msg=x[0]===200?'imported '+d.logs+' log entries and '+d.views+' views':x[0]===409?'old logs were already imported':'import failed: '+(d.error||x[0]);
+      if(x[0]===200)load().then(function(){$('st').textContent=msg});else $('st').textContent=msg})
+    .catch(function(e){$('st').textContent='import failed: '+e.message})};
 $('q').oninput=drawLog;$('kind').onchange=drawLog;$('re').onclick=load;load();
 </script></body></html>

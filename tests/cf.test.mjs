@@ -59,6 +59,13 @@ try {
   await j('/api/rooms?code=ABCD&key=' + K1, { method: 'DELETE' });R.afterDel = (await j('/api/rooms')).d.rooms.length;
   R.turn = (await j('/api/turn')).d;R.admin = (await j('/admin')).code;R.page = (await fetch(U + '/')).headers.get('cache-control');
   R.nosniff = (await fetch(U + '/')).headers.get('x-content-type-options');
+  // the old Vercel owner log and views (made-up sample): owner key only, cleaned, once
+  const old = JSON.stringify({ logs: [{ at: '2026-10-27T03:00:00.000Z', k: 'new best', board: 'match', robot: '5829', name: 'Old <b>', value: 500, rank: 2, cfg: { auto: 'drive', evil: 1 } }, { at: '2026-10-27T03:01:00.000Z', k: '<script>' }],
+    views: [{ at: '2026-10-27T03:02:00.000Z', board: 'match', run: { robot: '5829', name: 'David', ts: 1 }, viewer: 'Ann' }] });
+  const imp = (k) => j('/api/lb?import=1', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(k ? { 'X-Admin-Key': k } : {}) }, body: old });
+  R.impNoKey = (await imp('')).code;const im = await imp(KEY);R.imp = [im.code, im.d.logs, im.d.views];R.impAgain = (await imp(KEY)).code;
+  const lg2 = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY } })).d.logs, vw2 = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).d.views;
+  R.impLog = JSON.stringify(lg2.filter(l => l.from === 'vercel'));R.impView = vw2.some(v => v.viewer === 'Ann' && v.run.name === 'David' && v.at === '2026-10-27T03:02:00.000Z');
   // security: owner reads from another website are refused even with the right key; oversized bodies are refused;
   // posting scores faster than 30 a minute is refused; 10 wrong owner keys lock owner reads for that connection
   R.crossSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://evil.example' } })).code;
@@ -75,5 +82,7 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&
   R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 &&
   R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
+  R.impNoKey === 404 && R.imp.join() === '200,1,1' && R.impAgain === 409 && R.impView &&
+  R.impLog === '[{"at":"2026-10-27T03:00:00.000Z","k":"new best","board":"match","robot":"5829","name":"Old b","value":500,"cfg":{"auto":"drive"},"rank":2,"from":"vercel"}]' &&
   R.crossSite === 404 && R.sameSite === 200 && R.tooLarge === 413 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
 console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);

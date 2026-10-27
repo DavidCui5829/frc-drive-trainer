@@ -143,6 +143,7 @@ async function pruneReps(env, board, top) {
 
 async function leaderboard(req, env, url) {
   const q = url.searchParams, m = req.method;
+  if (m === 'POST' && q.get('import')) return importOld(req, env, url);
   if (m === 'GET' && (q.get('logs') || q.get('views'))) {
     if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
     if (q.get('logs')) {
@@ -219,6 +220,34 @@ async function leaderboard(req, env, url) {
     return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
   }
   return json({ error: 'method' }, 405);
+}
+
+// owner only, once: the activity log and replay views saved from the old Vercel store. They are private, so they are
+// not in the public repository; the owner page uploads the saved file. Every field is cleaned like a live event.
+const KINDS = ['new best', 'score kept', 'score refused', 'replay posted', 'replay refused'];
+async function importOld(req, env, url) {
+  if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+  if (await env.DB.prepare("SELECT v FROM meta WHERE k = 'oldlogs'").first()) return json({ error: 'already imported' }, 409);
+  let d = null;
+  try { d = await req.json(); } catch (e) {}
+  if (!d || !Array.isArray(d.logs) || !Array.isArray(d.views)) return json({ error: 'not an owner backup' }, 400);
+  const t = v => { const x = Date.parse(v); return Number.isFinite(x) ? x : 0; }, n = v => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+  const s = v => typeof v === 'string' ? v.replace(/[^\w .#-]/g, '').slice(0, 40) : undefined, st = [];
+  let nl = 0, nv = 0;
+  for (const e of d.logs.slice(0, 5000)) {
+    if (!e || !t(e.at) || !KINDS.includes(e.k)) continue;
+    const ev = { k: e.k, board: s(e.board), robot: s(e.robot), name: cleanName(e.name), value: n(e.value), page: n(e.page), cfg: cleanCfg(e.cfg), ts: n(e.ts),
+      rank: n(e.rank), was: e.was === null ? null : n(e.was), best: n(e.best), kb: n(e.kb), why: s(e.why), from: 'vercel' };
+    st.push(env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(t(e.at), JSON.stringify(ev)));nl++;
+  }
+  for (const v of d.views.slice(0, 5000)) {
+    const r = (v && v.run) || {};
+    if (!v || !t(v.at)) continue;
+    st.push(env.DB.prepare('INSERT INTO views (at, board, robot, name, ts, viewer) VALUES (?, ?, ?, ?, ?, ?)').bind(t(v.at), s(v.board) || 'match', s(r.robot) || '', cleanName(r.name), n(r.ts) || 0, cleanName(v.viewer) || '(no name)'));nv++;
+  }
+  st.push(env.DB.prepare("INSERT INTO meta (k, v) VALUES ('oldlogs', ?)").bind(String(Date.now())));
+  await env.DB.batch(st);
+  return json({ ok: true, logs: nl, views: nv });
 }
 
 // ---------- open rooms: one row per listed room; a room not refreshed for ROOM_TTL drops off ----------

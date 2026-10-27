@@ -1,6 +1,6 @@
 // The whole site on a local Cloudflare Worker (wrangler dev, fresh state): the page loads from the Worker, a practice
 // match posts its score to the Worker's leaderboard (rank, upload key), its recording uploads, the leaderboard shows the
-// Replay link and plays it, the open-rooms list answers, and the owner page opens with the owner key and lists the run.
+// Replay link and plays it, the open-rooms list answers, and the owner page opens with the owner key and lists the run; the old Vercel log file imports from its button.
 //   node tests/cfsite.mjs
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -46,8 +46,13 @@ try {
   await op.fill('#keyIn', 'wrong-key-000');await op.click('#keyForm button');await op.waitForFunction(() => /not accepted/.test(document.getElementById('keyMsg').textContent), null, { timeout: 15000 });
   await op.fill('#keyIn', KEY);await op.click('#keyForm button');await op.waitForFunction(() => /updated/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
   R.owner = await op.evaluate(() => ({ log: document.getElementById('logRows').textContent.includes('Cloud'), views: D.views.some(v => v.run.name === 'Cloud'), board: D.boards.match.some(e => e.name === 'Cloud' && e.rep) }));
+  // importing the old Vercel log file (made-up sample) from the owner page's button
+  const old = { logs: [{ at: '2026-10-27T03:00:00.000Z', k: 'new best', board: 'match', robot: '5829', name: 'OldSite', value: 500 }], views: [{ at: '2026-10-27T03:02:00.000Z', board: 'match', run: { robot: '5829', name: 'Cloud', ts: 1 }, viewer: 'Ann' }] };
+  await op.setInputFiles('#impFile', { name: 'vercel-owner-logs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old)) });
+  await op.waitForFunction(() => /imported 1 log entries and 1 views/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
+  R.imported = await op.evaluate(() => /OldSite/.test(document.getElementById('logRows').textContent) && /old Vercel site/.test(document.getElementById('logRows').textContent) && D.views.some(v => v.viewer === 'Ann'));
 } catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); await stop(1); }
 console.log(JSON.stringify(R));
 const ok = R.api.join() === '/api/lb,/api/rooms,/api/turn,true' && /replay posted for everyone/.test(R.result) && /Cloud/.test(R.row || '') && R.replayPlays && R.rooms &&
-  R.owner.log && R.owner.views && R.owner.board && !errs.length;
+  R.owner.log && R.owner.views && R.owner.board && R.imported && !errs.length;
 console.log(ok ? 'PASS' : 'FAIL', 'ERRORS', JSON.stringify(errs));await stop(ok ? 0 : 1);
