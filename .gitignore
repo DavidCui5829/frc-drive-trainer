@@ -6,3 +6,4 @@ tests/*.png
 dist/*.png
 .vercel/
 .DS_Store
+.wrangler/

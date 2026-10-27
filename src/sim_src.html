@@ -4554,7 +4554,11 @@ const netRoom=c=>'awtybots5829-rebuilt-'+c.toLowerCase();
 // /api/turn hands out Cloudflare TURN relay logins, including one on port 443 over TLS that such networks let through.
 // Asked once an hour; a slow or missing answer just leaves the built-in servers. With the site's relay, only one built-in
 // STUN server is kept: browsers slow down when given many servers.
-const netApi=p=>(/\.vercel\.app$/.test(location.hostname)?'':'https://drive-trainer-5829.vercel.app')+'/api/'+p;
+// the hosted site (Cloudflare Worker cf/worker.js; the Vercel copy in deploy/ works the same way). A page served from
+// any http(s) address calls its own APIs; the single-file copy (file://) and the claude.ai preview use SITE_HOME
+const SITE_HOME='https://drive-trainer-5829.vercel.app/';
+const ON_SITE=/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname),API_BASE=ON_SITE?'':SITE_HOME.replace(/\/$/,'');
+const netApi=p=>API_BASE+'/api/'+p;
 const NET_TURN={at:0,servers:[]};
 function netIce(cb){const done=()=>{if(fin)return;fin=true;clearTimeout(tm);cb({...NET_ICE,iceServers:NET_TURN.servers.length?NET_TURN.servers.concat(NET_ICE.iceServers[0]):NET_ICE.iceServers});};let fin=false,tm=0;
   if(NET_TURN.at&&performance.now()-NET_TURN.at<3600e3)return done();
@@ -4948,7 +4952,7 @@ function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!RE
 $('updGo').onclick=()=>location.reload();
 addEventListener('keydown',e=>{if($('updDlg').hidden)return;if(e.key==='Enter'||e.key===' ')location.reload();e.preventDefault();e.stopImmediatePropagation();},true);   // the reload screen takes the keyboard
 setInterval(()=>{if(UPD.newer)updShow();},1000);setInterval(updCheck,60000);setTimeout(updCheck,15000);addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck();});
-function netLink(){const here=/^https?:$/.test(location.protocol)&&!/claude|localhost|127\.0\.0\.1/.test(location.hostname);return (here?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?room='+ONL.code;}
+function netLink(){const here=/^https?:$/.test(location.protocol)&&!/claude|localhost|127\.0\.0\.1/.test(location.hostname);return (here?location.origin+location.pathname:SITE_HOME)+'?room='+ONL.code;}
 function netCopy(t,what){if(!t)return;const ok=()=>toast(what+' copied');
   const fb=()=>{try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(ta);ta.select();const r=document.execCommand('copy');ta.remove();if(r)ok();else toast(what+': '+t);}catch(e){toast(what+': '+t);}};
   try{if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(ok,fb);else fb();}catch(e){fb();}}
@@ -5049,14 +5053,14 @@ function lbPendAdd(job){lbPendSet(lbPend().filter(j=>j.rep!==job.rep).concat([jo
 async function lbPendRetry(){for(const job of lbPend()){let rep=null;try{rep=await repGet(job.rep);}catch(e){}
   const r=rep?await lbUpload(rep,job,2):'gone';if(r)lbPendSet(lbPend().filter(j=>j.rep!==job.rep));}}   // posted, refused (left the top 10) or no longer here: done
 setTimeout(()=>{if(lbPend().length)lbPendRetry();},8000);
-const lbRepLink=id=>(/^https?:$/.test(location.protocol)&&/\.vercel\.app$/.test(location.hostname)?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?replay=match/'+encodeURIComponent(id);
+const lbRepLink=id=>(ON_SITE?location.origin+location.pathname:SITE_HOME)+'?replay=match/'+encodeURIComponent(id);
 function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL+'?board='+encodeURIComponent(board)+'&rep='+encodeURIComponent(id)+'&by='+encodeURIComponent(S.driverName||'')).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status===404?'that replay is no longer on the leaderboard':'offline?'))
   .then(b=>repUnpack(b)).then(rep=>repWatch(rep,false,back)).catch(e=>toast('Could not load the replay: '+(e&&e.message||e),true));}
 /* ---------------- open rooms list (Vercel function + Blob store, see deploy/api/rooms.js) ----------------
    A hosting page lists its room (code, host name, drivers, whether a match is running) and refreshes it every 20 s and
    whenever the roster changes; closing the room removes it, and a room the server has not heard from for 60 s drops off.
    The Online screen shows the list and refreshes it every 5 s while it is open. */
-const ROOMS_URL=/\.vercel\.app$/.test(location.hostname)?'/api/rooms':'https://drive-trainer-5829.vercel.app/api/rooms';
+const ROOMS_URL=API_BASE+'/api/rooms';
 const ROOMS={list:null,err:false,seq:0,pubT:0,key:null,listed:false,sig:''};
 function roomsPubOn(){try{return localStorage.getItem('drivetrainer5829room')!=='0';}catch(e){return true;}}
 function roomsKey(){if(!ROOMS.key){const a=new Uint8Array(16);crypto.getRandomValues(a);ROOMS.key=[...a].map(v=>v.toString(16).padStart(2,'0')).join('');}return ROOMS.key;}
@@ -5077,7 +5081,7 @@ function roomsUnlist(code){if(!code)return;ROOMS.listed=false;ROOMS.sig='';try{f
 let roomsT=0;setInterval(()=>{if(ONL.role==='host')roomsPublish(false);else if(!$('menu').hidden&&mScreen==='online'&&!netLive()&&!ONL.pend&&performance.now()-roomsT>15000){roomsT=performance.now();roomsFetch();}},5000);   // the room list: every 15 s while the Online screen is open
 addEventListener('pagehide',()=>{if(ONL.role==='host'&&ROOMS.listed)roomsUnlist(ONL.code);});
 /* ---------------- leaderboard (Vercel function + Blob store, see deploy/api/lb.js) ---------------- */
-const LB_URL=/\.vercel\.app$/.test(location.hostname)?'/api/lb':'https://drive-trainer-5829.vercel.app/api/lb';
+const LB_URL=API_BASE+'/api/lb';
 const LB_BOARDS={match:{hi:true,u:'pts',n:'Practice match'},targets:{u:'s / target'},gates:{u:'s / lap'},aim:{u:'s / lap'},snaps:{u:'s / snap'},cycles:{u:'s / cycle'},calls:{u:'s / call'}};
 const LB={board:'match',robot:null,seq:0};   // robot: the board shown (defaults to the robot you drive)
 // scores only count with the stock drivetrain (nothing that makes the robot faster or grippier than the real one)
@@ -5119,7 +5123,7 @@ function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,
   fetch(LB_URL+'?board='+b+'&robot='+LB.robot).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
     const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
-   .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only (drive-trainer-5829.vercel.app).</td></tr>';});}
+   .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only ('+esc(SITE_HOME.replace(/^https:\/\/|\/$/g,''))+').</td></tr>';});}
 document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});
 $('lbTab').addEventListener('click',e=>{const a=e.target.closest('a[data-rep]');if(!a)return;e.preventDefault();lbOpenReplay(LB.board,a.dataset.rep,'leader');});
 document.querySelectorAll('#lbRobots button').forEach(x=>x.onclick=()=>{LB.robot=x.dataset.r;lbLoad();});

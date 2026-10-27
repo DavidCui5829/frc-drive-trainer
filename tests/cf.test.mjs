@@ -1,0 +1,69 @@
+// Cloudflare Worker (cf/worker.js) end to end on a local Worker (wrangler dev, fresh local D1 + KV): the seeded scores and
+// recordings, ranks and upload keys (top 10 only), the old-page refusal, recordings (wrong key, not a replay, upload,
+// fetch, view record, pruning when a run leaves the top 10), the owner key for logs and views, the settings cleaned
+// into the log, the open-rooms list (register, refresh, code in use, wrong-key delete, delete) and TURN with no provider.
+//   node tests/cf.test.mjs        (runs python3 build.py first if dist/cf is missing)
+import { spawn, execSync } from 'node:child_process';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+const ROOT = path.resolve(new URL('..', import.meta.url).pathname), CF = path.join(ROOT, 'cf');
+if (!fs.existsSync(path.join(ROOT, 'dist', 'cf', 'index.html'))) execSync('python3 build.py', { cwd: ROOT, stdio: 'ignore' });
+const state = fs.mkdtempSync(path.join(os.tmpdir(), 'cfstate-')), PORT = 8790 + Math.floor(Math.random() * 100), U = `http://127.0.0.1:${PORT}`, KEY = 'owner-test-key-1';
+const dev = spawn(path.join(CF, 'node_modules', '.bin', 'wrangler'), ['dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ADMIN_KEY:' + KEY],
+  { cwd: CF, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = '';dev.stdout.on('data', d => log += d);dev.stderr.on('data', d => log += d);
+const stop = code => { dev.kill('SIGTERM'); fs.rmSync(state, { recursive: true, force: true }); process.exit(code); };
+for (let i = 0; i < 120 && !/Ready on/.test(log); i++) await new Promise(r => setTimeout(r, 500));
+if (!/Ready on/.test(log)) { console.log(log.slice(-2000)); stop(1); }
+const j = async (p, o = {}) => { const r = await fetch(U + p, o); let d = null; try { d = await r.clone().json(); } catch (e) {} return { code: r.status, d, r }; };
+const post = (name, value, robot = '5829', extra = {}) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 1, ...extra }) });
+const gz = new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5]), R = {};
+try {
+  // seeded from the Vercel store: 891 David with its recording
+  const s0 = (await j('/api/lb?board=match&robot=5829')).d.entries;R.seed = { n: s0.length, top: [s0[0].name, s0[0].value, !!s0[0].rep] };
+  R.seedRep = (await j('/api/lb?board=match&rep=' + s0[0].rep + '&by=Seeder')).r.headers.get('content-type');
+  // old page (no rv) refused for matches, fine for drills; views must be driver station
+  R.oldPage = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Old', value: 999, robot: '5829', view: 'ds' }) })).code;
+  R.drill = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'gates', name: 'Old', value: 20, robot: '5829', view: 'ds' }) })).code;
+  R.notDs = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Top', value: 10, robot: '5829', view: 'chase', rv: 1 }) })).code;
+  // a new #1 gets an upload key; a low score does not; keeping a worse score keeps the best
+  const a = (await post('Ace', 2000, '5829', { cfg: { auto: 'drive', stock: true, mass: 58.97, evil: 'x', rotCap: '<b>drive</b>' } })).d;R.ace = { rank: a.rank, key: !!a.repKey };
+  const low = (await post('Low', 1)).d;R.low = { rank: low.rank, key: !!low.repKey };
+  R.kept = (await post('Ace', 1500)).d;
+  // recordings
+  const q = k => `/api/lb?board=match&robot=5829&name=Ace&ts=${a.ts}&key=${k}`;
+  R.badKey = (await j(q('x'.repeat(32)), { method: 'PUT', body: gz })).code;
+  R.notRep = (await j(q(a.repKey), { method: 'PUT', body: new TextEncoder().encode('hello') })).code;
+  R.up = (await j(q(a.repKey), { method: 'PUT', body: gz })).code;
+  const e1 = (await j('/api/lb?board=match&robot=5829')).d.entries, ace = e1.find(e => e.name === 'Ace');R.aceRep = !!(ace && ace.rep);
+  const f = await fetch(U + '/api/lb?board=match&rep=' + ace.rep + '&by=Viewer%20%3Cx%3E');R.fetched = Buffer.compare(Buffer.from(await f.arrayBuffer()), Buffer.from(gz)) === 0;
+  R.missing = (await j('/api/lb?board=match&rep=nope')).code;
+  // owner key
+  R.logsNoKey = (await j('/api/lb?logs=1')).code;R.logsBadKey = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': 'wrong-key-123' } })).code;
+  const lg = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY } })).d.logs, vw = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).d.views;
+  R.logKinds = [...new Set(lg.map(l => l.k))].sort();R.cfg = JSON.stringify((lg.find(l => l.name === 'Ace' && l.k === 'new best') || {}).cfg);
+  R.viewers = vw.map(v => v.viewer + ':' + v.run.name).sort();
+  // eleven better drivers push Ace out of the top 10; one of them uploading prunes Ace's recording; Ace can no longer upload
+  let last;for (let i = 1; i <= 11; i++) last = (await post('Pro' + i, 2000 + i)).d;
+  R.pro11 = { rank: last.rank, key: !!last.repKey };
+  await j(`/api/lb?board=match&robot=5829&name=Pro11&ts=${last.ts}&key=${last.repKey}`, { method: 'PUT', body: gz });
+  const e2 = (await j('/api/lb?board=match&robot=5829')).d.entries;R.acePruned = !(e2.find(e => e.name === 'Ace') || {}).rep;
+  R.lateUp = (await j(q(a.repKey), { method: 'PUT', body: gz })).code;
+  // rooms
+  const K1 = 'k'.repeat(20), K2 = 'z'.repeat(20), room = (b) => j('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  R.reg = (await room({ code: 'ABCD', host: 'Sam <b>', drivers: 2, robot: '5829', key: K1 })).code;
+  R.list1 = (await j('/api/rooms')).d.rooms.map(r => [r.code, r.host, r.drivers, r.match]);
+  await room({ code: 'ABCD', host: 'Sam', drivers: 3, robot: '5829', match: true, key: K1 });R.list2 = (await j('/api/rooms')).d.rooms.map(r => [r.code, r.drivers, r.match]);
+  R.taken = (await room({ code: 'ABCD', host: 'Eve', drivers: 1, robot: '9995', key: K2 })).code;
+  await j('/api/rooms?code=ABCD&key=' + K2, { method: 'DELETE' });R.afterBadDel = (await j('/api/rooms')).d.rooms.length;
+  R.bad = (await room({ code: 'ab', key: K1 })).code;
+  await j('/api/rooms?code=ABCD&key=' + K1, { method: 'DELETE' });R.afterDel = (await j('/api/rooms')).d.rooms.length;
+  R.turn = (await j('/api/turn')).d;R.admin = (await j('/admin')).code;R.page = (await fetch(U + '/')).headers.get('cache-control');
+} catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); stop(1); }
+console.log(JSON.stringify(R));
+const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep === 'application/octet-stream' && R.oldPage === 409 && R.drill === 200 && R.notDs === 400 &&
+  R.ace.rank === 1 && R.ace.key && !R.low.key && R.kept.improved === false && R.kept.best === 2000 && R.badKey === 403 && R.notRep === 400 && R.up === 200 && R.aceRep && R.fetched && R.missing === 404 &&
+  R.logsNoKey === 404 && R.logsBadKey === 404 && R.logKinds.join() === 'new best,replay posted,replay refused,score kept,score refused' && R.cfg === '{"auto":"drive","stock":true,"mass":58.97,"rotCap":"bdriveb"}' &&
+  R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&
+  R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 &&
+  R.turn.provider === null && R.admin === 200 && R.page === 'no-cache';
+console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);

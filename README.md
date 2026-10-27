@@ -646,6 +646,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
 | `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses; 10 board views cost at most one listing of scores and one of recordings |
 | `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
+| `cf.test.mjs` | node + local Worker (wrangler dev, fresh D1/KV): seeded scores and recordings, ranks and upload keys, old-page refusal, recordings (wrong key, not a replay, upload, fetch, view, pruning), owner key for logs and views, settings cleaned into the log, open rooms, TURN |
+| `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
@@ -682,7 +684,22 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
 
 ## 8. Deploying
 
-- **Vercel (current live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
+- **Cloudflare (free plan; replaces Vercel, whose free Blob store allows only 2,000 writes/listings a month):**
+  `cf/worker.js` is one Worker that serves the site (`dist/cf`, written by `build.py`) and the APIs: `/api/lb`
+  (leaderboard and top-10 recordings), `/api/rooms`, `/api/turn` and the owner page `/admin`. Scores, rooms, replay
+  views and the activity log are in D1 (binding `DB`), recordings in KV (binding `REPLAYS`); tables are created on first
+  use, and the scores and recordings saved from the Vercel store (`cf/seed`) load once. Setup (once):
+  1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repo; **root directory `cf`**. The
+     build command (`cd .. && python3 build.py`) and deploy (`npx wrangler deploy`) come from `cf/wrangler.jsonc`, and
+     the first deploy creates the D1 database and the KV namespace. Put their IDs into `cf/wrangler.jsonc`
+     (`database_id`, `id`) so every later deploy uses the same ones.
+  2. Worker → Settings → Variables and Secrets: `ADMIN_KEY` (any long secret; the owner page asks for it) and the TURN
+     variables from `deploy/api/turn.js` (`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`, or the Cloudflare / Metered
+     ones) so online play works on school Wi-Fi.
+  3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
+  After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
+  `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
+- **Vercel (the old live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
   `dist/vercel/` also carries `api/lb.js` + `package.json` (the leaderboard function and its `@vercel/blob` dependency);
   the Blob store must be connected to the project (`vercel storage connect drive-trainer-leaderboard --auth token

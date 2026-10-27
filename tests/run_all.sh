@@ -53,6 +53,7 @@ run replay.mjs "$D"
 run lbreplay.mjs "$D"
 run lbsettings.mjs "$D"
 run update.mjs "$D"
+run cfsite.mjs
 run admin.mjs
 run battery.mjs "$D"
 run robotswap.mjs "$D"
@@ -75,6 +76,7 @@ run pin.mjs "$D"
 node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
+node cf.test.mjs || fail=1
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"

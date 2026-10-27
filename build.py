@@ -57,7 +57,7 @@ for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
         raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
 # the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
 import glob
-for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
     r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
@@ -104,5 +104,14 @@ page = src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(ur
 build = hashlib.sha1((page + ''.join(sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))))).encode('utf-8')).hexdigest()[:12]
 open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(page.replace('window.ASSETS=', 'window.BUILD=' + json.dumps(build) + ';window.ASSETS=', 1)))
 open(os.path.join(vd, 'version.json'), 'w', encoding='utf-8').write(json.dumps({'build': build}))
+# Cloudflare copy (served by cf/worker.js, see cf/wrangler.jsonc): the hosted page, version.json, the assets, cache
+# headers and the seed data (scores and recordings saved from the Vercel store)
+cfd = os.path.join(DIST, 'cf')
+shutil.rmtree(cfd, ignore_errors=True)
+shutil.copytree(os.path.join(vd, 'assets'), os.path.join(cfd, 'assets'))
+for f in ('index.html', 'version.json'):
+    shutil.copy(os.path.join(vd, f), os.path.join(cfd, f))
+shutil.copytree(os.path.join(ROOT, 'cf', 'seed'), os.path.join(cfd, 'seed'))
+open(os.path.join(cfd, '_headers'), 'w').write('/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
 print('version', VERSION['v'], '·', end=' ')
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')

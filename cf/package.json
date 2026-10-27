@@ -1,0 +1,7 @@
+{
+  "name": "drive-trainer-5829-cf",
+  "private": true,
+  "description": "Cloudflare Worker: static site + leaderboard, rooms, TURN and owner page (worker.js)",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "4.154.0" }
+}

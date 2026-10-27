@@ -1,0 +1,273 @@
+// FRC Drive Trainer on Cloudflare (free plan). One Worker serves the static site (dist/cf, written by build.py) and the
+// APIs that used to be Vercel functions (deploy/api): the leaderboard with top-10 recordings (/api/lb), the open-rooms
+// list (/api/rooms), TURN relay logins (/api/turn) and the owner page (/admin).
+// Storage: scores, rooms, replay views and the activity log in D1 (SQLite, binding DB); recordings in KV (binding
+// REPLAYS). Tables are created on first use, and the scores and recordings saved from the Vercel store are loaded once
+// from dist/cf/seed (seed recordings keep being served from there). Free-plan limits (100k requests and 100k D1 writes
+// a day, 1k KV writes a day) are far above what the team uses.
+// Owner-only reads (activity log, replay views, the owner page's data) need the ADMIN_KEY secret, set in the Worker's
+// settings; without it they answer 404. TURN: same variables as deploy/api/turn.js.
+import ADMIN_PAGE from './admin.html';
+
+const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90;
+const BOARDS = {
+  match:   { hi: true, min: 0,   max: 3000 },
+  targets: { min: 0.3, max: 60 },
+  gates:   { min: 3,   max: 300 },
+  aim:     { min: 1,   max: 300 },
+  snaps:   { min: 0.2, max: 30 },
+  cycles:  { min: 2,   max: 120 },
+  calls:   { min: 0.2, max: 30 },
+};
+const ROBOTS = ['5829', '9995', 'mk5n'];
+const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+const hex = s => [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2, '0')).join('');
+const repId = (robot, name, ts) => `${robot}_${hex(name)}_${ts}`;
+const CFG_KEYS = ['auto', 'stock', 'mass', 'moi', 'bumperIn', 'mu', 'battR', 'speedAt12', 'rotCap', 'supplyLimit', 'slipCurrent', 'steerKP', 'steerKD', 'pro', 'speedLimit', 'fuelCount', 'pieces', 'net', 'tol'];
+const cleanCfg = c => {
+  if (!c || typeof c !== 'object') return null;
+  const o = {};
+  for (const k of CFG_KEYS) {
+    const v = c[k];
+    if (typeof v === 'number' && Number.isFinite(v)) o[k] = Math.round(v * 1e4) / 1e4;
+    else if (typeof v === 'boolean') o[k] = v;
+    else if (typeof v === 'string') o[k] = v.slice(0, 12).replace(/[^\w.-]/g, '');
+  }
+  return Object.keys(o).length ? o : null;
+};
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key' };
+const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS } });
+
+// ---------- storage setup (once per Worker instance) ----------
+let ready = null;
+function init(env) {
+  if (!ready) ready = setup(env).catch(e => { ready = null; throw e; });
+  return ready;
+}
+async function setup(env) {
+  await env.DB.batch([
+    'CREATE TABLE IF NOT EXISTS scores (board TEXT NOT NULL, robot TEXT NOT NULL, name TEXT NOT NULL, lname TEXT NOT NULL, value REAL NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (board, robot, lname))',
+    'CREATE TABLE IF NOT EXISTS reps (board TEXT NOT NULL, id TEXT NOT NULL, src TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, id))',
+    'CREATE TABLE IF NOT EXISTS views (at INTEGER NOT NULL, board TEXT, robot TEXT, name TEXT, ts INTEGER, viewer TEXT)',
+    'CREATE TABLE IF NOT EXISTS logs (at INTEGER NOT NULL, ev TEXT NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT, drivers INTEGER, robot TEXT, match INTEGER, hash TEXT, at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
+  ].map(q => env.DB.prepare(q)));
+  const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
+  if (seeded) return;
+  // scores and recordings saved from the Vercel store (cf/seed, copied to dist/cf/seed by build.py; public data only:
+  // replay views and the activity log are private and are not in the repository)
+  const r = await env.ASSETS.fetch(new Request('https://assets.local/seed/seed.json'));
+  if (r.ok) {
+    const S = await r.json(), st = [];
+    for (const e of S.scores || []) {
+      const name = cleanName(e.name);
+      if (!BOARDS[e.board] || !ROBOTS.includes(e.robot) || !name) continue;
+      st.push(env.DB.prepare('INSERT OR IGNORE INTO scores (board, robot, name, lname, value, ts) VALUES (?, ?, ?, ?, ?, ?)').bind(e.board, e.robot, name, name.toLowerCase(), +e.value, +e.ts));
+    }
+    for (const p of S.reps || []) st.push(env.DB.prepare("INSERT OR IGNORE INTO reps (board, id, src, at) VALUES (?, ?, 'seed', ?)").bind(p.board, p.id, Date.now()));
+    if (st.length) await env.DB.batch(st);
+  }
+  await env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('seeded', ?)").bind(String(Date.now())).run();
+}
+
+// the upload key is an HMAC of the run, so only the page that posted it can attach a recording; the secret is made once
+// and kept in the database
+let hmacKey = null;
+async function repKey(env, board, robot, name, ts) {
+  if (!hmacKey) {
+    let row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'repsecret'").first();
+    if (!row) {
+      const a = crypto.getRandomValues(new Uint8Array(32)), v = [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+      await env.DB.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('repsecret', ?)").bind(v).run();
+      row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'repsecret'").first();
+    }
+    hmacKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(row.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  }
+  const sig = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode([board, robot, name.toLowerCase(), ts].join('|')));
+  return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
+const ownerOk = (req, env) => !!env.ADMIN_KEY && String(env.ADMIN_KEY).length >= 8 && req.headers.get('X-Admin-Key') === String(env.ADMIN_KEY);
+
+// every robot's top 10 on a board (best per driver is all the table keeps)
+async function ranked(env, board) {
+  const hi = !!BOARDS[board].hi;
+  const { results } = await env.DB.prepare(`SELECT robot, name, value, ts FROM scores WHERE board = ? ORDER BY value ${hi ? 'DESC' : 'ASC'}, ts ASC`).bind(board).all();
+  const per = {}, top = new Set();
+  for (const r of results) { per[r.robot] = (per[r.robot] || 0) + 1; r.rank = per[r.robot]; if (r.rank <= TOP) top.add(repId(r.robot, r.name, r.ts)); }
+  return { all: results, top };
+}
+// recordings whose run left its robot's top 10 (or was beaten by the same driver) are deleted
+async function pruneReps(env, board, top) {
+  const { results } = await env.DB.prepare('SELECT id, src FROM reps WHERE board = ?').bind(board).all();
+  for (const r of results) {
+    if (top.has(r.id)) continue;
+    await env.DB.prepare('DELETE FROM reps WHERE board = ? AND id = ?').bind(board, r.id).run();
+    if (r.src === 'kv') await env.REPLAYS.delete(`rep:${board}:${r.id}`).catch(() => {});
+  }
+}
+
+async function leaderboard(req, env, url) {
+  const q = url.searchParams, m = req.method;
+  if (m === 'GET' && (q.get('logs') || q.get('views'))) {
+    if (!ownerOk(req, env)) return json({ error: 'not found' }, 404);
+    if (q.get('logs')) {
+      await env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(Date.now() - LOG_DAYS * 864e5).run();
+      const { results } = await env.DB.prepare('SELECT at, ev FROM logs ORDER BY at DESC LIMIT 2000').all();
+      const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM logs').first()).n;
+      return json({ logs: results.map(r => ({ at: new Date(r.at).toISOString(), ...JSON.parse(r.ev) })), total });
+    }
+    const { results } = await env.DB.prepare('SELECT at, board, robot, name, ts, viewer FROM views ORDER BY at DESC LIMIT 1000').all();
+    const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM views').first()).n;
+    return json({ views: results.map(r => ({ at: new Date(r.at).toISOString(), board: r.board, run: { robot: r.robot, name: r.name, ts: r.ts }, viewer: r.viewer })), total });
+  }
+  if (m === 'GET') {
+    const board = String(q.get('board') || 'match'), B = BOARDS[board];
+    if (!B) return json({ error: 'unknown board' }, 400);
+    if (q.get('rep')) {   // one recording; every fetch leaves a view record for the owner
+      const id = String(q.get('rep')), row = await env.DB.prepare('SELECT src FROM reps WHERE board = ? AND id = ?').bind(board, id).first();
+      if (!row) return json({ error: 'no such replay' }, 404);
+      let body = null;
+      if (row.src === 'seed') { const r = await env.ASSETS.fetch(new Request(`https://assets.local/seed/rep/${board}/${id}.dtreplay`)); if (r.ok) body = await r.arrayBuffer(); }
+      else body = await env.REPLAYS.get(`rep:${board}:${id}`, 'arrayBuffer');
+      if (!body) return json({ error: 'no such replay' }, 404);
+      const p = id.split('_'), viewer = cleanName(q.get('by')) || '(no name)';
+      let runName = '';
+      try { runName = new TextDecoder().decode(new Uint8Array((p[1].match(/../g) || []).map(h => parseInt(h, 16)))); } catch (e) {}
+      await env.DB.prepare('INSERT INTO views (at, board, robot, name, ts, viewer) VALUES (?, ?, ?, ?, ?, ?)').bind(Date.now(), board, p[0], runName, +p[2] || 0, viewer).run().catch(() => {});
+      return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', ...CORS } });
+    }
+    const { all, top } = await ranked(env, board), rb = String(q.get('robot') || 'all');
+    const { results: reps } = await env.DB.prepare('SELECT id FROM reps WHERE board = ?').bind(board).all(), have = new Set(reps.map(r => r.id));
+    const entries = all.filter(e => rb === 'all' || e.robot === rb).slice(0, 50).map(e => {
+      const id = repId(e.robot, e.name, e.ts), o = { value: e.value, robot: e.robot, name: e.name, ts: e.ts };
+      return have.has(id) && top.has(id) ? { ...o, rep: id } : o;
+    });
+    return json({ board, entries });
+  }
+  if (m === 'PUT') {
+    const board = String(q.get('board') || ''), B = BOARDS[board], robot = String(q.get('robot') || ''), name = cleanName(q.get('name')), ts = Number(q.get('ts'));
+    const refuse = async (code, why) => { await logEv(env, { k: 'replay refused', board, robot, name, ts, why }); return json({ error: why }, code); };
+    if (!B || !ROBOTS.includes(robot) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
+    if (String(q.get('key') || '') !== await repKey(env, board, robot, name, ts)) return refuse(403, 'not your run');
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || new TextDecoder().decode(buf.slice(0, 4)) === 'DTR1')) return refuse(400, 'not a replay');
+    const id = repId(robot, name, ts), { top } = await ranked(env, board);
+    if (!top.has(id)) return refuse(409, 'not in the top 10');
+    await env.REPLAYS.put(`rep:${board}:${id}`, buf);
+    await env.DB.prepare("INSERT OR REPLACE INTO reps (board, id, src, at) VALUES (?, ?, 'kv', ?)").bind(board, id, Date.now()).run();
+    await pruneReps(env, board, top);
+    await logEv(env, { k: 'replay posted', board, robot, name, ts, kb: Math.round(buf.length / 1024) });
+    return json({ ok: true, rep: id });
+  }
+  if (m === 'POST') {
+    let body = {};
+    try { body = await req.json(); } catch (e) {}
+    const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
+    const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n';
+    const ev = { board, robot, name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
+    const refuse = async (code, why) => { await logEv(env, { k: 'score refused', ...ev, why }); return json({ error: why }, code); };
+    if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
+    // ranked runs are driven in driver-station view the whole way, and a practice match must come from a page that can
+    // post its recording (an old open tab is told to reload)
+    if (body.view !== 'ds') return refuse(400, 'driver station view only');
+    if (board === 'match' && !(Number(body.rv) >= 1)) return refuse(409, 'reload the page to post scores');
+    const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
+    const mine = await env.DB.prepare('SELECT name, value, ts FROM scores WHERE board = ? AND robot = ? AND lname = ?').bind(board, robot, name.toLowerCase()).first();
+    if (mine && (B.hi ? mine.value >= value : mine.value <= value)) { await logEv(env, { k: 'score kept', ...ev, value, best: mine.value }); return json({ ok: true, best: mine.value, improved: false }); }
+    const ts = Date.now();
+    await env.DB.prepare('INSERT OR REPLACE INTO scores (board, robot, name, lname, value, ts) VALUES (?, ?, ?, ?, ?, ?)').bind(board, robot, name, name.toLowerCase(), value, ts).run();
+    const { all, top } = await ranked(env, board), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name), rank = me ? me.rank : 0;
+    if (mine) await pruneReps(env, board, top);
+    await logEv(env, { k: 'new best', ...ev, value, ts, rank, was: mine ? mine.value : null });
+    return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
+  }
+  return json({ error: 'method' }, 405);
+}
+
+// ---------- open rooms: one row per listed room; a room not refreshed for ROOM_TTL drops off ----------
+async function keyHash(k) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(k)));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
+}
+const validCode = c => /^[A-Z]{4}$/.test(c);
+async function rooms(req, env, url) {
+  const now = Date.now(), m = req.method;
+  if (m === 'GET') {
+    await env.DB.prepare('DELETE FROM rooms WHERE at < ?').bind(now - ROOM_TTL).run();
+    const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, at FROM rooms').all();
+    const out = results.map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, age: Math.round((now - r.at) / 1000) }))
+      .sort((a, b) => (a.drivers >= ROOM_MAX) - (b.drivers >= ROOM_MAX) || a.host.localeCompare(b.host));
+    return json({ rooms: out });
+  }
+  if (m === 'POST') {
+    let body = {};
+    try { body = await req.json(); } catch (e) {}
+    const code = String(body.code || ''), key = String(body.key || ''), host = cleanName(body.host) || 'Host';
+    const drivers = Math.max(1, Math.min(ROOM_MAX, Math.round(Number(body.drivers) || 1)));
+    const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n', match = body.match ? 1 : 0;
+    if (!validCode(code) || key.length < 16 || key.length > 64) return json({ error: 'invalid room' }, 400);
+    const h = await keyHash(key), cur = await env.DB.prepare('SELECT hash, at FROM rooms WHERE code = ?').bind(code).first();
+    if (cur && cur.hash !== h && now - cur.at < ROOM_TTL) return json({ error: 'code in use' }, 409);
+    await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now).run();
+    return json({ ok: true });
+  }
+  if (m === 'DELETE') {
+    const code = String(url.searchParams.get('code') || ''), key = String(url.searchParams.get('key') || '');
+    if (!validCode(code)) return json({ error: 'invalid room' }, 400);
+    await env.DB.prepare('DELETE FROM rooms WHERE code = ? AND hash = ?').bind(code, await keyHash(key)).run();
+    return json({ ok: true });
+  }
+  return json({ error: 'method' }, 405);
+}
+
+// ---------- TURN relay logins (same providers and variables as deploy/api/turn.js) ----------
+let turnCache = null;
+async function turn(env) {
+  const E = env, provider = E.CF_TURN_KEY_ID && E.CF_TURN_KEY_API_TOKEN ? 'cloudflare'
+    : E.METERED_DOMAIN && E.METERED_API_KEY ? 'metered' : E.TURN_URLS && E.TURN_USERNAME && E.TURN_CREDENTIAL ? 'static' : null;
+  if (!provider) return json({ iceServers: [], provider: null });
+  try {
+    if (!turnCache || Date.now() - turnCache.at > 3600e3) {
+      let list;
+      if (provider === 'static') list = [{ urls: E.TURN_URLS.split(',').map(u => u.trim()).filter(Boolean), username: E.TURN_USERNAME, credential: E.TURN_CREDENTIAL }];
+      else {
+        const r = provider === 'cloudflare'
+          ? await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(E.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`, {
+            method: 'POST', headers: { Authorization: `Bearer ${E.CF_TURN_KEY_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) })
+          : await fetch(`https://${E.METERED_DOMAIN.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/api/v1/turn/credentials?apiKey=${encodeURIComponent(E.METERED_API_KEY)}`);
+        if (!r.ok) return json({ iceServers: [], provider: null, error: 'turn ' + r.status });
+        const d = await r.json();
+        list = Array.isArray(d) ? d : Array.isArray(d.iceServers) ? d.iceServers : [d.iceServers];
+      }
+      // browsers refuse port 53, so drop those URLs
+      const iceServers = list.filter(Boolean).map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
+      turnCache = { at: Date.now(), body: { iceServers, provider } };
+    }
+    return json(turnCache.body);
+  } catch (e) {
+    return json({ iceServers: [], provider: null, error: 'server' });
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url), p = url.pathname;
+    if (!p.startsWith('/api/') && p !== '/admin') return env.ASSETS.fetch(req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (p === '/admin') return new Response(ADMIN_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
+      'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
+    if (p === '/api/turn') return turn(env);
+    try {
+      await init(env);
+      if (p === '/api/lb') return await leaderboard(req, env, url);
+      if (p === '/api/rooms') return await rooms(req, env, url);
+      return json({ error: 'not found' }, 404);
+    } catch (e) {
+      console.error(e);
+      return json({ error: 'server' }, 500);
+    }
+  },
+};
