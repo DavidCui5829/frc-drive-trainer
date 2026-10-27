@@ -1,7 +1,7 @@
-// AUTO in online play when drivers picked "My PathPlanner auto" (here with the auto list cleared): the room runs the
-// standard auto for every robot (PathPlanner autos are single player), so both robots back up and shoot, the joiner's
-// own-robot prediction runs the same auto as the host (it stays on the host's pose), and in single player a cleared
-// auto list falls back to the standard auto instead of freezing the robot.   node tests/onlineauto.mjs <dist>
+// AUTO in online play when drivers picked "My PathPlanner auto" (here with the auto list cleared): PathPlanner autos are
+// single player, so the room falls back to the default, "I drive": no PathPlanner run, the robots only move when driven,
+// and the joiner's own-robot prediction stays on the host's pose. In single player a cleared auto list falls back to
+// "I drive" too, and the driver can drive during AUTO (nothing freezes).   node tests/onlineauto.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -33,10 +33,10 @@ console.log('online',JSON.stringify(R.auto));
 // single player, cleared auto list: the standard auto runs
 await B.evaluate(()=>netLeave());await A.evaluate(()=>{netLeave();if(menuOpen)closeMenu&&closeMenu();});await A.waitForTimeout(500);
 await A.evaluate(()=>{if(match.on)document.getElementById('b-match').click();resetAll&&resetAll();});
-const s0=await A.evaluate(()=>[player.x,player.y]);await A.evaluate(()=>document.getElementById('b-match').click());await A.waitForTimeout(5000);
+const s0=await A.evaluate(()=>[player.x,player.y]);await A.evaluate(()=>{document.getElementById('b-match').click();window.__ap=()=>({lx:0,ly:-0.5,rx:0});});await A.waitForTimeout(3000);await A.evaluate(()=>{window.__ap=null;});await A.waitForTimeout(500);
 R.single=await A.evaluate(s0=>({mode:autoModeNow(),phase:match.phase,moved:+Math.hypot(player.x-s0[0],player.y-s0[1]).toFixed(2),amOn:AM.on,fatal:PPA.last&&PPA.last.fatal||null}),s0);
 console.log('single',JSON.stringify(R.single));
 await HA.b.close();await HB.b.close();
-const ok=R.auto.phase==='auto'&&R.auto.moved.every(m=>m>0.3)&&R.auto.joinerMode==='shoot'&&!R.auto.hostRun&&R.auto.worstPredErr<0.35&&
-  R.single.mode==='shoot'&&R.single.moved>0.3&&!R.single.amOn&&!errs.length;
+const ok=R.auto.phase==='auto'&&R.auto.moved.every(m=>m<0.1)&&R.auto.joinerMode==='drive'&&!R.auto.hostRun&&R.auto.worstPredErr<0.35&&
+  R.single.mode==='drive'&&R.single.phase==='auto'&&R.single.moved>0.3&&!R.single.amOn&&!R.single.fatal&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);
