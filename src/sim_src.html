@@ -250,6 +250,22 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .lby-me{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:10px;background:var(--s-1);border:1px solid var(--stroke)}
 .lby-me canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0e1712}.lby-mei .mlab{margin-bottom:4px}.lby-mei .mseg2{margin:8px 0 6px}.lby-mei .netrow{margin:6px 0 0}
 .lby-rob b{font:800 22px var(--f-display);color:var(--gold-2);margin-right:8px}.lby-rob span{color:var(--fg-2);font-size:14px}
+/* replays (the FRS layout): one row per match, mode tag and time, blue teams and score, red score and teams, buttons */
+.rp-title{text-align:center;font-size:clamp(40px,7vw,84px)}
+.rp-list{display:flex;flex-direction:column;gap:10px;width:min(980px,100%);margin:0 auto 12px}
+.rp-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:14px 18px;border-radius:var(--r-3);background:var(--s-1);border:1px solid var(--stroke)}
+.rp-top{display:flex;gap:10px;align-items:center;color:var(--fg-2);font-size:15px}.rp-tag{font:800 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:5px;border:1px solid var(--stroke-2);color:var(--fg-2)}
+.rp-sc{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font:600 19px var(--f-body)}.rp-sc .b{color:#4f8fff}.rp-sc .r{color:#ff4b4b}.rp-sc b{font:800 26px var(--f-display)}.rp-sc i{font-style:normal;color:var(--fg-3)}
+.rp-btn{all:unset;cursor:pointer;box-sizing:border-box;height:46px;padding:0 18px;border-radius:var(--r-2);border:1px solid var(--stroke);background:#121614;font:800 16px var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:var(--fg);text-align:center}
+.rp-btn.wide{min-width:190px}.rp-btn:hover,.rp-btn:focus-visible{border-color:var(--gold-2);color:var(--gold-2)}
+.rp-empty{text-align:center;color:var(--fg-2);padding:30px 0}
+@media (max-width:720px){.rp-row{grid-template-columns:1fr 1fr 1fr}.rp-info{grid-column:1/4}.rp-btn.wide{min-width:0}}
+#repBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:12px;background:rgba(8,12,10,.86);border:1px solid var(--stroke);z-index:30}
+#repBar[hidden],#repRec[hidden]{display:none}#repBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:700 13px var(--f-body)}
+#repBar button:hover{border-color:var(--gold-2)}#repBar .rb-seg{display:flex;gap:4px}#repBar .rb-seg button[aria-pressed=true]{background:var(--gold);color:#16130a}
+#rbClock{font:700 14px var(--f-mono,monospace);color:var(--fg);min-width:42px;text-align:center}#rbSeek{width:clamp(120px,28vw,360px);accent-color:var(--gold-2)}
+#repRec{position:fixed;top:12px;right:12px;z-index:30;color:#ff6b6b;font:700 14px var(--f-body)}
+body.replay #tele,body.replay #hint,body.replay #tools,body.replay #drill,body.replay #pausedTag,body.replay #splitHud,body.replay #splitBar{display:none!important}
 /* short desktop windows (1366x768 laptops): everything fits above the button bar, nothing half hidden behind it */
 @media (min-width:861px) and (max-height:820px){.mh{margin:var(--sp-2) 0 var(--sp-3)}#spPrev{width:auto;height:118px;margin-left:auto;margin-right:auto}#onPrev{display:none}
   .lby-me{padding:8px}.lby-me canvas{height:96px;width:auto;margin:0 auto}.lby-head{margin-bottom:2px}}
@@ -508,6 +524,15 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <div id="ppRep" class="panel" hidden><div class="pprh"><b>Auto report</b><button class="mbtn" id="ppRepX">Close</button></div><div id="ppRepBody"></div></div>
 <div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> menu</small></div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
+<div id="repBar" class="hud" hidden role="toolbar" aria-label="Replay controls">
+  <button id="rbPlay" aria-label="Play or pause">Pause</button><span id="rbClock">0:00</span>
+  <input type="range" id="rbSeek" min="0" max="1000" value="0" aria-label="Match time">
+  <button id="rbSpeed" aria-label="Playback speed">1×</button>
+  <div class="rb-seg" id="rbCam"><button data-cam="top">Overhead</button><button data-cam="ds">Driver station</button><button data-cam="chase">Chase</button></div>
+  <button id="rbBot" aria-label="Robot to follow">—</button>
+  <button id="rbExit">Exit</button>
+</div>
+<div id="repRec" class="hud panel" hidden>Recording video · <span id="repRecT">0:00</span> · <kbd>Esc</kbd> stop</div>
 
 <div id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
   <h1 class="sx-title">Settings</h1>
@@ -536,6 +561,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <button class="mitem" data-nav="drills">Drills</button>
       <button class="mitem" data-nav="autos">Autos</button>
       <button class="mitem" data-nav="leader">Leaderboard</button>
+      <button class="mitem" data-nav="replays">Replays</button>
       <button class="mitem" data-nav="plan">Training plan</button>
       <button class="mitem" data-nav="settings">Settings</button>
       <button class="mitem" data-nav="controls">Controls</button>
@@ -700,6 +726,13 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
+  </section>
+
+  <section class="mscr" id="scr-replays" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
+    <h2 class="mh rp-title">Replays</h2>
+    <div class="rp-list" id="rpList"></div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="rpOpen">Open replay file</button><input type="file" id="rpFile" accept=".dtreplay" hidden></footer>
   </section>
 
   <section class="mscr" id="scr-rules" hidden>
@@ -2962,7 +2995,7 @@ const ovC=document.createElement('canvas');ovC.width=1280;ovC.height=720;const o
 const ovScene=new THREE.Scene(),ovCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 ovScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:ovTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false})));
 // who is driving at each station: you, player 2 in splitscreen (later: online players). Empty stations stay empty.
-function drivers(){const out=[{al:ownAl(),st:S.station,team:String((RP&&RP.team)||S.team||'MK5n'),me:true}];
+function drivers(){const rp=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.replay,out=rp?[]:[{al:ownAl(),st:S.station,team:String((RP&&RP.team)||S.team||'MK5n'),me:true}];   // a replay has no robot of yours
   if(typeof SPLIT!=='undefined'&&SPLIT)for(const B of SPLIT.c.slice(1))out.push({al:B.S.alliance==='red'?'red':'blue',st:B.S.station,team:String(B.RP.team||'MK5n'),p2:true,name:B.name});return out;}
 const allianceTeams=al=>{const D=drivers(),out=[];for(let n=1;n<=3;n++){const d=D.find(x=>x.al===al&&x.st===n);out.push(d?d.team:'');}return out;};
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
@@ -3897,6 +3930,7 @@ let lastT=performance.now(),scrTick=0;
 function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
+  else if(REP.on)repTick(now,dt);
   else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
   else{pollInput(dt);}
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
@@ -3910,6 +3944,7 @@ function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);s
       const sp=Math.hypot(o.vx,o.vy);if(sp>1e-3){axis.set(-o.vy/sp,0,-o.vx/sp);tmpQ.setFromAxisAngle(axis,sp*dt/BALL_R*(paused||helpOpen||menuOpen?0:1));o.q.premultiply(tmpQ);}
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   if(ONL.role==='host')netHostTick(now);
+  recTick();
   if(bg)return;  // background tick while hosting: simulate and send, no drawing
   // ghost
   const gpz=ghostPose();ghost.visible=!!gpz;updateDrillVisuals(now);
@@ -3921,7 +3956,7 @@ function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);s
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
-  if(!window.__noDraw){if(SPLIT&&!SPLIT.online)renderSplit(dt);else{updateCamera(dt);renderMain();}}  // __noDraw: tests that only check the netcode
+  if(!window.__noDraw){if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
   adaptQuality(dt);
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
@@ -3999,7 +4034,7 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==fa
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
-  if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);
+  if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();
   document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}syncMenu();}
 function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden);if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));homeIdx=i;}
 let homeIdx=0;
@@ -4555,19 +4590,26 @@ function netRosterNow(){if(!SPLIT)return [];
 function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performance.now();ONL.roster=netRosterNow().map(r=>{const o=Object.assign({},r);delete o.me;return o;});netBroadcast({t:'roster',r:ONL.roster,code:ONL.code});netUi();if(typeof roomsPublish==='function')roomsPublish(false);}
 // a joiner's controls on the host (dropped to neutral if nothing arrives for a second)
 function netApplyIn(c){const d=performance.now()-c.inAt<1000?c.netIn:{};stick.lx=clamp(+d.lx||0,-1,1);stick.ly=clamp(+d.ly||0,-1,1);stick.rx=clamp(+d.rx||0,-1,1);stick.a=!!d.a;stick.b=!!d.b;RS.want=!!d.w;RS.shoot=!!d.s;RS.eject=!!d.e;RS.retract=!!d.r;}
-function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<50||!ONL.conns.size)return;ONL.lastSnap=now;ctxSave(CUR);
+/* the state every page shows, as the host sends it to joiners and as replays record it: fuel (world cm, or in a robot's
+   frame with its holder), each robot's pose and mechanisms, the match clock and the score */
+function snapCtxs(){return SPLIT?SPLIT.c:[{netId:0,S,player,RS,battery,name:S.driverName||'Driver'}];}
+const snapId=c=>c.netId??c.i??0;   // online robots have a network id; splitscreen players are 0 and 1
+function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   // fuel: world cm, except fuel held or feeding in a robot, which goes out in that robot's frame with the holder's id
   // (H = netId + 1), so every page draws it inside the robot where that page shows the robot
-  const n=ballMesh?balls.length:0,B=new Int16Array(n*3),H=new Uint16Array(n),im=ballMesh?ballMesh.instanceMatrix.array:null,hold=new Map();for(const c of SPLIT.c)hold.set(c.RS,c.netId+1);
+  const n=ballMesh?balls.length:0,B=new Int16Array(n*3),H=new Uint16Array(n),im=ballMesh?ballMesh.instanceMatrix.array:null,hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
   for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
     const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
+  const r4=v=>Math.round((+v||0)*1e4)/1e4;
+  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode)];});
+  const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
+  return {B,H,base};}
+function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<50||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;
   const prev=ONL.prevB,prevH=ONL.prevH,full=!prev||prev.length!==B.length||ONL.seq%40===0;let bi=null,bp=null,bh=null;
   if(!full){const ix=[];for(let i=0;i<n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);bi=new Uint16Array(ix);bp=new Int16Array(ix.length*3);bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});}
-  ONL.prevB=B;ONL.prevH=H;ONL.seq++;const r4=v=>Math.round((+v||0)*1e4)/1e4;
-  const rb=SPLIT.c.map(c=>{const P=c.player,R=c.RS;return [c.netId,c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode)];});
-  const base={t:'s',k:ONL.seq,st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
+  ONL.prevB=B;ONL.prevH=H;ONL.seq++;base.k=ONL.seq;
   for(const conn of ONL.conns.keys()){if(!conn.open)continue;const msg=Object.assign({},base);if(full||conn.needFull){msg.full=1;msg.b=B.buffer.slice(0);msg.h=H.buffer.slice(0);conn.needFull=false;}else{msg.bi=bi.buffer.slice(0);msg.bp=bp.buffer.slice(0);msg.bh=bh.buffer.slice(0);}try{conn.send(msg);}catch(e){}}}
 /* a hidden or covered browser tab gets few or no animation frames, which would freeze the room. While hosting, a worker
    timer (and each joiner's controls arriving) runs the simulation and the snapshots without drawing when frames stop. */
@@ -4650,8 +4692,12 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   const want=clamp(80+(ONL.lateMax||0),80,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
   const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
   const ext=a===b?clamp((rt-b.at)/1000,0,0.2)*ONL.rate:0;   // past the newest snapshot: carry on at its velocity for up to 0.2 s
-  const u=b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
-  for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===ONL.me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
+  netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.me,now,dt,Q);}
+/* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
+   they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
+   -1 for a replay, where every robot is drawn from the snapshots. */
+function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
+  for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
     if(c&&c!==SPLIT.c[0]&&(c.S.robot!==rB[1]||c.S.alliance!==rB[2])){netDropCtx(c);c=null;}   // that driver changed seat or robot
     if(!c){c=netAddCtx({name:(ONL.roster.find(r=>r.id===id)||{}).name||'Driver',robot:rB[1],alliance:rB[2],station:rB[3]},id);if(!c)continue;}
     useCtx(c);const P=player;if(c!==SPLIT.c[0])S.station=rB[3];
@@ -4667,7 +4713,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}
   useCtx(SPLIT.c[0]);for(const c of SPLIT.c.slice(1))if(!seen.has(c.netId))netDropCtx(c);
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
-  const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?ONL.me:c.netId,c);
+  const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
   for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2];if(z1===-32768){o.st='hub';continue;}const z0=BA[k*3+2],hb=HB[k];
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
@@ -4684,6 +4730,136 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
+/* ---------------- replays ----------------
+   Every match played on this page (single player, splitscreen, or hosting a room) is recorded as the snapshots the host
+   sends its joiners, 20 per second of match time: each robot's pose and mechanisms, the fuel (only the fuel that moved,
+   with a full copy every 5 s), the clock and the score. The last 25 are kept in this browser (IndexedDB). FILE saves one
+   as a .dtreplay file (gzip), OPEN REPLAY FILE loads one, VIDEO plays it once and saves a .webm. Watching one plays the
+   snapshots through the joiner's drawing code (netDraw) with no robot of your own. */
+const REC={on:false},REP={on:false},REP_KEEP=25,RB_N=31;
+function recTick(){
+  if(ONL.role==='client'||REP.on||FM!=='rebuilt'){if(REC.on)recFinish();return;}
+  const live=match.on&&!match.over;
+  if(REC.on&&(REC.t0!==match.t0||!live)){if(match.over&&REC.t0===match.t0)recFrame();recFinish();}   // a match stopped early has already reset the score: keep its last frame
+  if(!REC.on&&live&&simTime-match.t0<0.5)recStart();   // only from the start of a match
+  if(REC.on&&simTime-REC.last>=0.05)recFrame();}
+function recStart(){Object.assign(REC,{on:true,t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
+function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
+  for(const c of cs){const id=snapId(c);if(!REC.meta.has(id))REC.meta.set(id,{id,name:String(c.name||(SPLIT&&!SPLIT.online?'Player '+(id+1):'Driver')).slice(0,20),robot:c.S.robot,alliance:c.S.alliance});}
+  const k=base.rb.length,r=new Float32Array(k*RB_N);base.rb.forEach((v,i)=>{for(let j=0;j<RB_N;j++)r[i*RB_N+j]=j===1||j===2?0:+v[j]||0;});   // robot and alliance are in meta
+  const f={st:base.st,r,m:base.m,sh:base.sh,sc:base.sc,fu:base.fu,af:base.af,n:base.n},prev=REC.prevB,prevH=REC.prevH;
+  if(!prev||prev.length!==B.length||REC.frames.length%100===0){f.B=B;f.H=H;}
+  else{const ix=[];for(let i=0;i<base.n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);
+    if(ix.length){f.bi=new Uint16Array(ix);f.bp=new Int16Array(ix.length*3);f.bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{f.bp[j*3]=B[i*3];f.bp[j*3+1]=B[i*3+1];f.bp[j*3+2]=B[i*3+2];f.bh[j]=H[i];});}}
+  REC.prevB=B;REC.prevH=H;REC.frames.push(f);}
+function recFinish(){REC.on=false;const F=REC.frames||[];REC.frames=[];if(F.length<40)return;   // under 2 s: nothing worth keeping
+  const last=F[F.length-1];
+  repSave({id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,mode:REC.mode,dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F});}
+// storage: 'rep' holds whole replays, 'idx' only what the list shows (so the list does not load every replay)
+let repDbP=null;
+function repDB(){return repDbP||(repDbP=new Promise((ok,no)=>{try{const q=indexedDB.open('drivetrainer5829-replays',1);
+  q.onupgradeneeded=()=>{const d=q.result;d.createObjectStore('rep',{keyPath:'id'});d.createObjectStore('idx',{keyPath:'id'});};q.onsuccess=()=>ok(q.result);q.onerror=()=>{repDbP=null;no(q.error);};}catch(e){repDbP=null;no(e);}}));}
+function repTx(stores,mode,fn){return repDB().then(db=>new Promise((ok,no)=>{const t=db.transaction(stores,mode);let out;t.oncomplete=()=>ok(out instanceof IDBRequest?out.result:out);t.onerror=t.onabort=()=>no(t.error);out=fn(t);}));}
+function repMeta(rep){const {frames,...m}=rep;return m;}
+const repList=()=>repTx(['idx'],'readonly',t=>t.objectStore('idx').getAll()).then(a=>(a||[]).sort((x,y)=>y.at-x.at));
+const repGet=id=>repTx(['rep'],'readonly',t=>t.objectStore('rep').get(id));
+async function repSave(rep){try{await repTx(['rep','idx'],'readwrite',t=>{t.objectStore('rep').put(rep);t.objectStore('idx').put(repMeta(rep));});
+    const old=(await repList()).slice(REP_KEEP);if(old.length)await repTx(['rep','idx'],'readwrite',t=>{for(const m of old){t.objectStore('rep').delete(m.id);t.objectStore('idx').delete(m.id);}});
+    if(menuOpen&&mScreen==='replays')repListUi();}catch(e){console.warn('replay not saved',e);}}
+// the list (FRS layout)
+const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.robot==='mk5n'?'MK5n':String(r.robot);
+async function repListUi(){const box=$('rpList');let L;try{L=await repList();}catch(e){box.innerHTML='<div class="rp-empty">Replays need this browser\'s storage, which is turned off here.</div>';return;}
+  if(!L.length){box.innerHTML='<div class="rp-empty">No replays yet. Every practice match you play is recorded here.</div>';return;}
+  const today=new Date().toDateString();
+  box.innerHTML=L.map(m=>{const t=new Date(m.at),when=(t.toDateString()===today?'':t.toLocaleDateString([],{month:'short',day:'numeric'})+' · ')+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+    const side=al=>m.robots.filter(r=>r.alliance===al).map(r=>esc(repTeam(r))).join(' ')||'No robots';
+    return `<div class="rp-row" data-id="${esc(m.id)}"><div class="rp-info"><div class="rp-top"><span class="rp-tag">${RP_MODE[m.mode]||'Match'}</span><span>${when}</span></div>`+
+      `<div class="rp-sc"><span class="b">${side('blue')}</span><b class="b">${m.score.blue|0}</b><i>-</i><b class="r">${m.score.red|0}</b><span class="r">${side('red')}</span></div></div>`+
+      `<button class="rp-btn wide" data-a="watch">Watch replay</button><button class="rp-btn" data-a="video">Video</button><button class="rp-btn" data-a="file">File</button></div>`;}).join('');}
+$('rpList').onclick=async e=>{const b=e.target.closest('[data-a]');if(!b)return;const id=b.closest('[data-id]').dataset.id;let rep=null;try{rep=await repGet(id);}catch(x){}
+  if(!rep){toast('That replay is no longer here',true);repListUi();return;}if(b.dataset.a==='file')repDownload(rep);else repWatch(rep,b.dataset.a==='video');};
+// file: 'DTR1', header length, JSON header (frames with their arrays as offsets), the arrays' bytes; gzip when the browser can
+const REP_MAGIC='DTR1',REP_TY={f:Float32Array,i:Int16Array,u:Uint16Array},REP_TN=v=>v instanceof Float32Array?'f':v instanceof Int16Array?'i':'u';
+async function repPack(rep){const bins=[];let off=0;
+  const frames=rep.frames.map(f=>{const o={};for(const k in f){const v=f[k];if(ArrayBuffer.isView(v)){o[k]={$:REP_TN(v),o:off,n:v.length};const b=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);bins.push(b);off+=b.byteLength;}else o[k]=v;}return o;});
+  const head=new TextEncoder().encode(JSON.stringify(Object.assign(repMeta(rep),{v:1,frames}))),pre=new Uint8Array(8);pre.set(new TextEncoder().encode(REP_MAGIC));new DataView(pre.buffer).setUint32(4,head.length,true);
+  let blob=new Blob([pre,head,...bins],{type:'application/octet-stream'});
+  if(window.CompressionStream)blob=await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();return blob;}
+async function repUnpack(buf){let u=new Uint8Array(buf);
+  if(u[0]===0x1f&&u[1]===0x8b){if(!window.DecompressionStream)throw new Error('this browser cannot read compressed files');u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}
+  if(u.length<8||new TextDecoder().decode(u.slice(0,4))!==REP_MAGIC)throw new Error('not a Drive Trainer replay');
+  const hl=new DataView(u.buffer,u.byteOffset).getUint32(4,true),head=JSON.parse(new TextDecoder().decode(u.slice(8,8+hl))),bin=8+hl;
+  if(!head.id||!Array.isArray(head.robots)||!Array.isArray(head.frames))throw new Error('not a Drive Trainer replay');
+  for(const f of head.frames)for(const k in f){const v=f[k];if(v&&v.$&&REP_TY[v.$]){const T=REP_TY[v.$];f[k]=new T(u.slice(bin+v.o,bin+v.o+v.n*T.BYTES_PER_ELEMENT).buffer);}}
+  return head;}
+function repSaveAs(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+const repName=(rep,ext)=>'drivetrainer-'+new Date(rep.at-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16).replace(/[:T]/g,'-')+'.'+ext;
+function repDownload(rep){repPack(rep).then(b=>repSaveAs(b,repName(rep,'dtreplay'))).catch(e=>toast('Could not save the file: '+(e.message||e),true));}
+$('rpOpen').onclick=()=>$('rpFile').click();
+$('rpFile').onchange=async()=>{const f=$('rpFile').files[0];$('rpFile').value='';if(!f)return;
+  try{const rep=await repUnpack(await f.arrayBuffer());await repSave(rep);repWatch(rep,false);}catch(e){toast('Could not open that file: '+(e.message||e),true);}};
+// playback
+function repDecode(rep){const out=[],meta=new Map(rep.robots.map(r=>[r.id,r]));let B=null,H=null;
+  for(const f of rep.frames){if(f.B){B=f.B;H=f.H;}else if(B&&f.bi&&f.bi.length){B=B.slice();H=H.slice();for(let j=0;j<f.bi.length;j++){const i=f.bi[j];B[i*3]=f.bp[j*3];B[i*3+1]=f.bp[j*3+1];B[i*3+2]=f.bp[j*3+2];H[i]=f.bh[j];}}
+    if(!B||!f.r)continue;const rb=[];for(let i=0;i<f.r.length/RB_N;i++){const v=Array.from(f.r.subarray(i*RB_N,(i+1)*RB_N)),m=meta.get(v[0])||{robot:'mk5n',alliance:'blue'};v[1]=m.robot;v[2]=m.alliance;rb.push(v);}
+    out.push({st:f.st,s:{rb,m:f.m,sh:f.sh,sc:f.sc,fu:f.fu,af:f.af,n:f.n},B,H});}
+  return out;}
+function repWatch(rep,video){if(netLive()){toast('Leave the room first to watch a replay',true);return;}
+  let F;try{F=repDecode(rep);}catch(e){F=[];}if(F.length<2){toast('That replay has nothing in it',true);return;}
+  if(REC.on)recFinish();closeMenu();endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();pvLoadAll();
+  const A={i:0,netId:-99,name:'',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:true,replay:true};CUR=A;ctxSave(A);playerMesh.visible=false;
+  ONL.roster=rep.robots.map(r=>({id:r.id,name:r.name}));
+  Object.assign(REP,{on:true,rep,F,i:0,t:F[0].st,t0:F[0].st,t1:F[F.length-1].st,speed:1,paused:false,view:null,cam:video?'top':'ds',video:null,vg:null,uiT:0});
+  document.body.classList.add('replay');$('repBar').hidden=!!video;if(video)repVideoStart();repUi();}
+function repTick(now,dt){simTime+=dt;const R=REP,F=R.F;
+  if(!R.paused&&!menuOpen){R.t=Math.min(R.t1,R.t+dt*R.speed);if(R.t>=R.t1){if(R.video){repVideoStop(true);return;}R.paused=true;repUi();}}
+  let i=R.i;if(F[i].st>R.t)i=0;while(i<F.length-2&&F[i+1].st<=R.t)i++;R.i=i;
+  const a=F[i],b=F[Math.min(i+1,F.length-1)],u=b===a?1:clamp((R.t-a.st)/(b.st-a.st),0,1);
+  netDraw(a,b,u,0,-1,now,dt,null);playerMesh.visible=false;
+  if(R.view==null||!SPLIT.c.some(c=>c.netId===R.view)){const c=SPLIT.c[1];R.view=c?c.netId:null;}
+  if(now-R.uiT>200){R.uiT=now;repUi();}}
+// the robot the camera follows (driver station: that robot's station; chase: behind it); overhead shows the field
+function repView(){const c=SPLIT&&SPLIT.c.find(x=>x.netId===REP.view);if(!c)return null;c.camMode=REP.cam;
+  if(c.camera.aspect!==innerWidth/innerHeight){c.camera.aspect=innerWidth/innerHeight;c.camera.updateProjectionMatrix();}return c;}
+function repUi(){const R=REP;if(!R.on)return;$('rbPlay').textContent=R.paused?'Play':'Pause';
+  const s=Math.max(0,Math.ceil(match.t||0));$('rbClock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+  if(document.activeElement!==$('rbSeek'))$('rbSeek').value=Math.round((R.t-R.t0)/Math.max(1e-6,R.t1-R.t0)*1000);
+  $('rbSpeed').textContent=R.speed+'×';$('rbCam').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cam===R.cam)));
+  const c=SPLIT&&SPLIT.c.find(x=>x.netId===R.view),m=c&&R.rep.robots.find(r=>r.id===R.view);$('rbBot').textContent=m?repTeam(m)+' · '+m.name:'—';
+  $('rbBot').style.color=c?(c.S.alliance==='red'?'#ff7b7b':'#7fb0ff'):'';
+  if(R.video)$('repRecT').textContent=$('rbClock').textContent;}
+function repToggle(){if(REP.t>=REP.t1-0.01){REP.t=REP.t0;REP.i=0;}REP.paused=!REP.paused;repUi();}
+function repSeek(t){REP.t=clamp(t,REP.t0,REP.t1);repUi();}
+function repCamNext(){const L=['top','ds','chase'];REP.cam=L[(L.indexOf(REP.cam)+1)%L.length];repUi();}
+function repBotNext(){const ids=SPLIT?SPLIT.c.slice(1).map(c=>c.netId):[];if(!ids.length)return;REP.view=ids[(ids.indexOf(REP.view)+1)%ids.length];repUi();}
+$('rbPlay').onclick=repToggle;$('rbSeek').oninput=()=>repSeek(REP.t0+(REP.t1-REP.t0)*$('rbSeek').value/1000);
+$('rbSpeed').onclick=()=>{const L=[0.5,1,2,4];REP.speed=L[(L.indexOf(REP.speed)+1)%L.length];repUi();};
+$('rbCam').onclick=e=>{const b=e.target.closest('[data-cam]');if(b){REP.cam=b.dataset.cam;repUi();}};$('rbBot').onclick=repBotNext;$('rbExit').onclick=()=>repStop(true);
+// keys while watching: Space play/pause, arrows 5 s back/forward, C camera, V robot, Esc back to the list; the rest do nothing
+addEventListener('keydown',e=>{if(!REP.on||menuOpen)return;const k=e.key;let used=true;
+  if(k==='Escape'){if(REP.video)repVideoStop(false);else repStop(true);}else if(k===' ')repToggle();else if(k==='ArrowLeft')repSeek(REP.t-5);else if(k==='ArrowRight')repSeek(REP.t+5);
+  else if(k==='c'||k==='C')repCamNext();else if(k==='v'||k==='V'||k==='Tab')repBotNext();else used=false;
+  if(used)e.preventDefault();e.stopImmediatePropagation();},true);
+function repStop(toList){if(!REP.on)return;Object.assign(REP,{on:false,F:null,rep:null,video:null,vg:null});document.body.classList.remove('replay');$('repBar').hidden=true;$('repRec').hidden=true;
+  endSplit();playerMesh.visible=true;ONL.roster=[];match.on=false;match.over=false;
+  GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
+  if(toList){openMenu();nav('replays');}}
+// video: plays the replay once from the start at normal speed (overhead) and records the picture with a scoreboard on it
+function repVideoStart(){const R=REP;
+  if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('This browser cannot record video. Try Chrome or Edge.',true);$('repBar').hidden=false;return;}
+  const cv=document.createElement('canvas');cv.width=1280;cv.height=720;R.vg=cv.getContext('2d');
+  const mt=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(cv.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:6e6}:undefined),parts=[],rep=R.rep;
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};rec.onstop=()=>{if(rec._keep&&parts.length)repSaveAs(new Blob(parts,{type:'video/webm'}),repName(rep,'webm'));};
+  rec.start(1000);R.video=rec;$('repRec').hidden=false;toast('Recording the replay as a video. It saves when the match ends; Esc stops without saving.');}
+function repVideoFrame(){const g=REP.vg;if(!g)return;const W2=1280,H2=720,src=renderer.domElement,sc=Math.max(W2/src.width,H2/src.height),dw=src.width*sc,dh=src.height*sc;
+  g.drawImage(src,(W2-dw)/2,(H2-dh)/2,dw,dh);
+  const t=Math.max(0,Math.ceil(match.t||0)),clk=Math.floor(t/60)+':'+String(t%60).padStart(2,'0'),x=W2/2;
+  g.fillStyle='#1257c9';g.fillRect(x-330,16,250,58);g.fillStyle='#d61f26';g.fillRect(x+80,16,250,58);g.fillStyle='#fff';g.fillRect(x-80,16,160,58);
+  g.textBaseline='middle';g.textAlign='center';g.font='800 34px Arial';g.fillStyle='#fff';g.fillText(String(GAME.score.blue),x-120,46);g.fillText(String(GAME.score.red),x+120,46);
+  g.font='700 22px Arial';g.fillText('BLUE',x-260,46);g.fillText('RED',x+260,46);g.fillStyle='#111';g.font='800 30px Arial';g.fillText(clk,x,40);
+  g.font='700 12px Arial';g.fillText(String(match.phase||'').toUpperCase(),x,64);}
+function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}catch(e){}}REP.video=null;REP.vg=null;$('repRec').hidden=true;repStop(true);if(keep)toast('Video saved');}
 function netLink(){const here=/^https?:$/.test(location.protocol)&&!/claude|localhost|127\.0\.0\.1/.test(location.hostname);return (here?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?room='+ONL.code;}
 function netCopy(t,what){if(!t)return;const ok=()=>toast(what+' copied');
   const fb=()=>{try{const ta=document.createElement('textarea');ta.value=t;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;opacity:0';document.body.appendChild(ta);ta.select();const r=document.execCommand('copy');ta.remove();if(r)ok();else toast(what+': '+t);}catch(e){toast(what+': '+t);}};
