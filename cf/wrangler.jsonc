@@ -1,8 +1,9 @@
 // Cloudflare Worker for the drive trainer: the static site (dist/cf, built by ../build.py) plus the APIs in worker.js.
-// Cloudflare dashboard (Workers Builds from GitHub): root directory "cf"; the build command below runs build.py, and
-// wrangler creates the D1 database and the KV namespace on the first deploy.
+// Cloudflare dashboard (Workers Builds from GitHub): Worker "frc-drive-trainer", root directory "cf", build command
+// "npm run build" (runs build.py), deploy command "npx wrangler deploy"; the first deploy creates the D1 database and
+// the KV namespace. The name here must match the Worker's name in the dashboard.
 {
-  "name": "drive-trainer-5829",
+  "name": "frc-drive-trainer",
   "main": "worker.js",
   "compatibility_date": "2026-09-01",
   "assets": { "directory": "../dist/cf", "binding": "ASSETS" },

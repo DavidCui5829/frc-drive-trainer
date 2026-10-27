@@ -690,7 +690,7 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 10.5 fuel/s (
   views and the activity log are in D1 (binding `DB`), recordings in KV (binding `REPLAYS`); tables are created on first
   use, and the scores and recordings saved from the Vercel store (`cf/seed`) load once. Setup (once):
   1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repo; **root directory `cf`**. The
-     build command (`cd .. && python3 build.py`) and deploy (`npx wrangler deploy`) come from `cf/wrangler.jsonc`, and
+     Worker name must match `name` in `cf/wrangler.jsonc` (`frc-drive-trainer`); build command `npm run build` (runs build.py), deploy `npx wrangler deploy`, and
      the first deploy creates the D1 database and the KV namespace. Put their IDs into `cf/wrangler.jsonc`
      (`database_id`, `id`) so every later deploy uses the same ones.
   2. Worker → Settings → Variables and Secrets: `ADMIN_KEY` (any long secret; the owner page asks for it) and the TURN
