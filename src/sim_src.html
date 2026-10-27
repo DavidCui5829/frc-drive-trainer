@@ -2779,7 +2779,7 @@ $('ppRepX').onclick=()=>{$('ppRep').hidden=true;};
    an imported auto; otherwise the standard auto runs. In splitscreen and online the host's mode is the room's mode for
    every robot: joiners predict their own robot with the mode the host sends, so both sides run the same AUTO. */
 function autoModeNow(){let m=SPLIT?(SPLIT.client?ONL.autoMode:SPLIT.c[0].S.autoMode):S.autoMode;
-  if(m==='pp'&&(SPLIT||!PPA.lib.autos[PPA.sel||S.ppAuto]))m=DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}
+  if(m==='pp'&&(SPLIT||!PPA.lib.autos[PPA.sel||S.ppAuto]))m='shoot';return m||DEFAULTS.autoMode;}   // a PathPlanner auto that cannot run falls back to the robot's standard auto (a robot auto was wanted)
 function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||autoModeNow()==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
   const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
   RS.want=false;
