@@ -262,7 +262,7 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .rp-empty{text-align:center;color:var(--fg-2);padding:30px 0}
 @media (max-width:720px){.rp-row{grid-template-columns:1fr 1fr 1fr}.rp-info{grid-column:1/4}.rp-btn.wide{min-width:0}}
 #repBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:12px;background:rgba(8,12,10,.86);border:1px solid var(--stroke);z-index:30}
-#repBar[hidden],#repRec[hidden]{display:none}#repBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:700 13px var(--f-body)}
+#repBar[hidden],#repRec[hidden]{display:none}#repBar{pointer-events:auto}   /* .hud ignores the mouse (it lies over the 3D view); this bar is clicked */#repBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:700 13px var(--f-body)}
 #repBar button:hover{border-color:var(--gold-2)}#repBar .rb-seg{display:flex;gap:4px}#repBar .rb-seg button[aria-pressed=true]{background:var(--gold);color:#16130a}
 #rbClock{font:700 14px var(--f-mono,monospace);color:var(--fg);min-width:42px;text-align:center}#rbSeek{width:clamp(120px,28vw,360px);accent-color:var(--gold-2)}
 #repRec{position:fixed;top:12px;right:12px;z-index:30;color:#ff6b6b;font:700 14px var(--f-body)}
@@ -3341,7 +3341,7 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
   const box=(w,d,h,m,lx,ly,lz,P)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),m);o.position.set(lx,lz,ly);P.add(o);return o;};   // w along the wall (local y), d out from it (local x)
   const cyl=(r,h,m,lx,ly,lz,P,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg||16),m);o.position.set(lx,lz,ly);P.add(o);return o;};
   // an Xbox controller lying flat (local frame: x toward the field, y to the driver's left)
-  const pad=(m,P,lx,ly,rot)=>{const g=new THREE.Group();g.position.set(lx,SHELF_Z+0.018,ly);g.rotation.y=rot;P.add(g);
+  const pad=(m,P,lx,ly,rot)=>{const g=new THREE.Group();g.position.set(lx,SHELF_Z+0.018,ly);g.rotation.y=rot+Math.PI;P.add(g);   // grips toward the driver
     box(0.10,0.06,0.03,m,0.005,0,0,g);for(const s of [1,-1]){const e=new THREE.Mesh(new THREE.SphereGeometry(0.034,14,10),m);e.scale.set(1.25,0.5,1);e.position.set(-0.012,0,s*0.05);e.rotation.y=s*0.5;g.add(e);}
     cyl(0.009,0.016,blk,0.014,0.026,0.018,g);cyl(0.009,0.016,blk,-0.012,-0.012,0.018,g);
     [[0x2ecc40,0.0,-0.034],[0xe03030,0.012,-0.046],[0x2f6bff,0.012,-0.022],[0xf0c419,0.024,-0.034]].forEach(([c,a,b])=>cyl(0.004,0.006,mat(c),a+0.008,b,0.017,g,8));return g;};
@@ -3352,9 +3352,9 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       const P=new THREE.Group();P.position.copy(fp(x,y,0));P.rotation.y=side==='blue'?Math.PI:0;G.add(P);const mid=(SHELF_X0+SHELF_X1)/2;
       box(1.66,0.05,0.003,velcro,0.25,0,SHELF_Z+0.0015,P);                                   // velcro strip along the shelf
       box(0.40,0.27,0.012,alu,mid,0,SHELF_Z+0.006,P);                                          // laptop stand
-      box(0.355,0.24,0.018,blk,mid+0.01,0,SHELF_Z+0.021,P);                                     // laptop base
-      box(0.30,0.09,0.002,mat(0x26282d),mid+0.035,0,SHELF_Z+0.031,P);                          // keyboard
-      const hinge=new THREE.Group();hinge.position.set(mid-0.11,SHELF_Z+0.03,0);hinge.rotation.z=-0.22;P.add(hinge);   // screen, tilted back
+      box(0.355,0.24,0.018,blk,mid+0.03,0,SHELF_Z+0.021,P);                                     // laptop base
+      box(0.30,0.09,0.002,mat(0x26282d),mid+0.055,0,SHELF_Z+0.031,P);                          // keyboard
+      const hinge=new THREE.Group();hinge.position.set(mid-0.09,SHELF_Z+0.03,0);hinge.rotation.z=0.30;P.add(hinge);   // screen open past upright, about 107° from the keyboard
       box(0.355,0.008,0.23,blk,0,0,0.115,hinge);
       const tex=dashTex(side,i+1);const scr=new THREE.Mesh(new THREE.PlaneGeometry(0.335,0.205),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));
       scr.position.set(0.0045,0.118,0);scr.rotation.y=Math.PI/2;hinge.add(scr);DSP.dash[side+(i+1)]=tex;
@@ -3789,8 +3789,12 @@ function updateCamera(dt){
     // field-centric third person: straight behind the robot as seen from your driver station, high and back, looking
     // down the field (the robot sits just below the centre of the view); the robot's rotation does not move the camera
     // fixed offset straight behind the robot (no easing and no pulling in near walls: it is high enough to see over them)
-    const red=S.alliance==='red',bx=red?1:-1,want=fp(P.x+bx*CHASE.back,P.y,CHASE.h);
-    camera.position.copy(want);camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));  // rigid offset: the distance to the robot never changes
+    const red=S.alliance==='red',bx=red?1:-1;
+    // rigid offset, except that the camera never ends up inside or behind a solid part of the field (the hub's upper
+    // structure and the tower reach 3 m): it comes in to just in front of it, then eases back out once the view is clear
+    const ox=P.x,oy=P.y,oz=0.9,dx=bx*CHASE.back,dz=CHASE.h-oz,len=Math.hypot(dx,dz),f=camClear(ox,oy,oz,ox+dx,oy,CHASE.h),want=f<1?Math.max(0.25,(f*len-0.35)/len):1;
+    P.camF=want<(P.camF??1)?want:(P.camF??1)+(want-(P.camF??1))*Math.min(1,dt*3);
+    camera.position.copy(fp(ox+dx*P.camF,oy,oz+dz*P.camF));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
     const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
@@ -3987,6 +3991,31 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
 const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
+/* where the solid field is, for the chase camera: a 10 cm grid of the field model (clear polycarbonate left out), built
+   once when it is first needed. camClear walks the line from the robot to the camera in 5 cm steps and returns the
+   fraction of it that is clear (1: nothing in the way). */
+const CAMVOX={g:null,R:0.1,x0:-1.5,y0:-1.5,z0:0,nx:0,ny:0,nz:0};
+function camVoxBuild(){const V=CAMVOX;if(V.g||!FIELD3D)return V.g;const R=V.R;V.nx=Math.ceil((L+3)/R);V.ny=Math.ceil((W+3)/R);V.nz=Math.ceil(3.6/R);const g=V.g=new Uint8Array(V.nx*V.ny*V.nz);
+  const mark=(x,y,z)=>{const i=Math.floor((x-V.x0)/R),j=Math.floor((y-V.y0)/R),k=Math.floor((z-V.z0)/R);if(i>=0&&j>=0&&k>=0&&i<V.nx&&j<V.ny&&k<V.nz)g[(k*V.ny+j)*V.nx+i]=1;};
+  FIELD3D.updateMatrixWorld(true);const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),tri=new THREE.Triangle();
+  FIELD3D.traverse(o=>{if(!o.isMesh||!o.visible)return;const m=o.material;if(!m||m.transparent||m.opacity<0.99||/^poly/.test(o.name))return;
+    const P=o.geometry.attributes.position,I=o.geometry.index,n=I?I.count:P.count,id=t=>I?I.getX(t):t,M=o.matrixWorld;
+    // the field is stored quantized (normalized integers the GPU scales to -1..1); this three.js returns the raw integers
+    const arr=P.isInterleavedBufferAttribute?P.data.array:P.array,k=!P.normalized?1:arr instanceof Int16Array?1/32767:arr instanceof Uint16Array?1/65535:arr instanceof Int8Array?1/127:arr instanceof Uint8Array?1/255:1;
+    for(let t=0;t<n;t+=3){a.fromBufferAttribute(P,id(t)).multiplyScalar(k).applyMatrix4(M);b.fromBufferAttribute(P,id(t+1)).multiplyScalar(k).applyMatrix4(M);c.fromBufferAttribute(P,id(t+2)).multiplyScalar(k).applyMatrix4(M);
+      if(a.y<0.3&&b.y<0.3&&c.y<0.3)continue;   // the carpet and low parts: below any line to the camera
+      // rows parallel to the longest edge, 6 cm apart, points 6 cm apart along each: about area / 6 cm² points (a long
+      // thin triangle stays cheap)
+      let p0=a,p1=b,p2=c;const ab=a.distanceTo(b),bc=b.distanceTo(c),ca=c.distanceTo(a);if(bc>=ab&&bc>=ca){p0=b;p1=c;p2=a;}else if(ca>=ab&&ca>=bc){p0=c;p1=a;p2=b;}
+      const base=p0.distanceTo(p1),h=base>1e-9?2*tri.set(p0,p1,p2).getArea()/base:0,nr=Math.max(1,Math.ceil(h/0.06));
+      for(let r=0;r<=nr;r++){const t=r/nr,n=Math.max(1,Math.ceil(base*(1-t)/0.06));
+        const sx=p0.x+(p2.x-p0.x)*t,sy=p0.y+(p2.y-p0.y)*t,sz=p0.z+(p2.z-p0.z)*t,ex=p1.x+(p2.x-p1.x)*t,ey=p1.y+(p2.y-p1.y)*t,ez=p1.z+(p2.z-p1.z)*t;
+        for(let q=0;q<=n;q++){const u=q/n;mark(sx+(ex-sx)*u+L/2,W/2-(sz+(ez-sz)*u),sy+(ey-sy)*u);}}}});
+  return g;}
+function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)return 1;const d=Math.hypot(bx-ax,by-ay,bz-az),n=Math.ceil(d/0.05);
+  for(let s=Math.ceil(0.35/0.05);s<=n;s++){const t=s/n,i=Math.floor((ax+(bx-ax)*t-V.x0)/V.R),j=Math.floor((ay+(by-ay)*t-V.y0)/V.R),k=Math.floor((az+(bz-az)*t-V.z0)/V.R);
+    if(i>=0&&j>=0&&k>=0&&i<V.nx&&j<V.ny&&k<V.nz&&g[(k*V.ny+j)*V.nx+i])return Math.max(0,(s-1)/n);}
+  return 1;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
 function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
@@ -4959,7 +4988,7 @@ function lbPostReplay(r,t0,say){let n=0;const robot=RP.key||'mk5n',name=S.driver
       .then(x=>say(x&&x.ok?'replay posted for everyone':'could not post the replay')).catch(()=>say('could not post the replay (offline?)'));};
   go();}
 const lbRepLink=id=>(/^https?:$/.test(location.protocol)&&/\.vercel\.app$/.test(location.hostname)?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?replay=match/'+encodeURIComponent(id);
-function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL+'?board='+encodeURIComponent(board)+'&rep='+encodeURIComponent(id)).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status===404?'that replay is no longer on the leaderboard':'offline?'))
+function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL+'?board='+encodeURIComponent(board)+'&rep='+encodeURIComponent(id)+'&by='+encodeURIComponent(S.driverName||'')).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status===404?'that replay is no longer on the leaderboard':'offline?'))
   .then(b=>repUnpack(b)).then(rep=>repWatch(rep,false,back)).catch(e=>toast('Could not load the replay: '+(e&&e.message||e),true));}
 /* ---------------- open rooms list (Vercel function + Blob store, see deploy/api/rooms.js) ----------------
    A hosting page lists its room (code, host name, drivers, whether a match is running) and refreshes it every 20 s and

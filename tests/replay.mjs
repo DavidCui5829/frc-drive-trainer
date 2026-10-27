@@ -32,10 +32,15 @@ await step('watch',async()=>{await page.evaluate(()=>document.querySelector('#rp
       moved:+Math.hypot(F[F.length-1].s.rb[0][4]-F[0].s.rb[0][4],F[F.length-1].s.rb[0][5]-F[0].s.rb[0][5]).toFixed(2),balls:balls.length===F[i].s.n,match:match.on,bar:!document.getElementById('repBar').hidden,teams:allianceTeams('blue')};});});
 await step('seek',async()=>{await page.evaluate(()=>{REP.paused=true;repSeek(REP.t0+5);});await page.waitForTimeout(400);
   return await page.evaluate(()=>{const F=REP.F,c=SPLIT.c[1];const near=F.reduce((b,f)=>Math.abs(f.st-REP.t)<Math.abs(b.st-REP.t)?f:b);return {t:+(REP.t-REP.t0).toFixed(2),err:+Math.hypot(c.player.x-near.s.rb[0][4],c.player.y-near.s.rb[0][5]).toFixed(3),clock:document.getElementById('rbClock').textContent};});});
-await step('keys',async()=>{await page.keyboard.press('c');const cam=await page.evaluate(()=>REP.cam);await page.keyboard.press(' ');const playing=await page.evaluate(()=>!REP.paused);await page.keyboard.press('r');
-  return {cam,playing,stillReplay:await page.evaluate(()=>REP.on&&SPLIT&&SPLIT.replay)};});
+// the bar's buttons with the real mouse (the HUD layer under them ignores clicks)
+await step('mouse',async()=>{await page.evaluate(()=>{REP.paused=true;REP.speed=1;REP.cam='ds';repUi();});
+  await page.click('#rbSpeed');await page.click('#rbCam [data-cam=top]');await page.click('#rbPlay');const a=await page.evaluate(()=>({speed:REP.speed,cam:REP.cam,playing:!REP.paused}));
+  const box=await page.locator('#rbSeek').boundingBox();await page.mouse.click(box.x+box.width*0.5,box.y+box.height/2);const frac=await page.evaluate(()=>(REP.t-REP.t0)/(REP.t1-REP.t0));
+  await page.click('#rbPlay');return {...a,frac:+frac.toFixed(2),paused:await page.evaluate(()=>REP.paused)};});
+await step('keys',async()=>{const cam0=await page.evaluate(()=>REP.cam);await page.keyboard.press('c');const cam=await page.evaluate(()=>REP.cam);await page.keyboard.press(' ');const playing=await page.evaluate(()=>!REP.paused);await page.keyboard.press('r');
+  return {cam0,cam,playing,stillReplay:await page.evaluate(()=>REP.on&&SPLIT&&SPLIT.replay)};});
 // file round trip (FILE button download, then OPEN REPLAY FILE)
-await step('file',async()=>{await page.evaluate(()=>repStop(true));await page.waitForFunction(()=>document.querySelectorAll('#rpList .rp-row').length>0);
+await step('file',async()=>{await page.click('#rbExit');await page.waitForFunction(()=>!REP.on&&menuOpen&&mScreen==='replays',null,{timeout:10000});await page.waitForFunction(()=>document.querySelectorAll('#rpList .rp-row').length>0);
   const [dl]=await Promise.all([page.waitForEvent('download',{timeout:20000}),page.evaluate(()=>document.querySelector('#rpList .rp-row [data-a=file]').click())]);
   const p=await dl.path(),size=fs.statSync(p).size,name=dl.suggestedFilename();
   const same=await page.evaluate(async b64=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));const a=await repUnpack(bytes.buffer),L=await repList(),o=await repGet(L[0].id);
@@ -60,7 +65,7 @@ await browser.close();
 const ok=R.record.rec&&R.record.frames>100&&R.saved.n===1&&R.saved.mode==='single'&&R.saved.robots[0][0]==='5829'&&R.saved.score.blue>=R.record.score[0]&&R.saved.score.red===R.record.score[1]&&R.saved.dur>8&&
   /Single player/.test(R.list.text)&&/5829/.test(R.list.text)&&R.list.buttons.join()==='Watch replay,Video,File'&&
   !R.watch.menu&&R.watch.robots===1&&R.watch.robot==='5829'&&R.watch.ownHidden&&R.watch.err<0.01&&R.watch.moved>0.3&&R.watch.balls&&R.watch.bar&&R.watch.teams.filter(Boolean).length===1&&
-  Math.abs(R.seek.t-5)<0.01&&R.seek.err<0.05&&R.keys.cam!=='ds'&&R.keys.stillReplay&&
+  Math.abs(R.seek.t-5)<0.01&&R.mouse.speed===2&&R.mouse.cam==='top'&&R.mouse.playing&&Math.abs(R.mouse.frac-0.5)<0.08&&R.mouse.paused&&R.seek.err<0.05&&R.keys.cam!==R.keys.cam0&&R.keys.stillReplay&&
   /\.dtreplay$/.test(R.file.name)&&R.file.size>1000&&R.file.same.diff===0&&R.file.same.frames[0]===R.file.same.frames[1]&&R.file.opened.on&&
   /\.webm$/.test(R.video.name)&&R.video.size>1000&&R.video.back&&R.split.meta.mode==='split'&&R.split.meta.robots.length===2&&R.split.meta.robots.some(r=>r[1]==='9995'&&r[2]==='red')&&R.split.w.robots.length===2&&R.split.w.red.join()==='9995'&&R.split.w.blue.join()==='5829'&&/5829|9995/.test(R.split.w.bot)&&!R.after.split&&R.after.own&&!R.after.match&&!R.after.replayClass&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);

@@ -8,7 +8,7 @@ global.fetch=async url=>{const b=store.get(String(url).slice(2));return {ok:!!b,
 const load=Module._load;Module._load=function(r,...a){if(r==='@vercel/blob')return blob;return load.call(this,r,...a);};
 process.env.BLOB_READ_WRITE_TOKEN='test-secret';
 const fn=require(path.resolve(__dirname,'../../deploy/api/lb.js'));
-const call=(method,{query={},body}={})=>new Promise(ok=>{const res={code:200,h:{},setHeader(k,v){this.h[k]=v;},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(b){ok({code:this.code,b});},end(){ok({code:this.code});}};fn({method,query,body},res);});
+const call=(method,{query={},body}={})=>new Promise(ok=>{const res={code:200,h:{},setHeader(k,v){this.h[k]=v;},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(b){ok({code:this.code,b});},end(){ok({code:this.code});}};fn({method,query,body,headers:{host:'drive-trainer-5829.vercel.app'}},res);});
 const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds'}});
 const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
 (async()=>{const R={};
@@ -18,7 +18,13 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   R.notRep=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:Buffer.from('hello')})).code;
   R.up=await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:gz});
   const g=(await call('GET',{query:{board:'match',robot:'5829'}})).d.entries;R.aceRep=(g.find(e=>e.name==='Ace')||{}).rep;R.othersRep=g.filter(e=>e.rep).length;
-  const f=await call('GET',{query:{board:'match',rep:R.aceRep}});R.fetched=f.code===200&&Buffer.compare(f.b,gz)===0;
+  const f=await call('GET',{query:{board:'match',rep:R.aceRep,by:'Viewer <x>'}});await call('GET',{query:{board:'match',rep:R.aceRep}});
+  R.views=[...store.keys()].filter(k=>k.startsWith('views/match/')).map(k=>{const p=k.split('/').pop().replace(/\.txt$/,'').split('_');return [p.slice(1,-1).join('_'),Buffer.from(p[p.length-1],'hex').toString()];});
+  R.viewsListed=JSON.stringify((await call('GET',{query:{board:'match',robot:'5829'}})).d).includes('Viewer');
+  process.env.VERCEL_URL='drive-trainer-5829-abc123def-team.vercel.app';
+  const callH=(host,query)=>new Promise(ok=>{const res={code:200,setHeader(){},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(){},end(){}};fn({method:'GET',query,headers:{host}},res);});
+  R.viewsPublic=(await callH('drive-trainer-5829.vercel.app',{views:'1'})).code;const vp=await callH(process.env.VERCEL_URL,{views:'1'});
+  R.viewsPrivate={code:vp.code,total:vp.d.total,first:vp.d.views&&vp.d.views.map(v=>[v.viewer,v.run.name,v.run.robot])};R.fetched=f.code===200&&Buffer.compare(f.b,gz)===0;
   R.missing=(await call('GET',{query:{board:'match',rep:'nope'}})).code;
   // ten better drivers push Ace out of the top 10; one of them uploads, which prunes Ace's recording
   let last;for(let i=1;i<=10;i++)last=(await post('Pro'+i,300+i)).d;
@@ -28,6 +34,6 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   // improving your own best replaces the old recording's run
   const p2=(await post('Pro1',400)).d;R.pro1Rank=p2.rank;
   console.log(JSON.stringify({...R,first:{rank:a.rank,key:!!a.repKey},low:{rank:R.low.d.rank,key:!!R.low.d.repKey},other:{rank:R.other.d.rank},up:R.up.code}));
-  const ok=a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&
+  const ok=a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&R.views.length===2&&R.views.some(v=>v[0]===R.aceRep&&v[1]==='Viewer x')&&R.views.some(v=>v[1]==='(no name)')&&!R.viewsListed&&R.viewsPublic===404&&R.viewsPrivate.code===200&&R.viewsPrivate.total===2&&R.viewsPrivate.first.some(v=>v[0]==='Viewer x'&&v[1]==='Ace'&&v[2]==='5829')&&
     R.acePruned&&R.aceRep2===null&&R.lateUp===409&&p2.rank===1&&!!p2.repKey;
   console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);})();

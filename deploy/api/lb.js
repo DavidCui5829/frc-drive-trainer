@@ -7,6 +7,10 @@
 // PUT  /api/lb?board&robot&name&ts&key  (body: the .dtreplay file) -> stores the recording of that top-10 run
 // GET  /api/lb?board=match&rep=<id>     -> the recording (rep ids come with the entries)
 // Recordings are kept only while their run is in its robot's top 10 (lbrep/<board>/<robot>_<name hex>_<ts>.dtreplay).
+// Each replay fetch also leaves a view record for the site owner: views/<board>/<time>_<replay id>_<viewer name hex>
+// (the viewer's driver name or "(no name)"; no address or anything else). The public site never returns them:
+// GET /api/lb?views=1 answers only on the deployment's own address (VERCEL_URL), which Vercel keeps behind the owner's
+// Vercel login (Deployment Protection), so only the project owner can read the list.
 const { put, list, del } = require('@vercel/blob');
 const crypto = require('crypto');
 const TOP = 10, REP_MAX = 4e6;
@@ -75,14 +79,31 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
+    if (req.method === 'GET' && req.query.views) {
+      if (!process.env.VERCEL_URL || req.headers.host !== process.env.VERCEL_URL) return res.status(404).json({ error: 'not found' });
+      const out = []; let cursor;
+      do {
+        const r = await list({ prefix: 'views/', limit: 1000, cursor });
+        for (const b of r.blobs) {
+          const [board, f] = b.pathname.split('/').slice(1), p = f.replace(/-[A-Za-z0-9]+\.txt$|\.txt$/, '').split('_');
+          if (p.length < 5) continue;   // <time>_<robot>_<name hex>_<run time>_<viewer hex>
+          out.push({ at: new Date(+p[0]).toISOString(), board, run: { robot: p[1], name: unhex(p[2]), ts: +p[3] }, viewer: unhex(p[4]) });
+        }
+        cursor = r.hasMore ? r.cursor : null;
+      } while (cursor);
+      out.sort((a, b) => (a.at < b.at ? 1 : -1));
+      return res.status(200).json({ views: out.slice(0, 1000), total: out.length });
+    }
     if (req.method === 'GET') {
       const board = String(req.query.board || 'match'), B = BOARDS[board];
       if (!B) return res.status(400).json({ error: 'unknown board' });
       if (req.query.rep) {   // one recording, passed through so the page can read it from its own site
-        const url = (await replays(board)).get(String(req.query.rep));
+        const id = String(req.query.rep), url = (await replays(board)).get(id);
         if (!url) return res.status(404).json({ error: 'no such replay' });
-        const r = await fetch(url); if (!r.ok) return res.status(404).json({ error: 'no such replay' });
-        res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('Cache-Control', 'public, max-age=86400');
+        const viewer = cleanName(req.query.by) || '(no name)';
+        const [r] = await Promise.all([fetch(url), put(`views/${board}/${Date.now()}_${id}_${hex(viewer)}.txt`, '1', { access: 'public', addRandomSuffix: true, contentType: 'text/plain' }).catch(() => {})]);
+        if (!r.ok) return res.status(404).json({ error: 'no such replay' });
+        res.setHeader('Content-Type', 'application/octet-stream'); res.setHeader('Cache-Control', 'no-store');   // every view reaches the function
         return res.status(200).send(Buffer.from(await r.arrayBuffer()));
       }
       const [all, reps] = await Promise.all([entries(board), replays(board)]); const rb = String(req.query.robot || 'all');
