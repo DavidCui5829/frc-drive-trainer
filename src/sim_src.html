@@ -4979,7 +4979,7 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(!S.driverName)return say('set a driver name to save your score');
   if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
-  say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say('could not save the score (offline?)');
+  say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say(!r?'not saved':r.status===409?'not saved: a newer version of the trainer is out. Reload the page to save scores':r.status===0?'not saved: no connection to the leaderboard':r.status>=500?'not saved: the leaderboard server had an error, try again':'not saved: '+(r.error||'refused'));
     say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);
     if(r.improved&&r.repKey)lbPostReplay(r,match.t0,t=>say(`new best for ${robot}: ${Math.round(pts)} pts · #${r.rank} · ${t}`));});}
 /* a run in its robot's top 10 posts its recording (kept in this browser too), so anyone can watch it from the leaderboard */
@@ -5036,7 +5036,7 @@ function lbWhyNot(){const D=DEFAULTS,bad=[];if(S.speedAt12>D.speedAt12+1e-9)bad.
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1})}).then(r=>r.ok?r.json():null).catch(()=>null);}
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)

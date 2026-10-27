@@ -9,11 +9,12 @@ const arg=process.argv[2]||new URL('../dist', import.meta.url).pathname;const UR
 const browser=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const ctx=await browser.newContext({ viewport:{width:900,height:560} });const errs=[],R={};
 // the leaderboard API stand-in: one board, the posted run is #1 and may attach its recording
-let uploaded=null,putQ=null,putFail=0,putTries=0,postBody=null;const ID='5829_4c6561_123';
+let uploaded=null,putQ=null,putFail=0,putTries=0,postBody=null,postRefuse=false;const ID='5829_4c6561_123';
 await ctx.route('**/*',async r=>{const q=r.request(),u=q.url();
   if(/\/api\/lb/.test(u)){const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, POST, PUT, OPTIONS','Access-Control-Allow-Headers':'Content-Type'},m=q.method(),U=new URL(u);
     if(m==='OPTIONS')return r.fulfill({status:204,headers:h});
     if(m==='POST'){postBody=JSON.parse(q.postData()||'{}');}
+    if(m==='POST'&&postRefuse)return r.fulfill({status:409,headers:h,contentType:'application/json',body:'{"error":"reload the page to post scores"}'});
     if(m==='POST')return r.fulfill({status:200,headers:h,contentType:'application/json',body:JSON.stringify({ok:true,best:40,improved:true,rank:1,ts:123,repKey:'k'.repeat(32)})});
     if(m==='PUT'){putTries++;if(putFail>0){putFail--;return r.fulfill({status:500,headers:h,body:'{}'});}putQ=Object.fromEntries(U.searchParams);uploaded=q.postDataBuffer();return r.fulfill({status:200,headers:h,contentType:'application/json',body:'{"ok":true}'});}
     if(U.searchParams.get('rep'))return uploaded?r.fulfill({status:200,headers:h,contentType:'application/octet-stream',body:uploaded}):r.fulfill({status:404,headers:h,body:'{}'});
@@ -21,7 +22,7 @@ await ctx.route('**/*',async r=>{const q=r.request(),u=q.url();
   for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});
   if(u.startsWith('file://')||u.startsWith('data:')||u.startsWith('blob:'))return r.continue();return r.abort();});
 await ctx.addInitScript(()=>{window.__lbTest=true;if(!localStorage.getItem('drivetrainer5829'))localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',station:2,askedName:true,driverName:'Lea',quality:'low',arena:false,autoMode:'shoot'}));});
-const open=async url=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|status of 500/.test(m.text()))errs.push('console: '+m.text());});   // 500: the server-down case this test sets up
+const open=async url=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|status of 500|status of 409/.test(m.text()))errs.push('console: '+m.text());});   // 500: the server-down case this test sets up
   await p.goto(url,{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;};
 const page=await open(URL0);await page.evaluate(()=>{window.__noDraw=true;});
 const step=async(name,fn)=>{try{R[name]=await fn();}catch(e){R[name]='ERROR '+e.message.split('\n')[0];}console.log(name,JSON.stringify(R[name]).slice(0,300));};
@@ -42,8 +43,12 @@ await step('play',async()=>{await page.evaluate(()=>document.querySelector('#lbT
   return {...on,back:await page.evaluate(()=>menuOpen&&mScreen==='leader'&&!REP.on)};});
 await step('link',async()=>{const p2=await open(URL0+'?replay=match/'+ID);await p2.evaluate(()=>{window.__noDraw=true;});await p2.waitForFunction(()=>REP.on&&SPLIT&&SPLIT.c.length>1,null,{timeout:30000});
   return await p2.evaluate(()=>({on:REP.on,robots:SPLIT.c.length-1,url:location.search}));});
+// a score the server refuses (an outdated page) says so, not "offline"
+await step('refused',async()=>{postRefuse=true;await page.evaluate(()=>{document.getElementById('results').classList.remove('on');startFromMenu('match');});await page.waitForTimeout(4000);
+  await page.evaluate(()=>{match.phase='post';match.post=0.05;});await page.waitForFunction(()=>match.over,null,{timeout:20000});await page.waitForTimeout(1500);
+  return await page.evaluate(()=>document.getElementById('rsLb').textContent);});
 await browser.close();
-const ok=R.match.failed.tries===3&&!R.match.failed.uploaded&&R.match.failed.pending===1&&/retries automatically/.test(R.match.failed.msg)&&R.match.failed.rv===1&&R.match.pendingAfter===0&&
+const ok=/newer version/.test(R.refused)&&!/offline/.test(R.refused)&&R.match.failed.tries===3&&!R.match.failed.uploaded&&R.match.failed.pending===1&&/retries automatically/.test(R.match.failed.msg)&&R.match.failed.rv===1&&R.match.pendingAfter===0&&
   R.match.uploaded>1000&&R.match.q&&R.match.q.name==='Lea'&&R.match.q.robot==='5829'&&R.match.q.ts==='123'&&
   R.file.frames>50&&R.file.robots.join()==='5829'&&R.file.keep&&R.board.links===1&&/Lea/.test(R.board.row)&&/\?replay=match\/5829_4c6561_123$/.test(R.board.href)&&
   R.play.robots===1&&!R.play.menu&&R.play.back&&R.link.on&&R.link.robots===1&&R.link.url===''&&!errs.length;
