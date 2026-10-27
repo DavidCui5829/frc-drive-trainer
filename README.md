@@ -156,6 +156,25 @@ drivers posting at once never overwrite each other; a driver's older, worse entr
 works on the hosted copy (the single-file build shows "online only"). Scores are not authenticated: it is a team
 practice board, not an anti-cheat system.
 
+**Top-10 recordings:** a practice match that lands in its robot's top 10 posts its recording automatically. The score
+post returns the run's rank and, in the top 10, an upload key (an HMAC of the run made with the store's token, so only
+the page that posted the run can attach one); the page then `PUT`s the .dtreplay file and keeps it in its own Replays for
+good. The leaderboard shows **▶ Replay** next to those drivers' names: it plays the run in the sim (Esc returns to the
+leaderboard), and the link itself (`?replay=match/<id>`) opens the site and plays it, so it can be shared. Recordings are
+stored as `lbrep/<board>/<robot>_<name hex>_<time>.dtreplay` and read through the function (`GET /api/lb?board=match&rep=<id>`),
+and one whose run leaves the top 10 or is beaten by the same driver is deleted. Drills are not recorded.
+
+### Replays
+
+Every match played on the page (single player, splitscreen, or hosting a room) is recorded while it runs, as the same
+snapshots the host sends its joiners (`snapBuild`): 20 per second of match time, each robot's pose and mechanisms, the
+fuel (only what moved, with a full copy every 5 s), the clock and the score. About 0.04 ms per snapshot and roughly
+100 KB per match once compressed. Menu → **Replays** lists the last 25 (IndexedDB in this browser; leaderboard runs are
+never dropped) in the FRS Simulator layout: mode, time, teams, score, and **Watch replay**, **Video** (plays it once and
+saves a .webm with a scoreboard), **File** (a gzip .dtreplay); **Open replay file** loads one. Watching plays the
+snapshots through the joiner's drawing code (`netDraw`) with no robot of your own: play/pause (Space), seek (slider,
+←/→ 5 s), speed 0.5-4×, Overhead / Driver station / Chase (C), the robot to follow (V), Esc back to the list.
+
 ---
 
 ## 3. Repository layout
@@ -579,6 +598,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
 | `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: both robots run the standard auto, the joiner's prediction stays on the host's pose; single player falls back too |
 | `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
+| `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
+| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10 |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 60 s expiry, bad input) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |

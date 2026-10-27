@@ -252,6 +252,7 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .lby-rob b{font:800 22px var(--f-display);color:var(--gold-2);margin-right:8px}.lby-rob span{color:var(--fg-2);font-size:14px}
 /* replays (the FRS layout): one row per match, mode tag and time, blue teams and score, red score and teams, buttons */
 .rp-title{text-align:center;font-size:clamp(40px,7vw,84px)}
+.lbrep{margin-left:8px;padding:2px 8px;border-radius:6px;border:1px solid var(--stroke-2);color:var(--gold-2);font:700 12px var(--f-body);text-decoration:none;white-space:nowrap}.lbrep:hover{border-color:var(--gold-2)}
 .rp-list{display:flex;flex-direction:column;gap:10px;width:min(980px,100%);margin:0 auto 12px}
 .rp-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center;padding:14px 18px;border-radius:var(--r-3);background:var(--s-1);border:1px solid var(--stroke)}
 .rp-top{display:flex;gap:10px;align-items:center;color:var(--fg-2);font-size:15px}.rp-tag{font:800 12px var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:5px;border:1px solid var(--stroke-2);color:var(--fg-2)}
@@ -4754,7 +4755,8 @@ function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   REC.prevB=B;REC.prevH=H;REC.frames.push(f);}
 function recFinish(){REC.on=false;const F=REC.frames||[];REC.frames=[];if(F.length<40)return;   // under 2 s: nothing worth keeping
   const last=F[F.length-1];
-  repSave({id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,mode:REC.mode,dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F});}
+  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,t0:REC.t0,mode:REC.mode,dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
+  REC.lastRep=rep;repSave(rep);}
 // storage: 'rep' holds whole replays, 'idx' only what the list shows (so the list does not load every replay)
 let repDbP=null;
 function repDB(){return repDbP||(repDbP=new Promise((ok,no)=>{try{const q=indexedDB.open('drivetrainer5829-replays',1);
@@ -4764,7 +4766,7 @@ function repMeta(rep){const {frames,...m}=rep;return m;}
 const repList=()=>repTx(['idx'],'readonly',t=>t.objectStore('idx').getAll()).then(a=>(a||[]).sort((x,y)=>y.at-x.at));
 const repGet=id=>repTx(['rep'],'readonly',t=>t.objectStore('rep').get(id));
 async function repSave(rep){try{await repTx(['rep','idx'],'readwrite',t=>{t.objectStore('rep').put(rep);t.objectStore('idx').put(repMeta(rep));});
-    const old=(await repList()).slice(REP_KEEP);if(old.length)await repTx(['rep','idx'],'readwrite',t=>{for(const m of old){t.objectStore('rep').delete(m.id);t.objectStore('idx').delete(m.id);}});
+    const old=(await repList()).filter(m=>!m.keep).slice(REP_KEEP);   // leaderboard runs (keep) are never droppedif(old.length)await repTx(['rep','idx'],'readwrite',t=>{for(const m of old){t.objectStore('rep').delete(m.id);t.objectStore('idx').delete(m.id);}});
     if(menuOpen&&mScreen==='replays')repListUi();}catch(e){console.warn('replay not saved',e);}}
 // the list (FRS layout)
 const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.robot==='mk5n'?'MK5n':String(r.robot);
@@ -4804,12 +4806,12 @@ function repDecode(rep){const out=[],meta=new Map(rep.robots.map(r=>[r.id,r]));l
     if(!B||!f.r)continue;const rb=[];for(let i=0;i<f.r.length/RB_N;i++){const v=Array.from(f.r.subarray(i*RB_N,(i+1)*RB_N)),m=meta.get(v[0])||{robot:'mk5n',alliance:'blue'};v[1]=m.robot;v[2]=m.alliance;rb.push(v);}
     out.push({st:f.st,s:{rb,m:f.m,sh:f.sh,sc:f.sc,fu:f.fu,af:f.af,n:f.n},B,H});}
   return out;}
-function repWatch(rep,video){if(netLive()){toast('Leave the room first to watch a replay',true);return;}
+function repWatch(rep,video,back){if(netLive()){toast('Leave the room first to watch a replay',true);return;}
   let F;try{F=repDecode(rep);}catch(e){F=[];}if(F.length<2){toast('That replay has nothing in it',true);return;}
   if(REC.on)recFinish();closeMenu();endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();pvLoadAll();
   const A={i:0,netId:-99,name:'',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:true,replay:true};CUR=A;ctxSave(A);playerMesh.visible=false;
   ONL.roster=rep.robots.map(r=>({id:r.id,name:r.name}));
-  Object.assign(REP,{on:true,rep,F,i:0,t:F[0].st,t0:F[0].st,t1:F[F.length-1].st,speed:1,paused:false,view:null,cam:video?'top':'ds',video:null,vg:null,uiT:0});
+  Object.assign(REP,{on:true,back:back||'replays',rep,F,i:0,t:F[0].st,t0:F[0].st,t1:F[F.length-1].st,speed:1,paused:false,view:null,cam:video?'top':'ds',video:null,vg:null,uiT:0});
   document.body.classList.add('replay');$('repBar').hidden=!!video;if(video)repVideoStart();repUi();}
 function repTick(now,dt){simTime+=dt;const R=REP,F=R.F;
   if(!R.paused&&!menuOpen){R.t=Math.min(R.t1,R.t+dt*R.speed);if(R.t>=R.t1){if(R.video){repVideoStop(true);return;}R.paused=true;repUi();}}
@@ -4840,10 +4842,10 @@ addEventListener('keydown',e=>{if(!REP.on||menuOpen)return;const k=e.key;let use
   if(k==='Escape'){if(REP.video)repVideoStop(false);else repStop(true);}else if(k===' ')repToggle();else if(k==='ArrowLeft')repSeek(REP.t-5);else if(k==='ArrowRight')repSeek(REP.t+5);
   else if(k==='c'||k==='C')repCamNext();else if(k==='v'||k==='V'||k==='Tab')repBotNext();else used=false;
   if(used)e.preventDefault();e.stopImmediatePropagation();},true);
-function repStop(toList){if(!REP.on)return;Object.assign(REP,{on:false,F:null,rep:null,video:null,vg:null});document.body.classList.remove('replay');$('repBar').hidden=true;$('repRec').hidden=true;
+function repStop(toList){if(!REP.on)return;const back=REP.back||'replays';Object.assign(REP,{on:false,F:null,rep:null,video:null,vg:null});document.body.classList.remove('replay');$('repBar').hidden=true;$('repRec').hidden=true;
   endSplit();playerMesh.visible=true;ONL.roster=[];match.on=false;match.over=false;
   GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
-  if(toList){openMenu();nav('replays');}}
+  if(toList){openMenu();nav(back);}}
 // video: plays the replay once from the start at normal speed (overhead) and records the picture with a scoreboard on it
 function repVideoStart(){const R=REP;
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('This browser cannot record video. Try Chrome or Edge.',true);$('repBar').hidden=false;return;}
@@ -4900,6 +4902,8 @@ $('netMatch').onclick=()=>{if(ONL.role!=='host')return;if(match.on)$('b-match').
 $('netFree').onclick=()=>{if(ONL.role!=='host')return;if(match.on)$('b-match').click();splitReset();netUi();};
 addEventListener('pagehide',()=>{if(ONL.reloading)return;if(ONL.role==='host')netBroadcast({t:'bye',why:'The host left the room.'});else if(ONL.role==='client')netSend({t:'bye'});});
 // invite links (?room=CODE) join straight away; a robot change reload rejoins (joiner) or reopens the same code (host)
+{let rp='';try{rp=new URLSearchParams(location.search).get('replay')||'';}catch(e){}const m=/^(\w+)\/([\w-]{1,120})$/.exec(rp);
+  if(m){try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}const go=()=>{if(!(window.__robotLoaded&&FMAP.ready&&LD.done)){setTimeout(go,300);return;}lbOpenReplay(m[1],m[2],'leader');};setTimeout(go,0);}}
 {let code='';try{code=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z]/g,'');}catch(e){}
   const rj=S._rejoin&&S._rejoin.until>Date.now()?S._rejoin:null,rh=S._rehost&&S._rehost.until>Date.now()?S._rehost:null;
   if(S._rejoin||S._rehost){delete S._rejoin;delete S._rehost;saveS();}
@@ -4940,7 +4944,18 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
   say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok)return say('could not save the score (offline?)');
-    say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`:`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);});}
+    say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);
+    if(r.improved&&r.repKey)lbPostReplay(r,match.t0,t=>say(`new best for ${robot}: ${Math.round(pts)} pts · #${r.rank} · ${t}`));});}
+/* a run in its robot's top 10 posts its recording (kept in this browser too), so anyone can watch it from the leaderboard */
+function lbPostReplay(r,t0,say){let n=0;const robot=RP.key||'mk5n',name=S.driverName;
+  const go=()=>{const rep=REC.lastRep;if(!rep||rep.t0!==t0){if(++n<40)setTimeout(go,250);else say('no recording to post');return;}
+    rep.keep=true;repSave(rep);say('posting the replay…');
+    repPack(rep).then(b=>fetch(LB_URL+'?'+new URLSearchParams({board:'match',robot,name,ts:r.ts,key:r.repKey}),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:b}))
+      .then(x=>say(x&&x.ok?'replay posted for everyone':'could not post the replay')).catch(()=>say('could not post the replay (offline?)'));};
+  go();}
+const lbRepLink=id=>(/^https?:$/.test(location.protocol)&&/\.vercel\.app$/.test(location.hostname)?location.origin+location.pathname:'https://drive-trainer-5829.vercel.app/')+'?replay=match/'+encodeURIComponent(id);
+function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL+'?board='+encodeURIComponent(board)+'&rep='+encodeURIComponent(id)).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status===404?'that replay is no longer on the leaderboard':'offline?'))
+  .then(b=>repUnpack(b)).then(rep=>repWatch(rep,false,back)).catch(e=>toast('Could not load the replay: '+(e&&e.message||e),true));}
 /* ---------------- open rooms list (Vercel function + Blob store, see deploy/api/rooms.js) ----------------
    A hosting page lists its room (code, host name, drivers, whether a match is running) and refreshes it every 20 s and
    whenever the roster changes; closing the room removes it, and a room the server has not heard from for 60 s drops off.
@@ -4992,10 +5007,11 @@ function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,
   document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
   $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
   fetch(LB_URL+'?board='+b+'&robot='+LB.robot,{cache:'no-store'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
-    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
+    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
    .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only (drive-trainer-5829.vercel.app).</td></tr>';});}
 document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});
+$('lbTab').addEventListener('click',e=>{const a=e.target.closest('a[data-rep]');if(!a)return;e.preventDefault();lbOpenReplay(LB.board,a.dataset.rep,'leader');});
 document.querySelectorAll('#lbRobots button').forEach(x=>x.onclick=()=>{LB.robot=x.dataset.r;lbLoad();});
 // first visit: ask for a driver name (once; Skip remembers the choice)
 function openNameDlg(){const d=$('nameDlg');d.hidden=false;$('nameIn').value=S.driverName||'';setTimeout(()=>$('nameIn').focus(),50);}

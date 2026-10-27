@@ -1,0 +1,33 @@
+// Unit test for deploy/api/lb.js (scores and top-10 recordings) against an in-memory stand-in for @vercel/blob.
+// node tests/api/lb.test.cjs
+const Module=require('module'),path=require('path');let store=new Map();
+const blob={put:async(p,body)=>{store.set(p,Buffer.isBuffer(body)?body:Buffer.from(String(body)));return {pathname:p,url:'u:'+p};},
+  list:async({prefix})=>({blobs:[...store.keys()].filter(k=>k.startsWith(prefix)).map(k=>({pathname:k,url:'u:'+k})),hasMore:false}),
+  del:async urls=>{for(const u of [].concat(urls))store.delete(u.slice(2));}};
+global.fetch=async url=>{const b=store.get(String(url).slice(2));return {ok:!!b,arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength)};};
+const load=Module._load;Module._load=function(r,...a){if(r==='@vercel/blob')return blob;return load.call(this,r,...a);};
+process.env.BLOB_READ_WRITE_TOKEN='test-secret';
+const fn=require(path.resolve(__dirname,'../../deploy/api/lb.js'));
+const call=(method,{query={},body}={})=>new Promise(ok=>{const res={code:200,h:{},setHeader(k,v){this.h[k]=v;},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(b){ok({code:this.code,b});},end(){ok({code:this.code});}};fn({method,query,body},res);});
+const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds'}});
+const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
+(async()=>{const R={};
+  for(let i=1;i<=11;i++)await post('D'+i,i*10);                       // D11 best (110) ... D1 last
+  R.first=await post('Ace',200);R.low=await post('Low',5);R.other=await post('Bot',50,'9995');
+  const a=R.first.d;R.badKey=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:'x'.repeat(32)},body:gz})).code;
+  R.notRep=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:Buffer.from('hello')})).code;
+  R.up=await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:gz});
+  const g=(await call('GET',{query:{board:'match',robot:'5829'}})).d.entries;R.aceRep=(g.find(e=>e.name==='Ace')||{}).rep;R.othersRep=g.filter(e=>e.rep).length;
+  const f=await call('GET',{query:{board:'match',rep:R.aceRep}});R.fetched=f.code===200&&Buffer.compare(f.b,gz)===0;
+  R.missing=(await call('GET',{query:{board:'match',rep:'nope'}})).code;
+  // ten better drivers push Ace out of the top 10; one of them uploads, which prunes Ace's recording
+  let last;for(let i=1;i<=10;i++)last=(await post('Pro'+i,300+i)).d;
+  await call('PUT',{query:{board:'match',robot:'5829',name:'Pro10',ts:last.ts,key:last.repKey},body:gz});
+  const g2=(await call('GET',{query:{board:'match',robot:'5829'}})).d.entries;R.acePruned=![...store.keys()].some(k=>k.includes('lbrep/')&&k.includes(Buffer.from('Ace').toString('hex')));
+  R.aceRep2=(g2.find(e=>e.name==='Ace')||{}).rep||null;R.lateUp=(await call('PUT',{query:{board:'match',robot:'5829',name:'Ace',ts:a.ts,key:a.repKey},body:gz})).code;
+  // improving your own best replaces the old recording's run
+  const p2=(await post('Pro1',400)).d;R.pro1Rank=p2.rank;
+  console.log(JSON.stringify({...R,first:{rank:a.rank,key:!!a.repKey},low:{rank:R.low.d.rank,key:!!R.low.d.repKey},other:{rank:R.other.d.rank},up:R.up.code}));
+  const ok=a.rank===1&&!!a.repKey&&R.low.d.rank===13&&!R.low.d.repKey&&R.other.d.rank===1&&R.badKey===403&&R.notRep===400&&R.up.code===200&&R.aceRep&&R.othersRep===1&&R.fetched&&R.missing===404&&
+    R.acePruned&&R.aceRep2===null&&R.lateUp===409&&p2.rank===1&&!!p2.repKey;
+  console.log(ok?'PASS':'FAIL');process.exit(ok?0:1);})();
