@@ -22,6 +22,9 @@ run menu.mjs "$D"
 run loader.mjs "$D"
 run split.mjs "$D" 9995 blue
 run netfill.mjs "$D" 5829
+run netbar.mjs "$D"
+run airfuel.mjs "$D"
+run corral.mjs "$D"
 run tower.mjs "$D" 5829 net
 run tower.mjs "$D" 9995 net
 run match.mjs "$D"
@@ -41,7 +44,44 @@ run hubwall.mjs "$D" 9995
 run online.mjs "$D"
 run online_tabs.mjs "$D"
 run lobby.mjs "$D"
+run rooms.mjs "$D"
+run netice.mjs "$D"
+run onlineauto.mjs "$D"
+run autopick.mjs "$D"
+run netjitter.mjs "$D"
+run replay.mjs "$D"
+run lbreplay.mjs "$D"
+run lbsettings.mjs "$D"
+run update.mjs "$D"
+run cfsite.mjs
+run admin.mjs
 run battery.mjs "$D"
+run robotswap.mjs "$D"
+run fuelhit.mjs "$D" 5829
+run trenchrt.mjs "$D"
+run lbview.mjs "$D"
+run onlinealign.mjs "$D"
+run autostart.mjs "$D" 5829
+run autostart.mjs "$D" 9995
+run hopagit.mjs "$D"
+run feed9995.mjs "$D"
+run jam9995.mjs "$D"
+run turretwrap.mjs "$D"
+run under9995.mjs "$D"
+run trench9995.mjs "$D"
+run chasecam.mjs "$D"
+run aimhold.mjs "$D"
+run aimstep.mjs "$D"
+run pin.mjs "$D"
+node pplib.mjs || fail=1
+node api/rooms.test.cjs || fail=1
+node api/turn.test.cjs || fail=1
+node cf.test.mjs || fail=1
+node api/lb.test.cjs || fail=1
+node api/admin.test.cjs || fail=1
+run ppauto.mjs "$D"
+run shotmode.mjs "$D" 5829
+run shotmode.mjs "$D" 9995
 # imported robots (pipeline/import_robot.mjs): re-import 5829 and 9995 from their code + CAD (reusing their models), build
 # a second dist with them, and drive, shoot and intake with the imported profiles
 IMP=$(mktemp -d)

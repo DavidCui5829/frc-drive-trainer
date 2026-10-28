@@ -17,7 +17,8 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
 - **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
   screen so the game opens fully rendered, and the AwtyBots green-and-gold theme.
 
-Live copy: <https://drive-trainer-5829.vercel.app>
+Live copy: <https://drive-trainer-5829.vercel.app> (pages on Vercel, data on Cloudflare), also
+<https://5829-sim.pages.dev> and <https://frc-drive-trainer.davidcuizhh1.workers.dev> (all the same data).
 
 Everything is one HTML file plus a handful of compressed models. No server and no install: open `dist/index.html`.
 
@@ -28,7 +29,7 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 1. [Quick start](#1-quick-start)
 2. [Controls](#2-controls)
 3. [Repository layout](#3-repository-layout)
-4. [How the simulator is put together](#4-how-the-simulator-is-put-together)
+4. [How the simulator is put together](#4-how-the-simulator-is-put-together) (PathPlanner autos: [4.9](#49-pathplanner-autos))
 5. [Where every number comes from](#5-where-every-number-comes-from)
 6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models)
 7. [Testing](#7-testing)
@@ -48,8 +49,9 @@ open dist/index.html        # or double-click it; Chrome or Edge recommended (ga
 
 The page shows a loading screen (REBUILT fills in gold while the field, robots, collision maps and shaders load), then
 the **main menu**: Singleplayer · Multiplayer · Drills · Training plan · Settings · Controls. *Singleplayer* has the robot
-card (with *Change* → the roster), alliance, mode, station/view, toggles (net, defender, sound, realistic graphics) and a
-full-field map to drag your starting spot (hold `J`/`L` to turn it). `Esc` brings the menu back at any time (the sim pauses
+card (with *Change* → the roster, which swaps the robot in place without reloading), alliance, station, mode, view
+and a full-field map to drag your starting spot along the starting line (hold `J`/`L` or scroll to turn it). The
+on/off options (hopper net, game pieces, defender, sound, realistic graphics) live in Settings. `Esc` brings the menu back at any time (the sim pauses
 while it is open).
 
 Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
@@ -103,12 +105,32 @@ Fuel, hubs, score and the match clock are shared; each driver has their own robo
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+AUTO in a room is each driver's own pick in the lobby (**I drive**, **Robot auto** or **Hold still**; locked during a
+match): it travels with the joiner's info and `pref` messages, the host runs it for that robot, the lobby list shows it,
+and the joiner predicts its own robot with the same pick. Room matches always have AUTO (no Skip), and PathPlanner autos
+are single player (a PathPlanner pick falls back to I drive). Snapshots are timed by the
+host's clock, and the others are drawn 80-350 ms behind depending on how late snapshots arrive (a relay over TCP
+delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
+freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
+**Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
+running) with a Join button, refreshed every 15 s; a host can untick "List this room" to keep it code-only. The list is
+`deploy/api/rooms.js` on the same Blob store: a hosting page registers its room and refreshes it every 60 s and on every
+roster change (at most every 10 s), closing the room removes it, and a room not refreshed for 150 s drops off; only the page that opened a
+room (it holds a random key) can refresh or remove it.
+
+**School Wi-Fi relay:** school and work networks usually block direct links between computers, so a joiner can find
+the room but not connect. Before hosting or joining, the page asks `deploy/api/turn.js` for short-lived Cloudflare TURN
+relay logins (including `turns:` on port 443, which such networks let through) and puts them ahead of the built-in
+STUN/TURN servers; a slow (>2.5 s) or missing answer falls back to the built-in list. To turn it on, set ONE of these in
+the Vercel project's environment variables, then redeploy: Cloudflare (`CF_TURN_KEY_ID`, `CF_TURN_KEY_API_TOKEN`),
+Metered (`METERED_DOMAIN`, `METERED_API_KEY`), or any fixed TURN login such as ExpressTURN's free plan (`TURN_URLS`
+comma separated, `TURN_USERNAME`, `TURN_CREDENTIAL`).
 Details: [docs/ONLINE_MULTIPLAYER.md](docs/ONLINE_MULTIPLAYER.md).
 
 **Keyboard keys are rebindable** in Settings → Keyboard (stored as `KeyboardEvent.code`, so they follow the key's
 position on any layout). The arrows and J / L also turn unless you bind them to something else. Settings → Controller
-picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (pulses at most every
-0.35 s while intaking) and the stick deadzone.
+picks the controller (*Auto* = first connected), flips A/B and X/Y, and sets rumble strength (one short pulse per fuel taken in, at most every
+0.2 s; no rumble when the hopper fills or when shooting) and the stick deadzone.
 
 **On-screen while driving:** only the broadcast scoreboard and the controller box (bottom right). Drill buttons, the
 drill/shot panel and speed/battery can be turned back on in Settings → Display; otherwise set things up in the menu
@@ -117,7 +139,8 @@ is the bold strip inside the timer box, in the colour of the alliance whose hub 
 
 ### Settings
 
-Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, match and practice options),
+Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, game pieces, defender robot,
+match and practice options, **Sound**: robot sounds, FRC field audio and one *Volume* slider for all of it),
 **Display** (graphics, driver-station view, on-screen panels), **Robot** (mass, grip, TunerConstants drivetrain values,
 fresh battery), **Keyboard** (rebinding), **Controller**. Off/On toggles, sliders with live values and ‹ › selectors;
 every change saves at once. *Reset* resets only the open tab (*Reset controls* on the Keyboard and Controller tabs).
@@ -135,6 +158,60 @@ path carries the data (`lb/<board>/<value>_<robot>_<name hex>_<time>.txt`), so a
 drivers posting at once never overwrite each other; a driver's older, worse entry is deleted. The leaderboard only
 works on the hosted copy (the single-file build shows "online only"). Scores are not authenticated: it is a team
 practice board, not an anti-cheat system.
+
+**Top-10 recordings:** a practice match that lands in its robot's top 10 posts its recording automatically. The score
+post returns the run's rank and, in the top 10, an upload key (an HMAC of the run made with the store's token, so only
+the page that posted the run can attach one); the page then `PUT`s the .dtreplay file and keeps it in its own Replays for
+good. The leaderboard shows **▶ Replay** next to those drivers' names: it plays the run in the sim (Esc returns to the
+leaderboard), and the link itself (`?replay=match/<id>`) opens the site and plays it, so it can be shared. Recordings are
+stored as `lbrep/<board>/<robot>_<name hex>_<time>.dtreplay` and read through the function (`GET /api/lb?board=match&rep=<id>`),
+and one whose run leaves the top 10 or is beaten by the same driver is deleted. Drills are not recorded.
+
+**Version.** The home screen shows the version bottom right: `v1.<number of commits>` from `build.py` and, on the
+hosted site, the first 7 characters of the build id (hover for the build date).
+
+**Blob usage.** The free plan allows 2,000 Blob "advanced operations" (put, list, copy) a month; past that Vercel pauses
+the site. So listings are reused: each function instance keeps the score, recording and room listings for 8-20 s
+(its own writes update them at once; a replay or run missing from the cached listing is looked up fresh), the CDN
+caches board and room-list answers for 10-15 s, the room list refreshes every 15 s, a hosted room every 60 s (rooms
+expire after 150 s), a score post lists once, and the owner page loads only when opened or refreshed.
+
+**Ranked runs use the real robot.** A practice match or drill attempt counts only if every setting that changes how the
+robot or field plays is at its default for the whole run: mass and rotational inertia (the chosen robot's own values),
+bumper size, grip, battery resistance, top speed, turn rate, current limits, steer kP / kD, Pro steering, the practice
+speed limit, fuel on the field, game pieces, the hopper net and drill target tolerance (`LB_LOCK`). It is
+checked every frame, so changing one mid-match and putting it back still keeps that run off the board. Preferences that
+give no edge stay free (views, graphics, sound, controls, deadzone, field-centric, auto-align, aim aids, the defender).
+Settings → **Leaderboard settings** puts every locked one back. Each score post and replay carries the settings it was
+played with (`cfg`: those values, the AUTO mode and whether all stayed stock); the owner page shows them on each score.
+AUTO defaults to **I drive during AUTO** (an old saved robot-AUTO default switches over once). AUTO is picked on the
+Single player screen (I drive, Robot auto, Hold still, Skip AUTO, or your PathPlanner auto once one is imported), per
+player on the Splitscreen screen (P1 and P2 each: I drive, Robot auto, Hold still) and per driver in an online room.
+
+**Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
+`version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
+build is out, a full-screen *New version out* screen with only a **Reload now** button takes over (keyboard and controller
+too: Enter or A reloads, nothing else gets through). During a match (single player, splitscreen or online) only a banner
+shows; the match finishes, its score and recording are saved (the screen waits for the upload, 30 s at most, and a
+recording still uploading is queued so it finishes after the reload), and then the reload is required before the next one.
+
+**Owner page (private).** On Cloudflare: `/admin` on the site with the owner key (see Deploying). The old Vercel version used `/admin` on the project's protected team address,
+`https://drive-trainer-5829-davidcuizhh1-2945s-projects.vercel.app/admin`, shows the leaderboard activity log (every score
+post: new best with rank, kept, refused and why; every recording upload or refusal), who watched which replay, and the
+practice-match boards with replay view counts. Vercel's Deployment Protection puts that address behind the owner's Vercel
+login; on the public site `/admin`, `?logs=1` and `?views=1` are plain 404s (`deploy/api/_owner.js`). Log records are
+`log/<time>_<event hex>` blobs, kept 90 days.
+
+### Replays
+
+Every match played on the page (single player, splitscreen, or hosting a room) is recorded while it runs, as the same
+snapshots the host sends its joiners (`snapBuild`): 20 per second of match time, each robot's pose and mechanisms, the
+fuel (only what moved, with a full copy every 5 s), the clock and the score. About 0.04 ms per snapshot and roughly
+100 KB per match once compressed. Menu → **Replays** lists the last 25 (IndexedDB in this browser; leaderboard runs are
+never dropped) in the FRS Simulator layout: mode, time, teams, score, and **Watch replay**, **Video** (plays it once and
+saves a .webm with a scoreboard), **File** (a gzip .dtreplay); **Open replay file** loads one. Watching plays the
+snapshots through the joiner's drawing code (`netDraw`) with no robot of your own: play/pause (Space), seek (slider,
+←/→ 5 s), speed 0.5-4×, Overhead / Driver station / Chase (C), the robot to follow (V), Esc back to the list.
 
 ---
 
@@ -216,7 +293,7 @@ injects the assets. Search for these section banners in the file:
 
 `fieldmap.png` is an 840 × 420 grid (2 cm cells) over the field. Red+green = height of the lowest obstacle surface in the
 cell (mm, 16 bit), blue = drivable bump height (mm). At load the page builds signed distance fields for the player (its
-real height, so a 22.46 in robot hits the 22.25 in trench), the defender, and the fuel. Robots are checked along their
+real height: 9995 is 22.2 in and drives under the 22.25 in trench, a taller robot would hit it), the defender, and the fuel. Robots are checked along their
 bumper outline every 2.5 cm; the deployed intake/hopper adds its own outline. On the bumps a support-plane solver finds
 how the robot rests on wheels, belly pan and bumpers (it can high-centre), and the plane tilts the robot and the hopper fuel.
 
@@ -225,7 +302,9 @@ how the robot rests on wheels, belly pan and bumpers (it can high-centre), and t
 Fuel is a 0.15 m foam ball, 0.215 kg. 456 fuel: 360 in the neutral zone, 24 per depot, 24 per outpost (positions from the
 CAD, `assets/field_m.json`). States: `floor` → `held` (simulated inside the hopper in the robot frame: gravity with tilt,
 the robot's acceleration and turning, ball-ball contact, walls, a belt that feeds the shooter) → `air` (quadratic drag +
-backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables) → `hub` (scored, exits the hub) →
+backspin lift, fitted per robot to the team's time-of-flight / roller-speed tables; the shot solver's trajectory tables
+are one set per 0.01 rad of launch angle covering every release height, built a few ms per frame after a robot loads so
+none is built mid-match) → `hub` (scored, exits the hub) →
 back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot runs a simple auto: back up and shoot its
 8 preloaded fuel; every match starts on a fresh battery), a 3 s scoring delay, then TELEOP 2:20 = 10 s transition, four 25 s shifts and a 30 s end game. The
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
@@ -235,20 +314,43 @@ pulse = 3 s warning, white chase during the transition = this hub starts inactiv
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
 plate, `netZone`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
-(`hopCeil`), which adds capacity; while fuel bulges the net above the rim the robot is too tall for the trench (the
-collision switches to the taller map for the net footprint). The alliance slots on the score bar only show real drivers
+(`hopCeil`), which adds capacity. The net is not a wall: driving under the trench bar (or the tower supports), the bar
+presses the fuel under it down (foam fuel squeezes up to 2 cm), and fuel it cannot press down because the pile under it
+is packed is squeezed out of the net and drops to the floor behind the robot (`netSqueezeOut`). The bar presses fuel in
+an open hopper the same way. Fuel in the air (bouncing, dropped, coming out of the hub) hits robots too: below a robot's frame
+top it bounces off the robot like fuel on the floor, a deployed intake is solid up to 0.30 m, and fuel coming down onto
+either lands on it (`airVsBots`); a robot's own shot or outtake leaves it freely. **Outpost (game manual 5.9.2):** the upper panel and chute are clear
+polycarbonate, the lower panel is diamond plate like the rest of the alliance wall; fuel rolled or pushed at the 81 cm
+opening at its base (split by a pipe) goes through into the CORRAL behind the wall and, once at rest there, to the human
+player's supply (`corralStep`); robots cannot follow. The alliance slots on the score bar only show real drivers
 (you, player 2 in splitscreen); the empty ones are left for online players later.
 
 **Sticks:** the team robots use YAGSL's `SwerveInputStream.deadband(0.1)` (per axis, rescaled), like their
 `RobotContainer`, so a drifting stick inside the band commands nothing; the bare MK5n keeps CTRE's request deadband.
-**Auto:** the robot runs its preload auto until the driver touches any input, then the driver has it for the rest of AUTO.
-**Turret (9995):** tracks the hub in the alliance zone and the ferry spot in the neutral zone all the time (15 cm hysteresis
-at the zone lines); RT only fires. **5829 hopper:** slides out at the match start and stays out; only the slapdown
-retracts. **Trench:** 5829 has no trench lock: with its hood up it backs into the trench as a hard stop and shoots
-(once aligned it keeps firing for as long as RT is held); 9995 tucks its hood near the trench (team code, 0.8 m
-buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised hood (5829 up
-to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the 0.565 m trench roof where the hood really is; stowed,
-both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
+**Auto:** the robot runs its preload auto (backs straight off the starting line until it is clear of the trench, bumps and hub, drives to a shooting spot inside the alliance zone, aims and fires) until the driver touches any input, then the driver has it for the rest of AUTO.
+**Hub or ferry (both robots):** the shooter aims at the hub anywhere short of the ferry line (alliance zone,
+the near half of the bump, at the trench) and ferries once the robot's centre is past the middle of its bump (8 cm
+hysteresis), the opponent's alliance zone included. **Turret (9995):** tracks that target all the time; RT only fires. Once lined up it keeps firing while RT is held, but it holds fire (fuel waits in the
+feeder) while the turret wraps, while the hood is tucked for the trench, and until the hood reaches its angle again. **9995 pushout:** agitates while shooting between 20 cm out and fully out (30.5 cm), not to flush, about 0.6 s per in-and-out (120 rot/s, 320 rot/s² while agitating), and turns around when packed fuel stops it for 0.15 s: the full stroke used to crush a full hopper and keep pressing, lifting the fuel over the turret feed out of reach (a jam). **5829 hopper:** slides out at the match start and stays out; only the slapdown
+retracts, and while shooting (from 1.5 s after RT is pressed) it comes in only as far as the fuel lets it (its plate pushes the fuel toward the shooter and
+stalls on packed fuel), so it is fully in once the hopper is empty. The intake rollers spin while it agitates and carry fuel
+resting on the slapdown back over its roller, so nothing stays between the net and the folded slapdown (the robot code's RT
+command does not run the intake yet; autos run it only with the "Intake" command). The hopper floor runs back under the
+folded slapdown to the wall in front of the shooter (from the CAD). **9995 hopper:** the floor rollers carry fuel straight back,
+then the back wall carries it sideways to the turret feed at the corner beside the blue plate under the turret; the plate
+and the turret base over it are solid, so fuel only feeds along that path (about 12 fuel/s from a full 54-fuel hopper; feed 14/s, floor
+rollers 6 m/s). There is no unjam cycle: reversing the rollers when the feed came up empty cost more time than it saved
+with a full hopper (11.3 fuel/s with it, 12.9 without, same settings). **Aim hold (5829, RT with the stick idle):** once the
+robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
+sideways (as with an X-lock) while the heading loop keeps the shooter on the hub; moving the stick lets go. (Measured with a 0.7 m/s
+side shove for 4 s: an X-lock moved 31 cm and, unable to turn, was knocked 30° off aim; the aim hold moved 25 cm and
+stayed within 3°.) **Trench:** 5829 has no trench lock: with its hood up it backs into the trench until the hood is
+right against the trench's crossbar, a hard stop it shoots from (once aligned it keeps firing for as long as RT is
+held); a defender shoving it holds it there too (the hood does not fold). 9995 tucks its hood near the trench (team
+code, 0.8 m buffer). **Hood collision:** each hood's top height is read from the CAD at five hood angles, so a raised
+hood (5829 up to 0.62 m, 9995 up to 0.59 m, turning with the turret) hits the trench's crossbar (underside 0.565 m,
+at 4.54-4.70 m from the alliance wall; read from the field CAD, the rest of the trench is open above) where the hood
+really is; stowed, both fit under. **Hub:** fuel bounces off the rim, falls down the clear funnel and counts at the sensors 0.32 m below
 the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
 **Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
 Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
@@ -273,7 +375,16 @@ patches. Off by default; Graphics: Auto still lowers resolution if the frame rat
 
 **Lighting (always on):** a dim hemisphere ambient, a warm key light from the stage truss that casts the shadows, two
 soft spot-light pools over the field that fall off toward the walls, a cool back light that rims the robots, and an
-environment map of a dark hall with overhead fixtures for reflections. ACES filmic tone mapping.
+environment map of a dark hall with a grid of overhead point lights for reflections (the Lexan is glossy enough to pick
+them up). ACES filmic tone mapping. **Arena (from a photo of an event):** dark walls and stands, and a dark roof covered in a
+grid of bright point lights with soft glows.
+
+**Driver stations (from a photo of 5829's station):** on each shelf the laptop on an aluminium stand running an Elastic
+dashboard (your own station's is live: the robot on the field widget, fuel held, shooter ready, intake down, battery,
+mode and match time), a black and a green Xbox controller, the FMS e-stop box, a velcro strip and the ethernet / USB
+cables; hanging from the top rail on the drivers' side, a red dot-matrix team sign ("5829  Ready") and the amber stack
+light, kept to the right so it does not block the line to the hub. The shelf (aluminium) and the sponsor panel are
+solid, not polycarbonate.
 
 **Carpet:** `assets/carpet.jpg` + `carpet_n.jpg`, a seamless 512 px tile (~16 cm of carpet) made from a photo of grey
 loop-pile field carpet: lighting and local contrast flattened, then made tileable with minimum-error seam cuts
@@ -299,13 +410,46 @@ Rules it follows (2026 Game Manual, TU22) and the referee checks:
 
 | Rule | What the defender does |
 |---|---|
-| G418 3-count on PINS | A PIN = contact, driver held under 0.3 m/s, defender pushing. It breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
+| G418 3-count on PINS | A PIN = contact while the pinned robot is held still (under 0.3 m/s) against the field (wall, hub, trench, tower) and the other robot pushes into it; a shove across open carpet is not a PIN. Counted both ways: the defender pinning the driver, and the driver pinning the defender (fouls then go to the defender's alliance). The HUD shows the count. The defender breaks off early enough to be 72 in (1.83 m) away before 3 s and stays away until the count ends (more than 3 s at 72 in, or either robot 72 in from the PIN start). Referee: MINOR FOUL past 3 s, MAJOR every further 3 s |
 | G420 TOWER protection | Last 30 s: keeps off a driver whose bumpers touch their tower. Referee: MAJOR FOUL per contact |
 | G403 AUTO | Stays on its own side of the CENTER LINE. Referee: MAJOR FOUL for crossing, plus one per contact while across |
 | G416 | Closing speed near the driver is capped (no ramming) |
 
 Fouls credit the driver's alliance (MINOR 5, MAJOR 15, Table 6-6) on the results screen; the leaderboard keeps the fuel
 score only. Settings → Display → *Defender foul pop-ups* turns the on-screen foul note off.
+
+### 4.9 PathPlanner autos
+
+**Autos** on the home menu runs your team's PathPlanner autos the way the robot code does, so the people who write the
+autos can see whether one works before it goes on the robot.
+
+- **Import** the robot project's `src/main/deploy/pathplanner` folder (autos, paths, `settings.json`, `navgrid.json`),
+  or single files. They stay in this browser. Without a `settings.json`, the team's own one for the robot picked in
+  Singleplayer is used (5829 goldfire4-rookie, 9995 offseason-kraken).
+- **Same math as the robot:** the `PPLIB` block in `sim_src.html` is PathPlannerLib 2026.1.2 (the version both robots
+  run) ported from its Java source: path points, trajectory generation with the module-force passes, sampling, red
+  alliance flipping (the origin stays on blue), and the PPHolonomicDriveController with the gains from both robots'
+  `SwerveSubsystem` (translation P 10, rotation P 8). `tests/pplib.mjs` checks it against the real Java library: on all
+  72 of the team's trajectories and on the test paths in `tests/pplib/` it agrees to under 0.001 mm and 0.0001 s.
+- **Same commands:** PathPlannerAuto and CommandUtil build the auto (sequential, parallel, race, deadline groups, waits,
+  `resetOdom`), FollowPathCommand picks the ideal trajectory or regenerates one from the robot's speed exactly as the
+  library does, and its EventScheduler runs the event markers (they are cancelled when their path ends). The named
+  commands are the ones each robot registers in `RobotContainer`, with the same finish behaviour: a `RunCommand` never
+  ends, `withTimeout` ends it; 5829: `extend`, `Intake`, `shoot` (AimAtTarget + shooting, slow retract after 3 s, 5 s
+  timeout), `test`; 9995: `extend intake`, `retract intake`, `intake`, `Control All Shooting`, `Shoot With Timeout`
+  (4 s), `Shoot and Intake`. They drive the sim's mechanisms (slapdown/pushout, rollers, shooter).
+- **Checks before running:** missing path files, named commands the robot does not register, a command that never
+  finishes with more of the auto after it, an event-marker command that needs the drivetrain (the robot code throws),
+  a marker at the very end of a path (cancelled right away), paths that do not join up, more than 20 s of paths and
+  waits, and where a planned path would run the bumpers into the field.
+- **Run in a match:** the robot is placed at the auto's starting pose and the auto runs in the 20 s AUTO with the sim's
+  drivetrain physics, fuel and field. Afterwards a report shows when it finished (or what was still running at 20 s),
+  each path's planned and actual time and tracking error, field hits, the command timeline and fuel shot and scored.
+- **Single player only:** in splitscreen and online it falls back to I drive. If the chosen auto is gone (the list
+  was cleared), it falls back to I drive, and clearing the list sets *Practice match AUTO* back to I drive.
+- **Not modelled:** odometry drift (the controller sees the true pose, as if vision keeps it right), PathPlanner's
+  per-module force feedforwards (the sim's drive motors run their own velocity loop), EventTriggers and
+  `PointTowardsZone` triggers (neither robot binds any), Choreo autos, pathfinding commands.
 
 ### 4.5 Robot profiles (`ROBOTS` in `sim_src.html`)
 
@@ -361,7 +505,8 @@ ABS=0.0015 SLOPPY=1.0 node build_field.mjs ../cad/field/rebuilt_2026_field_eleme
 What it does: reads both GLBs; records every node named `GE-26900: Fuel` as a fuel position and every `AprilTag … Vinyl`
 part as a tag; drops carpet, seaming, scoring table and the welded perimeter (from the element file); merges parts into
 one mesh per colour (clear polycarbonate panels become a transparent material: thin perimeter panels, plus the parts
-matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic; `DROP` removes the tower
+matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic, the outpost's panels, chute
+and corral walls; `DROP` removes the tower
 vinyl, which z-fights once simplified); simplifies each part with an error
 budget per element type (hubs 10 mm, bumps 20 mm, guardrails/stations/trench/tower/outpost 8 mm, other 5 mm); quantizes
 and meshopt-compresses. Args after the paths: weld/simplify ratio, error, and the minimum part size kept (m).
@@ -408,12 +553,27 @@ PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 
   '{"modSq":0.075,"paintFix":[{"box":[-0.36,0.36,0.10,0.53,0.31,0.375],"from":[0.82,0.82,0.82],"to":[0.0103,0.0103,0.0103]}],"comps":[{"kind":"hood"},{"kind":"slapdown"},{"kind":"fixed"}]}'
 ```
 
-`build_robot.mjs` applies the AdvantageScope rotations/position, cuts out the CAD's own swerve modules (the page draws
-MK5n modules at `modX/modY` instead; `modSq` is the half-size of the square cut around each old module), keeps one
+`build_robot.mjs` applies the AdvantageScope rotations/position, removes the CAD's own swerve modules (the page draws
+MK5n modules at `modX/modY` instead), keeps one
 node per moving component (`comp_0…`), recolours bumpers, flattens bumper lettering (the page draws its own numbers),
 computes creased normals (`CREASE`, default 38°) so rollers look smooth, simplifies to the `ABS` error (m) and compresses.
 `PAINT` copies colours from a painted export by nearest-triangle lookup; `paintFix` recolours a box
 `[xmin,xmax,ymin,ymax,zmin,zmax]` (robot frame, three.js axes) where the painted file is wrong.
+
+**Removing the old modules never cuts a part.** Each corner has a module zone (a cylinder of radius `modR`, default 7.8 cm,
+up to `modH`, default 23 cm, plus with `modSq` a square of that half-size between 11.5 and 28.5 cm). Whole connected
+parts are removed only when at least `modPartFrac` (default 0.5) of their surface is inside a zone **and** they reach no
+more than `modReach` (default 14.5 cm) from the module axis, i.e. they are module-sized. Every other part (plates, gussets,
+rails, ramps that pass over a module) is kept whole. The build prints what it decided:
+
+- `mostly inside a module zone but larger than a module part, so kept` — check these are not old module parts;
+- `parts that cross a module zone but stay whole` — inside fraction and area of each;
+- `non-bumper parts in the bumper band` — lettering, plywood, ramps; only thin lettering on the outer face is flattened.
+
+Then check the result by eye before committing: `node tests/robotcheck.mjs dist <robot> <old dist>` renders the robot
+from four corners, front and back, old build next to new, into one image. Colour rules in the page (`recolor` in
+`ROBOTS`) can still hide a part (a part turned into clear Lexan reads as missing), so look at that image after any colour
+change too.
 
 `clearPlates` turns connected pieces of the listed colours that are at most `thick` thick and at least `area` m² into
 clear polycarbonate (the export lost their transparency), plus any piece of `pieces[].color` containing `pieces[].at`
@@ -526,23 +686,90 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
+| `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
+| `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
+| `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: the room falls back to I drive (no PathPlanner run, robots move only when driven, the joiner's prediction stays on the host's pose); single player falls back to I drive and the driver can drive during AUTO |
+| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
+| `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
+| `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all; a fresh profile and an old saved robot-AUTO both end on "I drive"; the CAD-height option is gone; each score and replay carries its settings |
+| `update.mjs` | a newer deployed build: banner during a match, then the reload screen (also in menus and online rooms); it waits while a score or recording is saving and takes the keyboard and controller (A reloads) |
+| `admin.mjs` | the owner page draws the activity log, replay views and boards; a hostile driver name stays text; no sideways scroll on a phone |
+| `api/lb.test.cjs` | node only: `deploy/api/lb.js` ranks, upload keys (only the top 10), wrong key / not a replay refused, replay ids in the list, fetching one, pruning when a run leaves the top 10; the activity log (new bests, refusals and why, recording uploads) only on owner addresses; 10 board views cost at most one listing of scores and one of recordings |
+| `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
+| `cf.test.mjs` | node + local Worker (wrangler dev, fresh D1/KV): seeded scores and recordings, ranks and upload keys, old-page refusal, recordings (wrong key, not a replay, upload, fetch, view, pruning), owner key for logs and views, settings cleaned into the log, open rooms, TURN |
+| `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
+| `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
+| `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
+| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
+| `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
+| `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
 | `realistic.mjs` | realistic graphics on/off renders (post-processing served from `tests/vendor/pp/`) |
 | `ui.mjs` | screenshots of every menu screen, the match HUD and phone width |
 | `matchflow.mjs` | full match: audio order, 5829 hopper stays out while shooting, driver takeover in auto, Start restart |
 | `results.mjs` | results screen for a blue win, red win and tie at two window sizes; reset clears it |
 | `rtdrift.mjs <dist> <robot> [cases]` | holding shoot with a drifting stick does not move the robot |
+| `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
+| `autostart.mjs <dist> <robot>` | practice-match AUTO from every starting spot, both alliances: no impacts on the way, preload fired |
+| `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
+| `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
+| `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
+| `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
+| `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |
+| `jam9995.mjs` | 9995 jamming: a full hopper (54 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
+| `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
+| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 12 fuel/s shot from a full 54-fuel hopper (6 loads pooled: 11.4 to 13.0) |
+| `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
+| `pplib.mjs` | the PathPlannerLib port against the real Java library (points, trajectories, samples, both alliances) and its Python build (event timing); no browser |
+| `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
+| `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
+| `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
+| `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
+| `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 | `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |
 | `imported.mjs <dist> [keys]` | a dist built with `ROBOTS_DIR` lists the imported robots on the robot screen and buttons, and loads one with its profile and components (`run_all.sh` also drives, shoots and intakes with them) |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
-speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 7.5 fuel/s.
+speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s from a full hopper (fuel shot, first to last shot).
 
 ---
 
 ## 8. Deploying
 
-- **Vercel (current live copy):** `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
+- **Cloudflare (free plan; replaces Vercel, whose free Blob store allows only 2,000 writes/listings a month):**
+  `cf/worker.js` is one Worker that serves the site (`dist/cf`, written by `build.py`) and the APIs: `/api/lb`
+  (leaderboard and top-10 recordings), `/api/rooms`, `/api/turn` and the owner page `/admin`. Scores, rooms, replay
+  views and the activity log are in D1 (binding `DB`), recordings in KV (binding `REPLAYS`); tables are created on first
+  use, and the scores and recordings saved from the Vercel store (`cf/seed`) load once. Setup (once):
+  1. Cloudflare dashboard → Workers & Pages → Create → Import a repository → this repo; **root directory `cf`**. The
+     Worker name must match `name` in `cf/wrangler.jsonc` (`frc-drive-trainer`); build command `npm run build` (runs build.py), deploy `npx wrangler deploy`, and
+     the first deploy creates the D1 database and the KV namespace. Put their IDs into `cf/wrangler.jsonc`
+     (`database_id`, `id`) so every later deploy uses the same ones.
+  2. Worker → Settings → Variables and Secrets: `ADMIN_KEY` (any long secret; the owner page asks for it) and the TURN
+     variables from `deploy/api/turn.js` (`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`, or the Cloudflare / Metered
+     ones) so online play works on school Wi-Fi.
+  3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
+  After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
+  `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
+  - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
+    the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
+    connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the
+    file is private, so it is not in this repository).
+  - **Short address (`5829-sim.pages.dev`, free):** `pages/public/_worker.js` (a Cloudflare Pages site) hands every
+    request to the Worker through a service binding (`SITE`, in the root `wrangler.jsonc`), so both addresses are the same
+    site and data. Setup (once): Workers & Pages → Create → Pages → Connect to Git → this repo; project name
+    `5829-sim`, framework preset None, build command empty, **root directory empty (the repo root: `wrangler.jsonc` there points the build at `pages/public`)**. Every push then deploys it too.
+    Locally: run `npx wrangler dev` in `cf`, then `npx wrangler pages dev --service SITE=frc-drive-trainer` at the
+    repo root.
+- **Vercel (for school networks that block `workers.dev`):** `dist/vercel-cf/` (written by `build.py`) is the same page
+  as static files, and its `vercel.json` (from `deploy/vercel-cf.json`) forwards `/api/*` and `/admin` to the Worker with
+  Vercel's caching off, so the browser only talks to `vercel.app` and Vercel stores nothing (no functions, no Blob).
+  Deploy it to the `drive-trainer-5829` project after each change: `python3 build.py && cd dist/vercel-cf && npx vercel
+  deploy --prod`. The Worker counts limits and owner-key lockouts per player from Vercel's `X-Vercel-Forwarded-For`
+  (and per connection with a higher cap). `deploy/redirect/` is the plain redirect used before this. The full
+  Vercel version is still buildable: `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
   `vercel link` it to the `drive-trainer-5829` project (or a new one). Models are separate cached files there.
   `dist/vercel/` also carries `api/lb.js` + `package.json` (the leaderboard function and its `@vercel/blob` dependency);
   the Blob store must be connected to the project (`vercel storage connect drive-trainer-leaderboard --auth token

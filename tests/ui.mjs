@@ -6,7 +6,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message)); page.on('console', m => { if(m.type()==='error'&&!/Failed to load resource|ERR_FAILED/.test(m.text())) errs.push('console: '+m.text()); });
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(()=>{if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3}));}});
+await page.addInitScript(()=>{if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,quality:'low',arena:false}));}});
 await page.goto('file://'+dir+'/index.html');
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});await page.waitForTimeout(800);
 const shot=async n=>{await page.waitForTimeout(900);await page.screenshot({path:dir+'/ui_'+n+'.png'});};

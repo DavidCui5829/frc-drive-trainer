@@ -24,6 +24,9 @@ const code=await A.evaluate(()=>ONL.code);R.code=code;
 await B.evaluate(c=>netJoin(c),code);
 await B.waitForFunction(()=>ONL.role==='client'&&SPLIT&&SPLIT.c.length>=2&&ONL.snaps.length>3,null,{timeout:90000});
 R.hostSeesJoiner=await A.evaluate(()=>SPLIT.c.length===2&&SPLIT.c[1].name==='Joiner');
+// rumble follows your own robot only: the joiner's robot intaking on the host must not shake the host's controller
+R.rumble=await A.evaluate(()=>{let n=0;const keep=pad.gp;pad.gp={connected:true,vibrationActuator:{playEffect:()=>{n++;}}};const was=CUR;
+  try{useCtx(SPLIT.c[1]);RS.rumbleT=-9;onIntake();const remote=n;useCtx(SPLIT.c[0]);RS.rumbleT=-9;onIntake();return {remote,own:n-remote};}finally{pad.gp=keep;useCtx(was||SPLIT.c[0]);}});
 R.joinerSeat=await B.evaluate(()=>[S.alliance,S.station]);           // station 2 was taken by the host -> moved
 R.joinerSeesHost=await B.evaluate(()=>{const h=SPLIT.c.find(c=>c.netId===0);return !!h&&h.RP.key==='5829';});
 // B leaves the room screen for the field, then backs up toward its wall for a while (forward is the trench, which its raised net can't pass)
@@ -45,5 +48,5 @@ R.hostBalls=await A.evaluate(()=>balls.length);R.remoteIn=await A.evaluate(()=>{
 await B.evaluate(()=>netLeave());await A.waitForTimeout(2500);
 R.hostAfterLeave=await A.evaluate(()=>SPLIT.c.length);
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
-const ok=R.heldOnJoiner.own>0&&R.heldOnJoiner.worst<0.7&&R.hostHeldOnJoiner.n===8&&R.hostHeldOnJoiner.worst<0.7&&R.joinerInLobby&&R.hostSeesJoiner&&R.joinerSeesHost&&Math.abs(R.remoteMoved)>0.3&&R.clientMatch.on&&R.clientMatch.balls===R.hostBalls&&R.hostAfterLeave===1&&!errs.length;
+const ok=R.rumble.remote===0&&R.rumble.own===1&&R.heldOnJoiner.own>0&&R.heldOnJoiner.worst<0.7&&R.hostHeldOnJoiner.n===8&&R.hostHeldOnJoiner.worst<0.7&&R.joinerInLobby&&R.hostSeesJoiner&&R.joinerSeesHost&&Math.abs(R.remoteMoved)>0.3&&R.clientMatch.on&&R.clientMatch.balls===R.hostBalls&&R.hostAfterLeave===1&&!errs.length;
 console.log(ok?'PASS':'FAIL');for(const b of browsers)await b.close();process.exit(ok?0:1);

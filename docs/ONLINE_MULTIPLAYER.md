@@ -15,7 +15,9 @@ with three stations each (name, *Host* / *You* tags, robot, ping); click an open
 alliance*; your robot (changing it reloads the page and rejoins, or for the host reopens the same code, which the
 joiners reconnect to on their own); your name; and the starting-spot map, which also shows where the other drivers
 are. Seats and robots change between matches only. The host has *Start match* (joiners are taken to the field),
-*Restart match* and *End match*; everyone can *Drive* while they wait. Menus never drive the robot.
+*Restart match* and *End match*; everyone can *Drive* while they wait. Menus never drive the robot. When a match ends,
+the results screen offers only *Return to lobby* (back to this room) and *Return to menu* (leaves the room; for the host
+this closes it). Rumble only follows your own robot: another driver's intake never shakes your controller.
 
 How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
 

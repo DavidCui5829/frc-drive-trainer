@@ -19,7 +19,10 @@ const t=[0,0,0];
 function worldBBox(mesh,w){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const p of mesh.listPrimitives()){const a=p.getAttribute('POSITION');for(let i=0;i<a.getCount();i++){a.getElement(i,t);for(let k=0;k<3;k++){const v=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}}return {mn,mx};}
 // clear polycarbonate parts of the field elements (rendered transparent): the hub's lower front/rear panels and funnel,
 // and the tower's upper plastic. Its vinyl sits 6 mm in front of it and turns to jagged z-fighting once simplified: dropped.
-const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)/;
+// the outpost's upper and lower panels, its chute and the corral walls (game manual 5.9.2: polycarbonate) too
+// thin perimeter sheets that are not polycarbonate: the driver station shelf (aluminium) and the white sponsor panel
+const SOLID=/^Shelf\b|Sponsor Panel/;
+const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
 const DROP=/Tower Upper Plastic Vinyl/;
 let kept=0,dropped=0;const stat=new Map();
 async function proc(path,skipRe,isPerim){
@@ -33,7 +36,7 @@ async function proc(path,skipRe,isPerim){
       const isTape=/Gaffer Tape/.test(elName);if(DROP.test(nm)||DROP.test(elName)){dropped++;return;}
       if(/AprilTag/.test(nm)&&/Vinyl/.test(nm)){const id=(nm.match(/ID(\d+)/)||[])[1];const ctr=[(bb.mn[0]+bb.mx[0])/2,(bb.mn[1]+bb.mx[1])/2,(bb.mn[2]+bb.mx[2])/2];const thin=ext.indexOf(Math.min(...ext));tags.push({id:+id,c:ctr,ext,thin});}
       if(!isTape&&diag<+MINDIAG){dropped++;return;}
-      const sorted=ext.slice().sort((a,b)=>a-b);const panel=(isPerim&&sorted[0]<0.008&&sorted[1]>0.25)||CLEAR.test(nm);
+      const sorted=ext.slice().sort((a,b)=>a-b);const panel=(isPerim&&sorted[0]<0.008&&sorted[1]>0.25&&!SOLID.test(nm))||CLEAR.test(nm);
       const M=mat4.create();mat4.multiply(M,toThree,w);if(isTape){const T=mat4.fromTranslation(mat4.create(),[0,0.004,0]);mat4.multiply(M,T,M);}
       for(const p of mesh.listPrimitives()){const mat=p.getMaterial();const col=mat?mat.getBaseColorFactor():[0.7,0.7,0.7,1];const key=(panel?'poly':'c')+'_'+col.slice(0,3).map(v=>Math.round(v*100)).join('_');const B=bucket(key,col,panel);
         const np=out.createPrimitive().setMode(p.getMode()).setMaterial(B.mat);

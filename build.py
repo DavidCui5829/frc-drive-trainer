@@ -4,6 +4,7 @@ Outputs (all in dist/):
   index.html        one self-contained file (every model embedded as base64). Double-click to run, or share it.
   standalone.html   the same page without the <html>/<head> wrapper (what gets published as a claude.ai artifact).
   vercel/           index.html that loads assets/ as separate cached files, plus vercel.json. Deploy this folder.
+  vercel-cf/        the same page for Vercel with /api and /admin forwarded to the Cloudflare Worker (no Vercel storage).
 """
 import base64, json, os, shutil
 
@@ -61,11 +62,34 @@ src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 src = open(SRC, encoding='utf-8').read()
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
+# syntax check every inline script (node --check) before building anything: a broken edit (e.g. a // comment that cuts
+# off the rest of a line) stops the build here instead of shipping a page that never finishes loading
+import re, subprocess, tempfile
+for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
+    line0 = src.count('\n', 0, m.start(1))
+    with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
+        f.write('\n' * line0 + m.group(1))   # padded so error line numbers match src/sim_src.html
+    r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
+    os.unlink(f.name)
+    if r.returncode:
+        raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
+# the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
+import glob
+for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+    r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
+
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]
 tags = [{'id': t['id'], 'c': [round(v, 4) for v in t['c']], 'ext': [round(v, 4) for v in t['ext']], 'thin': t['thin']} for t in fj['tags']]
-fielddata = 'window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+# version shown on the home screen: 1.<number of commits> (so every pushed change gets a new number), and the build date
+import subprocess as _sp, datetime as _dt
+try: _count = _sp.run(['git', 'rev-list', '--count', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip() or '0'
+except Exception: _count = '0'
+VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
+fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
 fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()
 
 def wrap(page):
@@ -89,8 +113,33 @@ shutil.copy(os.path.join(ROOT, 'deploy', 'vercel.json'), os.path.join(vd, 'verce
 # leaderboard API (Vercel function + Blob store) next to the static page
 shutil.copy(os.path.join(ROOT, 'deploy', 'package.json'), os.path.join(vd, 'package.json'))
 os.makedirs(os.path.join(vd, 'api'), exist_ok=True)
-shutil.copy(os.path.join(ROOT, 'deploy', 'api', 'lb.js'), os.path.join(vd, 'api', 'lb.js'))
+for f in sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))):   # the serverless functions (leaderboard, room list)
+    if f.endswith('.js'):
+        shutil.copy(os.path.join(ROOT, 'deploy', 'api', f), os.path.join(vd, 'api', f))
 urls = {k: 'assets/' + f for k, (f, mt) in FILES.items()}
-open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)))
-print('imported robots:', ', '.join(extra) or 'none')
+# build id: the hosted page carries it and compares it with version.json, so an open tab knows when a newer one is deployed
+import hashlib
+page = src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)
+build = hashlib.sha1((page + ''.join(sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))))).encode('utf-8')).hexdigest()[:12]
+open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(page.replace('window.ASSETS=', 'window.BUILD=' + json.dumps(build) + ';window.ASSETS=', 1)))
+open(os.path.join(vd, 'version.json'), 'w', encoding='utf-8').write(json.dumps({'build': build}))
+# Cloudflare copy (served by cf/worker.js, see cf/wrangler.jsonc): the hosted page, version.json, the assets, cache
+# headers and the seed data (scores and recordings saved from the Vercel store)
+cfd = os.path.join(DIST, 'cf')
+shutil.rmtree(cfd, ignore_errors=True)
+shutil.copytree(os.path.join(vd, 'assets'), os.path.join(cfd, 'assets'))
+for f in ('index.html', 'version.json'):
+    shutil.copy(os.path.join(vd, f), os.path.join(cfd, f))
+shutil.copytree(os.path.join(ROOT, 'cf', 'seed'), os.path.join(cfd, 'seed'))
+# Vercel copy for school networks that block workers.dev: the same page and assets as static files, and vercel.json
+# forwards /api/* and /admin to the Worker, so the browser only talks to vercel.app (no Vercel functions or storage)
+vcd = os.path.join(DIST, 'vercel-cf')
+shutil.rmtree(vcd, ignore_errors=True)
+shutil.copytree(os.path.join(vd, 'assets'), os.path.join(vcd, 'assets'))
+for f in ('index.html', 'version.json'):
+    shutil.copy(os.path.join(vd, f), os.path.join(vcd, f))
+shutil.copy(os.path.join(ROOT, 'deploy', 'vercel-cf.json'), os.path.join(vcd, 'vercel.json'))
+open(os.path.join(cfd, '_headers'), 'w').write('/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/seed/*\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
+print('version', VERSION['v'], '·', end=' ')
+fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')
