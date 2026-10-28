@@ -3235,7 +3235,7 @@ const ASSETS=window.ASSETS||{};
 const assetURL=k=>ASSETS[k]||null;
 const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(window.MeshoptDecoder);
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
-function loadGLB(key,cb){const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
+function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
   GLL.load(u,g=>{window.__assets[key]='ok';cb(g);},undefined,e=>{window.__assets[key]='error';console.warn('asset failed',key,e);});}
 const ALLI={red:0xd8343c,blue:0x2350d8};
 function diamondPlate(){const S2=256,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');
@@ -3924,7 +3924,7 @@ function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.clas
   for(const al of ['blue','red']){const el=$(al==='blue'?'bcArrB':'bcArrR'),m=hubLightMode(al);el.classList.toggle('on',match.on&&ph.active[al]&&!match.over);el.classList.toggle('warn',m==='pulse');
     $(al==='blue'?'bcTeamsB':'bcTeamsR').innerHTML=allianceTeams(al).map(n=>`<span class="${n?'me':''}">${n}</span>`).join('');}}
 function fmtClock(t,dec){if(dec)return t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0');}
-function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':'MK5n drive base (no mechanisms)';
+function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':RP.kind!=='none'?esc(RP.name||'Imported robot'):'MK5n drive base (no mechanisms)';
   let tip='';if(RP.kind==='turret')tip='Hold Space (RT) anywhere: in your alliance zone the turret, hood and flywheel aim at the hub (1 to 8 m tables); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
   else if(RP.kind==='dumper')tip='Hold Space (RT) anywhere in your alliance zone (1.4 to 9 m) or the neutral zone (ferry): the robot turns its back to the target, sets hood and flywheel from the team tables and fires once aimed. No shots under 1.15 m, from the opponent zone, or near a trench (hood tucks).';
   else tip='This is the bare drive base. Pick 9995 or 5829 under Settings → Robot to play the game.';
@@ -4092,14 +4092,14 @@ if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==false&&P.kind!=='none';
-  const capN={'5829':net?56:32,'9995':net?78:46}[k]||0,fire={'5829':12,'9995':12}[k]||0,intake={'5829':35,'9995':40}[k]||0;
+  const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   return [['Speed',(S.speedAt12*3.2808).toFixed(1)+' ft/s',S.speedAt12/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();
-  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}syncMenu();}
+  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
 function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden);if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));homeIdx=i;}
 let homeIdx=0;
 function syncMenu(){const k=rkey(),I=RINFO[k];
@@ -4428,7 +4428,7 @@ document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
-$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
+$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
 $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus.';
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
@@ -5098,7 +5098,7 @@ const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper 
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
   ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
-function lbWhyNot(){const bad=[];
+function lbWhyNot(){if(RP&&(RP._draft||RP._community))return RP._draft?'A draft robot is not ranked':'Community robots are not ranked yet';const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
     const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
   if(window.__ap)bad.push('autopilot');

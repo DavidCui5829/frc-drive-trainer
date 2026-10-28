@@ -75,11 +75,16 @@ for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
         raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
 # the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
 import glob
-for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
     r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
 
+# the robot editor (CAD import, test drive, submit for approval; docs/CAD_IMPORT.md) runs after the sim's own script and
+# uses its globals: src/robot_cad.js (CAD maths, shared with pipeline/import/measure.mjs) + src/robot_editor.js
+_end = src.rindex('</script>') + len('</script>')
+EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js'))
+src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]

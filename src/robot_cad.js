@@ -82,14 +82,23 @@ function sortChassis(meshes, M, opts) {
   return { parts: out, cut, bumperColor: best ? best.split(',').map(Number) : null };
 }
 
-// merge vertices closer than tol (CAD exports repeat them per face) so the simplifier can collapse across faces
+// merge vertices on the same tol grid point (CAD exports repeat them per face) so the simplifier can collapse across
+// faces; drops triangles that become degenerate. An open-addressing hash on the integer grid keeps it fast for
+// millions of vertices.
 function weld(V, ix, tol) {
-  const inv = 1 / (tol || 1e-4), map = new Map(), rem = new Uint32Array(V.length / 3), out = [];
-  for (let i = 0; i < V.length / 3; i++) { const k = Math.round(V[i * 3] * inv) + ',' + Math.round(V[i * 3 + 1] * inv) + ',' + Math.round(V[i * 3 + 2] * inv);
-    let j = map.get(k); if (j === undefined) { j = out.length / 3; map.set(k, j); out.push(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]); } rem[i] = j; }
-  const I = new Uint32Array(ix.length); let n = 0;
-  for (let t = 0; t < ix.length; t += 3) { const a = rem[ix[t]], b = rem[ix[t + 1]], c = rem[ix[t + 2]]; if (a === b || b === c || a === c) continue; I[n++] = a; I[n++] = b; I[n++] = c; }
-  return { V: new Float32Array(out), ix: I.slice(0, n) };
+  const inv = 1 / (tol || 1e-4), nv = V.length / 3;
+  let cap = 1; while (cap < nv * 2) cap <<= 1;
+  const table = new Int32Array(cap).fill(-1), Q = new Int32Array(nv * 3), rem = new Uint32Array(nv), out = new Float32Array(nv * 3);
+  let n = 0;
+  for (let i = 0; i < nv; i++) {
+    const x = Math.round(V[i * 3] * inv), y = Math.round(V[i * 3 + 1] * inv), z = Math.round(V[i * 3 + 2] * inv);
+    let hsh = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (cap - 1), j;
+    for (;;) { j = table[hsh]; if (j < 0) { j = n++; table[hsh] = j; Q[j * 3] = x; Q[j * 3 + 1] = y; Q[j * 3 + 2] = z; out[j * 3] = V[i * 3]; out[j * 3 + 1] = V[i * 3 + 1]; out[j * 3 + 2] = V[i * 3 + 2]; break; }
+      if (Q[j * 3] === x && Q[j * 3 + 1] === y && Q[j * 3 + 2] === z) break; hsh = (hsh + 1) & (cap - 1); }
+    rem[i] = j; }
+  const I = new Uint32Array(ix.length); let m = 0;
+  for (let t = 0; t < ix.length; t += 3) { const a = rem[ix[t]], b = rem[ix[t + 1]], c = rem[ix[t + 2]]; if (a === b || b === c || a === c) continue; I[m++] = a; I[m++] = b; I[m++] = c; }
+  return { V: out.slice(0, n * 3), ix: I.slice(0, m) };
 }
 
 // smooth normals that do not smooth across edges sharper than `deg` (build_robot.mjs CREASE, 38 by default): returns

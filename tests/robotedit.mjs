@@ -1,0 +1,96 @@
+// Robot editor end to end (docs/CAD_IMPORT.md): import a robot's AdvantageScope CAD folder through the page's file
+// input, check the measurements, keep the default moving parts, set values, save the draft, test-drive it (drive,
+// intake, shoot, the parts are where the sim expects them), go back to the editor, submit it to a stubbed robots API,
+// then reload: the draft is still there and the page does not start on it.
+// Usage: node tests/robotedit.mjs <dist> [cad folder, default cad/robots/5829]
+import { chromium } from 'playwright';
+import path from 'node:path';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), VENDOR = path.join(HERE, 'vendor');
+const dir = path.resolve(process.argv[2] || path.join(HERE, '..', 'dist')), cad = path.resolve(process.argv[3] || path.join(HERE, '..', 'cad', 'robots', '5829'));
+const LIBS = ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js', 'DRACOLoader.js', 'GLTFExporter.js', 'meshopt_simplifier.js', 'draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'];
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+const errs = [], api = { posts: [], puts: [] };
+// a stand-in robots API: accepts the submission and the model, answers 'pending'
+await ctx.route('**/*', async r => { const u = r.request().url();
+  for (const f of LIBS) if (u.endsWith('/' + f)) return r.fulfill({ path: path.join(VENDOR, f), contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' });
+  if (/\/api\/robots/.test(u)) { const m = r.request().method(), j = d => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d), headers: { 'Access-Control-Allow-Origin': '*' } });
+    if (m === 'POST') { api.posts.push(JSON.parse(r.request().postData() || '{}')); return j({ id: 'c0123abcd', upKey: 'k'.repeat(24) }); }
+    if (m === 'PUT') { const b = r.request().postDataBuffer(); api.puts.push(b ? b.length : 0); return j({ ok: true, status: 'pending' }); }
+    if (/status=/.test(u)) return j({ status: 'pending' });
+    return j({ robots: [] }); }
+  if (u.startsWith('file://') || u.startsWith('data:') || u.startsWith('blob:')) return r.continue();
+  return r.abort(); });
+const page = await ctx.newPage();
+page.on('pageerror', e => errs.push('PAGE: ' + e.message));
+page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errs.push('console: ' + m.text()); });
+await page.addInitScript(() => { if (!sessionStorage.getItem('re')) { sessionStorage.setItem('re', '1'); localStorage.clear(); localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, askedName: true, quality: 'low', driverName: 'Tester' })); } });
+const boot = async () => { await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
+await boot();
+const out = {};
+// 1. CAD: the Robots screen has the Import button; pick the folder's files
+await page.evaluate(() => { nav('robots'); });
+out.importBtn = await page.evaluate(() => !!document.getElementById('rImport'));
+await page.evaluate(() => $('rImport').click());
+const files = fs.readdirSync(cad).filter(f => /^(config\.json|model(_\d+)?\.glb)$/.test(f)).map(f => path.join(cad, f));
+const t0 = Date.now();
+await page.setInputFiles('#riFileIn', files);
+await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+out.readMs = Date.now() - t0;
+out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]') }; });
+// 2. parts: the AdvantageScope components get the robot type's roles in order
+await page.evaluate(() => { __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click(); });
+out.roles = await page.evaluate(() => Object.fromEntries(Object.entries(RI_EDITOR.roles).map(([k, v]) => [k, v.part + '@' + v.pivot.map(x => +x.toFixed(3)).join(',')])));
+// try-it slider moves the hood in the preview without errors
+await page.evaluate(() => { const s = document.querySelector('[data-try="hood"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
+// 3. values, then save (builds the model)
+await page.evaluate(() => __ri.go(3));
+await page.evaluate(() => { const v = RI_EDITOR.vals; v.team = '7777'; v.name = 'Test Bot'; v.fireRate = 10; v.intakeRate = 30; v.cap = 40; });
+const t1 = Date.now();
+await page.evaluate(() => $('riNext').click());
+await page.waitForFunction(() => RI_EDITOR.step === 4 || (!RI_EDITOR.busy && /Could not/.test($('riStatus').textContent)), null, { timeout: 300000 });
+out.buildMs = Date.now() - t1;
+out.draft = await page.evaluate(() => { const d = RI_EDITOR.draft; if (!d) return { error: $('riStatus').textContent }; const P = ROBOTS[d.key];
+  return { key: d.key, tris: d.tris, size: d.size, kind: P.kind, model: P.model, fire: P.shot.rate, intake: P.intake.rate, cap: d.profile.cap /* the live RP.cap includes the hopper net */, hoodSpan: +(P.shot.hoodMax - P.shot.hoodMin).toFixed(2), modX: +P.modX.toFixed(4), shotX: P.shot.x, team: P.team, index: Object.keys(JSON.parse(localStorage.getItem(RI_KEYS.drafts) || '{}')) }; });
+// 4. test drive: in free drive with the draft, the bar shows; it drives, intakes and shoots, and its parts are found
+await page.evaluate(() => $('riTest').click());
+await page.waitForFunction(k => RP && RP.key === k && RI_EDITOR.testing && !menuOpen, out.draft.key, { timeout: 120000 });
+out.test = await page.evaluate(() => { const C = playerMesh.userData.comps || {}, r = { bar: !$('riBar').hidden, comps: Object.keys(C).sort(), hoodProf: !!hoodProfile(playerMesh), slap: !!slapField(), lb: lbWhyNot() };
+  const P = player, run = (sec, f) => { for (let i = 0; i < 4000 * sec; i++) { __sim.step(); if (f) f(); } };
+  P.x = 8.27; P.y = 4.0; P.th = 0; P.vx = P.vy = P.w = 0; const x0 = P.x;
+  window.__ap = () => { RS.want = true; RS.shoot = false; return { lx: 0, ly: -0.6, rx: 0 }; }; run(1.5); r.moved = +(P.x - x0).toFixed(2); window.__ap = null;
+  // intake: drive through the neutral-zone fuel
+  P.x = 7.4; P.y = 1.6; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); const h0 = RS.held; window.__ap = () => { RS.want = true; return { lx: -0.4, ly: 0, rx: 0 }; }; run(3); r.intook = RS.held - h0; window.__ap = null;
+  // shoot from the alliance zone
+  P.x = 2.6; P.y = 4.0; P.th = 0; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); preloadFuel(16); const n0 = RS.held, s0 = GAME.shotsFired;
+  window.__ap = () => { RS.want = false; RS.shoot = true; return { lx: 0, ly: 0, rx: 0 }; }; run(6); r.shot = GAME.shotsFired - s0; r.left = RS.held; r.preload = n0; window.__ap = null; RS.shoot = false;
+  return r; });
+// Esc goes back to the editor's last step
+await page.keyboard.press('Escape');
+await page.waitForFunction(() => mScreen === 'rimport' && menuOpen && RI_EDITOR.step === 4, null, { timeout: 20000 });
+out.backInEditor = true;
+// 5. submit (stubbed API)
+await page.evaluate(() => $('riSubmit').click());
+await page.waitForFunction(() => RI_EDITOR.draft.sub && RI_EDITOR.draft.sub.status === 'pending' && !RI_EDITOR.busy, null, { timeout: 60000 });
+out.submit = { posts: api.posts.length, team: api.posts[0] && api.posts[0].team, kind: api.posts[0] && api.posts[0].kind, by: api.posts[0] && api.posts[0].by, privateKeys: api.posts[0] ? Object.keys(api.posts[0].profile).filter(k => k[0] === '_' || k === 'model' || k === 'key') : null, putBytes: api.puts[0] };
+// leaving the editor puts 5829 back
+await page.evaluate(() => nav('back'));
+await page.waitForFunction(() => RP && RP.key === '5829', null, { timeout: 60000 });
+out.restored = true;
+// 6. reload: the draft is listed, the page started on 5829, and the draft's tile appears on the Robots screen
+await boot();
+out.reload = await page.evaluate(() => ({ robot: RP.key, mass: S.mass, inExtra: Object.keys(window.ROBOTS_EXTRA || {}) }));
+await page.evaluate(() => nav('robots'));
+await page.waitForFunction(k => ROSTER.includes(k) && !!PV.models['draft:' + k], out.draft.key, { timeout: 60000 }).catch(() => {});
+out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.querySelector('#rGrid .rtile[data-k="' + k + '"]'); }, out.draft.key);
+console.log(JSON.stringify(out));
+const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
+const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel &&
+  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 6e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
+  out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.shot > 0 &&
+  out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
+  out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;
+console.log('ERRORS', JSON.stringify(errs));
+console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);
