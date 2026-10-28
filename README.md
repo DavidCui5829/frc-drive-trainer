@@ -523,7 +523,10 @@ python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png ../assets/fieldtop.png  
 `raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
 is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
 everything else is a solid obstacle with its lowest surface height recorded. `partKind` overrides single parts: the
-tower base plates and hook tape are drivable (robots pass behind the tower over them).
+tower base plates and hook tape are drivable (robots pass behind the tower over them). The lane behind each tower (between its uprights and
+the alliance wall) is 0.98 m wide, about 5 cm a side for 5829, so the sim helps a driver going along it without turning:
+it squares the robot to the wall and centres it in the lane (`towerLane` in `sim_src.html`; turning, or heading out
+between the uprights, is left alone).
 
 ### 6.3 MK5n drive base and modules
 
@@ -720,7 +723,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `loader.mjs` | loading screen fills, waits for field + robots + previews, then fades out |
 | `split.mjs <dist> <p2 robot> <p2 alliance>` | splitscreen: each driver moves only their robot, both intake, a match starts both |
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
-| `tower.mjs <dist> <robot> [net]` | a robot can drive behind its tower |
+| `tower.mjs <dist> <robot> [net]` | driving behind a tower from 30 imperfect starts (off centre up to 8 cm, turned up to 6 degrees, drifting sideways), both towers, both directions: through every time |
 | `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
 | `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
