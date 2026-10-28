@@ -7,7 +7,7 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 
 ## Flow
 
-Robots screen → **Import robot** → the editor screen (`#scr-rimport`), in steps on one screen:
+**Import robot** on the home menu (or the Robots screen's **Import robot** button) → the editor screen (`#scr-rimport`), in steps on one screen:
 
 1. **CAD.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb` of the whole robot
    (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load.

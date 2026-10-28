@@ -422,6 +422,8 @@ window.riNav=function(scr){buildScreen();
 setInterval(()=>{if(E.testing&&(!RP||!(RP._draft||RP._community))){E.testing=false;const b=$('riBar');if(b)b.hidden=true;}},500);
 // boot: a draft (or uncached community robot) is never the boot robot; robot_import.js swapped it, put the mass back
 if(S._riReset){delete S._riReset;S.mass=RP.mass;S.moi=RP.moi;saveS();sizeBot(player);}
+// the editor screen and the Robots screen's Import button exist from the start (the sim's first nav ran before this script)
+buildScreen();
 // the owner's review link: ?robotReview=<id>&t=<token> loads that robot (even pending) straight into a test drive
 {const q=new URLSearchParams(location.search),id=q.get('robotReview'),t=q.get('t');
   if(id&&/^c[0-9a-f]{8}$/.test(id)&&t){window.RI_REVIEW={id,t};(async()=>{try{const r=await fetch(netApi('robots?review='+id+'&t='+encodeURIComponent(t)));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();

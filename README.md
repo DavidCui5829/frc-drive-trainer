@@ -671,7 +671,7 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
 
 **For a team**
 
-1. **Robots → Import robot.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
+1. **Import robot** on the home menu (also on the Robots screen). Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
    of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y
    axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo). Draco and meshopt
    compressed files load.
