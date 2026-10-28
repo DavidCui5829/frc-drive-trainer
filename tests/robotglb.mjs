@@ -1,8 +1,9 @@
 // Robot editor with a single GLB (cad/drivebase/mk5n_drivebase.glb, a raw Onshape export: Z up, CAD origin, named
 // sub-assemblies): the page finds the up axis, stands it on the floor and centres it on its wheels (modules at
 // +-10.875 in); turning the front swaps X and Y. Picking parts in the view: a click takes the named part under the
-// cursor, Bigger takes its sub-assembly, Smaller goes back, shift-click takes it back out, Box takes everything inside a
-// dragged box, and Hinge puts the pivot where you click.
+// cursor, Bigger takes its sub-assembly, Smaller goes back; clicking a coloured part again, Take out mode or shift-click
+// take it back out and Undo restores it; Box takes (or takes out) everything inside a dragged box; Hinge puts the pivot
+// where you click.
 // Usage: node tests/robotglb.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -26,13 +27,17 @@ r.pick = await page.evaluate(() => { const E = RI_EDITOR, cnt = m => m.sel.reduc
   __ri.go(2); __ri.addMech('arm'); __ri.view3d(); const o = {};
   o.hit = __ri.pickAt(0, -0.1, false); o.one = n(); o.node1 = E.pick.last && E.pick.last.s && E.pick.last.s.node.name;
   __ri.grow(1); o.bigger = n(); o.node2 = E.pick.last.s.node.name; __ri.grow(-1); o.smaller = n();
+  // deselecting: clicking the coloured part again takes it out, Undo puts it back, Take out mode removes on click
+  const m0 = E.mechs.find(x => x.id === E.act);
+  __ri.pickAt(0, -0.1, false); o.again = n(); __ri.undo(m0); o.undone = n();
+  E.pick.out = true; __ri.pickAt(0, -0.1, false); o.outMode = n(); E.pick.out = false; __ri.undo(m0);
   __ri.pickAt(0, -0.1, true); o.back = n();
-  __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], false); o.box = n();
+  __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], false); o.box = n(); __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], true); o.boxOut = n(); __ri.undo(m0); o.boxUndo = n();
   const m = E.mechs.find(x => x.id === E.act), p0 = m.pivot.slice(); E.pick.mode = 'hinge'; __ri.pickAt(0, -0.1, false); o.hinge = { moved: m.pivot.some((v, i) => Math.abs(v - p0[i]) > 1e-3), set: m.pivotSet };
   return o; });
 console.log(JSON.stringify(r));
 const near = (a, b) => Math.abs(a - b) <= 0.003, P = r.pick;
 const ok = r.up === 'z' && near(r.modX, 10.875 * 0.0254) && near(r.modY, 10.875 * 0.0254) && !r.notes.length && r.mods.length === 4 &&
   near(r.turned.modX, r.modY) && near(r.turned.hx, r.hy) &&
-  P.hit && P.one > 0 && P.bigger > P.one && P.smaller === P.one && P.back === 0 && P.box > 0 && P.hinge.moved && P.hinge.set && !errs.length;
+  P.hit && P.one > 0 && P.bigger > P.one && P.smaller === P.one && P.again === 0 && P.undone === P.one && P.outMode === 0 && P.back === 0 && P.box > 0 && P.boxOut === 0 && P.boxUndo === P.box && P.hinge.moved && P.hinge.set && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);

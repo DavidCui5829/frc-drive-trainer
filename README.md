@@ -685,8 +685,9 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
    has, e.g. two turrets. Named sub-assemblies are found automatically ("Turret Left", "Hood"…), an AdvantageScope
    folder gives one per component. For each one:
    - **Select parts**, then click its parts in the view. A click takes the named part under the cursor; **Bigger** /
-     **Smaller** walk up and down the CAD tree (a plate → its sub-assembly → the whole turret); shift-click takes a
-     part back; **Box** drags a box around parts. A CAD merged into one mesh per colour is picked by its separate
+     **Smaller** walk up and down the CAD tree (a plate → its sub-assembly → the whole turret); click a coloured part again (or turn on **Take out**) to take it
+     out, and **Undo** steps back; **Box** drags a box around parts (or out of it, with Take out). The 3D view stays on
+     screen while the list scrolls. A CAD merged into one mesh per colour is picked by its separate
      pieces instead.
    - Or **Part file…**: a separately exported GLB of just that mechanism, exported from the full robot assembly with
      everything else hidden (so it keeps its place). Its copy inside the full-robot file is left out automatically; a
