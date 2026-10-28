@@ -340,7 +340,7 @@ function cleanProfile(v, lvl = 1) {
 }
 // card text and the owner's reason: the page writes some of it into HTML, so only plain text characters are kept
 const plainText = (s, n) => typeof s === 'string' || typeof s === 'number'
-  ? String(s).replace(/'/g, '’').replace(/[^\p{L}\p{N} .,:;!?()/#+·–’-]/gu, '').replace(/ +/g, ' ').trim().slice(0, n) : '';
+  ? String(s).replace(/'/g, '\u2019').replace(/[^\p{L}\p{N} .,:;!?()/#+\u00b7\u2013\u2019-]/gu, '').replace(/ +/g, ' ').trim().slice(0, n) : '';
 function cleanInfo(i, team, name) {
   i = i && typeof i === 'object' ? i : {};
   return { num: plainText(i.num, 8) || team, name: plainText(i.name, 40) || name, loc: plainText(i.loc, 60),
