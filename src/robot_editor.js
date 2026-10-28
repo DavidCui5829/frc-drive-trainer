@@ -120,18 +120,23 @@ function partNodes(){const map={},ok=ROLES[E.kind].map(x=>x[0]);for(const r of O
 function fixedRoot(){return E.src.base;}
 // measure the fixed robot, then shift so the floor is y = 0 and the wheels are centred
 function place(){const s=E.src;E.shift=[0,0,0];
-  for(let pass=0;pass<2;pass++){const M=frameMatrix(),skip=new Set(Object.values(partNodes())),fixed=records(fixedRoot(),M,skip),extra=[...s.comps.filter(Boolean).flatMap(c=>records(c,M)),...[...skip].flatMap(n=>records(n,M))];
-    const m=RC.measure(fixed,extra);if(!m){E.M=null;return;}
-    if(pass===0&&s.type==='glb'){const mc=Object.values(m.modules);let lo=1e9;for(const r of fixed)for(let i=1;i<r.V.length;i+=3)if(r.V[i]<lo)lo=r.V[i];
-      const cx=mc.length===4?mc.reduce((a,q)=>a+q.x,0)/4:(m.bumper.x0+m.bumper.x1)/2,cz=mc.length===4?mc.reduce((a,q)=>a+q.z,0)/4:(m.bumper.z0+m.bumper.z1)/2;
-      E.shift=[-cx,-lo,-cz];if(mc.length!==4){const M2=frameMatrix();const r2=records(fixedRoot(),M2,skip);E.M=RC.measure(r2,extra);break;}continue;}
-    E.M=m;break;}
-  view3d();}
+  const run=()=>{const M=frameMatrix(),skip=new Set(Object.values(partNodes())),fixed=records(fixedRoot(),M,skip),extra=[...s.comps.filter(Boolean).flatMap(c=>records(c,M)),...[...skip].flatMap(n=>records(n,M))];return {fixed,m:RC.measure(fixed,extra)};};
+  let r=run();if(!r.m){E.M=null;view3d();return;}
+  // a single GLB keeps its CAD origin: stand it on the floor and centre its box first (the wheels are sorted into
+  // quadrants about the centre), then centre it on the four wheels
+  if(s.type==='glb'){const b=r.m.bumper;let lo=1e9;for(const q of r.fixed)for(let i=1;i<q.V.length;i+=3)if(q.V[i]<lo)lo=q.V[i];
+    E.shift=[-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2];r=run();
+    const mc=Object.values(r.m.modules);if(mc.length===4){E.shift[0]-=mc.reduce((a,q)=>a+q.x,0)/4;E.shift[2]-=mc.reduce((a,q)=>a+q.z,0)/4;r=run();}}
+  E.M=r.m;view3d();}
 
 /* ---------------- parts: AdvantageScope components, or named nodes of the GLB ---------------- */
 function partsList(){const s=E.src,L=[];
   if(s.type==='as')s.comps.forEach((c,i)=>{if(c){c.updateMatrixWorld(true);L.push({id:'c'+i,label:'Component '+i+' (model_'+i+'.glb)',node:c,depth:0,tris:countTris(c),comp:i});}});
-  else{let n=0;(function walk(o,d){for(const ch of o.children){const t=countTris(ch);if(t>=40&&d<=4&&ch.name&&n<500){L.push({id:'n'+n++,label:ch.name.replace(/_/g,' '),node:ch,depth:d,tris:t});}if(d<4)walk(ch,d+1);}})(s.base,0);}
+  // a GLB: its named sub-assemblies and parts, without the wrapper that holds everything, unnamed primitives
+  // ('mesh…') and Onshape's 'occurrence of' copies of the instance above them
+  else{let n=0;const all=countTris(s.base);(function walk(o,d){for(const ch of o.children){const t=countTris(ch),nm=ch.name||'';if(t<40)continue;
+    const show=nm&&t<all*0.9&&!/^mesh\d*([\s_]|$)/i.test(nm)&&!/^occurrence[\s_]of/i.test(nm);   // GLTFLoader turns spaces in node names into _
+    if(show&&n<400)L.push({id:'n'+n++,label:nm.replace(/_/g,' '),node:ch,depth:d,tris:t});if(d<5)walk(ch,show?d+1:d);}})(s.base,0);}
   E.parts=L;}
 function defaultRoles(){E.roles={};const R=ROLES[E.kind];
   if(E.src.type==='as')R.forEach(([r],i)=>{const want=E.kind==='turret'?{turret:0,slide:1}:{hood:0,slap:1,hopper:2};const c=want[r];if(c!=null&&E.parts.find(p=>p.comp===c))setRole(r,'c'+c);});}
