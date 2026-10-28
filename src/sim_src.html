@@ -1421,7 +1421,7 @@ const ownAl=()=>S.alliance==='red'?'red':'blue';
 function inOwnZone(x){return ax(x)<RB.zoneX;}
 /* field fuel layout (from the CAD): 360 neutral, 24 in each depot, 24 in each outpost */
 function spawnFuelRebuilt(){
-  balls=[];GAME.outpost={blue:0,red:0};RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;
+  balls=[];GAME.outpost={blue:0,red:0};RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;RS.tur=null;
   if(!piecesOn||!GAME.fuelLayout)return;
   const want=Math.min(S.fuelCount||456,GAME.fuelLayout.length);
   // keep depot + outpost fuel, thin out the neutral pile evenly if fewer were asked for
@@ -1533,8 +1533,8 @@ function stepHopper(dt){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
     if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
-      if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
-      else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
+      if(H.route==='back'){const dy=hopFeedOf(o).y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
+      else if(H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   const D=2*BALL_R,D2=D*D;
   const iters=n>16?3:2;for(let it=0;it<iters;it++){
@@ -1583,6 +1583,8 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 // what the shooter can actually reach: fuel sitting at the feeder (turret) or in the back row (dumper lanes)
 // (fuel squeezed up a little in the queue at the feed opening still drops into it)
 // 9995: only fuel that has come along the back wall to the feed corner (not from over the plate)
+// the feed point a fuel heads for: with several turrets (RP.turrets) the one nearest across the robot, otherwise the hopper's
+function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return H.feed;let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return best;}
 function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
@@ -1630,7 +1632,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -1711,7 +1713,7 @@ function stepMech(dt){
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake: back out through the intake
   RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.from=b;o.fromT=simTime;o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
-  RS.cool-=dt;stepShooter(dt);updateApp();
+  RS.cool-=dt;stepShooters(dt);updateApp();
 }
 // deployed intake + hopper extension (5829) or pushout (9995) stick out past the bumper: give them collision
 function updateApp(){const b=player;if(!RP.app||!hasMech()){b.app=null;return;}let x1;
@@ -1793,6 +1795,18 @@ function stepShooter(dt){
   for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
   RS.shotV=sol?sol.v:0;
 }
+/* robots with more than one turret (RP.turrets, made in the robot editor): every turret aims, sets its own hood and
+   flywheel, takes fuel at its own feed point and fires from its own muzzle. Turret 1's state is RS itself (the HUD,
+   online play and replays read it); the others keep theirs in RS.tur and are swapped in around stepShooter, together
+   with that turret's position, shooter height and feed point. One turret: stepShooter as before. */
+const TUR_KEYS=['turret','turretT','wrap','hoodDeg','hoodT','hood','hoodBlocked','rpm','rpmT','laneT','feedQ','shotLatch','firing','feeding','lastSol','shotV','aimX','aimY','dumpAng','dumpDist'];
+function stepShooters(dt){const TT=RP.kind==='turret'&&RP.turrets;if(!TT||TT.length<2)return stepShooter(dt);
+  if(!RS.tur||RS.tur.length!==TT.length-1)RS.tur=TT.slice(1).map(()=>({turret:0,turretT:0,wrap:false,hoodDeg:RP.shot.hoodMin,hoodT:RP.shot.hoodMin,hood:0,hoodBlocked:false,rpm:0,rpmT:0,laneT:null,feedQ:[],shotLatch:false,firing:false,feeding:false,lastSol:null,shotV:0,aimX:0,aimY:0,dumpAng:180,dumpDist:0}));
+  stepShooter(dt);const T0=RP.turret,z0=RP.shot.z,f0=RP.hop&&RP.hop.feed,mine={},shot0=Object.assign({},RS.shot);let ready=RS.shot.ready;
+  for(const k of TUR_KEYS)mine[k]=RS[k];
+  TT.slice(1).forEach((T,i)=>{const st=RS.tur[i];for(const k of TUR_KEYS)RS[k]=st[k];RP.turret=T;if(T.shotZ!=null)RP.shot.z=T.shotZ;if(f0&&T.feed)RP.hop.feed=T.feed;
+    try{stepShooter(dt);ready=ready||RS.shot.ready;}finally{for(const k of TUR_KEYS)st[k]=RS[k];RP.turret=T0;RP.shot.z=z0;if(f0)RP.hop.feed=f0;}});
+  for(const k of TUR_KEYS)RS[k]=mine[k];RS.feeding=RS.feeding||RS.tur.some(t=>t.feeding);Object.assign(RS.shot,shot0,{ready});}
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
 const AIM_DECEL=10,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
@@ -3589,7 +3603,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
 function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);}
-function animateComps(mesh){updateNet(mesh);const C=mesh.userData.comps;if(!C)return;
+function animateComps(mesh){updateNet(mesh);if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
   if(RP.kind==='dumper'){const sl=RS.slide||0;
     // the slapdown is drawn at the same angle the hopper fuel collides with (hopSlap)
