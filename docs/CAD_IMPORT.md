@@ -16,7 +16,7 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
    the front by 90° and flip Z-up exports. Every measurement can be edited.
 3. **Mechanisms.** A list of the robot's moving parts, any number of each type (turret, hood, slapdown, linear intake,
    hopper slide, elevator, arm, climber, other sliding / turning part). Parts are picked by clicking them in the view
-   (Bigger / Smaller walk the CAD tree, shift-click takes back, Box selects by area; merged meshes split into their
+   (Bigger / Smaller walk the CAD tree, clicking an owned part takes it out, a box (Box tool, right-drag or Ctrl-drag) takes every part at least half inside it, lit up while dragging; merged meshes split into their
    pieces), or come from a separately exported part file. Each has a hinge (clicked or typed), direction, travel and a
    "try it" slider. Named sub-assemblies and AdvantageScope components are filled in automatically.
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel

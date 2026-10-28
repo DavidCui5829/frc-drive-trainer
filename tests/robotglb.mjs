@@ -2,7 +2,7 @@
 // sub-assemblies): the page finds the up axis, stands it on the floor and centres it on its wheels (modules at
 // +-10.875 in); turning the front swaps X and Y. Picking parts in the view: a click takes the named part under the
 // cursor, Bigger takes its sub-assembly, Smaller goes back; clicking a coloured part again, Take out mode or shift-click
-// take it back out and Undo restores it; Box takes (or takes out) everything inside a dragged box; Hinge puts the pivot
+// take it back out and Undo restores it; Box takes (or takes out) every part mostly inside a dragged box, lit up while dragging; Hinge puts the pivot
 // where you click.
 // Usage: node tests/robotglb.mjs <dist>
 import { chromium } from 'playwright';
@@ -32,12 +32,28 @@ r.pick = await page.evaluate(() => { const E = RI_EDITOR, cnt = m => m.sel.reduc
   __ri.pickAt(0, -0.1, false); o.again = n(); __ri.undo(m0); o.undone = n();
   E.pick.out = true; __ri.pickAt(0, -0.1, false); o.outMode = n(); E.pick.out = false; __ri.undo(m0);
   __ri.pickAt(0, -0.1, true); o.back = n();
-  __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], false); o.box = n(); __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], true); o.boxOut = n(); __ri.undo(m0); o.boxUndo = n();
+  // Box: the parts it will take light up while dragging, then it takes them whole (named parts, not cut triangles)
+  const bp = __ri.boxParts([-0.15, -0.3], [0.15, 0.1]); o.boxParts = bp.nodes.length + bp.pieces.length; o.preview = __ri.boxPreview(bp); __ri.boxPreview(null);
+  const s0 = m0.sel.length; __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], false); o.box = n(); o.boxWhole = m0.sel.slice(s0).every(s => s.k === 'node'); __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], true); o.boxOut = n(); __ri.undo(m0); o.boxUndo = n();
   const m = E.mechs.find(x => x.id === E.act), p0 = m.pivot.slice(); E.pick.mode = 'hinge'; __ri.pickAt(0, -0.1, false); o.hinge = { moved: m.pivot.some((v, i) => Math.abs(v - p0[i]) > 1e-3), set: m.pivotSet };
   return o; });
+// the same box with the real mouse, without switching to the Box tool: Ctrl + drag adds, right-drag with shift takes out
+r.drag = await (async () => {
+  const cnt = () => page.evaluate(() => { const E = RI_EDITOR, m = E.mechs.find(x => x.id === E.act); return [...__ri.owners().values()].reduce((a, o) => a + o.filter(w => w === E.mechs.indexOf(m) + 1).length, 0); });
+  await page.evaluate(() => { const E = RI_EDITOR, m = E.mechs.find(x => x.id === E.act); m.sel = []; m.ver++; E.pick.mode = 'select'; __ri.view3d(); });
+  const b = await page.locator('#riCv').boundingBox(), at = (nx, ny) => [b.x + (nx + 1) / 2 * b.width, b.y + (1 - ny) / 2 * b.height];
+  const o = { before: await cnt() }, [x0, y0] = at(-0.15, 0.1), [x1, y1] = at(0.15, -0.3);
+  await page.keyboard.down('Control'); await page.mouse.move(x0, y0); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8); await page.waitForTimeout(40); }
+  await page.waitForTimeout(150); await page.mouse.move(x1 + 1, y1 + 1);
+  await page.mouse.up(); await page.keyboard.up('Control'); o.ctrl = await cnt();
+  await page.keyboard.down('Shift'); await page.mouse.move(x0, y0); await page.mouse.down({ button: 'right' });
+  for (let i = 1; i <= 8; i++) await page.mouse.move(x0 + (x1 - x0) * i / 8, y0 + (y1 - y0) * i / 8);
+  await page.mouse.up({ button: 'right' }); await page.keyboard.up('Shift'); o.rightOut = await cnt();
+  return o; })();
 console.log(JSON.stringify(r));
 const near = (a, b) => Math.abs(a - b) <= 0.003, P = r.pick;
 const ok = r.up === 'z' && near(r.modX, 10.875 * 0.0254) && near(r.modY, 10.875 * 0.0254) && !r.notes.length && r.mods.length === 4 &&
   near(r.turned.modX, r.modY) && near(r.turned.hx, r.hy) &&
-  P.hit && P.one > 0 && P.bigger > P.one && P.smaller === P.one && P.again === 0 && P.undone === P.one && P.outMode === 0 && P.back === 0 && P.box > 0 && P.boxOut === 0 && P.boxUndo === P.box && P.hinge.moved && P.hinge.set && !errs.length;
+  P.hit && P.one > 0 && P.bigger > P.one && P.smaller === P.one && P.again === 0 && P.undone === P.one && P.outMode === 0 && P.back === 0 && P.box > 0 && P.boxParts > 0 && P.preview > 0 && P.boxWhole && P.boxOut === 0 && P.boxUndo === P.box && P.hinge.moved && P.hinge.set && r.drag.before === 0 && r.drag.ctrl === P.box && r.drag.rightOut === 0 && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);
