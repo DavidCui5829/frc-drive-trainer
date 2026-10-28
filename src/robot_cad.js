@@ -121,5 +121,33 @@ function creaseNormals(V, ix, deg) {
   return { V: new Float32Array(P), N: new Float32Array(N), ix: I };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, MOD_HALF };
+// connected pieces of a mesh (vertices merged on a 0.1 mm grid, so faces that only share positions still join): a
+// piece id per triangle and each piece's bounding box. A CAD export merged into one mesh per colour comes apart into
+// its plates, tubes and rollers this way.
+function pieces(V, ix, tol) {
+  const nt = ix ? ix.length / 3 : V.length / 9, w = weldMap(V, tol || 1e-4), par = new Int32Array(w.n).map((_, i) => i);
+  const find = x => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+  const cv = (t, j) => w.rem[ix ? ix[t * 3 + j] : t * 3 + j];
+  for (let t = 0; t < nt; t++) { const a = find(cv(t, 0)), b = find(cv(t, 1)), c = find(cv(t, 2)); par[a] = b; par[find(c)] = find(b); }
+  const id = new Int32Array(nt), map = new Map(), box = [];
+  for (let t = 0; t < nt; t++) { const r = find(cv(t, 0)); let k = map.get(r); if (k === undefined) { k = box.length; map.set(r, k); box.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9]); } id[t] = k;
+    const b = box[k]; for (let j = 0; j < 3; j++) { const v = (ix ? ix[t * 3 + j] : t * 3 + j) * 3; for (let q = 0; q < 3; q++) { if (V[v + q] < b[q]) b[q] = V[v + q]; if (V[v + q] > b[q + 3]) b[q + 3] = V[v + q]; } } }
+  return { id, count: box.length, box };
+}
+// vertex -> merged vertex on the tol grid (the hash in weld())
+function weldMap(V, tol) {
+  const inv = 1 / tol, nv = V.length / 3; let cap = 1; while (cap < nv * 2) cap <<= 1;
+  const table = new Int32Array(cap).fill(-1), Q = new Int32Array(nv * 3), rem = new Uint32Array(nv); let n = 0;
+  for (let i = 0; i < nv; i++) { const x = Math.round(V[i * 3] * inv), y = Math.round(V[i * 3 + 1] * inv), z = Math.round(V[i * 3 + 2] * inv);
+    let hsh = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (cap - 1), j;
+    for (;;) { j = table[hsh]; if (j < 0) { j = n++; table[hsh] = j; Q[j * 3] = x; Q[j * 3 + 1] = y; Q[j * 3 + 2] = z; break; } if (Q[j * 3] === x && Q[j * 3 + 1] === y && Q[j * 3 + 2] === z) break; hsh = (hsh + 1) & (cap - 1); }
+    rem[i] = j; }
+  return { rem, n };
+}
+// the same piece of CAD in two exports: bounding boxes with the same centre (6 mm) and size (4 mm or 10 %), the rule
+// build_robot.mjs uses to drop the baked-in copy of a separately exported part
+function sameBox(a, b) { for (let k = 0; k < 3; k++) { const ca = (a[k] + a[k + 3]) / 2, cb = (b[k] + b[k + 3]) / 2, da = a[k + 3] - a[k], db = b[k + 3] - b[k];
+  if (Math.abs(ca - cb) > 0.006 || Math.abs(da - db) > Math.max(0.004, 0.1 * db)) return false; } return true; }
+
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF };
 })(typeof window !== 'undefined' ? window : globalThis);
