@@ -4,14 +4,17 @@
 // into the log, the open-rooms list (register, refresh, code in use, wrong-key delete, delete) and TURN with no provider.
 //   node tests/cf.test.mjs        (runs python3 build.py first if dist/cf is missing)
 import { spawn, execSync } from 'node:child_process';
-import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-const ROOT = path.resolve(new URL('..', import.meta.url).pathname), CF = path.join(ROOT, 'cf');
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url))), CF = path.join(ROOT, 'cf');
 if (!fs.existsSync(path.join(ROOT, 'dist', 'cf', 'index.html'))) execSync('python3 build.py', { cwd: ROOT, stdio: 'ignore' });
 const state = fs.mkdtempSync(path.join(os.tmpdir(), 'cfstate-')), PORT = 8790 + Math.floor(Math.random() * 100), U = `http://127.0.0.1:${PORT}`, KEY = 'owner-test-key-1';
-const dev = spawn(path.join(CF, 'node_modules', '.bin', 'wrangler'), ['dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ADMIN_KEY:' + KEY],
+// wrangler's own entry script under this node (the .bin shim is a shell script on Linux and a .cmd file on Windows)
+const dev = spawn(process.execPath, [path.join(CF, 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'dev', '--port', String(PORT), '--ip', '127.0.0.1', '--persist-to', state, '--var', 'ADMIN_KEY:' + KEY],
   { cwd: CF, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';dev.stdout.on('data', d => log += d);dev.stderr.on('data', d => log += d);
-const stop = code => { dev.kill('SIGTERM'); fs.rmSync(state, { recursive: true, force: true }); process.exit(code); };
+// Windows: end the whole tree (wrangler's node child and workerd), or they keep the port and the state folder
+const kill = () => { if (process.platform !== 'win32') return dev.kill('SIGTERM'); try { execSync(`taskkill /pid ${dev.pid} /T /F`, { stdio: 'ignore' }); } catch (e) {} };
+const stop = code => { kill(); try { fs.rmSync(state, { recursive: true, force: true }); } catch (e) {} process.exit(code); };
 for (let i = 0; i < 120 && !/Ready on/.test(log); i++) await new Promise(r => setTimeout(r, 500));
 if (!/Ready on/.test(log)) { console.log(log.slice(-2000)); stop(1); }
 const j = async (p, o = {}) => { const r = await fetch(U + p, o); let d = null; try { d = await r.clone().json(); } catch (e) {} return { code: r.status, d, r }; };

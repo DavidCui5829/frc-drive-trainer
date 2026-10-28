@@ -1,15 +1,16 @@
 // FRC Drive Trainer on Cloudflare (free plan). One Worker serves the static site (dist/cf, written by build.py) and the
 // APIs that used to be Vercel functions (deploy/api): the leaderboard with top-10 recordings (/api/lb), the open-rooms
-// list (/api/rooms), TURN relay logins (/api/turn) and the owner page (/admin).
-// Storage: scores, rooms, replay views and the activity log in D1 (SQLite, binding DB); recordings in KV (binding
-// REPLAYS). Tables are created on first use, and the scores and recordings saved from the Vercel store are loaded once
-// from dist/cf/seed (seed recordings keep being served from there). Free-plan limits (100k requests and 100k D1 writes
-// a day, 1k KV writes a day) are far above what the team uses.
+// list (/api/rooms), TURN relay logins (/api/turn) and the owner page (/admin); plus community robots (/api/robots,
+// docs/CAD_IMPORT.md).
+// Storage: scores, rooms, replay views, community robots and the activity log in D1 (SQLite, binding DB); recordings and
+// robot models in KV (binding REPLAYS). Tables are created on first use, and the scores and recordings saved from the
+// Vercel store are loaded once from dist/cf/seed (seed recordings keep being served from there). Free-plan limits (100k
+// requests and 100k D1 writes a day, 1k KV writes a day) are far above what the team uses.
 // Owner-only reads (activity log, replay views, the owner page's data) need the ADMIN_KEY secret, set in the Worker's
 // settings; without it they answer 404. TURN: same variables as deploy/api/turn.js.
 import ADMIN_PAGE from './admin.html';
 
-const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90;
+const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90, JSON_MAX = 16384;
 const BOARDS = {
   match:   { hi: true, min: 0,   max: 3000 },
   targets: { min: 0.3, max: 60 },
@@ -47,8 +48,9 @@ const player = req => { const v = (req.headers.get('X-Vercel-Forwarded-For') || 
 // the site's own pages: this Worker's address, the short Pages address and the Vercel copy
 const ORIGINS = ['https://5829-sim.pages.dev', 'https://drive-trainer-5829.vercel.app'];
 // writes per player per minute, counted in this Worker instance: enough for any driver, too few to flood the free
-// plan's daily writes (CONN_X times that per connection)
-const LIMITS = { score: 30, replay: 10, room: 30 }, CONN_X = 20, hits = new Map();
+// plan's daily writes (CONN_X times that per connection). robot: community robot submissions; robotUp: their model
+// uploads (each can read a 6 MB body)
+const LIMITS = { score: 30, replay: 10, room: 30, robot: 3, robotUp: 10 }, CONN_X = 20, hits = new Map();
 function count(k) {
   const now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
   h.push(now); hits.set(k, h);
@@ -82,6 +84,9 @@ async function setup(env) {
     'CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT, drivers INTEGER, robot TEXT, match INTEGER, hash TEXT, at INTEGER)',
     'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
     'CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)',
+    // community robots: profile and info are cleaned JSON; who is a keyed hash of the submitting player (for the
+    // per-player limit, no address is stored); the model is in KV robot:<id>
+    'CREATE TABLE IF NOT EXISTS robots (id TEXT PRIMARY KEY, team TEXT NOT NULL, name TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, profile TEXT NOT NULL, info TEXT NOT NULL, size INTEGER NOT NULL, tris INTEGER NOT NULL, status TEXT NOT NULL, why TEXT, who TEXT NOT NULL, at INTEGER NOT NULL, decided INTEGER)',
   ].map(q => env.DB.prepare(q)));
   const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
   if (seeded) return;
@@ -102,9 +107,9 @@ async function setup(env) {
 }
 
 // the upload key is an HMAC of the run, so only the page that posted it can attach a recording; the secret is made once
-// and kept in the database
+// and kept in the database. Community robots use the same secret for their upload keys and review tokens.
 let hmacKey = null;
-async function repKey(env, board, robot, name, ts) {
+async function sign(env, msg) {
   if (!hmacKey) {
     let row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'repsecret'").first();
     if (!row) {
@@ -114,9 +119,10 @@ async function repKey(env, board, robot, name, ts) {
     }
     hmacKey = await crypto.subtle.importKey('raw', new TextEncoder().encode(row.v), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   }
-  const sig = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode([board, robot, name.toLowerCase(), ts].join('|')));
+  const sig = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(msg));
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
+const repKey = (env, board, robot, name, ts) => sign(env, [board, robot, name.toLowerCase(), ts].join('|'));
 
 const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
 // owner reads: the ADMIN_KEY secret (6+ characters), only from this site's own pages, and 10 wrong keys from one
@@ -300,6 +306,237 @@ async function rooms(req, env, url) {
   return json({ error: 'method' }, 405);
 }
 
+// ---------- community robots (docs/CAD_IMPORT.md, "Robots API") ----------
+// A robot made in the import editor is submitted (profile and card info as JSON), then its GLB is uploaded with the
+// upload key the submit returned. The owner approves or rejects it on /admin (a review token opens it in the sim while
+// it waits); approved robots are listed for everyone. Status: uploading -> pending -> approved | rejected; removed is
+// final (unpublished by the owner, withdrawn by the submitter, or an upload not finished within ROBOT_UPLOAD_TTL).
+const ROBOT_MAX = 6e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
+const ROBOT_KINDS = ['turret', 'dumper', 'none'], ROBOT_DROP = ['model', 'key', 'recolor'];
+// values every profile must have, with their sane range (kg, m): the sim cannot drive a robot without them
+const ROBOT_NEED = { mass: [20, 80], modX: [0.1, 0.6], modY: [0.1, 0.6], hx: [0.2, 0.7], hy: [0.2, 0.7] };
+const validRobotId = s => /^c[0-9a-f]{8}$/.test(s);   // no '_': replay ids split on it
+const robotKey = (env, id) => sign(env, 'robot|up|' + id), reviewToken = (env, id) => sign(env, 'robot|review|' + id);
+const robotRow = (env, id) => validRobotId(id) ? env.DB.prepare('SELECT * FROM robots WHERE id = ?').bind(id).first() : null;
+const robotEv = r => ({ id: r.id, robot: r.team, rname: r.name, name: r.author, kind: r.kind });
+// a profile value (same shape as a ROBOTS entry in src/sim_src.html): finite numbers (|x| <= 1e5, to 1e-5), booleans,
+// short plain strings, and objects / arrays (first 64 items) nested at most 4 deep counting the profile itself
+// (shot.hubHood[i] is level 4). Anything else is left out, and so is an array with a bad item, so a table never loses
+// one coordinate of a point. model / key / recolor are not taken (the page derives the model from the id), and neither
+// is any key that does not start with a letter (no private _ fields).
+function cleanProfile(v, lvl = 1) {
+  if (typeof v === 'number') return Number.isFinite(v) && Math.abs(v) <= 1e5 ? Math.round(v * 1e5) / 1e5 : undefined;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v.replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 24);
+  if (!v || typeof v !== 'object' || lvl > 4) return undefined;
+  if (Array.isArray(v)) { const a = v.slice(0, 64).map(x => cleanProfile(x, lvl + 1)); return a.includes(undefined) ? undefined : a; }
+  const o = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(k) || ROBOT_DROP.includes(k)) continue;
+    const c = cleanProfile(x, lvl + 1);
+    if (c !== undefined) o[k] = c;
+  }
+  return o;
+}
+// card text and the owner's reason: the page writes some of it into HTML, so only plain text characters are kept
+const plainText = (s, n) => typeof s === 'string' || typeof s === 'number'
+  ? String(s).replace(/'/g, '\u2019').replace(/[^\p{L}\p{N} .,:;!?()/#+\u00b7\u2013\u2019-]/gu, '').replace(/ +/g, ' ').trim().slice(0, n) : '';
+function cleanInfo(i, team, name) {
+  i = i && typeof i === 'object' ? i : {};
+  return { num: plainText(i.num, 8) || team, name: plainText(i.name, 40) || name, loc: plainText(i.loc, 60),
+    tags: (Array.isArray(i.tags) ? i.tags : []).slice(0, 6).map(t => plainText(t, 24)).filter(Boolean) };
+}
+// the request body, or null when it is longer than max (read in pieces, so a body sent without a length cannot fill
+// the Worker's memory)
+async function readBody(req, max) {
+  if (!req.body) return new Uint8Array(0);
+  const rd = req.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { await rd.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.byteLength; }
+  return out;
+}
+const parseJson = b => { try { const d = JSON.parse(new TextDecoder().decode(b)); return d && typeof d === 'object' && !Array.isArray(d) ? d : null; } catch (e) { return null; } };
+// a GLB the sim loads from this one file, checked without a full parse: 'glTF' magic, version 2, the header's length
+// equal to the body's, a JSON first chunk, no uri on buffers or images (their data must be in the binary chunk), and
+// at most ROBOT_TRIS triangles (index count, or POSITION count without indices; a mesh counts once per node drawing it)
+function checkGlb(b) {
+  if (b.length < 20) return { why: 'not a GLB' };
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (dv.getUint32(0, true) !== 0x46546c67) return { why: 'not a GLB' };
+  if (dv.getUint32(4, true) !== 2) return { why: 'not glTF 2' };
+  if (dv.getUint32(8, true) !== b.length) return { why: 'GLB length does not match' };
+  const jl = dv.getUint32(12, true);
+  if (dv.getUint32(16, true) !== 0x4e4f534a || jl > b.length - 20) return { why: 'no JSON chunk' };
+  const g = parseJson(b.subarray(20, 20 + jl)), list = v => Array.isArray(v) ? v : [];
+  if (!g) return { why: 'bad JSON chunk' };
+  if ([...list(g.buffers), ...list(g.images)].some(x => x && typeof x === 'object' && 'uri' in x)) return { why: 'external files (uri) are not allowed' };
+  const acc = list(g.accessors), count = i => { const a = Number.isInteger(i) && acc[i]; return a && Number.isInteger(a.count) && a.count > 0 ? a.count : 0; };
+  const meshTris = list(g.meshes).map(m => list(m && m.primitives).reduce((s, p) => {
+    if (!p || typeof p !== 'object') return s;
+    const n = p.indices !== undefined ? count(p.indices) : count(p.attributes && p.attributes.POSITION), mode = p.mode === undefined ? 4 : p.mode;
+    return s + (mode === 4 ? Math.floor(n / 3) : mode === 5 || mode === 6 ? Math.max(0, n - 2) : 0);
+  }, 0));
+  const drawn = list(g.nodes).reduce((s, nd) => s + (nd && Number.isInteger(nd.mesh) ? meshTris[nd.mesh] || 0 : 0), 0);
+  const tris = Math.max(drawn, meshTris.reduce((s, t) => s + t, 0));
+  return tris > ROBOT_TRIS ? { why: 'too many triangles' } : { tris };
+}
+// uploads that never arrived free their player's slot after an hour
+const expireUploads = env => { const now = Date.now();
+  return env.DB.prepare("UPDATE robots SET status = 'removed', why = 'upload not finished', decided = ? WHERE status = 'uploading' AND at < ?").bind(now, now - ROBOT_UPLOAD_TTL).run(); };
+const robotPublic = r => ({ id: r.id, team: r.team, name: r.name, kind: r.kind, info: JSON.parse(r.info), profile: JSON.parse(r.profile), size: r.size, at: r.at });
+const notFound = () => json({ error: 'no such robot' }, 404);
+
+async function robotSubmit(req, env) {
+  if (tooMany(req, 'robot')) return json({ error: 'too many requests' }, 429);
+  const body = await readBody(req, JSON_MAX), b = body && parseJson(body), now = Date.now();
+  const team = b ? String(b.team ?? '').trim() : '', name = b ? cleanName(b.name) : '', by = b ? cleanName(b.by) : '', kind = b ? String(b.kind || '') : '';
+  const ev = { robot: team.slice(0, 8), rname: name, name: by, kind: kind.slice(0, 8) };
+  const refuse = async (code, why) => { await logEv(env, { k: 'robot refused', ...ev, why }); return json({ error: why }, code); };
+  if (!body) return refuse(413, 'too large');
+  if (!b) return refuse(400, 'invalid robot');
+  if (!/^\d{1,5}$/.test(team)) return refuse(400, 'invalid team number');
+  if (!name) return refuse(400, 'invalid name');
+  if (!ROBOT_KINDS.includes(kind)) return refuse(400, 'invalid kind');
+  const size = Number(b.size), tris = b.tris === undefined ? 0 : Number(b.tris);
+  if (!Number.isFinite(size) || size <= 0) return refuse(400, 'invalid size');
+  if (size > ROBOT_MAX) return refuse(413, 'model too large');
+  if (!Number.isFinite(tris) || tris < 0) return refuse(400, 'invalid triangle count');
+  if (tris > ROBOT_TRIS) return refuse(400, 'too many triangles');
+  if (!b.profile || typeof b.profile !== 'object' || Array.isArray(b.profile)) return refuse(400, 'invalid profile');
+  const profile = cleanProfile(b.profile);
+  profile.kind = kind;
+  for (const [k, [lo, hi]] of Object.entries(ROBOT_NEED)) { const v = profile[k]; if (typeof v !== 'number' || v < lo || v > hi) return refuse(400, 'invalid profile: ' + k); }
+  const pj = JSON.stringify(profile), info = JSON.stringify(cleanInfo(b.info, team, name));
+  if (pj.length > JSON_MAX) return refuse(413, 'profile too large');
+  // limits: 40 a day in total (rows stay for ROBOT_KEEP_DAYS, so every submission of the last day is counted), 3 waiting
+  // per player
+  await expireUploads(env);
+  if ((await env.DB.prepare('SELECT COUNT(*) AS n FROM robots WHERE at > ?').bind(now - 864e5).first()).n >= ROBOT_DAY) return refuse(429, 'too many robots today');
+  const who = await sign(env, 'robot|who|' + player(req));
+  if ((await env.DB.prepare("SELECT COUNT(*) AS n FROM robots WHERE who = ? AND status IN ('uploading', 'pending')").bind(who).first()).n >= ROBOT_PENDING) return refuse(429, 'too many robots waiting for approval');
+  await env.DB.prepare("DELETE FROM robots WHERE status IN ('removed', 'rejected') AND at < ?").bind(now - ROBOT_KEEP_DAYS * 864e5).run();
+  let id = null;
+  for (let i = 0; i < 5 && !id; i++) {
+    const c = 'c' + [...crypto.getRandomValues(new Uint8Array(4))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO robots (id, team, name, author, kind, profile, info, size, tris, status, who, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploading', ?, ?)")
+      .bind(c, team, name, by, kind, pj, info, Math.round(size), Math.round(tris), who, now).run();
+    if (r.meta.changes) id = c;
+  }
+  if (!id) return json({ error: 'server' }, 500);
+  await logEv(env, { k: 'robot submitted', ...ev, id, kb: Math.round(size / 1024) });
+  return json({ ok: true, id, upKey: await robotKey(env, id), status: 'uploading' });
+}
+
+async function robotUpload(req, env, url) {
+  if (tooMany(req, 'robotUp')) return json({ error: 'too many requests' }, 429);
+  const q = url.searchParams, id = String(q.get('id') || '');
+  await expireUploads(env);
+  const r = await robotRow(env, id);
+  if (!r) return notFound();
+  if (!sameKey(q.get('key'), await robotKey(env, id))) return json({ error: 'not your robot' }, 403);
+  if (r.status !== 'uploading') return json({ error: r.status === 'removed' ? 'robot removed' : 'already uploaded' }, 409);
+  const refuse = async (code, why) => { await logEv(env, { k: 'robot refused', ...robotEv(r), why }); return json({ error: why }, code); };
+  const buf = await readBody(req, ROBOT_MAX);
+  if (!buf) return refuse(413, 'model too large');
+  const g = checkGlb(buf);
+  if (g.why) return refuse(400, g.why);
+  await env.REPLAYS.put('robot:' + id, buf);
+  await env.DB.prepare("UPDATE robots SET status = 'pending', size = ?, tris = ? WHERE id = ? AND status = 'uploading'").bind(buf.length, g.tris, id).run();
+  await logEv(env, { k: 'robot uploaded', ...robotEv(r), kb: Math.round(buf.length / 1024), tris: g.tris });
+  return json({ ok: true, id, status: 'pending', size: buf.length, tris: g.tris });
+}
+
+// the GLB: anyone for an approved robot; a pending one with its review token (t), its upload key or the owner key
+async function robotModel(req, env, url) {
+  const q = url.searchParams, id = String(q.get('model') || ''), r = await robotRow(env, id);
+  if (!r || (r.status !== 'approved' && r.status !== 'pending')) return notFound();
+  const ok = r.status === 'approved' || (q.get('t') && sameKey(q.get('t'), await reviewToken(env, id))) ||
+    (q.get('key') && sameKey(q.get('key'), await robotKey(env, id))) || (req.headers.get('X-Admin-Key') && await ownerOk(req, env, url));
+  if (!ok) return notFound();
+  const body = await env.REPLAYS.get('robot:' + id, 'arrayBuffer');
+  if (!body) return notFound();
+  return new Response(body, { headers: { 'Content-Type': 'model/gltf-binary', 'Cache-Control': r.status === 'approved' ? 'public, max-age=300' : 'no-store', 'X-Content-Type-Options': 'nosniff', ...CORS } });
+}
+
+// owner: approve or reject ({why}, shown to the submitter; the model is deleted)
+async function robotDecide(req, env, url) {
+  if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+  const q = url.searchParams, approve = q.has('approve'), id = String(q.get(approve ? 'approve' : 'reject') || ''), r = await robotRow(env, id), now = Date.now();
+  if (!r || r.status === 'removed') return notFound();
+  if (approve) {
+    if (r.status !== 'pending') return json({ error: 'not waiting for approval' }, 409);
+    await env.DB.prepare("UPDATE robots SET status = 'approved', why = NULL, decided = ? WHERE id = ?").bind(now, id).run();
+    await logEv(env, { k: 'robot approved', ...robotEv(r) });
+    return json({ ok: true, id, status: 'approved' });
+  }
+  const body = await readBody(req, JSON_MAX), d = body && parseJson(body), why = plainText(d && d.why, 120);
+  if (!why) return json({ error: 'give a reason' }, 400);
+  if (r.status !== 'pending' && r.status !== 'uploading') return json({ error: 'not waiting for approval' }, 409);
+  await env.REPLAYS.delete('robot:' + id).catch(() => {});
+  await env.DB.prepare("UPDATE robots SET status = 'rejected', why = ?, decided = ? WHERE id = ?").bind(why, now, id).run();
+  await logEv(env, { k: 'robot rejected', ...robotEv(r), why });
+  return json({ ok: true, id, status: 'rejected', why });
+}
+
+// owner (?remove=, any robot) or submitter (?id=&key=, one not published yet): the robot is removed and its model deleted
+async function robotRemove(req, env, url) {
+  const q = url.searchParams, owner = q.has('remove'), id = String(q.get(owner ? 'remove' : 'id') || '');
+  if (owner && !(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+  const r = await robotRow(env, id);
+  if (!r) return notFound();
+  if (!owner && !sameKey(q.get('key'), await robotKey(env, id))) return json({ error: 'not your robot' }, 403);
+  if (r.status === 'removed') return json({ error: 'already removed' }, 409);
+  if (!owner && r.status === 'approved') return json({ error: 'published robots are removed by the owner' }, 409);
+  const why = owner ? 'removed by the owner' : 'withdrawn by the submitter';
+  await env.REPLAYS.delete('robot:' + id).catch(() => {});
+  await env.DB.prepare("UPDATE robots SET status = 'removed', why = ?, decided = ? WHERE id = ?").bind(why, Date.now(), id).run();
+  await logEv(env, { k: 'robot removed', ...robotEv(r), why, was: r.status });
+  return json({ ok: true, id, status: 'removed' });
+}
+
+async function robots(req, env, url) {
+  const q = url.searchParams, m = req.method;
+  if (m === 'GET') {
+    if (q.has('model')) return robotModel(req, env, url);
+    if (q.has('review')) {   // the owner's review link: the robot in test mode, whatever its status
+      const id = String(q.get('review')), r = await robotRow(env, id);
+      if (!r || r.status === 'removed' || !sameKey(q.get('t'), await reviewToken(env, id))) return notFound();
+      return json({ id: r.id, team: r.team, name: r.name, kind: r.kind, info: JSON.parse(r.info), profile: JSON.parse(r.profile), status: r.status });
+    }
+    if (q.has('status')) {   // the submitter's view: waiting, published, or rejected with the owner's reason
+      await expireUploads(env);
+      const id = String(q.get('status')), r = await robotRow(env, id);
+      if (!r) return notFound();
+      if (!sameKey(q.get('key'), await robotKey(env, id))) return json({ error: 'not your robot' }, 403);
+      return json({ id, status: r.status, why: r.why || '' });
+    }
+    if (q.has('pending')) {  // owner: every robot that is not removed, waiting ones first, with a review token each
+      if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+      await expireUploads(env);
+      const { results } = await env.DB.prepare("SELECT id, team, name, author, kind, info, size, tris, status, why, at, decided FROM robots WHERE status != 'removed' ORDER BY status != 'pending', at DESC").all();
+      const list = [];
+      for (const r of results) list.push({ id: r.id, team: r.team, name: r.name, by: r.author, kind: r.kind, info: JSON.parse(r.info), size: r.size, tris: r.tris,
+        status: r.status, why: r.why || '', at: r.at, decided: r.decided, t: await reviewToken(env, r.id) });
+      return json({ robots: list });
+    }
+    const { results } = await env.DB.prepare("SELECT * FROM robots WHERE status = 'approved' ORDER BY CAST(team AS INTEGER), name").all();
+    return json({ robots: results.map(robotPublic) });
+  }
+  if (m === 'PUT') return robotUpload(req, env, url);
+  if (m === 'POST') return q.has('approve') || q.has('reject') ? robotDecide(req, env, url) : robotSubmit(req, env);
+  if (m === 'DELETE') return robotRemove(req, env, url);
+  return json({ error: 'method' }, 405);
+}
+
 // ---------- TURN relay logins (same providers and variables as deploy/api/turn.js) ----------
 let turnCache = null;
 async function turn(env) {
@@ -334,8 +571,10 @@ export default {
     const url = new URL(req.url), p = url.pathname;
     if (!p.startsWith('/api/') && p !== '/admin') return env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    // bodies: JSON up to 16 KB; uploads (PUT) up to a recording or, on /api/robots, a robot model. The handlers that read
+    // a body check its real length too (a body can come without a Content-Length).
     const size = Number(req.headers.get('Content-Length') || 0);
-    if (size > (req.method === 'PUT' ? REP_MAX : 16384)) return json({ error: 'too large' }, 413);
+    if (size > (req.method !== 'PUT' ? JSON_MAX : p === '/api/robots' ? ROBOT_MAX : REP_MAX)) return json({ error: 'too large' }, 413);
     if (p === '/admin') return new Response(ADMIN_PAGE, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex',
       'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'" } });
     if (p === '/api/turn') return turn(env);
@@ -343,6 +582,7 @@ export default {
       await init(env);
       if (p === '/api/lb') return await leaderboard(req, env, url);
       if (p === '/api/rooms') return await rooms(req, env, url);
+      if (p === '/api/robots') return await robots(req, env, url);
       return json({ error: 'not found' }, 404);
     } catch (e) {
       console.error(e);
