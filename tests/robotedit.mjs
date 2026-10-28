@@ -42,9 +42,9 @@ out.readMs = Date.now() - t0;
 out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]') }; });
 // 2. parts: the AdvantageScope components get the robot type's roles in order
 await page.evaluate(() => { __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click(); });
-out.roles = await page.evaluate(() => Object.fromEntries(Object.entries(RI_EDITOR.roles).map(([k, v]) => [k, v.part + '@' + v.pivot.map(x => +x.toFixed(3)).join(',')])));
+out.roles = await page.evaluate(() => Object.fromEntries(RI_EDITOR.mechs.map(m => [m.type, (m.sel[0] && m.sel[0].comp) + '@' + m.pivot.map(x => +x.toFixed(3)).join(',')])));
 // try-it slider moves the hood in the preview without errors
-await page.evaluate(() => { const s = document.querySelector('[data-try="hood"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
+await page.evaluate(() => { const m = RI_EDITOR.mechs.find(x => x.type === 'hood'), s = m && document.querySelector('[data-try="' + m.id + '"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
 // 3. values, then save (builds the model)
 await page.evaluate(() => __ri.go(3));
 await page.evaluate(() => { const v = RI_EDITOR.vals; v.team = '7777'; v.name = 'Test Bot'; v.fireRate = 10; v.intakeRate = 30; v.cap = 40; });

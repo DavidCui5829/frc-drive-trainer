@@ -44,7 +44,7 @@ try {
   await a.evaluate(() => { nav('robots'); $('rImport').click(); });
   await a.setInputFiles('#riFileIn', fs.readdirSync(CAD).filter(f => /^(config\.json|model(_\d+)?\.glb)$/.test(f)).map(f => path.join(CAD, f)));
   await a.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
-  R.roles = await a.evaluate(() => { __ri.go(2); return Object.keys(RI_EDITOR.roles).sort(); });   // turret type is the default
+  R.roles = await a.evaluate(() => { __ri.go(2); return RI_EDITOR.mechs.map(m => m.type).sort(); });   // an AdvantageScope folder: turret type by default, one mechanism per component
   await a.evaluate(() => { __ri.go(3); Object.assign(RI_EDITOR.vals, { team: '9999', name: 'Cloud Bot', fireRate: 9 }); $('riNext').click(); });
   await a.waitForFunction(() => RI_EDITOR.step === 4 && RI_EDITOR.draft, null, { timeout: 300000 });
   await a.evaluate(() => $('riTest').click()); await a.waitForFunction(() => RI_EDITOR.testing && RP.key === RI_EDITOR.draft.key, null, { timeout: 120000 });

@@ -14,9 +14,11 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
    bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
    the front by 90° and flip Z-up exports. Every measurement can be edited.
-3. **Moving parts.** Pick the robot type (turret shooter or chassis-aimed shooter). For each part the type
-   moves (turret, hood, intake slide or slapdown, hopper slide), pick a part from the CAD tree (AdvantageScope
-   components, or named nodes of the GLB), check the pivot and direction, and drag a slider to see it move.
+3. **Mechanisms.** A list of the robot's moving parts, any number of each type (turret, hood, slapdown, linear intake,
+   hopper slide, elevator, arm, climber, other sliding / turning part). Parts are picked by clicking them in the view
+   (Bigger / Smaller walk the CAD tree, shift-click takes back, Box selects by area; merged meshes split into their
+   pieces), or come from a separately exported part file. Each has a hinge (clicked or typed), direction, travel and a
+   "try it" slider. Named sub-assemblies and AdvantageScope components are filled in automatically.
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel
    spin-up, hood and turret speed, shooting range. Defaults come from the CAD and from the built-in robot of the same
    type (9995 for turret shooters, 5829 for chassis-aimed ones).
@@ -67,9 +69,19 @@ test mode.
 
 ## As built: details and limits
 
-- Robot types: turret shooter (comp_0 turret, `hood` inside it, comp_1 intake slide) and chassis-aimed shooter (comp_0
-  hood, comp_1 slapdown, comp_2 hopper slide), the comp_N order of the sim's `animateComps`. A "Reversed" part is drawn
-  inside a mirrored wrapper node, so the sim's rotation (or slide) runs the other way with no change to the sim. A drive
+- Ownership: every triangle of the CAD belongs to the fixed robot, one mechanism, or nobody (a part file's copy in the
+  full robot, found by matching piece boxes like build_robot.mjs). Clicks, boxes and part files all write into that.
+- Model nodes: turret shooter: comp_0 = first turret with its `hood`, comp_1 = first linear intake; chassis-aimed:
+  comp_0 = first hood, comp_1 = first slapdown, comp_2 = first hopper slide (the comp_N the sim's `animateComps`
+  moves; a "Reversed" one sits in a mirrored wrapper so the sim's motion runs the other way). Other turrets are `tur_N`
+  with `tur_N_hood`; everything else is `mech_N`, moved by `riAnimate` (src/robot_editor.js, called from
+  `animateComps`) with the intake deploy, the shooting hood or nothing, from `RP.mechs`.
+- Several turrets (`RP.turrets`): `stepShooters` in sim_src.html runs `stepShooter` once per turret, swapping in that
+  turret's state (angle, hood, flywheel, feeder queue, fire latch; turret 1's stays in RS for the HUD, online play and
+  replays), its position, shooter height and feed point. Fuel on the hopper floor heads for the nearest turret's feed
+  (`hopFeedOf`), and the belts run while any turret is feeding. Each turret's feed point is 9995's offset turned toward
+  the robot's centre line, inside the hopper. One turret: exactly the old code path. Online and replays show the
+  extra turrets at rest. A drive
   base only (kind `none`) is not offered: the sim always draws those as the MK5n base.
 - The profile is the built-in robot of the same type (`ROBOTS['9995']` / `['5829']`) with the measured size, the
   picked pivots (turret position and shooter height, or hood pivot and shot position, follow them), the intake zone

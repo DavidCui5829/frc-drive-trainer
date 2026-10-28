@@ -59,6 +59,7 @@ run battery.mjs "$D"
 run robotswap.mjs "$D"
 run robotedit.mjs "$D"
 run robotglb.mjs "$D"
+run robotmulti.mjs "$D"
 run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
 run lbview.mjs "$D"

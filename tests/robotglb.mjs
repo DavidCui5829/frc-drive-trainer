@@ -1,6 +1,8 @@
 // Robot editor with a single GLB (cad/drivebase/mk5n_drivebase.glb, a raw Onshape export: Z up, CAD origin, named
-// sub-assemblies): the page finds the up axis, stands it on the floor, centres it on its wheels (modules at
-// +-10.875 in), lists its named parts without wrappers or 'occurrence of' copies, and turning the front swaps X and Y.
+// sub-assemblies): the page finds the up axis, stands it on the floor and centres it on its wheels (modules at
+// +-10.875 in); turning the front swaps X and Y. Picking parts in the view: a click takes the named part under the
+// cursor, Bigger takes its sub-assembly, Smaller goes back, shift-click takes it back out, Box takes everything inside a
+// dragged box, and Hinge puts the pivot where you click.
 // Usage: node tests/robotglb.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path'; import { fileURLToPath } from 'node:url';
@@ -14,12 +16,23 @@ await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() 
 await page.evaluate(() => { window.__noReload = 1; nav('robots'); $('rImport').click(); });
 await page.setInputFiles('#riFileIn', [path.join(HERE, '..', 'cad', 'drivebase', 'mk5n_drivebase.glb')]);
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
-const r = await page.evaluate(() => { const E = RI_EDITOR, M = E.M, f = x => x == null ? null : +x.toFixed(4); return { up: E.orient.up, shift: E.shift.map(f), modX: f(M.modX), modY: f(M.modY), hx: f(M.hx), hy: f(M.hy), height: f(M.heightCAD), notes: M.notes, mods: Object.keys(M.modules), parts: E.parts.length, first: E.parts.slice(0, 6).map(p => p.label + ' ' + p.tris), all: E.parts.map(p => p.label).join('|') }; });
+const r = await page.evaluate(() => { const E = RI_EDITOR, M = E.M, f = x => x == null ? null : +x.toFixed(4); return { up: E.orient.up, shift: E.shift.map(f), modX: f(M.modX), modY: f(M.modY), hx: f(M.hx), hy: f(M.hy), height: f(M.heightCAD), notes: M.notes, mods: Object.keys(M.modules) }; });
 // rotate the front 90 degrees: X and Y swap
 await page.evaluate(() => document.querySelector('[data-yaw="1"]').click());
 r.turned = await page.evaluate(() => ({ modX: +RI_EDITOR.M.modX.toFixed(4), modY: +RI_EDITOR.M.modY.toFixed(4), hx: +RI_EDITOR.M.hx.toFixed(4) }));
+await page.evaluate(() => document.querySelector('[data-yaw="0"]').click());
+// picking: an arm, clicked in the middle of the view (the drive base), then Bigger, Smaller, shift-click, Box, Hinge
+r.pick = await page.evaluate(() => { const E = RI_EDITOR, cnt = m => m.sel.reduce((a, s) => a + (s.k === 'tris' ? s.tris.length : 1e6), 0), n = () => { const m = E.mechs.find(x => x.id === E.act); return m.sel.length ? __ri.owners() && [...__ri.owners().values()].reduce((a, o) => a + o.filter(w => w === E.mechs.indexOf(m) + 1).length, 0) : 0; };
+  __ri.go(2); __ri.addMech('arm'); __ri.view3d(); const o = {};
+  o.hit = __ri.pickAt(0, -0.1, false); o.one = n(); o.node1 = E.pick.last && E.pick.last.s && E.pick.last.s.node.name;
+  __ri.grow(1); o.bigger = n(); o.node2 = E.pick.last.s.node.name; __ri.grow(-1); o.smaller = n();
+  __ri.pickAt(0, -0.1, true); o.back = n();
+  __ri.boxSelect([-0.15, -0.3], [0.15, 0.1], false); o.box = n();
+  const m = E.mechs.find(x => x.id === E.act), p0 = m.pivot.slice(); E.pick.mode = 'hinge'; __ri.pickAt(0, -0.1, false); o.hinge = { moved: m.pivot.some((v, i) => Math.abs(v - p0[i]) > 1e-3), set: m.pivotSet };
+  return o; });
 console.log(JSON.stringify(r));
-const near = (a, b) => Math.abs(a - b) <= 0.003, labels = r.all;
-const ok = r.up === 'z' && near(r.modX, 10.875 * 0.0254) && near(r.modY, 10.875 * 0.0254) && !r.notes.length && r.mods.length === 4 && r.parts > 10 && r.parts < 400 &&
-  !/(^|\|)(occurrence of|mesh\d)/i.test(labels) && /SDS MK5n/.test(labels) && near(r.turned.modX, r.modY) && near(r.turned.hx, r.hy) && !errs.length;
+const near = (a, b) => Math.abs(a - b) <= 0.003, P = r.pick;
+const ok = r.up === 'z' && near(r.modX, 10.875 * 0.0254) && near(r.modY, 10.875 * 0.0254) && !r.notes.length && r.mods.length === 4 &&
+  near(r.turned.modX, r.modY) && near(r.turned.hx, r.hy) &&
+  P.hit && P.one > 0 && P.bigger > P.one && P.smaller === P.one && P.back === 0 && P.box > 0 && P.hinge.moved && P.hinge.set && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);

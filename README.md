@@ -678,10 +678,22 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
 2. **Size.** The page finds the floor, the four wheels, the bumpers and the frame. Turn the front until the gold arrow
    points out of the intake side (single GLB only; an AdvantageScope folder brings its own orientation). Fix any
    measurement that is wrong.
-3. **Parts.** Pick the robot type (turret shooter like 9995, or chassis-aimed shooter like 5829). For each part that
-   type moves (turret, hood, intake slide or slapdown, hopper slide), pick it from the list (AdvantageScope components,
-   or the GLB's named sub-assemblies), check its pivot (the red dot) and direction, and drag **Try it**.
-4. **Values.** Name, team number, mass, inertia, intake rate, slide travel, hopper capacity and belt speed, fire rate,
+3. **Mechanisms.** A list of the robot's moving parts, each with a type: **turret**, **hood**, **slapdown intake**,
+   **linear intake**, **hopper slide** (these play the game: every turret aims and shoots, and the first of each other
+   type drives the intake and the shot), or **elevator**, **arm**, **climber**, **other: slides**, **other: turns**
+   (these move with the intake, the shooting hood or not at all, and do not change the game). Add as many as the robot
+   has, e.g. two turrets. Named sub-assemblies are found automatically ("Turret Left", "Hood"…), an AdvantageScope
+   folder gives one per component. For each one:
+   - **Select parts**, then click its parts in the view. A click takes the named part under the cursor; **Bigger** /
+     **Smaller** walk up and down the CAD tree (a plate → its sub-assembly → the whole turret); shift-click takes a
+     part back; **Box** drags a box around parts. A CAD merged into one mesh per colour is picked by its separate
+     pieces instead.
+   - Or **Part file…**: a separately exported GLB of just that mechanism, exported from the full robot assembly with
+     everything else hidden (so it keeps its place). Its copy inside the full-robot file is left out automatically; a
+     part exported from its own sub-assembly is flagged because it will not line up.
+   - **Hinge**: click where it turns (the red dot and line), or type it. Check **Direction**, **Travel** and **Try it**.
+   The robot type follows: a turret makes it a turret shooter, otherwise pick chassis-aimed.
+4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate (per turret),
    flywheel spin-up and idle, hood speed and travel, shot range, turret speed.
 5. **Save draft.** The page builds the sim model (the CAD's own swerve modules cut out so the sim's MK5n modules show,
    bumpers tagged for the alliance colour, simplified to 150k triangles) and keeps it in this browser.
@@ -739,6 +751,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `cf.test.mjs` | node + local Worker (wrangler dev, fresh D1/KV): seeded scores and recordings, ranks and upload keys, old-page refusal, recordings (wrong key, not a replay, upload, fetch, view, pruning), owner key for logs and views, settings cleaned into the log, open rooms, TURN |
 | `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
 | `robotedit.mjs <dist> [cad folder]` | robot editor end to end: imports the 5829 CAD folder through the file input, checks the measurements and parts, saves, test-drives (drive, intake, shoot, hood and slapdown collisions), Esc, submits to a stubbed API, reloads |
+| `robotmulti.mjs <dist>` | two-turret robot built in the page and imported: both turrets and their hoods found by name, `tur_1` / `tur_1_hood` in the model, both turrets aim and fire from their own muzzles, the fuel scores |
+| `robotglb.mjs <dist>` | a raw Onshape GLB (the MK5n): up axis, floor and wheel centring, front turned; picking parts by click, Bigger / Smaller through the CAD tree, shift-click back, Box, Hinge |
 | `cfrobots.test.mjs` | the Worker's `/api/robots` on a local Worker: submit, upload, every refusal, owner list, review token, approve, reject, withdraw, remove, limits |
 | `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
