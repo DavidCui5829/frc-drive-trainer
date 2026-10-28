@@ -33,7 +33,7 @@ const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.2
 #scr-rimport .ri-view canvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;cursor:grab}
 #scr-rimport .ri-view .ri-cap{position:absolute;left:10px;bottom:8px;color:var(--fg-3);font:500 12px var(--f-body)}
 #scr-rimport .ri-panel{display:flex;flex-direction:column;gap:var(--sp-3)}
-#scr-rimport .ri-panel .sx-row{padding:6px 0}#scr-rimport .ri-list{max-height:260px;overflow:auto;border:1px solid var(--stroke);border-radius:var(--r-1)}
+#scr-rimport .ri-panel .sx-row{flex-direction:column;align-items:stretch;gap:6px;padding:8px 0;min-height:0}#scr-rimport .ri-panel .sx-ctl,#scr-rimport .ri-panel .sx-box{width:100%}#scr-rimport .ri-panel .sx-box{box-sizing:border-box;height:40px}#scr-rimport .ri-panel .sx-lab small{max-width:none}#scr-rimport .ri-list{max-height:260px;overflow:auto;border:1px solid var(--stroke);border-radius:var(--r-1)}
 #scr-rimport .ri-list button{all:unset;display:block;cursor:pointer;padding:6px 10px;font:500 14px var(--f-body);color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scr-rimport .ri-list button:hover,#scr-rimport .ri-list button[aria-pressed=true]{background:var(--s-2);color:var(--fg)}
 #scr-rimport .ri-kv{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font:500 14px var(--f-body);color:var(--fg-2)}
@@ -223,12 +223,13 @@ let V3=null;
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
   if(E.step>=3&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){$('riCap').textContent='As the sim draws it · drag to turn';pvDraw(E.draft.key,cv,E.view.yaw);return;}
   if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
-  if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x2b2b2b,1.0));const d=new THREE.DirectionalLight(0xffffff,1.5);d.position.set(2,4,3);V3.scene.add(d);
+  if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
     const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
   // shallow clones of the raw scenes (geometry shared) under one group that applies the robot frame; the originals stay
   // parentless so records() measures them in their own scene frame
   if(V3.src!==E.src){V3.root.clear();const map=new Map(),pair=(a,b)=>{map.set(a,b);a.children.forEach((c,i)=>pair(c,b.children[i]));};
-    for(const s of [E.src.base,...E.src.comps])if(s){const c=s.clone();pair(s,c);V3.root.add(c);}
+    const mats=new Map(),matte=m=>{if(!mats.has(m)){const c=m&&m.color?m.color:new THREE.Color(0.6,0.6,0.6),t=m&&m.transparent;mats.set(m,new THREE.MeshLambertMaterial({color:c,transparent:!!t,opacity:t?Math.max(0.25,m.opacity):1,side:THREE.DoubleSide}));}return mats.get(m);};
+    for(const s of [E.src.base,...E.src.comps])if(s){const c=s.clone();pair(s,c);c.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(matte):matte(o.material);});V3.root.add(c);}
     V3.src=E.src;for(const p of E.parts){p.view=map.get(p.node);p.rest=p.view.matrix.clone();}}
   V3.root.matrixAutoUpdate=false;V3.root.matrix.copy(frameMatrix());
   // moving parts at their "try it" positions
@@ -245,7 +246,8 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
     const bx=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*hx,0.1,2*hy)),new THREE.LineBasicMaterial({color:0xffd21f}));bx.position.y=0.05+((val('bumperBottom')||0.03));V3.marks.add(bx);
     const mx=val('modX'),my=val('modY');if(mx&&my)for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.01,24),new THREE.MeshBasicMaterial({color:0x4ade80}));c.position.set(a*mx,0.005,b*my);V3.marks.add(c);}}
   for(const r of Object.keys(E.roles)){const s=new THREE.Mesh(new THREE.SphereGeometry(0.02,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...E.roles[r].pivot);s.renderOrder=9;V3.marks.add(s);}
-  const W=cv.width,H=cv.height,d=1.9/E.view.zoom,cam=V3.cam;cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,0.25+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,0.25,0);cam.updateProjectionMatrix();
+  const W=cv.width,H=cv.height,cam=V3.cam,ht=(M&&M.heightCAD)||0.5,rad=M?Math.hypot((val('hx')||M.hx)+0.4,val('hy')||M.hy,ht/2):0.8,d=rad/Math.sin(cam.fov*DEG/2)/E.view.zoom,cy=ht/2;
+  cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,cy+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();
   if(PV.r.domElement.width!==W||PV.r.domElement.height!==H)PV.r.setSize(W,H,false);PV.r.render(V3.scene,cam);const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(PV.r.domElement,0,0,W,H);}
 function orbit(cv){let d=null;cv.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
   cv.addEventListener('pointermove',e=>{if(!d)return;E.view.yaw+=(e.clientX-d.x)*0.01;E.view.pitch=clamp(E.view.pitch+(e.clientY-d.y)*0.01,-0.2,1.4);d={x:e.clientX,y:e.clientY};view3d();});
