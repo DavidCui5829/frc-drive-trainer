@@ -12,7 +12,7 @@ const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=6e6;
 // moving parts each robot type animates, in the comp_N order of the sim's robot-assembly code (animateComps)
 const ROLES={turret:[['turret','Turret','turns about the vertical axis'],['hood','Hood','tilts on the turret (side-to-side hinge)'],['slide','Intake slide','slides forward']],
   dumper:[['hood','Hood','tilts (side-to-side hinge)'],['slap','Slapdown intake','swings down (side-to-side hinge)'],['hopper','Hopper slide','slides forward']],none:[]};
-const TYPES=[['turret','Turret shooter','like 9995: aims with a turret, shoots on the move'],['dumper','Chassis-aimed shooter','like 5829: turns the robot to aim'],['none','Drive base only','no mechanisms']];
+const TYPES=[['turret','Turret shooter','like 9995: aims with a turret, shoots on the move'],['dumper','Chassis-aimed shooter','like 5829: turns the robot to aim']];   // a drive base only (kind 'none') is always drawn as the sim's MK5n base, so it is not offered here
 const BASE={turret:'9995',dumper:'5829',none:'mk5n'};
 const STEPS=['CAD','Size','Parts','Values','Test'];
 const clean=(s,n)=>String(s==null?'':s).replace(/[<>&"'`\\]/g,'').trim().slice(0,n||40);

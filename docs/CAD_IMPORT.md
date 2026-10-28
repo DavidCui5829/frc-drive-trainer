@@ -1,6 +1,6 @@
 # CAD import, test and publish (design)
 
-Status: in progress on branch `claude/cad-import-editor` (on top of the importer from PR #2 and the latest `main`).
+Status: built on branch `claude/cad-import-editor` (on top of the importer from PR #2 and the latest `main`). How to use it: README 6.7.
 
 A person imports their robot's CAD in the browser, sets its values, drives it in the sim to test it, and submits it.
 The owner approves it on `/admin`, and from then on everyone can pick it on the Robots screen. No robot code is needed.
@@ -14,7 +14,7 @@ Robots screen → **Import robot** → the editor screen (`#scr-rimport`), in st
 2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
    bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
    the front by 90° and flip Z-up exports. Every measurement can be edited.
-3. **Moving parts.** Pick the robot type (turret shooter, chassis-aimed shooter, drive base). For each part the type
+3. **Moving parts.** Pick the robot type (turret shooter or chassis-aimed shooter). For each part the type
    moves (turret, hood, intake slide or slapdown, hopper slide), pick a part from the CAD tree (AdvantageScope
    components, or named nodes of the GLB), check the pivot and direction, and drag a slider to see it move.
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel
@@ -64,3 +64,21 @@ Owner failures answer 404 like the other owner routes. Events go to the activity
 
 The owner's review link opens the site with `?robotReview=<id>&t=<token>`, which loads that robot (even pending) in
 test mode.
+
+## As built: details and limits
+
+- Robot types: turret shooter (comp_0 turret, `hood` inside it, comp_1 intake slide) and chassis-aimed shooter (comp_0
+  hood, comp_1 slapdown, comp_2 hopper slide), the comp_N order of the sim's `animateComps`. A "Reversed" part is drawn
+  inside a mirrored wrapper node, so the sim's rotation (or slide) runs the other way with no change to the sim. A drive
+  base only (kind `none`) is not offered: the sim always draws those as the MK5n base.
+- The profile is the built-in robot of the same type (`ROBOTS['9995']` / `['5829']`) with the measured size, the
+  picked pivots (turret position and shooter height, or hood pivot and shot position, follow them), the intake zone
+  moved with the bumper front, and the person's values. Its hopper ramp and turret-base block (9995 CAD features) are
+  dropped. Profiles never use the sim's own cache keys (`_base`, `_hoodProf`, `_slapF`, `_slots`); drafts mark their
+  origin in `_from`.
+- The Worker keeps one upload per robot, needs a reason to reject, expires uploads not finished within an hour
+  (status `removed`, "upload not finished"), keeps removed and rejected rows 30 days (so the daily cap counts them),
+  rate-limits model uploads (10 a minute), cleans profile keys to `^[A-Za-z][A-Za-z0-9]{0,23}$` and strings to
+  `[A-Za-z0-9 ._-]` (24 characters), and keeps only plain text in card fields and reasons.
+- Not verified: the Worker's real Cloudflare limits (KV consistency, CPU time on large GLB JSON) and whether the Vercel
+  copy's rewrite accepts a 6 MB upload.

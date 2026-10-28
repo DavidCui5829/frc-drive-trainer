@@ -31,7 +31,7 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 3. [Repository layout](#3-repository-layout)
 4. [How the simulator is put together](#4-how-the-simulator-is-put-together) (PathPlanner autos: [4.9](#49-pathplanner-autos))
 5. [Where every number comes from](#5-where-every-number-comes-from)
-6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models)
+6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models) (import your robot in the page: [6.7](#67-importing-a-robot-in-the-page-cad-values-test-drive-approval))
 7. [Testing](#7-testing)
 8. [Deploying](#8-deploying)
 9. [**Next year: porting to a new game**](#9-next-year-porting-to-a-new-game)
@@ -230,7 +230,8 @@ deploy/vercel.json        static hosting config (cache headers)
 pipeline/                 Node scripts that turn CAD exports into assets/ (section 6)
   import_robot.mjs, import/  team robot importer: CAD + robot code -> robots/<key>/ (6.6)
 robots/<key>/             imported robots: robot.json (input), profile.json + report.md (+ model.glb); build.py adds them
-src/robot_import.js       adds imported robots to the menus (build.py injects it)
+src/robot_import.js       imported, draft and community robots before the sim reads ROBOTS (build.py injects it)
+src/robot_editor.js       the in-page robot editor (6.7), injected after the sim's script with src/robot_cad.js (CAD maths)
   inspect/                measuring helpers used while tuning (footprints, widths, node trees, materials)
 cad/                      the raw inputs the assets were built from
   field/andymark_perimeter.glb        FE-2026-03 AndyMark perimeter assembly (REUSABLE NEXT YEAR)
@@ -661,6 +662,40 @@ imported. An imported robot works offline and on Vercel; online, every player in
 (`tests/fixtures/code/`, copied from `awtybots/Offseason-Kraken` NTX @ 694b80f and `awtybots/Goldfire4-Rookie` @ c8166f5)
 and their CAD; `tests/import.mjs` checks the result against the hand-made `ROBOTS` entries.
 
+### 6.7 Importing a robot in the page: CAD, values, test drive, approval
+
+Anyone can bring their own robot into the sim without the repo or any tools. Design notes: [`docs/CAD_IMPORT.md`](docs/CAD_IMPORT.md).
+
+**For a team**
+
+1. **Robots → Import robot.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
+   of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y
+   axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo). Draco and meshopt
+   compressed files load.
+2. **Size.** The page finds the floor, the four wheels, the bumpers and the frame. Turn the front until the gold arrow
+   points out of the intake side (single GLB only; an AdvantageScope folder brings its own orientation). Fix any
+   measurement that is wrong.
+3. **Parts.** Pick the robot type (turret shooter like 9995, or chassis-aimed shooter like 5829). For each part that
+   type moves (turret, hood, intake slide or slapdown, hopper slide), pick it from the list (AdvantageScope components,
+   or the GLB's named sub-assemblies), check its pivot (the red dot) and direction, and drag **Try it**.
+4. **Values.** Name, team number, mass, inertia, intake rate, slide travel, hopper capacity and belt speed, fire rate,
+   flywheel spin-up and idle, hood speed and travel, shot range, turret speed.
+5. **Save draft.** The page builds the sim model (the CAD's own swerve modules cut out so the sim's MK5n modules show,
+   bumpers tagged for the alliance colour, simplified to 150k triangles) and keeps it in this browser.
+6. **Test robot** drops you into free drive with it (bar: Load fuel, Reset robot, Back to editor; Esc goes back too).
+   Change values and test again as often as you like.
+7. **Submit for approval** sends the model and values to the site owner. The editor shows the answer (waiting,
+   approved, or not approved with the owner's reason).
+
+Drafts and community robots are singleplayer only (online and splitscreen switch back to a built-in robot), are not
+ranked on the leaderboard, and use the hopper shape, intake zone and fuel paths of the built-in robot of their type. A
+"drive base only" robot is not offered yet (the sim always draws those as its MK5n base).
+
+**For the owner:** `/admin` → **Robots** lists submissions (waiting first) with **Test in sim** (opens the site with
+`?robotReview=<id>&t=<token>`, which loads the robot, even unapproved, straight into a test drive), **Approve**,
+**Reject** (with a reason the submitter sees) and, once approved, **Remove**. Approved robots appear on every
+browser's Robots screen within a minute; their models are kept in each browser after the first load.
+
 ## 7. Testing
 
 ```bash
@@ -700,6 +735,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
 | `cf.test.mjs` | node + local Worker (wrangler dev, fresh D1/KV): seeded scores and recordings, ranks and upload keys, old-page refusal, recordings (wrong key, not a replay, upload, fetch, view, pruning), owner key for logs and views, settings cleaned into the log, open rooms, TURN |
 | `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
+| `robotedit.mjs <dist> [cad folder]` | robot editor end to end: imports the 5829 CAD folder through the file input, checks the measurements and parts, saves, test-drives (drive, intake, shoot, hood and slapdown collisions), Esc, submits to a stubbed API, reloads |
+| `cfrobots.test.mjs` | the Worker's `/api/robots` on a local Worker: submit, upload, every refusal, owner list, review token, approve, reject, withdraw, remove, limits |
+| `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
@@ -753,6 +791,9 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
+  - **Community robots (`/api/robots`, 6.7):** submissions live in D1 (`robots` table) and their models in KV
+    (`robot:<id>`, at most 6 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
+    approves them on `/admin` → Robots. No setup beyond the existing bindings.
   - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
     connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the

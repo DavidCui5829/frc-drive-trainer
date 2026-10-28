@@ -57,6 +57,7 @@ run cfsite.mjs
 run admin.mjs
 run battery.mjs "$D"
 run robotswap.mjs "$D"
+run robotedit.mjs "$D"
 run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
 run lbview.mjs "$D"
@@ -78,6 +79,7 @@ node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
 node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
+run robotpublish.mjs
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"
