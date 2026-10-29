@@ -108,8 +108,13 @@ starting spots, and the host's Start / End match. Every join step has a time lim
 AUTO in a room is each driver's own pick in the lobby (**I drive**, **Robot auto** or **Hold still**; locked during a
 match): it travels with the joiner's info and `pref` messages, the host runs it for that robot, the lobby list shows it,
 and the joiner predicts its own robot with the same pick. Room matches always have AUTO (no Skip), and PathPlanner autos
-are single player (a PathPlanner pick falls back to I drive). Snapshots are timed by the
-host's clock, and the others are drawn 80-350 ms behind depending on how late snapshots arrive (a relay over TCP
+are single player (a PathPlanner pick falls back to I drive). The host sends 30 snapshots a second on a "fast lane": a
+second WebRTC data channel on the same link that is unordered and never resends (`maxRetransmits: 0`), so a lost
+snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
+lossy link; controls and pings use it too. Fuel goes as a keyframe (every fuel, on the reliable channel) once a second
+plus, in each snapshot, only the fuel that differs from that keyframe, so a lost snapshot never leaves fuel wrong. Room,
+roster and match events stay on the reliable channel. Snapshots are timed by the
+host's clock, and the others are drawn 60-350 ms behind depending on how late snapshots arrive (a relay over TCP
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
 **Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
@@ -642,7 +647,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
 | `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
 | `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: the room falls back to I drive (no PathPlanner run, robots move only when driven, the joiner's prediction stays on the host's pose); single player falls back to I drive and the driver can drive during AUTO |
-| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms) on both channels: the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `netloss.mjs` | joiner loses 15% of the fast lane: the host's robot keeps moving smoothly, drawn at most 150 ms behind, every snapshot's fuel matches the host's exactly, and controls arrive on the fast lane |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
 | `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all; a fresh profile and an old saved robot-AUTO both end on "I drive"; the CAD-height option is gone; each score and replay carries its settings |
