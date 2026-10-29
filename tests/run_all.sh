@@ -78,6 +78,7 @@ node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
 node cf.test.mjs || fail=1
+node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"
