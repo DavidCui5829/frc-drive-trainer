@@ -66,7 +66,7 @@ const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.2
 #scr-rimport .ri-drafts .ri-d b{color:var(--fg)}
 @media (max-width:860px){#scr-rimport .ri-grid{grid-template-columns:1fr}#scr-rimport .ri-view{top:0;box-shadow:0 8px 16px rgba(0,0,0,.45)}#scr-rimport .ri-view canvas{max-height:38vh;object-fit:contain}}
 #riBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:12px;background:rgba(8,12,10,.86);border:1px solid var(--stroke);z-index:30;pointer-events:auto}
-#riBar[hidden]{display:none}#riBar span{color:var(--fg-2);font:600 14px var(--f-body);padding:0 6px}#riBar b{color:var(--gold-2)}
+#riBar[hidden]{display:none}#riBar span{color:var(--fg-2);font:600 14px var(--f-body);padding:0 6px}#riBar b{color:var(--gold-2)}#riBar #riBarShot{color:var(--fg-3);font-weight:500}#riBar #riBarShot.warn{color:var(--gold-2)}
 #riBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:600 14px var(--f-body)}#riBar button:hover{border-color:var(--gold-2)}`;
 function buildScreen(){if($('scr-rimport'))return;
   const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
@@ -87,7 +87,7 @@ function buildScreen(){if($('scr-rimport'))return;
   orbit($('riCv'));
   // test-drive bar (like the replay bar): back to the editor, reset, load fuel
   const bar=document.createElement('div');bar.id='riBar';bar.className='hud';bar.hidden=true;bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Robot test controls');
-  bar.innerHTML=`<span>Testing <b id="riBarName"></b></span><button id="riBarFuel">Load fuel</button><button id="riBarReset">Reset robot</button><button id="riBarEdit">Back to editor</button>`;
+  bar.innerHTML=`<span>Testing <b id="riBarName"></b></span><span id="riBarShot" aria-live="polite"></span><button id="riBarFuel">Load fuel</button><button id="riBarReset">Reset robot</button><button id="riBarEdit">Back to editor</button>`;
   document.body.appendChild(bar);
   $('riBarFuel').onclick=()=>{if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));};
   $('riBarReset').onclick=()=>{spawnPlayer();if(hasMech())resetMech();};
@@ -562,7 +562,7 @@ function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.ind
 function startTest(){const d=E.draft;if(!d||E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
   if(!E.prev&&!(RP._draft||RP._community))E.prev=rkey();
   status(`<span class="netwait"><span class="spin"></span>Loading ${h(d.info.name)}…</span>`);
-  swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;});}
+  swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;});}
 // back from a test drive to the editor (the draft stays the robot until you leave the editor)
 function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){lastScr='test';openMenu();nav('rimport');go(E.draft?4:E.step);}}
 // leaving the editor puts the robot you had back (a draft is only driven while testing it)
@@ -616,6 +616,10 @@ window.riNav=function(scr){buildScreen();
   lastScr=scr;};
 // the test bar only shows while the draft is being driven
 setInterval(()=>{if(E.testing&&(!RP||!(RP._draft||RP._community))){E.testing=false;const b=$('riBar');if(b)b.hidden=true;}},500);
+// while testing, the bar says what the shooter is doing: the fuel on board, and while shoot is held why it is not firing
+setInterval(()=>{const el=$('riBarShot');if(!el||!E.testing||typeof RS==='undefined')return;const why=RS.shot&&RS.shot.why,empty=!RS.held&&!(RS.feedQ&&RS.feedQ.length);
+  const t=!RS.shoot?`Fuel ${RS.held}/${RP.cap||0}`:empty?'Hopper empty: Load fuel, or intake some':why?'Not shooting: '+why:'Shooting';
+  if(el.textContent!==t){el.textContent=t;el.className=RS.shoot&&t!=='Shooting'?'warn':'';}},200);
 // boot: a draft (or uncached community robot) is never the boot robot; robot_import.js swapped it, put the mass back
 if(S._riReset){delete S._riReset;S.mass=RP.mass;S.moi=RP.moi;saveS();sizeBot(player);}
 // the editor screen and the Robots screen's Import button exist from the start (the sim's first nav ran before this script)

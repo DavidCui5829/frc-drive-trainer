@@ -704,7 +704,9 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
    flywheel spin-up and idle, hood speed and travel, shot range, turret speed.
 5. **Save draft.** The page builds the sim model (the CAD's own swerve modules cut out so the sim's MK5n modules show,
    bumpers tagged for the alliance colour, simplified to 150k triangles) and keeps it in this browser.
-6. **Test robot** drops you into free drive with it (bar: Load fuel, Reset robot, Back to editor; Esc goes back too).
+6. **Test robot** drops you into free drive with it, hopper loaded (bar: Load fuel, Reset robot, Back to editor; Esc goes
+   back too). The bar shows the fuel on board and, while shoot is held, why it is not firing (spinning up, aiming, out of
+   range, hopper empty…).
    Change values and test again as often as you like.
 7. **Submit for approval** sends the model and values to the site owner. The editor shows the answer (waiting,
    approved, or not approved with the owner's reason).
@@ -760,6 +762,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
 | `robotedit.mjs <dist> [cad folder]` | robot editor end to end: imports the 5829 CAD folder through the file input, checks the measurements and parts, saves, test-drives (drive, intake, shoot, hood and slapdown collisions), Esc, submits to a stubbed API, reloads |
 | `robotmulti.mjs <dist>` | two-turret robot built in the page and imported: both turrets and their hoods found by name, `tur_1` / `tur_1_hood` in the model, both turrets aim and fire from their own muzzles, the fuel scores |
+| `robotshootkey.mjs <dist>` | turret picked by hand on a robot with plain part names; the test drive starts loaded, the real shoot key (Space) fires every fuel from the turret, and the test bar shows the fuel, why it is not firing and an empty hopper |
 | `robotglb.mjs <dist>` | a raw Onshape GLB (the MK5n): up axis, floor and wheel centring, front turned; picking parts by click, Bigger / Smaller through the CAD tree, shift-click back, Box, Hinge |
 | `cfrobots.test.mjs` | the Worker's `/api/robots` on a local Worker: submit, upload, every refusal, owner list, review token, approve, reject, withdraw, remove, limits |
 | `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
