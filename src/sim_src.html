@@ -814,7 +814,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={netStats:false,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -3993,7 +3993,30 @@ function syncBotMesh(bot,mesh){
   if(mesh.userData.rsl){const en=!battery.brown&&robotsEnabled()&&!paused;mesh.userData.rsl.emissiveIntensity=(!en||(simTime*2)%1<0.5)?1.2:0.03;}
 }
 let lastT=performance.now(),scrTick=0;
-function frame(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
+/* network stats panel (Settings, Network stats; online only). Measured: ping and route from the browser's own connection
+   stats (selected candidate pair), bytes per second of the whole link (transport stats), messages on the fast lane, lost
+   snapshots (gaps in their numbers), frame rate and the time each frame's work takes, corrections to this page's robot.
+   Jitter is the 90th percentile of how late snapshots arrived over 2 s. Read once a second, nothing on the hot path. */
+const NETSTAT={el:null,last:0,fr:0,work:0,workMax:0,inM:0,inB:0,outM:0,outB:0,drop:0,ks:[],corr:0,snaps:0,pc:{},txt:''};
+function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&SPLIT;if(!on){if(N.el)N.el.style.display='none';N.last=now;return;}
+  if(!N.el){N.el=document.createElement('div');N.el.style.cssText='position:fixed;left:8px;bottom:8px;z-index:60;pointer-events:none;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#d8f0dc;background:rgba(4,10,6,.78);border:1px solid rgba(160,200,150,.25);border-radius:6px;padding:6px 9px;white-space:pre';document.body.appendChild(N.el);}
+  N.el.style.display='';if(now-N.last<1000)return;const sec=(now-N.last)/1000;N.last=now;
+  const conns=ONL.role==='host'?[...ONL.conns.entries()]:ONL.host?[[ONL.host,null]]:[];
+  for(const [conn,c] of conns){const pc=conn.peerConnection;if(!pc||!pc.getStats)continue;const key=c?c.name:'host';
+    pc.getStats().then(st=>{const by={};st.forEach(r=>{by[r.id]=r;});let pair=null,tr=null;st.forEach(r=>{if(r.type==='transport'){tr=r;if(r.selectedCandidatePairId)pair=by[r.selectedCandidatePairId];}});
+      const l=pair&&by[pair.localCandidateId]||{},rm=pair&&by[pair.remoteCandidateId]||{},prev=N.pc[key]||{};
+      N.pc[key]={rtt:pair&&pair.currentRoundTripTime!=null?Math.round(pair.currentRoundTripTime*1000):null,route:(l.candidateType==='relay'||rm.candidateType==='relay')?'relay'+(l.relayProtocol?' '+l.relayProtocol:''):pair?'direct '+(l.protocol||''):'?',
+        tx:tr?tr.bytesSent:0,rx:tr?tr.bytesReceived:0,txs:tr&&prev.tx!=null?(tr.bytesSent-prev.tx)/sec/1024:null,rxs:tr&&prev.rx!=null?(tr.bytesReceived-prev.rx)/sec/1024:null,state:pc.connectionState};}).catch(()=>{});}
+  const ks=N.ks.splice(0);let lost=null;if(ks.length>1){const lo=Math.min(...ks),hi=Math.max(...ks);lost=Math.max(0,(hi-lo+1)-new Set(ks).size);lost=Math.round(100*lost/(hi-lo+1));}
+  const f=x=>x==null?'–':x.toFixed?x.toFixed(1):x,L=[];
+  L.push((ONL.role==='host'?'HOST':'JOINER')+' · room '+ONL.code+' · '+Math.round(N.fr/sec)+' fps · frame work '+f(N.work/Math.max(1,N.fr))+' ms (max '+f(N.workMax)+')');
+  for(const [k,v] of Object.entries(N.pc))L.push(k+': '+(v.rtt!=null?v.rtt+' ms':'– ms')+' · '+v.route+' · '+v.state+' · up '+f(v.txs)+' / down '+f(v.rxs)+' KB/s');
+  L.push('fast lane: '+Math.round(N.outM/sec)+' out / '+Math.round(N.inM/sec)+' in msg/s · '+f(N.outB/sec/1024)+' / '+f(N.inB/sec/1024)+' KB/s'+(N.drop?' · '+N.drop+' held back':''));
+  if(ONL.role==='client')L.push('ping (game) '+Math.round(ONL.rtt)+' ms · jitter p90 '+Math.round(ONL.lateMax||0)+' ms · buffer '+Math.round(ONL.delay||0)+' ms · lost '+(lost==null?'–':lost+'%')+' · host speed '+f((ONL.rate||1)*100)+'%');
+  if(ONL.role==='client')L.push('corrections to my robot: '+f(N.corr/sec*100)+' cm/s'+(N.snaps?' · '+N.snaps+' big':''));
+  N.el.textContent=L.join('\n');N.fr=0;N.work=0;N.workMax=0;N.inM=N.inB=N.outM=N.outB=N.drop=0;N.corr=0;N.snaps=0;}
+function frame(now,bg){const fw0=performance.now();try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);}}}
+function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
   else if(REP.on)repTick(now,dt);
@@ -4330,6 +4353,7 @@ const SCHEMA=[
   {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
   {g:'Sound',tab:'general'},
   {k:'sound',l:'Robot sounds',t:'check',rebuild:13,hint:'Drivetrain whine, crowd, scoring and contact sounds.'},
+  {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
@@ -4610,10 +4634,10 @@ function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)co
 const NET_FAST_ID=1000,NET_BIN=['b','h','bi','bp','bh'];
 function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if(!pc||!pc.createDataChannel)return;
   try{const ch=pc.createDataChannel('fast',{negotiated:true,id:NET_FAST_ID,ordered:false,maxRetransmits:0});ch.binaryType='arraybuffer';
-    ch.onmessage=e=>{let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}}
+    ch.onmessage=e=>{NETSTAT.inM++;NETSTAT.inB+=typeof e.data==='string'?e.data.length:e.data.byteLength;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}}
 // on the lane when it is open (dropped when it is backed up: a newer one follows), else on the PeerJS channel
 function netFastSend(conn,m){const f=conn&&conn.fast;
-  if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{f.send(m.t==='s'?netPack(m):JSON.stringify(m));}catch(e){}return;}
+  if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{const b=m.t==='s'?netPack(m):JSON.stringify(m);f.send(b);NETSTAT.outM++;NETSTAT.outB+=b.byteLength||b.length;}catch(e){}else NETSTAT.drop++;return;}
   try{if(conn&&conn.open)conn.send(m);}catch(e){}}
 // a snapshot as one binary message: 4-byte JSON length, the JSON, then its fuel arrays. The robots' numbers go as 32-bit
 // floats (rbf) instead of text (about half the bytes of a snapshot): rs keeps each row's strings by position, rl its length.
@@ -4813,6 +4837,7 @@ function netClientData(d){if(!d)return;
         for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh[j];}}
       else if(L0&&L0.B.length===d.n*3){B=L0.B;H=L0.H;}   // its keyframe is still on the way: fuel stays as drawn, robots move
       else return;}
+    NETSTAT.ks.push(d.k);
     if(ONL.lastK!=null&&d.k<=ONL.lastK)return;ONL.lastK=d.k;   // the fast lane is unordered: one that comes after a newer one is skipped
     /* snapshot times come from the host's clock (its sim time), placed on this page's clock by the earliest any snapshot
        has arrived: a link that delivers in bursts (a relay over TCP) then still gives evenly spaced snapshots to move between.
@@ -4877,8 +4902,8 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(H&&H.length>1&&ONL.off!=null&&tS>=H[0].t&&tS<=H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<tS)j++;const p=H[j-1],q=H[j],f=(tS-p.t)/Math.max(1e-6,q.t-p.t);
         m={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
       if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);
-        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x+=ex;P.y+=ey;P.th+=eth;for(const h of H){h.x+=ex;h.y+=ey;h.th+=eth;}}
-        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k;P.x+=dx;P.y+=dy;P.th+=dth;for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;}
+        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x+=ex;P.y+=ey;P.th+=eth;NETSTAT.snaps++;for(const h of H){h.x+=ex;h.y+=ey;h.th+=eth;}}
+        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k;P.x+=dx;P.y+=dy;P.th+=dth;NETSTAT.corr+=Math.hypot(dx,dy);for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;}
           P.vx+=(vx-m.vx)*k*0.5;P.vy+=(vy-m.vy)*k*0.5;P.w+=(w-m.w)*k*0.5;}}
       else{   // no history yet (just joined) or a menu is open: follow the host's state carried forward, as before
         const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
