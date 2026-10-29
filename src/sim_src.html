@@ -4614,8 +4614,11 @@ function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if
 function netFastSend(conn,m){const f=conn&&conn.fast;
   if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{f.send(m.t==='s'?netPack(m):JSON.stringify(m));}catch(e){}return;}
   try{if(conn&&conn.open)conn.send(m);}catch(e){}}
-// a snapshot as one binary message: 4-byte JSON length, the JSON, then its fuel arrays
-function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k))bins.push([k,m[k]]);else hd[k]=m[k];}hd._a=bins.map(x=>[x[0],x[1].byteLength]);
+// a snapshot as one binary message: 4-byte JSON length, the JSON, then its fuel arrays. The robots' numbers go as 32-bit
+// floats (rbf) instead of text (about half the bytes of a snapshot): rs keeps each row's strings by position, rl its length.
+function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k))bins.push([k,m[k]]);else if(k!=='rb')hd[k]=m[k];}
+  if(m.rb){const nums=[];hd.rs=m.rb.map(r=>{const st=[];r.forEach((v,i)=>{if(typeof v==='string')st.push([i,v]);else nums.push(+v||0);});return st;});hd.rl=m.rb.map(r=>r.length);bins.push(['rbf',new Float32Array(nums).buffer]);}
+  hd._a=bins.map(x=>[x[0],x[1].byteLength]);
   const js=new TextEncoder().encode(JSON.stringify(hd));let n=4+js.length;for(const x of bins)n+=x[1].byteLength;const out=new Uint8Array(n);
   new DataView(out.buffer).setUint32(0,js.length);out.set(js,4);let o=4+js.length;for(const x of bins){out.set(new Uint8Array(x[1]),o);o+=x[1].byteLength;}return out.buffer;}
 /* how a link actually runs, for the room list: 'direct' (computer to computer) or 'relay' (through a TURN server: on
@@ -4627,7 +4630,9 @@ function netRoute(pc,cb){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{let
   if(!pair)return;const l=by[pair.localCandidateId]||{},rm=by[pair.remoteCandidateId]||{};
   cb(l.candidateType==='relay'||rm.candidateType==='relay'?'relay':'direct');}).catch(()=>{});}
 function netUnpack(buf){const jl=new DataView(buf).getUint32(0),m=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+jl;
-  for(const [k,len] of m._a||[]){m[k]=buf.slice(o,o+len);o+=len;}delete m._a;return m;}
+  for(const [k,len] of m._a||[]){m[k]=buf.slice(o,o+len);o+=len;}delete m._a;
+  if(m.rbf){const f=new Float32Array(m.rbf);let j=0;m.rb=m.rl.map((n,ri)=>{const st=new Map(m.rs[ri]),row=[];for(let i=0;i<n;i++)row.push(st.has(i)?st.get(i):f[j++]);return row;});delete m.rbf;delete m.rs;delete m.rl;}
+  return m;}
 function netErr(e,code){const t=e&&e.type||'';
   if(t==='peer-unavailable')return 'No room with code '+code+'. Check the code with the host (a new code is made each time a room opens) and that the host is still in the room.';
   if(t==='negotiation-failed'||t==='connection-closed')return NET_ROUTE;
@@ -4831,7 +4836,9 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,r=>{ONL.route=r;});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();}  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
-    const q=ONL.inQ=(ONL.inQ||0)+1;netFastSend(ONL.host,z?{t:'in',q,p:Math.round(ONL.rtt)}:{t:'in',q,lx:stick.lx,ly:stick.ly,rx:stick.rx,a:stick.a,b:stick.b,w:RS.want,s:RS.shoot,e:RS.eject,r:RS.retract,p:Math.round(ONL.rtt)});}
+    // rounded to 0.001 and sent when they change, else every 100 ms to keep the host's copy fresh
+    const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0,cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
+    if(key!==ONL.inKey||now-(ONL.inSent||0)>=100){ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;netFastSend(ONL.host,Object.assign({t:'in',q,p:Math.round(ONL.rtt)},cur));}}
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */
@@ -4872,7 +4879,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
