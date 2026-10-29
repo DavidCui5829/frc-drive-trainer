@@ -4875,10 +4875,16 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
   const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
+  const fspan=sameN&&b!==a?(b.at-a.at)/1000:0;   // host seconds between the two snapshots (for fuel velocity)
   for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2];if(z1===-32768){o.st='hub';continue;}const z0=BA[k*3+2],hb=HB[k];
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
       o.st='held';o.own=c.RS;o.hx=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.hy=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.hz=(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100;c.RS.hb.push(o);continue;}
-    const uu=z0===-32768||HA[k]?1:u;o.st='air';o.own=null;o.x=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.y=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.z=(z0===-32768?z1:z0+(z1-z0)*uu)/100;}
+    const uu=z0===-32768||HA[k]?1:u;o.st='air';o.own=null;o.x=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.y=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.z=(z0===-32768?z1:z0+(z1-z0)*uu)/100;
+    // like the robots: fuel moving between the two snapshots is carried forward along that motion (ext s), so shots and
+    // rolling fuel show about where they are now (fuel that just left a robot or just appeared is not)
+    if(ext>0&&fspan>0&&z0!==-32768&&!HA[k]){o.x+=(BB[k*3]-BA[k*3])/100/fspan*ext;o.y+=(BB[k*3+1]-BA[k*3+1])/100/fspan*ext;
+      // in the air it also falls: the snapshot pair gives its speed at their midpoint, gravity bends the rest
+      const vz=(z1-z0)/100/fspan,fly=o.z>BALL_R+0.03||Math.abs(vz)>0.5;o.z=Math.max(BALL_R,o.z+vz*ext-(fly?9.81*(0.5*ext*ext+ext*(u-0.5)*fspan):0));}}
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
