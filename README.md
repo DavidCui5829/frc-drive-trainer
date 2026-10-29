@@ -816,6 +816,12 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
   2. Worker → Settings → Variables and Secrets: `ADMIN_KEY` (any long secret; the owner page asks for it) and the TURN
      variables from `deploy/api/turn.js` (`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`, or the Cloudflare / Metered
      ones) so online play works on school Wi-Fi.
+     Relay near Houston (free): a Turnix account (turnix.io, free plan: 10 GB a month, regions US West and EU Central)
+     and its API token as the secret `TURNIX_API_TOKEN` (optional `TURNIX_REGION`, default `us-west`). The Worker asks
+     Turnix for 4 h logins and lists its relay before the static one (ExpressTURN's free relay is in Paris: about
+     300 ms from Houston, against about 120 ms through Portland); if Turnix fails or its port is blocked, the static
+     relay still works. A joiner uses about 110 MB an hour through a relay. `tests/cfturn.test.mjs` checks it against a
+     stand-in Turnix.
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
