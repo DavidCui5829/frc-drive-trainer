@@ -4574,10 +4574,10 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
    joiner's controls (~30 a second). The host sends a snapshot 20 times a second (robots, mechanisms, fuel, clock,
    score); joiners draw the field 100 ms in the past, interpolating between snapshots. Fuel travels as 16-bit positions
    in cm, only the pieces that moved, with a full refresh every 2 s. */
-const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,prevB:null,me:0,nextId:1,host:null,roster:[],
+const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=3;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=4;
 // STUN finds each computer's public address; the PeerJS TURN servers relay the link when a direct one is blocked
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
 const netRoom=c=>'awtybots5829-rebuilt-'+c.toLowerCase();
@@ -4604,6 +4604,26 @@ function netSay(t){const el=$('netStatus');if(el)el.textContent=t;}
 function netCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c;}
 function netInfo(){const c=startCfg();return {auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)conn.send(m);}catch(e){}}}
+/* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
+   a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
+   reliable and in order, so one lost packet there holds back everything behind it until it is resent: on a lossy link
+   (school Wi-Fi, a relay) that came out as stalls and bursts, and the others were drawn up to 350 ms late to hide them.
+   Both ends open the lane with the same fixed id (negotiated), so it needs no extra signalling. Everything else (room,
+   roster, match events, fuel keyframes) stays on the PeerJS channel, and so does everything if the lane never opens. */
+const NET_FAST_ID=1000,NET_BIN=['b','h','bi','bp','bh'];
+function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if(!pc||!pc.createDataChannel)return;
+  try{const ch=pc.createDataChannel('fast',{negotiated:true,id:NET_FAST_ID,ordered:false,maxRetransmits:0});ch.binaryType='arraybuffer';
+    ch.onmessage=e=>{let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}}
+// on the lane when it is open (dropped when it is backed up: a newer one follows), else on the PeerJS channel
+function netFastSend(conn,m){const f=conn&&conn.fast;
+  if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{f.send(m.t==='s'?netPack(m):JSON.stringify(m));}catch(e){}return;}
+  try{if(conn&&conn.open)conn.send(m);}catch(e){}}
+// a snapshot as one binary message: 4-byte JSON length, the JSON, then its fuel arrays
+function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k))bins.push([k,m[k]]);else hd[k]=m[k];}hd._a=bins.map(x=>[x[0],x[1].byteLength]);
+  const js=new TextEncoder().encode(JSON.stringify(hd));let n=4+js.length;for(const x of bins)n+=x[1].byteLength;const out=new Uint8Array(n);
+  new DataView(out.buffer).setUint32(0,js.length);out.set(js,4);let o=4+js.length;for(const x of bins){out.set(new Uint8Array(x[1]),o);o+=x[1].byteLength;}return out.buffer;}
+function netUnpack(buf){const jl=new DataView(buf).getUint32(0),m=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+jl;
+  for(const [k,len] of m._a||[]){m[k]=buf.slice(o,o+len);o+=len;}delete m._a;return m;}
 function netErr(e,code){const t=e&&e.type||'';
   if(t==='peer-unavailable')return 'No room with code '+code+'. Check the code with the host (a new code is made each time a room opens) and that the host is still in the room.';
   if(t==='negotiation-failed'||t==='connection-closed')return NET_ROUTE;
@@ -4657,7 +4677,7 @@ function netHost(code0){const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true)
         if(re&&Date.now()<ONL.rehostUntil)setTimeout(()=>{if(ONL.pend==='host')netHost(code);},1500);else setTimeout(()=>{if(ONL.pend==='host'){if(re)toast('Room '+code+' was still taken, so a new room was opened. Share the new code.',true);ONL.rehostUntil=0;netHost();}},200);return;}
       if(ONL.pend==='host'){netFail(netErr(e,code));return;}
       if(netLive()&&/network|server-error|socket/.test(e.type||''))toast("Lost the connection server. Drivers in the room keep playing; new drivers can't join until it reconnects.",true);});
-    peer.on('connection',conn=>{conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
+    peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
     peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   const no=why=>{try{conn.send({t:'bye',why});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);};
@@ -4674,9 +4694,9 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;
   if(d.t==='hello'){netHello(conn,d);return;}
-  if(d.t==='ping'){try{conn.send({t:'pong',c:d.c});}catch(e){}return;}
+  if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   const c=ONL.conns.get(conn);if(!c)return;
-  if(d.t==='in'){c.netIn=d;c.inAt=performance.now();if(d.p>0)c.ping=d.p;netBgKick();return;}
+  if(d.t==='in'){if(d.q!=null&&c.inQ!=null&&d.q<=c.inQ)return;c.inQ=d.q;c.netIn=d;c.inAt=performance.now();if(d.p>0)c.ping=d.p;netBgKick();return;}
   if(d.t==='pref'){netPref(c,d);return;}
   if(d.t==='bye'){try{conn.close();}catch(e){}netHostDrop(conn);}}
 function netHostDrop(conn){const c=ONL.conns.get(conn);ONL.conns.delete(conn);if(c&&SPLIT&&SPLIT.c.includes(c)){netDropCtx(c);toast(c.name+' left');netRoster();}}
@@ -4717,11 +4737,16 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode)];});
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   return {B,H,base};}
-function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<50||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;
-  const prev=ONL.prevB,prevH=ONL.prevH,full=!prev||prev.length!==B.length||ONL.seq%40===0;let bi=null,bp=null,bh=null;
-  if(!full){const ix=[];for(let i=0;i<n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);bi=new Uint16Array(ix);bp=new Int16Array(ix.length*3);bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});}
-  ONL.prevB=B;ONL.prevH=H;ONL.seq++;base.k=ONL.seq;
-  for(const conn of ONL.conns.keys()){if(!conn.open)continue;const msg=Object.assign({},base);if(full||conn.needFull){msg.full=1;msg.b=B.buffer.slice(0);msg.h=H.buffer.slice(0);conn.needFull=false;}else{msg.bi=bi.buffer.slice(0);msg.bp=bp.buffer.slice(0);msg.bh=bh.buffer.slice(0);}try{conn.send(msg);}catch(e){}}}
+function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
+  ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;
+  // fuel: a keyframe (the whole table) once a second, when the fuel count changes and when a driver joins, sent on the
+  // reliable channel; every other snapshot carries only the fuel that differs from the last keyframe, so a lost one
+  // never leaves fuel wrong (the next is complete against the same keyframe)
+  if(!kf||kf.B.length!==B.length||ONL.seq-kf.k>=30||[...ONL.conns.keys()].some(c=>c.open&&c.needFull))kf=ONL.kf={k:ONL.seq,B,H};
+  if(kf.k===ONL.seq){for(const conn of ONL.conns.keys()){if(!conn.open)continue;conn.needFull=false;try{conn.send(Object.assign({},base,{full:1,b:B.buffer.slice(0),h:H.buffer.slice(0)}));}catch(e){}}return;}
+  const K=kf.B,KH=kf.H,ix=[];for(let i=0;i<n;i++)if(B[i*3]!==K[i*3]||B[i*3+1]!==K[i*3+1]||B[i*3+2]!==K[i*3+2]||H[i]!==KH[i])ix.push(i);
+  const bi=new Uint16Array(ix),bp=new Int16Array(ix.length*3),bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});
+  const msg=Object.assign({},base,{kf:kf.k,bi:bi.buffer,bp:bp.buffer,bh:bh.buffer});for(const conn of ONL.conns.keys())if(conn.open)netFastSend(conn,msg);}
 /* a hidden or covered browser tab gets few or no animation frames, which would freeze the room. While hosting, a worker
    timer (and each joiner's controls arriving) runs the simulation and the snapshots without drawing when frames stop. */
 function netBgClock(on){if(on&&!ONL.bgW){try{const u=URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},25)'],{type:'text/javascript'}));ONL.bgW=new Worker(u);ONL.bgW.onmessage=netBgKick;}catch(e){ONL.bgW=null;}}
@@ -4735,7 +4760,7 @@ function netJoin(code,re){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,
     try{peer=new Peer(undefined,{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;
     peer.on('open',()=>{if(ONL.peer!==peer)return;netStage('route',re?'Reconnecting to '+code+'…':'Opening a link to room '+code+'…');
       const conn=peer.connect(netRoom(code),{reliable:true});ONL.host=conn;
-      conn.on('open',()=>{if(ONL.host!==conn)return;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}});
+      conn.on('open',()=>{if(ONL.host!==conn)return;netFast(conn,d=>{if(ONL.host===conn)netClientData(d);});netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}});
       conn.on('data',d=>{if(ONL.host===conn)netClientData(d);});
       conn.on('error',e=>{if(ONL.host===conn&&ONL.pend)netFail(netErr(e,code));});
       conn.on('close',()=>{if(ONL.host===conn)netHostLost();});});
@@ -4770,10 +4795,14 @@ function netClientData(d){if(!d)return;
   if(d.t==='pong'){const r=performance.now()-d.c;if(r>0&&r<5000)ONL.rtt=ONL.rtt*0.7+r*0.3;return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
-  if(d.t==='s'&&ONL.role==='client'){let B,H;
-    if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);}
-    else{const L0=ONL.snaps.length?ONL.snaps[ONL.snaps.length-1]:null;if(!L0||L0.B.length!==d.n*3)return;B=L0.B.slice();H=L0.H.slice();const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=d.bh?new Uint16Array(d.bh):null;
-      for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh?bh[j]:0;}}
+  if(d.t==='s'&&ONL.role==='client'){let B,H;const KF=ONL.kfs||(ONL.kfs=new Map());
+    if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);KF.set(d.k,{B,H});if(KF.size>4)KF.delete(KF.keys().next().value);}
+    else{const K=KF.get(d.kf),L0=ONL.snaps.length?ONL.snaps[ONL.snaps.length-1]:null;
+      if(K&&K.B.length===d.n*3){B=K.B.slice();H=K.H.slice();const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=new Uint16Array(d.bh);
+        for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh[j];}}
+      else if(L0&&L0.B.length===d.n*3){B=L0.B;H=L0.H;}   // its keyframe is still on the way: fuel stays as drawn, robots move
+      else return;}
+    if(ONL.lastK!=null&&d.k<=ONL.lastK)return;ONL.lastK=d.k;   // the fast lane is unordered: one that comes after a newer one is skipped
     /* snapshot times come from the host's clock (its sim time), placed on this page's clock by the earliest any snapshot
        has arrived: a link that delivers in bursts (a relay over TCP) then still gives evenly spaced snapshots to move between.
        How late each one came sets how far behind the others are drawn. */
@@ -4784,7 +4813,7 @@ function netClientData(d){if(!d)return;
     // host sim speed vs real time, over 1 s windows (snapshot to snapshot it is mostly arrival jitter)
     if(!ONL.rw)ONL.rw={at:now0,st:d.st};else if(now0-ONL.rw.at>=1000){const r=(d.st-ONL.rw.st)/((now0-ONL.rw.at)/1000);ONL.rate=clamp(ONL.rate*0.5+r*0.5,0.1,1.2);ONL.rw={at:now0,st:d.st};}
     ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>16)ONL.snaps.shift();}}
-// joiner: send controls, then draw the host's state 80-350 ms behind (interpolated; more on a jittery link)
+// joiner: send controls, then draw the host's state 60-350 ms behind (interpolated; more on a jittery link)
 /* client-side prediction (own robot only): the joiner runs the same drivetrain physics locally against the field, so its
    robot answers the sticks at once; each snapshot pulls the prediction toward the host's state, extrapolated by the
    one-way latency (snap if it is more than 1 m or 1 rad off, else ease in over ~120 ms). Fuel, mechanisms and the
@@ -4794,13 +4823,14 @@ function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEn
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
   if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0)collideBot(P);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
-  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;try{ONL.host.send({t:'ping',c:performance.now()});}catch(e){}}
+  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();}  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
-    try{ONL.host.send(z?{t:'in',p:Math.round(ONL.rtt)}:{t:'in',lx:stick.lx,ly:stick.ly,rx:stick.rx,a:stick.a,b:stick.b,w:RS.want,s:RS.shoot,e:RS.eject,r:RS.retract,p:Math.round(ONL.rtt)});}catch(e){}}
-  /* others are drawn this far behind the newest snapshot. On a steady link 80 ms; on a jittery one (a relay over TCP
-     delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward instead of a freeze and a jump */
-  const want=clamp(80+(ONL.lateMax||0),80,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
+    const q=ONL.inQ=(ONL.inQ||0)+1;netFastSend(ONL.host,z?{t:'in',q,p:Math.round(ONL.rtt)}:{t:'in',q,lx:stick.lx,ly:stick.ly,rx:stick.rx,a:stick.a,b:stick.b,w:RS.want,s:RS.shoot,e:RS.eject,r:RS.retract,p:Math.round(ONL.rtt)});}
+  /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
+     jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
+     instead of a freeze and a jump */
+  const want=clamp(60+(ONL.lateMax||0),60,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
   const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
   const ext=a===b?clamp((rt-b.at)/1000,0,0.2)*ONL.rate:0;   // past the newest snapshot: carry on at its velocity for up to 0.2 s
   netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.me,now,dt,Q);}
@@ -4837,7 +4867,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.prevB=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}

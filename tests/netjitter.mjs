@@ -1,4 +1,4 @@
-// Online smoothness on a jittery link: the joiner's page gets the host's snapshots in bursts (as through a TURN relay over
+// Online smoothness on a jittery link: the joiner's page gets the host's snapshots in bursts on both channels (as through a TURN relay over
 // TCP: held back, then several at once, 120-260 ms apart). The host's robot drives a steady circle; on the joiner it must
 // keep moving every frame (few frozen frames) without big jumps; so must the joiner's own robot (predicted locally).   node tests/netjitter.mjs <dist>
 import { chromium } from 'playwright';
@@ -22,7 +22,9 @@ await A.evaluate(()=>{window.__ap=()=>{const t=performance.now()/1000;return {lx
 await B.evaluate(()=>{const real=ONL.host;const q=[];let open=true;const orig=netClientData;
   window.netClientDataHeld=d=>{if(d&&d.t==='s'){q.push(d);return;}orig(d);};
   (function burst(){const n=q.splice(0);for(const d of n)orig(d);setTimeout(burst,120+Math.random()*140);})();
-  real.removeAllListeners('data');real.on('data',d=>window.netClientDataHeld(d));});
+  real.removeAllListeners('data');real.on('data',d=>window.netClientDataHeld(d));
+  // the fast lane too (over a TCP relay it is bursty as well)
+  if(real.fast){real.fast.onmessage=e=>{let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}window.netClientDataHeld(d);};}});
 await B.evaluate(()=>{window.__ap=()=>{const t=performance.now()/1000;return {lx:-0.3*Math.sin(t*2.2),ly:-0.3*Math.cos(t*2.2),rx:0};};});   // joiner drives its own circle
 await B.waitForTimeout(3000);console.log("host",JSON.stringify(await A.evaluate(()=>{useCtx(SPLIT.c[0]);return {x:player.x,y:player.y,v:Math.hypot(player.vx,player.vy),menu:menuOpen,match:match.on,en:robotsEnabled(),stick:[stick.lx,stick.ly,stick.rx]};})));
 const r=await B.evaluate(async()=>{const c=SPLIT.c.find(x=>x.netId===0),me=SPLIT.c[0];const out=[],mine=[];let last=null,lastM=null;
