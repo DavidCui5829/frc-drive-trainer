@@ -607,6 +607,12 @@ is under a pixel), `tests/hubview.mjs`, `tests/towerview.mjs`.
 
 ---
 
+**Back to AdvantageScope.** `node tools/export_advantagescope.mjs dist 9995 cad/robots/9995 <out>/Robot_Kraken blue` writes the
+robot as the sim draws it (cleaned CAD, add-on rollers, bumper pads and numbers, MK5n modules, hopper net) as an
+AdvantageScope folder: `model.glb`, `model_0.glb`, `model_1.glb` (zero pose; the 9995 hood baked into the turret, as in the
+original export) in the source export's model frame, with the source `config.json`, so its transforms and the robot
+code's component poses still apply. Last arg: bumper colour (`blue` or `red`).
+
 ### 6.5 Add-on parts (`build_extra.mjs`)
 
 Some sub-assemblies are missing from the AdvantageScope exports: the 9995 hopper floor rollers (the stands are there,
