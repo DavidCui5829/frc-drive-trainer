@@ -4605,6 +4605,14 @@ function netFastSend(conn,m){const f=conn&&conn.fast;
 function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k))bins.push([k,m[k]]);else hd[k]=m[k];}hd._a=bins.map(x=>[x[0],x[1].byteLength]);
   const js=new TextEncoder().encode(JSON.stringify(hd));let n=4+js.length;for(const x of bins)n+=x[1].byteLength;const out=new Uint8Array(n);
   new DataView(out.buffer).setUint32(0,js.length);out.set(js,4);let o=4+js.length;for(const x of bins){out.set(new Uint8Array(x[1]),o);o+=x[1].byteLength;}return out.buffer;}
+/* how a link actually runs, for the room list: 'direct' (computer to computer) or 'relay' (through a TURN server: on
+   school Wi-Fi that blocks direct links; every message then goes via the relay's city). From the browser's own stats on
+   the selected candidate pair; checked every few seconds. */
+function netRoute(pc,cb){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{let pair=null;const by={};st.forEach(r=>{by[r.id]=r;});
+  st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=by[r.selectedCandidatePairId];});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))pair=pair||r;});
+  if(!pair)return;const l=by[pair.localCandidateId]||{},rm=by[pair.remoteCandidateId]||{};
+  cb(l.candidateType==='relay'||rm.candidateType==='relay'?'relay':'direct');}).catch(()=>{});}
 function netUnpack(buf){const jl=new DataView(buf).getUint32(0),m=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+jl;
   for(const [k,len] of m._a||[]){m[k]=buf.slice(o,o+len);o+=len;}delete m._a;return m;}
 function netErr(e,code){const t=e&&e.type||'';
@@ -4699,8 +4707,8 @@ function netReseat(c,al,st){if(match.on){if(c===SPLIT.c[0])toast('Change seats b
     Object.assign(n,keep);n.conn=conn;ONL.conns.set(conn,n);try{conn.send({t:'seat',al,st});}catch(e){}}
   netRoster();return true;}
 function netRosterNow(){if(!SPLIT)return [];
-  if(ONL.role==='host')return SPLIT.c.map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),host:c===SPLIT.c[0],me:c===SPLIT.c[0]}));
-  return ONL.roster.map(r=>Object.assign({},r,{me:r.id===ONL.me,ping:r.id===ONL.me?Math.round(ONL.rtt):r.ping}));}
+  if(ONL.role==='host')return SPLIT.c.map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),route:c===SPLIT.c[0]?'':c.route||'',host:c===SPLIT.c[0],me:c===SPLIT.c[0]}));
+  return ONL.roster.map(r=>Object.assign({},r,{me:r.id===ONL.me,ping:r.id===ONL.me?Math.round(ONL.rtt):r.ping,route:r.id===ONL.me?ONL.route||r.route:r.route}));}
 function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performance.now();ONL.roster=netRosterNow().map(r=>{const o=Object.assign({},r);delete o.me;return o;});netBroadcast({t:'roster',r:ONL.roster,code:ONL.code});netUi();if(typeof roomsPublish==='function')roomsPublish(false);}
 // a joiner's controls on the host (dropped to neutral if nothing arrives for a second)
 function netApplyIn(c){const d=performance.now()-c.inAt<1000?c.netIn:{};stick.lx=clamp(+d.lx||0,-1,1);stick.ly=clamp(+d.ly||0,-1,1);stick.rx=clamp(+d.rx||0,-1,1);stick.a=!!d.a;stick.b=!!d.b;RS.want=!!d.w;RS.shoot=!!d.s;RS.eject=!!d.e;RS.retract=!!d.r;}
@@ -4721,6 +4729,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
+  for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,r=>{const c=ONL.conns.get(conn);if(c)c.route=r;});}
   ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;
   // fuel: a keyframe (the whole table) once a second, when the fuel count changes and when a driver joins, sent on the
   // reliable channel; every other snapshot carries only the fuel that differs from the last keyframe, so a lost one
@@ -4806,7 +4815,7 @@ function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEn
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
   if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0)collideBot(P);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
-  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});}
+  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,r=>{ONL.route=r;});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();}  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
     const q=ONL.inQ=(ONL.inQ||0)+1;netFastSend(ONL.host,z?{t:'in',q,p:Math.round(ONL.rtt)}:{t:'in',q,lx:stick.lx,ly:stick.ly,rx:stick.rx,a:stick.a,b:stick.b,w:RS.want,s:RS.shoot,e:RS.eject,r:RS.retract,p:Math.round(ONL.rtt)});}
@@ -4850,7 +4859,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
@@ -5010,7 +5019,7 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
   $('netLobbyStat').innerHTML=host?`You're hosting · <b>${n}</b> of ${NET_MAX} drivers · keep this page open, it runs the match`:`In <b>${esc(ONL.hostName||'the host')}</b>'s room · <b>${Math.round(ONL.rtt)}</b> ms to the host`;
   let h='';for(const al of ['blue','red']){h+=`<div class="lby-al ${al}"><div class="lby-alh">${al==='red'?'Red':'Blue'} alliance</div>`;
     for(const st of [1,2,3]){const r=R.find(x=>x.al===al&&x.st===st);
-      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}</small></div>`;
+      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||!r.route?'':' · '+r.route}</small></div>`;
       else h+=`<button class="lby-slot open" data-al="${al}" data-st="${st}"${lock?' disabled':''}><span class="n">${st}</span><b>Open</b><span class="tags"></span><small>${lock?'Match running':'Move here'}</small></button>`;}
     h+='</div>';}
   const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));}
