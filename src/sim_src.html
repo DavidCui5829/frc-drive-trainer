@@ -676,14 +676,14 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-head"><div class="lby-code"><span class="mlab">Room code</span><b id="netCodeOut">····</b></div>
             <div class="lby-copy"><button id="netCopyCode">Copy code</button><button id="netCopyLink">Copy link</button></div></div>
           <div class="lby-stat" id="netLobbyStat"></div>
+          <div class="mhint" id="netLobbyHint" style="margin-top:0"></div>
+          <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
           <div class="lby-teams" id="netSlots"></div>
           <div class="lby-me"><canvas id="onPrevL" width="300" height="170"></canvas>
             <div class="lby-mei"><div class="mlab">Your robot</div><div class="lby-rob" id="lbyRob"></div>
               <div class="mseg2 small" id="lbyRobs"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
               <div class="mseg2 small apick" id="lbyAuto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
               <div class="netrow"><span class="mlab">Driving as</span><b id="netName2"></b><button class="mlink" id="netRename2">Change</button></div></div></div>
-          <div class="mhint" id="netLobbyHint"></div>
-          <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
         </div>
       </div>
       <div id="onStartSlot"></div>
@@ -4574,8 +4574,9 @@ const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=4;
-// STUN finds each computer's public address; the PeerJS TURN servers relay the link when a direct one is blocked
-const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}],sdpSemantics:'unified-plan'};
+// STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
+// public relays were shut down (their hosts no longer resolve), so there is no built-in relay
+const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};
 const netRoom=c=>'awtybots5829-rebuilt-'+c.toLowerCase();
 // School and work Wi-Fi usually block direct links between computers (and the UDP that WebRTC uses), so the site's
 // /api/turn hands out Cloudflare TURN relay logins, including one on port 443 over TLS that such networks let through.
