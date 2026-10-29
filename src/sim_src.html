@@ -4885,7 +4885,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
 /* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
    they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
    -1 for a replay, where every robot is drawn from the snapshots. */
-function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set(),hspan=b!==a?(b.at-a.at)/1000:0;
+function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
   for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
     if(c&&c!==SPLIT.c[0]&&(c.S.robot!==rB[1]||c.S.alliance!==rB[2])){netDropCtx(c);c=null;}   // that driver changed seat or robot
     if(!c){c=netAddCtx({name:(ONL.roster.find(r=>r.id===id)||{}).name||'Driver',robot:rB[1],alliance:rB[2],station:rB[3]},id);if(!c)continue;}
@@ -4911,12 +4911,10 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(own[27])battery.V=own[27];
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
-    else{// between two snapshots along a curve that matches each one's velocity (cubic Hermite), not a straight segment with
-      // a kink at every snapshot; a jump of more than a metre (a reset) stays straight
-      const T=hspan,u2=u*u,u3=u2*u,h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2,far=Math.hypot(rB[4]-rA[4],rB[5]-rA[5])>1||!(T>0);
-      const hx=far?Lr(rA[4],rB[4]):h00*rA[4]+h10*T*(rA[24]||0)+h01*rB[4]+h11*T*(rB[24]||0),hy=far?Lr(rA[5],rB[5]):h00*rA[5]+h10*T*(rA[25]||0)+h01*rB[5]+h11*T*(rB[25]||0);
-      const dth=wrapPi(rB[6]-rA[6]),hth=far||Math.abs(dth)>2?La(rA[6],rB[6]):rA[6]+h10*T*(rA[26]||0)+h01*dth+h11*T*(rB[26]||0);
-      P.x=hx+(rB[24]||0)*ext;P.y=hy+(rB[25]||0)*ext;P.th=hth+(rB[26]||0)*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
+    else{// carried forward along a velocity blended between the two snapshots like the position (the newer snapshot's own
+      // velocity changed in steps 30 times a second, and times the lead that made the drawn path jump a little each time)
+      const vxi=Lr(rA[24]||0,rB[24]||0),vyi=Lr(rA[25]||0,rB[25]||0),wi=Lr(rA[26]||0,rB[26]||0);
+      P.x=Lr(rA[4],rB[4])+vxi*ext;P.y=Lr(rA[5],rB[5])+vyi*ext;P.th=La(rA[6],rB[6])+wi*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}
