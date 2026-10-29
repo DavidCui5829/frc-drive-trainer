@@ -89,6 +89,11 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | Y | Hide / show UI | U | Hide / show UI |
 | D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
 
+**Chase view:** the camera always sits the same distance behind and above the robot (3 m back, 2.7 m up) and never
+slides in or out. When the hub or a tower is between the camera and the robot, that part of the field (and its tags
+and lights) is drawn see-through along the line to the robot, so the robot stays in view (`CUT` in `sim_src.html`;
+`tests/chasecam.mjs` checks the offset and that the robot shows through).
+
 **Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
 controllers* or *Both on keyboard*. Each player's inputs only reach their own robot.

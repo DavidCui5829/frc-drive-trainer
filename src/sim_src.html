@@ -3273,13 +3273,26 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
   const metal=new THREE.MeshStandardMaterial({map:diamondPlate(),color:0xffffff,metalness:0.7,roughness:0.36,side:THREE.DoubleSide,flatShading:true});
   o.material=[glass,metal];o.castShadow=false;return true;}
 // field polycarbonate (Lexan) is a little metallic and glossy so it picks up the roof lights from the environment map
+/* chase camera see-through: a soft window in the field along the line from the camera to the robot. Field parts above
+   bumper height inside it are drawn screen-door thin (most pixels skipped, a 4x4 ordered pattern), so the robot stays
+   in view behind the hub or the tower while the camera keeps its fixed place (it used to slide in toward the robot and
+   back out, which was the camera "moving by itself"). The field is merged by colour into a few meshes that each span
+   the whole field, so whole meshes cannot be faded; this works per pixel instead. */
+const CUT={on:{value:0},a:{value:new THREE.Vector3()},b:{value:new THREE.Vector3()},r:{value:0.9}};
+const CUT_DONE=new WeakSet();
+function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
+  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\nfloat cutB2(vec2 a){a=floor(a);return fract(dot(a,vec2(0.5,a.y*0.75)));}')
+      .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){vec3 ab=uCutB-uCutA;float t=clamp(dot(vCutW-uCutA,ab)/dot(ab,ab),0.0,1.0);float d=length(vCutW-(uCutA+ab*t));\n  float k=(1.0-smoothstep(uCutR*0.55,uCutR,d))*(1.0-smoothstep(0.86,0.97,t))*step(0.35,vCutW.y);\n  if(k*0.85>cutB2(0.5*gl_FragCoord.xy)*0.25+cutB2(gl_FragCoord.xy))discard;}');};
+  m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
     if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:true});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:true});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=true;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
-  linearize(root);}
+  linearize(root);root.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});}
 function loadFieldModel(){if(FM!=='rebuilt')return;
   loadGLB('field',g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);hubLightsFromCAD();});}
 /* AprilTags at their CAD positions (pattern is illustrative) */
@@ -3293,7 +3306,7 @@ function addTags(tags){const n=tags.length,cols=8,rows=Math.max(1,Math.ceil(n/co
       if(thin===0){o.rotation.y=sgn2>0?Math.PI/2:-Math.PI/2;o.position.x+=sgn2*0.004;}else if(thin===2){o.rotation.y=sgn2>0?0:Math.PI;o.position.z+=sgn2*0.004;}else{o.rotation.x=-Math.PI/2*sgn2;o.position.y+=sgn2*0.004;}
       o.updateMatrix();for(const k of [0,1,2,0,2,3]){v.set(cr[k][0],cr[k][1],0).applyMatrix4(o.matrix);pos.push(v.x,v.y,v.z);uv.push(uvs[k][0],uvs[k][1]);}}});
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));G.computeBoundingSphere();
-  scene.add(new THREE.Mesh(G,new THREE.MeshBasicMaterial({map:tex})));}
+  const tm=new THREE.MeshBasicMaterial({map:tex});cutMaterial(tm);const tg=new THREE.Mesh(G,tm);tg.name='aprilTags';scene.add(tg);}   // see-through with the field in the chase view
 /* carpet ambient occlusion from the CAD obstacle map (soft dark halos at walls and field elements) */
 function carpetAOFromMap(){if(!FMAP.ready)return;const W2=1024,H2=512,c=document.createElement('canvas');c.width=W2;c.height=H2;const g=c.getContext('2d');const img=g.createImageData(W2,H2);
   for(let v=0;v<H2;v++)for(let u=0;u<W2;u++){const x=(u+0.5)/W2*L,y=(1-(v+0.5)/H2)*W;const blocked=gridAt(FMAP.minz,x,y,0)<600;const hb=bumpAt(x,y);const k=(v*W2+u)*4;const val=blocked?40:hb>0.01?190:255;img.data[k]=img.data[k+1]=img.data[k+2]=val;img.data[k+3]=255;}
@@ -3324,7 +3337,7 @@ function buildHubLights(){if(FM!=='rebuilt')return;const off=new THREE.MeshStand
     add(1.10,SIDE,h.x,h.y+H-SIDE.dc,Math.PI);add(1.10,SIDE,h.x,h.y-H+SIDE.dc,0);   // side bars (face +y / -y)
     add(1.10,SIDE,h.x-n*(H-SIDE.dc),h.y,-n*Math.PI/2);                             // front bar, toward the alliance wall
     add(1.07,REAR,h.x+n*(H-REAR.dc),h.y,n*Math.PI/2);                              // rear bar, toward the neutral zone
-    scene.add(grp);HUBLIGHTS.push({al:h.alliance,h,grp,panels,on,off,chase,ct,col:new THREE.Color(col),mode:''});}
+    scene.add(grp);grp.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});[on,off,chase].forEach(cutMaterial);HUBLIGHTS.push({al:h.alliance,h,grp,panels,on,off,chase,ct,col:new THREE.Color(col),mode:''});}
   off.polygonOffset=true;off.polygonOffsetFactor=-2;off.polygonOffsetUnits=-4;off.side=THREE.DoubleSide;}
 /* once the field CAD is in: light the hub's own diffuser panels (CAD material c_96_96_96 under the roof, 1.27-1.51 m),
    copied triangle for triangle into one overlay per hub, so the light covers exactly the panels (they lean in and are
@@ -3818,7 +3831,7 @@ function dsEye(){const st=S.station,red=S.alliance==='red';if(FM==='rebuilt')ret
 const camClip={f:1};window.__camClip=camClip;
 function updateCamera(dt){
   if(window.__camHold)return;
-  const P=player;
+  const P=player;CUT.on.value=0;
   if(camMode==='ds'){
     const e=dsEye();camera.position.copy(fp(e.x,e.y,S.eye));
     let yaw=0,pitch=-0.2;
@@ -3834,11 +3847,10 @@ function updateCamera(dt){
     // down the field (the robot sits just below the centre of the view); the robot's rotation does not move the camera
     // fixed offset straight behind the robot (no easing and no pulling in near walls: it is high enough to see over them)
     const red=S.alliance==='red',bx=red?1:-1;
-    // rigid offset, except that the camera never ends up inside or behind a solid part of the field (the hub's upper
-    // structure and the tower reach 3 m): it comes in to just in front of it, then eases back out once the view is clear
-    const ox=P.x,oy=P.y,oz=0.9,dx=bx*CHASE.back,dz=CHASE.h-oz,len=Math.hypot(dx,dz),f=camClear(ox,oy,oz,ox+dx,oy,CHASE.h),want=f<1?Math.max(0.25,(f*len-0.35)/len):1;
-    P.camF=want<(P.camF??1)?want:(P.camF??1)+(want-(P.camF??1))*Math.min(1,dt*3);
-    camera.position.copy(fp(ox+dx*P.camF,oy,oz+dz*P.camF));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
+    // always the same offset; when the hub or the tower is between the camera and the robot, that part of the field is
+    // drawn see-through (CUT) instead of the camera moving
+    camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
+    CUT.on.value=1;CUT.a.value.copy(camera.position);CUT.b.value.copy(fp(P.x,P.y,0.35));
     const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
@@ -4035,9 +4047,10 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
 const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
-/* where the solid field is, for the chase camera: a 10 cm grid of the field model (clear polycarbonate left out), built
-   once when it is first needed. camClear walks the line from the robot to the camera in 5 cm steps and returns the
-   fraction of it that is clear (1: nothing in the way). */
+/* where the solid field is: a 10 cm grid of the field model (clear polycarbonate left out), built once when it is first
+   needed. camClear walks a line in 5 cm steps and returns the fraction of it that is clear (1: nothing in the way). The
+   chase camera no longer uses it (it stays put and the field goes see-through, CUT); tests/chasecam.mjs uses it to
+   find spots where the field blocks the view. */
 const CAMVOX={g:null,R:0.1,x0:-1.5,y0:-1.5,z0:0,nx:0,ny:0,nz:0};
 function camVoxBuild(){const V=CAMVOX;if(V.g||!FIELD3D)return V.g;const R=V.R;V.nx=Math.ceil((L+3)/R);V.ny=Math.ceil((W+3)/R);V.nz=Math.ceil(3.6/R);const g=V.g=new Uint8Array(V.nx*V.ny*V.nz);
   const mark=(x,y,z)=>{const i=Math.floor((x-V.x0)/R),j=Math.floor((y-V.y0)/R),k=Math.floor((z-V.z0)/R);if(i>=0&&j>=0&&k>=0&&i<V.nx&&j<V.ny&&k<V.nz)g[(k*V.ny+j)*V.nx+i]=1;};
