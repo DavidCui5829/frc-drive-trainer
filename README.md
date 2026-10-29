@@ -118,7 +118,16 @@ second WebRTC data channel on the same link that is unordered and never resends 
 snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
 lossy link; controls and pings use it too. Fuel goes as a keyframe (every fuel, on the reliable channel) once a second
 plus, in each snapshot, only the fuel that differs from that keyframe, so a lost snapshot never leaves fuel wrong. Room,
-roster and match events stay on the reliable channel. Snapshots are timed by the
+roster and match events stay on the reliable channel. **Lag hiding** (each kept only where a test showed a gain, with
+150 ms of extra delay on the joiner's link): other robots are drawn where they are now, carried forward along a velocity
+blended between snapshots by the smoothing buffer plus half the ping (230 ms behind before, ~15 ms now, path as smooth as
+the host's within a few times); moving fuel the same, with gravity in the air and only above ~1 m/s so resting fuel does
+not shimmer (flying fuel 63 cm off before, ~19 cm now); the joiner's own robot is corrected against where this page had it
+when the host took the snapshot, timed by the host's echo of the last control packet it applied (tug while weaving 60-100
+cm/s before, ~16 now); a control change goes out in the next two packets too (with 15% loss, 90th percentile 130 ms to the
+host before, ~58 now). Curved (Hermite) paths for the others were tried and dropped: no measurable gain. **Network stats**
+(Settings, off by default): ping and direct/relay from the browser's own connection stats, traffic, lost snapshots,
+jitter, buffer, frame rate and frame work time, corrections. Snapshots are timed by the
 host's clock, and the others are drawn 60-350 ms behind depending on how late snapshots arrive (a relay over TCP
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
