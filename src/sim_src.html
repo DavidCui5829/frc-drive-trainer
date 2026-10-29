@@ -4819,7 +4819,10 @@ function netClientData(d){if(!d)return;
        How late each one came sets how far behind the others are drawn. */
     const now0=performance.now(),o=now0-d.st*1000;
     if(ONL.off==null||o<ONL.off||o-ONL.off>1500)ONL.off=o;else ONL.off+=(now0-(ONL.lastRx||now0))*0.1*Math.min(1,(o-ONL.off)/200);   // follow a host that runs slow
-    ONL.lastRx=now0;const late=o-ONL.off;ONL.lateMax=Math.max((ONL.lateMax||0)*0.995,late);
+    ONL.lastRx=now0;const late=o-ONL.off;
+    // how late snapshots come: the 90th percentile of the last 2 s (a slowly fading maximum kept the others drawn late for
+    // many seconds after one hiccup)
+    {const LH=ONL.lateH||(ONL.lateH=[]);LH.push([now0,late]);while(LH.length&&now0-LH[0][0]>2000)LH.shift();const sl=LH.map(x=>x[1]).sort((p,q)=>p-q);ONL.lateMax=sl[Math.min(sl.length-1,Math.floor(sl.length*0.9))];}
     const pv=ONL.snaps[ONL.snaps.length-1],at=Math.max(d.st*1000+ONL.off,pv?pv.at+1:0);   // a paused host still sends: keep order
     // host sim speed vs real time, over 1 s windows (snapshot to snapshot it is mostly arrival jitter)
     if(!ONL.rw)ONL.rw={at:now0,st:d.st};else if(now0-ONL.rw.at>=1000){const r=(d.st-ONL.rw.st)/((now0-ONL.rw.at)/1000);ONL.rate=clamp(ONL.rate*0.5+r*0.5,0.1,1.2);ONL.rw={at:now0,st:d.st};}
@@ -4845,7 +4848,10 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
      instead of a freeze and a jump */
   const want=clamp(60+(ONL.lateMax||0),60,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
   const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
-  const ext=a===b?clamp((rt-b.at)/1000,0,0.2)*ONL.rate:0;   // past the newest snapshot: carry on at its velocity for up to 0.2 s
+  // others are interpolated ONL.delay in the past (smooth), then carried forward along their own motion by that delay (less
+  // one snapshot) and by the trip from the host (half the ping), so they show about where they are now instead of a buffer
+  // and a network trip behind (past the newest snapshot: carry on at its velocity; all of it at most 0.25 s)
+  const ext=clamp((a===b?(rt-b.at)/1000:0)+(Math.max(0,ONL.delay-33)+(ONL.rtt||0)/2)/1000,0,0.25)*ONL.rate;
   netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.me,now,dt,Q);}
 /* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
    they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
@@ -4880,7 +4886,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
