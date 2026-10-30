@@ -1383,7 +1383,9 @@ const APP_TOP=0.30;
 function airVsBots(o,pz,bots,tops,ins){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
   bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
-    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;o.vx+=(b.vx-o.vx)*0.3;o.vy+=(b.vy-o.vy)*0.3;}
+    // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
+    // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);o.vx+=(sx-o.vx)*0.3;o.vy+=(sy-o.vy)*0.3;o.rideOn=b;o.rideT=simTime;}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
   for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
@@ -4098,6 +4100,10 @@ function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&
   if(ONL.role==='client')L.push('ping (game) '+Math.round(ONL.rtt)+' ms · jitter p90 '+Math.round(ONL.lateMax||0)+' ms · buffer '+Math.round(ONL.delay||0)+' ms · lost '+(lost==null?'–':lost+'%')+' · host speed '+f((ONL.rate||1)*100)+'%');
   if(ONL.role==='client')L.push('corrections to my robot: '+f(N.corr/sec*100)+' cm/s'+(N.snaps?' · '+N.snaps+' big':''));
   N.el.textContent=L.join('\n');N.fr=0;N.work=0;N.workMax=0;N.inM=N.inB=N.outM=N.outB=N.drop=0;N.corr=0;N.snaps=0;}
+// drawn spin of a loose fuel: rolls by its speed over what it is on (the carpet, or a robot it rides on top of)
+const SPIN_AX=new THREE.Vector3(),SPIN_Q=new THREE.Quaternion();
+function ballSpin(o,dt){let rvx=o.vx,rvy=o.vy;const rb=o.rideOn;if(rb&&simTime-o.rideT<0.05){rvx-=rb.vx-rb.w*(o.y-rb.y);rvy-=rb.vy+rb.w*(o.x-rb.x);}
+  const sp=Math.hypot(rvx,rvy);if(sp>1e-3){SPIN_AX.set(-rvy/sp,0,-rvx/sp);SPIN_Q.setFromAxisAngle(SPIN_AX,sp*dt/BALL_R);o.q.premultiply(SPIN_Q);}}
 function frame(now,bg){const fw0=performance.now();try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);}}}
 function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
@@ -4113,7 +4119,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
-      const sp=Math.hypot(o.vx,o.vy);if(sp>1e-3){axis.set(-o.vy/sp,0,-o.vx/sp);tmpQ.setFromAxisAngle(axis,sp*dt/BALL_R*(paused||helpOpen||menuOpen?0:1));o.q.premultiply(tmpQ);}
+      if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();

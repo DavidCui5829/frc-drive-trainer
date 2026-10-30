@@ -706,6 +706,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and stays there until the human player puts it in the chute (both ends); beside the opening and at its centre pipe it bounces back; a robot driven at the opening is stopped by the wall |
 | `outpost.mjs` | outpost human player: chute fuel drawn in the chute; throws all 24 into an active hub (make rate 60-95%), none while the hub is inactive; dumps onto the floor for a robot waiting nearby; feeds a lined-up robot straight into its hopper |
 | `pause.mjs` | Esc / Menu button open the pause menu and stop the game; keyboard and controller pick; Settings over it; Restart; Quit to main menu; right stick press flips the chase camera |
+| `riding.mjs` | fuel resting on top of a robot (net or frame) is carried without spinning (drawn spin from its speed over the robot: 0.03 rad/s at 1.16 m/s, was 14.7); a ball rolling on the carpet still spins; turning in place it keeps its spot |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
