@@ -46,11 +46,12 @@ const cases=await H.page.evaluate(()=>{const C=(id,t,a)=>({id,type:id[0]==='L'?'
     blocked:run([T('p2'),C('L1','host','10.0.0.4'),C('R1','host','10.0.0.9'),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p1','L1','R1','failed'),P('p2','L2','R2','succeeded')]),
     hidden:run([T('p2'),C('L1','host',''),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p2','L2','R2','succeeded')]),
     checking:run([T('p2'),C('L1','host','10.0.0.4'),C('R1','host','10.0.0.9'),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p1','L1','R1','in-progress'),P('p2','L2','R2','succeeded')]),
-    far:run([T('p2'),C('L1','host','10.0.0.4'),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p2','L2','R2','succeeded')]),
+    quiet:run([T('p2'),C('L1','host','10.0.0.4'),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p2','L2','R2','succeeded')]),
+    far:run([T('p2'),C('L1','host','82.1.2.3'),C('L2','relay','9.9.9.9'),C('R2','srflx','5.6.7.8'),P('p2','L2','R2','succeeded')]),
     none:run([C('L1','host','')])};});
 console.log(JSON.stringify(cases));
 ok(cases.lan+''==='LAN,'&&cases.lanPrflx+''==='LAN,'&&cases.direct+''==='direct,','LAN / direct named');
-ok(cases.blocked+''==='relay,blocked'&&cases.hidden+''==='relay,hidden'&&cases.checking+''==='relay,'&&cases.far+''==='relay,far'&&cases.none===null,'relay reasons: blocked, hidden, still checking, far; no link yet');
+ok(cases.blocked+''==='relay,blocked'&&cases.hidden+''==='relay,hidden'&&cases.checking+''==='relay,'&&cases.quiet+''==='relay,quiet'&&cases.far+''==='relay,far'&&cases.none===null,'relay reasons: blocked, hidden, quiet (isolation seen from the visible side), still checking, far; no link yet');
 
 // 3. two browsers, LAN links allowed: the room shows LAN
 const J=await mk({driverName:'Joiner',robot:'9995',alliance:'red'},true);

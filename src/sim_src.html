@@ -221,7 +221,7 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .netrow{display:flex;gap:10px;align-items:baseline;margin:4px 0 12px}.netrow b{color:var(--gold-2)}
 .netrooms{margin:16px 0 0}
 .netchk{display:grid;gap:5px;font-size:14px;line-height:1.5;color:var(--fg-2)}.netchk>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px}
-.netchk b{color:var(--text)}.netchk .ok{color:var(--ok)}.netchk .bad{color:var(--warn)}.netchk .nc-v{margin-top:4px;color:var(--text)}.netchk button{justify-self:start}
+.netchk b{color:var(--text)}.netchk .ok{color:var(--ok)}.netchk .bad{color:var(--warn)}.netchk>div.nc-v{display:block;margin-top:4px;color:var(--text)}.netchk button{justify-self:start}
 .netwhy{margin:8px 0;padding:8px 10px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke)}.netwhy>div{display:block}
 @media (max-width:560px){.netchk>div{grid-template-columns:1fr;gap:0}}.netrooms-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
 .netrooms-l{display:grid;gap:6px}.netroom{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;column-gap:10px;row-gap:2px;align-items:center;padding:8px 10px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke)}
@@ -4795,16 +4795,19 @@ function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k)
 const netPriv=a=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd]|fe80)/i.test(a||'');
 const NET_WHY={hidden:"Local addresses are hidden on this browser and this Wi-Fi didn't let the other computer look them up. Press 'Allow LAN links' on one computer, then rejoin.",
   blocked:"Both computers tried each other's local address and got no answer: this Wi-Fi keeps computers apart (client isolation) or puts them on different subnets. No web page can get around that; a phone hotspot or your own router can.",
+  quiet:"This computer's local address was visible, but nothing from the other computer arrived across the Wi-Fi: this network keeps computers apart (client isolation). No web page can get around that; a phone hotspot or your own router can.",
   far:'No direct path between these networks, so the link goes through the relay.'};
 function netRouteOf(st){let pair=null;const by={};st.forEach(r=>{by[r.id]=r;});
   st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=by[r.selectedCandidatePairId];});
   if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))pair=pair||r;});
   if(!pair)return null;const l=by[pair.localCandidateId]||{},rm=by[pair.remoteCandidateId]||{};
   if(l.candidateType!=='relay'&&rm.candidateType!=='relay')return [l.candidateType==='host'&&(rm.candidateType==='host'||rm.candidateType==='prflx'&&netPriv(rm.address))?'LAN':'direct',''];
-  let fail=0,live=0,hidden=false;st.forEach(r=>{if(r.type!=='candidate-pair')return;const x=by[r.localCandidateId]||{},y=by[r.remoteCandidateId]||{};
-    if(x.candidateType==='host'&&y.candidateType==='host'){if(r.state==='failed')fail++;else if(r.state!=='succeeded')live++;}});
-  st.forEach(r=>{if((r.type==='local-candidate'||r.type==='remote-candidate')&&r.candidateType==='host'&&(!r.address||/\.local$/.test(r.address)))hidden=true;});
-  return ['relay',fail?'blocked':live?'':hidden?'hidden':'far'];}
+  let fail=0,live=0,hidden=false,mine=false,theirs=false;st.forEach(r=>{if(r.type!=='candidate-pair')return;const x=by[r.localCandidateId]||{},y=by[r.remoteCandidateId]||{};
+    if(x.candidateType==='host'&&(y.candidateType==='host'||y.candidateType==='prflx'&&netPriv(y.address))){if(r.state==='failed')fail++;else if(r.state!=='succeeded')live++;}});
+  st.forEach(r=>{if((r.type==='local-candidate'||r.type==='remote-candidate')&&r.candidateType==='host'){if(!r.address||/\.local$/.test(r.address))hidden=true;else if(r.type==='local-candidate'&&netPriv(r.address))mine=true;}
+    if(r.type==='remote-candidate'&&(r.candidateType==='host'||r.candidateType==='prflx'&&netPriv(r.address)))theirs=true;});
+  // this computer's local address was visible (so the other one could try it) and nothing of theirs ever arrived: the Wi-Fi drops it
+  return ['relay',fail?'blocked':live?'':mine&&!theirs?'quiet':hidden?'hidden':'far'];}
 function netRoute(pc,cb){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{const r=netRouteOf(st);if(r)cb(r[0],r[1]);}).catch(()=>{});}
 /* 'Allow LAN links': Chrome and Edge hide this computer's local address behind a random .local name, which the other
    computer has to look up over the Wi-Fi (multicast), and school Wi-Fi usually drops those lookups. Once the page may
@@ -4924,6 +4927,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;
   if(d.t==='hello'){netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
+  if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
   if(d.t==='in'){if(d.q!=null&&c.inQ!=null&&d.q<=c.inQ)return;c.inQ=d.q;c.inQAt=simTime;c.netIn=d;c.inAt=performance.now();if(d.p>0)c.ping=d.p;netBgKick();return;}
   if(d.t==='pref'){netPref(c,d);return;}
@@ -4967,7 +4971,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
-  for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=w;}});}
+  for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=r==='relay'&&['blocked','hidden','quiet'].includes(c.theirWhy)&&!['blocked','quiet'].includes(w)?c.theirWhy:w;}});}
   ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;
   // fuel: a keyframe (the whole table) once a second, when the fuel count changes and when a driver joins, sent on the
   // reliable channel; every other snapshot carries only the fuel that differs from the last keyframe, so a lost one
@@ -5057,7 +5061,7 @@ function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEn
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
   if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0)collideBot(P);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
-  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;});}}
+  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot

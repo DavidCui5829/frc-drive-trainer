@@ -587,7 +587,8 @@ async function turn(env) {
       let near = [];
       if (turnix) { try { near = await turnixServers(E); } catch (e) { console.error(e.message); } }
       // browsers refuse port 53, so drop those URLs
-      const iceServers = near.concat(list).filter(Boolean).map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
+      // Cloudflare's relay answers from the nearest city (anycast: Houston's is a few ms away), so it goes first when set
+      const iceServers = (provider === 'cloudflare' ? list.concat(near) : near.concat(list)).filter(Boolean).map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
       if (!iceServers.length) return json({ iceServers: [], provider: null, error: 'turn' });
       turnCache = { at: Date.now(), body: { iceServers, provider: [near.length ? 'turnix' : '', provider || ''].filter(Boolean).join('+') } };
     }
