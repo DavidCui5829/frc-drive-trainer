@@ -2372,9 +2372,11 @@ function refBots(){const out=[];
   if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
   for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
 const refOf=b=>refBots().find(r=>r.b===b);
-// al: the alliance that committed it; points go to the other one, only in a splitscreen or online match (in single
-// player a foul is called and tallied but scores nothing)
-function foul(kind,rule,why,al,who){const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over&&!!SPLIT;
+// al: the alliance that committed it; points go to the other one in a match. Splitscreen and online only: single player
+// has no fouls (nothing called, shown or counted; the defender still keeps its pin count to back off in time).
+// window.__refSolo turns them on in single player for the referee tests.
+const refOn=()=>!!SPLIT||!!window.__refSolo;
+function foul(kind,rule,why,al,who){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
   const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');
   if(S.foulToast!==false)toast(msg,true);
@@ -4052,7 +4054,7 @@ function drawModView(){
 let lastHud=0;
 let fpsN=0,fpsT=performance.now();
 // G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
-function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen?null:REF.show;
+function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?null:REF.show;
   if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),me=R.A.me,them=R.B.me;
   el.className='hud panel'+(me?' me':'');
   el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the pinning robot must back off by 3'}</small>`;el.hidden=false;}
