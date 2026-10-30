@@ -541,7 +541,7 @@ function slots(k){const L=E.mechs.map(()=>null),tur=E.mechs.map((m,i)=>m.type===
 // a hood's turret: the one it was found in (or picked), otherwise the nearest turret
 function hoodTurret(m,tur){if(m.parent){const j=E.mechs.findIndex(x=>x.id===m.parent);if(tur.includes(j))return j;}
   let best=-1,bd=1e9;for(const j of tur){const p=E.mechs[j].pivot,d=Math.hypot(p[0]-m.pivot[0],p[2]-m.pivot[2]);if(d<bd){bd=d;best=j;}}return best;}
-async function buildModel(){
+async function buildModel(budget){budget=budget||TRI_BUDGET;
   await tools();const M=frameMatrix(),G=groups(owners(),M),k=kind(),S=slots(k);
   const meas=RC.measure(G.fixed,G.mech.flat())||E.M,sorted=RC.sortChassis(G.fixed,meas);
   // triangles per (part, colour): collected as references first, then copied once into one typed array per bucket
@@ -560,7 +560,7 @@ async function buildModel(){
     for(const {b,w,scale} of welded){let I=w.ix;
       if(I.length>300){const r=MeshoptSimplifier.simplify(w.ix,w.V,3,Math.max(36,Math.floor(w.ix.length*0.02/3)*3),Math.min(1,err/scale));I=r[0];}
       if(!I.length)continue;total+=I.length/3;geo.push({b,w,I});}
-    if(total<=TRI_BUDGET)break;err*=1.8;}
+    if(total<=budget)break;err*=1.8;}
   geo=geo.map(({b,w,I})=>({b,cn:RC.creaseNormals(w.V,I,38)}));
   // the scene: chassis + one node per mechanism at its pivot (inside its turret for a turret's hood)
   const root=new THREE.Group();root.name='robot';const chassis=new THREE.Group();chassis.name='chassis';root.add(chassis);const nodes=[];
@@ -618,7 +618,11 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
   if(!E.src){if(E.draft){await updateDraftValues();return true;}return false;}
   busy(true,'Building the robot model… (large CAD can take a minute)');
   try{const key=E.key||('d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36));E.key=key;
-    const {glb,tris,meas,S}=await buildModel();if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 6 MB)');
+    // over the 6 MB upload limit (many parts and colours: 2910 came out 6.5 MB at 150k triangles): simplify further, in
+    // proportion to how far over it is, and build again
+    let budget=TRI_BUDGET,out=await buildModel(budget);
+    for(let k=0;k<4&&out.glb.byteLength>MAX_GLB;k++){budget=Math.floor(budget*Math.min(0.9,0.92*MAX_GLB/out.glb.byteLength));status('<span class="netwait"><span class="spin"></span>Simplifying the model further to fit 6 MB…</span>');out=await buildModel(budget);}
+    const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 6 MB)');
     const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
     const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
