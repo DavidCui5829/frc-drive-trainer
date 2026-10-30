@@ -730,8 +730,19 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
    **linear intake**, **hopper slide** (these play the game: every turret aims and shoots, and the first of each other
    type drives the intake and the shot), or **elevator**, **arm**, **climber**, **other: slides**, **other: turns**
    (these move with the intake, the shooting hood or not at all, and do not change the game). Add as many as the robot
-   has, e.g. two turrets. Named sub-assemblies are found automatically ("Turret Left", "Hood"…), an AdvantageScope
-   folder gives one per component. For each one:
+   has, e.g. two turrets.
+
+   **Fastest: let the page find them.** Export the robot a second time from the same assembly with its mechanisms
+   moved (in Onshape: drag or set each mate to its other end, e.g. intake out, turret turned, hood up; move each one a
+   different amount), then **Pick the moved export…** (or pick both files at once in step 1; the one named like
+   `…_moved.glb` / `…_deployed.glb` is the moved one). The page matches the two files point for point, groups the
+   parts that moved the same way and makes one mechanism per group with its type (turns about vertical: turret; a
+   level hinge riding on a turret: hood; a big swing low at the front: slapdown; slides forward low: linear intake,
+   otherwise hopper slide; slides up: elevator), its hinge or slide direction and its travel, taken from how far it
+   moved. Parts that changed shape are left with the robot and reported. Check each one with its slider.
+
+   Otherwise named sub-assemblies are found automatically ("Turret Left", "Hood"…), an AdvantageScope folder gives
+   one per component, or pick parts by hand. For each one:
    - **Select parts**, then click its parts in the view. A click takes the named part under the cursor; **Bigger** /
      **Smaller** walk up and down the CAD tree (a plate → its sub-assembly → the whole turret); click a coloured part again (or turn on **Take out**) to take it
      out, and **Undo** steps back. To take many parts at once, drag a box over them: with the **Box** tool, or anytime

@@ -32,6 +32,29 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 Drafts and community robots work in singleplayer. They are not ranked on the leaderboard, and they cannot be used
 online or as player 1 in splitscreen yet (other players would not have the model).
 
+## Moving parts from two exports
+
+The fastest way from a whole-robot CAD to a working robot: the team exports the robot twice from the same assembly,
+the second time with its mechanisms moved. Both files have the same meshes in the same order (an export only changes
+where each part sits), so `RobotCAD.diffPoses` (src/robot_cad.js) compares them point for point:
+
+- each connected piece of the rest pose: fixed if every sampled point is within 1.5 mm of where it was; otherwise the
+  rigid motion that takes it there (Horn's quaternion fit; a residual over 2 mm means the piece changed shape: left
+  with the robot and reported);
+- pieces go together when one group's motion puts their own points where they went (within 3 mm), so thin rods and
+  screws, which have no well-defined turn of their own, still go with their mechanism; groups under 60 triangles are
+  left with the robot;
+- each group's motion becomes a hinge (axis, the pivot on it nearest the group, signed angle; the axis is written
+  along +x, +y or +z) or a slide (direction, distance);
+- a group whose motion is a turret's (vertical axis) followed by a level hinge of its own, sitting on that turret, is
+  the turret's child with that hinge (a hood).
+
+The editor (`addPose` in src/robot_editor.js) turns each group into a mechanism: the type from how and where it moved
+(`guessType`), the pivot, travel and direction (Reversed when the motion runs against the sim's own direction for that
+type). `tests/posediff.mjs` (Node) checks it on the MK5n Onshape export, 5829 and 9995 with known moves (pivots within
+3 mm, axes within 1 deg, travel exact); `tests/robotpose.mjs` checks the editor end to end with a moved export written
+by GLTFExporter, and both files picked at once.
+
 ## Pieces
 
 | File | What |

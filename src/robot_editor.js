@@ -77,12 +77,13 @@ function buildScreen(){if($('scr-rimport'))return;
     <div class="ri-panel" id="riPanel"></div></div>
     <div class="mhint" id="riStatus" role="status"></div>
     <footer class="mfoot2"><button class="mbig2" id="riBack">Back</button><span class="sp"></span><button class="mbig2" id="riPrev">Previous</button><button class="mbig2 go" id="riNext">Next</button></footer>
-    <input type="file" id="riDirIn" webkitdirectory multiple hidden><input type="file" id="riPartIn" accept=".glb" hidden><input type="file" id="riFileIn" accept=".glb,.gltf,.json" multiple hidden>`;
+    <input type="file" id="riDirIn" webkitdirectory multiple hidden><input type="file" id="riPartIn" accept=".glb" hidden><input type="file" id="riPoseIn" accept=".glb" hidden><input type="file" id="riFileIn" accept=".glb,.gltf,.json" multiple hidden>`;
   $('scr-robots').after(sec);
   $('riBack').onclick=()=>nav('back');$('riPrev').onclick=()=>go(E.step-1);$('riNext').onclick=()=>next();
   sec.querySelectorAll('#riSteps button').forEach(b=>b.onclick=()=>go(+b.dataset.i));
   $('riDirIn').onchange=e=>{const f=[...e.target.files];e.target.value='';readFiles(f);};
   $('riFileIn').onchange=e=>{const f=[...e.target.files];e.target.value='';readFiles(f);};
+  $('riPoseIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)addPose(f);};
   $('riPartIn').onchange=e=>{const f=e.target.files[0],m=mOf(E.fileFor);e.target.value='';if(f&&m)addPartFile(m,f);};
   orbit($('riCv'));
   // test-drive bar (like the replay bar): back to the editor, reset, load fuel
@@ -106,16 +107,21 @@ async function readFiles(files){
   const cfgF=by('config.json'),glbs=files.filter(f=>/\.glb$/i.test(f.name));
   if(!glbs.length){status('No .glb file found. Pick an AdvantageScope folder (config.json + model.glb) or one .glb of the whole robot.',true);return;}
   busy(true,'Reading the CAD…');
+  let poseF=null;
   try{let src;
     if(cfgF&&by('model.glb')){const cfg=JSON.parse(await cfgF.text()),comps=[];for(let i=0;i<(cfg.components||[]).length;i++){const f=by('model_'+i+'.glb');comps.push(f?await parseGLB(f):null);}
       src={type:'as',name:clean(cfg.name)||'Robot',cfg,base:await parseGLB(by('model.glb')),comps,files:[],bytes:files.reduce((a,f)=>a+f.size,0)};}
+    else if(glbs.length===2){   // both exports at once: the one named like a moved pose is the moved one
+      const mv=/(moved|deploy|extend|\bout\b|open|\bup\b|pose.?2|[_ -]2)(\.glb)?$/i,o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(f.name.replace(/\.glb$/i,'')))||o[1],f=o.find(x=>x!==movedF);
+      src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=movedF;}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
-    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null});
+    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
     registry();place(true);suggest();place(false);go(1);
     const n=E.mechs.length;
     status(`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${(src.bytes/1e6).toFixed(1)} MB.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:''));}
   catch(e){console.warn(e);status('Could not read that CAD: '+h(e.message||e),true);}
-  finally{busy(false);if(E.step===0)render();}}
+  finally{busy(false);if(E.step===0)render();}
+  if(poseF&&E.src){go(2);await addPose(poseF);}}
 const countTris=o=>{let n=0;o.traverse(m=>{if(m.isMesh){const g=m.geometry;n+=(g.index?g.index.count:g.attributes.position.count)/3;}});return Math.round(n);};
 const fmtTris=n=>n>=1e6?(n/1e6).toFixed(2)+' M':n>=1e3?Math.round(n/1e3)+' k':String(n);
 const r4=v=>+(+v).toFixed(4);
@@ -211,6 +217,41 @@ async function addPartFile(m,file){if(E.busy)return;busy(true,'Reading '+file.na
     status(ok?`Added <b>${h(file.name)}</b> to ${h(mechName(m))}`+(n?`; its copy in the full robot (${n} pieces) is left out.`:'.'):
       `<b>${h(file.name)}</b> does not line up with the robot. Export it from the full robot assembly with everything else hidden (not from its own sub-assembly), so it keeps its place.`,!ok);}
   catch(e){console.warn(e);status('Could not read that part: '+h(e.message||e),true);}finally{busy(false);render();}}
+/* moving parts from a second export with the mechanisms moved (RobotCAD.diffPoses): each group of parts that moved the
+   same way becomes a mechanism, with its type from how it moved, its hinge or slide direction and its travel */
+const fileMeshes=root=>{root.updateMatrixWorld(true);const L=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position)L.push({mesh:o,root,n:triN(o)});});return L;};
+// what a group is, from how it moved and where it is (robot frame: x forward, y up, z right)
+function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=b[3]>0.1&&b[1]<0.25;
+  if(mo.move==='rot'){const ax=mo.axis.map(Math.abs);if(ax[1]>0.85)return 'turret';
+    if(ax[2]>0.85){if(g.parent>=0)return 'hood';if(lowFront&&Math.abs(mo.angle)>40&&!taken.slap&&!taken.slide)return 'slap';if(cy>0.3&&Math.abs(mo.angle)<50&&!taken.hood)return 'hood';return 'arm';}
+    return 'rotary';}
+  const d=mo.dir.map(Math.abs);if(d[0]>0.85)return lowFront&&!taken.slap&&!taken.slide?'slide':!taken.hopper?'hopper':'linear';if(d[1]>0.85)return 'elevator';return 'linear';}
+async function addPose(file){if(E.busy||!E.src)return;busy(true,'Comparing '+file.name+' with the robot…');
+  try{const t0=performance.now(),root=await parseGLB(file),M=frameMatrix(),key=frameKey(M),base=E.meshes.filter(e=>e.kind==='base'),other=fileMeshes(root);
+    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,pieces:piecesOf(e,M,key)};}),B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});
+    const r=RC.diffPoses(A,B);E.poseB=B;
+    if(r.error){E.pose={say:'Could not compare: '+r.error};status(h(E.pose.say),true);return;}
+    if(!r.groups.length){E.pose={say:'Nothing moved between the two files.'};status(h(E.pose.say),true);return;}
+    E.mechs=E.mechs.filter(m=>!m.sug&&!m.auto&&!m.pose);const made=[],taken={},warn=[];
+    // parents first, so a hood can point at its turret
+    const order=r.groups.map((g,i)=>i).sort((a,b)=>(r.groups[a].parent>=0)-(r.groups[b].parent>=0));
+    for(const gi of order){const g=r.groups[gi],type=guessType(g,taken),t=MT[type],mo=g.motion;taken[type]=1;
+      const sel=[];for(const p of g.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});s.tris.push(...p.tris);}
+      sel.forEach(x=>x.tris=Uint32Array.from(x.tris));
+      const m=addMech(type,sel,{pose:true});let amount;
+      if(mo.move==='rot'){const k='xyz'.indexOf(t.axis);amount=mo.angle;if(Math.abs(mo.axis[k])<0.85)warn.push(mechName(m)+' turns about a tilted axis: only its '+t.axis+' part is used');
+        m.pivot=(type==='turret'?[mo.pivot[0],g.box[1],mo.pivot[2]]:mo.pivot).map(r4);}
+      else{const k='xyz'.indexOf(t.axis);amount=mo.dir[k]*mo.dist;if(Math.abs(mo.dir[k])<0.85)warn.push(mechName(m)+' slides along a different axis than the sim moves it');
+        m.pivot=[(g.box[0]+g.box[3])/2,(g.box[1]+g.box[4])/2,(g.box[2]+g.box[5])/2].map(r4);}
+      m.pivotSet=true;
+      if(type!=='turret'){m.travel=+(Math.abs(amount)).toFixed(t.move==='rot'?1:3);m.flip=Math.sign(amount||1)!==(t.sign||1);}
+      if(g.parent>=0&&made[g.parent])m.parent=made[g.parent].id;
+      made[gi]=m;m.ver++;}
+    E.act=E.mechs.length?E.mechs[0].id:null;place(false);
+    const n=r.groups.length,ms=Math.round(performance.now()-t0);
+    E.pose={say:`Found ${n} moving part${n>1?'s':''}: ${made.filter(Boolean).map(m=>mechName(m)).join(', ')}.`};
+    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles changed shape and were left with the robot.`:''),!!warn.length);}
+  catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}}
 function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
   for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);fb.push(...RC.pieces(c.V,c.ix).box);}
   for(const e of E.meshes){if(e.kind==='file')continue;const P=piecesOf(e,M,key),hit=new Uint8Array(P.count);let any=false;
@@ -256,6 +297,8 @@ function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing meas
 function step2(){const k=kind(),hasT=E.mechs.some(m=>m.type==='turret'&&!m.auto);   // an AdvantageScope folder's automatic turret can still be switched
   return `<div class="mlab">Robot type</div><div class="mseg2" id="riKind">${TYPES.map(([x,l])=>`<button data-kind="${x}" aria-pressed="${k===x}" ${hasT&&x!=='turret'?'disabled':''}>${l}</button>`).join('')}</div>
     <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):''}</div>
+    ${E.src&&E.src.type==='glb'?`<div class="mlab">Find moving parts automatically</div><div class="mhint">Export the robot a second time from the same assembly with its mechanisms moved (intake out, turret turned, hood up; move each one a different amount, ideally to its other end) and pick that file. Every part that moved is grouped by how it moved, with its hinge, direction and travel.${E.pose?` <b>${h(E.pose.say)}</b>`:''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="mbtn" id="riPickPose">Pick the moved export…</button></div>`:''}
     <div class="mlab">Mechanisms</div><div class="mhint">Pick a mechanism, then click its parts in the view. <b>Bigger</b> / <b>Smaller</b> change how much of the CAD tree one click takes; click a coloured part again (or turn on <b>Take out</b>) to take it out, and <b>Undo</b> steps back; <b>Box</b> (or drag with the right mouse button, or Ctrl + drag) takes every part mostly inside the box, lit up as you drag; <b>Hinge</b> is the point it turns about. Or add a separately exported part file (export it from the full robot assembly with everything else hidden).</div>
     ${E.mechs.map(mechCard).join('')||'<div class="mhint">None yet: add one below.</div>'}
     <div class="mlab">Add a mechanism</div><div style="display:flex;gap:6px;flex-wrap:wrap">${MT_ORDER.map(t=>`<button class="mbtn" data-add="${t}">${MT[t].l}</button>`).join('')}</div>`;}
@@ -289,7 +332,7 @@ const val=k=>E.over[k]!=null?E.over[k]:E.M&&E.M[k];
 const mOf=id=>E.mechs.find(m=>m.id===id);
 function wire(P){
   const q=(s,f)=>P.querySelectorAll(s).forEach(f);
-  q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
+  q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickPose',b=>b.onclick=()=>$('riPoseIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
   q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
   q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;reframe();});
@@ -356,17 +399,22 @@ function takeBack(m,e,T,node){const M=frameMatrix(),key=frameKey(M),gone=new Map
 // a box dragged in the view takes whole parts: every part with at least half of it inside the box (through to the back).
 // A part is what one click takes: the mesh's first named ancestor, or for a mesh with no named ancestors (a CAD merged
 // into one mesh per colour) its connected piece.
-function boxParts(a,b){const M=frameMatrix(),key=frameKey(M),PV2=new THREE.Matrix4().multiplyMatrices(V3.cam.projectionMatrix,V3.cam.matrixWorldInverse),v=new THREE.Vector3(),m=act();
+function boxParts(a,b){const M=frameMatrix(),key=frameKey(M),PV2=new THREE.Matrix4().multiplyMatrices(V3.cam.projectionMatrix,V3.cam.matrixWorldInverse),m=act();
   const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+  // every triangle's centre on screen, worked out once per view (a drag asks again every 120 ms: only compares after that)
+  const ck=key+'|'+E.reg+'|'+PV2.elements.map(v=>v.toFixed(7)).join(',');
+  if(!V3.boxC||V3.boxC.ck!==ck){const pe=PV2.elements,L=[];
+    for(const e of E.meshes){const c=trisOf(e,M,key),V=c.V,ix=c.ix,n=e.n,sx=new Float32Array(n),sy=new Float32Array(n),fr=new Uint8Array(n);
+      for(let t=0;t<n;t++){const i=ix[t*3]*3,j=ix[t*3+1]*3,k=ix[t*3+2]*3,x=(V[i]+V[j]+V[k])/3,y=(V[i+1]+V[j+1]+V[k+1])/3,z=(V[i+2]+V[j+2]+V[k+2])/3;
+        const w=pe[3]*x+pe[7]*y+pe[11]*z+pe[15];sx[t]=(pe[0]*x+pe[4]*y+pe[8]*z+pe[12])/w;sy[t]=(pe[1]*x+pe[5]*y+pe[9]*z+pe[13])/w;fr[t]=(pe[2]*x+pe[6]*y+pe[10]*z+pe[14])/w<1?1:0;}
+      const chain=chainOf(e),lv=chain.findIndex(n=>realName(n,e.root));L.push({e,sx,sy,fr,chain,lv});}
+    V3.boxC={ck,L};}
   const nodes=new Map(),pieces=[];   // node -> [inside, total]; merged meshes: whole pieces with most of them inside
-  for(const e of E.meshes){if(e.kind==='file'&&!(m&&m.sel.some(s=>s.k==='file'&&s.file===e.file)))continue;
-    const c=trisOf(e,M,key),drop=e.drop?new Set(e.drop):null,chain=chainOf(e),lv=chain.findIndex(n=>realName(n,e.root)),P=lv<0?piecesOf(e,M,key):null;
-    const pin=P?new Uint32Array(P.count):null,ptot=P?new Uint32Array(P.count):null;let inside=0,total=0;
-    for(let t=0;t<e.n;t++){if(drop&&drop.has(t))continue;const i=c.ix[t*3]*3,j=c.ix[t*3+1]*3,k=c.ix[t*3+2]*3;
-      v.set((c.V[i]+c.V[j]+c.V[k])/3,(c.V[i+1]+c.V[j+1]+c.V[k+1])/3,(c.V[i+2]+c.V[j+2]+c.V[k+2])/3).applyMatrix4(PV2);
-      const ins=v.z<1&&v.x>=x0&&v.x<=x1&&v.y>=y0&&v.y<=y1;total++;if(ins)inside++;if(P){ptot[P.id[t]]++;if(ins)pin[P.id[t]]++;}}
-    if(P){for(let q=0;q<P.count;q++)if(ptot[q]&&pin[q]*2>=ptot[q])pieces.push({e,T:pieceTris(P,q)});continue;}
-    const node=chain[lv],x=nodes.get(node)||[0,0];x[0]+=inside;x[1]+=total;nodes.set(node,x);}
+  for(const q of V3.boxC.L){const e=q.e;if(e.kind==='file'&&!(m&&m.sel.some(s=>s.k==='file'&&s.file===e.file)))continue;
+    const drop=e.drop?new Set(e.drop):null,P=q.lv<0?piecesOf(e,M,key):null,pin=P?new Uint32Array(P.count):null,ptot=P?new Uint32Array(P.count):null,sx=q.sx,sy=q.sy,fr=q.fr;let inside=0,total=0;
+    for(let t=0;t<e.n;t++){if(drop&&drop.has(t))continue;const ins=fr[t]&&sx[t]>=x0&&sx[t]<=x1&&sy[t]>=y0&&sy[t]<=y1;total++;if(ins)inside++;if(P){ptot[P.id[t]]++;if(ins)pin[P.id[t]]++;}}
+    if(P){for(let k=0;k<P.count;k++)if(ptot[k]&&pin[k]*2>=ptot[k])pieces.push({e,T:pieceTris(P,k)});continue;}
+    const node=q.chain[q.lv],x=nodes.get(node)||[0,0];x[0]+=inside;x[1]+=total;nodes.set(node,x);}
   return {nodes:[...nodes].filter(([n,[i,t]])=>t&&i*2>=t).map(([n])=>n),pieces};}
 function boxSelect(a,b,shift){const m=act();if(!m||!V3)return;const B=boxParts(a,b),n=B.nodes.length+B.pieces.length;
   if(n){remember(m);
@@ -635,5 +683,5 @@ window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
     if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
-window.__ri={E,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+window.__ri={E,addPose,motion,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
 })();
