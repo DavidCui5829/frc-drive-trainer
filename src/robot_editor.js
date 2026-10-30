@@ -294,6 +294,10 @@ function lined(i){const M=frameMatrix(),key=frameKey(M),b=new THREE.Box3(),v=new
   const R=E.M;if(!R||b.isEmpty())return false;const c=b.getCenter(v);return c.x>R.bumper.x0-0.2&&c.x<R.bumper.x1+0.2&&c.z>R.bumper.z0-0.2&&c.z<R.bumper.z1+0.2&&c.y>-0.05&&c.y<(R.heightCAD||1)+0.3;}
 
 /* ---------------- values (defaults from the CAD and the built-in robot of the same type) ---------------- */
+// a CAD colour as a key, and the colours the CAD uses (most triangles first)
+const colorKey=c=>c.slice(0,3).map(v=>(+v).toFixed(2)).join(',');
+function cadColors(){if(!E.meshes||!E.src)return [];const M=frameMatrix(),key=frameKey(M),n=new Map();for(const e of E.meshes){if(e.kind==='file')continue;const c=trisOf(e,M,key).color,k=colorKey(c);n.set(k,(n.get(k)||0)+e.n);}
+  return [...n].sort((a,b)=>b[1]-a[1]);}
 function defaults(){const T=ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass;
   return {name:E.src?E.src.name:'Robot',team:'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
