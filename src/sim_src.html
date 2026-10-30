@@ -550,7 +550,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <button class="pm-item" data-pm="controls">Controls</button>
     <button class="pm-item" data-pm="menu" id="pmMenu">Quit to main menu</button>
   </div>
-  <small class="pm-keys"><kbd>Esc</kbd> or <b>B</b> resume · <kbd>↑</kbd><kbd>↓</kbd> / D-pad choose · <kbd>Enter</kbd> or <b>A</b> select</small>
+  <small class="pm-keys"><kbd>Esc</kbd>, <b>B</b> or <b>View</b> resume · <kbd>↑</kbd><kbd>↓</kbd> / D-pad choose · <kbd>Enter</kbd> or <b>A</b> select</small>
 </div></div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
 <div id="repBar" class="hud" hidden role="toolbar" aria-label="Replay controls">
@@ -667,7 +667,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <tr><td>Intake</td><td><kbd>L-Shift</kbd></td><td><kbd>R-Shift</kbd></td></tr>
           <tr><td>Shoot</td><td><kbd>Space</kbd></td><td><kbd>Enter</kbd></td></tr>
           <tr><td>Brake</td><td><kbd>X</kbd></td><td><kbd>/</kbd></td></tr>
-          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or Back</td></tr>
+          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or D-pad ↑</td></tr>
           <tr><td>Chase cam front / back</td><td colspan="2">Right stick press</td></tr></table>
       </div>
     </div>
@@ -801,7 +801,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <p class="sub" id="helpSub">Your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on the official 2026 REBUILT field. You stand behind the blue driver station glass, just like at an event.</p>
     <div class="cols">
       <div><h4>Xbox controller (matches RobotContainer)</h4>
-        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
+        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Pause menu</dd><dt>D-pad ↑</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
       <div><h4>Keyboard</h4>
         <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
@@ -2418,7 +2418,8 @@ function pollInput(dt){
       if(edge(3))toggleUI();
       if(edge(9))fullReset();
       if(edge(13))seed();
-      if(edge(8))cycleCam();
+      if(edge(8))openPause();   // View: pause menu
+      if(edge(12))cycleCam();   // D-pad up: camera
       if(edge(11))chaseFlip();
       if(edge(14))setStation(Math.max(1,S.station-1));
       if(edge(15))setStation(Math.min(3,S.station+1));
@@ -4216,7 +4217,7 @@ function pauseKey(e,k){if(k==='escape'||k==='p'){closePause();return;}if(k==='h'
   if(k==='arrowup'||k==='w'){e.preventDefault();pmSel(pmCur()-1);}else if(k==='arrowdown'||k==='s'){e.preventDefault();pmSel(pmCur()+1);}
   else if(k==='enter'||k===' '){e.preventDefault();const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 function pausePad(edge){if(settingsOpen()){if(edge(1))closeSettings();return;}
-  if(edge(1)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
+  if(edge(1)||edge(8)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 ['free','targets','gates','aim','snaps','cycles','calls'].forEach(m=>$('m-'+m).onclick=()=>setMode(m));
 $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 ['ds','top','chase'].forEach(c=>$('c-'+c).onclick=()=>setCam(c));
@@ -4674,7 +4675,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
-    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(8))cycleCam();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
+    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();

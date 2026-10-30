@@ -1,6 +1,7 @@
 // In-game pause menu: Esc (or the Menu button) in a game opens a small pause menu over the field instead of the main menu.
 // The game stops while it is up; Esc / Resume / B continue from the same spot; arrow keys + Enter and the controller's
 // D-pad + A choose; Settings opens over it and Esc goes back to it; Restart resets; "Quit to main menu" opens the main menu.
+// The controller's View button opens and closes it; D-pad up changes the camera.
 // Right stick press in chase view flips the camera to the front of the robot and back.      node tests/pause.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -33,6 +34,9 @@ await btn(0);s=await st();const pos=await page.evaluate(()=>[player.x,player.y])
 await page.evaluate(()=>document.getElementById('b-menu').click());await page.waitForTimeout(200);ok((await st()).pm,'Menu button opens the pause menu');
 await page.evaluate(()=>document.getElementById('pmMenu').click());await page.waitForTimeout(200);s=await st();ok(s.menu&&!s.pm,'Quit to main menu');
 await page.keyboard.press('Escape');await page.waitForTimeout(200);s=await st();ok(!s.menu&&!s.pm&&!s.paused,'Esc on the main menu goes back to the game');
+// View opens / closes the pause menu; D-pad up changes the camera
+await btn(8);s=await st();ok(s.pm&&s.paused,'View opens the pause menu');await btn(8);s=await st();ok(!s.pm&&!s.paused,'View again resumes');
+{const c0=await page.evaluate(()=>camMode);await btn(12);const c1=await page.evaluate(()=>camMode);ok(c0!==c1&&!(await st()).pm,'D-pad up changes the camera');}
 // right stick press flips the chase camera
 const cam=()=>page.evaluate(()=>{setCam('chase');updateCamera(0.016);const P=player;return +(camera.position.x-fp(P.x,P.y,0).x).toFixed(2);});
 const c0=await cam();await btn(11);const c1=await cam();await btn(11);const c2=await cam();

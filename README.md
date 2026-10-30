@@ -84,7 +84,8 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | Start | **Restart the match** (robots, fuel, clock, score) | F | Reset heading |
 | D-pad ↓ | Reset heading | Enter (results screen) | Next match |
 | X | Reset robot | R | Reset robot |
-| View | Change camera | C | Change camera |
+| D-pad ↑ | Change camera | C | Change camera |
+| View | Pause menu (press again to resume) | Esc | Pause menu |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
 | Right stick press | Chase view: camera in front of / behind the robot | | |
@@ -96,7 +97,7 @@ and lights) is drawn see-through along the line to the robot, so the robot stays
 `tests/chasecam.mjs` checks the offset and that the robot shows through). Pressing the right stick moves the camera to
 the front of the robot, looking back toward your driver station, and pressing it again puts it back.
 
-**Pause menu:** Esc (or the Menu button) in a game opens a small pause menu instead of the main menu: Resume, Restart
+**Pause menu:** Esc, the controller's View button or the Menu button in a game opens a small pause menu instead of the main menu: Resume, Restart
 match / Reset robot, Settings, Controls, Quit to main menu. The game stops while it is up; online it keeps going for
 everyone else and your robot just stops. `tests/pause.mjs`.
 
@@ -108,7 +109,7 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 |---|---|---|
 | Drive / turn | W A S D · Q / E (or J / L) | arrow keys · `,` / `.` |
 | Intake · shoot · brake | Left Shift · Space · X | Right Shift · Enter · `/` |
-| Camera | C | `\` (or the controller's View button) |
+| Camera | C | `\` (or the controller's D-pad ↑) |
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
