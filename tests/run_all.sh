@@ -27,6 +27,7 @@ run airfuel.mjs "$D"
 run corral.mjs "$D"
 run outpost.mjs "$D"
 run pause.mjs "$D"
+run riding.mjs "$D"
 run tower.mjs "$D" 5829 net
 run tower.mjs "$D" 9995 net
 run match.mjs "$D"
@@ -60,6 +61,10 @@ run cfsite.mjs
 run admin.mjs
 run battery.mjs "$D"
 run robotswap.mjs "$D"
+run robotedit.mjs "$D"
+run robotglb.mjs "$D"
+run robotmulti.mjs "$D"
+run robotshootkey.mjs "$D"
 run fuelhit.mjs "$D" 5829
 run trenchrt.mjs "$D"
 run lbview.mjs "$D"
@@ -80,10 +85,26 @@ node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
 node cf.test.mjs || fail=1
+node cfrobots.test.mjs || fail=1
+run robotpublish.mjs
+run robotpose.mjs "$D"
+node posediff.mjs || fail=1
 node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"
 run shotmode.mjs "$D" 5829
 run shotmode.mjs "$D" 9995
+# imported robots (pipeline/import_robot.mjs): re-import 5829 and 9995 from their code + CAD (reusing their models), build
+# a second dist with them, and drive, shoot and intake with the imported profiles
+IMP=$(mktemp -d)
+run import.mjs "$IMP/robots"
+if ROBOTS_DIR="$IMP/robots" DIST="$IMP/dist" python3 ../build.py > /dev/null; then
+  run imported.mjs "$IMP/dist"
+  run full.mjs "$IMP/dist" i9995 rebuilt
+  run full.mjs "$IMP/dist" i5829 rebuilt
+  run shoot.mjs "$IMP/dist" i9995 '[{"x":2.6,"y":4.0,"th":0,"n":24},{"x":3.0,"y":5.6,"th":0,"n":24,"strafe":0.15}]'
+  run intk.mjs "$IMP/dist" i5829
+else echo "!! FAILED: build with imported robots"; fail=1; fi
+rm -rf "$IMP"
 exit $fail

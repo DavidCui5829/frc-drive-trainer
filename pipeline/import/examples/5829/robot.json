@@ -1,0 +1,12 @@
+{
+  "key": "i5829",
+  "team": "5829",
+  "name": "5829 · dumper (imported)",
+  "kind": "dumper",
+  "cad": "../../../../cad/robots/5829",
+  "code": "../../../../tests/fixtures/code/5829",
+  "components": [{ "role": "hood" }, { "role": "intake-slapdown" }, { "role": "hopper-slide" }],
+  "model": { "asset": "r5829" },
+  "set": { "finish": "real" },
+  "info": { "title": "Goldfire 4 (imported)", "loc": "awtybots · Goldfire4-Rookie, imported", "tags": ["Imported", "Aims with the chassis", "Slapdown intake"] }
+}

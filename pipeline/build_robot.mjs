@@ -135,8 +135,10 @@ if(meta.hood){const Hm=meta.hood,a=Hm.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a
   console.log('hood: parts',list.length,'pivot',piv.map(v=>+v.toFixed(4)),'far end',far&&far.map(v=>+v.toFixed(3)),'cut cells',hoodCut.size);}
 // components: pivot-centred
 const comps=[];
-for(let c=0;c<cfg.components.length;c++){const cc=cfg.components[c];const pAS=[cfg.position[0]-cc.zeroedPosition[0],cfg.position[1]-cc.zeroedPosition[1],cfg.position[2]-cc.zeroedPosition[2]];const piv=[pAS[0],pAS[2],-pAS[1]];
-  const d=await io.read(dir+'/model_'+c+'.glb');let n=0;
+// meta.order: AdvantageScope component index for each output comp_N (the importer puts them in the order the page animates)
+const ORDER=meta.order||cfg.components.map((_,i)=>i);
+for(let c=0;c<ORDER.length;c++){const sc=ORDER[c],cc=cfg.components[sc];const pAS=[cfg.position[0]-cc.zeroedPosition[0],cfg.position[1]-cc.zeroedPosition[1],cfg.position[2]-cc.zeroedPosition[2]];const piv=[pAS[0],pAS[2],-pAS[1]];
+  const d=await io.read(dir+'/model_'+sc+'.glb');let n=0;
   let hcut=0;const nearHood=(x,y,z)=>{const i=Math.floor(x/HC),j=Math.floor(y/HC),k=Math.floor(z/HC);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(let d=-1;d<=1;d++)if(hoodCut.has((i+a)+','+(j+b)+','+(k+d)))return true;return false;};
   // the component export still contains the hood: drop every connected part of it that lies mostly on the separate hood
   const pieceKeep=(VV,ixx)=>{const n=ixx?ixx.length:VV.length/3,nv=VV.length/3,rep=new Int32Array(nv),key=new Map();for(let i=0;i<nv;i++){const k=Math.round(VV[i*3]*1e4)+','+Math.round(VV[i*3+1]*1e4)+','+Math.round(VV[i*3+2]*1e4);if(!key.has(k))key.set(k,i);rep[i]=key.get(k);}

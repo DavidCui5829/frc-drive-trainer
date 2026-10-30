@@ -550,7 +550,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <button class="pm-item" data-pm="controls">Controls</button>
     <button class="pm-item" data-pm="menu" id="pmMenu">Quit to main menu</button>
   </div>
-  <small class="pm-keys"><kbd>Esc</kbd> or <b>B</b> resume · <kbd>↑</kbd><kbd>↓</kbd> / D-pad choose · <kbd>Enter</kbd> or <b>A</b> select</small>
+  <small class="pm-keys"><kbd>Esc</kbd>, <b>B</b> or <b>View</b> resume · <kbd>↑</kbd><kbd>↓</kbd> / D-pad choose · <kbd>Enter</kbd> or <b>A</b> select</small>
 </div></div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
 <div id="repBar" class="hud" hidden role="toolbar" aria-label="Replay controls">
@@ -592,6 +592,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <button class="mitem" data-nav="online">Online</button>
       <button class="mitem" data-nav="drills">Drills</button>
       <button class="mitem" data-nav="autos">Autos</button>
+      <button class="mitem" data-nav="rimport">Import robot</button>
       <button class="mitem" data-nav="leader">Leaderboard</button>
       <button class="mitem" data-nav="replays">Replays</button>
       <button class="mitem" data-nav="plan">Training plan</button>
@@ -667,7 +668,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <tr><td>Intake</td><td><kbd>L-Shift</kbd></td><td><kbd>R-Shift</kbd></td></tr>
           <tr><td>Shoot</td><td><kbd>Space</kbd></td><td><kbd>Enter</kbd></td></tr>
           <tr><td>Brake</td><td><kbd>X</kbd></td><td><kbd>/</kbd></td></tr>
-          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or Back</td></tr>
+          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or D-pad ↑</td></tr>
           <tr><td>Chase cam front / back</td><td colspan="2">Right stick press</td></tr></table>
       </div>
     </div>
@@ -801,7 +802,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <p class="sub" id="helpSub">Your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on the official 2026 REBUILT field. You stand behind the blue driver station glass, just like at an event.</p>
     <div class="cols">
       <div><h4>Xbox controller (matches RobotContainer)</h4>
-        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
+        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Pause menu</dd><dt>D-pad ↑</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
       <div><h4>Keyboard</h4>
         <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
@@ -915,6 +916,7 @@ const ROBOTS={
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
       ferryRpm:[[2,1065],[2.5,1240],[3,1400],[4,1680],[5,1930],[6,2160],[7,2375],[8,2575],[9,2770],[10,2955]]}}};
+Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
 let RP=ROBOTS[S.robot]||ROBOTS['5829'];
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
 if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS['5829'];S.mass=P0.mass;S.moi=P0.moi;S._mv=2;saveS();}
@@ -1383,7 +1385,9 @@ const APP_TOP=0.30;
 function airVsBots(o,pz,bots,tops,ins){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
   bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
-    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;o.vx+=(b.vx-o.vx)*0.3;o.vy+=(b.vy-o.vy)*0.3;}
+    // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
+    // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);o.vx+=(sx-o.vx)*0.3;o.vy+=(sy-o.vy)*0.3;o.rideOn=b;o.rideT=simTime;}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
   for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
@@ -1442,7 +1446,7 @@ const ownAl=()=>S.alliance==='red'?'red':'blue';
 function inOwnZone(x){return ax(x)<RB.zoneX;}
 /* field fuel layout (from the CAD): 360 neutral, 24 in each depot, 24 in each outpost */
 function spawnFuelRebuilt(){
-  balls=[];GAME.outpost={blue:0,red:0};hpReset();RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;
+  balls=[];GAME.outpost={blue:0,red:0};hpReset();RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;RS.tur=null;
   if(!piecesOn||!GAME.fuelLayout)return;
   const want=Math.min(S.fuelCount||456,GAME.fuelLayout.length);
   // keep depot + outpost fuel, thin out the neutral pile evenly if fewer were asked for
@@ -1609,8 +1613,8 @@ function stepHopper(dt){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
     if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
-      if(H.route==='back'){const dy=H.feed.y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
-      else if(H.feed){tx=H.feed.x-o.hx;ty=H.feed.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
+      if(H.route==='back'){const dy=hopFeedOf(o).y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
+      else if(H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   const D=2*BALL_R,D2=D*D;
   const iters=n>16?3:2;for(let it=0;it<iters;it++){
@@ -1659,6 +1663,8 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 // what the shooter can actually reach: fuel sitting at the feeder (turret) or in the back row (dumper lanes)
 // (fuel squeezed up a little in the queue at the feed opening still drops into it)
 // 9995: only fuel that has come along the back wall to the feed corner (not from over the plate)
+// the feed point a fuel heads for: with several turrets (RP.turrets) the one nearest across the robot, otherwise the hopper's
+function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return H.feed;let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return best;}
 function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>H.x0+H.feedDepth||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
@@ -1706,7 +1712,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -1787,7 +1793,7 @@ function stepMech(dt){
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake: back out through the intake
   RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.from=b;o.fromT=simTime;o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
-  RS.cool-=dt;stepShooter(dt);updateApp();
+  RS.cool-=dt;stepShooters(dt);updateApp();
 }
 // deployed intake + hopper extension (5829) or pushout (9995) stick out past the bumper: give them collision
 function updateApp(){const b=player;if(!RP.app||!hasMech()){b.app=null;return;}let x1;
@@ -1869,6 +1875,18 @@ function stepShooter(dt){
   for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
   RS.shotV=sol?sol.v:0;
 }
+/* robots with more than one turret (RP.turrets, made in the robot editor): every turret aims, sets its own hood and
+   flywheel, takes fuel at its own feed point and fires from its own muzzle. Turret 1's state is RS itself (the HUD,
+   online play and replays read it); the others keep theirs in RS.tur and are swapped in around stepShooter, together
+   with that turret's position, shooter height and feed point. One turret: stepShooter as before. */
+const TUR_KEYS=['turret','turretT','wrap','hoodDeg','hoodT','hood','hoodBlocked','rpm','rpmT','laneT','feedQ','shotLatch','firing','feeding','lastSol','shotV','aimX','aimY','dumpAng','dumpDist'];
+function stepShooters(dt){const TT=RP.kind==='turret'&&RP.turrets;if(!TT||TT.length<2)return stepShooter(dt);
+  if(!RS.tur||RS.tur.length!==TT.length-1)RS.tur=TT.slice(1).map(()=>({turret:0,turretT:0,wrap:false,hoodDeg:RP.shot.hoodMin,hoodT:RP.shot.hoodMin,hood:0,hoodBlocked:false,rpm:0,rpmT:0,laneT:null,feedQ:[],shotLatch:false,firing:false,feeding:false,lastSol:null,shotV:0,aimX:0,aimY:0,dumpAng:180,dumpDist:0}));
+  stepShooter(dt);const T0=RP.turret,z0=RP.shot.z,f0=RP.hop&&RP.hop.feed,mine={},shot0=Object.assign({},RS.shot);let ready=RS.shot.ready;
+  for(const k of TUR_KEYS)mine[k]=RS[k];
+  TT.slice(1).forEach((T,i)=>{const st=RS.tur[i];for(const k of TUR_KEYS)RS[k]=st[k];RP.turret=T;if(T.shotZ!=null)RP.shot.z=T.shotZ;if(f0&&T.feed)RP.hop.feed=T.feed;
+    try{stepShooter(dt);ready=ready||RS.shot.ready;}finally{for(const k of TUR_KEYS)st[k]=RS[k];RP.turret=T0;RP.shot.z=z0;if(f0)RP.hop.feed=f0;}});
+  for(const k of TUR_KEYS)RS[k]=mine[k];RS.feeding=RS.feeding||RS.tur.some(t=>t.feeding);Object.assign(RS.shot,shot0,{ready});}
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
 const AIM_DECEL=10,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
@@ -2418,7 +2436,8 @@ function pollInput(dt){
       if(edge(3))toggleUI();
       if(edge(9))fullReset();
       if(edge(13))seed();
-      if(edge(8))cycleCam();
+      if(edge(8))openPause();   // View: pause menu
+      if(edge(12))cycleCam();   // D-pad up: camera
       if(edge(11))chaseFlip();
       if(edge(14))setStation(Math.max(1,S.station-1));
       if(edge(15))setStation(Math.min(3,S.station+1));
@@ -3332,7 +3351,7 @@ const ASSETS=window.ASSETS||{};
 const assetURL=k=>ASSETS[k]||null;
 const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(window.MeshoptDecoder);
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
-function loadGLB(key,cb){const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
+function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
   GLL.load(u,g=>{window.__assets[key]='ok';cb(g);},undefined,e=>{window.__assets[key]='error';console.warn('asset failed',key,e);});}
 const ALLI={red:0xd8343c,blue:0x2350d8};
 function diamondPlate(){const S2=256,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');
@@ -3681,7 +3700,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
 function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);}
-function animateComps(mesh){updateNet(mesh);const C=mesh.userData.comps;if(!C)return;
+function animateComps(mesh){updateNet(mesh);if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
   if(RP.kind==='dumper'){const sl=RS.slide||0;
     // the slapdown is drawn at the same angle the hopper fuel collides with (hopSlap)
@@ -4034,7 +4053,7 @@ function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.clas
   for(const al of ['blue','red']){const el=$(al==='blue'?'bcArrB':'bcArrR'),m=hubLightMode(al);el.classList.toggle('on',match.on&&ph.active[al]&&!match.over);el.classList.toggle('warn',m==='pulse');
     $(al==='blue'?'bcTeamsB':'bcTeamsR').innerHTML=allianceTeams(al).map(n=>`<span class="${n?'me':''}">${n}</span>`).join('');}}
 function fmtClock(t,dec){if(dec)return t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0');}
-function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':'MK5n drive base (no mechanisms)';
+function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':RP.kind!=='none'?esc(RP.name||'Imported robot'):'MK5n drive base (no mechanisms)';
   let tip='';if(RP.kind==='turret')tip='Hold Space (RT) anywhere: in your alliance zone the turret, hood and flywheel aim at the hub (1 to 8 m tables); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
   else if(RP.kind==='dumper')tip='Hold Space (RT) anywhere in your alliance zone (1.4 to 9 m) or the neutral zone (ferry): the robot turns its back to the target, sets hood and flywheel from the team tables and fires once aimed. No shots under 1.15 m, from the opponent zone, or near a trench (hood tucks).';
   else tip='This is the bare drive base. Pick 9995 or 5829 under Settings → Robot to play the game.';
@@ -4097,6 +4116,10 @@ function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&
   if(ONL.role==='client')L.push('ping (game) '+Math.round(ONL.rtt)+' ms · jitter p90 '+Math.round(ONL.lateMax||0)+' ms · buffer '+Math.round(ONL.delay||0)+' ms · lost '+(lost==null?'–':lost+'%')+' · host speed '+f((ONL.rate||1)*100)+'%');
   if(ONL.role==='client')L.push('corrections to my robot: '+f(N.corr/sec*100)+' cm/s'+(N.snaps?' · '+N.snaps+' big':''));
   N.el.textContent=L.join('\n');N.fr=0;N.work=0;N.workMax=0;N.inM=N.inB=N.outM=N.outB=N.drop=0;N.corr=0;N.snaps=0;}
+// drawn spin of a loose fuel: rolls by its speed over what it is on (the carpet, or a robot it rides on top of)
+const SPIN_AX=new THREE.Vector3(),SPIN_Q=new THREE.Quaternion();
+function ballSpin(o,dt){let rvx=o.vx,rvy=o.vy;const rb=o.rideOn;if(rb&&simTime-o.rideT<0.05){rvx-=rb.vx-rb.w*(o.y-rb.y);rvy-=rb.vy+rb.w*(o.x-rb.x);}
+  const sp=Math.hypot(rvx,rvy);if(sp>1e-3){SPIN_AX.set(-rvy/sp,0,-rvx/sp);SPIN_Q.setFromAxisAngle(SPIN_AX,sp*dt/BALL_R);o.q.premultiply(SPIN_Q);}}
 function frame(now,bg){const fw0=performance.now();try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);}}}
 function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(now);shotWarmTick();}
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
@@ -4112,7 +4135,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
-      const sp=Math.hypot(o.vx,o.vy);if(sp>1e-3){axis.set(-o.vy/sp,0,-o.vx/sp);tmpQ.setFromAxisAngle(axis,sp*dt/BALL_R*(paused||helpOpen||menuOpen?0:1));o.q.premultiply(tmpQ);}
+      if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();
@@ -4216,7 +4239,7 @@ function pauseKey(e,k){if(k==='escape'||k==='p'){closePause();return;}if(k==='h'
   if(k==='arrowup'||k==='w'){e.preventDefault();pmSel(pmCur()-1);}else if(k==='arrowdown'||k==='s'){e.preventDefault();pmSel(pmCur()+1);}
   else if(k==='enter'||k===' '){e.preventDefault();const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 function pausePad(edge){if(settingsOpen()){if(edge(1))closeSettings();return;}
-  if(edge(1)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
+  if(edge(1)||edge(8)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 ['free','targets','gates','aim','snaps','cycles','calls'].forEach(m=>$('m-'+m).onclick=()=>setMode(m));
 $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 ['ds','top','chase'].forEach(c=>$('c-'+c).onclick=()=>setCam(c));
@@ -4246,17 +4269,18 @@ const RINFO={'5829':{num:'5829',name:'Goldfire 4',loc:'awtybots · Goldfire4-Roo
   '9995':{num:'9995',name:'Kraken (Offseason)',loc:'awtybots · Offseason-Kraken NTX robot code',tags:['Turret','Adjustable hood','Shoots on the move','Rack-and-pinion intake','Ferries 1–13 m']},
   mk5n:{num:'MK5n',name:'Drive base',loc:'SDS MK5n R2 · Kraken X60 + X44',tags:['Drive base only','TunerConstants','SysId-fitted']}};
 const ROSTER=['5829','9995','mk5n'];
+if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==false&&P.kind!=='none';
-  const capN={'5829':net?56:32,'9995':net?78:46}[k]||0,fire={'5829':12,'9995':12}[k]||0,intake={'5829':35,'9995':40}[k]||0;
+  const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   return [['Speed',(S.speedAt12*3.2808).toFixed(1)+' ft/s',S.speedAt12/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();
-  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}syncMenu();}
+  document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
 function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden);if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));homeIdx=i;}
 let homeIdx=0;
 function syncMenu(){const k=rkey(),I=RINFO[k];
@@ -4587,7 +4611,7 @@ document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
-$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
+$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
 $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus.';
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
@@ -4674,7 +4698,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
-    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(8))cycleCam();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
+    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();
@@ -5343,7 +5367,7 @@ const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper 
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
   ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
-function lbWhyNot(){const bad=[];
+function lbWhyNot(){if(RP&&(RP._draft||RP._community))return RP._draft?'A draft robot is not ranked':'Community robots are not ranked yet';const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
     const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
   if(window.__ap)bad.push('autopilot');

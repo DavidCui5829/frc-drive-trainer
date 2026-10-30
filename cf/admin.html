@@ -6,7 +6,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 16px;border-bottom:1px solid var(--line);background:#0a120d;position:sticky;top:0;z-index:2}
 h1{margin:0;font-size:17px;color:var(--gold-2);letter-spacing:.02em}h1 small{color:var(--dim);font-weight:400;margin-left:8px;font-size:13px}
-nav{display:flex;gap:6px}nav button,.btn{background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav button{white-space:nowrap}nav button,.btn{background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
 nav button[aria-selected=true]{background:var(--green);border-color:var(--green);color:#fff}.btn:hover,nav button:hover{color:var(--text)}
 .sp{flex:1}#st{color:var(--dim);font-size:12px}
 main{padding:16px;max-width:1200px;margin:0 auto}section[hidden]{display:none}
@@ -23,9 +23,10 @@ h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}a{color:var(--gold-2)}.emp
 .relay{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px}.relay .top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}.relay b{font-size:18px;color:var(--gold-2)}.relay span{color:var(--dim);font-size:12px}
 .meter{height:8px;border-radius:99px;background:#1b2a20;margin-top:8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--green)}.meter i.warn{background:var(--gold)}.meter i.full{background:var(--red)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.acts>*{margin-right:6px;vertical-align:middle}.acts .btn{padding:4px 10px}
 </style></head><body>
 <header><h1>Drive Trainer · owner<small>owner only (owner key)</small></h1>
-<nav role="tablist"><button role="tab" data-t="log" aria-selected="true">Activity</button><button role="tab" data-t="views">Replay views</button><button role="tab" data-t="board">Leaderboard</button></nav>
+<nav role="tablist"><button role="tab" data-t="log" aria-selected="true">Activity</button><button role="tab" data-t="views">Replay views</button><button role="tab" data-t="board">Leaderboard</button><button role="tab" data-t="robots">Robots</button></nav>
 <span class="sp"></span><span id="st">loading…</span><label class="btn" title="Load the log and replay views saved from the old Vercel site (once)">Import old logs<input id="impFile" type="file" accept=".json,application/json" hidden></label><button class="btn" id="re">Refresh</button><button class="btn" id="out">Forget key</button></header>
 <form id="keyForm" hidden style="max-width:420px;margin:40px auto;padding:0 16px"><h2>Owner key</h2><p style="color:var(--dim)">The ADMIN_KEY secret set in the Cloudflare Worker settings. It is kept only until this tab closes.</p><div class="bar"><input id="keyIn" type="password" autocomplete="current-password" aria-label="Owner key" placeholder="Owner key"><button class="btn" type="submit">Open</button></div><p id="keyMsg" style="color:var(--red)"></p></form>
 <main>
@@ -38,9 +39,10 @@ h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}a{color:var(--gold-2)}.emp
   <div><h2>Viewers</h2><div class="wrap"><table><thead><tr><th>Viewer</th><th class="num">Views</th><th>Last</th></tr></thead><tbody id="byViewer"></tbody></table></div></div></div>
   <h2>Every view</h2><div class="wrap"><table><thead><tr><th>When</th><th>Viewer</th><th>Watched</th><th>Robot</th><th>Run posted</th></tr></thead><tbody id="viewRows"></tbody></table></div></section>
 <section id="t-board" hidden><div id="boards"></div></section>
+<section id="t-robots" hidden><div class="cards" id="robCards"></div><div id="robots"></div></section>
 </main>
 <script>
-var PUB=location.origin,D={logs:[],views:[],boards:{}};
+var PUB=location.origin,D={logs:[],views:[],boards:{},robots:[]};
 function $(id){return document.getElementById(id)}
 function el(tag,txt,cls){var e=document.createElement(tag);if(txt!=null)e.textContent=String(txt);if(cls)e.className=cls;return e}
 function row(cells){var tr=document.createElement('tr');cells.forEach(function(c){var td=c instanceof Node?(c.tagName==='TD'?c:wrapTd(c)):el('td',c);tr.appendChild(td)});return tr}
@@ -48,10 +50,10 @@ function wrapTd(n){var td=document.createElement('td');td.appendChild(n);return 
 function num(v){var td=el('td',v==null?'':v,'num');return td}
 function when(s){var d=new Date(s);return d.toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})}
 function ago(s){var m=(Date.now()-new Date(s))/6e4;return m<1?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'}
-function badge(k){var c=/refused/.test(k)?'bad':/posted/.test(k)?'rep':/new best/.test(k)?'good':'dim';return el('span',k,'k '+c)}
+function badge(k){var c=/refused|rejected/.test(k)?'bad':/posted|submitted|uploaded/.test(k)?'rep':/new best|approved/.test(k)?'good':'dim';return el('span',k,'k '+c)}
 function fill(tb,rows,cols,empty){tb.textContent='';if(!rows.length){var tr=document.createElement('tr'),td=el('td',empty,'empty');td.colSpan=cols;tr.appendChild(td);tb.appendChild(tr);return}rows.forEach(function(r){tb.appendChild(r)})}
 function cards(box,list){box.textContent='';list.forEach(function(c){var d=el('div',null,'card');d.appendChild(el('b',c[1]));d.appendChild(el('span',c[0]));box.appendChild(d)})}
-function detail(e){var p=[];if(e.why)p.push(e.why);if(e.rank)p.push('#'+e.rank+(e.board==='match'?' for '+e.robot:''));if(e.was!=null)p.push('was '+e.was);if(e.best!=null&&e.k==='score kept')p.push('best stays '+e.best);if(e.kb)p.push(e.kb+' KB');if(e.from==='vercel')p.push('old Vercel site');if(e.k&&e.k.indexOf('score')===0||e.k==='new best')p.push(e.page?'page v'+e.page:'old page');if(e.cfg)p.push('AUTO '+(e.cfg.auto||'?')+(e.cfg.stock===false?' · NOT stock':e.cfg.stock?' · stock settings':''));return p.join(' · ')}
+function detail(e){var p=[];if(e.rname)p.push(e.rname+(e.id?' ('+e.id+')':''));if(e.why)p.push(e.why);if(e.tris)p.push(e.tris.toLocaleString()+' triangles');if(e.rank)p.push('#'+e.rank+(e.board==='match'?' for '+e.robot:''));if(e.was!=null)p.push('was '+e.was);if(e.best!=null&&e.k==='score kept')p.push('best stays '+e.best);if(e.kb)p.push(e.kb+' KB');if(e.from==='vercel')p.push('old Vercel site');if(e.k&&e.k.indexOf('score')===0||e.k==='new best')p.push(e.page?'page v'+e.page:'old page');if(e.cfg)p.push('AUTO '+(e.cfg.auto||'?')+(e.cfg.stock===false?' · NOT stock':e.cfg.stock?' · stock settings':''));return p.join(' · ')}
 function cfgText(c){return c?Object.keys(c).map(function(k){return k+': '+c[k]}).join('\n'):''}
 function drawLog(){var q=$('q').value.trim().toLowerCase(),k=$('kind').value;
   var L=D.logs.filter(function(e){return(!k||e.k===k)&&(!q||JSON.stringify(e).toLowerCase().indexOf(q)>=0)});
@@ -74,6 +76,34 @@ function drawBoards(){var box=$('boards');box.textContent='';var views={};D.view
     E.forEach(function(e,i){var rp;if(e.rep){rp=document.createElement('a');rp.href=PUB+'/?replay='+encodeURIComponent('match/'+e.rep).replace('%2F','/');rp.target='_blank';rp.rel='noopener';rp.textContent='Watch'}else rp=el('span','none','k bad');
       tb.appendChild(row([num(i+1),el('td',e.name),num(e.value),el('td',when(e.ts)),rp,num(views[runKey(e)]||0)]))});
     t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
+// community robots: waiting ones first; Test in sim opens the review link (the robot in test mode, even while pending)
+var KIND={turret:'turret shooter',dumper:'chassis-aimed shooter',none:'drive base'};
+function size(n){return n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'}
+function btn(txt,fn){var b=el('button',txt,'btn');b.type='button';b.onclick=fn;return b}
+function robAct(method,q,body,msg){$('st').textContent='saving…';
+  return fetch('/api/robots?'+q,{method:method,cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':key()},body:body?JSON.stringify(body):undefined})
+    .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||String(r.status));return load().then(function(){$('st').textContent=msg})})})
+    .catch(function(e){$('st').textContent='could not save: '+e.message})}
+function rejectForm(td,r){td.textContent='';var i=el('input');i.maxLength=120;i.placeholder='Reason (the submitter sees it)';i.setAttribute('aria-label','Reason for rejecting '+r.name);
+  var go=function(){var why=i.value.trim();if(!why){i.focus();return}robAct('POST','reject='+encodeURIComponent(r.id),{why:why},'rejected '+r.team+' '+r.name)};
+  i.onkeydown=function(e){if(e.key==='Enter')go();else if(e.key==='Escape')drawRobots()};
+  td.appendChild(i);td.appendChild(btn('Reject',go));td.appendChild(btn('Cancel',drawRobots));i.focus()}
+function robActions(r){var td=el('td',null,'acts');
+  if(r.status==='pending'||r.status==='approved'){var a=document.createElement('a');a.href=PUB+'/?robotReview='+encodeURIComponent(r.id)+'&t='+encodeURIComponent(r.t);a.target='_blank';a.rel='noopener';a.textContent='Test in sim';td.appendChild(a)}
+  if(r.status==='pending'){td.appendChild(btn('Approve',function(){robAct('POST','approve='+encodeURIComponent(r.id),null,'approved '+r.team+' '+r.name)}));td.appendChild(btn('Reject',function(){rejectForm(td,r)}))}
+  if(r.status==='approved'){var rm=btn('Remove',function(){if(rm.dataset.sure){robAct('DELETE','remove='+encodeURIComponent(r.id),null,'removed '+r.team+' '+r.name);return}
+    rm.dataset.sure='1';rm.textContent='Click again to remove';setTimeout(function(){delete rm.dataset.sure;rm.textContent='Remove'},4000)});td.appendChild(rm)}
+  return td}
+function drawRobots(){var box=$('robots'),R=D.robots,n=function(s){return R.filter(function(r){return r.status===s}).length};box.textContent='';
+  cards($('robCards'),[['waiting for approval',n('pending')],['still uploading',n('uploading')],['published',n('approved')],['rejected',n('rejected')]]);
+  [['Waiting for approval',['pending','uploading'],'Nothing waiting. Robots submitted from the import editor show here.'],['Published',['approved'],'No community robots yet.'],['Rejected',['rejected'],'None rejected.']].forEach(function(g){
+    var L=R.filter(function(r){return g[1].indexOf(r.status)>=0});box.appendChild(el('h2',g[0]));var w=el('div',null,'wrap'),t=document.createElement('table');
+    t.innerHTML='<thead><tr><th>Team</th><th>Robot</th><th>By</th><th>Kind</th><th>Status</th><th class="num">Size</th><th>Submitted</th><th></th></tr></thead>';var tb=document.createElement('tbody');
+    fill(tb,L.map(function(r){var I=r.info||{},nm=el('td',r.name);nm.title=[I.name,I.loc].concat(I.tags||[]).filter(Boolean).join('\n');
+      var st=el('td',null,'w');st.appendChild(el('span',r.status,'k '+({pending:'rep',approved:'good',rejected:'bad'}[r.status]||'dim')));if(r.why)st.appendChild(document.createTextNode(' '+r.why));
+      var sz=num(size(r.size));sz.title=(r.tris||0).toLocaleString()+' triangles';
+      return row([el('td',r.team),nm,el('td',r.by||'(no name)'),el('td',KIND[r.kind]||r.kind),st,sz,el('td',when(r.at)),robActions(r)])}),8,g[2]);
+    t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
 function key(){try{return sessionStorage.getItem('dt-owner-key')||''}catch(e){return ''}}
 function askKey(msg){$('keyForm').hidden=false;document.querySelector('main').hidden=true;$('keyMsg').textContent=msg||'';$('st').textContent='';$('keyIn').focus()}
 $('keyForm').onsubmit=function(e){e.preventDefault();try{sessionStorage.setItem('dt-owner-key',$('keyIn').value.trim())}catch(x){}$('keyIn').value='';load()};
@@ -88,10 +118,10 @@ function drawRelay(d){var box=$('relay');box.hidden=false;var r=d&&d.relay;
 function load(){if(!key()){askKey('');return Promise.resolve()}$('keyForm').hidden=true;document.querySelector('main').hidden=false;$('st').textContent='loading…';
   var j=function(u){return fetch(u,{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(r.status===404&&u.indexOf('board=')<0){var e=new Error('key');e.key=1;throw e}if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
   j('/api/lb?relay=1').then(drawRelay).catch(function(){});
-  return Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];
+  return Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match'),j('/api/robots?pending=1')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];D.robots=r[3].robots||[];
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
-    drawLog();drawViews();drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{sessionStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
-document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
+    drawLog();drawViews();drawBoards();drawRobots();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{sessionStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board','robots'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
 $('impFile').onchange=function(){var f=this.files[0];this.value='';if(!f)return;$('st').textContent='importing…';
   f.text().then(function(t){return fetch('/api/lb?import=1',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Key':key()},body:t})}).then(function(r){return r.json().then(function(d){return[r.status,d]})})
     .then(function(x){var d=x[1],msg=x[0]===200?'imported '+d.logs+' log entries and '+d.views+' views':x[0]===409?'old logs were already imported':'import failed: '+(d.error||x[0]);

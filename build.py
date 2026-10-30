@@ -11,7 +11,7 @@ import base64, json, os, shutil
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src', 'sim_src.html')
 A = os.path.join(ROOT, 'assets')
-DIST = os.path.join(ROOT, 'dist')
+DIST = os.environ.get('DIST') or os.path.join(ROOT, 'dist')
 
 # key the page asks for -> (file in assets/, mime type)
 FILES = {
@@ -42,6 +42,23 @@ if os.path.exists(os.path.join(A, 'logo.png')):
 if os.path.exists(os.path.join(A, 'faces.jpg')):
     FILES['faces'] = ('faces.jpg', 'image/jpeg')
 
+# imported robots (pipeline/import_robot.mjs): robots/<key>/profile.json, plus robots/<key>/model.glb when it was built.
+# They join the robot menu through src/robot_import.js; ROBOTS_DIR points somewhere else (the tests use a temp folder).
+RD = os.environ.get('ROBOTS_DIR') or os.path.join(ROOT, 'robots')
+SRC_OF = {}  # asset file -> where it really is, for files outside assets/
+extra = {}
+for d in sorted(os.listdir(RD)) if os.path.isdir(RD) else []:
+    pf = os.path.join(RD, d, 'profile.json')
+    if not os.path.exists(pf):
+        continue
+    j = json.load(open(pf, encoding='utf-8'))
+    extra[j['key']] = dict(j['profile'], _info=j['info'])
+    if j.get('model'):
+        f = 'robots/' + j['key'] + '.glb'
+        FILES[j['profile']['model']] = (f, 'model/gltf-binary')
+        SRC_OF[f] = os.path.join(RD, d, j['model']['file'])
+src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
+
 src = open(SRC, encoding='utf-8').read()
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
@@ -58,11 +75,16 @@ for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
         raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
 # the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
 import glob
-for js in sorted(glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
     r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
 
+# the robot editor (CAD import, test drive, submit for approval; docs/CAD_IMPORT.md) runs after the sim's own script and
+# uses its globals: src/robot_cad.js (CAD maths, shared with pipeline/import/measure.mjs) + src/robot_editor.js
+_end = src.rindex('</script>') + len('</script>')
+EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js'))
+src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]
@@ -73,6 +95,7 @@ try: _count = _sp.run(['git', 'rev-list', '--count', 'HEAD'], cwd=ROOT, capture_
 except Exception: _count = '0'
 VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
 fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()
 
 def wrap(page):
     i = page.index('</style>') + len('</style>')
@@ -81,7 +104,7 @@ def wrap(page):
             + page[:i] + '\n</head><body>\n' + page[i:] + '\n</body></html>\n')
 
 os.makedirs(DIST, exist_ok=True)
-emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(os.path.join(A, f), 'rb').read()).decode() for k, (f, mt) in FILES.items()}
+emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(src_of(f), 'rb').read()).decode() for k, (f, mt) in FILES.items()}
 art = src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(emb) + ';' + fielddata)
 open(os.path.join(DIST, 'standalone.html'), 'w', encoding='utf-8').write(art)
 open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8').write(wrap(art))
@@ -90,7 +113,7 @@ vd = os.path.join(DIST, 'vercel')
 os.makedirs(os.path.join(vd, 'assets'), exist_ok=True)
 for k, (f, mt) in FILES.items():
     os.makedirs(os.path.dirname(os.path.join(vd, 'assets', f)), exist_ok=True)
-    shutil.copy(os.path.join(A, f), os.path.join(vd, 'assets', f))
+    shutil.copy(src_of(f), os.path.join(vd, 'assets', f))
 shutil.copy(os.path.join(ROOT, 'deploy', 'vercel.json'), os.path.join(vd, 'vercel.json'))
 # leaderboard API (Vercel function + Blob store) next to the static page
 shutil.copy(os.path.join(ROOT, 'deploy', 'package.json'), os.path.join(vd, 'package.json'))
@@ -122,5 +145,6 @@ for f in ('index.html', 'version.json'):
     shutil.copy(os.path.join(vd, f), os.path.join(vcd, f))
 shutil.copy(os.path.join(ROOT, 'deploy', 'vercel-cf.json'), os.path.join(vcd, 'vercel.json'))
 open(os.path.join(cfd, '_headers'), 'w').write('/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/seed/*\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/version.json\n  Cache-Control: no-store\n/assets/*\n  Cache-Control: public, max-age=300\n')
+print('imported robots:', ', '.join(extra) or 'none')
 print('version', VERSION['v'], '·', end=' ')
 print('dist/index.html', os.path.getsize(os.path.join(DIST, 'index.html')), 'bytes; dist/vercel/index.html', os.path.getsize(os.path.join(vd, 'index.html')), 'bytes')

@@ -1,0 +1,691 @@
+/* Robot editor: import a robot's CAD in the page, set its values, test-drive it and submit it for approval
+   (docs/CAD_IMPORT.md). build.py injects this after the sim's script, so it uses the sim's globals (nav, swapRobot,
+   startFromMenu, ROBOTS, RINFO, ROSTER, PV, GLL, prepRobotModel, netApi, ...). The CAD maths is in src/robot_cad.js
+   (RobotCAD); drafts and community robot models are stored by src/robot_import.js (riGet / riPut). */
+(function(){
+'use strict';
+const RC=window.RobotCAD,DEG=Math.PI/180;
+const CDN='https://cdn.jsdelivr.net/npm/';
+const LIB={draco:CDN+'three@0.128.0/examples/js/loaders/DRACOLoader.js',dracoPath:CDN+'three@0.128.0/examples/js/libs/draco/gltf/',
+  exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js',simplifier:CDN+'meshoptimizer@0.22.0/meshopt_simplifier.js'};
+const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=6e6;
+// mechanism types: how each one moves (rot: about axis, lin: along it; robot frame x forward, y up, z right) and what
+// moves it in the sim. The game types are parts the sim's game code uses (every turret, and the first hood, slapdown,
+// linear intake and hopper slide); all others move with the intake, the shooting hood or not at all (riAnimate).
+// sign: the sim's own direction for that part (the slapdown swings forward and down as its angle goes negative)
+const MT={
+  turret:{l:'Turret',move:'rot',axis:'y',game:1,d:'Aims and shoots. Add one for each turret: every turret fires.',re:/turret/i},
+  hood:{l:'Hood',move:'rot',axis:'z',game:1,travel:26,drive:'shoot',d:'Tilts to set the shot angle.',re:/hood/i},
+  slap:{l:'Slapdown intake',move:'rot',axis:'z',game:1,travel:150,drive:'intake',sign:-1,d:'Swings down to pick up fuel.',re:/slap|pivot.?intake|intake.?pivot|intake.?arm/i},
+  slide:{l:'Linear intake',move:'lin',axis:'x',game:1,travel:0.305,drive:'intake',d:'Slides out to pick up fuel.',re:/intake|pushout/i},
+  hopper:{l:'Hopper slide',move:'lin',axis:'x',game:1,travel:0.281,drive:'intake',d:'Slides out with the intake.',re:/hopper/i},
+  elevator:{l:'Elevator',move:'lin',axis:'y',travel:0.5,drive:'shoot',d:'Goes up and down.',re:/elevator|\blift\b/i},
+  arm:{l:'Arm',move:'rot',axis:'z',travel:90,drive:'intake',d:'Swings on a pivot.',re:/\barm\b/i},
+  climber:{l:'Climber',move:'lin',axis:'y',travel:0.4,drive:'static',d:'Extends to climb.',re:/climb/i},
+  linear:{l:'Other: slides',move:'lin',axis:'x',travel:0.2,drive:'static',d:'Any other part that slides.'},
+  rotary:{l:'Other: turns',move:'rot',axis:'z',travel:90,drive:'static',d:'Any other part that turns on a hinge.'}};
+const MT_ORDER=Object.keys(MT),DRIVES=[['intake','Intake'],['shoot','Shooting'],['static','Nothing']];
+const MCOL=[0xffb020,0x38bdf8,0xf472b6,0x4ade80,0xa78bfa,0xfb923c,0x22d3ee,0xfacc15,0xf87171,0x94a3b8];
+const TYPES=[['turret','Turret shooter','aims with a turret and shoots on the move (like 9995)'],['dumper','Chassis-aimed shooter','turns the robot to aim (like 5829)']];   // a drive base only (kind 'none') is always drawn as the sim's MK5n base, so it is not offered
+const BASE={turret:'9995',dumper:'5829'};
+// an AdvantageScope folder's components in order, for each robot type (the comp_N order the sim's robot code animates)
+const AS_ORDER={turret:['turret','slide'],dumper:['hood','slap','hopper']};
+const STEPS=['CAD','Size','Mechanisms','Values','Test'];
+const clean=(s,n)=>String(s==null?'':s).replace(/[<>&"'`\\]/g,'').trim().slice(0,n||40);
+const h=t=>esc(String(t==null?'':t));
+const E={step:0,src:null,orient:{up:'y',yaw:0},shift:[0,0,0],M:null,over:{},kindSet:'turret',mechs:[],act:null,nid:0,pick:{mode:'select',last:null},meshes:[],byMesh:new Map(),reg:0,
+  vals:null,key:null,draft:null,prev:null,testing:false,busy:false,view:{yaw:0.8,pitch:0.45,zoom:1}};
+// a turret makes it a turret shooter; otherwise the type the person picked
+const kind=()=>E.mechs.some(m=>m.type==='turret')?'turret':E.kindSet;
+window.RI_EDITOR=E;
+
+/* ---------------- libraries (loaded the first time the editor needs them) ---------------- */
+const loaded={};
+function script(u){return loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete loaded[u];no(new Error('could not load '+u.split('/').pop()));};document.head.appendChild(s);}));}
+let EL=null;
+async function loader(){if(EL)return EL;await script(LIB.draco);const d=new THREE.DRACOLoader();d.setDecoderPath(LIB.dracoPath);EL=new THREE.GLTFLoader();if(window.MeshoptDecoder)EL.setMeshoptDecoder(window.MeshoptDecoder);EL.setDRACOLoader(d);return EL;}
+async function tools(){await Promise.all([script(LIB.exporter),script(LIB.simplifier)]);await MeshoptSimplifier.ready;}
+
+/* ---------------- screen ---------------- */
+// the 3D view is sticky: it stays in sight while the mechanism list scrolls (beside it, or under it on a phone)
+const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:var(--sp-4);align-items:start}
+#scr-rimport .ri-view{position:sticky;top:12px;z-index:2;background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-2);overflow:hidden}
+#scr-rimport .ri-view canvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;cursor:grab}
+#scr-rimport .ri-view .ri-cap{position:absolute;left:10px;bottom:8px;color:var(--fg-3);font:500 12px var(--f-body)}
+#scr-rimport .ri-panel{display:flex;flex-direction:column;gap:var(--sp-3)}
+#scr-rimport .ri-panel .sx-row{flex-direction:column;align-items:stretch;gap:6px;padding:8px 0;min-height:0}#scr-rimport .ri-panel .sx-ctl,#scr-rimport .ri-panel .sx-box{width:100%}#scr-rimport .ri-panel .sx-box{box-sizing:border-box;height:40px}#scr-rimport .ri-panel .sx-lab small{max-width:none}#scr-rimport .ri-list{max-height:260px;overflow:auto;border:1px solid var(--stroke);border-radius:var(--r-1)}
+#scr-rimport .ri-list button{all:unset;display:block;cursor:pointer;padding:6px 10px;font:500 14px var(--f-body);color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scr-rimport .ri-list button:hover,#scr-rimport .ri-list button[aria-pressed=true]{background:var(--s-2);color:var(--fg)}
+#scr-rimport .ri-kv{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font:500 14px var(--f-body);color:var(--fg-2)}
+#scr-rimport .ri-kv input{all:unset;width:84px;padding:4px 8px;border-radius:6px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:600 14px var(--f-mono,monospace);text-align:right}
+#scr-rimport .ri-kv input:focus{border-color:var(--gold-2)}#scr-rimport .ri-kv small{color:var(--fg-3)}
+#scr-rimport .ri-role{border:1px solid var(--stroke);border-radius:var(--r-1);padding:10px;display:flex;flex-direction:column;gap:8px}
+#scr-rimport .ri-role.on{background:var(--s-1)}#scr-rimport .ri-role h4{margin:0;font:700 15px var(--f-body);color:var(--fg)}#scr-rimport .ri-role h4 small{color:var(--fg-3);font-weight:500}
+#scr-rimport .ri-steps button{min-width:0}#scr-rimport .ri-warn{color:var(--gold-2);font:500 13px var(--f-body)}
+#scr-rimport .ri-drafts{display:flex;flex-direction:column;gap:6px}#scr-rimport .ri-drafts .ri-d{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--stroke);border-radius:var(--r-1);font:500 14px var(--f-body);color:var(--fg-2)}
+#scr-rimport .ri-drafts .ri-d b{color:var(--fg)}
+@media (max-width:860px){#scr-rimport .ri-grid{grid-template-columns:1fr}#scr-rimport .ri-view{top:0;box-shadow:0 8px 16px rgba(0,0,0,.45)}#scr-rimport .ri-view canvas{max-height:38vh;object-fit:contain}}
+#riBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:12px;background:rgba(8,12,10,.86);border:1px solid var(--stroke);z-index:30;pointer-events:auto}
+#riBar[hidden]{display:none}#riBar span{color:var(--fg-2);font:600 14px var(--f-body);padding:0 6px}#riBar b{color:var(--gold-2)}#riBar #riBarShot{color:var(--fg-3);font-weight:500}#riBar #riBarShot.warn{color:var(--gold-2)}
+#riBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:600 14px var(--f-body)}#riBar button:hover{border-color:var(--gold-2)}`;
+function buildScreen(){if($('scr-rimport'))return;
+  const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
+  const sec=document.createElement('section');sec.className='mscr';sec.id='scr-rimport';sec.hidden=true;
+  sec.innerHTML=`<header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header><h2 class="mh" id="riTitle">Import robot</h2>
+    <div class="sx-tabs ri-steps" id="riSteps" role="tablist">${STEPS.map((s,i)=>`<button role="tab" data-i="${i}">${i+1} · ${s}</button>`).join('')}</div>
+    <div class="ri-grid"><div class="ri-view"><canvas id="riCv" width="640" height="480" aria-label="Robot preview: drag to turn, wheel to zoom"></canvas><div class="ri-cap" id="riCap">Drag to turn · wheel to zoom · gold arrow = front</div></div>
+    <div class="ri-panel" id="riPanel"></div></div>
+    <div class="mhint" id="riStatus" role="status"></div>
+    <footer class="mfoot2"><button class="mbig2" id="riBack">Back</button><span class="sp"></span><button class="mbig2" id="riPrev">Previous</button><button class="mbig2 go" id="riNext">Next</button></footer>
+    <input type="file" id="riDirIn" webkitdirectory multiple hidden><input type="file" id="riPartIn" accept=".glb" hidden><input type="file" id="riPoseIn" accept=".glb" hidden><input type="file" id="riFileIn" accept=".glb,.gltf,.json" multiple hidden>`;
+  $('scr-robots').after(sec);
+  $('riBack').onclick=()=>nav('back');$('riPrev').onclick=()=>go(E.step-1);$('riNext').onclick=()=>next();
+  sec.querySelectorAll('#riSteps button').forEach(b=>b.onclick=()=>go(+b.dataset.i));
+  $('riDirIn').onchange=e=>{const f=[...e.target.files];e.target.value='';readFiles(f);};
+  $('riFileIn').onchange=e=>{const f=[...e.target.files];e.target.value='';readFiles(f);};
+  $('riPoseIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)addPose(f);};
+  $('riPartIn').onchange=e=>{const f=e.target.files[0],m=mOf(E.fileFor);e.target.value='';if(f&&m)addPartFile(m,f);};
+  orbit($('riCv'));
+  // test-drive bar (like the replay bar): back to the editor, reset, load fuel
+  const bar=document.createElement('div');bar.id='riBar';bar.className='hud';bar.hidden=true;bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Robot test controls');
+  bar.innerHTML=`<span>Testing <b id="riBarName"></b></span><span id="riBarShot" aria-live="polite"></span><button id="riBarFuel">Load fuel</button><button id="riBarReset">Reset robot</button><button id="riBarEdit">Back to editor</button>`;
+  document.body.appendChild(bar);
+  $('riBarFuel').onclick=()=>{if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));};
+  $('riBarReset').onclick=()=>{spawnPlayer();if(hasMech())resetMech();};
+  $('riBarEdit').onclick=()=>endTest(true);
+  // Esc while testing goes back to the editor (before the game's own Esc opens the home menu)
+  window.addEventListener('keydown',e=>{if(E.testing&&!menuOpen&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();endTest(true);}},true);
+  // the Robots screen gets an Import button
+  const f=document.querySelector('#scr-robots .mfoot2');if(f&&!$('rImport')){const b=document.createElement('button');b.className='mbig2';b.id='rImport';b.textContent='Import robot';b.onclick=()=>nav('rimport');f.insertBefore(b,f.querySelector('.sp'));}}
+function status(t,warn){const s=$('riStatus');if(!s)return;s.innerHTML=t||'';s.classList.toggle('warn',!!warn);}
+function busy(on,t){E.busy=on;if(typeof UPD!=='undefined')UPD.saving=Math.max(0,(UPD.saving||0)+(on?1:-1));if(on)status(`<span class="netwait"><span class="spin"></span>${h(t)}</span>`);$('riNext').disabled=on;$('riPrev').disabled=on;}
+
+/* ---------------- step 1: read the CAD ---------------- */
+async function parseGLB(f){const L=await loader(),b=await f.arrayBuffer();return new Promise((ok,no)=>L.parse(b,'',g=>ok(g.scene),no));}
+async function readFiles(files){
+  if(E.busy)return;const by=n=>files.find(f=>f.name.toLowerCase()===n);
+  const cfgF=by('config.json'),glbs=files.filter(f=>/\.glb$/i.test(f.name));
+  if(!glbs.length){status('No .glb file found. Pick an AdvantageScope folder (config.json + model.glb) or one .glb of the whole robot.',true);return;}
+  busy(true,'Reading the CAD…');
+  let poseF=null;
+  try{let src;
+    if(cfgF&&by('model.glb')){const cfg=JSON.parse(await cfgF.text()),comps=[];for(let i=0;i<(cfg.components||[]).length;i++){const f=by('model_'+i+'.glb');comps.push(f?await parseGLB(f):null);}
+      src={type:'as',name:clean(cfg.name)||'Robot',cfg,base:await parseGLB(by('model.glb')),comps,files:[],bytes:files.reduce((a,f)=>a+f.size,0)};}
+    else if(glbs.length===2){   // both exports at once: the one named like a moved pose is the moved one
+      const mv=/(moved|deploy|extend|\bout\b|open|\bup\b|pose.?2|[_ -]2)(\.glb)?$/i,o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(f.name.replace(/\.glb$/i,'')))||o[1],f=o.find(x=>x!==movedF);
+      src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=movedF;}
+    else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
+    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
+    registry();place(true);suggest();place(false);go(1);
+    const n=E.mechs.length;
+    status(`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${(src.bytes/1e6).toFixed(1)} MB.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:''));}
+  catch(e){console.warn(e);status('Could not read that CAD: '+h(e.message||e),true);}
+  finally{busy(false);if(E.step===0)render();}
+  if(poseF&&E.src){go(2);await addPose(poseF);}}
+const countTris=o=>{let n=0;o.traverse(m=>{if(m.isMesh){const g=m.geometry;n+=(g.index?g.index.count:g.attributes.position.count)/3;}});return Math.round(n);};
+const fmtTris=n=>n>=1e6?(n/1e6).toFixed(2)+' M':n>=1e3?Math.round(n/1e3)+' k':String(n);
+const r4=v=>+(+v).toFixed(4);
+// Onshape and most CAD export Z-up; three.js / AdvantageScope GLBs are Y-up: the axis with the smallest extent is up
+function upGuess(root){const b=new THREE.Box3().setFromObject(root),s=b.getSize(new THREE.Vector3());return s.z<s.y*0.8?'z':'y';}
+
+/* every mesh of the CAD (the full robot, AdvantageScope components, separately uploaded part files), with a cache of
+   its triangles in the robot frame; the source scenes never get a parent, so their world matrices are their own */
+const triN=o=>{const g=o.geometry;return Math.floor((g.index?g.index.count:g.attributes.position.count)/3);};
+function registry(){const s=E.src;E.meshes=[];E.byMesh=new Map();E.reg++;
+  const add=(root,kind,extra)=>{root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;const e=Object.assign({mesh:o,root,kind,n:triN(o)},extra);E.meshes.push(e);E.byMesh.set(o,e);});};
+  add(s.base,'base');s.comps.forEach((c,i)=>c&&add(c,'comp',{comp:i}));s.files.forEach((f,i)=>add(f.root,'file',{file:i}));}
+/* the robot frame: AdvantageScope config, or the chosen up axis + front, then floor at y = 0 and centred on the wheels */
+function frameMatrix(){const s=E.src;let m;
+  if(s.type==='as'){m=new THREE.Matrix4().fromArray(RC.cfgMatrix(s.cfg.rotations,s.cfg.position));}
+  else{m=new THREE.Matrix4();if(E.orient.up==='z')m.makeRotationX(-Math.PI/2);m.premultiply(new THREE.Matrix4().makeRotationY(E.orient.yaw*Math.PI/2));}
+  return m.premultiply(new THREE.Matrix4().makeTranslation(E.shift[0],E.shift[1],E.shift[2]));}
+const frameKey=M=>M.elements.map(v=>v.toFixed(6)).join(',');
+function trisOf(e,M,key){if(e.ck===key)return e.c;const o=e.mesh,g=o.geometry,P=g.attributes.position,W=new THREE.Matrix4().multiplyMatrices(M,o.matrixWorld),
+    q=P.normalized?(P.array instanceof Int16Array?32767:P.array instanceof Uint16Array?65535:P.array instanceof Int8Array?127:255):1,v=new THREE.Vector3();
+  const V=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(W);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}
+  const mat=Array.isArray(o.material)?o.material[0]:o.material,color=mat&&mat.color?[mat.color.r,mat.color.g,mat.color.b,mat.transparent?mat.opacity:1]:[0.5,0.5,0.5,1];
+  e.c={V,ix:g.index?Uint32Array.from(g.index.array).subarray(0,e.n*3):Uint32Array.from({length:e.n*3},(_,i)=>i),color};e.ck=key;return e.c;}
+function piecesOf(e,M,key){if(e.pk===key)return e.p;const c=trisOf(e,M,key);e.p=RC.pieces(c.V,c.ix);e.p.tris=[];e.pk=key;return e.p;}
+function pieceTris(P,k){if(!P.tris[k]){const L=[];for(let t=0;t<P.id.length;t++)if(P.id[t]===k)L.push(t);P.tris[k]=Uint32Array.from(L);}return P.tris[k];}
+const selRoot=s=>s.k==='file'?E.src.files[s.file].root:s.node;
+function meshesUnder(node){const L=[];node.traverse(o=>{const e=E.byMesh.get(o);if(e)L.push(e);});return L;}
+// which mechanism owns each triangle: 0 the fixed robot, i+1 mechanism i, -1 left out (the copy of a separately
+// uploaded part inside the full-robot file, or a part file no mechanism uses). The last mechanism to take a triangle has it.
+function owners(){const O=new Map();for(const e of E.meshes)O.set(e,new Int16Array(e.n).fill(e.kind==='file'?-1:0));
+  for(const e of E.meshes)if(e.drop)for(const t of e.drop)O.get(e)[t]=-1;
+  E.mechs.forEach((m,i)=>{for(const s of m.sel){
+    if(s.k==='tris'){const a=O.get(s.e);if(a)for(const t of s.tris)if(a[t]!==-1)a[t]=i+1;continue;}
+    for(const e of meshesUnder(selRoot(s))){const a=O.get(e);for(let t=0;t<a.length;t++)if(a[t]!==-1||e.kind==='file')a[t]=i+1;}}});
+  return O;}
+// triangle records per owner, in the robot frame: the fixed robot, and each mechanism
+function groups(O,M){const key=frameKey(M),fixed=[],mech=E.mechs.map(()=>[]);
+  for(const e of E.meshes){const a=O.get(e),c=trisOf(e,M,key);let one=a[0],same=true;for(let t=1;t<a.length;t++)if(a[t]!==one){same=false;break;}
+    const put=(w,ix)=>{if(w<0||!ix.length)return;const r={V:c.V,ix,color:c.color};if(w===0)fixed.push(r);else mech[w-1].push(r);};
+    if(same){put(one,c.ix);continue;}
+    const cnt=new Map();for(let t=0;t<a.length;t++)cnt.set(a[t],(cnt.get(a[t])||0)+1);const arr=new Map(),fill=new Map();for(const [w,n] of cnt){arr.set(w,new Uint32Array(n*3));fill.set(w,0);}
+    for(let t=0;t<a.length;t++){const w=a[t],A=arr.get(w);let f=fill.get(w);A[f++]=c.ix[t*3];A[f++]=c.ix[t*3+1];A[f++]=c.ix[t*3+2];fill.set(w,f);}
+    for(const [w,A] of arr)put(w,A);}
+  return {fixed,mech};}
+// measure the fixed robot; recenter: stand a single GLB on the floor and centre it on its wheels (first box-centred:
+// the wheels are sorted into quadrants about the centre). Later calls keep the frame so picked hinges stay put.
+function place(recenter){if(recenter)E.shift=[0,0,0];
+  const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,m:RC.measure(g.fixed,g.mech.flat())};};
+  let r=run();if(!r.m){E.M=null;view3d();return;}
+  if(recenter&&E.src.type!=='as'){const b=r.m.bumper;let lo=1e9;for(const q of r.fixed)for(let i=1;i<q.V.length;i+=3)if(q.V[i]<lo)lo=q.V[i];
+    E.shift=[-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2];r=run();
+    const mc=Object.values(r.m.modules);if(mc.length===4){E.shift[0]-=mc.reduce((a,q)=>a+q.x,0)/4;E.shift[2]-=mc.reduce((a,q)=>a+q.z,0)/4;r=run();}
+    for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
+  E.M=r.m;view3d();}
+
+/* ---------------- mechanisms ---------------- */
+// a hood's travel defaults to the built-in robot's hood range (9995: 26 deg, 5829: 22.8 deg)
+const travel0=type=>{if(type==='hood'){const sh=ROBOTS[BASE[kind()]].shot;return +(sh.hoodMax-sh.hoodMin).toFixed(1);}const t=MT[type];return t.travel!=null?t.travel:0;};
+function addMech(type,sel,opts){const t=MT[type],m=Object.assign({id:'m'+(++E.nid),type,sel:sel||[],pivot:null,pivotSet:false,flip:false,travel:travel0(type),drive:t.drive||'static',parent:null,tryV:0,auto:false,sug:false,ver:0},opts||{});
+  E.mechs.push(m);E.act=m.id;m.pivot=defaultPivot(m);return m;}
+function setType(m,type){const t=MT[type];m.type=type;m.travel=travel0(type);m.drive=t.drive||'static';m.sug=false;m.auto=false;if(type!=='hood')m.parent=null;if(!m.pivotSet)m.pivot=defaultPivot(m);}
+function mechName(m){const same=E.mechs.filter(x=>x.type===m.type);return MT[m.type].l+(same.length>1?' '+(same.indexOf(m)+1):'');}
+const act=()=>E.mechs.find(m=>m.id===E.act)||null;
+function selCount(m){let n=0;for(const s of m.sel)n+=s.k==='tris'?s.tris.length:meshesUnder(selRoot(s)).reduce((a,e)=>a+e.n-(e.drop?e.drop.length:0),0);return n;}
+function selBox(m){const M=frameMatrix(),key=frameKey(M),b=new THREE.Box3(),v=new THREE.Vector3();let any=false;
+  for(const s of m.sel){if(s.k==='tris'){const c=trisOf(s.e,M,key);for(const t of s.tris)for(let j=0;j<3;j++){const k=c.ix[t*3+j]*3;b.expandByPoint(v.set(c.V[k],c.V[k+1],c.V[k+2]));any=true;}}
+    else for(const e of meshesUnder(selRoot(s))){const c=trisOf(e,M,key);for(let i=0;i<c.V.length;i+=3)b.expandByPoint(v.set(c.V[i],c.V[i+1],c.V[i+2]));any=true;}}
+  return any?b:null;}
+// AdvantageScope gives each component's pivot; otherwise the part's box: a turret at its centre, hinged parts on their
+// lowest edge toward the robot centre, sliding parts where they are
+function defaultPivot(m){const s0=m.sel[0];if(E.src&&E.src.type==='as'&&s0&&s0.k==='node'&&s0.comp!=null)return RC.asPivot(E.src.cfg,E.src.cfg.components[s0.comp]).map(r4);
+  const b=selBox(m);if(!b)return [0,0.3,0];const c=b.getCenter(new THREE.Vector3());
+  if(m.type==='turret')return [c.x,b.min.y,c.z].map(r4);
+  if(MT[m.type].move==='rot'){const x=Math.abs(b.min.x)<Math.abs(b.max.x)?b.min.x:b.max.x;return [x,b.min.y,c.z].map(r4);}
+  return [c.x,c.y,c.z].map(r4);}
+// an AdvantageScope folder: one mechanism per component, in the order the robot type uses
+function autoAS(){E.mechs=E.mechs.filter(m=>!m.auto);const order=AS_ORDER[E.kindSet];
+  E.src.comps.forEach((c,i)=>{if(c)addMech(order[i]||'linear',[{k:'node',node:c,comp:i}],{auto:true});});E.act=E.mechs.length?E.mechs[0].id:null;}
+// a GLB: the highest named sub-assemblies whose names say what they are; inside a turret only its hood counts
+const realName=(n,root)=>n&&n!==root&&n.name&&!/^(mesh|merged|scene|node|object|group|primitive)\d*([\s_](mesh|primitive)?[\s_\d]*)?$/i.test(n.name)&&!/^occurrence[\s_]of/i.test(n.name);
+function suggest(){E.mechs=[];E.act=null;const s=E.src;if(s.type==='as'){autoAS();return;}
+  (function walk(o,inside){for(const ch of o.children){const nm=(ch.name||'').replace(/_/g,' ');let t=null;
+      if(realName(ch,s.base))for(const k of MT_ORDER){const re=MT[k].re;if(re&&re.test(nm)){t=k;break;}}
+      if(t&&countTris(ch)>=200){if(inside&&t!=='hood'){walk(ch,inside);continue;}
+        const m=addMech(t,[{k:'node',node:ch}],{sug:true});if(inside)m.parent=inside.id;if(t==='turret')walk(ch,m);continue;}
+      walk(ch,inside);}})(s.base,null);
+  E.act=E.mechs.length?E.mechs[0].id:null;}
+// a separately exported part (from the full robot assembly with everything else hidden, so it keeps its place): it
+// belongs to the mechanism, and its copy inside the full-robot file is left out
+async function addPartFile(m,file){if(E.busy)return;busy(true,'Reading '+file.name+'…');
+  try{const root=await parseGLB(file),i=E.src.files.length;E.src.files.push({root,name:clean(file.name,60)});registry();m.sel.push({k:'file',file:i});m.ver++;
+    const n=dedupe(i),ok=lined(i);if(!m.pivotSet)m.pivot=defaultPivot(m);place(false);
+    status(ok?`Added <b>${h(file.name)}</b> to ${h(mechName(m))}`+(n?`; its copy in the full robot (${n} pieces) is left out.`:'.'):
+      `<b>${h(file.name)}</b> does not line up with the robot. Export it from the full robot assembly with everything else hidden (not from its own sub-assembly), so it keeps its place.`,!ok);}
+  catch(e){console.warn(e);status('Could not read that part: '+h(e.message||e),true);}finally{busy(false);render();}}
+/* moving parts from a second export with the mechanisms moved (RobotCAD.diffPoses): each group of parts that moved the
+   same way becomes a mechanism, with its type from how it moved, its hinge or slide direction and its travel */
+const fileMeshes=root=>{root.updateMatrixWorld(true);const L=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position)L.push({mesh:o,root,n:triN(o)});});return L;};
+// what a group is, from how it moved and where it is (robot frame: x forward, y up, z right)
+function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=b[3]>0.1&&b[1]<0.25;
+  if(mo.move==='rot'){const ax=mo.axis.map(Math.abs);if(ax[1]>0.85)return 'turret';
+    if(ax[2]>0.85){if(g.parent>=0)return 'hood';if(lowFront&&Math.abs(mo.angle)>40&&!taken.slap&&!taken.slide)return 'slap';if(cy>0.3&&Math.abs(mo.angle)<50&&!taken.hood)return 'hood';return 'arm';}
+    return 'rotary';}
+  const d=mo.dir.map(Math.abs);if(d[0]>0.85)return lowFront&&!taken.slap&&!taken.slide?'slide':!taken.hopper?'hopper':'linear';if(d[1]>0.85)return 'elevator';return 'linear';}
+async function addPose(file){if(E.busy||!E.src)return;busy(true,'Comparing '+file.name+' with the robot…');
+  try{const t0=performance.now(),root=await parseGLB(file),M=frameMatrix(),key=frameKey(M),base=E.meshes.filter(e=>e.kind==='base'),other=fileMeshes(root);
+    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,pieces:piecesOf(e,M,key)};}),B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});
+    const r=RC.diffPoses(A,B);E.poseB=B;
+    if(r.error){E.pose={say:'Could not compare: '+r.error};status(h(E.pose.say),true);return;}
+    if(!r.groups.length){E.pose={say:'Nothing moved between the two files.'};status(h(E.pose.say),true);return;}
+    E.mechs=E.mechs.filter(m=>!m.sug&&!m.auto&&!m.pose);const made=[],taken={},warn=[];
+    // parents first, so a hood can point at its turret
+    const order=r.groups.map((g,i)=>i).sort((a,b)=>(r.groups[a].parent>=0)-(r.groups[b].parent>=0));
+    for(const gi of order){const g=r.groups[gi],type=guessType(g,taken),t=MT[type],mo=g.motion;taken[type]=1;
+      const sel=[];for(const p of g.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});s.tris.push(...p.tris);}
+      sel.forEach(x=>x.tris=Uint32Array.from(x.tris));
+      const m=addMech(type,sel,{pose:true});let amount;
+      if(mo.move==='rot'){const k='xyz'.indexOf(t.axis);amount=mo.angle;if(Math.abs(mo.axis[k])<0.85)warn.push(mechName(m)+' turns about a tilted axis: only its '+t.axis+' part is used');
+        m.pivot=(type==='turret'?[mo.pivot[0],g.box[1],mo.pivot[2]]:mo.pivot).map(r4);}
+      else{const k='xyz'.indexOf(t.axis);amount=mo.dir[k]*mo.dist;if(Math.abs(mo.dir[k])<0.85)warn.push(mechName(m)+' slides along a different axis than the sim moves it');
+        m.pivot=[(g.box[0]+g.box[3])/2,(g.box[1]+g.box[4])/2,(g.box[2]+g.box[5])/2].map(r4);}
+      m.pivotSet=true;
+      if(type!=='turret'){m.travel=+(Math.abs(amount)).toFixed(t.move==='rot'?1:3);m.flip=Math.sign(amount||1)!==(t.sign||1);}
+      if(g.parent>=0&&made[g.parent])m.parent=made[g.parent].id;
+      made[gi]=m;m.ver++;}
+    E.act=E.mechs.length?E.mechs[0].id:null;place(false);
+    const n=r.groups.length,ms=Math.round(performance.now()-t0);
+    E.pose={say:`Found ${n} moving part${n>1?'s':''}: ${made.filter(Boolean).map(m=>mechName(m)).join(', ')}.`};
+    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
+  catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}}
+function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
+  for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);fb.push(...RC.pieces(c.V,c.ix).box);}
+  for(const e of E.meshes){if(e.kind==='file')continue;const P=piecesOf(e,M,key),hit=new Uint8Array(P.count);let any=false;
+    P.box.forEach((b,k)=>{if(fb.some(f=>RC.sameBox(b,f))){hit[k]=1;any=true;n++;}});
+    if(any){const d=new Set(e.drop||[]);for(let t=0;t<e.n;t++)if(hit[P.id[t]])d.add(t);e.drop=[...d];}}
+  return n;}
+function lined(i){const M=frameMatrix(),key=frameKey(M),b=new THREE.Box3(),v=new THREE.Vector3();for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);for(let k=0;k<c.V.length;k+=3)b.expandByPoint(v.set(c.V[k],c.V[k+1],c.V[k+2]));}
+  const R=E.M;if(!R||b.isEmpty())return false;const c=b.getCenter(v);return c.x>R.bumper.x0-0.2&&c.x<R.bumper.x1+0.2&&c.z>R.bumper.z0-0.2&&c.z<R.bumper.z1+0.2&&c.y>-0.05&&c.y<(R.heightCAD||1)+0.3;}
+
+/* ---------------- values (defaults from the CAD and the built-in robot of the same type) ---------------- */
+function defaults(){const T=ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass;
+  return {name:E.src?E.src.name:'Robot',team:'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+    intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
+    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570};}
+const VALS=[
+  ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
+  ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
+  ['Hopper',[['cap','Capacity','fuel',8,80,1],['belt','Belt / roller speed','m/s',0.5,8,0.1]]],
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,25,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05],['hubMax','Farthest hub shot','m',2,12,0.1],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+/* ---------------- step panels ---------------- */
+function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
+  if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
+function next(){if(E.step===3){saveDraft().then(ok=>{if(ok)go(4);});return;}if(E.step<4)go(E.step+1);}
+function render(){buildScreen();const s=E.step;
+  document.querySelectorAll('#riSteps button').forEach((b,i)=>{b.setAttribute('aria-selected',String(i===s));b.disabled=i>0&&!E.src&&!(E.draft&&i>=3);});
+  $('riTitle').textContent=E.draft?'Robot · '+(E.vals&&E.vals.name||'draft'):'Import robot';
+  $('riPrev').hidden=s===0;$('riNext').hidden=s===4;$('riNext').textContent=s===3?'Save draft':'Next';
+  $('riCap').textContent=s>=3&&E.draft?'As the sim draws it · drag to turn':s===2&&act()?(E.pick.mode==='hinge'?'Click the hinge of '+mechName(act()):E.pick.out?(E.pick.mode==='box'?'Drag a box to take parts out of ':'Click parts to take them out of ')+mechName(act()):(E.pick.mode==='box'?'Drag a box around the parts of ':'Click the parts of ')+mechName(act())+' · right-drag or Ctrl-drag: box · click a coloured part to take it out')+' · drag to turn':'Drag to turn · wheel to zoom · gold arrow = front';
+  const P=$('riPanel');P.innerHTML=[step0,step1,step2,step3,step4][s]();wire(P);view3d();}
+function step0(){const ds=draftIndex(),keys=Object.keys(ds);
+  return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p></div>
+    <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
+    ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
+    <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}
+function subText(sub){return !sub?'draft, not submitted':sub.status==='approved'?'approved: everyone can drive it':sub.status==='rejected'?'not approved'+(sub.why?': '+sub.why:''):sub.status==='pending'?'waiting for approval':'submitting…';}
+function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing measurable in this file.</p>`;
+  const o=s.type==='glb'?`<div class="mlab">Orientation</div><div class="mseg2 small" id="riUp"><span class="lb">Up axis</span><button data-up="y" aria-pressed="${E.orient.up==='y'}">Y</button><button data-up="z" aria-pressed="${E.orient.up==='z'}">Z</button></div>
+    <div class="mseg2 small" id="riYaw"><span class="lb">Front</span>${[0,1,2,3].map(k=>`<button data-yaw="${k}" aria-pressed="${E.orient.yaw===k}">${k*90}°</button>`).join('')}</div><div class="mhint">Turn until the gold arrow points out of the intake side: that is the front in the sim.</div>`
+    :`<div class="mhint">Orientation comes from the AdvantageScope config.json (rotations and position).</div>`;
+  const row=(k,l,u,v)=>`<label for="riM-${k}">${l}</label><input id="riM-${k}" data-m="${k}" value="${(E.over[k]!=null?E.over[k]:v)==null?'':(+(E.over[k]!=null?E.over[k]:v)).toFixed(3)}" inputmode="decimal"><small>${u}</small>`;
+  return o+`<div class="mlab">Measured (edit if wrong)</div><div class="ri-kv">${row('hx','Bumper half length','m',M.hx)}${row('hy','Bumper half width','m',M.hy)}${row('modX','Module X (from centre)','m',M.modX)}${row('modY','Module Y (from centre)','m',M.modY)}${row('frameHX','Frame half length','m',M.frameHX)}${row('frameHY','Frame half width','m',M.frameHY)}${row('heightCAD','Height','m',M.heightCAD)}${row('belly','Ground clearance','m',M.belly)}${row('bumperBottom','Bumper bottom','m',M.bumperBottom)}</div>
+    ${M.notes.map(n=>`<div class="ri-warn">${h(n)}</div>`).join('')}${val('heightCAD')>0.5652?`<div class="ri-warn">Taller than the trench opening (0.565 m): it will not drive under the trench.</div>`:''}`;}
+function step2(){const k=kind(),hasT=E.mechs.some(m=>m.type==='turret'&&!m.auto);   // an AdvantageScope folder's automatic turret can still be switched
+  return `<div class="mlab">Robot type</div><div class="mseg2" id="riKind">${TYPES.map(([x,l])=>`<button data-kind="${x}" aria-pressed="${k===x}" ${hasT&&x!=='turret'?'disabled':''}>${l}</button>`).join('')}</div>
+    <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):''}</div>
+    ${E.src&&E.src.type==='glb'?`<div class="mlab">Find moving parts automatically</div><div class="mhint">Export the robot a second time from the same assembly with its mechanisms moved (intake out, turret turned, hood up; move each one a different amount, ideally to its other end) and pick that file. Every part that moved is grouped by how it moved, with its hinge, direction and travel.${E.pose?` <b>${h(E.pose.say)}</b>`:''}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="mbtn" id="riPickPose">Pick the moved export…</button></div>`:''}
+    <div class="mlab">Mechanisms</div><div class="mhint">Pick a mechanism, then click its parts in the view. <b>Bigger</b> / <b>Smaller</b> change how much of the CAD tree one click takes; click a coloured part again (or turn on <b>Take out</b>) to take it out, and <b>Undo</b> steps back; <b>Box</b> (or drag with the right mouse button, or Ctrl + drag) takes every part mostly inside the box, lit up as you drag; <b>Hinge</b> is the point it turns about. Or add a separately exported part file (export it from the full robot assembly with everything else hidden).</div>
+    ${E.mechs.map(mechCard).join('')||'<div class="mhint">None yet: add one below.</div>'}
+    <div class="mlab">Add a mechanism</div><div style="display:flex;gap:6px;flex-wrap:wrap">${MT_ORDER.map(t=>`<button class="mbtn" data-add="${t}">${MT[t].l}</button>`).join('')}</div>`;}
+function mechCard(m,i){const t=MT[m.type],on=m.id===E.act,n=selCount(m),col='#'+MCOL[i%MCOL.length].toString(16).padStart(6,'0'),turrets=E.mechs.filter(x=>x.type==='turret');
+  const seg=(lab,attr,opts,cur)=>`<div class="mseg2 small"><span class="lb">${lab}</span>${opts.map(([v,l])=>`<button ${attr}="${v}" data-m="${m.id}" aria-pressed="${cur===v}">${l}</button>`).join('')}</div>`;
+  return `<div class="ri-role${on?' on':''}" style="border-left:4px solid ${col}"><h4>${h(mechName(m))} <small>${h(t.d)}${t.game?'':' Moves only: it does not change the game.'}${m.sug?' Found by its name in the CAD.':''}</small></h4>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="mbtn" data-act="${m.id}" aria-pressed="${on}">${on?'Selecting':'Select parts'}</button><span class="mhint">${n?fmtTris(n)+' triangles':'nothing selected yet'}</span>
+      <button class="mbtn" data-tp="-1" data-m="${m.id}" aria-label="Previous type">‹</button><span class="mhint">${h(t.l)}</span><button class="mbtn" data-tp="1" data-m="${m.id}" aria-label="Next type">›</button></div>
+    ${on?`<div style="display:flex;gap:6px;flex-wrap:wrap">${[['select','Click parts'],['box','Box'],['hinge','Hinge']].map(([v,l])=>`<button class="mbtn" data-mode="${v}" aria-pressed="${E.pick.mode===v}">${l}</button>`).join('')}<button class="mbtn" data-out="1" aria-pressed="${!!E.pick.out}" title="Clicks and boxes take parts out instead of adding them">Take out</button><button class="mbtn" data-undo="${m.id}">Undo</button><button class="mbtn" data-grow="1">Bigger</button><button class="mbtn" data-grow="-1">Smaller</button><button class="mbtn" data-clear="${m.id}">Clear</button><button class="mbtn" data-file="${m.id}">Part file…</button></div>`:''}
+    <div class="ri-kv">${['x','y','z'].map((a,j)=>`<label>${m.type==='turret'?'Turret axis':t.move==='rot'?'Hinge':'Origin'} ${a}</label><input data-piv="${m.id}" data-a="${j}" value="${(+m.pivot[j]).toFixed(3)}" inputmode="decimal"><small>m</small>`).join('')}
+      ${m.type!=='turret'?`<label>Travel</label><input data-travel="${m.id}" value="${m.travel}" inputmode="decimal"><small>${t.move==='rot'?'°':'m'}</small>`:''}</div>
+    ${m.type!=='turret'?seg('Direction','data-flip',[['0','Normal'],['1','Reversed']],m.flip?'1':'0'):''}
+    ${!t.game?seg('Moves with','data-drive',DRIVES,m.drive):''}
+    ${m.type==='hood'&&turrets.length>1?seg('On turret','data-ht',turrets.map(x=>[x.id,mechName(x)]),m.parent||''):''}
+    <div class="sx-row"><div class="sx-lab">Try it</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-try="${m.id}" min="0" max="1" step="0.01" value="${m.tryV||0}"></div></div></div>
+    <button class="mlink" data-delm="${m.id}">Remove ${h(mechName(m))}</button></div>`;}
+function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E.draft.kind:kind(),nt=E.mechs.filter(m=>m.type==='turret').length;
+  const sl=(key,l,u,mn,mx,st,hint)=>{const x=+v[key];const p=Math.round(((x-mn)/(mx-mn))*100);return `<div class="sx-row"><div class="sx-lab">${l}${hint?`<small>${hint}</small>`:''}</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-v="${key}" min="${mn}" max="${mx}" step="${st}" value="${x}" style="--p:${clamp(p,0,100)}%"><output id="riO-${key}">${fmtNum(x,st)} ${u}</output></div></div></div>`;};
+  return `<div class="ri-kv"><label for="riName">Robot name</label><input id="riName" data-t="name" value="${h(v.name)}" maxlength="40" style="width:180px;text-align:left"><small></small><label for="riTeam">Team number</label><input id="riTeam" data-t="team" value="${h(v.team)}" maxlength="5" inputmode="numeric" style="width:80px"><small></small></div>
+    <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
+    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
+    `<div class="mhint">How far each mechanism moves is set under Mechanisms. Hopper shape, intake zone and fuel paths come from ${h(RINFO[BASE[k]]?RINFO[BASE[k]].num:BASE[k])}, the built-in robot of this type.</div>`;}
+function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
+  return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&sub.status!=='rejected'?'disabled':''}>Submit for approval</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
+    ${online?'<div class="ri-warn">Leave the online room to test a robot.</div>':''}
+    <div class="mhint">Test robot drops you into free drive with it (Esc comes back here). Submitting sends the model and its values to the site owner; once approved, everyone can pick it on the Robots screen.</div>
+    <div class="ri-kv"><label for="riBy">Your name</label><input id="riBy" value="${h(S.driverName||'')}" maxlength="20" style="width:180px;text-align:left"><small>shown to the owner</small></div>`;}
+const fmtNum=(x,st)=>st>=1?String(Math.round(x)):st>=0.1?x.toFixed(1):st>=0.01?x.toFixed(2):x.toFixed(3);
+const val=k=>E.over[k]!=null?E.over[k]:E.M&&E.M[k];
+const mOf=id=>E.mechs.find(m=>m.id===id);
+function wire(P){
+  const q=(s,f)=>P.querySelectorAll(s).forEach(f);
+  q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickPose',b=>b.onclick=()=>$('riPoseIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
+  q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));
+  q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
+  q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;reframe();});
+  q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
+  q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
+  q('[data-add]',b=>b.onclick=()=>{addMech(b.dataset.add);E.pick.mode='select';render();});
+  q('[data-act]',b=>b.onclick=()=>{E.act=b.dataset.act;E.pick.mode='select';E.pick.out=false;render();});
+  q('[data-tp]',b=>b.onclick=()=>{const m=mOf(b.dataset.m),i=MT_ORDER.indexOf(m.type);setType(m,MT_ORDER[(i+(+b.dataset.tp)+MT_ORDER.length)%MT_ORDER.length]);E.vals=null;render();});
+  q('[data-mode]',b=>b.onclick=()=>{E.pick.mode=b.dataset.mode;render();});
+  q('[data-grow]',b=>b.onclick=()=>grow(+b.dataset.grow));
+  q('[data-out]',b=>b.onclick=()=>{E.pick.out=!E.pick.out;if(E.pick.mode==='hinge')E.pick.mode='select';render();});
+  q('[data-undo]',b=>b.onclick=()=>undo(mOf(b.dataset.undo)));
+  q('[data-clear]',b=>b.onclick=()=>{const m=mOf(b.dataset.clear);remember(m);m.sel=[];m.ver++;E.pick.last=null;render();});
+  q('[data-file]',b=>b.onclick=()=>{E.fileFor=b.dataset.file;$('riPartIn').click();});
+  q('[data-piv]',i=>i.onchange=()=>{const x=parseFloat(i.value),m=mOf(i.dataset.piv);if(m&&isFinite(x)){m.pivot[+i.dataset.a]=x;m.pivotSet=true;view3d();}});
+  q('[data-travel]',i=>i.onchange=()=>{const x=parseFloat(i.value),m=mOf(i.dataset.travel);if(m&&isFinite(x)){m.travel=x;view3d();}});
+  q('[data-flip]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.flip=b.dataset.flip==='1';render();});
+  q('[data-drive]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.drive=b.dataset.drive;render();});
+  q('[data-ht]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.parent=b.dataset.ht;render();});
+  q('[data-try]',i=>i.oninput=()=>{const m=mOf(i.dataset.try);if(m){m.tryV=+i.value;view3d();}});
+  q('[data-delm]',b=>b.onclick=()=>{E.mechs=E.mechs.filter(m=>m.id!==b.dataset.delm);if(E.act===b.dataset.delm)E.act=E.mechs.length?E.mechs[0].id:null;E.vals=null;render();});
+  q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');};});
+  q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
+  q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
+  q('#riTest',b=>b.onclick=()=>startTest());q('#riSubmit',b=>b.onclick=()=>submit());q('#riWithdraw',b=>b.onclick=()=>withdraw());}
+// a new orientation moves everything: measure again, and hinges not typed in follow their parts
+function reframe(){for(const m of E.mechs)m.pivotSet=false;place(true);render();}
+
+/* ---------------- picking parts in the view ---------------- */
+// the mesh's ancestors up to its file's root: one click takes the first one with a real name (a part), Bigger and
+// Smaller walk this chain. A mesh with no named ancestors (a CAD export merged into one mesh per colour) is picked by
+// its connected pieces instead.
+function chainOf(e){const L=[];for(let n=e.mesh;n&&n!==e.root;n=n.parent)L.push(n);return L;}
+function pickAt(nx,ny,shift){const m=act();if(!m||!V3)return false;
+  const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),V3.cam);const hit=rc.intersectObject(V3.root,true).find(x=>V3.c2e.has(x.object));if(!hit)return false;
+  const e=V3.c2e.get(hit.object);
+  if(E.pick.mode==='hinge'){m.pivot=[hit.point.x,hit.point.y,hit.point.z].map(r4);m.pivotSet=true;E.pick.mode='select';render();return true;}
+  const out=shift||E.pick.out||owns(m,e,hit.faceIndex),chain=chainOf(e),lv=chain.findIndex(n=>realName(n,e.root));remember(m);
+  if(lv<0){const M=frameMatrix(),P=piecesOf(e,M,frameKey(M)),k=P.id[hit.faceIndex],T=pieceTris(P,k);
+    if(out)takeBack(m,e,T);else addTris(m,e,T);E.pick.last=out?null:{m:m.id,e,piece:k};}
+  else{const node=chain[lv];if(out){takeBack(m,e,null,node);E.pick.last=null;}else{const s={k:'node',node};m.sel.push(s);E.pick.last={m:m.id,e,chain,lv,s};}}
+  m.ver++;if(!m.pivotSet)m.pivot=defaultPivot(m);status(out?'Took that part out of '+h(mechName(m))+'.':'');render();return true;}
+// does the mechanism already have this triangle?
+function owns(m,e,t){for(const s of m.sel){if(s.k==='tris'){if(s.e===e&&s.tris.includes(t))return true;}else if(meshesUnder(selRoot(s)).includes(e)&&!(e.drop&&e.drop.includes(t)))return true;}return false;}
+// undo: each mechanism keeps its last 30 selections (selections are replaced, never edited in place, except a Bigger /
+// Smaller node, which is copied here)
+function remember(m){(m.hist||(m.hist=[])).push(m.sel.map(x=>Object.assign({},x)));if(m.hist.length>30)m.hist.shift();}
+function undo(m){if(!m.hist||!m.hist.length){status('Nothing to undo.');return;}m.sel=m.hist.pop();m.ver++;E.pick.last=null;if(!m.pivotSet)m.pivot=defaultPivot(m);render();}
+function grow(d){const L=E.pick.last,m=act();if(!L||!m||L.m!==m.id||!L.s){status(L&&L.piece!=null?'This CAD has no part tree here: use Box to take more.':'Click a part first.',!!L);return;}
+  // the next named level up (or down) that holds a different amount of the robot (Onshape repeats each instance as an
+  // 'occurrence of' node with the same geometry)
+  const cur=countTris(L.chain[L.lv]);let lv=L.lv+d;for(;lv>=0&&lv<L.chain.length;lv+=d){const n=L.chain[lv];if(realName(n,L.e.root)&&countTris(n)!==cur)break;}
+  if(lv<0||lv>=L.chain.length){status(d>0?'That is the largest part of the CAD tree above it.':'That is the smallest part there.');return;}remember(m);const i=m.sel.indexOf(L.s);if(i>=0){L.s=Object.assign({},L.s);m.sel[i]=L.s;}L.lv=lv;L.s.node=L.chain[lv];m.ver++;if(!m.pivotSet)m.pivot=defaultPivot(m);render();}
+function addTris(m,e,T){let s=m.sel.find(x=>x.k==='tris'&&x.e===e);if(!s){s={k:'tris',e,tris:new Uint32Array(0)};m.sel.push(s);}const set=new Set(s.tris);for(const t of T)set.add(t);s.tris=Uint32Array.from(set);}
+// take triangles (or a whole node) back out of a mechanism: node and file selections touching them become triangle lists
+function takeBack(m,e,T,node){const M=frameMatrix(),key=frameKey(M),gone=new Map();
+  if(node){for(const x of meshesUnder(node))gone.set(x,null);}else gone.set(e,new Set(T));
+  const out=[];for(const s of m.sel){if(s.k==='node'&&node&&s.node===node)continue;
+    const touched=s.k==='tris'?(gone.has(s.e)?[s.e]:[]):meshesUnder(selRoot(s)).filter(x=>gone.has(x));
+    if(!touched.length){out.push(s);continue;}
+    if(s.k==='tris'){const g=gone.get(s.e);if(g){const k=[...s.tris].filter(t=>!g.has(t));if(k.length)out.push({k:'tris',e:s.e,tris:Uint32Array.from(k)});}continue;}
+    for(const x of meshesUnder(selRoot(s))){const g=gone.has(x)?gone.get(x):undefined;if(g===null)continue;const k=[];for(let t=0;t<x.n;t++)if(!g||!g.has(t))k.push(t);if(k.length)out.push({k:'tris',e:x,tris:Uint32Array.from(k)});}}
+  m.sel=out;}
+// a box dragged in the view takes whole parts: every part with at least half of it inside the box (through to the back).
+// A part is what one click takes: the mesh's first named ancestor, or for a mesh with no named ancestors (a CAD merged
+// into one mesh per colour) its connected piece.
+function boxParts(a,b){const M=frameMatrix(),key=frameKey(M),PV2=new THREE.Matrix4().multiplyMatrices(V3.cam.projectionMatrix,V3.cam.matrixWorldInverse),m=act();
+  const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+  // every triangle's centre on screen, worked out once per view (a drag asks again every 120 ms: only compares after that)
+  const ck=key+'|'+E.reg+'|'+PV2.elements.map(v=>v.toFixed(7)).join(',');
+  if(!V3.boxC||V3.boxC.ck!==ck){const pe=PV2.elements,L=[];
+    for(const e of E.meshes){const c=trisOf(e,M,key),V=c.V,ix=c.ix,n=e.n,sx=new Float32Array(n),sy=new Float32Array(n),fr=new Uint8Array(n);
+      for(let t=0;t<n;t++){const i=ix[t*3]*3,j=ix[t*3+1]*3,k=ix[t*3+2]*3,x=(V[i]+V[j]+V[k])/3,y=(V[i+1]+V[j+1]+V[k+1])/3,z=(V[i+2]+V[j+2]+V[k+2])/3;
+        const w=pe[3]*x+pe[7]*y+pe[11]*z+pe[15];sx[t]=(pe[0]*x+pe[4]*y+pe[8]*z+pe[12])/w;sy[t]=(pe[1]*x+pe[5]*y+pe[9]*z+pe[13])/w;fr[t]=(pe[2]*x+pe[6]*y+pe[10]*z+pe[14])/w<1?1:0;}
+      const chain=chainOf(e),lv=chain.findIndex(n=>realName(n,e.root));L.push({e,sx,sy,fr,chain,lv});}
+    V3.boxC={ck,L};}
+  const nodes=new Map(),pieces=[];   // node -> [inside, total]; merged meshes: whole pieces with most of them inside
+  for(const q of V3.boxC.L){const e=q.e;if(e.kind==='file'&&!(m&&m.sel.some(s=>s.k==='file'&&s.file===e.file)))continue;
+    const drop=e.drop?new Set(e.drop):null,P=q.lv<0?piecesOf(e,M,key):null,pin=P?new Uint32Array(P.count):null,ptot=P?new Uint32Array(P.count):null,sx=q.sx,sy=q.sy,fr=q.fr;let inside=0,total=0;
+    for(let t=0;t<e.n;t++){if(drop&&drop.has(t))continue;const ins=fr[t]&&sx[t]>=x0&&sx[t]<=x1&&sy[t]>=y0&&sy[t]<=y1;total++;if(ins)inside++;if(P){ptot[P.id[t]]++;if(ins)pin[P.id[t]]++;}}
+    if(P){for(let k=0;k<P.count;k++)if(ptot[k]&&pin[k]*2>=ptot[k])pieces.push({e,T:pieceTris(P,k)});continue;}
+    const node=q.chain[q.lv],x=nodes.get(node)||[0,0];x[0]+=inside;x[1]+=total;nodes.set(node,x);}
+  return {nodes:[...nodes].filter(([n,[i,t]])=>t&&i*2>=t).map(([n])=>n),pieces};}
+function boxSelect(a,b,shift){const m=act();if(!m||!V3)return;const B=boxParts(a,b),n=B.nodes.length+B.pieces.length;
+  if(n){remember(m);
+    for(const node of B.nodes){if(shift)takeBack(m,null,null,node);else if(!m.sel.some(s=>s.k==='node'&&s.node===node))m.sel.push({k:'node',node});}
+    for(const p of B.pieces){if(shift)takeBack(m,p.e,p.T);else addTris(m,p.e,p.T);}}
+  boxPreview(null);m.ver++;E.pick.last=null;if(!m.pivotSet)m.pivot=defaultPivot(m);
+  status(n?`${shift?'Took out':'Took'} ${n} part${n>1?'s':''}.`:'No part is mostly inside that box.');render();}
+// while the box is dragged, the parts it will take light up (white)
+function boxPreview(B,out){if(!V3)return 0;let n=0;if(V3.boxPrev){V3.boxPrev.geometry.dispose();V3.boxPrev=null;}
+  if(B){const M=frameMatrix(),key=frameKey(M),P=[],put=(c,t)=>{for(let q=0;q<3;q++){const k=c.ix[t*3+q]*3;P.push(c.V[k],c.V[k+1],c.V[k+2]);}};
+    for(const node of B.nodes)for(const e of meshesUnder(node)){const c=trisOf(e,M,key),d=e.drop?new Set(e.drop):null;for(let t=0;t<e.n&&P.length<6e6;t++)if(!d||!d.has(t))put(c,t);}
+    for(const p of B.pieces){const c=trisOf(p.e,M,key);for(const t of p.T)if(P.length<6e6)put(c,t);}
+    if(P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+      V3.boxPrev=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:out?0xff5a5a:0xffffff,transparent:true,opacity:0.55,side:THREE.DoubleSide,depthTest:false}));V3.boxPrev.renderOrder=8;n=P.length/9;}}
+  view3d();return n;}
+
+/* ---------------- 3D preview: the raw CAD in the robot frame (steps 1-2), the processed robot afterwards ---------------- */
+let V3=null;
+// a mechanism's motion at u (0..1) in the robot frame, the way the sim will move it (riAnimate / animateComps)
+function motion(m,u){const t=MT[m.type],s=(t.sign||1)*(m.flip?-1:1),p=new THREE.Vector3(...m.pivot),R=new THREE.Matrix4();
+  if(m.type==='turret')R.makeRotationY(u*Math.PI);else if(t.move==='rot'){const a=s*u*m.travel*DEG;R[t.axis==='x'?'makeRotationX':t.axis==='y'?'makeRotationY':'makeRotationZ'](a);}
+  else{const d=s*u*m.travel;R.makeTranslation(t.axis==='x'?d:0,t.axis==='y'?d:0,t.axis==='z'?d:0);}
+  return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));}
+// a mechanism's triangles as one coloured mesh (robot frame), redrawn only when its selection changes
+function overlay(m,i,M,key){if(m.ov&&m.ov.ver===m.ver&&m.ov.key===key)return m.ov.mesh;const P=[];const put=(c,t)=>{for(let j=0;j<3;j++){const k=c.ix[t*3+j]*3;P.push(c.V[k],c.V[k+1],c.V[k+2]);}};
+  for(const s of m.sel){if(s.k==='tris'){const c=trisOf(s.e,M,key);for(const t of s.tris)put(c,t);}else for(const e of meshesUnder(selRoot(s))){const c=trisOf(e,M,key),d=e.drop?new Set(e.drop):null;for(let t=0;t<e.n&&P.length<9e6;t++)if(!d||!d.has(t))put(c,t);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
+  const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:MCOL[i%MCOL.length],transparent:true,opacity:m.id===E.act?0.85:0.6,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  mesh.matrixAutoUpdate=false;m.ov={ver:m.ver,key,mesh};return mesh;}
+function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
+  if(E.step>=3&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){pvDraw(E.draft.key,cv,E.view.yaw);return;}
+  if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
+  if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
+    const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
+  // shallow clones of the CAD (geometry shared, matte stand-in materials) under one group that applies the robot frame;
+  // c2e maps each clone mesh back to its registry entry for picking. Left-out copies are hidden.
+  if(V3.reg!==E.reg){V3.root.clear();V3.c2e=new Map();const mats=new Map(),matte=m=>{if(!mats.has(m)){const c=m&&m.color?m.color:new THREE.Color(0.6,0.6,0.6),t=m&&m.transparent;mats.set(m,new THREE.MeshLambertMaterial({color:c,transparent:!!t,opacity:t?Math.max(0.25,m.opacity):1,side:THREE.DoubleSide}));}return mats.get(m);};
+    const pair=(a,b)=>{const e=E.byMesh.get(a);if(e)V3.c2e.set(b,e);a.children.forEach((c,i)=>pair(c,b.children[i]));};
+    for(const s of [E.src.base,...E.src.comps,...E.src.files.map(f=>f.root)])if(s){const c=s.clone();pair(s,c);c.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(matte):matte(o.material);});V3.root.add(c);}
+    V3.reg=E.reg;}
+  V3.root.matrixAutoUpdate=false;V3.root.matrix.copy(frameMatrix());V3.root.updateMatrixWorld(true);
+  const M=frameMatrix(),key=frameKey(M);V3.marks.clear();
+  // each mechanism in its colour, moved to its "try it" position; its hinge and axis
+  E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);});
+  for(const m of E.mechs){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.marks.add(s);
+    if(m.id===E.act&&(t.move==='rot'||m.type==='turret')){const ax=new THREE.Vector3(t.axis==='x'?1:0,t.axis==='y'?1:0,t.axis==='z'?1:0),p=new THREE.Vector3(...m.pivot);
+      const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(ax,-0.25),p.clone().addScaledVector(ax,0.25)]),new THREE.LineBasicMaterial({color:0xff5a5a,depthTest:false}));ln.renderOrder=9;V3.marks.add(ln);}}
+  if(V3.boxPrev)V3.marks.add(V3.boxPrev);
+  const R=E.M;
+  if(R){const hx=val('hx')||R.hx,hy=val('hy')||R.hy;V3.marks.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(hx,0.03,0),0.35,0xffd21f,0.1,0.06));
+    const bx=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*hx,0.1,2*hy)),new THREE.LineBasicMaterial({color:0xffd21f}));bx.position.y=0.05+((val('bumperBottom')||0.03));V3.marks.add(bx);
+    const mx=val('modX'),my=val('modY');if(mx&&my)for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.01,24),new THREE.MeshBasicMaterial({color:0x4ade80}));c.position.set(a*mx,0.005,b*my);V3.marks.add(c);}}
+  const W=cv.width,H=cv.height,cam=V3.cam,ht=(R&&R.heightCAD)||0.5,rad=R?Math.hypot((val('hx')||R.hx)+0.4,val('hy')||R.hy,ht/2):0.8,d=rad/Math.sin(cam.fov*DEG/2)/E.view.zoom,cy=ht/2;
+  cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,cy+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+  if(PV.r.domElement.width!==W||PV.r.domElement.height!==H)PV.r.setSize(W,H,false);PV.r.render(V3.scene,cam);const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(PV.r.domElement,0,0,W,H);}
+// drag turns the view; a click (no drag) picks on the Mechanisms step; in Box mode a drag draws the box
+function orbit(cv){let d=null;const box=document.createElement('div');box.style.cssText='position:absolute;border:1px dashed #ffd21f;background:rgba(255,210,31,.08);pointer-events:none;display:none';cv.parentNode.appendChild(box);
+  const ndc=(e)=>{const r=cv.getBoundingClientRect();return [((e.clientX-r.left)/r.width)*2-1,-(((e.clientY-r.top)/r.height)*2-1)];};
+  cv.addEventListener('contextmenu',e=>{if(E.step===2)e.preventDefault();});
+  // a box: the Box tool, or anytime by dragging with the right mouse button or with Ctrl held
+  cv.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,n0:ndc(e),boxing:E.step===2&&!!act()&&(E.pick.mode==='box'||e.button===2||e.ctrlKey||e.metaKey),t:0};cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{if(!d)return;
+    if(d.boxing){const pr=cv.parentNode.getBoundingClientRect();Object.assign(box.style,{display:'block',left:(Math.min(d.x0,e.clientX)-pr.left)+'px',top:(Math.min(d.y0,e.clientY)-pr.top)+'px',width:Math.abs(e.clientX-d.x0)+'px',height:Math.abs(e.clientY-d.y0)+'px'});
+      const now=performance.now();if(now-d.t>120&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>6){d.t=now;boxPreview(boxParts(d.n0,ndc(e)),e.shiftKey||!!E.pick.out);}return;}
+    E.view.yaw+=(e.clientX-d.x)*0.01;E.view.pitch=clamp(E.view.pitch+(e.clientY-d.y)*0.01,-0.2,1.4);d.x=e.clientX;d.y=e.clientY;view3d();});
+  const up=e=>{if(!d)return;const moved=Math.hypot(e.clientX-d.x0,e.clientY-d.y0);box.style.display='none';
+    if(d.boxing&&moved>6)boxSelect(d.n0,ndc(e),e.shiftKey||!!E.pick.out);else{if(d.boxing)boxPreview(null);if(moved<5&&E.step===2&&e.button!==2)pickAt(...ndc(e),e.shiftKey);}d=null;};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{d=null;box.style.display='none';boxPreview(null);});
+  cv.addEventListener('wheel',e=>{e.preventDefault();E.view.zoom=clamp(E.view.zoom*(e.deltaY<0?1.1:1/1.1),0.4,4);view3d();},{passive:false});}
+
+/* ---------------- processing: robot-frame triangles -> sim model (GLB) + profile ---------------- */
+// where each mechanism goes in the model. The sim's own code moves comp_0 / comp_1 / comp_2 and 'hood' (animateComps):
+// turret shooter: comp_0 = the first turret, 'hood' = its hood, comp_1 = the first linear intake; chassis-aimed: comp_0 =
+// the first hood, comp_1 = the first slapdown, comp_2 = the first hopper slide (reversed ones sit in a mirrored wrapper).
+// Other turrets are tur_N with their hood tur_N_hood (stepShooters / riAnimate); everything else is mech_N (riAnimate).
+function slots(k){const L=E.mechs.map(()=>null),tur=E.mechs.map((m,i)=>m.type==='turret'?i:-1).filter(i=>i>=0),first={};let g=0;
+  E.mechs.forEach((m,i)=>{
+    if(k==='turret'&&m.type==='turret'){const n=tur.indexOf(i);L[i]={name:n?'tur_'+n:'comp_0',parent:-1,turret:n};return;}
+    if(k==='turret'&&m.type==='hood'){const p=hoodTurret(m,tur);if(p>=0&&!L.some(x=>x&&x.hoodOf===p)&&!E.mechs.slice(0,i).some((x,j)=>x.type==='hood'&&hoodTurret(x,tur)===p)){const n=tur.indexOf(p);L[i]={name:n?'tur_'+n+'_hood':'hood',parent:p,hoodOf:p,sign:m.flip?-1:1};return;}}
+    const slot=k==='turret'?{slide:'comp_1'}[m.type]:{hood:'comp_0',slap:'comp_1',hopper:'comp_2'}[m.type];
+    if(slot&&!first[slot]){first[slot]=1;L[i]={name:slot,parent:-1,mirror:!!m.flip,game:true};return;}
+    L[i]={name:'mech_'+(g++),parent:-1,generic:true};});
+  return L;}
+// a hood's turret: the one it was found in (or picked), otherwise the nearest turret
+function hoodTurret(m,tur){if(m.parent){const j=E.mechs.findIndex(x=>x.id===m.parent);if(tur.includes(j))return j;}
+  let best=-1,bd=1e9;for(const j of tur){const p=E.mechs[j].pivot,d=Math.hypot(p[0]-m.pivot[0],p[2]-m.pivot[2]);if(d<bd){bd=d;best=j;}}return best;}
+async function buildModel(){
+  await tools();const M=frameMatrix(),G=groups(owners(),M),k=kind(),S=slots(k);
+  const meas=RC.measure(G.fixed,G.mech.flat())||E.M,sorted=RC.sortChassis(G.fixed,meas);
+  // triangles per (part, colour): collected as references first, then copied once into one typed array per bucket
+  const buckets=new Map(),add=(group,key,color,V,idx)=>{if(!idx.length)return;let b=buckets.get(group+'|'+key);if(!b){b={group,key,color,src:[],n:0};buckets.set(group+'|'+key,b);}b.src.push([V,idx]);b.n+=idx.length;};
+  const ck=c=>(c[3]<0.99?'t_':'c_')+c.slice(0,3).map(v=>Math.round(v*100)).join('_');
+  G.fixed.forEach((r,i)=>{const s=sorted.parts[i],sub=x=>{const o=new Uint32Array(x.length);for(let j=0;j<x.length;j++)o[j]=x[j];return o;};
+    // sortChassis gives vertex ids per kept / bumper triangle
+    add('chassis',ck(r.color),r.color,r.V,sub(s.keep));add('chassis','bumper',[...(sorted.bumperColor||[0.1,0.1,0.1]),1],r.V,sub(s.bumper));});
+  G.mech.forEach((L,i)=>{for(const r of L)add('m'+i,ck(r.color),r.color,r.V,r.ix);});
+  // weld, simplify to the triangle budget, creased normals
+  const welded=[];
+  for(const b of buckets.values()){const P=new Float32Array(b.n*3);let o=0;for(const [V,idx] of b.src)for(let i=0;i<idx.length;i++){const q=idx[i]*3;P[o++]=V[q];P[o++]=V[q+1];P[o++]=V[q+2];}
+    b.src=null;const w=RC.weld(P,Uint32Array.from({length:b.n},(_,i)=>i),1e-4);if(w.ix.length)welded.push({b,w,scale:MeshoptSimplifier.getScale(w.V,3)||1});}
+  let err=ABS_ERR,geo=null;
+  for(let pass=0;pass<5;pass++){let total=0;geo=[];
+    for(const {b,w,scale} of welded){let I=w.ix;
+      if(I.length>300){const r=MeshoptSimplifier.simplify(w.ix,w.V,3,Math.max(36,Math.floor(w.ix.length*0.02/3)*3),Math.min(1,err/scale));I=r[0];}
+      if(!I.length)continue;total+=I.length/3;geo.push({b,w,I});}
+    if(total<=TRI_BUDGET)break;err*=1.8;}
+  geo=geo.map(({b,w,I})=>({b,cn:RC.creaseNormals(w.V,I,38)}));
+  // the scene: chassis + one node per mechanism at its pivot (inside its turret for a turret's hood)
+  const root=new THREE.Group();root.name='robot';const chassis=new THREE.Group();chassis.name='chassis';root.add(chassis);const nodes=[];
+  E.mechs.forEach((m,i)=>{const s=S[i];if(!s||!G.mech[i].length)return;const g=new THREE.Group();g.name=s.name;if(s.sign)g.userData.sign=s.sign;
+    const pv=new THREE.Vector3(...m.pivot);let outer=g;if(s.mirror){outer=new THREE.Group();outer.name=s.name+'_rev';outer.scale.set(-1,1,1);outer.add(g);}
+    const inner=new THREE.Group();inner.name=s.name+'_geo';if(s.mirror)inner.scale.set(-1,1,1);inner.position.copy(pv).negate();if(s.mirror)inner.position.x*=-1;g.add(inner);
+    nodes[i]={g,outer,inner,pv,parent:s.parent};});
+  nodes.forEach(n=>{if(!n)return;const p=n.parent>=0&&nodes[n.parent];if(p){n.outer.position.copy(n.pv).sub(p.pv);p.g.add(n.outer);}else{n.outer.position.copy(n.pv);root.add(n.outer);}});
+  const mats=new Map();
+  for(const {b,cn} of geo){const i=b.group==='chassis'?-1:+b.group.slice(1),target=i<0?chassis:nodes[i]&&nodes[i].inner;if(!target)continue;
+    const g=new THREE.BufferGeometry(),nv=cn.V.length/3;g.setAttribute('position',new THREE.BufferAttribute(cn.V,3));g.setAttribute('normal',new THREE.BufferAttribute(cn.N,3));g.setIndex(new THREE.BufferAttribute(nv<65536?Uint16Array.from(cn.ix):cn.ix,1));
+    let mt=mats.get(b.key);if(!mt){const tr=b.color[3]<0.99;mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
+    const mesh=new THREE.Mesh(g,mt);mesh.name=b.key;target.add(mesh);}
+  let tris=0;root.traverse(o=>{if(o.isMesh)tris+=o.geometry.index.count/3;});
+  const glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(root,ok,{binary:true});}catch(e){no(e);}});
+  return {glb,tris,meas,S};}
+// the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
+function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B)),v=E.vals,m=Object.assign({},meas,E.over);
+  for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
+  const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
+    height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
+  if(v.finish)P.finish='real';else delete P.finish;
+  const dx=m.hx-B.hx;   // the intake sits at the bumper front: move the intake zone and outline with it
+  if(P.intake){P.intake.rate=v.intakeRate;P.intake.zoneX0+=dx;P.intake.zoneX1+=dx;}if(P.app){if(P.app.front0!=null)P.app.front0+=dx;if(P.app.front!=null)P.app.front+=dx;}
+  P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;
+  const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+  // how far the game mechanisms move: the first of each type
+  const firstOf=t=>E.mechs.find((x,i)=>x.type===t&&S[i]&&!S[i].generic);
+  const hd=k==='turret'?E.mechs.find((x,i)=>S[i]&&S[i].name==='hood'):firstOf('hood');if(hd)sh.hoodMax=+(sh.hoodMin+hd.travel).toFixed(2);
+  if(k==='turret'){const sl=firstOf('slide');if(sl){P.intake.reach=sl.travel;if(P.push)P.push.ext=sl.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=sl.travel;if(P.netZone&&P.netZone.slide!=null)P.netZone.slide=sl.travel;}
+    // every turret: its place, shooter height and feed point follow its axis (9995's shooter is 5.6 cm above its turret axis)
+    const T0=B.turret,list=[];
+    E.mechs.forEach((x,i)=>{if(x.type!=='turret'||!S[i])return;const p=x.pivot,n=S[i].turret,hood=E.mechs.findIndex((y,j)=>S[j]&&S[j].hoodOf===i);
+      const t=Object.assign({},T0,{x:r4(p[0]),y:r4(-p[2]),z:r4(p[1]),slew:v.turretRate*DEG,shotZ:r4(p[1]+(B.shot.z-T0.z)),node:S[i].name,hood:hood>=0?S[hood].name:null,hoodSign:hood>=0?S[hood].sign:1});
+      // its feed point: 9995's offset from its turret, turned toward the robot's centre line, kept inside the hopper
+      if(P.hop&&P.hop.feed){const H=P.hop,dy=Math.abs(B.hop.feed.y-T0.y)*(t.y>0?-1:1);t.feed={x:r4(clamp(B.hop.feed.x+(t.x-T0.x),H.x0+0.05,H.x1-0.05)),y:r4(clamp(t.y+dy,H.y0+0.08,H.y1-0.08)),r:B.hop.feed.r};}
+      list[n]=t;});
+    if(list[0]){Object.assign(P.turret,list[0]);sh.z=list[0].shotZ;if(list[0].feed)P.hop.feed=Object.assign({},list[0].feed);}else P.turret.slew=v.turretRate*DEG;
+    if(list.length>1)P.turrets=list;}
+  else{const sp=firstOf('slap'),hp=firstOf('hopper');if(sp)P.intake.angle=sp.travel*DEG;if(hp){P.hopperSlide=hp.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=hp.travel;}
+    // 5829's hood pivot is (-0.2245, 0.4578) and its shot leaves 7.6 cm behind and 6.2 cm above it
+    if(hd){sh.x=r4(hd.pivot[0]-0.0755);sh.z=r4(hd.pivot[1]+0.0622);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}}}
+  // everything else moves with the intake, the shooting hood or not at all
+  const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
+  if(gen.length)P.mechs=gen;
+  return P;}
+/* ---------------- drafts ---------------- */
+function draftIndex(){try{return JSON.parse(localStorage.getItem(RI_KEYS.drafts)||'{}')||{};}catch(e){return {};}}
+function saveIndex(ix){try{localStorage.setItem(RI_KEYS.drafts,JSON.stringify(ix));return true;}catch(e){status('Browser storage is full: delete a draft first.',true);return false;}}
+async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaults());
+  if(!/^\d{1,5}$/.test(v.team||'')){status('Enter your team number (digits only) before saving.',true);return false;}
+  if(!E.src){if(E.draft){await updateDraftValues();return true;}return false;}
+  busy(true,'Building the robot model… (large CAD can take a minute)');
+  try{const key=E.key||('d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36));E.key=key;
+    const {glb,tris,meas,S}=await buildModel();if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 6 MB)');
+    const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
+    const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
+    await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
+    const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:d.sub,vals:d.vals,kind:d.kind,tris,size:d.size};if(!saveIndex(ix))return false;
+    E.draft=d;await register(key,glb);status(`Saved <b>${h(v.name)}</b>: ${fmtTris(tris)} triangles, ${(glb.byteLength/1e6).toFixed(2)} MB. Test it, then submit it.`);return true;}
+  catch(e){console.warn(e);status('Could not build the robot: '+h(e.message||e),true);return false;}
+  finally{busy(false);}}
+function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
+// values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
+async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;
+  if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+    if(P.kind==='turret'){P.turret.slew=v.turretRate*DEG;for(const t of P.turrets||[])t.slew=v.turretRate*DEG;}}
+  d.info.num=v.team;d.info.name=v.name;d.vals=Object.assign({},v);d.at=Date.now();await riPut('drafts',d.key,d);
+  const ix=draftIndex();ix[d.key]=Object.assign(ix[d.key]||{},{profile:P,info:d.info,vals:d.vals});saveIndex(ix);
+  const buf=await riGet('glb','draft:'+d.key);await register(d.key,buf);status('Saved.');}
+async function openDraft(key){const d=await riGet('drafts',key).catch(()=>null);if(!d){status('That draft is not in this browser any more.',true);return;}
+  E.src=null;E.mechs=[];E.draft=d;E.key=key;E.kindSet=d.kind;E.vals=Object.assign(defaults(),d.vals);const buf=await riGet('glb','draft:'+key);await register(key,buf);if(d.sub&&d.sub.id)refreshStatus();go(3);}
+async function delDraft(key){const ix=draftIndex(),d=ix[key];if(d&&d.sub&&d.sub.id&&d.sub.status!=='approved')await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'}).catch(()=>{});
+  delete ix[key];saveIndex(ix);await riDel('drafts',key).catch(()=>{});await riDel('glb','draft:'+key).catch(()=>{});
+  if(rkey()===key)swapRobot((ROBOTS[key]&&ROBOTS[key]._from&&ROBOTS[key]._from.key)||'5829');unregister(key);if(E.key===key){E.draft=null;E.key=null;}render();}
+// make a draft (or community robot) drivable: ROBOTS / RINFO entry, model in the preview cache, tile on the Robots screen
+async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draft:null,P=JSON.parse(JSON.stringify(extra?extra.profile:d.profile));   // a copy: the sim adds its own caches to RP
+  Object.assign(P,extra?{key,model:'comm:'+key,_community:true}:{key,model:'draft:'+key,_draft:true,_from:d.base});ROBOTS[key]=P;
+  const I=extra?extra.info:d.info;RINFO[key]={num:clean(I.num,8),name:clean(I.name),loc:clean(I.loc||(extra?'Community robot':'Draft · not published'),60),tags:(I.tags||['Imported']).map(t=>clean(t,24))};
+  if(!ROSTER.includes(key))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,key);
+  if(glb){const g=await new Promise((ok,no)=>GLL.parse(glb.slice?glb.slice(0):glb,'',ok,no));PV.models[P.model]=prepRobotModel(g.scene,P.model);}
+  delete PV.objs[key];const gr=$('rGrid');if(gr)gr.innerHTML='';}
+function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);delete PV.objs[key];const gr=$('rGrid');if(gr)gr.innerHTML='';}
+
+/* ---------------- test drive ---------------- */
+function startTest(){const d=E.draft;if(!d||E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
+  if(!E.prev&&!(RP._draft||RP._community))E.prev=rkey();
+  status(`<span class="netwait"><span class="spin"></span>Loading ${h(d.info.name)}…</span>`);
+  swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;});}
+// back from a test drive to the editor (the draft stays the robot until you leave the editor)
+function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){lastScr='test';openMenu();nav('rimport');go(E.draft?4:E.step);}}
+// leaving the editor puts the robot you had back (a draft is only driven while testing it)
+function restore(){if(E.testing)return;if(RP&&RP._draft&&E.prev&&ROBOTS[E.prev]){const k=E.prev;E.prev=null;swapRobot(k);}}
+
+/* ---------------- submit ---------------- */
+function pubProfile(P){const o=JSON.parse(JSON.stringify(P));for(const k of Object.keys(o))if(k[0]==='_'||k==='model'||k==='key'||k==='recolor')delete o[k];return o;}
+async function submit(){const d=E.draft;if(!d||E.busy)return;const by=clean(($('riBy')||{}).value||S.driverName||'',20);
+  if(!by){status('Enter your name so the owner knows who sent it.',true);return;}
+  busy(true,'Uploading…');
+  try{const r=await fetch(netApi('robots'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:d.info.num,name:d.info.name,by,kind:d.kind,profile:pubProfile(d.profile),info:{num:d.info.num,name:d.info.name,loc:'Team '+d.info.num,tags:d.info.tags},size:d.size,tris:d.tris})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.id)throw new Error(j.error||('HTTP '+r.status));
+    const glb=await riGet('glb','draft:'+d.key),r2=await fetch(netApi('robots?id='+j.id+'&key='+encodeURIComponent(j.upKey)),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:glb});
+    const j2=await r2.json().catch(()=>({}));if(!r2.ok)throw new Error(j2.error||('HTTP '+r2.status));
+    d.sub={id:j.id,upKey:j.upKey,status:'pending'};await saveSub(d);status('Sent. The owner will test and approve it; this page shows the answer.');}
+  catch(e){status('Could not submit: '+h(e.message||e),true);}finally{busy(false);render();}}
+async function saveSub(d){await riPut('drafts',d.key,d);const ix=draftIndex();if(ix[d.key]){ix[d.key].sub=d.sub;saveIndex(ix);}}
+async function refreshStatus(){const d=E.draft;if(!d||!d.sub||!d.sub.id)return;
+  try{const r=await fetch(netApi('robots?status='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)));if(!r.ok)return;const j=await r.json();d.sub.status=j.status;d.sub.why=j.why||'';await saveSub(d);if(mScreen==='rimport')render();}catch(e){}}
+async function withdraw(){const d=E.draft;if(!d||!d.sub)return;await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'}).catch(()=>{});d.sub=null;await saveSub(d);render();}
+
+/* ---------------- community robots (approved) ---------------- */
+// numbers, short strings and small nested objects/arrays only (the server cleans them too)
+function sane(o,d){if(d>5)return undefined;if(typeof o==='number')return isFinite(o)&&Math.abs(o)<=1e5?o:undefined;if(typeof o==='boolean')return o;if(typeof o==='string')return clean(o,24);
+  if(Array.isArray(o))return o.slice(0,64).map(x=>sane(x,d+1)).filter(x=>x!==undefined);
+  if(o&&typeof o==='object'){const r={};for(const k of Object.keys(o).slice(0,80)){if(!/^[A-Za-z][\w]{0,23}$/.test(k))continue;const v=sane(o[k],d+1);if(v!==undefined)r[k]=v;}return r;}return undefined;}
+let commAt=0;
+async function community(){if(Date.now()-commAt<60000)return;commAt=Date.now();
+  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),5000);const r=await fetch(netApi('robots'),{signal:ac.signal});clearTimeout(t);if(!r.ok)return;const j=await r.json();
+    const list=(j.robots||[]).filter(x=>x&&/^c[0-9a-f]{8}$/.test(x.id)&&['turret','dumper','none'].includes(x.kind)&&x.profile).slice(0,60)
+      .map(x=>({id:x.id,team:clean(x.team,5),name:clean(x.name),kind:x.kind,profile:sane(x.profile,0),info:sane(x.info||{},0)}));
+    const old=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};try{localStorage.setItem(RI_KEYS.community,JSON.stringify({robots:list,at:Date.now(),cached:(old.cached||[]).filter(id=>list.some(x=>x.id===id))}));}catch(e){}
+    for(const x of list)if(!ROBOTS[x.id]||ROBOTS[x.id]._community){await register(x.id,null,{profile:Object.assign(x.profile,{team:x.team,name:x.name,kind:x.kind}),info:{num:x.info.num||x.team,name:x.info.name||x.name,loc:'Community robot · team '+x.team,tags:x.info.tags||['Community']}});
+      loadRobotGLB('comm:'+x.id,g=>{PV.models['comm:'+x.id]=prepRobotModel(g.scene,'comm:'+x.id);});}
+    for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(window.RI_REVIEW&&RI_REVIEW.id===k))unregister(k);
+    if(mScreen==='robots')syncMenu();}catch(e){}}
+// drafts already in this browser join the Robots screen (models from IndexedDB)
+async function drafts(){const ix=draftIndex();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];
+  ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});RINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
+  if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){delete PV.objs[k];}});}
+  const gr=$('rGrid');if(gr)gr.innerHTML='';}
+
+/* ---------------- hooks from the sim ---------------- */
+let lastScr='home';
+window.riNav=function(scr){buildScreen();
+  if(lastScr==='rimport'&&scr!=='rimport'&&!E.testing)restore();
+  if(scr==='robots'){drafts();community();const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
+  if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}
+  // imported robots are singleplayer only: other players would not have the model
+  if((scr==='online'||scr==='multi')&&RP&&(RP._draft||RP._community)){const b=(RP._from&&RP._from.key)||'5829';swapRobot(b);}
+  lastScr=scr;};
+// the test bar only shows while the draft is being driven
+setInterval(()=>{if(E.testing&&(!RP||!(RP._draft||RP._community))){E.testing=false;const b=$('riBar');if(b)b.hidden=true;}},500);
+// while testing, the bar says what the shooter is doing: the fuel on board, and while shoot is held why it is not firing
+setInterval(()=>{const el=$('riBarShot');if(!el||!E.testing||typeof RS==='undefined')return;const why=RS.shot&&RS.shot.why,empty=!RS.held&&!(RS.feedQ&&RS.feedQ.length);
+  const t=!RS.shoot?`Fuel ${RS.held}/${RP.cap||0}`:empty?'Hopper empty: Load fuel, or intake some':why?'Not shooting: '+why:'Shooting';
+  if(el.textContent!==t){el.textContent=t;el.className=RS.shoot&&t!=='Shooting'?'warn':'';}},200);
+// boot: a draft (or uncached community robot) is never the boot robot; robot_import.js swapped it, put the mass back
+if(S._riReset){delete S._riReset;S.mass=RP.mass;S.moi=RP.moi;saveS();sizeBot(player);}
+// the editor screen and the Robots screen's Import button exist from the start (the sim's first nav ran before this script)
+buildScreen();
+// the owner's review link: ?robotReview=<id>&t=<token> loads that robot (even pending) straight into a test drive
+{const q=new URLSearchParams(location.search),id=q.get('robotReview'),t=q.get('t');
+  if(id&&/^c[0-9a-f]{8}$/.test(id)&&t){window.RI_REVIEW={id,t};(async()=>{try{const r=await fetch(netApi('robots?review='+id+'&t='+encodeURIComponent(t)));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+    buildScreen();await register(id,null,{profile:Object.assign(sane(j.profile,0),{team:clean(j.team,5),name:clean(j.name),kind:j.kind}),info:Object.assign({num:j.team,name:j.name},sane(j.info||{},0),{loc:'Review · '+(j.status||'')})});
+    loadRobotGLB('comm:'+id,g=>{PV.models['comm:'+id]=prepRobotModel(g.scene,'comm:'+id);E.draft={key:id,info:{num:clean(j.team,5),name:clean(j.name)}};startTest();});}catch(e){console.warn('robot review',e);}})();}}
+/* ---------------- moving the extra turrets and the other mechanisms in the sim (animateComps calls this) ---------------- */
+// RP.turrets[i>0]: tur_i turns with that turret, tur_i_hood tilts with its hood (state in RS.tur, see stepShooters);
+// RP.mechs: mech_N turns or slides with the intake deploy, the shooting hood, or not at all
+window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
+  let C=mesh.userData.riN;if(!C){C=mesh.userData.riN={};mesh.traverse(o=>{if(/^(mech_\d+|tur_\d+(_hood)?)$/.test(o.name))C[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});}
+  const sh=P.shot||{},u={intake:P.kind==='turret'?clamp(RS.slide||0,0,1):clamp(RS.deploy||0,0,1),shoot:clamp(RS.hood||0,0,1),static:0};
+  for(const m of P.mechs||[]){const c=C[m.n];if(!c)continue;const k=(u[m.drive]||0)*m.travel*(m.sign||1);
+    if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
+  (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
+    if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
+window.__ri={E,addPose,motion,parseGLB,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+})();

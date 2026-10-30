@@ -1,7 +1,8 @@
 // Replays: a practice match is recorded while it runs and listed on the Replays screen (FRS layout: mode, time, teams,
 // score, Watch replay / Video / File); watching it puts every robot where the recording has it (no robot of your own),
 // seeking works, FILE saves a .dtreplay that OPEN REPLAY FILE loads back identically, VIDEO saves a .webm, and leaving
-// returns to the list with the field back to normal.   node tests/replay.mjs <dist>
+// returns to the list with the field back to normal. (Scores can only go up between the live check and the saved
+// recording: the outpost human players keep throwing until the match is stopped.)   node tests/replay.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -62,7 +63,7 @@ await step('split',async()=>{await page.evaluate(()=>{window.__noDraw=true;close
   await page.evaluate(()=>repStop(true));return {meta,w};});
 await step('after',async()=>{await page.evaluate(()=>{window.__noDraw=true;});return await page.evaluate(()=>({split:!!SPLIT,own:playerMesh.visible,match:match.on,replayClass:document.body.classList.contains('replay'),rec:REC.on}));});
 await browser.close();
-const ok=R.record.rec&&R.record.frames>100&&R.saved.n===1&&R.saved.mode==='single'&&R.saved.robots[0][0]==='5829'&&R.saved.score.blue>=R.record.score[0]&&R.saved.score.red===R.record.score[1]&&R.saved.dur>8&&
+const ok=R.record.rec&&R.record.frames>100&&R.saved.n===1&&R.saved.mode==='single'&&R.saved.robots[0][0]==='5829'&&R.saved.score.blue>=R.record.score[0]&&R.saved.score.red>=R.record.score[1]&&R.saved.dur>8&&
   /Single player/.test(R.list.text)&&/5829/.test(R.list.text)&&R.list.buttons.join()==='Watch replay,Video,File'&&
   !R.watch.menu&&R.watch.robots===1&&R.watch.robot==='5829'&&R.watch.ownHidden&&R.watch.err<0.01&&R.watch.moved>0.3&&R.watch.balls&&R.watch.bar&&R.watch.teams.filter(Boolean).length===1&&
   Math.abs(R.seek.t-5)<0.01&&R.mouse.speed===2&&R.mouse.cam==='top'&&R.mouse.playing&&Math.abs(R.mouse.frac-0.5)<0.08&&R.mouse.paused&&R.seek.err<0.05&&R.keys.cam!==R.keys.cam0&&R.keys.stillReplay&&
