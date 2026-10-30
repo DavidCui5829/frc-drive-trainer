@@ -13,7 +13,9 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){
 const clean=(s,n)=>String(s==null?'':s).replace(/[<>&"'`\\]/g,'').slice(0,n||40);
 window.RI_KEYS={drafts:'drivetrainer5829drafts',community:'drivetrainer5829community'};
 const drafts=read(RI_KEYS.drafts)||{},comm=read(RI_KEYS.community)||{};
-for(const k of Object.keys(drafts)){const d=drafts[k];if(!d||!d.profile||X[k]||!/^d[0-9a-z]{4,12}$/.test(k))continue;
+// a draft already published (its submission is in the community list) is the community robot from now on
+const pubIds=(Array.isArray(comm.robots)?comm.robots:[]).map(r=>r&&r.id);
+for(const k of Object.keys(drafts)){const d=drafts[k];if(!d||!d.profile||X[k]||!/^d[0-9a-z]{4,12}$/.test(k)||(d.sub&&pubIds.includes(d.sub.id)))continue;
   X[k]=Object.assign({},d.profile,{key:k,model:'draft:'+k,_draft:true,_info:d.info,_from:d.base});}
 for(const r of Array.isArray(comm.robots)?comm.robots:[]){if(!r||!/^c[0-9a-f]{8}$/.test(r.id)||X[r.id]||!r.profile)continue;
   X[r.id]=Object.assign({},r.profile,{key:r.id,team:clean(r.team,5),name:clean(r.name),kind:r.kind,model:'comm:'+r.id,_community:true,_info:r.info});}

@@ -622,8 +622,11 @@ async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draf
   const I=extra?extra.info:d.info;RINFO[key]={num:clean(I.num,8),name:clean(I.name),loc:clean(I.loc||(extra?'Community robot':'Draft · not published'),60),tags:(I.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(key))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,key);
   if(glb){const g=await new Promise((ok,no)=>GLL.parse(glb.slice?glb.slice(0):glb,'',ok,no));PV.models[P.model]=prepRobotModel(g.scene,P.model);}
-  delete PV.objs[key];const gr=$('rGrid');if(gr)gr.innerHTML='';}
-function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);delete PV.objs[key];const gr=$('rGrid');if(gr)gr.innerHTML='';}
+  pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
+// a robot's preview leaves the shared preview scene too (a preview only dropped from PV.objs stayed in the scene, always
+// visible, and was drawn into every robot tile)
+function pvDrop(k){const o=PV.objs[k];if(o){if(o.parent)o.parent.remove(o);}delete PV.objs[k];}
+function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
 
 /* ---------------- test drive ---------------- */
 function startTest(){const d=E.draft;if(!d||E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
@@ -665,11 +668,15 @@ async function community(){if(Date.now()-commAt<60000)return;commAt=Date.now();
     for(const x of list)if(!ROBOTS[x.id]||ROBOTS[x.id]._community){await register(x.id,null,{profile:Object.assign(x.profile,{team:x.team,name:x.name,kind:x.kind}),info:{num:x.info.num||x.team,name:x.info.name||x.name,loc:'Community robot · team '+x.team,tags:x.info.tags||['Community']}});
       loadRobotGLB('comm:'+x.id,g=>{PV.models['comm:'+x.id]=prepRobotModel(g.scene,'comm:'+x.id);});}
     for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(window.RI_REVIEW&&RI_REVIEW.id===k))unregister(k);
+    hidePublishedDrafts(list.map(x=>x.id));
     if(mScreen==='robots')syncMenu();}catch(e){}}
 // drafts already in this browser join the Robots screen (models from IndexedDB)
-async function drafts(){const ix=draftIndex();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];
+// a draft whose submission the owner approved is listed once, as the published robot (the draft stays in the editor)
+function publishedIds(){try{const c=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};return (c.robots||[]).map(r=>r.id);}catch(e){return [];}}
+function hidePublishedDrafts(ids){const ix=draftIndex();for(const k of Object.keys(ix)){const d=ix[k];if(d&&d.sub&&ids.includes(d.sub.id)&&ROSTER.includes(k)&&rkey()!==k)unregister(k);}}
+async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];if(d&&d.sub&&pub.includes(d.sub.id))continue;
   ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});RINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
-  if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){delete PV.objs[k];}});}
+  if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){pvDrop(k);}});}
   const gr=$('rGrid');if(gr)gr.innerHTML='';}
 
 /* ---------------- hooks from the sim ---------------- */
