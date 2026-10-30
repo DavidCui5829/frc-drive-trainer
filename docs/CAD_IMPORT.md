@@ -1,0 +1,131 @@
+# CAD import, test and publish (design)
+
+Status: built on branch `claude/cad-import-editor` (on top of the importer from PR #2 and the latest `main`). How to use it: README 6.7.
+
+A person imports their robot's CAD in the browser, sets its values, drives it in the sim to test it, and submits it.
+The owner approves it on `/admin`, and from then on everyone can pick it on the Robots screen. No robot code is needed.
+
+## Flow
+
+**Import robot** on the home menu (or the Robots screen's **Import robot** button) → the editor screen (`#scr-rimport`), in steps on one screen:
+
+1. **CAD.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb` of the whole robot
+   (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load.
+2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
+   bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
+   the front by 90° and flip Z-up exports. Every measurement can be edited.
+3. **Mechanisms.** A list of the robot's moving parts, any number of each type (turret, hood, slapdown, linear intake,
+   hopper slide, elevator, arm, climber, other sliding / turning part). Parts are picked by clicking them in the view
+   (Bigger / Smaller walk the CAD tree, clicking an owned part takes it out, a box (Box tool, right-drag or Ctrl-drag) takes every part at least half inside it, lit up while dragging; merged meshes split into their
+   pieces), or come from a separately exported part file. Each has a hinge (clicked or typed), direction, travel and a
+   "try it" slider. Named sub-assemblies and AdvantageScope components are filled in automatically.
+4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel
+   spin-up, hood and turret speed, shooting range. Defaults come from the CAD and from the built-in robot of the same
+   type (9995 for turret shooters, 5829 for chassis-aimed ones).
+5. **Save and test.** The robot is processed (CAD swerve modules cut out so the sim's MK5n modules show, bumpers
+   tagged so they take the alliance colour, meshes merged and simplified to about 150k triangles) and saved as a
+   draft in this browser. **Test robot** swaps it in and drops into free drive with a bar: *Edit values*, *Reset*,
+   *Submit*. Esc goes back to the editor.
+6. **Submit for approval.** Uploads the draft's profile and model. The editor shows its status (pending, approved,
+   rejected with the owner's reason).
+
+Drafts and community robots work in singleplayer. They are not ranked on the leaderboard, and they cannot be used
+online or as player 1 in splitscreen yet (other players would not have the model).
+
+## Moving parts from two exports
+
+The fastest way from a whole-robot CAD to a working robot: the team exports the robot twice from the same assembly,
+the second time with its mechanisms moved. Both files have the same meshes in the same order (an export only changes
+where each part sits), so `RobotCAD.diffPoses` (src/robot_cad.js) compares them point for point:
+
+- each connected piece of the rest pose: fixed if every sampled point is within 1.5 mm of where it was; otherwise the
+  rigid motion that takes it there (Horn's quaternion fit; a residual over 2 mm means the piece changed shape: left
+  with the robot and reported);
+- pieces go together when one group's motion puts their own points where they went (within 3 mm), so thin rods and
+  screws, which have no well-defined turn of their own, still go with their mechanism; groups under 60 triangles are
+  left with the robot;
+- each group's motion becomes a hinge (axis, the pivot on it nearest the group, signed angle; the axis is written
+  along +x, +y or +z) or a slide (direction, distance);
+- a group whose motion is a turret's (vertical axis) followed by a level hinge of its own, sitting on that turret, is
+  the turret's child with that hinge (a hood).
+
+When the two files are not point for point alike (another tessellation, mesh order or merging: a different export
+setting, or a file saved again by another program), `RobotCAD.diffShapes` matches pieces by shape instead: each piece's
+surface area, centre and the spread of its surface along its three main axes (area moments, independent of how it is
+triangulated), with each axis signed by which way the surface leans along it. A piece with a twin of the same shape at
+the same place (3 mm) stayed still. Moved pieces: lopsided ones fix a motion first (largest first; a mirror-symmetric
+one tries each way its axes can point and keeps the smallest turn), then every piece joins the group whose motion lands
+it on a twin of the same shape (5 mm); each group's motion is refitted on all its pieces. Round or tiny pieces (screws,
+rods, discs) cannot show their own turn: they only join groups, so a mechanism made only of round parts needs the
+point-for-point export. Tolerances: area 5 %, spreads 4 % of the largest + 2 mm. `tests/posediff.mjs` runs every case a
+second time with the moved file re-tessellated (welded and simplified by up to 20 %, surfaces moved up to 2 mm) and its
+meshes shuffled: the same mechanisms, hinges within 0.5 mm and 0.1 deg, under 1 % of triangles unmatched.
+
+The editor (`addPose` in src/robot_editor.js) turns each group into a mechanism: the type from how and where it moved
+(`guessType`), the pivot, travel and direction (Reversed when the motion runs against the sim's own direction for that
+type). `tests/posediff.mjs` (Node) checks it on the MK5n Onshape export, 5829 and 9995 with known moves (pivots within
+3 mm, axes within 1 deg, travel exact); `tests/robotpose.mjs` checks the editor end to end with a moved export written
+by GLTFExporter, and both files picked at once.
+
+## Pieces
+
+| File | What |
+|---|---|
+| `src/robot_cad.js` | Shared CAD core (browser and Node): triangle lists in the robot frame → measurements, module cut-out, bumper tagging. `pipeline/import/measure.mjs` uses it too, so the import tests cover it. |
+| `src/robot_editor.js` | The editor screen, drafts (IndexedDB `drivetrainer5829-robots`), test mode, submit, community robot list. Injected by build.py after the main script. |
+| `src/robot_import.js` | Before the sim reads `ROBOTS`: merges build-time, cached community and draft profiles; loads draft models from IndexedDB. |
+| `src/sim_src.html` | Small hooks only: draft model loading in `loadGLB`, leaderboard exclusion in `lbWhyNot`, no online with a draft, robot labels from the profile. |
+| `cf/worker.js`, `cf/admin.html` | Robots API and the owner's approval tab. |
+
+Profiles are the same shape as a `ROBOTS` entry, plus `_draft` / `_community`. Draft model keys are `draft:<key>`;
+community model URLs are `/api/robots?model=<id>`.
+
+## Robots API (Cloudflare Worker, `/api/robots`)
+
+Robot ids are `c` + 8 hex characters (no `_`: replay ids split on it). Bodies are JSON (≤ 16 KB) except the model PUT.
+
+| Call | Who | Does |
+|---|---|---|
+| `POST /api/robots` `{team, name, by, kind, profile, info, size, tris}` | anyone | Checks and cleans the profile (allow-listed keys, numeric bounds), team 1-5 digits, size ≤ 6 MB. Returns `{id, upKey}`; status `uploading`. |
+| `PUT /api/robots?id=&key=` (GLB bytes) | submitter | Checks the GLB (magic, version 2, lengths, no external `uri`, ≤ 300k triangles), stores it in KV `robot:<id>`; status `pending`. |
+| `GET /api/robots?status=&key=` | submitter | `{status, why}` |
+| `DELETE /api/robots?id=&key=` | submitter | Withdraws a pending or rejected robot. |
+| `GET /api/robots` | anyone | Approved robots: `{robots: [{id, team, name, kind, info, profile, size, at}]}` |
+| `GET /api/robots?model=` | anyone (approved); `&t=` review token or `&key=` for pending | The GLB. |
+| `GET /api/robots?review=&t=` | owner's review link | `{id, team, name, kind, info, profile, status}` of any robot. |
+| `GET /api/robots?pending=1` | owner (`X-Admin-Key`) | Every robot that is not removed, with `by`, status and a review token `t`. |
+| `POST /api/robots?approve=` / `?reject=` `{why}` / `DELETE ?remove=` | owner | Approve, reject (model deleted), unpublish. |
+
+Limits: 3 submissions a minute per player, at most 3 pending per player, at most 40 a day in total, 6 MB per model.
+Owner failures answer 404 like the other owner routes. Events go to the activity log.
+
+The owner's review link opens the site with `?robotReview=<id>&t=<token>`, which loads that robot (even pending) in
+test mode.
+
+## As built: details and limits
+
+- Ownership: every triangle of the CAD belongs to the fixed robot, one mechanism, or nobody (a part file's copy in the
+  full robot, found by matching piece boxes like build_robot.mjs). Clicks, boxes and part files all write into that.
+- Model nodes: turret shooter: comp_0 = first turret with its `hood`, comp_1 = first linear intake; chassis-aimed:
+  comp_0 = first hood, comp_1 = first slapdown, comp_2 = first hopper slide (the comp_N the sim's `animateComps`
+  moves; a "Reversed" one sits in a mirrored wrapper so the sim's motion runs the other way). Other turrets are `tur_N`
+  with `tur_N_hood`; everything else is `mech_N`, moved by `riAnimate` (src/robot_editor.js, called from
+  `animateComps`) with the intake deploy, the shooting hood or nothing, from `RP.mechs`.
+- Several turrets (`RP.turrets`): `stepShooters` in sim_src.html runs `stepShooter` once per turret, swapping in that
+  turret's state (angle, hood, flywheel, feeder queue, fire latch; turret 1's stays in RS for the HUD, online play and
+  replays), its position, shooter height and feed point. Fuel on the hopper floor heads for the nearest turret's feed
+  (`hopFeedOf`), and the belts run while any turret is feeding. Each turret's feed point is 9995's offset turned toward
+  the robot's centre line, inside the hopper. One turret: exactly the old code path. Online and replays show the
+  extra turrets at rest. A drive
+  base only (kind `none`) is not offered: the sim always draws those as the MK5n base.
+- The profile is the built-in robot of the same type (`ROBOTS['9995']` / `['5829']`) with the measured size, the
+  picked pivots (turret position and shooter height, or hood pivot and shot position, follow them), the intake zone
+  moved with the bumper front, and the person's values. Its hopper ramp and turret-base block (9995 CAD features) are
+  dropped. Profiles never use the sim's own cache keys (`_base`, `_hoodProf`, `_slapF`, `_slots`); drafts mark their
+  origin in `_from`.
+- The Worker keeps one upload per robot, needs a reason to reject, expires uploads not finished within an hour
+  (status `removed`, "upload not finished"), keeps removed and rejected rows 30 days (so the daily cap counts them),
+  rate-limits model uploads (10 a minute), cleans profile keys to `^[A-Za-z][A-Za-z0-9]{0,23}$` and strings to
+  `[A-Za-z0-9 ._-]` (24 characters), and keeps only plain text in card fields and reasons.
+- Not verified: the Worker's real Cloudflare limits (KV consistency, CPU time on large GLB JSON) and whether the Vercel
+  copy's rewrite accepts a 6 MB upload.

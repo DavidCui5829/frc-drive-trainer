@@ -6,6 +6,7 @@
   "description": "Browser FRC driver-training simulator (2026 REBUILT edition)",
   "scripts": {
     "build": "python3 build.py",
+    "import-robot": "node pipeline/import_robot.mjs",
     "test": "bash tests/run_all.sh",
     "deploy": "cd dist/vercel && npx vercel deploy --prod"
   },

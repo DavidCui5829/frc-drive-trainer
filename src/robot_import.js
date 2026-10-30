@@ -1,0 +1,52 @@
+
+/* Robots that are not in the ROBOTS table. This runs before the sim, which merges window.ROBOTS_EXTRA into ROBOTS and
+   then calls robotImportMenu() once RINFO and ROSTER exist. Three sources:
+   - build time: robots/<key>/profile.json (pipeline/import_robot.mjs), injected by build.py as ROBOTS_EXTRA. These are
+     real assets: they join the roster and the player 1 / player 2 / online robot buttons.
+   - drafts made in the robot editor (src/robot_editor.js): profile in localStorage, model in IndexedDB.
+   - community robots the owner approved: the list cached in localStorage, models from /api/robots (kept in IndexedDB).
+   Drafts and community robots stay out of ROSTER at boot (the loading screen waits for every roster model); the editor
+   adds them when the Robots screen opens. They are singleplayer only. */
+(function(){
+const X=window.ROBOTS_EXTRA=window.ROBOTS_EXTRA||{};
+const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
+const clean=(s,n)=>String(s==null?'':s).replace(/[<>&"'`\\]/g,'').slice(0,n||40);
+window.RI_KEYS={drafts:'drivetrainer5829drafts',community:'drivetrainer5829community'};
+const drafts=read(RI_KEYS.drafts)||{},comm=read(RI_KEYS.community)||{};
+for(const k of Object.keys(drafts)){const d=drafts[k];if(!d||!d.profile||X[k]||!/^d[0-9a-z]{4,12}$/.test(k))continue;
+  X[k]=Object.assign({},d.profile,{key:k,model:'draft:'+k,_draft:true,_info:d.info,_from:d.base});}
+for(const r of Array.isArray(comm.robots)?comm.robots:[]){if(!r||!/^c[0-9a-f]{8}$/.test(r.id)||X[r.id]||!r.profile)continue;
+  X[r.id]=Object.assign({},r.profile,{key:r.id,team:clean(r.team,5),name:clean(r.name),kind:r.kind,model:'comm:'+r.id,_community:true,_info:r.info});}
+// a draft is tested from the editor and is never the robot at boot; a community robot is, once its model is kept in this
+// browser. Otherwise start on the built-in robot (the editor puts its mass and inertia back, S._riReset)
+try{const s=read('drivetrainer5829'),P=s&&X[s.robot];
+  if(P&&(P._draft||(P._community&&!(comm.cached||[]).includes(s.robot)))){s.robot=P._from&&P._from.key||'5829';s._riReset=1;localStorage.setItem('drivetrainer5829',JSON.stringify(s));}}catch(e){}
+
+window.robotImportMenu=function(RINFO,ROSTER){
+  for(const k of Object.keys(X)){const P=X[k],I=P._info||{};
+    RINFO[k]={num:clean(I.num||P.team||k,8),name:clean(I.name||P.name||k),loc:clean(I.loc||(P._draft?'Draft · not published':P._community?'Community robot':'Imported robot'),60),
+      tags:(Array.isArray(I.tags)&&I.tags.length?I.tags:['Imported']).slice(0,6).map(t=>clean(t,24))};
+    if(P._draft||P._community)continue;
+    if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);
+    for(const id of ['p1Rob','p2Rob','onRob','lbyRobs']){const g=document.getElementById(id);if(!g||g.querySelector('[data-k="'+k+'"]'))continue;
+      const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k].num+'*';b.title=RINFO[k].name+' (imported)';g.insertBefore(b,g.querySelector('[data-k="mk5n"]'));}}};
+
+/* models of drafts ('draft:<key>') and community robots ('comm:<id>'), called first by loadGLB(): returns true when it
+   takes the key. Draft and community GLBs live in IndexedDB 'drivetrainer5829-robots' (store 'glb'); community models
+   are fetched from the robots API the first time. */
+let dbp=null;
+window.riDB=function(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('drivetrainer5829-robots',1);
+  r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('glb'))d.createObjectStore('glb');if(!d.objectStoreNames.contains('drafts'))d.createObjectStore('drafts');};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error);};}));};
+window.riGet=async function(store,k){const d=await riDB();return new Promise((ok,no)=>{const q=d.transaction(store).objectStore(store).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});};
+window.riPut=async function(store,k,v){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error);});};
+window.riDel=async function(store,k){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error);});};
+window.riLoad=function(key,cb){const m=/^(draft|comm):(\w+)$/.exec(key);if(!m)return false;
+  const fail=e=>{window.__assets[key]='error';console.warn('robot model failed',key,e);};
+  (async()=>{let buf=await riGet('glb',key).catch(()=>null);
+    if(!buf&&m[1]==='comm'){const r=await fetch(netApi('robots?model='+m[2]+(window.RI_REVIEW&&RI_REVIEW.id===m[2]?'&t='+encodeURIComponent(RI_REVIEW.t):'')));if(!r.ok)throw new Error('HTTP '+r.status);buf=await r.arrayBuffer();
+      if(!(window.RI_REVIEW&&RI_REVIEW.id===m[2])){await riPut('glb',key,buf).catch(()=>{});const c=read(RI_KEYS.community)||{};c.cached=[...new Set([...(c.cached||[]),m[2]])];try{localStorage.setItem(RI_KEYS.community,JSON.stringify(c));}catch(e){}}}
+    if(!buf)throw new Error('model not in this browser');
+    GLL.parse(buf,'',g=>{window.__assets[key]='ok';cb(g);},fail);})().catch(fail);
+  return true;};
+})();

@@ -1,0 +1,17 @@
+{
+  "key": "i9995",
+  "team": "9995",
+  "name": "9995 · turret shooter (imported)",
+  "kind": "turret",
+  "cad": "../../../../cad/robots/9995",
+  "code": "../../../../tests/fixtures/code/9995",
+  "components": [{ "role": "turret" }, { "role": "intake-slide" }],
+  "model": { "asset": "r9995" },
+  "set": {
+    "push.ext": { "code": "PushoutConstants.PUSHOUT_EXTENDED_POS", "scale": 0.016489 },
+    "push.ret": { "code": "PushoutConstants.PUSHOUT_RETRACTED_POS", "scale": 0.016489 },
+    "push.flush": { "code": "PushoutConstants.PUSHOUT_FLUSH_WITH_BUMPER_POS", "scale": 0.016489 },
+    "finish": "real"
+  },
+  "info": { "title": "Kraken (imported)", "loc": "awtybots · Offseason-Kraken NTX, imported", "tags": ["Imported", "Turret", "Adjustable hood"] }
+}

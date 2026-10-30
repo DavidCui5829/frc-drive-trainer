@@ -1,0 +1,44 @@
+// OUTPOST HUMAN PLAYER (G425: fuel enters through the chute, the bottom opening, or thrown over the alliance wall; a thrown
+// fuel in the hub scores like a robot's). Each end:
+// - nobody near and the hub active: the human player throws the chute's 24 into the hub, about one every 1.7 s, most going in
+// - the hub inactive (shift 1, blue off): blue throws none, red keeps throwing
+// - an own robot waiting near the outpost (not lined up): the chute is dumped out onto the floor in front of it
+// - lined up against the chute with the intake running: fed straight into the hopper, nothing spilled
+// - the chute's fuel is drawn in the chute (CAD positions, about 0.8-1.0 m up)      node tests/outpost.mjs <dist>
+import { chromium } from 'playwright';
+const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 400 } });const errs=[];page.on('pageerror',e=>errs.push(e.message));
+await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off'}));});
+await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.keyboard.press('Enter');await page.keyboard.press('p');
+const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;S.hpThrow=true;piecesOn=true;
+  const run=s=>{for(let i=0;i<4000*s;i++)__sim.step();};
+  const fresh=(x,y,th,want)=>{match.on=false;spawnBalls();rebuildBallMesh();GAME.hpPts={blue:0,red:0};GAME.score={blue:0,red:0};P.x=x;P.y=y;P.th=th;P.vx=P.vy=P.w=0;resetMech();
+    window.__ap=()=>{RS.want=want;RS.shoot=false;return {lx:0,ly:0,rx:0};};};
+  const out={};
+  // chute fuel drawn where it sits
+  fresh(8,4,0,false);const ch=HP.blue.chute;out.chute={n:ch.length,z:[Math.min(...ch.map(o=>o.z)),Math.max(...ch.map(o=>o.z))].map(v=>+v.toFixed(2)),x:[Math.min(...ch.map(o=>o.x)),Math.max(...ch.map(o=>o.x))].map(v=>+v.toFixed(2))};
+  // throwing, both ends, robot far away in the neutral zone
+  run(48);out.throw={blue:{throws:HP.blue.throws,made:HP.blue.made,pts:GAME.hpPts.blue,left:HP.blue.chute.length},red:{throws:HP.red.throws,made:HP.red.made,pts:GAME.hpPts.red,left:HP.red.chute.length}};
+  // inactive hub: shift 1 with blue's hub off
+  fresh(8,4,0,false);match.on=true;match.over=false;match.phase='teleop';match.t=128;SHIFT.first='blue';HUBDEACT.blue=-99;run(6);
+  out.inactive={phase:hubPhase().label,blue:HP.blue.throws,red:HP.red.throws};match.on=false;
+  // waiting near the outpost, facing away from it, intake off: dumped onto the floor in front of the outpost
+  fresh(1.25,0.75,0,false);const n0=HP.blue.chute.length;run(5);
+  const spilled=balls.filter(o=>o.st==='floor'&&o.x>0&&o.x<2.2&&o.y<2.2).length;out.dump={from:n0,left:HP.blue.chute.length,onFloorNear:spilled,throws:HP.blue.throws,held:RS.held};
+  // lined up against the chute, intake running: straight into the hopper
+  fresh(0.9,0.67,Math.PI,true);run(1);P.x=0.9;P.y=0.67;P.th=Math.PI;P.vx=P.vy=P.w=0;run(8);
+  out.catch={held:RS.held,left:HP.blue.chute.length,atOutpost:RS.atOutpost,spilled:balls.filter(o=>o.st==='floor'&&o.x>0&&o.x<2.2&&o.y<2.2).length,throws:HP.blue.throws};
+  window.__ap=null;return out;});
+for(const [k,v] of Object.entries(R))console.log(k.padEnd(9),JSON.stringify(v));
+const T=R.throw,rate=(T.blue.made+T.red.made)/(T.blue.throws+T.red.throws);console.log('make rate',rate.toFixed(2));
+const ok=R.chute.n===24&&R.chute.z[0]>0.75&&R.chute.z[1]<1.0&&R.chute.x[1]<0&&
+  T.blue.throws===24&&T.red.throws===24&&T.blue.left===0&&rate>=0.6&&rate<=0.95&&T.blue.pts===T.blue.made&&
+  R.inactive.blue===0&&R.inactive.red>=2&&
+  R.dump.left<=4&&R.dump.onFloorNear>=15&&R.dump.throws===0&&
+  R.catch.held>=20&&R.catch.spilled<=2&&R.catch.throws===0&&!errs.length;
+console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

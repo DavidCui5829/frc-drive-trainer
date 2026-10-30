@@ -31,7 +31,7 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 3. [Repository layout](#3-repository-layout)
 4. [How the simulator is put together](#4-how-the-simulator-is-put-together) (PathPlanner autos: [4.9](#49-pathplanner-autos))
 5. [Where every number comes from](#5-where-every-number-comes-from)
-6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models)
+6. [Asset pipeline: CAD → web models](#6-asset-pipeline-cad--web-models) (import your robot in the page: [6.7](#67-importing-a-robot-in-the-page-cad-values-test-drive-approval))
 7. [Testing](#7-testing)
 8. [Deploying](#8-deploying)
 9. [**Next year: porting to a new game**](#9-next-year-porting-to-a-new-game)
@@ -84,15 +84,22 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | Start | **Restart the match** (robots, fuel, clock, score) | F | Reset heading |
 | D-pad ↓ | Reset heading | Enter (results screen) | Next match |
 | X | Reset robot | R | Reset robot |
-| View | Change camera | C | Change camera |
+| D-pad ↑ | Change camera | C | Change camera |
+| View | Pause menu (press again to resume) | Esc | Pause menu |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
-| D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
+| Right stick press | Chase view: camera in front of / behind the robot | | |
+| D-pad / A / B in the menus | Move / pick / back (B also resumes from the pause menu) | Esc · P · H | Pause menu · pause · controls card |
 
 **Chase view:** the camera always sits the same distance behind and above the robot (3 m back, 2.7 m up) and never
 slides in or out. When the hub or a tower is between the camera and the robot, that part of the field (and its tags
 and lights) is drawn see-through along the line to the robot, so the robot stays in view (`CUT` in `sim_src.html`;
-`tests/chasecam.mjs` checks the offset and that the robot shows through).
+`tests/chasecam.mjs` checks the offset and that the robot shows through). Pressing the right stick moves the camera to
+the front of the robot, looking back toward your driver station, and pressing it again puts it back.
+
+**Pause menu:** Esc, the controller's View button or the Menu button in a game opens a small pause menu instead of the main menu: Resume, Restart
+match / Reset robot, Settings, Controls, Quit to main menu. The game stops while it is up; online it keeps going for
+everyone else and your robot just stops. `tests/pause.mjs`.
 
 **Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
@@ -102,7 +109,7 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 |---|---|---|
 | Drive / turn | W A S D · Q / E (or J / L) | arrow keys · `,` / `.` |
 | Intake · shoot · brake | Left Shift · Space · X | Right Shift · Enter · `/` |
-| Camera | C | `\` (or the controller's View button) |
+| Camera | C | `\` (or the controller's D-pad ↑) |
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
@@ -118,7 +125,16 @@ second WebRTC data channel on the same link that is unordered and never resends 
 snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
 lossy link; controls and pings use it too. Fuel goes as a keyframe (every fuel, on the reliable channel) once a second
 plus, in each snapshot, only the fuel that differs from that keyframe, so a lost snapshot never leaves fuel wrong. Room,
-roster and match events stay on the reliable channel. Snapshots are timed by the
+roster and match events stay on the reliable channel. **Lag hiding** (each kept only where a test showed a gain, with
+150 ms of extra delay on the joiner's link): other robots are drawn where they are now, carried forward along a velocity
+blended between snapshots by the smoothing buffer plus half the ping (230 ms behind before, ~15 ms now, path as smooth as
+the host's within a few times); moving fuel the same, with gravity in the air and only above ~1 m/s so resting fuel does
+not shimmer (flying fuel 63 cm off before, ~19 cm now); the joiner's own robot is corrected against where this page had it
+when the host took the snapshot, timed by the host's echo of the last control packet it applied (tug while weaving 60-100
+cm/s before, ~16 now); a control change goes out in the next two packets too (with 15% loss, 90th percentile 130 ms to the
+host before, ~58 now). Curved (Hermite) paths for the others were tried and dropped: no measurable gain. **Network stats**
+(Settings, off by default): ping and direct/relay from the browser's own connection stats, traffic, lost snapshots,
+jitter, buffer, frame rate and frame work time, corrections. Snapshots are timed by the
 host's clock, and the others are drawn 60-350 ms behind depending on how late snapshots arrive (a relay over TCP
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
@@ -238,6 +254,10 @@ assets/                   Build-ready models the page loads (output of pipeline/
 build.py                  src + assets -> dist/index.html, dist/standalone.html, dist/vercel/
 deploy/vercel.json        static hosting config (cache headers)
 pipeline/                 Node scripts that turn CAD exports into assets/ (section 6)
+  import_robot.mjs, import/  team robot importer: CAD + robot code -> robots/<key>/ (6.6)
+robots/<key>/             imported robots: robot.json (input), profile.json + report.md (+ model.glb); build.py adds them
+src/robot_import.js       imported, draft and community robots before the sim reads ROBOTS (build.py injects it)
+src/robot_editor.js       the in-page robot editor (6.7), injected after the sim's script with src/robot_cad.js (CAD maths)
   inspect/                measuring helpers used while tuning (footprints, widths, node trees, materials)
 cad/                      the raw inputs the assets were built from
   field/andymark_perimeter.glb        FE-2026-03 AndyMark perimeter assembly (REUSABLE NEXT YEAR)
@@ -317,6 +337,22 @@ back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot run
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
 counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
 pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
+
+**Outpost human player** (both ends; Settings → Human players throw into the hub). Rules: fuel comes onto the field only
+through the chute, through the opening at the bottom of the outpost, or thrown over the alliance wall (G425); off the
+field it is kept only in the chute and the corral (G427); a thrown fuel that goes in scores like a robot's. The 24 outpost
+fuel sit in the chute where the CAD has them and are drawn there. Fuel pushed through the bottom opening stays in the
+corral until the human player picks it up. The human player:
+- with a robot of their alliance waiting near the outpost (within 1.7 m of the wall, slower than 1.8 m/s, for 0.4 s;
+  not full): dumps the chute for it. Lined up with the intake running, the robot is fed straight in (one every 0.28 s);
+  otherwise the fuel rolls out of the chute onto the floor in front of it;
+- with nobody near and their hub active (always, outside a match): throws fuel into the hub about every 1.7 s, corral
+  fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
+- otherwise: puts corral fuel back into the chute, about one a second.
+
+Human player points count for the alliance (results screen: "Human player" row), but the match leaderboard saves the
+alliance score minus them, so it ranks the driver. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
+catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
@@ -646,6 +682,115 @@ registered onto the built robot automatically:
    sub-assemblies (rollers, belts, pulleys) in the robot frame as one black mesh, simplified and meshopt-compressed
    (~60–75 KB). The page loads `<model>_x` with the robot and adds it to the chassis.
 
+### 6.6 Importing a team robot (CAD + robot code)
+
+`pipeline/import_robot.mjs` turns a team's CAD export and robot code into a sim robot without editing `sim_src.html`.
+The design notes and the code-side options (parsing constants, or running the real code over HALSim / NT4) are in
+[`docs/ROBOT_IMPORT.md`](docs/ROBOT_IMPORT.md).
+
+**What a team provides**
+
+- **CAD:** an AdvantageScope custom-asset folder (`config.json` + `model.glb` + `model_N.glb`; see 6.4, and
+  `cad/robots/9995/README.md` for the STEP → GLB export). A single `.glb` also works for measuring, with `frame`
+  rotations in `robot.json`, but then no model is built.
+- **Robot code:** the repo folder (Java, C++ or Python). The importer reads PathPlanner `settings.json` (mass, MOI,
+  bumpers, module offsets), YAGSL `deploy/swerve/*.json` or CTRE Tuner X `TunerConstants` (drivetrain), every numeric
+  constant (`double`, WPILib units, `Units.inchesToMeters`, C++ `2_in`, Python assignments), and every
+  `InterpolatingDoubleTreeMap` filled with `put(...)` or with a `for (... : List.of(Pair.of(...)))` loop.
+
+**Steps**
+
+```bash
+npm run import-robot -- robots/1234 --cad path/to/advantagescope --code path/to/robot-repo   # writes a draft robots/1234/robot.json
+# edit robots/1234/robot.json: kind, component roles, overrides (below)
+npm run import-robot -- robots/1234                                                         # profile.json, report.md, model.glb
+python3 build.py                                                                            # the robot is on the robot screen as "1234*"
+```
+
+`robot.json`:
+
+| Key | Meaning |
+|---|---|
+| `key`, `team`, `name`, `info{title,loc,tags}` | menu key (keep it different from 5829 / 9995 / mk5n), bumper number, names on the robot screen |
+| `kind` | which sim mechanism code drives it: `turret` (turret shooter, like 9995), `dumper` (aims with the chassis, like 5829) or `none` |
+| `cad`, `code` | paths, relative to the robot folder |
+| `components[]` | one `{role}` per AdvantageScope component, in its order: `turret`, `intake-slide` (turret kind), `hood`, `intake-slapdown`, `hopper-slide` (dumper kind), or `fixed`. The model gets them in the order the page animates |
+| `model` | `{"build": {build_robot.mjs options}, "env": {"ABS": 0.0015}, "heapMB": 8000}` builds `model.glb` from the CAD (the 6.4 options such as `PAINT`, `clearPlates`, `modSq` go here); `{"asset": "r9995"}` reuses a model build.py already ships |
+| `set` | overrides by profile path (`"shot.hubMin": 1.4`), or values from the code: `{"code": "PushoutConstants.PUSHOUT_EXTENDED_POS", "scale": 0.016489}` (any expression over the team's constants; `"unit": "deg"` converts degrees to radians), `{"table": "hubHoodTable"}` |
+
+Each profile value is taken from, in order: `set`, the team code, the CAD measurement (module positions, bumper box,
+frame, height, belly and bumper clearance, a CG height estimate, the turret pivot), and finally the built-in robot of
+the same kind (9995 for `turret`, 5829 for `dumper`), so the robot always runs. `report.md` lists every value with its
+source (file and line). Go through its "From the template robot" section: those are the other robot's numbers (hopper
+box, intake zone, ball paths). What the code says about the drivetrain (ratios, wheel size, free speed, motors) is
+reported but not applied, because every robot drives on the sim's MK5n model (4.2). PathPlanner autos are listed, not
+imported. An imported robot works offline and on Vercel; online, every player in the room needs the same build.
+
+`pipeline/import/examples/9995` and `examples/5829` re-import the two built-in robots from their real code
+(`tests/fixtures/code/`, copied from `awtybots/Offseason-Kraken` NTX @ 694b80f and `awtybots/Goldfire4-Rookie` @ c8166f5)
+and their CAD; `tests/import.mjs` checks the result against the hand-made `ROBOTS` entries.
+
+### 6.7 Importing a robot in the page: CAD, values, test drive, approval
+
+Anyone can bring their own robot into the sim without the repo or any tools. Design notes: [`docs/CAD_IMPORT.md`](docs/CAD_IMPORT.md).
+
+**For a team**
+
+1. **Import robot** on the home menu (also on the Robots screen). Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
+   of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y
+   axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo). Draco and meshopt
+   compressed files load.
+2. **Size.** The page finds the floor, the four wheels, the bumpers and the frame. Turn the front until the gold arrow
+   points out of the intake side (single GLB only; an AdvantageScope folder brings its own orientation). Fix any
+   measurement that is wrong.
+3. **Mechanisms.** A list of the robot's moving parts, each with a type: **turret**, **hood**, **slapdown intake**,
+   **linear intake**, **hopper slide** (these play the game: every turret aims and shoots, and the first of each other
+   type drives the intake and the shot), or **elevator**, **arm**, **climber**, **other: slides**, **other: turns**
+   (these move with the intake, the shooting hood or not at all, and do not change the game). Add as many as the robot
+   has, e.g. two turrets.
+
+   **Fastest: let the page find them.** Export the robot a second time from the same assembly with its mechanisms
+   moved (in Onshape: drag or set each mate to its other end, e.g. intake out, turret turned, hood up; move each one a
+   different amount), then **Pick the moved export…** (or pick both files at once in step 1; the one named like
+   `…_moved.glb` / `…_deployed.glb` is the moved one). The page matches the two files point for point, groups the
+   parts that moved the same way and makes one mechanism per group with its type (turns about vertical: turret; a
+   level hinge riding on a turret: hood; a big swing low at the front: slapdown; slides forward low: linear intake,
+   otherwise hopper slide; slides up: elevator), its hinge or slide direction and its travel, taken from how far it
+   moved. Parts that changed shape are left with the robot and reported. Check each one with its slider.
+
+   Otherwise named sub-assemblies are found automatically ("Turret Left", "Hood"…), an AdvantageScope folder gives
+   one per component, or pick parts by hand. For each one:
+   - **Select parts**, then click its parts in the view. A click takes the named part under the cursor; **Bigger** /
+     **Smaller** walk up and down the CAD tree (a plate → its sub-assembly → the whole turret); click a coloured part again (or turn on **Take out**) to take it
+     out, and **Undo** steps back. To take many parts at once, drag a box over them: with the **Box** tool, or anytime
+     with the right mouse button or Ctrl + drag. Every part at least half inside lights up while you drag and is taken
+     whole (shift or **Take out** removes them instead, shown in red). The 3D view stays on screen while the list
+     scrolls. A CAD merged into one mesh per colour is picked by its separate pieces instead.
+   - Or **Part file…**: a separately exported GLB of just that mechanism, exported from the full robot assembly with
+     everything else hidden (so it keeps its place). Its copy inside the full-robot file is left out automatically; a
+     part exported from its own sub-assembly is flagged because it will not line up.
+   - **Hinge**: click where it turns (the red dot and line), or type it. Check **Direction**, **Travel** and **Try it**.
+   The robot type follows: a turret makes it a turret shooter, otherwise pick chassis-aimed.
+4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate (per turret),
+   flywheel spin-up and idle, hood speed and travel, shot range, turret speed.
+5. **Save draft.** The page builds the sim model (the CAD's own swerve modules cut out so the sim's MK5n modules show,
+   bumpers tagged for the alliance colour, simplified to 150k triangles) and keeps it in this browser.
+6. **Test robot** drops you into free drive with it, hopper loaded (bar: Load fuel, Reset robot, Back to editor; Esc goes
+   back too). The bar shows the fuel on board and, while shoot is held, why it is not firing (spinning up, aiming, out of
+   range, hopper empty…).
+   Change values and test again as often as you like.
+7. **Submit for approval** sends the model and values to the site owner. The editor shows the answer (waiting,
+   approved, or not approved with the owner's reason).
+
+Drafts and community robots are singleplayer only (online and splitscreen switch back to a built-in robot), are not
+ranked on the leaderboard, and use the hopper shape, intake zone and fuel paths of the built-in robot of their type. A
+"drive base only" robot is not offered yet (the sim always draws those as its MK5n base).
+
+**For the owner:** `/admin` → **Robots** lists submissions (waiting first) with **Test in sim** (opens the site with
+`?robotReview=<id>&t=<token>`, which loads the robot, even unapproved, straight into a test drive), **Approve**,
+**Reject** (with a reason the submitter sees) and, once approved, **Remove**. Approved robots appear on every
+browser's Robots screen within a minute; their models are kept in each browser after the first load.
+
 ## 7. Testing
 
 ```bash
@@ -686,9 +831,18 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `api/admin.test.cjs` | node only: `deploy/api/admin.js` answers only on the owner's protected addresses (deployment and team address), 404 on the public site |
 | `cf.test.mjs` | node + local Worker (wrangler dev, fresh D1/KV): seeded scores and recordings, ranks and upload keys, old-page refusal, recordings (wrong key, not a replay, upload, fetch, view, pruning), owner key for logs and views, settings cleaned into the log, open rooms, TURN |
 | `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
+| `robotedit.mjs <dist> [cad folder]` | robot editor end to end: imports the 5829 CAD folder through the file input, checks the measurements and parts, saves, test-drives (drive, intake, shoot, hood and slapdown collisions), Esc, submits to a stubbed API, reloads |
+| `robotmulti.mjs <dist>` | two-turret robot built in the page and imported: both turrets and their hoods found by name, `tur_1` / `tur_1_hood` in the model, both turrets aim and fire from their own muzzles, the fuel scores |
+| `robotshootkey.mjs <dist>` | turret picked by hand on a robot with plain part names; the test drive starts loaded, the real shoot key (Space) fires every fuel from the turret, and the test bar shows the fuel, why it is not firing and an empty hopper |
+| `robotglb.mjs <dist>` | a raw Onshape GLB (the MK5n): up axis, floor and wheel centring, front turned; picking parts by click, Bigger / Smaller through the CAD tree, shift-click back, Box, Hinge |
+| `cfrobots.test.mjs` | the Worker's `/api/robots` on a local Worker: submit, upload, every refusal, owner list, review token, approve, reject, withdraw, remove, limits |
+| `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
-| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
+| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and stays there until the human player puts it in the chute (both ends); beside the opening and at its centre pipe it bounces back; a robot driven at the opening is stopped by the wall |
+| `outpost.mjs` | outpost human player: chute fuel drawn in the chute; throws all 24 into an active hub (make rate 60-95%), none while the hub is inactive; dumps onto the floor for a robot waiting nearby; feeds a lined-up robot straight into its hopper |
+| `pause.mjs` | Esc / Menu button open the pause menu and stop the game; keyboard and controller pick; Settings over it; Restart; Quit to main menu; right stick press flips the chase camera |
+| `riding.mjs` | fuel resting on top of a robot (net or frame) is carried without spinning (drawn spin from its speed over the robot: 0.03 rad/s at 1.16 m/s, was 14.7); a ball rolling on the carpet still spins; turning in place it keeps its spot |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
@@ -715,6 +869,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `fouls.mjs` | referee in every mode: G403 in AUTO (and not outside it), G407 from outside the zone, G408 hub fuel carried, splitscreen G418 pin and G420 tower contact between the drivers; points only in matches |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
+| `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |
+| `imported.mjs <dist> [keys]` | a dist built with `ROBOTS_DIR` lists the imported robots on the robot screen and buttons, and loads one with its profile and components (`run_all.sh` also drives, shoots and intakes with them) |
 
 Expected (Oct 2026): intake fills the hopper in about a second (5829 ≈ 28–42 fuel/s, 9995 ≈ 30–48 fuel/s by drive
 speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s from a full hopper (fuel shot, first to last shot).
@@ -739,11 +895,15 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
      and its API token as the secret `TURNIX_API_TOKEN` (optional `TURNIX_REGION`, default `us-west`). The Worker asks
      Turnix for 4 h logins and lists its relay before the static one (ExpressTURN's free relay is in Paris: about
      300 ms from Houston, against about 120 ms through Portland); if Turnix fails or its port is blocked, the static
-     relay still works. A joiner uses about 110 MB an hour through a relay. `tests/cfturn.test.mjs` checks it against a
-     stand-in Turnix.
+     relay still works. A joiner uses about 110 MB an hour through a relay. The owner page shows this month's Turnix use
+     (GB of the plan's limit and the reset date; the Worker asks Turnix's `GET /usage/current` with the token, owner key
+     only, kept 5 minutes). `tests/cfturn.test.mjs` checks both against a stand-in Turnix.
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
+  - **Community robots (`/api/robots`, 6.7):** submissions live in D1 (`robots` table) and their models in KV
+    (`robot:<id>`, at most 6 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
+    approves them on `/admin` → Robots. No setup beyond the existing bindings.
   - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that
     connection for an hour. The log and replay views from the old Vercel site load once with **Import old logs** (the
