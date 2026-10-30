@@ -2362,13 +2362,15 @@ function defenderBrain(){
    G408 no CONTROL of fuel released by the HUB before it touches anything else. Intakes here only take fuel off the
         carpet (which is "anything else"), so the way to break it is carrying hub fuel on top of the robot for more than
         MOMENTARY (the manual's "fewer than approximately 3 seconds"). MINOR.
-   G418 3-count on PINS between any two opponents (pinCount). G420 TOWER protection in the last 30 s. MAJOR. */
+   G418 3-count on PINS between any two opponents (pinCount). G420 TOWER protection in the last 30 s. MAJOR.
+   Single player (one driver, no splitscreen or online): the driver's own driving is not refereed (solo); only the
+   defender's fouls and the driver's pins on the defender are called. */
 const REF={pins:new Map(),flags:new Map(),n:0,show:null};
 function resetReferee(){REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
 // every robot on the field with its alliance and a name for the foul call
 function refBots(){const out=[];
   if(SPLIT)SPLIT.c.forEach((c,i)=>out.push({b:c.player,al:c.S.alliance==='red'?'red':'blue',who:c.name||(SPLIT.online?'Driver':'P'+(i+1)),c}));
-  else out.push({b:player,al:ownAl(),who:'You',me:true});
+  else out.push({b:player,al:ownAl(),who:'You',me:true,solo:true});
   if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
   for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
 const refOf=b=>refBots().find(r=>r.b===b);
@@ -2396,24 +2398,24 @@ function refEdge(key,on){const was=REF.flags.get(key)||false;REF.flags.set(key,o
 const refName=r=>r.me?'you':r.who;
 function refStep(dt){if(SPLIT&&SPLIT.replay)return;const R=refBots(),held=b=>simTime-(b.fieldT??-9)<0.25,auto=inAuto(),tw=towerProtected();REF.show=null;
   // G403: each robot on its own side of the CENTER LINE in AUTO
-  for(const r of R){const across=auto&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who);}
+  for(const r of R){const across=auto&&!r.solo&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who);}
   for(const A of R)for(const B of R){if(A===B||A.al===B.al)continue;const a=A.b,b=B.b,gap=botGap(a,b),touch=gap<0.04,k=a.rid+'>'+b.rid;
     // G418: A pins B (each ordered pair has its own count)
     const pn=pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s');
     if(pn)REF.pins.set(k,pn);else REF.pins.delete(k);
     if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A,B};
     // G420: A touches B while B is on its own TOWER in the last 30 s, whoever started the contact
-    if(refEdge('t'+k,touch&&tw&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who);
+    if(refEdge('t'+k,touch&&tw&&!A.solo&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who);
     // G403: contact with an opponent while completely across the CENTER LINE in AUTO
-    if(refEdge('c'+k,touch&&auto&&acrossCenter(a,A.al)))foul('major','G403','contact while across the center line',A.al,A.who);}
+    if(refEdge('c'+k,touch&&auto&&!A.solo&&acrossCenter(a,A.al)))foul('major','G403','contact while across the center line',A.al,A.who);}
   // the defender's own counts, for its brain (break off a pin in time) and the pin count on screen
   if(defOn&&!SPLIT){DEF.pin=REF.pins.get(defender.rid+'>'+player.rid)||null;DEF.ppin=REF.pins.get(player.rid+'>'+defender.rid)||null;}}
 // G407: launched with the bumpers completely outside the ALLIANCE ZONE (runs in the launching robot's context)
 function launchOutOfZone(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]])if(ax(b.x+lx*c-ly*s)<=RB.zoneX)return false;return true;}
-function refScored(o,h){if(o.shot&&o.lOut&&o.lAl===h.alliance){const r=refOf(o.from);foul('major','G407','scored from outside the alliance zone',o.lAl,r?r.who:o.lAl);}}
+function refScored(o,h){if(o.shot&&o.lOut&&o.lAl===h.alliance){const r=refOf(o.from);if(r&&r.solo)return;foul('major','G407','scored from outside the alliance zone',o.lAl,r?r.who:o.lAl);}}
 // G408: hub fuel riding on top of a robot before it has touched anything else; dt is the fuel step
 function refHubRide(o,b,dt){if(!o.hubF)return;if(o.ctlBy!==b){o.ctlBy=b;o.ctlT=0;}o.ctlT+=dt;
-  if(o.ctlT>3&&!o.ctlF){o.ctlF=true;const r=refOf(b);if(r)foul('minor','G408','carried fuel from the hub',r.al,r.who);}}
+  if(o.ctlT>3&&!o.ctlF){o.ctlF=true;const r=refOf(b);if(r&&!r.solo)foul('minor','G408','carried fuel from the hub',r.al,r.who);}}
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
@@ -4557,7 +4559,7 @@ const SCHEMA=[
   {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
   {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {k:'foulToast',l:'Foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when any robot breaks a rule (pins, tower contact, center line in AUTO, scoring from outside the zone, carrying hub fuel). In matches foul points still count on the results screen.'},
+  {k:'foulToast',l:'Foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when a robot breaks a rule (pins, tower contact, center line in AUTO, scoring from outside the zone, carrying hub fuel). Single player only calls fouls by the defender and your pins on it. In matches foul points still count on the results screen.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
