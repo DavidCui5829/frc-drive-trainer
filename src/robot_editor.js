@@ -134,8 +134,11 @@ function upGuess(root){const b=new THREE.Box3().setFromObject(root),s=b.getSize(
 /* every mesh of the CAD (the full robot, AdvantageScope components, separately uploaded part files), with a cache of
    its triangles in the robot frame; the source scenes never get a parent, so their world matrices are their own */
 const triN=o=>{const g=o.geometry;return Math.floor((g.index?g.index.count:g.attributes.position.count)/3);};
+// modelling aids that are not robot: Onshape 'Origin Cube's (2910 has one in every sub-assembly, 5 cm below the wheels:
+// the robot stood on them and measured 5 cm too tall) and datum geometry
+function cadHelper(o){for(let n=o,k=0;n&&k<3;n=n.parent,k++)if(/(^|[^a-z])(origin[ _-]?cube|datum)([^a-z]|$)/i.test((n.name||'').replace(/_/g,' ')))return true;return false;}
 function registry(){const s=E.src;E.meshes=[];E.byMesh=new Map();E.reg++;
-  const add=(root,kind,extra)=>{root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;const e=Object.assign({mesh:o,root,kind,n:triN(o)},extra);E.meshes.push(e);E.byMesh.set(o,e);});};
+  const add=(root,kind,extra)=>{root.updateMatrixWorld(true);root.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||cadHelper(o))return;const e=Object.assign({mesh:o,root,kind,n:triN(o)},extra);E.meshes.push(e);E.byMesh.set(o,e);});};
   add(s.base,'base');s.comps.forEach((c,i)=>c&&add(c,'comp',{comp:i}));s.files.forEach((f,i)=>add(f.root,'file',{file:i}));}
 /* the robot frame: AdvantageScope config, or the chosen up axis + front, then floor at y = 0 and centred on the wheels */
 function frameMatrix(){const s=E.src;let m;
@@ -178,7 +181,14 @@ function place(recenter){if(recenter)E.shift=[0,0,0];
     E.shift=[-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2];r=run();
     const mc=Object.values(r.m.modules);if(mc.length===4){E.shift[0]-=mc.reduce((a,q)=>a+q.x,0)/4;E.shift[2]-=mc.reduce((a,q)=>a+q.z,0)/4;r=run();}
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
-  E.M=r.m;view3d();}
+  E.M=r.m;E.topCover=topCover(r.fixed,r.m);view3d();}
+// how much of the robot's footprint (inside the frame) has a surface within 6 cm of its top, on a 2 cm grid: a closed hopper
+// covers most of it, an open one only its rim
+function topCover(fixed,M){if(!M||M.frameHX==null)return 0;const g=0.02,nx=Math.ceil(2*M.frameHX/g),nz=Math.ceil(2*M.frameHY/g),hit=new Uint8Array(nx*nz),top=M.heightCAD-0.06;
+  for(const q of fixed){const V=q.V,ix=q.ix;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;if(Math.max(V[a+1],V[b+1],V[c+1])<top)continue;
+    const x0=Math.min(V[a],V[b],V[c]),x1=Math.max(V[a],V[b],V[c]),z0=Math.min(V[a+2],V[b+2],V[c+2]),z1=Math.max(V[a+2],V[b+2],V[c+2]);
+    for(let i=Math.max(0,Math.floor((x0+M.frameHX)/g));i<=Math.min(nx-1,Math.floor((x1+M.frameHX)/g));i++)for(let j=Math.max(0,Math.floor((z0+M.frameHY)/g));j<=Math.min(nz-1,Math.floor((z1+M.frameHY)/g));j++)hit[i*nz+j]=1;}}
+  let n=0;for(const h of hit)n+=h;return n/hit.length;}
 
 /* ---------------- mechanisms ---------------- */
 // a hood's travel defaults to the built-in robot's hood range (9995: 26 deg, 5829: 22.8 deg)
@@ -222,7 +232,7 @@ async function addPartFile(m,file){if(E.busy)return;busy(true,'Reading '+file.na
   catch(e){console.warn(e);status('Could not read that part: '+h(e.message||e),true);}finally{busy(false);render();}}
 /* moving parts from a second export with the mechanisms moved (RobotCAD.diffPoses): each group of parts that moved the
    same way becomes a mechanism, with its type from how it moved, its hinge or slide direction and its travel */
-const fileMeshes=root=>{root.updateMatrixWorld(true);const L=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position)L.push({mesh:o,root,n:triN(o)});});return L;};
+const fileMeshes=root=>{root.updateMatrixWorld(true);const L=[];root.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position&&!cadHelper(o))L.push({mesh:o,root,n:triN(o)});});return L;};
 // what a group is, from how it moved and where it is (robot frame: x forward, y up, z right)
 function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=b[3]>0.1&&b[1]<0.25;
   if(mo.move==='rot'){const ax=mo.axis.map(Math.abs);if(ax[1]>0.85)return 'turret';
@@ -236,9 +246,12 @@ async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy
     // its placement in the two files. Otherwise (or when the moved file has its points moved instead of its parts):
     // point for point, or by shape
     let r=null,B=null;
-    if(other.length===base.length&&other.every((o,i)=>o.mesh.name===base[i].mesh.name)){
+    const pathKey=(e)=>{const L=[];for(let n=e.mesh;n&&n!==e.root;n=n.parent)L.push(n.name||'');return L.join('/');};
+    const keyed=L=>{const seen=new Map();return L.map(e=>{const k=pathKey(e),n=seen.get(k)||0;seen.set(k,n+1);return k+'#'+n;});};
+    const kA=keyed(base),kB=keyed(other),at=new Map(kB.map((k,i)=>[k,i])),paired=kA.filter(k=>at.has(k)).length;
+    if(paired>=0.9*base.length){
       const W=o=>new THREE.Matrix4().multiplyMatrices(M,o.mesh.matrixWorld).elements;
-      r=RC.diffMotions(A,base.map((e,i)=>RC.motionOf(W(e),W(other[i]))));if(!r.groups.length)r=null;}
+      r=RC.diffMotions(A,base.map((e,i)=>{const j=at.get(kA[i]);return j==null?null:RC.motionOf(W(e),W(other[j]));}));if(!r.groups.length)r=null;}
     if(!r){B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});r=RC.diffPoses(A,B);}
     E.poseB=B;
     if(r.error){E.pose={say:'Could not compare: '+r.error};status(h(E.pose.say),true);return;}
@@ -284,7 +297,7 @@ function lined(i){const M=frameMatrix(),key=frameKey(M),b=new THREE.Box3(),v=new
 function defaults(){const T=ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass;
   return {name:E.src?E.src.name:'Robot',team:'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
-    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570};}
+    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed:(E.topCover||0)>0.35};}
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
@@ -337,6 +350,8 @@ function mechCard(m,i){const t=MT[m.type],on=m.id===E.act,n=selCount(m),col='#'+
 function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E.draft.kind:kind(),nt=E.mechs.filter(m=>m.type==='turret').length;
   const sl=(key,l,u,mn,mx,st,hint)=>{const x=+v[key];const p=Math.round(((x-mn)/(mx-mn))*100);return `<div class="sx-row"><div class="sx-lab">${l}${hint?`<small>${hint}</small>`:''}</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-v="${key}" min="${mn}" max="${mx}" step="${st}" value="${x}" style="--p:${clamp(p,0,100)}%"><output id="riO-${key}">${fmtNum(x,st)} ${u}</output></div></div></div>`;};
   return `<div class="ri-kv"><label for="riName">Robot name</label><input id="riName" data-t="name" value="${h(v.name)}" maxlength="40" style="width:180px;text-align:left"><small></small><label for="riTeam">Team number</label><input id="riTeam" data-t="team" value="${h(v.team)}" maxlength="5" inputmode="numeric" style="width:80px"><small></small></div>
+    ${E.src?`<div class="mlab">See-through parts</div><div class="mhint">Onshape's GLB export leaves out transparency, so clear polycarbonate comes in solid. Tick the colours your polycarbonate uses (most-used colours first).</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${cadColors().slice(0,18).map(([k,n])=>`<button class="mbtn" data-clear="${k}" aria-pressed="${(v.clear||[]).includes(k)}" title="${k} · ${fmtTris(n)} triangles" style="display:flex;align-items:center;gap:6px"><i style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #fff4;background:rgb(${k.split(',').map(x=>Math.round(Math.pow(+x,1/2.2)*255)).join(',')})"></i>${(v.clear||[]).includes(k)?'clear':fmtTris(n)}</button>`).join('')}</div>`:''}
+    <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="0" aria-pressed="${!v.closed}">Open (net)</button><button data-top="1" aria-pressed="${!!v.closed}">Closed</button></div>
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
     `<div class="mhint">How far each mechanism moves is set under Mechanisms. Hopper shape, intake zone and fuel paths come from ${h(RINFO[BASE[k]]?RINFO[BASE[k]].num:BASE[k])}, the built-in robot of this type.</div>`;}
@@ -376,6 +391,8 @@ function wire(P){
   q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');};});
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
+  q('[data-top]',b=>b.onclick=()=>{E.vals.closed=b.dataset.top==='1';render();});
+  q('[data-clear]',b=>b.onclick=()=>{const L=E.vals.clear||(E.vals.clear=[]),k=b.dataset.clear,i=L.indexOf(k);if(i>=0)L.splice(i,1);else L.push(k);render();});
   q('#riTest',b=>b.onclick=()=>startTest());q('#riSubmit',b=>b.onclick=()=>submit());q('#riWithdraw',b=>b.onclick=()=>withdraw());}
 // a new orientation moves everything: measure again, and hinges not typed in follow their parts
 function reframe(){for(const m of E.mechs)if(!m.pose)m.pivotSet=false;place(true);render();if(E.poseFile)addPose(E.poseFile,true);}
@@ -551,7 +568,7 @@ async function buildModel(){
   const mats=new Map();
   for(const {b,cn} of geo){const i=b.group==='chassis'?-1:+b.group.slice(1),target=i<0?chassis:nodes[i]&&nodes[i].inner;if(!target)continue;
     const g=new THREE.BufferGeometry(),nv=cn.V.length/3;g.setAttribute('position',new THREE.BufferAttribute(cn.V,3));g.setAttribute('normal',new THREE.BufferAttribute(cn.N,3));g.setIndex(new THREE.BufferAttribute(nv<65536?Uint16Array.from(cn.ix):cn.ix,1));
-    let mt=mats.get(b.key);if(!mt){const tr=b.color[3]<0.99;mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
+    let mt=mats.get(b.key);if(!mt){const tr=b.color[3]<0.99||((E.vals&&E.vals.clear)||[]).includes(colorKey(b.color));mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
     const mesh=new THREE.Mesh(g,mt);mesh.name=b.key;target.add(mesh);}
   let tris=0;root.traverse(o=>{if(o.isMesh)tris+=o.geometry.index.count/3;});
   const glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(root,ok,{binary:true});}catch(e){no(e);}});
@@ -562,6 +579,8 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
   if(v.finish)P.finish='real';else delete P.finish;
+  // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
+  if(v.closed)P.noNet=true;else delete P.noNet;if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
   const dx=m.hx-B.hx;   // the intake sits at the bumper front: move the intake zone and outline with it
   if(P.intake){P.intake.rate=v.intakeRate;P.intake.zoneX0+=dx;P.intake.zoneX1+=dx;}if(P.app){if(P.app.front0!=null)P.app.front0+=dx;if(P.app.front!=null)P.app.front+=dx;}
   P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;
@@ -581,7 +600,8 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
     if(list.length>1)P.turrets=list;}
   else{const sp=firstOf('slap'),hp=firstOf('hopper');if(sp)P.intake.angle=sp.travel*DEG;if(hp){P.hopperSlide=hp.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=hp.travel;}
     // 5829's hood pivot is (-0.2245, 0.4578) and its shot leaves 7.6 cm behind and 6.2 cm above it
-    if(hd){sh.x=r4(hd.pivot[0]-0.0755);sh.z=r4(hd.pivot[1]+0.0622);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}}}
+    if(hd){sh.x=r4(hd.pivot[0]-0.0755);sh.z=r4(hd.pivot[1]+0.0622);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}}
+}
   // everything else moves with the intake, the shooting hood or not at all
   const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
   if(gen.length)P.mechs=gen;
@@ -605,7 +625,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
-  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed)P.noNet=true;else delete P.noNet;
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
     if(P.kind==='turret'){P.turret.slew=v.turretRate*DEG;for(const t of P.turrets||[])t.slew=v.turretRate*DEG;}}
   d.info.num=v.team;d.info.name=v.name;d.vals=Object.assign({},v);d.at=Date.now();await riPut('drafts',d.key,d);
@@ -713,5 +733,5 @@ window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
     if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
-window.__ri={E,addPose,motion,parseGLB,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+window.__ri={E,addPose,motion,parseGLB,topCover,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
 })();
