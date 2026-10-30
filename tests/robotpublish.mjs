@@ -60,6 +60,9 @@ try {
   const B = await newCtx(seed), b = await open(B, U + '/?robotReview=' + R.sub.id + '&t=' + encodeURIComponent(row.t), 'review');
   await b.waitForFunction(id => RP && RP.key === id && RI_EDITOR.testing, R.sub.id, { timeout: 120000 });
   R.review = await drive(b);
+  // only three pages' worth of CPU on a software-rendering test machine: the reviewer is done, and the driver's page waits
+  // (paused, not drawing) until step 4, so the fresh browser below loads in time
+  await B.close(); await a.evaluate(() => { window.__noDraw = 1; paused = true; });
   // 3. approve; a fresh browser finds it on the Robots screen, drives it, and starts on it after a reload
   R.approve = (await owner('/api/robots?approve=' + R.sub.id, { method: 'POST' })).status;
   const C = await newCtx(seed), c = await open(C, U + '/', 'fresh');
@@ -73,6 +76,7 @@ try {
   await c.reload({ waitUntil: 'commit' }); await c.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
   R.bootRobot = await c.evaluate(() => RP.key);
   // 4. the driver's editor shows it approved
+  await a.evaluate(() => { paused = false; });
   await a.evaluate(() => { nav('back'); nav('rimport'); });
   await a.waitForFunction(() => RI_EDITOR.draft.sub.status === 'approved', null, { timeout: 30000 }).catch(() => {});
   R.driverSees = await a.evaluate(() => RI_EDITOR.draft.sub.status);

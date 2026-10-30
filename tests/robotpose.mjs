@@ -20,12 +20,11 @@ await page.evaluate(() => { window.__noReload = 1; nav('robots'); $('rImport').c
 await page.setInputFiles('#riFileIn', [SRC]);
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
 await page.addScriptTag({ path: path.join(VENDOR, 'GLTFExporter.js') });
-await page.evaluate(() => { window.__mods0 = Object.values(RI_EDITOR.M.modules).map(q => ({ x: q.x, z: q.z })); });   // wheels before any part is taken out
 // the moved export, made from the same file: module <2> turned 40 deg about its vertical (CAD Z) axis, module <3> slid 0.12 m along CAD X (robot forward)
 const b64 = fs.readFileSync(SRC).toString('base64');
 const made = await page.evaluate(async b64 => {
   const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), root = await __ri.parseGLB(new File([bytes], 'mk5n_drivebase.glb')); root.updateMatrixWorld(true);   // the editor's own reader (Draco, meshopt)
-  const node = n => { let f = null; root.traverse(o => { if (!f && o.name === n) f = o; }); return f; };
+  const node = n => { let f = null; root.traverse(o => { if (!f && o.name.replace(/_/g, ' ') === n) f = o; }); return f; };   // the loader turns spaces in names into _
   const turn = node('SDS MK5n <2>'), slide = node('SDS MK5n <3>'), c = new THREE.Box3().setFromObject(turn).getCenter(new THREE.Vector3());
   const moveWorld = (o, W) => { const P = o.parent.matrixWorld, L2 = new THREE.Matrix4().copy(P).invert().multiply(W).multiply(P).multiply(o.matrix); L2.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true); };
   moveWorld(turn, new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new THREE.Matrix4().makeRotationZ(40 * Math.PI / 180)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z)));
@@ -33,6 +32,8 @@ const made = await page.evaluate(async b64 => {
   const buf = await new Promise(ok => new THREE.GLTFExporter().parse(root, ok, { binary: true }));
   window.__moved = new File([buf], 'mk5n_drivebase_moved.glb');
   let s = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  // the point it was turned about, in the robot frame (Z-up CAD: robot = (x, z, -y) + the editor's shift)
+  const sh = RI_EDITOR.shift; window.__turnAt = { x: c.x + sh[0], z: -c.y + sh[2] };
   return { b64: btoa(s), turned: !!turn, slid: !!slide, bytes: u8.length };
 }, b64);
 const MOVED = path.join(os.tmpdir(), 'mk5n_drivebase_moved.glb'); fs.writeFileSync(MOVED, Buffer.from(made.b64, 'base64'));
@@ -40,14 +41,14 @@ const check = () => page.evaluate(() => {
   const E = RI_EDITOR, P = E.mechs.filter(m => m.pose), M = E.M, f = v => +v.toFixed(4);
   const tur = P.find(m => m.type === 'turret'), lin = P.find(m => MT_LIN(m));
   function MT_LIN(m) { return m.type === 'slide' || m.type === 'hopper' || m.type === 'linear'; }
-  const near = tur && window.__mods0.map(q => Math.hypot(q.x - tur.pivot[0], q.z - tur.pivot[2])).sort((a, b) => a - b)[0];
+  const near = tur && Math.hypot(__turnAt.x - tur.pivot[0], __turnAt.z - tur.pivot[2]);   // pivot on the axis it was turned about
   // the editor's motion of the linear part at full travel vs. where the moved export has those points
   let err = null; if (lin) { const T = __ri.motion(lin, 1), v = new THREE.Vector3(), e = []; const key = 'chk' + Math.random();
     const base = E.meshes.filter(x => x.kind === 'base'); err = 0; let n = 0;
     for (const s of lin.sel) { const A = s.e.c, B = E.poseB && E.poseB[base.indexOf(s.e)]; if (!B) { err = null; break; }
       for (let i = 0; i < s.tris.length; i += 7) { const k = A.ix[s.tris[i] * 3] * 3; v.set(A.V[k], A.V[k + 1], A.V[k + 2]).applyMatrix4(T); err = Math.max(err, Math.hypot(v.x - B.V[k], v.y - B.V[k + 1], v.z - B.V[k + 2])); n++; } }
     if (err != null) err = f(err); }
-  return { say: E.pose && E.pose.say, n: P.length, types: P.map(m => m.type), tur: tur && { pivot: tur.pivot.map(f), fromModule: f(near) }, lin: lin && { travel: lin.travel, flip: lin.flip, axisErr: err }, tris: P.map(m => m.sel.reduce((a, s) => a + s.tris.length, 0)) };
+  return { say: E.pose && E.pose.say, n: P.length, types: P.map(m => m.type), tur: tur && { pivot: tur.pivot.map(f), fromAxis: f(near) }, lin: lin && { travel: lin.travel, flip: lin.flip, axisErr: err }, tris: P.map(m => m.sel.reduce((a, s) => a + s.tris.length, 0)) };
 });
 // 1. pick the moved export on the Mechanisms step
 const t0 = Date.now(); await page.evaluate(() => __ri.addPose(window.__moved)); await page.waitForFunction(() => !RI_EDITOR.busy, null, { timeout: 120000 });
@@ -58,6 +59,6 @@ await page.setInputFiles('#riFileIn', [SRC, MOVED]);
 await page.waitForFunction(() => RI_EDITOR.pose && !RI_EDITOR.busy, null, { timeout: 240000 });
 R.both = await check(); R.both.base = await page.evaluate(() => RI_EDITOR.src.name);
 console.log(JSON.stringify(R));
-const good = x => x.n === 2 && x.types.includes('turret') && x.tur && x.tur.fromModule < 0.004 && x.lin && Math.abs(x.lin.travel - 0.12) < 0.002 && x.lin.axisErr != null && x.lin.axisErr < 0.002 && x.tris.every(n => n > 1000);
+const good = x => x.n === 2 && x.types.includes('turret') && x.tur && x.tur.fromAxis < 0.003 && x.lin && Math.abs(x.lin.travel - 0.12) < 0.002 && x.lin.axisErr != null && x.lin.axisErr < 0.002 && x.tris.every(n => n > 1000);
 const ok = made.turned && made.slid && good(R.pose) && good(R.both) && R.both.base === 'mk5n_drivebase' && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);
