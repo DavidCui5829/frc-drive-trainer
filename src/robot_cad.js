@@ -149,5 +149,131 @@ function weldMap(V, tol) {
 function sameBox(a, b) { for (let k = 0; k < 3; k++) { const ca = (a[k] + a[k + 3]) / 2, cb = (b[k] + b[k + 3]) / 2, da = a[k + 3] - a[k], db = b[k + 3] - b[k];
   if (Math.abs(ca - cb) > 0.006 || Math.abs(da - db) > Math.max(0.004, 0.1 * db)) return false; } return true; }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF };
+/* ---------------- moving parts from two exports of the same robot ----------------
+   The team exports the robot twice from the same assembly: once at rest, once with its mechanisms moved (intake
+   deployed, turret turned, hood up). The two files have the same meshes in the same order (an export only changes
+   where each part sits), so every piece of the rest pose has its own vertices in the moved pose. Per piece:
+   - every sampled vertex within 1.5 mm of where it was: fixed (part of the robot);
+   - otherwise the rigid motion that takes it there (Horn's quaternion fit, residual under 2 mm) - a piece that bent
+     instead is reported, not used.
+   Pieces whose motions agree (rotation within 1.5 deg, and 4 mm at the piece) move together: one mechanism each. A
+   mechanism's motion gives its hinge axis and pivot (the line the rotation turns about, the point on it nearest the
+   mechanism) or its slide direction, and how far it went. A motion that is another mechanism's motion followed by a
+   hinge of its own (a hood on a turret that turned too) is split into the parent and its own hinge.
+   meshesA / meshesB: [{V, ix}] in the robot frame (x forward, y up, z right), same order and vertex counts.
+   Returns {groups: [{parts: [{mesh, tris}], tris, box, motion, parent}], fixed, bent, notes} */
+// 4x4 symmetric eigen (Jacobi): the largest eigenvalue's vector
+function eig4max(A) {
+  const a = A.map(r => r.slice()), v = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+  for (let sweep = 0; sweep < 50; sweep++) {
+    let off = 0; for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) off += a[p][q] * a[p][q];
+    if (off < 1e-22) break;
+    for (let p = 0; p < 4; p++) for (let q = p + 1; q < 4; q++) {
+      if (Math.abs(a[p][q]) < 1e-30) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 4; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < 4; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < 4; k++) { const vkp = v[k][p], vkq = v[k][q]; v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  let b = 0; for (let i = 1; i < 4; i++) if (a[i][i] > a[b][b]) b = i;
+  return [v[0][b], v[1][b], v[2][b], v[3][b]];
+}
+const qRot = (q, p) => { const [w, x, y, z] = q, [px, py, pz] = p, tx = 2 * (y * pz - z * py), ty = 2 * (z * px - x * pz), tz = 2 * (x * py - y * px);
+  return [px + w * tx + (y * tz - z * ty), py + w * ty + (z * tx - x * tz), pz + w * tz + (x * ty - y * tx)]; };
+const qMul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2], a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+const qInv = q => [q[0], -q[1], -q[2], -q[3]];
+const qAngle = q => 2 * Math.acos(Math.min(1, Math.abs(q[0])));
+// rigid fit (Horn 1987) of point pairs P -> Q: rotation quaternion q, translation t (Q = q P + t), RMS residual
+function rigidFit(P, Q) {
+  const n = P.length / 3; let pc = [0, 0, 0], qc = [0, 0, 0];
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pc[k] += P[i * 3 + k] / n; qc[k] += Q[i * 3 + k] / n; }
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) S[a][b] += (P[i * 3 + a] - pc[a]) * (Q[i * 3 + b] - qc[b]);
+  const [[xx, xy, xz], [yx, yy, yz], [zx, zy, zz]] = S;
+  const N = [[xx + yy + zz, yz - zy, zx - xz, xy - yx], [yz - zy, xx - yy - zz, xy + yx, zx + xz], [zx - xz, xy + yx, -xx + yy - zz, yz + zy], [xy - yx, zx + xz, yz + zy, -xx - yy + zz]];
+  let q = eig4max(N); const l = Math.hypot(...q); q = q.map(x => x / l); if (q[0] < 0) q = q.map(x => -x);
+  const rp = qRot(q, pc), t = [qc[0] - rp[0], qc[1] - rp[1], qc[2] - rp[2]];
+  let e = 0; for (let i = 0; i < n; i++) { const r = qRot(q, [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); e += (r[0] + t[0] - Q[i * 3]) ** 2 + (r[1] + t[1] - Q[i * 3 + 1]) ** 2 + (r[2] + t[2] - Q[i * 3 + 2]) ** 2; }
+  return { q, t, rms: Math.sqrt(e / n), c: pc };
+}
+const apply = (T, p) => { const r = qRot(T.q, p); return [r[0] + T.t[0], r[1] + T.t[1], r[2] + T.t[2]]; };
+// a motion as a hinge (axis, pivot nearest c, signed angle) or a slide (direction, distance)
+function describe(T, c) {
+  const ang = qAngle(T.q);
+  if (ang < 0.5 * Math.PI / 180) { const d = Math.hypot(...T.t) || 1; return { move: 'lin', dir: T.t.map(x => x / d), dist: d }; }
+  const s = Math.sin(ang / 2) || 1; let u = [T.q[1] / s, T.q[2] / s, T.q[3] / s], angle = ang; if (T.q[0] < 0) angle = -angle;
+  // (I - R) p = t on the plane through c across the axis: least squares with u.p = u.c
+  const R = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => qRot(T.q, e)), A = [], b = [];
+  for (let r = 0; r < 3; r++) { A.push([(r === 0) - R[0][r], (r === 1) - R[1][r], (r === 2) - R[2][r]]); b.push(T.t[r]); }
+  A.push(u); b.push(u[0] * c[0] + u[1] * c[1] + u[2] * c[2]);
+  const AtA = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], Atb = [0, 0, 0];
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 3; i++) { Atb[i] += A[r][i] * b[r]; for (let j = 0; j < 3; j++) AtA[i][j] += A[r][i] * A[r][j]; }
+  const pivot = solve3(AtA, Atb), slide = u[0] * T.t[0] + u[1] * T.t[1] + u[2] * T.t[2];
+  // one way to write each hinge: the axis points along +x, +y or +z (whichever it is closest to), the angle carries the sign
+  let big = 0; for (let k = 1; k < 3; k++) if (Math.abs(u[k]) > Math.abs(u[big])) big = k;
+  const flip = u[big] < 0 ? -1 : 1;
+  return { move: 'rot', axis: u.map(x => x * flip), angle: flip * angle * 180 / Math.PI, pivot, slide: flip * slide };
+}
+function solve3(A, b) { const d = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+  const D = d(A) || 1e-12; return [0, 1, 2].map(k => d(A.map((r, i) => r.map((x, j) => j === k ? b[i] : x))) / D); }
+function diffPoses(meshesA, meshesB, opts) {
+  opts = opts || {}; const still = opts.still || 0.0015, bentTol = opts.bent || 0.002, notes = [];
+  if (meshesA.length !== meshesB.length) return { error: 'the two files have different parts (' + meshesA.length + ' and ' + meshesB.length + ' meshes): export both from the same assembly' };
+  const moved = [];   // {mesh, tris, T, c, box, n}
+  let fixed = 0, bent = 0, nPieces = 0;
+  for (let mi = 0; mi < meshesA.length; mi++) {
+    const A = meshesA[mi], B = meshesB[mi];
+    if (A.V.length !== B.V.length) return { error: 'part ' + (mi + 1) + ' has a different number of points in the two files: export both from the same assembly, with the same detail' };
+    const P = A.pieces || pieces(A.V, A.ix), nt = P.id.length, byP = Array.from({ length: P.count }, () => []);
+    for (let t = 0; t < nt; t++) byP[P.id[t]].push(t);
+    for (let k = 0; k < P.count; k++) {
+      nPieces++;
+      const T = byP[k], vs = new Set(); for (const t of T) for (let j = 0; j < 3; j++) vs.add(A.ix ? A.ix[t * 3 + j] : t * 3 + j);
+      const all = [...vs], step = Math.max(1, Math.floor(all.length / 96)), pick = []; for (let i = 0; i < all.length; i += step) pick.push(all[i]);
+      let mx = 0; for (const v of pick) mx = Math.max(mx, Math.hypot(A.V[v * 3] - B.V[v * 3], A.V[v * 3 + 1] - B.V[v * 3 + 1], A.V[v * 3 + 2] - B.V[v * 3 + 2]));
+      if (mx < still) { fixed += T.length; continue; }
+      const Pp = new Float64Array(pick.length * 3), Qq = new Float64Array(pick.length * 3);
+      pick.forEach((v, i) => { for (let j = 0; j < 3; j++) { Pp[i * 3 + j] = A.V[v * 3 + j]; Qq[i * 3 + j] = B.V[v * 3 + j]; } });
+      const f = rigidFit(Pp, Qq);
+      if (f.rms > bentTol) { bent += T.length; continue; }
+      moved.push({ mesh: mi, tris: T, T: f, c: f.c, box: P.box[k], n: T.length, P: Pp, Q: Qq });
+    }
+  }
+  // pieces moving the same way: one group per motion (largest pieces first, so a group's motion is a well-fitted one)
+  moved.sort((a, b) => b.n - a.n);
+  const groups = [];
+  for (const p of moved) {
+    // a piece goes with a group when the group's motion puts its own points where they went (a thin rod or a screw has
+    // no well-defined turn of its own, but the group's motion still carries it)
+    const fits = G => { let e = 0; for (let i = 0; i < p.P.length; i += 3) { const r = apply(G.T, [p.P[i], p.P[i + 1], p.P[i + 2]]); e = Math.max(e, Math.hypot(r[0] - p.Q[i], r[1] - p.Q[i + 1], r[2] - p.Q[i + 2])); } return e < 0.003; };
+    let g = groups.find(fits);
+    if (!g) groups.push(g = { T: p.T, parts: [], tris: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] });
+    g.parts.push({ mesh: p.mesh, tris: p.tris }); g.tris += p.n; for (let k = 0; k < 3; k++) { g.box[k] = Math.min(g.box[k], p.box[k]); g.box[k + 3] = Math.max(g.box[k + 3], p.box[k + 3]); }
+  }
+  // tiny groups are usually loose hardware (a screw that moved between exports): left with the robot, reported
+  const keep = groups.filter(g => g.tris >= (opts.minTris || 60));
+  if (keep.length < groups.length) notes.push((groups.length - keep.length) + ' small moved pieces left with the robot');
+  for (const g of keep) {
+    const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2];
+    g.motion = describe(g.T, c); g.parent = -1;
+  }
+  // a group whose motion is another group's followed by a hinge of its own (a hood that rode on a turret)
+  keep.forEach((g, i) => {
+    if (g.motion.move !== 'rot') return;
+    keep.forEach((P, j) => {
+      // P turns about a vertical axis (a turret); g's own motion is judged after taking P's out
+      if (i === j || g.parent >= 0 || P.parent >= 0 || P.motion.move !== 'rot' || Math.abs(P.motion.axis[1]) < 0.85) return;
+      // relative motion in the rest pose: P^-1 o g
+      const qi = qInv(P.T.q), rel = { q: qMul(qi, g.T.q) }, tt = [g.T.t[0] - P.T.t[0], g.T.t[1] - P.T.t[1], g.T.t[2] - P.T.t[2]]; rel.t = qRot(qi, tt);
+      const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2], d = describe(rel, c);
+      // it sits on P (inside its footprint) and its own hinge is level
+      const onP = c[0] > P.box[0] - 0.05 && c[0] < P.box[3] + 0.05 && c[2] > P.box[2] - 0.05 && c[2] < P.box[5] + 0.05;
+      if (onP && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
+    });
+  });
+  return { groups: keep, fixed, bent, pieces: nPieces, notes };
+}
+
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, rigidFit, describe };
 })(typeof window !== 'undefined' ? window : globalThis);
