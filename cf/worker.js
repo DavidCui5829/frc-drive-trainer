@@ -163,8 +163,9 @@ async function pruneReps(env, board, top) {
 async function leaderboard(req, env, url) {
   const q = url.searchParams, m = req.method;
   if (m === 'POST' && q.get('import')) return importOld(req, env, url);
-  if (m === 'GET' && (q.get('logs') || q.get('views'))) {
+  if (m === 'GET' && (q.get('logs') || q.get('views') || q.get('relay'))) {
     if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+    if (q.get('relay')) return relayUsage(env);
     if (q.get('logs')) {
       await env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(Date.now() - LOG_DAYS * 864e5).run();
       const { results } = await env.DB.prepare('SELECT at, ev FROM logs ORDER BY at DESC LIMIT 2000').all();
@@ -537,28 +538,58 @@ async function robots(req, env, url) {
   return json({ error: 'method' }, 405);
 }
 
-// ---------- TURN relay logins (same providers and variables as deploy/api/turn.js) ----------
+// ---------- TURN relay logins (same providers and variables as deploy/api/turn.js, plus Turnix) ----------
+// Turnix (TURNIX_API_TOKEN secret; region TURNIX_REGION, default us-west: Portland, a free-plan region): logins asked for with the token, near the
+// players (the free ExpressTURN relay is in Paris and the Netherlands: about 300 ms from Houston). Its servers are listed
+// first and the other provider's after them, so a browser whose network blocks Turnix's ports still has that relay.
+// Logins are kept an hour here and asked for with a 4 h lifetime (a page keeps them up to an hour more).
 let turnCache = null;
+async function turnixServers(E) {
+  const api = (E.TURNIX_API || 'https://turnix.io/api/v1').replace(/\/$/, '');
+  const r = await fetch(api + '/credentials/ice', { method: 'POST', headers: { Authorization: `Bearer ${E.TURNIX_API_TOKEN}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ttl: 4 * 3600, preferred_region: E.TURNIX_REGION || 'us-west' }) });
+  if (!r.ok) throw new Error('turnix ' + r.status);
+  const d = await r.json();
+  return (Array.isArray(d) ? d : Array.isArray(d.iceServers) ? d.iceServers : []).filter(s => s && s.username && s.credential);   // relays only (STUN is in the page)
+}
+// owner page: this month's Turnix relay use (GET /usage/current), kept 5 minutes so refreshing the page does not ask
+// Turnix every time. Only relayed connections count; players who connect directly use none.
+let relayCache = null;
+async function relayUsage(E) {
+  if (!E.TURNIX_API_TOKEN) return json({ relay: null, why: 'no Turnix token set' });
+  if (relayCache && Date.now() - relayCache.at < 300e3) return json(relayCache.body);
+  try {
+    const api = (E.TURNIX_API || 'https://turnix.io/api/v1').replace(/\/$/, '');
+    const r = await fetch(api + '/usage/current', { headers: { Authorization: `Bearer ${E.TURNIX_API_TOKEN}` } });
+    if (!r.ok) return json({ relay: null, why: 'Turnix answered ' + r.status });
+    const d = await r.json(), n = v => (Number.isFinite(+v) ? +v : null);
+    const body = { relay: { plan: String(d.current_plan || ''), start: d.current_period_start || null, end: d.current_period_end || null,
+      usedGb: n(d.current_period_usage_gb), limitGb: n(d.limit_before_avarage_gb ?? d.limit_before_average_gb), overage: !!d.is_overage_available } };
+    relayCache = { at: Date.now(), body };
+    return json(body);
+  } catch (e) { return json({ relay: null, why: 'could not reach Turnix' }); }
+}
 async function turn(env) {
-  const E = env, provider = E.CF_TURN_KEY_ID && E.CF_TURN_KEY_API_TOKEN ? 'cloudflare'
+  const E = env, turnix = !!E.TURNIX_API_TOKEN, provider = E.CF_TURN_KEY_ID && E.CF_TURN_KEY_API_TOKEN ? 'cloudflare'
     : E.METERED_DOMAIN && E.METERED_API_KEY ? 'metered' : E.TURN_URLS && E.TURN_USERNAME && E.TURN_CREDENTIAL ? 'static' : null;
-  if (!provider) return json({ iceServers: [], provider: null });
+  if (!provider && !turnix) return json({ iceServers: [], provider: null });
   try {
     if (!turnCache || Date.now() - turnCache.at > 3600e3) {
-      let list;
+      let list = [];
       if (provider === 'static') list = [{ urls: E.TURN_URLS.split(',').map(u => u.trim()).filter(Boolean), username: E.TURN_USERNAME, credential: E.TURN_CREDENTIAL }];
-      else {
+      else if (provider) {
         const r = provider === 'cloudflare'
           ? await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(E.CF_TURN_KEY_ID)}/credentials/generate-ice-servers`, {
             method: 'POST', headers: { Authorization: `Bearer ${E.CF_TURN_KEY_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) })
           : await fetch(`https://${E.METERED_DOMAIN.replace(/^https?:\/\//, '').replace(/\/.*$/, '')}/api/v1/turn/credentials?apiKey=${encodeURIComponent(E.METERED_API_KEY)}`);
-        if (!r.ok) return json({ iceServers: [], provider: null, error: 'turn ' + r.status });
-        const d = await r.json();
-        list = Array.isArray(d) ? d : Array.isArray(d.iceServers) ? d.iceServers : [d.iceServers];
+        if (r.ok) { const d = await r.json(); list = Array.isArray(d) ? d : Array.isArray(d.iceServers) ? d.iceServers : [d.iceServers]; }
       }
+      let near = [];
+      if (turnix) { try { near = await turnixServers(E); } catch (e) { console.error(e.message); } }
       // browsers refuse port 53, so drop those URLs
-      const iceServers = list.filter(Boolean).map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
-      turnCache = { at: Date.now(), body: { iceServers, provider } };
+      const iceServers = near.concat(list).filter(Boolean).map(s => ({ ...s, urls: [].concat(s.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(s => s.urls.length);
+      if (!iceServers.length) return json({ iceServers: [], provider: null, error: 'turn' });
+      turnCache = { at: Date.now(), body: { iceServers, provider: [near.length ? 'turnix' : '', provider || ''].filter(Boolean).join('+') } };
     }
     return json(turnCache.body);
   } catch (e) {

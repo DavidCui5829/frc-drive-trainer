@@ -84,10 +84,22 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | Start | **Restart the match** (robots, fuel, clock, score) | F | Reset heading |
 | D-pad ↓ | Reset heading | Enter (results screen) | Next match |
 | X | Reset robot | R | Reset robot |
-| View | Change camera | C | Change camera |
+| D-pad ↑ | Change camera | C | Change camera |
+| View | Pause menu (press again to resume) | Esc | Pause menu |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
-| D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
+| Right stick press | Chase view: camera in front of / behind the robot | | |
+| D-pad / A / B in the menus | Move / pick / back (B also resumes from the pause menu) | Esc · P · H | Pause menu · pause · controls card |
+
+**Chase view:** the camera always sits the same distance behind and above the robot (3 m back, 2.7 m up) and never
+slides in or out. When the hub or a tower is between the camera and the robot, that part of the field (and its tags
+and lights) is drawn see-through along the line to the robot, so the robot stays in view (`CUT` in `sim_src.html`;
+`tests/chasecam.mjs` checks the offset and that the robot shows through). Pressing the right stick moves the camera to
+the front of the robot, looking back toward your driver station, and pressing it again puts it back.
+
+**Pause menu:** Esc, the controller's View button or the Menu button in a game opens a small pause menu instead of the main menu: Resume, Restart
+match / Reset robot, Settings, Controls, Quit to main menu. The game stops while it is up; online it keeps going for
+everyone else and your robot just stops. `tests/pause.mjs`.
 
 **Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
@@ -97,7 +109,7 @@ controllers* or *Both on keyboard*. Each player's inputs only reach their own ro
 |---|---|---|
 | Drive / turn | W A S D · Q / E (or J / L) | arrow keys · `,` / `.` |
 | Intake · shoot · brake | Left Shift · Space · X | Right Shift · Enter · `/` |
-| Camera | C | `\` (or the controller's View button) |
+| Camera | C | `\` (or the controller's D-pad ↑) |
 
 Fuel, hubs, score and the match clock are shared; each driver has their own robot, battery, camera and station.
 
@@ -108,8 +120,22 @@ starting spots, and the host's Start / End match. Every join step has a time lim
 AUTO in a room is each driver's own pick in the lobby (**I drive**, **Robot auto** or **Hold still**; locked during a
 match): it travels with the joiner's info and `pref` messages, the host runs it for that robot, the lobby list shows it,
 and the joiner predicts its own robot with the same pick. Room matches always have AUTO (no Skip), and PathPlanner autos
-are single player (a PathPlanner pick falls back to I drive). Snapshots are timed by the
-host's clock, and the others are drawn 80-350 ms behind depending on how late snapshots arrive (a relay over TCP
+are single player (a PathPlanner pick falls back to I drive). The host sends 30 snapshots a second on a "fast lane": a
+second WebRTC data channel on the same link that is unordered and never resends (`maxRetransmits: 0`), so a lost
+snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
+lossy link; controls and pings use it too. Fuel goes as a keyframe (every fuel, on the reliable channel) once a second
+plus, in each snapshot, only the fuel that differs from that keyframe, so a lost snapshot never leaves fuel wrong. Room,
+roster and match events stay on the reliable channel. **Lag hiding** (each kept only where a test showed a gain, with
+150 ms of extra delay on the joiner's link): other robots are drawn where they are now, carried forward along a velocity
+blended between snapshots by the smoothing buffer plus half the ping (230 ms behind before, ~15 ms now, path as smooth as
+the host's within a few times); moving fuel the same, with gravity in the air and only above ~1 m/s so resting fuel does
+not shimmer (flying fuel 63 cm off before, ~19 cm now); the joiner's own robot is corrected against where this page had it
+when the host took the snapshot, timed by the host's echo of the last control packet it applied (tug while weaving 60-100
+cm/s before, ~16 now); a control change goes out in the next two packets too (with 15% loss, 90th percentile 130 ms to the
+host before, ~58 now). Curved (Hermite) paths for the others were tried and dropped: no measurable gain. **Network stats**
+(Settings, off by default): ping and direct/relay from the browser's own connection stats, traffic, lost snapshots,
+jitter, buffer, frame rate and frame work time, corrections. Snapshots are timed by the
+host's clock, and the others are drawn 60-350 ms behind depending on how late snapshots arrive (a relay over TCP
 delivers in bursts), carried on at their last speed for up to 0.2 s if one is late, so robots keep moving instead of
 freezing and jumping. The host's speed is measured over 1 s windows for the joiner's own-robot prediction.
 **Open rooms:** the Online screen lists the rooms being hosted right now (code, host, drivers, whether a match is
@@ -311,6 +337,22 @@ back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot run
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
 counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
 pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
+
+**Outpost human player** (both ends; Settings → Human players throw into the hub). Rules: fuel comes onto the field only
+through the chute, through the opening at the bottom of the outpost, or thrown over the alliance wall (G425); off the
+field it is kept only in the chute and the corral (G427); a thrown fuel that goes in scores like a robot's. The 24 outpost
+fuel sit in the chute where the CAD has them and are drawn there. Fuel pushed through the bottom opening stays in the
+corral until the human player picks it up. The human player:
+- with a robot of their alliance waiting near the outpost (within 1.7 m of the wall, slower than 1.8 m/s, for 0.4 s;
+  not full): dumps the chute for it. Lined up with the intake running, the robot is fed straight in (one every 0.28 s);
+  otherwise the fuel rolls out of the chute onto the floor in front of it;
+- with nobody near and their hub active (always, outside a match): throws fuel into the hub about every 1.7 s, corral
+  fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
+- otherwise: puts corral fuel back into the chute, about one a second.
+
+Human player points count for the alliance (results screen: "Human player" row), but the match leaderboard saves the
+alliance score minus them, so it ranks the driver. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
+catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
@@ -601,6 +643,12 @@ is under a pixel), `tests/hubview.mjs`, `tests/towerview.mjs`.
 
 ---
 
+**Back to AdvantageScope.** `node tools/export_advantagescope.mjs dist 9995 cad/robots/9995 <out>/Robot_Kraken blue` writes the
+robot as the sim draws it (cleaned CAD, add-on rollers, bumper pads and numbers, MK5n modules, hopper net) as an
+AdvantageScope folder: `model.glb`, `model_0.glb`, `model_1.glb` (zero pose; the 9995 hood baked into the turret, as in the
+original export) in the source export's model frame, with the source `config.json`, so its transforms and the robot
+code's component poses still apply. Last arg: bumper colour (`blue` or `red`).
+
 ### 6.5 Add-on parts (`build_extra.mjs`)
 
 Some sub-assemblies are missing from the AdvantageScope exports: the 9995 hopper floor rollers (the stands are there,
@@ -742,7 +790,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
 | `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
 | `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: the room falls back to I drive (no PathPlanner run, robots move only when driven, the joiner's prediction stays on the host's pose); single player falls back to I drive and the driver can drive during AUTO |
-| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms): the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `netjitter.mjs` | joiner gets snapshots in bursts (120-260 ms) on both channels: the host's robot keeps moving every frame without big jumps, and so does the joiner's own robot |
+| `netloss.mjs` | joiner loses 15% of the fast lane: the host's robot keeps moving smoothly, drawn at most 150 ms behind, every snapshot's fuel matches the host's exactly, and controls arrive on the fast lane |
 | `replay.mjs` | replays: a match recorded and listed, watched (robot where the recording has it), seek, keys, file round trip (identical), video, splitscreen, clean exit |
 | `lbreplay.mjs` | a top-10 practice match posts its recording with its upload key and keeps it locally; the leaderboard Replay link plays it and works as a shared ?replay= link |
 | `lbsettings.mjs` | every locked setting (both directions) keeps a run off the board, free ones do not; mass / inertia follow the robot; a mid-match change put back is still refused and nothing posts; the reset button restores all; a fresh profile and an old saved robot-AUTO both end on "I drive"; the CAD-height option is gone; each score and replay carries its settings |
@@ -759,7 +808,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
-| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
+| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and stays there until the human player puts it in the chute (both ends); beside the opening and at its centre pipe it bounces back; a robot driven at the opening is stopped by the wall |
+| `outpost.mjs` | outpost human player: chute fuel drawn in the chute; throws all 24 into an active hub (make rate 60-95%), none while the hub is inactive; dumps onto the floor for a robot waiting nearby; feeds a lined-up robot straight into its hopper |
+| `pause.mjs` | Esc / Menu button open the pause menu and stop the game; keyboard and controller pick; Settings over it; Restart; Quit to main menu; right stick press flips the chase camera |
+| `riding.mjs` | fuel resting on top of a robot (net or frame) is carried without spinning (drawn spin from its speed over the robot: 0.03 rad/s at 1.16 m/s, was 14.7); a ball rolling on the carpet still spins; turning in place it keeps its spot |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
@@ -807,6 +859,13 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
   2. Worker → Settings → Variables and Secrets: `ADMIN_KEY` (any long secret; the owner page asks for it) and the TURN
      variables from `deploy/api/turn.js` (`TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`, or the Cloudflare / Metered
      ones) so online play works on school Wi-Fi.
+     Relay near Houston (free): a Turnix account (turnix.io, free plan: 10 GB a month, regions US West and EU Central)
+     and its API token as the secret `TURNIX_API_TOKEN` (optional `TURNIX_REGION`, default `us-west`). The Worker asks
+     Turnix for 4 h logins and lists its relay before the static one (ExpressTURN's free relay is in Paris: about
+     300 ms from Houston, against about 120 ms through Portland); if Turnix fails or its port is blocked, the static
+     relay still works. A joiner uses about 110 MB an hour through a relay. The owner page shows this month's Turnix use
+     (GB of the plan's limit and the reset date; the Worker asks Turnix's `GET /usage/current` with the token, owner key
+     only, kept 5 minutes). `tests/cfturn.test.mjs` checks both against a stand-in Turnix.
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.

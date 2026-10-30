@@ -25,6 +25,9 @@ run netfill.mjs "$D" 5829
 run netbar.mjs "$D"
 run airfuel.mjs "$D"
 run corral.mjs "$D"
+run outpost.mjs "$D"
+run pause.mjs "$D"
+run riding.mjs "$D"
 run tower.mjs "$D" 5829 net
 run tower.mjs "$D" 9995 net
 run match.mjs "$D"
@@ -49,6 +52,7 @@ run netice.mjs "$D"
 run onlineauto.mjs "$D"
 run autopick.mjs "$D"
 run netjitter.mjs "$D"
+run netloss.mjs "$D"
 run replay.mjs "$D"
 run lbreplay.mjs "$D"
 run lbsettings.mjs "$D"
@@ -82,6 +86,7 @@ node api/turn.test.cjs || fail=1
 node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
 run robotpublish.mjs
+node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
 run ppauto.mjs "$D"
