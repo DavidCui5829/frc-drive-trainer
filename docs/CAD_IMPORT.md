@@ -10,7 +10,11 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 **Import robot** on the home menu (or the Robots screen's **Import robot** button) → the editor screen (`#scr-rimport`), in steps on one screen:
 
 1. **CAD.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb` of the whole robot
-   (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load.
+   (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load. The step
+   asks teams to shrink big exports first with OptimizeGLB.com (glTF Transform in the browser; no API, so it is a link):
+   Draco, Weld, Prune, Deduplicate on; Flatten, Join, Instance off. `parseGLB` refuses a file using
+   `EXT_mesh_gpu_instancing` (three.js r128 draws one copy of each repeated part) and marks a file whose mesh nodes all
+   sit at the scene root (flattened) so the read status says why parts are picked one piece at a time.
 2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
    bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
    the front by 90° and flip Z-up exports. Every measurement can be edited.

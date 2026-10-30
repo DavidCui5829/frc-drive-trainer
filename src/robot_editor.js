@@ -101,7 +101,14 @@ function status(t,warn){const s=$('riStatus');if(!s)return;s.innerHTML=t||'';s.c
 function busy(on,t){E.busy=on;if(typeof UPD!=='undefined')UPD.saving=Math.max(0,(UPD.saving||0)+(on?1:-1));if(on)status(`<span class="netwait"><span class="spin"></span>${h(t)}</span>`);$('riNext').disabled=on;$('riPrev').disabled=on;}
 
 /* ---------------- step 1: read the CAD ---------------- */
-async function parseGLB(f){const L=await loader(),b=await f.arrayBuffer();return new Promise((ok,no)=>L.parse(b,'',g=>ok(g.scene),no));}
+// A GLB, read as the sim reads it (Draco and meshopt included, so exports shrunk with OptimizeGLB.com load as they are).
+// GPU instancing (OptimizeGLB's "Instance") is refused: this three.js draws one copy of each repeated part, so bolts and
+// wheels would be missing. A file whose parts no longer sit in sub-assemblies (its "Flatten") is marked flat.
+async function parseGLB(f){const L=await loader(),b=await f.arrayBuffer(),g=await new Promise((ok,no)=>L.parse(b,'',ok,no)),j=g.parser&&g.parser.json||{};
+  if((j.extensionsUsed||[]).includes('EXT_mesh_gpu_instancing'))throw new Error(f.name+' was compressed with Instance on (GPU instancing), which the sim cannot draw: repeated parts would be missing. Compress it again with Instance off.');
+  const kid=new Set();(j.nodes||[]).forEach(n=>(n.children||[]).forEach(c=>kid.add(c)));const mn=(j.nodes||[]).map((n,i)=>n.mesh!=null?i:-1).filter(i=>i>=0);
+  g.scene.userData.flat=mn.length>8&&mn.every(i=>!kid.has(i));g.scene.userData.packed=(j.extensionsUsed||[]).some(x=>/draco|meshopt/i.test(x));return g.scene;}
+const OGB='<a href="https://optimizeglb.com/dashboard" target="_blank" rel="noopener">OptimizeGLB.com</a>';
 async function readFiles(files){
   if(E.busy)return;const by=n=>files.find(f=>f.name.toLowerCase()===n);
   const cfgF=by('config.json'),glbs=files.filter(f=>/\.glb$/i.test(f.name));
@@ -120,8 +127,8 @@ async function readFiles(files){
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
     Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
     registry();place(true);suggest();place(false);go(1);
-    const n=E.mechs.length;
-    status(`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${(src.bytes/1e6).toFixed(1)} MB.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:''));}
+    const n=E.mechs.length,big=src.bytes>20e6&&!src.base.userData.packed;
+    status((src.base.userData.flat?`Its parts are not in sub-assemblies (OptimizeGLB's Flatten or Join was on): parts are picked one piece at a time, and a moved export cannot be paired by assembly. For easier picking, compress it again with Flatten and Join off. `:'')+`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${src.bytes<1e5?Math.max(1,Math.round(src.bytes/1e3))+' kB':(src.bytes/1e6).toFixed(1)+' MB'}.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:'')+(big?` Large file: ${OGB} with Draco on makes it smaller and quicker to read (see the tip above).`:''),!!src.base.userData.flat);}
   catch(e){console.warn(e);status('Could not read that CAD: '+h(e.message||e),true);}
   finally{busy(false);if(E.step===0)render();}
   if(poseF&&E.src){go(2);await addPose(poseF);}}
@@ -319,7 +326,8 @@ function render(){buildScreen();const s=E.step;
   $('riCap').textContent=s>=3&&E.draft?'As the sim draws it · drag to turn':s===2&&act()?(E.pick.mode==='hinge'?'Click the hinge of '+mechName(act()):E.pick.out?(E.pick.mode==='box'?'Drag a box to take parts out of ':'Click parts to take them out of ')+mechName(act()):(E.pick.mode==='box'?'Drag a box around the parts of ':'Click the parts of ')+mechName(act())+' · right-drag or Ctrl-drag: box · click a coloured part to take it out')+' · drag to turn':'Drag to turn · wheel to zoom · gold arrow = front';
   const P=$('riPanel');P.innerHTML=[step0,step1,step2,step3,step4][s]();wire(P);view3d();}
 function step0(){const ds=draftIndex(),keys=Object.keys(ds);
-  return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p></div>
+  return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p>
+    <p><b>Shrink it first</b> (big exports read faster; it runs in your browser, nothing is uploaded): ${OGB} → Custom: turn on <b>Draco</b>, <b>Weld</b>, <b>Prune</b> and <b>Deduplicate</b>; leave <b>Flatten</b>, <b>Join</b> and <b>Instance</b> off (they merge the parts you pick, or drop repeated ones), and <b>Simplify</b> off unless it is still very large. Shrink a moved export the same way.</p></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
     ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
     <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}
