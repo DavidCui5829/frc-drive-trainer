@@ -360,8 +360,10 @@ corral until the human player picks it up. The human player:
   fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
 - otherwise: puts corral fuel back into the chute, about one a second.
 
-Human player points count for the alliance (results screen: "Human player" row), but the match leaderboard saves the
-alliance score minus them, so it ranks the driver. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
+Human player points count for the alliance (results screen: "Human player" row). The match leaderboard saves the
+margin: your alliance's score minus the opponent's, human player points included on both sides (fouls not counted), so
+it can be below zero. A score only replaces a driver's best when it is higher (older totals stay until beaten), and
+pages from before the change are asked to reload. Published community robots (604, 1706, …) have their own boards. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
 catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper

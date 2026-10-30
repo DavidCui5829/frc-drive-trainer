@@ -135,6 +135,13 @@ try {
   R.approveRejected = (await j(`/api/robots?approve=${B.id}`, { method: 'POST', headers: OWN })).code;
   R.listB = (await list()).some(r => r.id === B.id);
 
+  // ---- leaderboards: a published community robot has its own; a rejected or unknown one is refused (not filed as MK5n)
+  const score = (robot, name, value) => j('/api/lb', { method: 'POST', headers: H(), body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 2 }) });
+  const sA = await score(A.id, 'Comm Driver', 123), sB = await score(B.id, 'Comm Driver', 99), sX = await score('cdeadbeef', 'Comm Driver', 98), sY = await score('nope', 'Comm Driver', 97);
+  const lbA = (await j(`/api/lb?board=match&robot=${A.id}`)).d.entries;
+  R.lbComm = { a: [sA.code, !!(sA.d && sA.d.ok)], refused: [sB, sX, sY].map(r => r.code + ' ' + (r.d && r.d.error)), list: lbA.map(e => [e.name, e.value, e.robot].join(':')),
+    mk5n: (await j('/api/lb?board=match&robot=mk5n')).d.entries.some(e => e.name === 'Comm Driver') };
+
   // ---- C: withdrawn by its submitter (a wrong key cannot)
   const C = (await submit(robot(3456))).d;await upload(C.id, C.upKey, GOOD);
   const tC = (await pending()).d.robots.find(r => r.id === C.id).t;
@@ -234,7 +241,8 @@ const checks = {
   perPlayer: R.pcCap === '429 too many robots waiting for approval' && R.pcAfterWithdraw === 200,
   // rows so far: 3 (PC) + A, B, C, D + 1 (PC after the withdraw) = 8, so 32 more reach 40
   daily: R.daily.join() === '32,429 too many robots today',
-  log: R.logKinds.join() === 'robot approved,robot refused,robot rejected,robot removed,robot submitted,robot uploaded' &&
+  lbComm: R.lbComm.a.join() === '200,true' && R.lbComm.refused.every(x => x === '400 unknown robot') && R.lbComm.list.join() === 'Comm Driver:123:' + R.approve.id && !R.lbComm.mk5n,
+  log: R.logKinds.filter(k => !/^score/.test(k)).join() === 'robot approved,robot refused,robot rejected,robot removed,robot submitted,robot uploaded' &&
     R.logReject && R.logReject.join() === '2345,Bot 2345,Tester,true,true' &&
     ['not a GLB', 'too many triangles', 'invalid kind', 'too many robots today', 'too many robots waiting for approval'].every(w => R.logRefusedWhy.includes(w)),
 };

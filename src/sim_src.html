@@ -1695,7 +1695,7 @@ function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
       match.phase='teleop';match.t=140;match.ph=1;}}
   else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]-(GAME.hpPts[ownAl()]||0));if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]-GAME.score[ownAl()==='red'?'blue':'red']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
@@ -5479,14 +5479,14 @@ const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper 
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
   ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
-function lbWhyNot(){if(RP&&(RP._draft||RP._community))return RP._draft?'A draft robot is not ranked':'Community robots are not ranked yet';const bad=[];
+function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
     const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
   if(window.__ap)bad.push('autopilot');
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:2,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
@@ -5497,11 +5497,22 @@ function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot()||LBX.at>=s
 function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
   lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}
 function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2);}
-function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
+/* published community robots have leaderboards too (by their id): a button for each, from this browser's list and the
+   robots API (asked once per page, so a robot approved since shows up) */
+const LBC={asked:false,names:{}};
+const lbRobotName=k=>k==='mk5n'?'MK5n':LBC.names[k]||(RINFO[k]&&ROBOTS[k]&&ROBOTS[k]._community?RINFO[k].num:k);
+function lbRobotsSync(){const g=$('lbRobots');if(!g)return;
+  const add=(k,team,name)=>{LBC.names[k]=String(team||k);if(g.querySelector('[data-r="'+k+'"]'))return;const b=document.createElement('button');b.dataset.r=k;b.textContent=String(team||k);b.title=(name||'')+' (community robot)';
+    b.onclick=()=>{LB.robot=k;lbLoad();};g.appendChild(b);};
+  for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community)add(k,ROBOTS[k].team||RINFO[k]&&RINFO[k].num,ROBOTS[k].name);
+  if(!LBC.asked){LBC.asked=true;try{fetch(netApi('robots'),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!Array.isArray(d.robots))return;
+    for(const r of d.robots)if(r&&/^c[0-9a-f]{8}$/.test(r.id))add(r.id,String(r.team||'').replace(/[^0-9]/g,'').slice(0,5)||r.id,String(r.name||'').slice(0,24));
+    document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));}).catch(()=>{});}catch(e){}}}
+function lbLoad(){lbRobotsSync();if(!ROBOTS[LB.robot]&&!LBC.names[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
   document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
   $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
   fetch(LB_URL+'?board='+b+'&robot='+LB.robot).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
-    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
+    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(lbRobotName(e.robot))}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
    .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only ('+esc(SITE_HOME.replace(/^https:\/\/|\/$/g,''))+').</td></tr>';});}
 document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});

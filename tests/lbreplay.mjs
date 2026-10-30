@@ -48,7 +48,7 @@ await step('refused',async()=>{postRefuse=true;await page.evaluate(()=>{document
   await page.evaluate(()=>{match.phase='post';match.post=0.05;});await page.waitForFunction(()=>match.over,null,{timeout:20000});await page.waitForTimeout(1500);
   return await page.evaluate(()=>document.getElementById('rsLb').textContent);});
 await browser.close();
-const ok=/newer version/.test(R.refused)&&!/offline/.test(R.refused)&&R.match.failed.tries===3&&!R.match.failed.uploaded&&R.match.failed.pending===1&&/retries automatically/.test(R.match.failed.msg)&&R.match.failed.rv===1&&R.match.pendingAfter===0&&
+const ok=/newer version/.test(R.refused)&&!/offline/.test(R.refused)&&R.match.failed.tries===3&&!R.match.failed.uploaded&&R.match.failed.pending===1&&/retries automatically/.test(R.match.failed.msg)&&R.match.failed.rv===2&&R.match.pendingAfter===0&&
   R.match.uploaded>1000&&R.match.q&&R.match.q.name==='Lea'&&R.match.q.robot==='5829'&&R.match.q.ts==='123'&&
   R.file.frames>50&&R.file.robots.join()==='5829'&&R.file.keep&&R.board.links===1&&/Lea/.test(R.board.row)&&/\?replay=match\/5829_4c6561_123$/.test(R.board.href)&&
   R.play.robots===1&&!R.play.menu&&R.play.back&&R.link.on&&R.link.robots===1&&R.link.url===''&&!errs.length;
