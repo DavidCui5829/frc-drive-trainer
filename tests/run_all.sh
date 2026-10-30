@@ -86,6 +86,8 @@ node api/turn.test.cjs || fail=1
 node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
 run robotpublish.mjs
+run robotpose.mjs "$D"
+node posediff.mjs || fail=1
 node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1
 node api/admin.test.cjs || fail=1
