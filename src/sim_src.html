@@ -219,7 +219,11 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .mall [aria-pressed=true]::after{content:'Selected';margin-left:auto;font:700 11px var(--f-body);letter-spacing:.1em;color:var(--fg-2)}
 .mseg2{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-3);align-items:center}
 .netrow{display:flex;gap:10px;align-items:baseline;margin:4px 0 12px}.netrow b{color:var(--gold-2)}
-.netrooms{margin:16px 0 0}.netrooms-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.netrooms{margin:16px 0 0}
+.netchk{display:grid;gap:5px;font-size:14px;line-height:1.5;color:var(--fg-2)}.netchk>div{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px}
+.netchk b{color:var(--text)}.netchk .ok{color:var(--ok)}.netchk .bad{color:var(--warn)}.netchk .nc-v{margin-top:4px;color:var(--text)}.netchk button{justify-self:start}
+.netwhy{margin:8px 0;padding:8px 10px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke)}.netwhy>div{display:block}
+@media (max-width:560px){.netchk>div{grid-template-columns:1fr;gap:0}}.netrooms-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px}
 .netrooms-l{display:grid;gap:6px}.netroom{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;column-gap:10px;row-gap:2px;align-items:center;padding:8px 10px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke)}
 .netroom .c{font:800 17px var(--f-display);letter-spacing:.08em;color:var(--gold-2)}.netroom .h{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.netroom .d{color:var(--fg-2);font-size:13px;white-space:nowrap}
 .netroom button{all:unset;cursor:pointer;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:34px;min-width:64px;padding:0 14px;border-radius:var(--r-2);background:var(--accent);color:var(--accent-ink);font:700 14px var(--f-body)}
@@ -688,7 +692,9 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mhint" id="netStatus" role="status"></div>
         <div class="mseg2" id="netRetryRow" hidden><button id="netRetry">Try again</button></div>
         <div class="netrooms" id="netRoomsBox"><div class="netrooms-h"><span class="mlab">Open rooms</span><button class="mlink" id="netRoomsRefresh">Refresh</button></div>
-          <div class="netrooms-l" id="netRooms" role="list"></div></div></div>
+          <div class="netrooms-l" id="netRooms" role="list"></div></div>
+        <div class="netrooms" id="netChkBox"><div class="netrooms-h"><span class="mlab">This network</span><button class="mlink" id="netChkGo">Check this network</button></div>
+          <div class="netchk" id="netChk" role="status"><span class="nc-d">Checks in a few seconds what online play can use on the network this computer is on.</span></div></div></div>
         <div class="mlab">Your robot</div>
         <div class="mseg2" id="onRob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
         <canvas class="rprev" id="onPrev" width="520" height="190"></canvas>
@@ -700,6 +706,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-head"><div class="lby-code"><span class="mlab">Room code</span><b id="netCodeOut">····</b></div>
             <div class="lby-copy"><button id="netCopyCode">Copy code</button><button id="netCopyLink">Copy link</button></div></div>
           <div class="lby-stat" id="netLobbyStat"></div>
+          <div class="netchk netwhy" id="netWhy" hidden></div>
           <div class="mhint" id="netLobbyHint" style="margin-top:0"></div>
           <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
           <div class="lby-teams" id="netSlots"></div>
@@ -949,7 +956,9 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 const NET={h:0.24};
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
-function netZone(slide){if(S.net===false||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
+// the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
+const netOn=P=>S.net!==false&&!(P||RP).noNet;
+function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
@@ -970,7 +979,7 @@ function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();let cz=top
   return cz;}
 const NET_SQ=0.02;   // m a foam fuel squeezes under a bar pressing on the net
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
-  const on=S.net!==false;RP.hop.top=B.top;RP.height=B.height;
+  const on=netOn();RP.hop.top=B.top;RP.height=B.height;
   // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
   let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*NET.h*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
 applyNet();
@@ -1003,7 +1012,7 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){return RP._base?RP._base.height:RP.height;}   // 9995: 22.2 in, under the 22.25 in trench
-function netTop(){return S.net!==false&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
+function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
@@ -3713,7 +3722,7 @@ function buildRealRobot(bot,colorMat,label){
     const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
     const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
-  if(S.net!==false&&RP.hop&&RP._base)grp.userData.net=buildNet(grp);
+  if(netOn()&&RP.hop&&RP._base)grp.userData.net=buildNet(grp);
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
   grp.userData.mods=modGroups;return grp;}
 /* hopper slots (robot-local) for showing held fuel */
@@ -4312,7 +4321,7 @@ const ROSTER=['5829','9995','mk5n'];
 if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
-function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=S.net!==false&&P.kind!=='none';
+function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
   const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   return [['Speed',(S.speedAt12*3.2808).toFixed(1)+' ft/s',S.speedAt12/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
@@ -4817,14 +4826,69 @@ function netPack(m){const hd={},bins=[];for(const k in m){if(NET_BIN.includes(k)
   hd._a=bins.map(x=>[x[0],x[1].byteLength]);
   const js=new TextEncoder().encode(JSON.stringify(hd));let n=4+js.length;for(const x of bins)n+=x[1].byteLength;const out=new Uint8Array(n);
   new DataView(out.buffer).setUint32(0,js.length);out.set(js,4);let o=4+js.length;for(const x of bins){out.set(new Uint8Array(x[1]),o);o+=x[1].byteLength;}return out.buffer;}
-/* how a link actually runs, for the room list: 'direct' (computer to computer) or 'relay' (through a TURN server: on
-   school Wi-Fi that blocks direct links; every message then goes via the relay's city). From the browser's own stats on
-   the selected candidate pair; checked every few seconds. */
-function netRoute(pc,cb){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{let pair=null;const by={};st.forEach(r=>{by[r.id]=r;});
+/* how a link actually runs, for the room list: 'LAN' (straight across the local network: both ends' local addresses),
+   'direct' (computer to computer across the internet) or 'relay' (through a TURN server; every message then goes via the
+   relay's city). From the browser's own stats on the selected candidate pair; checked every few seconds. On a relay link,
+   why (second argument): no pair of local addresses was ever tried (a hidden .local address the other computer couldn't
+   look up: the Wi-Fi doesn't pass those lookups), or local pairs were tried and got no answer (the Wi-Fi keeps
+   computers apart: client isolation, or different subnets). */
+const netPriv=a=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd]|fe80)/i.test(a||'');
+const NET_WHY={hidden:"Local addresses are hidden on this browser and this Wi-Fi didn't let the other computer look them up. Press 'Allow LAN links' on one computer, then rejoin.",
+  blocked:"Both computers tried each other's local address and got no answer: this Wi-Fi keeps computers apart (client isolation) or puts them on different subnets. No web page can get around that; a phone hotspot or your own router can.",
+  far:'No direct path between these networks, so the link goes through the relay.'};
+function netRouteOf(st){let pair=null;const by={};st.forEach(r=>{by[r.id]=r;});
   st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=by[r.selectedCandidatePairId];});
   if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))pair=pair||r;});
-  if(!pair)return;const l=by[pair.localCandidateId]||{},rm=by[pair.remoteCandidateId]||{};
-  cb(l.candidateType==='relay'||rm.candidateType==='relay'?'relay':'direct');}).catch(()=>{});}
+  if(!pair)return null;const l=by[pair.localCandidateId]||{},rm=by[pair.remoteCandidateId]||{};
+  if(l.candidateType!=='relay'&&rm.candidateType!=='relay')return [l.candidateType==='host'&&(rm.candidateType==='host'||rm.candidateType==='prflx'&&netPriv(rm.address))?'LAN':'direct',''];
+  let fail=0,live=0,hidden=false;st.forEach(r=>{if(r.type!=='candidate-pair')return;const x=by[r.localCandidateId]||{},y=by[r.remoteCandidateId]||{};
+    if(x.candidateType==='host'&&y.candidateType==='host'){if(r.state==='failed')fail++;else if(r.state!=='succeeded')live++;}});
+  st.forEach(r=>{if((r.type==='local-candidate'||r.type==='remote-candidate')&&r.candidateType==='host'&&(!r.address||/\.local$/.test(r.address)))hidden=true;});
+  return ['relay',fail?'blocked':live?'':hidden?'hidden':'far'];}
+function netRoute(pc,cb){if(!pc||!pc.getStats)return;pc.getStats().then(st=>{const r=netRouteOf(st);if(r)cb(r[0],r[1]);}).catch(()=>{});}
+/* 'Allow LAN links': Chrome and Edge hide this computer's local address behind a random .local name, which the other
+   computer has to look up over the Wi-Fi (multicast), and school Wi-Fi usually drops those lookups. Once the page may
+   use the microphone the browser gives the real local address instead (the microphone is opened and closed at once,
+   nothing is recorded); one computer showing it is enough for two to link. The permission stays with the site. */
+let NET_LANOK=false;
+function netLanCheck(){try{if(navigator.permissions)navigator.permissions.query({name:'microphone'}).then(p=>{NET_LANOK=p.state==='granted';},()=>{});}catch(e){}}
+netLanCheck();
+function netLanAllow(done){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast("This browser can't show local addresses.",true);return;}
+  navigator.mediaDevices.getUserMedia({audio:true}).then(m=>{m.getTracks().forEach(t=>t.stop());NET_LANOK=true;toast('LAN links allowed. Rejoin the room (or check again) to use them.');if(done)done();},
+    ()=>toast('Microphone permission was refused or blocked, so the local address stays hidden. On a school laptop the admin may block it.',true));}
+/* network check (Online screen): what this computer can use on this network, in a few seconds. It gathers its own
+   connection addresses, as a call would: local (host; hidden as a .local name unless LAN links are allowed), public
+   (srflx, from the two STUN servers; two different outside ports for the same computer = a strict router) and relay
+   (TURN from /api/turn, by protocol), with how long each took, plus a call to the connection server (PeerJS). Whether
+   two computers on this Wi-Fi can reach each other needs both of them: the room screen shows that (LAN / relay, why). */
+function netProbe(cb){const t0=performance.now(),R={host:[],hidden:false,pub:[],relay:[],sig:null,stun:null,ms:0};let pc=null,fin=false;
+  const end=()=>{if(fin)return;fin=true;R.ms=Math.round(performance.now()-t0);try{pc&&pc.close();}catch(e){}if(R.sig!==null)cb(R);else R.wait=true;};
+  try{const ctl=window.AbortController?new AbortController():null;setTimeout(()=>ctl&&ctl.abort(),6000);
+    fetch('https://0.peerjs.com/peerjs/id?ts='+Date.now(),{cache:'no-store',mode:'no-cors',signal:ctl&&ctl.signal}).then(()=>Math.round(performance.now()-t0),()=>false)
+      .then(v=>{R.sig=v;if(R.wait)cb(R);});}catch(e){R.sig=false;}
+  netIce(ice=>{const servers=ice.iceServers.slice();for(const x of NET_ICE.iceServers)if(!servers.some(y=>String(y.urls)===x.urls))servers.push(x);
+    try{pc=new RTCPeerConnection({iceServers:servers});pc.createDataChannel('probe');}catch(e){R.err=true;end();return;}
+    pc.onicecandidate=e=>{const c=e.candidate;if(!c){end();return;}const line=c.candidate||'',f=line.split(' ');
+      const type=c.type||(line.match(/ typ (\w+)/)||[])[1],addr=c.address||f[4]||'',port=+(c.port||f[5]),proto=(c.protocol||f[2]||'').toLowerCase(),url=e.url||c.url||'',t=Math.round(performance.now()-t0);
+      if(type==='host'){if(/\.local$/.test(addr))R.hidden=true;else if(addr&&!R.host.includes(addr)&&!/:/.test(addr))R.host.push(addr);}
+      else if(type==='srflx'){R.pub.push({addr,port,url,t});if(R.stun==null)R.stun=t;}
+      else if(type==='relay'){const rp=(c.relayProtocol||(/^turns:/.test(url)?'tls':/transport=tcp/.test(url)?'tcp':'udp')).toLowerCase();R.relay.push({proto:rp,t});}};
+    pc.setLocalDescription&&pc.createOffer().then(o=>pc.setLocalDescription(o)).catch(()=>{R.err=true;end();});
+    setTimeout(end,7000);});}
+// the check's result, in words: one line per part, then what to do next
+function netProbeHtml(R){const ok=t=>`<b class="ok">${t}</b>`,bad=t=>`<b class="bad">${t}</b>`,row=(k,v)=>`<div><span>${k}</span><span>${v}</span></div>`;let h='';
+  if(R.err)return row('Online play',bad("this browser can't make connections (WebRTC is off or missing)"));
+  h+=row('Connection server',R.sig?ok('reached')+` in ${R.sig} ms`:bad("can't reach 0.peerjs.com")+': rooms cannot open on this network');
+  h+=row('Local address',R.host.length?ok(R.host.map(esc).join(', '))+' (visible: other computers here can find it)':R.hidden?bad('hidden')+' behind a .local name; computers on this Wi-Fi can only find it if the Wi-Fi passes the lookup':'none found');
+  const ports=new Set(R.pub.filter(p=>!/:/.test(p.addr)).map(p=>p.port));
+  h+=row('Direct internet links',R.pub.length?ok('open')+` (STUN answered in ${R.stun} ms)`+(ports.size>1?'; '+bad('strict router')+': a new outside port for each server, so direct links to other networks fail (same-Wi-Fi links can still work)':'; friendly router'):bad('blocked')+' (no UDP out): links go through the relay');
+  const rl=[...new Set(R.relay.map(r=>r.proto))],rt=R.relay.length?Math.min(...R.relay.map(r=>r.t)):0;
+  h+=row('Relay',rl.length?ok('reached')+` over ${rl.map(p=>p.toUpperCase()).join(', ')}, about ${Math.round(rt/2)} ms away`:bad('not reached')+(R.pub.length?'':': online play will not work here'));
+  h+=`<div class="nc-v">${!R.sig?"Online play can't start on this network.":R.hidden?"Two computers on the same school Wi-Fi often can't find each other's hidden address. Allow LAN links here (it asks for the microphone; nothing is recorded), then host a room and join it from a second computer: the room screen says <b>LAN</b> if they link directly, or why not.":'Next: host a room here and join it from a second computer on this Wi-Fi. The room screen says <b>LAN</b> if they link directly (lowest delay), or why they use the relay.'}</div>`;
+  if(R.hidden&&!NET_LANOK)h+='<button class="mlink" data-lan="1">Allow LAN links</button>';
+  return h;}
+function netCheckRun(){const el=$('netChk'),b=$('netChkGo');if(!el||b.disabled)return;b.disabled=true;el.innerHTML='<span class="nc-d">Checking… (up to 7 s)</span>';
+  netProbe(R=>{b.disabled=false;b.textContent='Check again';el.innerHTML=netProbeHtml(R);const a=el.querySelector('[data-lan]');if(a)a.onclick=()=>netLanAllow(netCheckRun);});}
 function netUnpack(buf){const jl=new DataView(buf).getUint32(0),m=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,jl)));let o=4+jl;
   for(const [k,len] of m._a||[]){m[k]=buf.slice(o,o+len);o+=len;}delete m._a;
   if(m.rbf){const f=new Float32Array(m.rbf);let j=0;m.rb=m.rl.map((n,ri)=>{const st=new Map(m.rs[ri]),row=[];for(let i=0;i<n;i++)row.push(st.has(i)?st.get(i):f[j++]);return row;});delete m.rbf;delete m.rs;delete m.rl;}
@@ -4943,7 +5007,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
-  for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,r=>{const c=ONL.conns.get(conn);if(c)c.route=r;});}
+  for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=w;}});}
   ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;
   // fuel: a keyframe (the whole table) once a second, when the fuel count changes and when a driver joins, sent on the
   // reliable channel; every other snapshot carries only the fuel that differs from the last keyframe, so a lost one
@@ -5034,7 +5098,7 @@ function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEn
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
   if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0)collideBot(P);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
-  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,r=>{ONL.route=r;});}}
+  if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
@@ -5115,7 +5179,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
@@ -5278,6 +5342,9 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
       if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||!r.route?'':' · '+r.route}</small></div>`;
       else h+=`<button class="lby-slot open" data-al="${al}" data-st="${st}"${lock?' disabled':''}><span class="n">${st}</span><b>Open</b><span class="tags"></span><small>${lock?'Match running':'Move here'}</small></button>`;}
     h+='</div>';}
+  const why=host?[...new Set(SPLIT.c.filter(c=>c.why).map(c=>c.why))]:ONL.why?[ONL.why]:[],wel=$('netWhy');
+  const wh=why.length?`<div><b>Relay link</b>${host&&SPLIT.c.length>2?' (to '+esc(SPLIT.c.filter(c=>c.why).map(c=>c.name).join(', '))+')':''}: ${why.map(w=>esc(NET_WHY[w])).join(' ')}</div>`+(why.includes('hidden')&&!NET_LANOK?'<button class="mlink" data-lan="1">Allow LAN links</button>':''):'';
+  wel.hidden=!wh;if(wel.dataset.h!==wh){wel.innerHTML=wh;wel.dataset.h=wh;const a=wel.querySelector('[data-lan]');if(a)a.onclick=()=>netLanAllow(()=>{wel.dataset.h='';netUi();});}
   const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));}
   const k=rkey(),I=RINFO[k];$('lbyRob').innerHTML=`<b>${esc(I.num)}</b><span>${esc(I.name)}</span>`;
   document.querySelectorAll('#lbyRobs button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});
@@ -5292,7 +5359,7 @@ $('netHost').onclick=()=>netHost();$('netJoin').onclick=()=>netJoin($('netCodeIn
 $('netCodeIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')netJoin($('netCodeIn').value);});
 $('netCodeIn').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v;});
 $('netCancel').onclick=()=>{netLeave();netSay('Stopped.');};
-$('netRoomsRefresh').onclick=()=>roomsFetch();
+$('netRoomsRefresh').onclick=()=>roomsFetch();$('netChkGo').onclick=()=>netCheckRun();
 $('netPub').onchange=e=>{try{localStorage.setItem('drivetrainer5829room',e.target.checked?'1':'0');}catch(x){}roomsPublish(true);};$('netRetry').onclick=()=>{$('netRetryRow').hidden=true;if(ONL.try)ONL.try();};
 $('netLeaveB').onclick=()=>{netLeave();netSay('You left the room.');};$('netDrive').onclick=()=>closeMenu();
 $('netRename').onclick=()=>openNameDlg();$('netRename2').onclick=()=>openNameDlg();$('netSwitch').onclick=()=>netSwitchAl();

@@ -63,6 +63,8 @@ try {
   // only three pages' worth of CPU on a software-rendering test machine: the reviewer is done, and the driver's page waits
   // (paused, not drawing) until step 4, so the fresh browser below loads in time
   await B.close(); await a.evaluate(() => { window.__noDraw = 1; paused = true; });
+  // the driver's Robots screen draws the draft's preview (so removing it later must take it out of the preview scene)
+  R.draftPreview = await a.evaluate(() => { nav('robots'); const ok = !!pvObj(RI_EDITOR.draft.key); nav('rimport'); return ok; });   // back to the editor: the Robots screen keeps animating previews
   // 3. approve; a fresh browser finds it on the Robots screen, drives it, and starts on it after a reload
   R.approve = (await owner('/api/robots?approve=' + R.sub.id, { method: 'POST' })).status;
   const C = await newCtx(seed), c = await open(C, U + '/', 'fresh');
@@ -80,10 +82,17 @@ try {
   await a.evaluate(() => { nav('back'); nav('rimport'); });
   await a.waitForFunction(() => RI_EDITOR.draft.sub.status === 'approved', null, { timeout: 30000 }).catch(() => {});
   R.driverSees = await a.evaluate(() => RI_EDITOR.draft.sub.status);
+  // the driver's Robots screen lists it once: the published robot, not the draft beside it
+  R.driverDraftKey = await a.evaluate(() => RI_EDITOR.draft.key);
+  await a.evaluate(() => nav('robots'));
+  await a.waitForFunction(id => ROSTER.includes(id), R.sub.id, { timeout: 60000 }).catch(() => {});
+  R.driverRoster = await a.evaluate(([id, dk]) => ({ published: ROSTER.includes(id), draft: ROSTER.includes(dk),
+    // every robot model in the preview scene belongs to a listed preview (none left over, drawn into every tile)
+    orphans: PV.scene.children.filter(o => o.userData && o.userData.pvR != null && !Object.values(PV.objs).includes(o)).length }), [R.sub.id, R.driverDraftKey]);
 } catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); await stop(1); }
 console.log(JSON.stringify(R));
 const id = R.sub && R.sub.id, ok = R.api === '/api/robots' && R.roles.join() === 'slide,turret' && R.draftDrive.moved > 0.3 && R.draftDrive.shot > 0 && R.draftDrive.turretTurned && R.draftDrive.comps.includes('comp_0') &&
   R.sub.status === 'pending' && /^c[0-9a-f]{8}$/.test(id) && R.pending && R.pending.status === 'pending' && R.pending.team === '9999' && R.pending.by === 'Builder' && R.pending.tris > 0 && R.publicBefore === 0 &&
   R.review.key === id && R.review.moved > 0.3 && R.approve === 'approved' && R.tile.tile && R.community.key === id && R.community.moved > 0.3 && R.community.shot > 0 && /not ranked/.test(R.community.lb) &&
-  R.bootRobot === id && R.driverSees === 'approved' && !errs.length;
+  R.bootRobot === id && R.driverSees === 'approved' && R.driverRoster.published && !R.driverRoster.draft && R.draftPreview && R.driverRoster.orphans === 0 && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await stop(ok ? 0 : 1);   // run_all.sh looks for a line that is just FAIL

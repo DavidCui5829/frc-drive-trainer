@@ -49,6 +49,7 @@ run online_tabs.mjs "$D"
 run lobby.mjs "$D"
 run rooms.mjs "$D"
 run netice.mjs "$D"
+run netcheck.mjs "$D"
 run onlineauto.mjs "$D"
 run autopick.mjs "$D"
 run netjitter.mjs "$D"
@@ -89,6 +90,7 @@ node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
 run robotpublish.mjs
 run robotpose.mjs "$D"
+run robotmirage.mjs "$D"
 node posediff.mjs || fail=1
 node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1

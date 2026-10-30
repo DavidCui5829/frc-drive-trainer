@@ -263,10 +263,11 @@ function sym3(A) {   // 3x3 symmetric eigen (Jacobi): values high to low, vector
   return { val: o.map(i => Math.max(0, a[i][i])), vec: o.map(i => [v[0][i], v[1][i], v[2][i]]) };
 }
 // area moments of every connected piece of a mesh list: [{mesh, tris, area, c, val, ax (signed main axes), box, sym}]
-function shapeInfo(meshes) {
+function shapeInfo(meshes, whole) {
   const out = [];
   meshes.forEach((m, mi) => {
-    const P = m.pieces || pieces(m.V, m.ix), V = m.V, n = P.id.length, acc = Array.from({ length: P.count }, () => ({ a: 0, s: [0, 0, 0], M: [0, 0, 0, 0, 0, 0], tris: [] }));
+    // whole: the mesh as one body (a pulley with its set screw is still round)
+    const nT = (m.ix ? m.ix.length : m.V.length / 3) / 3, P = whole ? (() => { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; for (let i = 0; i < m.V.length; i += 3) for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], m.V[i + k]); b[k + 3] = Math.max(b[k + 3], m.V[i + k]); } return { id: new Int32Array(nT), count: 1, box: [b] }; })() : (m.pieces || pieces(m.V, m.ix)), V = m.V, n = P.id.length, acc = Array.from({ length: P.count }, () => ({ a: 0, s: [0, 0, 0], M: [0, 0, 0, 0, 0, 0], tris: [] }));
     for (let t = 0; t < n; t++) {
       const k = P.id[t], A = acc[k]; A.tris.push(t);
       const i0 = (m.ix ? m.ix[t * 3] : t * 3) * 3, i1 = (m.ix ? m.ix[t * 3 + 1] : t * 3 + 1) * 3, i2 = (m.ix ? m.ix[t * 3 + 2] : t * 3 + 2) * 3, ar = area(V, i0, i1, i2);
@@ -360,6 +361,64 @@ function diffShapes(meshesA, meshesB, opts) {
   const keep = finishGroups(groups, opts || {}, notes);
   return { groups: keep, fixed, bent, pieces: SA.length, notes, byShape: true };
 }
+/* Moving parts from each part's own motion. When both exports have the same parts in the same order (two exports of one
+   assembly, at any detail level), each part's placement in the two files gives its motion exactly (motions[i]: rigid
+   {q, t} in the robot frame, or null when it did not move). No shapes are guessed:
+   - a part whose box corners moved under 1.5 mm stayed still; a round part that only spun about its own axis (a
+     wheel, roller or bearing turned by a mate) counts as still too;
+   - parts go together when their motions agree within 3 mm over the part; a round part also joins a group that
+     carries it with only its own spin different;
+   - lopsided, large parts first, so a group's motion is its frame's, not a spinning roller's. */
+const corners = b => { const L = []; for (const x of [b[0], b[3]]) for (const y of [b[1], b[4]]) for (const z of [b[2], b[5]]) L.push([x, y, z]); return L; };
+const motionGap = (T1, T2, b) => Math.max(...corners(b).map(p => { const u = apply(T1, p), v = apply(T2, p); return Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]); }));
+const I0 = { q: [1, 0, 0, 0], t: [0, 0, 0] };
+// a piece's shape after motion T (centre and axes moved, spreads unchanged)
+const moveInfo = (a, T) => Object.assign({}, a, { c: apply(T, a.c), ax: a.ax.map(v => qRot(T.q, v)) });
+function diffMotions(meshes, motions, opts) {
+  opts = opts || {}; const notes = [], items = []; let fixed = 0, spun = 0, total = 0;
+  meshes.forEach((m, i) => {
+    const T = motions[i], nt = (m.ix ? m.ix.length : m.V.length / 3) / 3; if (!nt) return;
+    const Wh = shapeInfo([m], true)[0]; if (!Wh) { fixed += nt; return; }
+    const b = Wh.box, area = Wh.area; total += area;
+    if (!T || motionGap(T, I0, b) < 0.0015) { fixed += nt; return; }
+    // spinning in place: a round part landing on itself (same centre, same axes) after its motion
+    const round = Wh.sym, P = [Wh];
+    if (round && lands(I0, Wh, moveInfo(Wh, T), 0.0015)) { fixed += nt; spun += nt; return; }
+    items.push({ mesh: i, nt, T, box: b, P, round, area });
+  });
+  items.sort((x, y) => (x.round - y.round) || (y.area - x.area));
+  const groups = [];
+  for (const it of items) {
+    let g = groups.find(G => motionGap(G.T, it.T, it.box) < 0.003);
+    // a round part carried by a group, spinning on its own axis as well
+    if (!g && it.round) g = groups.find(G => it.P.every(x => lands(G.T, x, moveInfo(x, it.T), 0.003)));
+    if (!g) groups.push(g = { T: it.T, parts: [], tris: 0, area: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] });
+    g.parts.push({ mesh: it.mesh, tris: Array.from({ length: it.nt }, (_, k) => k) }); g.tris += it.nt; g.area += it.area;
+    for (let k = 0; k < 3; k++) { g.box[k] = Math.min(g.box[k], it.box[k]); g.box[k + 3] = Math.max(g.box[k + 3], it.box[k + 3]); }
+  }
+  if (spun) notes.push(Math.round(spun) + ' triangles only spun in place (wheels, rollers): left with the robot');
+  // a mechanism is a real share of the robot: on a full robot export (Mirage) every mechanism was over 2 % of its surface
+  // and chain links, belts and loose gears that moved were all under 0.05 %; under 0.5 % stays with the robot
+  const minShare = opts.minShare != null ? opts.minShare : 0.005, small = groups.filter(g => g.area < minShare * total);
+  if (small.length) notes.push(small.length + ' small moving parts (chains, belts, gears: under ' + (minShare * 100) + ' % of the robot) left with the robot');
+  const keep = finishGroups(groups.filter(g => g.area >= minShare * total), opts, notes);
+  return { groups: keep, fixed, bent: 0, pieces: meshes.length, notes, byParts: true };
+}
+// a rigid motion from two 4x4 column-major matrices (robot frame): M = B * A^-1, as {q, t}; null when it is not rigid
+function motionOf(A, B) {
+  const inv = m => { const a = m, o = new Array(16), r = [[a[0], a[4], a[8]], [a[1], a[5], a[9]], [a[2], a[6], a[10]]];
+    const det = r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0]) + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]); if (Math.abs(det) < 1e-12) return null;
+    const c = (i, j) => { const m2 = r.filter((_, k) => k !== i).map(row => row.filter((_, k) => k !== j)); return ((i + j) % 2 ? -1 : 1) * (m2[0][0] * m2[1][1] - m2[0][1] * m2[1][0]); };
+    const R = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[i][j] = c(j, i) / det;
+    const t = [a[12], a[13], a[14]], ti = [0, 1, 2].map(i => -(R[i][0] * t[0] + R[i][1] * t[1] + R[i][2] * t[2]));
+    return [R[0][0], R[1][0], R[2][0], 0, R[0][1], R[1][1], R[2][1], 0, R[0][2], R[1][2], R[2][2], 0, ti[0], ti[1], ti[2], 1]; };
+  const Ai = inv(A); if (!Ai) return null; const M = mul(B, Ai);
+  // its 3x3 part must be a rotation (no scale or mirror) to be a part moving
+  const cols = [0, 1, 2].map(k => [M[k * 4], M[k * 4 + 1], M[k * 4 + 2]]);
+  if (cols.some(c => Math.abs(Math.hypot(...c) - 1) > 1e-3)) return null;
+  const P = [], Q = []; for (const p of [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]]) { P.push(...p); Q.push(M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]); }
+  const f = rigidFit(Float64Array.from(P), Float64Array.from(Q)); return f.rms < 1e-4 ? { q: f.q, t: f.t } : null;
+}
 function diffPoses(meshesA, meshesB, opts) {
   opts = opts || {}; const still = opts.still || 0.0015, bentTol = opts.bent || 0.002, notes = [];
   // the same points in the same order: compare point for point. Otherwise (re-tessellated, re-ordered, merged differently)
@@ -399,5 +458,5 @@ function diffPoses(meshesA, meshesB, opts) {
   return { groups: keep, fixed, bent, pieces: nPieces, notes };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, shapeInfo, rigidFit, describe };
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe };
 })(typeof window !== 'undefined' ? window : globalThis);

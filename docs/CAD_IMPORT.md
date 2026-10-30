@@ -49,6 +49,22 @@ where each part sits), so `RobotCAD.diffPoses` (src/robot_cad.js) compares them 
 - a group whose motion is a turret's (vertical axis) followed by a level hinge of its own, sitting on that turret, is
   the turret's child with that hinge (a hood).
 
+**First choice: each part's placement.** Two exports of one assembly (Onshape) have the same parts in the same order,
+even at different detail levels; each part's placement (its node's transform) gives its motion exactly
+(`RobotCAD.motionOf`, `RobotCAD.diffMotions`). A part whose box moved under 1.5 mm is still; a round part that only spun
+on its own axis (wheel, roller, bearing) is still too; parts whose motions agree within 3 mm form one group, round parts
+also join a group that carries them while they spin. Groups under 0.5 % of the robot's surface (chain links, belts, loose
+gears that moved; on Mirage every real mechanism was over 2 % and every such group under 0.05 %) stay with the robot.
+Tested on the Mirage public release (69 547 parts, the moved file at twice the detail): exactly the two turrets, a hood
+riding on each, the intake swing (109.9 deg) and the hopper slide (0.305 m), in about 3 s (`tests/posediff.mjs`) and in
+the editor (`tests/robotmirage.mjs`). When the placements show nothing moved (a file whose points were moved instead of
+its parts), the editor falls back to the methods below.
+
+**The front** is turned to the side the moving parts reach furthest out past the bumpers in the moved pose (the intake
+side), unless the person set the front; turning the front again finds the moving parts again in the new frame. With both
+files picked at once, a name word moved / deployed / extended / out / open / up marks the moved file and stowed / rest /
+home / start / retracted the rest file (underscores and dashes count as spaces).
+
 When the two files are not point for point alike (another tessellation, mesh order or merging: a different export
 setting, or a file saved again by another program), `RobotCAD.diffShapes` matches pieces by shape instead: each piece's
 surface area, centre and the spread of its surface along its three main axes (area moments, independent of how it is
