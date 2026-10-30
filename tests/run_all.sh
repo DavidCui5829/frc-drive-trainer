@@ -82,6 +82,7 @@ run chasecam.mjs "$D"
 run aimhold.mjs "$D"
 run aimstep.mjs "$D"
 run pin.mjs "$D"
+run fouls.mjs "$D"
 node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1

@@ -451,15 +451,15 @@ and 72 % of the horizontal speed.
 
 ### 4.8 Defender
 
-`defenderBrain()` drives the opposing robot and `defenderRules()` referees it (tests can replace the brain; the referee
-still runs). The defender sees the driver with a reaction delay and extrapolates their velocity, leads toward whatever the
+`defenderBrain()` drives the opposing robot; the referee (`refStep()`, 4.10) calls its fouls like any other robot's
+(tests can replace the brain; the referee still runs). The defender sees the driver with a reaction delay and extrapolates their velocity, leads toward whatever the
 drill or game says they want next (target, gate, loading station), and guards: it shadows the driver between them and the
 score pose in Cycles, or their hub once they carry fuel or are in their alliance zone. It drives around field elements
 with A* on a 25 cm grid over the collision map (bumps cost 3×; below 2.5 m/s it cannot climb them, so it uses the trench
 lanes) and keeps its bumpers square to the lane while doing so. Settings → General → *Defender skill* sets reaction time,
 prediction, lead, guarding and ramming speed (Easy / Normal / Hard); *Defender speed* is its top speed.
 
-Rules it follows (2026 Game Manual, TU22) and the referee checks:
+Rules it follows (2026 Game Manual, TU22):
 
 | Rule | What the defender does |
 |---|---|
@@ -468,8 +468,25 @@ Rules it follows (2026 Game Manual, TU22) and the referee checks:
 | G403 AUTO | Stays on its own side of the CENTER LINE. Referee: MAJOR FOUL for crossing, plus one per contact while across |
 | G416 | Closing speed near the driver is capped (no ramming) |
 
-Fouls credit the driver's alliance (MINOR 5, MAJOR 15, Table 6-6) on the results screen; the leaderboard keeps the fuel
-score only. Settings → Display → *Defender foul pop-ups* turns the on-screen foul note off.
+### 4.10 Referee (fouls for every robot)
+
+`refStep()` runs every 20 ms in every mode (free drive, drills, practice matches, splitscreen, and online on the host's
+page) for every robot on the field: you, player 2 or the online drivers, and the defender. Online joiners get the calls
+relayed from the host and the foul points in the snapshot.
+
+| Rule | Called when | Foul |
+|---|---|---|
+| G403 AUTO | A robot's bumpers are completely across the CENTER LINE in AUTO; and each contact with an opponent while across | MAJOR each |
+| G407 | Fuel scores in a robot's own hub after it was launched with the bumpers completely outside the alliance zone (for example a ferry shot that drops in) | MAJOR |
+| G408 | Fuel released by the hub rides on top of a robot for more than 3 s (MOMENTARY) before touching anything else. Intakes only take fuel off the carpet, which already counts as touching something else | MINOR |
+| G418 PINS | Between any two opponents, as in 4.8 (count shown on the HUD; in splitscreen it names who pins whom) | MINOR past 3 s, MAJOR every further 3 s |
+| G420 TOWER | Last 30 s of a match: contact with an opponent touching its own tower, whoever starts it | MAJOR per contact |
+
+In a match a foul credits the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul points* on the results
+screen; the leaderboard keeps the fuel score only. Outside a match (free drive, drills) fouls are shown and tallied
+(`GAME.foulN`) but score nothing. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
+they need a referee's read of intent or damage: G404, G416/G417 (damage, tipping), G410/G412 (field interaction), and the
+"push or redirect" part of G408. G405 cannot happen: the field walls keep fuel in.
 
 ### 4.9 PathPlanner autos
 
@@ -860,6 +877,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
 | `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
 | `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
+| `fouls.mjs` | referee in every mode: G403 in AUTO (and not outside it), G407 from outside the zone, G408 hub fuel carried, splitscreen G418 pin and G420 tower contact between the drivers; points only in matches |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 | `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |

@@ -1391,12 +1391,12 @@ function collideBot(b){
    like fuel on the floor does, and a deployed intake below its roller height (APP_TOP); coming down onto the top it lands
    there and bounces (it rolls off as the robot moves) */
 const APP_TOP=0.30;
-function airVsBots(o,pz,bots,tops,ins){const R=BALL_R;
+function airVsBots(o,pz,bots,tops,ins,dt){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
   bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
     // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
     // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
-    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);o.vx+=(sx-o.vx)*0.3;o.vy+=(sy-o.vy)*0.3;o.rideOn=b;o.rideT=simTime;}
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);o.vx+=(sx-o.vx)*0.3;o.vy+=(sy-o.vy)*0.3;o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
   for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
@@ -1447,7 +1447,7 @@ let balls=[];
 /* ---------------- REBUILT gameplay: fuel states, intake, hopper, shooting / dumping, hub scoring ----------------
    fuel states: 'floor' (rolling on carpet / bumps), 'air' (ballistic), 'held' (in a robot hopper),
    'hub' (inside a hub, exits on the neutral side), 'store' (outpost supply behind the alliance wall) */
-const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},hpPts:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0,foulPtsOpp:0,foulsMe:0};
+const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},hpPts:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulAl:{blue:0,red:0},foulN:{blue:0,red:0}};
 let RS={held:0,deploy:0,want:false,shoot:false,eject:false,turret:0,turretT:0,hood:0,cool:0,capTok:0,ejCool:0,feedCool:0,lastShot:-9,inZone:false,ferry:false};
 const hasMech=()=>RP.kind!=='none';
 const hubOf=al=>RB.hubs.find(h=>h.alliance===al);
@@ -1817,7 +1817,7 @@ function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c
   const scale=clamp(RS.rpm/Math.max(1,rpmT||RS.rpmT||1),0.55,1.08),el=(90-RS.hoodDeg)*Math.PI/180;
   const yaw=turret?b.th+RS.turret+(Math.random()-0.5)*0.025:b.th+Math.PI+(Math.random()-0.5)*0.02,e2=el+(Math.random()-0.5)*0.015,sp=sol.v*scale*(1+(Math.random()-0.5)*0.03);
   const ox=turret?px+Math.cos(yaw)*RP.turret.muzzle:b.x+SH.x*c-lane*s,oy=turret?py+Math.sin(yaw)*RP.turret.muzzle:b.y+SH.x*s+lane*c;
-  o.st='air';o.from=b;o.fromT=simTime;o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
+  o.st='air';o.from=b;o.fromT=simTime;o.lAl=ownAl();o.lOut=launchOutOfZone(b);o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
   RS.rpm-=SH.dip;RS.lastShot=simTime;RS.shotLog.push(simTime);if(RS.shotLog.length>40)RS.shotLog.shift();blip(turret?150:110,0.05,0.06,turret?'square':'sawtooth');}
 const bpsNow=()=>{const L2=RS.shotLog;let n=0;for(const t of L2)if(simTime-t<1)n++;return n;};
 function stepShooter(dt){
@@ -1925,7 +1925,7 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
 function scoreHub(o,h){o.inHub=null;o.st='hub';o.t=0.5+Math.random()*0.6;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
   if(o.hp){if(live)GAME.hpPts[h.alliance]++;if(HP[o.hp])HP[o.hp].made++;o.hp=null;}
   if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}
-  else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}o.shot=false;}
+  else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}refScored(o,h);o.shot=false;}
 // highest / lowest obstacle surface in the 2 cm cell under (x,y): fuel in the air hits the trench, tower, guardrails, walls
 function fieldTop(x,y){if(!FMAP.top)return 0;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 0;return FMAP.top[j*FMAP.NX+i]/100;}
 function fieldLow(x,y){const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 9;return FMAP.minz[j*FMAP.NX+i]/1000;}
@@ -1942,6 +1942,7 @@ function stepAir(o,dt){
   // field structures (trench, tower, guardrails, walls; hubs are handled below): land on top, or bounce off the side
   if(FMAP.top){const sp2=Math.hypot(o.vx,o.vy)||1,lx=o.x+o.vx/sp2*BALL_R*0.7,ly=o.y+o.vy/sp2*BALL_R*0.7;
     if(airBlocked(lx,ly,o.z)){const T=fieldTop(lx,ly);
+      o.hubF=false;
       if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;if(o.vz<0)o.vz=-o.vz*0.35;o.vx*=0.85;o.vy*=0.85;}
       else{const bx=airBlocked(lx,py0,o.z),by=airBlocked(px0,ly,o.z);if(bx||!by)o.vx=-o.vx*0.4;if(by||!bx)o.vy=-o.vy*0.4;o.x=px0;o.y=py0;}
       o.lift=0;o.kd=0;}}
@@ -1962,9 +1963,10 @@ function stepAir(o,dt){
   if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.4;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.4;}
   if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.4;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.4;}
   const gz=bumpAt(o.x,o.y)+BALL_R;
-  if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;o.hp=null;}}
+  if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;o.hubF=false;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;o.hp=null;}}
 }
 function stepHubBall(o,dt){o.t-=dt;if(o.t>0)return;const h=hubOf(o.al),n=o.al==='blue'?1:-1;
+  o.hubF=true;o.ctlBy=null;o.ctlT=0;o.ctlF=false;   // G408: released by the hub, touched nothing yet
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
 // fuel-fuel contacts: 16 cm cells, rebuilt by counting sort each pass into flat typed arrays (no per-pass allocations)
@@ -1994,7 +1996,7 @@ function stepBallsRebuilt(dt0,full){
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full){GL.length=0;stepHP(dt);}
   for(const o of balls){
-    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.6)airVsBots(o,pz,bots,tops,ins);continue;}
+    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.6)airVsBots(o,pz,bots,tops,ins,dt0);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);
@@ -2261,22 +2263,24 @@ const DEF_LV={easy:{react:0.35,look:0.2,lead:0.3,ram:1.2,guard:false,slack:0.6},
   normal:{react:0.15,look:0.5,lead:0.55,ram:2.0,guard:true,slack:0.3},
   hard:{react:0.05,look:0.9,lead:0.8,ram:2.6,guard:true,slack:0.1}};
 const PIN_SEP=1.83,PIN_T=3,FOUL_PTS={minor:5,major:15};
-const DEF={seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0,touch:false,crossed:false,autoTouch:false,towerTouch:false};
+const DEF={seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0};
 function defLv(){return DEF_LV[S.defLevel]||DEF_LV.normal;}
-function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,touch:false,crossed:false,autoTouch:false,towerTouch:false});}
+function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null});}
 // bumper-to-bumper gap between two robots (separating-axis lower bound; negative = overlapping)
 function botGap(a,b){const dx=b.x-a.x,dy=b.y-a.y;let g=-1e9;
   for(const [r,o] of [[a,b],[b,a]])for(const th of [r.th,r.th+Math.PI/2]){const nx=Math.cos(th),ny=Math.sin(th);
     const ext=q=>Math.abs(q.hx*Math.cos(q.th-th))+Math.abs(q.hy*Math.sin(q.th-th));g=Math.max(g,Math.abs(dx*nx+dy*ny)-ext(r)-ext(o));}
   return g;}
-// the driver's TOWER (blue box in RB, mirrored for red) and whether the player's bumpers touch it
-function ownTower(){const t=RB.tower;if(S.alliance!=='red')return t;const [x0,y0]=rbMirror(t.x1,t.y1),[x1,y1]=rbMirror(t.x0,t.y0);return {x0,x1,y0,y1};}
-function touchingTower(b){const t=ownTower(),c=Math.cos(b.th),s=Math.sin(b.th),m=0.04;
+// an alliance's TOWER (blue box in RB, mirrored for red; default the driver's) and whether a robot's bumpers touch it
+function ownTower(al=ownAl()){const t=RB.tower;if(al!=='red')return t;const [x0,y0]=rbMirror(t.x1,t.y1),[x1,y1]=rbMirror(t.x0,t.y0);return {x0,x1,y0,y1};}
+function touchingTower(b,al=ownAl()){const t=ownTower(al),c=Math.cos(b.th),s=Math.sin(b.th),m=0.04;
   for(const [lx,ly] of botPts(b)){const x=b.x+lx*c-ly*s,y=b.y+lx*s+ly*c;if(x>t.x0-m&&x<t.x1+m&&y>t.y0-m&&y<t.y1+m)return true;}return false;}
 const towerProtected=()=>FM==='rebuilt'&&match.on&&match.phase==='teleop'&&match.t<=30;
 const inAuto=()=>match.on&&match.phase==='auto';
-// G403: the defender's own side of the CENTER LINE is the far half from the driver
-function defAcross(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]])if(ax(b.x+lx*c-ly*s)>=L/2)return false;return true;}
+// G403: a robot is completely across the CENTER LINE when all its bumper corners are on the other alliance's half
+// (blue starts on the low-x half, red on the high-x half)
+function acrossCenter(b,al){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]]){const x=b.x+lx*c-ly*s;if(al==='red'?x>=L/2:x<=L/2)return false;}return true;}
+const defAcross=b=>acrossCenter(b,ownAl()==='red'?'blue':'red');   // the defender plays for the other alliance
 
 /* coarse path planning on the field map: 25 cm cells, blocked where the defender's bumpers would hit an obstacle
    lower than 0.5 m (it fits under the trench), A* with 8 neighbours, then the farthest waypoint in line of sight.
@@ -2349,32 +2353,67 @@ function defenderBrain(){
   const c=Math.cos(D.th),s=Math.sin(D.th);
   D.req={type:'robot',vx:vx*c+vy*s,vy:-vx*s+vy*c,w};
 }
-// referee for the defender: G418 pin count, G420 tower contact, G403 center line. Runs even when a test replaces defenderBrain.
-// on: 'def' = a foul by the defender (points to the driver's alliance), 'me' = a foul by the driver (points to the defender's)
-function foul(kind,rule,why,on){const pts=FOUL_PTS[kind];if(on==='me'){GAME.foulPtsOpp=(GAME.foulPtsOpp||0)+pts;GAME.foulsMe=(GAME.foulsMe||0)+1;}else{GAME.foulPts=(GAME.foulPts||0)+pts;GAME.fouls=(GAME.fouls||0)+1;}
-  if(S.foulToast!==false)toast((on==='me'?'Your ':'')+(kind==='major'?'major':'minor')+' foul · '+rule+' '+why+' · +'+pts+(on==='me'?' to '+(ownAl()==='red'?'blue':'red'):''),true);}
+/* ---------------- referee: robot rules for every robot, in every mode ----------------
+   2026 Game Manual (TU22). Runs in free drive, drills, practice matches, splitscreen and online (on the host), for every
+   driver and the defender alike, and separately from defenderBrain (tests can replace the brain). Outside a match a
+   foul is shown and tallied but scores nothing; in a match it credits the other alliance (Table 6-6: MINOR 5, MAJOR 15).
+   G403 AUTO: no robot may completely cross the CENTER LINE. MAJOR, plus a MAJOR per contact with an opponent while across.
+   G407 a robot may not launch fuel into its own HUB unless its bumpers are at least partly in its ALLIANCE ZONE. MAJOR.
+   G408 no CONTROL of fuel released by the HUB before it touches anything else. Intakes here only take fuel off the
+        carpet (which is "anything else"), so the way to break it is carrying hub fuel on top of the robot for more than
+        MOMENTARY (the manual's "fewer than approximately 3 seconds"). MINOR.
+   G418 3-count on PINS between any two opponents (pinCount). G420 TOWER protection in the last 30 s. MAJOR. */
+const REF={pins:new Map(),flags:new Map(),n:0,show:null};
+function resetReferee(){REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
+// every robot on the field with its alliance and a name for the foul call
+function refBots(){const out=[];
+  if(SPLIT)SPLIT.c.forEach((c,i)=>out.push({b:c.player,al:c.S.alliance==='red'?'red':'blue',who:c.name||(SPLIT.online?'Driver':'P'+(i+1)),c}));
+  else out.push({b:player,al:ownAl(),who:'You',me:true});
+  if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
+  for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
+const refOf=b=>refBots().find(r=>r.b===b);
+// al: the alliance that committed it; points go to the other one, and only in a match
+function foul(kind,rule,why,al,who){const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
+  GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
+  const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');
+  if(S.foulToast!==false)toast(msg,true);
+  if(ONL.role==='host')netBroadcast({t:'foul',m:msg});}
 /* G418 PIN 3-count, one counter per pinning robot. A robot is PINNED when an opponent holds it still against the field
    (wall, hub, trench, tower: contact with the field in the last 0.25 s), not when it is merely shoved across the carpet.
    The count pauses while the robots are 72 in (1.83 m) apart or either has moved 72 in from where the PIN started, and
    ends once that has lasted 3 s. Over 3 s: MINOR FOUL, then a MAJOR FOUL for every further 3 s. */
-function pinCount(pn,pinning,gap,A,B,dt,on){
+function pinCount(pn,pinning,gap,A,B,dt,al,who,why){
   if(!pn&&pinning)pn={t:0,px:A.x,py:A.y,dx:B.x,dy:B.y,sepT:0,movT:0,n:0,out:false};
   if(!pn)return null;const sep=gap>=PIN_SEP,mov=Math.hypot(A.x-pn.px,A.y-pn.py)>=PIN_SEP||Math.hypot(B.x-pn.dx,B.y-pn.dy)>=PIN_SEP;
   pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;if(pn.sepT>PIN_T||pn.movT>PIN_T)return null;
-  if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',on==='me'?'pinning the defender over 3 s':'pin over 3 s',on);pn.n++;}}
+  if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',why,al,who);pn.n++;}}
   return pn;}
-function defenderRules(dt){const D=defender,P=player,gap=botGap(P,D),touch=gap<0.04,held=b=>simTime-(b.fieldT??-9)<0.25;
-  // the defender pins the driver: touching, the driver held still against the field, the defender pushing into it
-  DEF.pin=pinCount(DEF.pin,touch&&held(P)&&Math.hypot(P.vx,P.vy)<0.3&&DEF.push>0.15,gap,P,D,dt,'def');
-  // the driver pins the defender: same rule the other way (the driver's stick pushing toward it)
-  {const op=S.alliance==='red'?Math.PI:0,sx=-stick.ly,sy=-stick.lx,fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),ux=D.x-P.x,uy=D.y-P.y,ul=Math.hypot(ux,uy)||1;
-    DEF.ppin=pinCount(DEF.ppin,touch&&held(D)&&Math.hypot(D.vx,D.vy)<0.3&&(fx*ux+fy*uy)/ul>0.3,gap,D,P,dt,'me');}
-  // G420: any contact with a driver on its TOWER in the last 30 s (once per contact)
-  const tw=touch&&towerProtected()&&touchingTower(P);if(tw&&!DEF.towerTouch)foul('major','G420','tower contact');DEF.towerTouch=tw;
-  // G403: completely across the CENTER LINE in AUTO, plus each contact while across
-  if(inAuto()){const across=defAcross(D);if(across&&!DEF.crossed)foul('major','G403','crossed center line');DEF.crossed=across;
-    const at=across&&touch;if(at&&!DEF.autoTouch)foul('major','G403','contact in auto');DEF.autoTouch=at;}else DEF.crossed=DEF.autoTouch=false;
-  DEF.touch=touch;}
+// is this robot pushing toward B? the defender by its own command, a driver by its stick (field frame for its alliance)
+function pushingInto(r,B){if(r.def)return DEF.push>0.15;const st=r.c?r.c.stick:stick,op=r.al==='red'?Math.PI:0,sx=-st.ly,sy=-st.lx,
+  fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),ux=B.x-r.b.x,uy=B.y-r.b.y,ul=Math.hypot(ux,uy)||1;return (fx*ux+fy*uy)/ul>0.3;}
+// once per episode: true on the tick a condition starts
+function refEdge(key,on){const was=REF.flags.get(key)||false;REF.flags.set(key,on);return on&&!was;}
+const refName=r=>r.me?'you':r.who;
+function refStep(dt){if(SPLIT&&SPLIT.replay)return;const R=refBots(),held=b=>simTime-(b.fieldT??-9)<0.25,auto=inAuto(),tw=towerProtected();REF.show=null;
+  // G403: each robot on its own side of the CENTER LINE in AUTO
+  for(const r of R){const across=auto&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who);}
+  for(const A of R)for(const B of R){if(A===B||A.al===B.al)continue;const a=A.b,b=B.b,gap=botGap(a,b),touch=gap<0.04,k=a.rid+'>'+b.rid;
+    // G418: A pins B (each ordered pair has its own count)
+    const pn=pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s');
+    if(pn)REF.pins.set(k,pn);else REF.pins.delete(k);
+    if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A,B};
+    // G420: A touches B while B is on its own TOWER in the last 30 s, whoever started the contact
+    if(refEdge('t'+k,touch&&tw&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who);
+    // G403: contact with an opponent while completely across the CENTER LINE in AUTO
+    if(refEdge('c'+k,touch&&auto&&acrossCenter(a,A.al)))foul('major','G403','contact while across the center line',A.al,A.who);}
+  // the defender's own counts, for its brain (break off a pin in time) and the pin count on screen
+  if(defOn&&!SPLIT){DEF.pin=REF.pins.get(defender.rid+'>'+player.rid)||null;DEF.ppin=REF.pins.get(player.rid+'>'+defender.rid)||null;}}
+// G407: launched with the bumpers completely outside the ALLIANCE ZONE (runs in the launching robot's context)
+function launchOutOfZone(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]])if(ax(b.x+lx*c-ly*s)<=RB.zoneX)return false;return true;}
+function refScored(o,h){if(o.shot&&o.lOut&&o.lAl===h.alliance){const r=refOf(o.from);foul('major','G407','scored from outside the alliance zone',o.lAl,r?r.who:o.lAl);}}
+// G408: hub fuel riding on top of a robot before it has touched anything else; dt is the fuel step
+function refHubRide(o,b,dt){if(!o.hubF)return;if(o.ctlBy!==b){o.ctlBy=b;o.ctlT=0;}o.ctlT+=dt;
+  if(o.ctlT>3&&!o.ctlF){o.ctlF=true;const r=refOf(b);if(r)foul('minor','G408','carried fuel from the hub',r.al,r.who);}}
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
@@ -2953,7 +2992,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn){defenderBrain();defenderRules(0.02);}if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -4012,9 +4051,10 @@ function drawModView(){
 let lastHud=0;
 let fpsN=0,fpsT=performance.now();
 // G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
-function pinHud(){const el=$('pinTag');if(!el)return;const a=defOn&&!menuOpen?DEF.ppin||DEF.pin:null,run=a&&a.t>0&&a.sepT===0&&a.movT===0;
-  if(!run){if(!el.hidden)el.hidden=true;return;}const me=a===DEF.ppin,n=Math.min(9,Math.floor(a.t)+1);
-  el.className='hud panel'+(me?' me':'');el.innerHTML=(me?'You are pinning':'Pinned')+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the defender must back off by 3'}</small>`;el.hidden=false;}
+function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen?null:REF.show;
+  if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),me=R.A.me,them=R.B.me;
+  el.className='hud panel'+(me?' me':'');
+  el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the pinning robot must back off by 3'}</small>`;el.hidden=false;}
 function updateHud(now){pinHud();
   fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
   if(now-lastHud<80)return;lastHud=now;
@@ -4220,7 +4260,7 @@ function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
   const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
   if(match.on){match.on=false;$('b-match').click();}
-  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;GAME.foulPtsOpp=0;GAME.foulsMe=0;}
+  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();}
   each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
@@ -4260,7 +4300,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -4517,7 +4557,7 @@ const SCHEMA=[
   {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
   {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {k:'foulToast',l:'Defender foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when the defender breaks a rule. Foul points still count on the results screen.'},
+  {k:'foulToast',l:'Foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when any robot breaks a rule (pins, tower contact, center line in AUTO, scoring from outside the zone, carrying hub fuel). In matches foul points still count on the results screen.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
@@ -4722,7 +4762,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
     if(!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('P'+(c.i+1)+' brownout',true);}
     if(battery.brown&&battery.V>7.5&&simTime-battery.brownT>0.1)battery.brown=false;}
   useCtx(A);
-  if(tick%80===0)matchTick(0.02);
+  if(tick%80===0){matchTick(0.02);refStep(0.02);}
   if(tick%4===0)for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)collideBots(C[i].player,C[j].player);  // every pair of drivers
   if(tick%8===0&&balls.length&&FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full){for(const c of C){useCtx(c);stepHopper(0.004);}useCtx(A);}}}
 function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2);renderer.setScissorTest(true);
@@ -4968,7 +5008,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
     const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0];});   // 31-32: last controls applied (for the joiner's correction)
-  const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
+  const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
   for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=r==='relay'&&['blocked','hidden','quiet'].includes(c.theirWhy)&&!['blocked','quiet'].includes(w)?c.theirWhy:w;}});}
@@ -5029,6 +5069,7 @@ function netClientData(d){if(!d)return;
   if(d.t==='pong'){const r=performance.now()-d.c;if(r>0&&r<5000)ONL.rtt=ONL.rtt*0.7+r*0.3;return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
+  if(d.t==='foul'){if(S.foulToast!==false&&typeof d.m==='string')toast(d.m.slice(0,140),true);return;}
   if(d.t==='s'&&ONL.role==='client'){let B,H;const KF=ONL.kfs||(ONL.kfs=new Map());
     if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);KF.set(d.k,{B,H});if(KF.size>4)KF.delete(KF.keys().next().value);}
     else{const K=KF.get(d.kf),L0=ONL.snaps.length?ONL.snaps[ONL.snaps.length-1]:null;
@@ -5136,7 +5177,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
         // in the air it also falls: the snapshot pair gives its speed at their midpoint, gravity bends the rest
         const fly=o.z>BALL_R+0.03||Math.abs(vz)>0.5;o.z=Math.max(BALL_R,o.z+vz*e-(fly?9.81*(0.5*e*e+e*(u-0.5)*fspan):0));}}}
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
-  GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}}
+  GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
 function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
@@ -5259,7 +5300,7 @@ addEventListener('keydown',e=>{if(!REP.on||menuOpen)return;const k=e.key;let use
   if(used)e.preventDefault();e.stopImmediatePropagation();},true);
 function repStop(toList){if(!REP.on)return;const back=REP.back||'replays';Object.assign(REP,{on:false,F:null,rep:null,video:null,vg:null});document.body.classList.remove('replay');$('repBar').hidden=true;$('repRec').hidden=true;
   endSplit();playerMesh.visible=true;ONL.roster=[];match.on=false;match.over=false;
-  GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
+  GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
   if(toList){openMenu();nav(back);}}
 // video: plays the replay once from the start at normal speed (overhead) and records the picture with a scoreboard on it
 function repVideoStart(){const R=REP;
@@ -5350,8 +5391,8 @@ function updateSplitHud(){const el=$('splitHud');let h='';
 let RESULT=null;
 function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
   const hp=GAME.hpPts||{blue:0,red:0},T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0,hp:hp.blue|0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0,hp:hp.red|0}};
-  // defender fouls credit the driver's alliance (Table 6-6: MINOR 5, MAJOR 15)
-  const fp=GAME.foulPts||0,fo=GAME.foulPtsOpp||0,opp=ownAl()==='red'?'blue':'red';if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}if(fo){T[opp].foul=fo;T[opp].total+=fo;}
+  // foul points credit the other alliance (Table 6-6: MINOR 5, MAJOR 15)
+  for(const al of ['blue','red']){T[al].foul=GAME.foulAl[al];T[al].total+=GAME.foulAl[al];}const fp=GAME.foulAl.blue,fo=GAME.foulAl.red;
   const win=T.blue.total>T.red.total?'blue':T.red.total>T.blue.total?'red':'tie';RESULT={T,win,n:S.matchNo||1};
   const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
