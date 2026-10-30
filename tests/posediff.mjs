@@ -106,6 +106,26 @@ for (const RT of [false, true]) { const TAG = RT ? ' (re-tessellated)' : '';
   ok(hood && axisErr(hood.motion.axis, [0, 0, 1]) < 1 && Math.abs(Math.abs(hood.motion.angle) - 15) < 0.5 && offLine(hood.motion.pivot, hp, [0, 0, 1]) < 0.003, '9995: hood on the turret, its own hinge' + TAG); }
 }
 // files that do not match are refused with a reason
+// a real robot exported twice from Onshape (Mirage public release, assets/): the moved export at a finer detail level
+// (4.6 M triangles against 2.3 M), same parts in the same order: motions read from each part's placement. Two turrets
+// (one hood riding on each), the intake swung about 110 deg, the hopper slid 0.305 m; chain links, belts and loose gears
+// that moved are left with the robot, wheels that only spun stay still
+{ const fA = path.join(ROOT, 'assets/Mirage Public Release stowed real (1).glb'), fB = path.join(ROOT, 'assets/Mirage Public Release really moved (1).glb');
+  if (fs.existsSync(fA) && fs.existsSync(fB)) {
+    const M = cfgMatrix([], [0, 0, 0]), A = await meshes(fA, M), B = await meshes(fB, M), t0 = performance.now();
+    const W = m => { const W2 = mat4.multiply(mat4.create(), M, m.node.getWorldMatrix()); return Array.from(W2); };
+    const same = A.length === B.length && A.every((m, i) => m.node.getName() === B[i].node.getName());
+    const r = RC.diffMotions(A, A.map((m, i) => RC.motionOf(W(m), W(B[i])))), g = r.groups, ms = performance.now() - t0;
+    out.mirage = { same, parts: A.length, groups: g.map(sum), ms: Math.round(ms), notes: r.notes };
+    const tur = g.map((x, i) => i).filter(i => g[i].motion.move === 'rot' && g[i].parent < 0 && Math.abs(g[i].motion.axis[1]) > 0.85);
+    const hoods = g.filter(x => x.parent >= 0 && tur.includes(x.parent) && Math.abs(Math.abs(x.motion.angle) - 34.6) < 1);
+    const intake = g.find(x => x.motion.move === 'rot' && x.parent < 0 && Math.abs(Math.abs(x.motion.angle) - 110) < 2);
+    const slide = g.find(x => x.motion.move === 'lin' && Math.abs(x.motion.dist - 0.305) < 0.003);
+    ok(same && g.length === 6, 'mirage: six mechanisms');
+    ok(tur.length === 2 && hoods.length === 2 && new Set(hoods.map(x => x.parent)).size === 2, 'mirage: two turrets, a hood on each');
+    ok(intake && slide, 'mirage: intake swing and hopper slide');
+    ok(ms < 15000, 'mirage: under 15 s');
+  } else out.mirage = 'skipped (files not in assets/)'; }
 // a part with no counterpart in the moved file is left with the robot and reported, not guessed
 { const A = [{ V: Float32Array.from([0, 0, 0, 0.1, 0, 0, 0, 0.1, 0]), ix: null }], r = RC.diffPoses(A, []); out.mismatch = { groups: r.groups.length, notes: r.notes }; ok(!r.groups.length && /no matching part/.test(r.notes.join()), 'unmatched part reported'); }
 for (const [k, v] of Object.entries(out)) console.log(k.padEnd(8), JSON.stringify(v));

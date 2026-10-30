@@ -88,6 +88,7 @@ node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
 run robotpublish.mjs
 run robotpose.mjs "$D"
+run robotmirage.mjs "$D"
 node posediff.mjs || fail=1
 node cfturn.test.mjs || fail=1
 node api/lb.test.cjs || fail=1

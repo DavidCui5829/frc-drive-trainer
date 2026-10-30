@@ -112,7 +112,10 @@ async function readFiles(files){
     if(cfgF&&by('model.glb')){const cfg=JSON.parse(await cfgF.text()),comps=[];for(let i=0;i<(cfg.components||[]).length;i++){const f=by('model_'+i+'.glb');comps.push(f?await parseGLB(f):null);}
       src={type:'as',name:clean(cfg.name)||'Robot',cfg,base:await parseGLB(by('model.glb')),comps,files:[],bytes:files.reduce((a,f)=>a+f.size,0)};}
     else if(glbs.length===2){   // both exports at once: the one named like a moved pose is the moved one
-      const mv=/(moved|deploy|extend|\bout\b|open|\bup\b|pose.?2|[_ -]2)(\.glb)?$/i,o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(f.name.replace(/\.glb$/i,'')))||o[1],f=o.find(x=>x!==movedF);
+      // a word anywhere in the name ("Mirage really moved (1).glb"): moved / deployed / extended / out / open / up is the
+      // moved pose, stowed / rest / home / start / retracted the rest pose; otherwise the second by name
+      const nm=f=>f.name.replace(/\.glb$/i,''),mv=/(^|[^a-z0-9])(moved?|deploy[a-z]*|extend[a-z]*|out|open|up|pose.?2)(?=$|[^a-z0-9])/i,rs=/(^|[^a-z0-9])(stow[a-z]*|rest|home|start[a-z]*|retract[a-z]*|pose.?1)(?=$|[^a-z0-9])/i;
+      const o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(nm(f))&&!rs.test(nm(f)))||o.find(f=>!rs.test(nm(f))&&o.some(g=>g!==f&&rs.test(nm(g))))||o[1],f=o.find(x=>x!==movedF);
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=movedF;}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
     Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
@@ -226,15 +229,23 @@ function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=
     if(ax[2]>0.85){if(g.parent>=0)return 'hood';if(lowFront&&Math.abs(mo.angle)>40&&!taken.slap&&!taken.slide)return 'slap';if(cy>0.3&&Math.abs(mo.angle)<50&&!taken.hood)return 'hood';return 'arm';}
     return 'rotary';}
   const d=mo.dir.map(Math.abs);if(d[0]>0.85)return lowFront&&!taken.slap&&!taken.slide?'slide':!taken.hopper?'hopper':'linear';if(d[1]>0.85)return 'elevator';return 'linear';}
-async function addPose(file){if(E.busy||!E.src)return;busy(true,'Comparing '+file.name+' with the robot…');
+async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy(true,'Comparing '+file.name+' with the robot…');let turn=0;
   try{const t0=performance.now(),root=await parseGLB(file),M=frameMatrix(),key=frameKey(M),base=E.meshes.filter(e=>e.kind==='base'),other=fileMeshes(root);
-    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,pieces:piecesOf(e,M,key)};}),B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});
-    const r=RC.diffPoses(A,B);E.poseB=B;
+    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,pieces:piecesOf(e,M,key)};});
+    // the same parts in the same order (two exports of one assembly, at any detail level): each part's motion comes from
+    // its placement in the two files. Otherwise (or when the moved file has its points moved instead of its parts):
+    // point for point, or by shape
+    let r=null,B=null;
+    if(other.length===base.length&&other.every((o,i)=>o.mesh.name===base[i].mesh.name)){
+      const W=o=>new THREE.Matrix4().multiplyMatrices(M,o.mesh.matrixWorld).elements;
+      r=RC.diffMotions(A,base.map((e,i)=>RC.motionOf(W(e),W(other[i]))));if(!r.groups.length)r=null;}
+    if(!r){B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});r=RC.diffPoses(A,B);}
+    E.poseB=B;
     if(r.error){E.pose={say:'Could not compare: '+r.error};status(h(E.pose.say),true);return;}
     if(!r.groups.length){E.pose={say:'Nothing moved between the two files.'};status(h(E.pose.say),true);return;}
     E.mechs=E.mechs.filter(m=>!m.sug&&!m.auto&&!m.pose);const made=[],taken={},warn=[];
     // parents first, so a hood can point at its turret
-    const order=r.groups.map((g,i)=>i).sort((a,b)=>(r.groups[a].parent>=0)-(r.groups[b].parent>=0));
+    const rank=g=>g.parent>=0?3:g.motion.move!=='rot'?2:Math.abs(g.motion.axis[1])>0.85?0:1,order=r.groups.map((g,i)=>i).sort((a,b)=>rank(r.groups[a])-rank(r.groups[b]));
     for(const gi of order){const g=r.groups[gi],type=guessType(g,taken),t=MT[type],mo=g.motion;taken[type]=1;
       const sel=[];for(const p of g.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});s.tris.push(...p.tris);}
       sel.forEach(x=>x.tris=Uint32Array.from(x.tris));
@@ -248,10 +259,18 @@ async function addPose(file){if(E.busy||!E.src)return;busy(true,'Comparing '+fil
       if(g.parent>=0&&made[g.parent])m.parent=made[g.parent].id;
       made[gi]=m;m.ver++;}
     E.act=E.mechs.length?E.mechs[0].id:null;place(false);
+    // the front: the side the moving parts reach furthest out past the bumpers in the moved pose (the intake side)
+    if(!E.orient.userYaw&&!again&&E.M){const bm=E.M.bumper,ext=[0,0,0,0];   // +x, +z, -x, -z
+      for(const g of r.groups){if(g.parent>=0)continue;const b=g.box;for(const x of [b[0],b[3]])for(const y of [b[1],b[4]])for(const z of [b[2],b[5]]){const m2=moveP(g.T,[x,y,z]);ext[0]=Math.max(ext[0],m2[0]-bm.x1);ext[1]=Math.max(ext[1],m2[2]-bm.z1);ext[2]=Math.max(ext[2],bm.x0-m2[0]);ext[3]=Math.max(ext[3],bm.z0-m2[2]);}}
+      const best=ext.indexOf(Math.max(...ext));if(ext[best]>0.05&&best!==0)turn=best;}
     const n=r.groups.length,ms=Math.round(performance.now()-t0);
     E.pose={say:`Found ${n} moving part${n>1?'s':''}: ${made.filter(Boolean).map(m=>mechName(m)).join(', ')}.`};
-    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
-  catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}}
+    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byParts?' Read from each part\'s placement in the two files.':r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.notes&&r.notes.length&&r.byParts?' '+h(r.notes.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
+  catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}
+  // turn the robot so that side is the front, and find the parts again in that frame
+  if(turn){E.orient.yaw=(E.orient.yaw+turn)%4;for(const m of E.mechs)if(!m.pose)m.pivotSet=false;place(true);render();await addPose(file,true);}}
+// a point moved by a detected motion ({q, t})
+function moveP(T,p){const [w,x,y,z]=T.q,tx=2*(y*p[2]-z*p[1]),ty=2*(z*p[0]-x*p[2]),tz=2*(x*p[1]-y*p[0]);return [p[0]+w*tx+(y*tz-z*ty)+T.t[0],p[1]+w*ty+(z*tx-x*tz)+T.t[1],p[2]+w*tz+(x*ty-y*tx)+T.t[2]];}
 function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
   for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);fb.push(...RC.pieces(c.V,c.ix).box);}
   for(const e of E.meshes){if(e.kind==='file')continue;const P=piecesOf(e,M,key),hit=new Uint8Array(P.count);let any=false;
@@ -335,7 +354,7 @@ function wire(P){
   q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickPose',b=>b.onclick=()=>$('riPoseIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
   q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
-  q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;reframe();});
+  q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;E.orient.userYaw=true;reframe();});
   q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
   q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
   q('[data-add]',b=>b.onclick=()=>{addMech(b.dataset.add);E.pick.mode='select';render();});
@@ -359,7 +378,7 @@ function wire(P){
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('#riTest',b=>b.onclick=()=>startTest());q('#riSubmit',b=>b.onclick=()=>submit());q('#riWithdraw',b=>b.onclick=()=>withdraw());}
 // a new orientation moves everything: measure again, and hinges not typed in follow their parts
-function reframe(){for(const m of E.mechs)m.pivotSet=false;place(true);render();}
+function reframe(){for(const m of E.mechs)if(!m.pose)m.pivotSet=false;place(true);render();if(E.poseFile)addPose(E.poseFile,true);}
 
 /* ---------------- picking parts in the view ---------------- */
 // the mesh's ancestors up to its file's root: one click takes the first one with a real name (a part), Bigger and

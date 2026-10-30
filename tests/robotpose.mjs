@@ -45,10 +45,12 @@ const check = () => page.evaluate(() => {
   // the editor's motion of the linear part at full travel vs. where the moved export has those points
   let err = null; if (lin) { const T = __ri.motion(lin, 1), v = new THREE.Vector3(), e = []; const key = 'chk' + Math.random();
     const base = E.meshes.filter(x => x.kind === 'base'); err = 0; let n = 0;
-    for (const s of lin.sel) { const A = s.e.c, B = E.poseB && E.poseB[base.indexOf(s.e)]; if (!B) { err = null; break; }
-      for (let i = 0; i < s.tris.length; i += 7) { const k = A.ix[s.tris[i] * 3] * 3; v.set(A.V[k], A.V[k + 1], A.V[k + 2]).applyMatrix4(T); err = Math.max(err, Math.hypot(v.x - B.V[k], v.y - B.V[k + 1], v.z - B.V[k + 2])); n++; } }
+    // where its points are in the moved export: from the moved file's points when the editor read them, else where the
+    // test put them (0.12 m forward)
+    for (const s of lin.sel) { const A = s.e.c, B = E.poseB && E.poseB[base.indexOf(s.e)];
+      for (let i = 0; i < s.tris.length; i += 7) { const k = A.ix[s.tris[i] * 3] * 3, w = B ? [B.V[k], B.V[k + 1], B.V[k + 2]] : [A.V[k] + 0.12, A.V[k + 1], A.V[k + 2]]; v.set(A.V[k], A.V[k + 1], A.V[k + 2]).applyMatrix4(T); err = Math.max(err, Math.hypot(v.x - w[0], v.y - w[1], v.z - w[2])); n++; } }
     if (err != null) err = f(err); }
-  return { say: E.pose && E.pose.say, n: P.length, types: P.map(m => m.type), tur: tur && { pivot: tur.pivot.map(f), fromAxis: f(near) }, lin: lin && { travel: lin.travel, flip: lin.flip, axisErr: err }, tris: P.map(m => m.sel.reduce((a, s) => a + s.tris.length, 0)) };
+  return { by: E.poseB ? 'points' : 'placements', say: E.pose && E.pose.say, n: P.length, types: P.map(m => m.type), tur: tur && { pivot: tur.pivot.map(f), fromAxis: f(near) }, lin: lin && { travel: lin.travel, flip: lin.flip, axisErr: err }, tris: P.map(m => m.sel.reduce((a, s) => a + s.tris.length, 0)) };
 });
 // 1. pick the moved export on the Mechanisms step
 const t0 = Date.now(); await page.evaluate(() => __ri.addPose(window.__moved)); await page.waitForFunction(() => !RI_EDITOR.busy, null, { timeout: 120000 });
