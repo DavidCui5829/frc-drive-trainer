@@ -20,6 +20,8 @@ const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => err
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
 await page.evaluate(() => { window.__noReload = 1; window.__noDraw = 1; nav('robots'); $('rImport').click(); });
 await page.setInputFiles('#riFileIn', [FA, FB]);
+// progress every 30 s (where it is, what the editor says)
+const tick = setInterval(async () => { try { console.log('PROGRESS', JSON.stringify(await page.evaluate(() => ({ step: RI_EDITOR.step, busy: RI_EDITOR.busy, pose: !!RI_EDITOR.pose, mechs: RI_EDITOR.mechs.length, yaw: RI_EDITOR.orient && RI_EDITOR.orient.yaw, status: (document.getElementById('riStatus') || {}).textContent }))).slice(0, 400)); } catch (e) {} }, 30000);
 await page.waitForFunction(() => RI_EDITOR.pose && !RI_EDITOR.busy && RI_EDITOR.mechs.some(m => m.pose), null, { timeout: 900000 });
 await page.waitForTimeout(2000); await page.waitForFunction(() => !RI_EDITOR.busy, null, { timeout: 600000 });
 const R = {};
@@ -35,7 +37,7 @@ R.drive = await page.evaluate(() => { const P = player, f = v => +(+v).toFixed(3
   // spin: full turn stick for 1 s from rest in the open; how far it turned
   P.x = 8; P.y = 4; P.th = 0; P.vx = P.vy = P.w = 0; run(0.5, { lx: 0, ly: 0, rx: 0 }); const th0 = P.th; run(1, { lx: 0, ly: 0, rx: 1 }); o.spin1s = f(Math.abs(P.th - th0));
   return o; });
-console.log(JSON.stringify(R));
+clearInterval(tick);console.log(JSON.stringify(R));
 const I = R.import, D = R.drive, T = t => I.mechs.filter(m => m.type === t);
 const ok = Math.abs(I.height - 0.556) < 0.004 && Math.abs(I.modX - 0.276) < 0.01 && Math.abs(I.modY - 0.283) < 0.01 && I.mechs.length === 2 && T('slap').length === 1 && T('hopper').length === 1 && Math.abs(T('hopper')[0].travel - 0.298) < 0.003 &&
   R.vals.closed === true && D.noNet && D.netTop === 0 && D.body < 0.5652 && D.hopTop <= D.body && D.trenchX > 6 && Math.abs(D.modX - 0.276) < 0.01 && D.spin1s > 4 && !errs.length;
