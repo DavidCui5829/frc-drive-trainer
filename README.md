@@ -474,6 +474,9 @@ Rules it follows (2026 Game Manual, TU22):
 page) for every robot on the field: you, player 2 or the online drivers, and the defender. Online joiners get the calls
 relayed from the host and the foul points in the snapshot.
 
+**Single player** (one driver, not splitscreen or online) does not referee your own driving: no G403, G407 or G408 on
+you. With the defender on, its fouls (G418 pins, G420, G403) and your G418 pins on it are still called.
+
 | Rule | Called when | Foul |
 |---|---|---|
 | G403 AUTO | A robot's bumpers are completely across the CENTER LINE in AUTO; and each contact with an opponent while across | MAJOR each |
