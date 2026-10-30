@@ -175,15 +175,16 @@ function groups(O,M){const key=frameKey(M),fixed=[],mech=E.mechs.map(()=>[]);
 // measure the fixed robot; recenter: stand a single GLB on the floor and centre it on its wheels (first box-centred:
 // the wheels are sorted into quadrants about the centre). Later calls keep the frame so picked hinges stay put.
 function place(recenter){if(recenter)E.shift=[0,0,0];
-  const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,m:RC.measure(g.fixed,g.mech.flat())};};
+  const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,all:g.fixed.concat(g.mech.flat()),m:RC.measure(g.fixed,g.mech.flat())};};
   let r=run();if(!r.m){E.M=null;view3d();return;}
   if(recenter&&E.src.type!=='as'){const b=r.m.bumper;let lo=1e9;for(const q of r.fixed)for(let i=1;i<q.V.length;i+=3)if(q.V[i]<lo)lo=q.V[i];
     E.shift=[-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2];r=run();
     const mc=Object.values(r.m.modules);if(mc.length===4){E.shift[0]-=mc.reduce((a,q)=>a+q.x,0)/4;E.shift[2]-=mc.reduce((a,q)=>a+q.z,0)/4;r=run();}
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
-  E.M=r.m;E.topCover=topCover(r.fixed,r.m);view3d();}
-// how much of the robot's footprint (inside the frame) has a surface within 6 cm of its top, on a 2 cm grid: a closed hopper
-// covers most of it, an open one only its rim
+  E.M=r.m;E.topCover=topCover(r.all,r.m);view3d();}
+// how much of the robot's footprint (inside the frame) has a surface within 6 cm of its top, the whole robot at rest
+// (moving parts too: 2910's hopper slides), on a 2 cm grid. Measured: 2910 (closed hopper) 92 %; open hoppers 5829 32 %,
+// Mirage 43 %, 9995 61 % (its turret and top plate)
 function topCover(fixed,M){if(!M||M.frameHX==null)return 0;const g=0.02,nx=Math.ceil(2*M.frameHX/g),nz=Math.ceil(2*M.frameHY/g),hit=new Uint8Array(nx*nz),top=M.heightCAD-0.06;
   for(const q of fixed){const V=q.V,ix=q.ix;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;if(Math.max(V[a+1],V[b+1],V[c+1])<top)continue;
     const x0=Math.min(V[a],V[b],V[c]),x1=Math.max(V[a],V[b],V[c]),z0=Math.min(V[a+2],V[b+2],V[c+2]),z1=Math.max(V[a+2],V[b+2],V[c+2]);
@@ -301,7 +302,7 @@ function cadColors(){if(!E.meshes||!E.src)return [];const M=frameMatrix(),key=fr
 function defaults(){const T=ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass;
   return {name:E.src?E.src.name:'Robot',team:'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
-    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed:(E.topCover||0)>0.35};}
+    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed:(E.topCover||0)>0.8};}
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
