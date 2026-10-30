@@ -24,8 +24,7 @@ await page.evaluate(() => { window.__mods0 = Object.values(RI_EDITOR.M.modules).
 // the moved export, made from the same file: module <2> turned 40 deg about its vertical (CAD Z) axis, module <3> slid 0.12 m along CAD X (robot forward)
 const b64 = fs.readFileSync(SRC).toString('base64');
 const made = await page.evaluate(async b64 => {
-  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer, L = new THREE.GLTFLoader(); if (window.MeshoptDecoder) L.setMeshoptDecoder(MeshoptDecoder);
-  const g = await new Promise((ok, no) => L.parse(bytes, '', ok, no)), root = g.scene; root.updateMatrixWorld(true);
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), root = await __ri.parseGLB(new File([bytes], 'mk5n_drivebase.glb')); root.updateMatrixWorld(true);   // the editor's own reader (Draco, meshopt)
   const node = n => { let f = null; root.traverse(o => { if (!f && o.name === n) f = o; }); return f; };
   const turn = node('SDS MK5n <2>'), slide = node('SDS MK5n <3>'), c = new THREE.Box3().setFromObject(turn).getCenter(new THREE.Vector3());
   const moveWorld = (o, W) => { const P = o.parent.matrixWorld, L2 = new THREE.Matrix4().copy(P).invert().multiply(W).multiply(P).multiply(o.matrix); L2.decompose(o.position, o.quaternion, o.scale); o.updateMatrixWorld(true); };

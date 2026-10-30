@@ -683,5 +683,5 @@ window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
     if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
-window.__ri={E,addPose,motion,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+window.__ri={E,addPose,motion,parseGLB,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
 })();
