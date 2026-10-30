@@ -913,7 +913,7 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
   - **Community robots (`/api/robots`, 6.7):** submissions live in D1 (`robots` table) and their models in KV
-    (`robot:<id>`, at most 6 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
+    (`robot:<id>`, at most 7 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
     approves them on `/admin` → Robots. No setup beyond the existing bindings.
   - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that

@@ -146,13 +146,13 @@ try {
   R.withdrawAgain = (await j(`/api/robots?id=${C.id}&key=${C.upKey}`, { method: 'DELETE' })).code;
   R.pendHasC = (await pending()).d.robots.some(r => r.id === C.id);
 
-  // ---- D: a 5 MB model (above the 4 MB recording limit, under the 6 MB robot limit); too large with and without a length
+  // ---- D: a 5 MB model (above the 4 MB recording limit, under the 7 MB robot limit); too large with and without a length
   const D = (await submit(robot(4567, { size: 5e6 }))).d;
   const big = n => glb(TRI, Buffer.concat([BIN, Buffer.alloc(n - BIN.length)]));
-  const huge = Buffer.alloc(6e6 + 1000);
+  const huge = Buffer.alloc(7e6 + 1000);
   R.upTooLarge = (await upload(D.id, D.upKey, huge)).code;
   // the same body streamed with no Content-Length: the Worker counts the bytes as they arrive
-  const stream = new ReadableStream({ start(c) { for (let i = 0; i < 61; i++) c.enqueue(new Uint8Array(100000)); c.close(); } });
+  const stream = new ReadableStream({ start(c) { for (let i = 0; i < 71; i++) c.enqueue(new Uint8Array(100000)); c.close(); } });
   R.upChunked = (await j(`/api/robots?id=${D.id}&key=${D.upKey}`, { method: 'PUT', headers: { 'X-Vercel-Forwarded-For': ip() }, body: stream, duplex: 'half' })).code;
   const bigBody = big(5e6), ub = await upload(D.id, D.upKey, bigBody);R.upBig = [ub.code, ub.d.size === bigBody.length];
   const md = await fetch(U + `/api/robots?model=${D.id}`, { headers: OWN });R.modelBig = md.status === 200 && Buffer.from(await md.arrayBuffer()).length === bigBody.length;
@@ -162,7 +162,7 @@ try {
   R.refuse = {
     teamLetters: await code(robot('12a4')), teamLong: await code(robot('123456')), teamMissing: await code(robot(undefined)),
     kind: await code(robot(5001, { kind: 'swerve' })), name: await code(robot(5002, { name: '<<>>' })),
-    sizeBig: await code(robot(5003, { size: 6e6 + 1 })), sizeMissing: await code(robot(5004, { size: undefined })),
+    sizeBig: await code(robot(5003, { size: 7e6 + 1 })), sizeMissing: await code(robot(5004, { size: undefined })),
     tris: await code(robot(5005, { tris: 300001 })), noProfile: await code(robot(5006, { profile: [1, 2] })),
     noMass: await code(robot(5007, {}, { mass: undefined })), massHigh: await code(robot(5008, {}, { mass: 100 })), massText: await code(robot(5009, {}, { mass: '55' })),
     modX: await code(robot(5010, {}, { modX: 0.05 })), hy: await code(robot(5011, {}, { hy: 0.9 })),

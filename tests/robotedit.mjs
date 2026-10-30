@@ -88,7 +88,7 @@ out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.query
 console.log(JSON.stringify(out));
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel &&
-  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 6e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
+  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
   out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.shot > 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;

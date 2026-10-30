@@ -102,7 +102,7 @@ Robot ids are `c` + 8 hex characters (no `_`: replay ids split on it). Bodies ar
 
 | Call | Who | Does |
 |---|---|---|
-| `POST /api/robots` `{team, name, by, kind, profile, info, size, tris}` | anyone | Checks and cleans the profile (allow-listed keys, numeric bounds), team 1-5 digits, size ≤ 6 MB. Returns `{id, upKey}`; status `uploading`. |
+| `POST /api/robots` `{team, name, by, kind, profile, info, size, tris}` | anyone | Checks and cleans the profile (allow-listed keys, numeric bounds), team 1-5 digits, size ≤ 7 MB. Returns `{id, upKey}`; status `uploading`. |
 | `PUT /api/robots?id=&key=` (GLB bytes) | submitter | Checks the GLB (magic, version 2, lengths, no external `uri`, ≤ 300k triangles), stores it in KV `robot:<id>`; status `pending`. |
 | `GET /api/robots?status=&key=` | submitter | `{status, why}` |
 | `DELETE /api/robots?id=&key=` | submitter | Withdraws a pending or rejected robot. |
@@ -112,7 +112,7 @@ Robot ids are `c` + 8 hex characters (no `_`: replay ids split on it). Bodies ar
 | `GET /api/robots?pending=1` | owner (`X-Admin-Key`) | Every robot that is not removed, with `by`, status and a review token `t`. |
 | `POST /api/robots?approve=` / `?reject=` `{why}` / `DELETE ?remove=` | owner | Approve, reject (model deleted), unpublish. |
 
-Limits: 3 submissions a minute per player, at most 3 pending per player, at most 40 a day in total, 6 MB per model.
+Limits: 3 submissions a minute per player, at most 3 pending per player, at most 40 a day in total, 7 MB per model.
 Owner failures answer 404 like the other owner routes. Events go to the activity log.
 
 The owner's review link opens the site with `?robotReview=<id>&t=<token>`, which loads that robot (even pending) in
@@ -144,4 +144,4 @@ test mode.
   rate-limits model uploads (10 a minute), cleans profile keys to `^[A-Za-z][A-Za-z0-9]{0,23}$` and strings to
   `[A-Za-z0-9 ._-]` (24 characters), and keeps only plain text in card fields and reasons.
 - Not verified: the Worker's real Cloudflare limits (KV consistency, CPU time on large GLB JSON) and whether the Vercel
-  copy's rewrite accepts a 6 MB upload.
+  copy's rewrite accepts a 7 MB upload.

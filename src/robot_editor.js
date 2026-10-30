@@ -8,7 +8,7 @@ const RC=window.RobotCAD,DEG=Math.PI/180;
 const CDN='https://cdn.jsdelivr.net/npm/';
 const LIB={draco:CDN+'three@0.128.0/examples/js/loaders/DRACOLoader.js',dracoPath:CDN+'three@0.128.0/examples/js/libs/draco/gltf/',
   exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js',simplifier:CDN+'meshoptimizer@0.22.0/meshopt_simplifier.js'};
-const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=6e6;
+const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=7e6;
 // mechanism types: how each one moves (rot: about axis, lin: along it; robot frame x forward, y up, z right) and what
 // moves it in the sim. The game types are parts the sim's game code uses (every turret, and the first hood, slapdown,
 // linear intake and hopper slide); all others move with the intake, the shooting hood or not at all (riAnimate).
@@ -619,11 +619,11 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
   if(!E.src){if(E.draft){await updateDraftValues();return true;}return false;}
   busy(true,'Building the robot model… (large CAD can take a minute)');
   try{const key=E.key||('d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36));E.key=key;
-    // over the 6 MB upload limit (many parts and colours: 2910 came out 6.5 MB at 150k triangles): simplify further, in
+    // over the 7 MB upload limit (many parts and colours: 2910 came out 6.5 MB at 150k triangles): simplify further, in
     // proportion to how far over it is, and build again
     let budget=TRI_BUDGET,out=await buildModel(budget);
-    for(let k=0;k<4&&out.glb.byteLength>MAX_GLB;k++){budget=Math.floor(budget*Math.min(0.9,0.92*MAX_GLB/out.glb.byteLength));status('<span class="netwait"><span class="spin"></span>Simplifying the model further to fit 6 MB…</span>');out=await buildModel(budget);}
-    const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 6 MB)');
+    for(let k=0;k<4&&out.glb.byteLength>MAX_GLB;k++){budget=Math.floor(budget*Math.min(0.9,0.92*MAX_GLB/out.glb.byteLength));status('<span class="netwait"><span class="spin"></span>Simplifying the model further to fit 7 MB…</span>');out=await buildModel(budget);}
+    const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 7 MB)');
     const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
     const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);

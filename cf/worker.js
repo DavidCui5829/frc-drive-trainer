@@ -49,7 +49,7 @@ const player = req => { const v = (req.headers.get('X-Vercel-Forwarded-For') || 
 const ORIGINS = ['https://5829-sim.pages.dev', 'https://drive-trainer-5829.vercel.app'];
 // writes per player per minute, counted in this Worker instance: enough for any driver, too few to flood the free
 // plan's daily writes (CONN_X times that per connection). robot: community robot submissions; robotUp: their model
-// uploads (each can read a 6 MB body)
+// uploads (each can read a 7 MB body)
 const LIMITS = { score: 30, replay: 10, room: 30, robot: 3, robotUp: 10 }, CONN_X = 20, hits = new Map();
 function count(k) {
   const now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
@@ -312,7 +312,7 @@ async function rooms(req, env, url) {
 // upload key the submit returned. The owner approves or rejects it on /admin (a review token opens it in the sim while
 // it waits); approved robots are listed for everyone. Status: uploading -> pending -> approved | rejected; removed is
 // final (unpublished by the owner, withdrawn by the submitter, or an upload not finished within ROBOT_UPLOAD_TTL).
-const ROBOT_MAX = 6e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
+const ROBOT_MAX = 7e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
 const ROBOT_KINDS = ['turret', 'dumper', 'none'], ROBOT_DROP = ['model', 'key', 'recolor'];
 // values every profile must have, with their sane range (kg, m): the sim cannot drive a robot without them
 const ROBOT_NEED = { mass: [20, 80], modX: [0.1, 0.6], modY: [0.1, 0.6], hx: [0.2, 0.7], hy: [0.2, 0.7] };
