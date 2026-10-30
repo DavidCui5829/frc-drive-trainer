@@ -217,14 +217,158 @@ function describe(T, c) {
 }
 function solve3(A, b) { const d = m => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
   const D = d(A) || 1e-12; return [0, 1, 2].map(k => d(A.map((r, i) => r.map((x, j) => j === k ? b[i] : x))) / D); }
+function finishGroups(groups, opts, notes) {
+  // tiny groups are usually loose hardware (a screw that moved between exports): left with the robot, reported
+  const keep = groups.filter(g => g.tris >= (opts.minTris || 60));
+  if (keep.length < groups.length) notes.push((groups.length - keep.length) + ' small moved pieces left with the robot');
+  for (const g of keep) {
+    const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2];
+    g.motion = describe(g.T, c); g.parent = -1;
+  }
+  // a group whose motion is another group's followed by a hinge of its own (a hood that rode on a turret)
+  keep.forEach((g, i) => {
+    if (g.motion.move !== 'rot') return;
+    keep.forEach((P, j) => {
+      // P turns about a vertical axis (a turret); g's own motion is judged after taking P's out
+      if (i === j || g.parent >= 0 || P.parent >= 0 || P.motion.move !== 'rot' || Math.abs(P.motion.axis[1]) < 0.85) return;
+      // relative motion in the rest pose: P^-1 o g
+      const qi = qInv(P.T.q), rel = { q: qMul(qi, g.T.q) }, tt = [g.T.t[0] - P.T.t[0], g.T.t[1] - P.T.t[1], g.T.t[2] - P.T.t[2]]; rel.t = qRot(qi, tt);
+      const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2], d = describe(rel, c);
+      // it sits on P (inside its footprint) and its own hinge is level
+      const onP = c[0] > P.box[0] - 0.05 && c[0] < P.box[3] + 0.05 && c[2] > P.box[2] - 0.05 && c[2] < P.box[5] + 0.05;
+      if (onP && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
+    });
+  });
+  return keep;
+}
+
+/* The same robot exported twice, but not point for point the same (the CAD tessellated it again, ordered or merged the
+   meshes differently): pieces are matched by shape. Each connected piece gets a description that does not depend on its
+   triangles: surface area, centre, and the spread of its surface along its three main axes (area moments). A piece of
+   the rest pose with a twin of the same shape at the same place stayed still. The others moved: their motion lines up
+   their main axes (the sign of each axis from which way the surface leans along it) and centre. Lopsided pieces fix a
+   group's motion first; symmetric or tiny ones (screws, rollers, washers) join the group whose motion lands them on a
+   twin of the same shape. A group's motion is then refitted on all its pieces' centres and axis ends. */
+function sym3(A) {   // 3x3 symmetric eigen (Jacobi): values high to low, vectors as columns
+  const a = A.map(r => r.slice()), v = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let it = 0; it < 60; it++) {
+    let p = 0, q = 1, m = Math.abs(a[0][1]); if (Math.abs(a[0][2]) > m) { p = 0; q = 2; m = Math.abs(a[0][2]); } if (Math.abs(a[1][2]) > m) { p = 1; q = 2; m = Math.abs(a[1][2]); }
+    if (m < 1e-18) break;
+    const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), sn = t * c;
+    for (let k = 0; k < 3; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - sn * akq; a[k][q] = sn * akp + c * akq; }
+    for (let k = 0; k < 3; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - sn * aqk; a[q][k] = sn * apk + c * aqk; }
+    for (let k = 0; k < 3; k++) { const vkp = v[k][p], vkq = v[k][q]; v[k][p] = c * vkp - sn * vkq; v[k][q] = sn * vkp + c * vkq; }
+  }
+  const o = [0, 1, 2].sort((x, y) => a[y][y] - a[x][x]);
+  return { val: o.map(i => Math.max(0, a[i][i])), vec: o.map(i => [v[0][i], v[1][i], v[2][i]]) };
+}
+// area moments of every connected piece of a mesh list: [{mesh, tris, area, c, val, ax (signed main axes), box, sym}]
+function shapeInfo(meshes) {
+  const out = [];
+  meshes.forEach((m, mi) => {
+    const P = m.pieces || pieces(m.V, m.ix), V = m.V, n = P.id.length, acc = Array.from({ length: P.count }, () => ({ a: 0, s: [0, 0, 0], M: [0, 0, 0, 0, 0, 0], tris: [] }));
+    for (let t = 0; t < n; t++) {
+      const k = P.id[t], A = acc[k]; A.tris.push(t);
+      const i0 = (m.ix ? m.ix[t * 3] : t * 3) * 3, i1 = (m.ix ? m.ix[t * 3 + 1] : t * 3 + 1) * 3, i2 = (m.ix ? m.ix[t * 3 + 2] : t * 3 + 2) * 3, ar = area(V, i0, i1, i2);
+      if (!(ar > 0)) continue;
+      const p = [i0, i1, i2].map(i => [V[i], V[i + 1], V[i + 2]]), sum = [0, 1, 2].map(k2 => p[0][k2] + p[1][k2] + p[2][k2]);
+      A.a += ar; for (let k2 = 0; k2 < 3; k2++) A.s[k2] += ar * sum[k2] / 3;
+      // exact second moment of a triangle's surface: area/12 (sum v v^T + s s^T)
+      const idx = [[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]];
+      idx.forEach(([x, y], q) => { A.M[q] += ar / 12 * (p[0][x] * p[0][y] + p[1][x] * p[1][y] + p[2][x] * p[2][y] + sum[x] * sum[y]); });
+    }
+    acc.forEach((A, k) => {
+      if (!(A.a > 0)) return;
+      const c = A.s.map(x => x / A.a), C = [[A.M[0] / A.a - c[0] * c[0], A.M[3] / A.a - c[0] * c[1], A.M[4] / A.a - c[0] * c[2]], [0, A.M[1] / A.a - c[1] * c[1], A.M[5] / A.a - c[1] * c[2]], [0, 0, A.M[2] / A.a - c[2] * c[2]]];
+      C[1][0] = C[0][1]; C[2][0] = C[0][2]; C[2][1] = C[1][2];
+      const E = sym3(C), sd = E.val.map(Math.sqrt);
+      // which way the surface leans along each axis (third moment of the triangle centres): signs the axes
+      const sk = [0, 0, 0];
+      for (const t of A.tris) { const i0 = (m.ix ? m.ix[t * 3] : t * 3) * 3, i1 = (m.ix ? m.ix[t * 3 + 1] : t * 3 + 1) * 3, i2 = (m.ix ? m.ix[t * 3 + 2] : t * 3 + 2) * 3, ar = area(V, i0, i1, i2);
+        const g = [0, 1, 2].map(q => (V[i0 + q] + V[i1 + q] + V[i2 + q]) / 3 - c[q]);
+        for (let e = 0; e < 3; e++) { const d = g[0] * E.vec[e][0] + g[1] * E.vec[e][1] + g[2] * E.vec[e][2]; sk[e] += ar * d * d * d; } }
+      const sgn = sk.map((x, e) => { const r = x / A.a / Math.max(1e-9, sd[e] ** 3); return { s: r < 0 ? -1 : 1, clear: Math.abs(r) > 0.08 }; });
+      let ax = E.vec.map((v, e) => v.map(x => x * sgn[e].s));
+      // a right-handed frame: when the third axis's sign is unclear, it follows the other two
+      const cr = [ax[0][1] * ax[1][2] - ax[0][2] * ax[1][1], ax[0][2] * ax[1][0] - ax[0][0] * ax[1][2], ax[0][0] * ax[1][1] - ax[0][1] * ax[1][0]];
+      if (cr[0] * ax[2][0] + cr[1] * ax[2][1] + cr[2] * ax[2][2] < 0) { if (!sgn[2].clear) ax[2] = ax[2].map(x => -x); }
+      const distinct = sd[0] - sd[1] > 0.04 * sd[0] + 0.001 && sd[1] - sd[2] > 0.04 * sd[0] + 0.001;
+      // round (two spreads alike: a disc, a roller) or tiny: its turn cannot be read from its shape, it only joins a group.
+      // Mirror-symmetric (an axis with no lean either way: a hood plate, a hopper box): its axes are known but not which
+      // way round they point, so each reading is tried (axesMotions)
+      const sym = !distinct || A.a < 4e-5, clear = sgn.map(x => x.clear);
+      out.push({ mesh: mi, tris: A.tris, area: A.a, c, sd, ax, box: P.box[k], sym, clear, mirror: !sym && !(clear[0] && clear[1]), used: false });
+    });
+  });
+  return out;
+}
+// alike: area within 5 %, spreads within 4 % of the largest + 2 mm (another export may tessellate curves differently)
+const sameShape = (a, b) => Math.abs(a.area - b.area) < 0.05 * Math.max(a.area, b.area) + 2e-6 && a.sd.every((x, i) => Math.abs(x - b.sd[i]) < 0.04 * a.sd[0] + 0.002);
+// rigid motions taking piece a's main axes and centre onto piece b's: one when a's axes are signed by its shape, else one
+// per way round its unsigned axes can point (keeping a right-handed frame), the smallest turn first
+function axesMotions(a, b) {
+  const pts = (x, flip, L) => { L.push(...x.c); for (let e = 0; e < 3; e++) { const r = Math.max(x.sd[e], 0.003) * flip[e]; L.push(x.c[0] + x.ax[e][0] * r, x.c[1] + x.ax[e][1] * r, x.c[2] + x.ax[e][2] * r); } };
+  const flips = [];
+  for (const f0 of a.clear[0] ? [1] : [1, -1]) for (const f1 of a.clear[1] ? [1] : [1, -1]) flips.push([f0, f1, f0 * f1]);
+  return flips.map(fl => { const P = [], Q = []; pts(a, [1, 1, 1], P); pts(b, fl, Q); const f = rigidFit(Float64Array.from(P), Float64Array.from(Q)); return { q: f.q, t: f.t }; })
+    .sort((x, y) => qAngle(x.q) - qAngle(y.q));
+}
+// does motion T take piece a onto piece b (centre within tol, same spread in the same directions)?
+function lands(T, a, b, tol) {
+  const c = apply(T, a.c); if (Math.hypot(c[0] - b.c[0], c[1] - b.c[1], c[2] - b.c[2]) > tol) return false;
+  // only axes whose spread differs from the other two have a direction (a disc's two axes in its plane can point anywhere)
+  const tolS = 0.04 * a.sd[0] + 0.002, own = e => [0, 1, 2].every(k => k === e || Math.abs(a.sd[k] - a.sd[e]) > tolS);
+  for (let e = 0; e < 3; e++) { if (a.sd[e] < 0.004 || !own(e)) continue; const d = qRot(T.q, a.ax[e]), w = b.ax.reduce((m, v, k) => Math.max(m, Math.abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) * (Math.abs(b.sd[k] - a.sd[e]) < 0.04 * a.sd[0] + 0.002 ? 1 : 0)), 0); if (w < 0.97) return false; }
+  return true;
+}
+function diffShapes(meshesA, meshesB, opts) {
+  const notes = ['the two files are not point-for-point the same (tessellated or ordered differently): parts matched by shape'];
+  const SA = shapeInfo(meshesA), SB = shapeInfo(meshesB);
+  // B's pieces by where they are (5 cm cells), to find a twin near a point quickly
+  const cell = 0.05, grid = new Map(), key = (x, y, z) => Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell);
+  SB.forEach((b, i) => { const k = key(...b.c); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+  const near = (p, r) => { const L = [], n = Math.ceil(r / cell); const [x, y, z] = p.map(v => Math.floor(v / cell));
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) { const g = grid.get((x + i) + ',' + (y + j) + ',' + (z + k)); if (g) L.push(...g); } return L; };
+  const twinAt = (a, p, tol, T) => { let best = -1, bd = 1e9; for (const i of near(p, tol)) { const b = SB[i]; if (b.used || !sameShape(a, b)) continue; const d = Math.hypot(b.c[0] - p[0], b.c[1] - p[1], b.c[2] - p[2]); if (d < tol && d < bd && (!T || lands(T, a, b, tol))) { bd = d; best = i; } } return best; };
+  const I = { q: [1, 0, 0, 0], t: [0, 0, 0] };
+  let fixed = 0; const moved = [];
+  // still: a twin at the same place (big pieces first, so a big part is not taken by a small look-alike)
+  SA.map((a, i) => i).sort((x, y) => SA[y].area - SA[x].area).forEach(i => { const a = SA[i], j = twinAt(a, a.c, 0.003, I); if (j >= 0) { SB[j].used = true; fixed += a.tris.length; } else moved.push(a); });
+  // moved: lopsided pieces fix a motion (largest first); a piece joins a group whose motion lands it on a twin
+  const rank = x => x.sym ? 2 : x.mirror ? 1 : 0;
+  moved.sort((x, y) => (rank(x) - rank(y)) || (y.area - x.area));
+  const groups = []; let bent = 0;
+  const join = (g, a, j) => { SB[j].used = true; g.parts.push({ mesh: a.mesh, tris: a.tris }); g.pairs.push([a, SB[j]]); g.tris += a.tris.length; for (let k = 0; k < 3; k++) { g.box[k] = Math.min(g.box[k], a.box[k]); g.box[k + 3] = Math.max(g.box[k + 3], a.box[k + 3]); } };
+  for (const a of moved) {
+    let done = false;
+    for (const g of groups) { const j = twinAt(a, apply(g.T, a.c), 0.005, g.T); if (j >= 0) { join(g, a, j); done = true; break; } }
+    if (done) continue;
+    // no group carries it and its own turn cannot be read from its shape (a lone screw, a rod): left with the robot. A
+    // mechanism made only of round parts needs the point-for-point export
+    if (a.sym) { bent += a.tris.length; continue; }
+    // a new motion: the best twin of the same shape within 1.5 m
+    let best = -1, bd = 1e9, bT = null;
+    for (const j of near(a.c, 1.5)) { const b = SB[j]; if (b.used || b.sym || !sameShape(a, b)) continue; const T = axesMotions(a, b).find(T2 => lands(T2, a, b, 0.005)); if (!T) continue; const d = Math.hypot(b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]); if (d < bd) { bd = d; best = j; bT = T; } }
+    if (best < 0) { bent += a.tris.length; continue; }
+    const g = { T: bT, parts: [], pairs: [], tris: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }; join(g, a, best); groups.push(g);
+  }
+  // each group's motion refitted on all its pieces (centres, and the axis ends of lopsided pieces)
+  for (const g of groups) { const P = [], Q = [];
+    for (const [a, b] of g.pairs) { P.push(...a.c); Q.push(...b.c); if (!a.sym && !a.mirror) for (let e = 0; e < 3; e++) { const r = Math.max(a.sd[e], 0.003); for (const [x, L] of [[a, P], [b, Q]]) L.push(x.c[0] + x.ax[e][0] * r, x.c[1] + x.ax[e][1] * r, x.c[2] + x.ax[e][2] * r); } }
+    if (P.length >= 9) { const f = rigidFit(Float64Array.from(P), Float64Array.from(Q)); g.T = { q: f.q, t: f.t }; } }
+  if (bent) notes.push(Math.round(bent) + ' triangles had no matching part in the moved file: left with the robot');
+  const keep = finishGroups(groups, opts || {}, notes);
+  return { groups: keep, fixed, bent, pieces: SA.length, notes, byShape: true };
+}
 function diffPoses(meshesA, meshesB, opts) {
   opts = opts || {}; const still = opts.still || 0.0015, bentTol = opts.bent || 0.002, notes = [];
-  if (meshesA.length !== meshesB.length) return { error: 'the two files have different parts (' + meshesA.length + ' and ' + meshesB.length + ' meshes): export both from the same assembly' };
+  // the same points in the same order: compare point for point. Otherwise (re-tessellated, re-ordered, merged differently)
+  // match the pieces by their shape (diffShapes)
+  if (meshesA.length !== meshesB.length || meshesA.some((A, i) => A.V.length !== meshesB[i].V.length)) return diffShapes(meshesA, meshesB, opts);
   const moved = [];   // {mesh, tris, T, c, box, n}
   let fixed = 0, bent = 0, nPieces = 0;
   for (let mi = 0; mi < meshesA.length; mi++) {
     const A = meshesA[mi], B = meshesB[mi];
-    if (A.V.length !== B.V.length) return { error: 'part ' + (mi + 1) + ' has a different number of points in the two files: export both from the same assembly, with the same detail' };
     const P = A.pieces || pieces(A.V, A.ix), nt = P.id.length, byP = Array.from({ length: P.count }, () => []);
     for (let t = 0; t < nt; t++) byP[P.id[t]].push(t);
     for (let k = 0; k < P.count; k++) {
@@ -251,29 +395,9 @@ function diffPoses(meshesA, meshesB, opts) {
     if (!g) groups.push(g = { T: p.T, parts: [], tris: 0, box: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] });
     g.parts.push({ mesh: p.mesh, tris: p.tris }); g.tris += p.n; for (let k = 0; k < 3; k++) { g.box[k] = Math.min(g.box[k], p.box[k]); g.box[k + 3] = Math.max(g.box[k + 3], p.box[k + 3]); }
   }
-  // tiny groups are usually loose hardware (a screw that moved between exports): left with the robot, reported
-  const keep = groups.filter(g => g.tris >= (opts.minTris || 60));
-  if (keep.length < groups.length) notes.push((groups.length - keep.length) + ' small moved pieces left with the robot');
-  for (const g of keep) {
-    const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2];
-    g.motion = describe(g.T, c); g.parent = -1;
-  }
-  // a group whose motion is another group's followed by a hinge of its own (a hood that rode on a turret)
-  keep.forEach((g, i) => {
-    if (g.motion.move !== 'rot') return;
-    keep.forEach((P, j) => {
-      // P turns about a vertical axis (a turret); g's own motion is judged after taking P's out
-      if (i === j || g.parent >= 0 || P.parent >= 0 || P.motion.move !== 'rot' || Math.abs(P.motion.axis[1]) < 0.85) return;
-      // relative motion in the rest pose: P^-1 o g
-      const qi = qInv(P.T.q), rel = { q: qMul(qi, g.T.q) }, tt = [g.T.t[0] - P.T.t[0], g.T.t[1] - P.T.t[1], g.T.t[2] - P.T.t[2]]; rel.t = qRot(qi, tt);
-      const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2], d = describe(rel, c);
-      // it sits on P (inside its footprint) and its own hinge is level
-      const onP = c[0] > P.box[0] - 0.05 && c[0] < P.box[3] + 0.05 && c[2] > P.box[2] - 0.05 && c[2] < P.box[5] + 0.05;
-      if (onP && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
-    });
-  });
+  const keep = finishGroups(groups, opts, notes);
   return { groups: keep, fixed, bent, pieces: nPieces, notes };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, rigidFit, describe };
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, shapeInfo, rigidFit, describe };
 })(typeof window !== 'undefined' ? window : globalThis);

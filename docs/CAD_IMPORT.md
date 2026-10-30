@@ -49,6 +49,18 @@ where each part sits), so `RobotCAD.diffPoses` (src/robot_cad.js) compares them 
 - a group whose motion is a turret's (vertical axis) followed by a level hinge of its own, sitting on that turret, is
   the turret's child with that hinge (a hood).
 
+When the two files are not point for point alike (another tessellation, mesh order or merging: a different export
+setting, or a file saved again by another program), `RobotCAD.diffShapes` matches pieces by shape instead: each piece's
+surface area, centre and the spread of its surface along its three main axes (area moments, independent of how it is
+triangulated), with each axis signed by which way the surface leans along it. A piece with a twin of the same shape at
+the same place (3 mm) stayed still. Moved pieces: lopsided ones fix a motion first (largest first; a mirror-symmetric
+one tries each way its axes can point and keeps the smallest turn), then every piece joins the group whose motion lands
+it on a twin of the same shape (5 mm); each group's motion is refitted on all its pieces. Round or tiny pieces (screws,
+rods, discs) cannot show their own turn: they only join groups, so a mechanism made only of round parts needs the
+point-for-point export. Tolerances: area 5 %, spreads 4 % of the largest + 2 mm. `tests/posediff.mjs` runs every case a
+second time with the moved file re-tessellated (welded and simplified by up to 20 %, surfaces moved up to 2 mm) and its
+meshes shuffled: the same mechanisms, hinges within 0.5 mm and 0.1 deg, under 1 % of triangles unmatched.
+
 The editor (`addPose` in src/robot_editor.js) turns each group into a mechanism: the type from how and where it moved
 (`guessType`), the pivot, travel and direction (Reversed when the motion runs against the sim's own direction for that
 type). `tests/posediff.mjs` (Node) checks it on the MK5n Onshape export, 5829 and 9995 with known moves (pivots within

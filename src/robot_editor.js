@@ -250,7 +250,7 @@ async function addPose(file){if(E.busy||!E.src)return;busy(true,'Comparing '+fil
     E.act=E.mechs.length?E.mechs[0].id:null;place(false);
     const n=r.groups.length,ms=Math.round(performance.now()-t0);
     E.pose={say:`Found ${n} moving part${n>1?'s':''}: ${made.filter(Boolean).map(m=>mechName(m)).join(', ')}.`};
-    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles changed shape and were left with the robot.`:''),!!warn.length);}
+    status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
   catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}}
 function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
   for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);fb.push(...RC.pieces(c.V,c.ix).box);}
