@@ -8,6 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(()=>{window.__refSolo=true;});   // single player has no fouls; this test checks the referee's rules there
 await page.addInitScript(r=>{try{const s=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');s.robot=r;s._v=3;s.field='rebuilt';s.alliance='blue';s.autoMode='off';s.defLevel='hard';localStorage.setItem('drivetrainer5829',JSON.stringify(s));}catch(e){}},robot);
 await page.goto('file:///'+dir.replace(/\\/g,'/').replace(/^\//,'')+'/index.html');
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
@@ -41,6 +42,6 @@ const r=await page.evaluate(()=>{const P=player,D=defender;let ap={lx:0,ly:0,rx:
   window.defenderBrain=()=>{const c=Math.cos(D.th),s=Math.sin(D.th);D.req={type:'robot',vx:-1.2*s,vy:-1.2*c,w:0};DEF.push=1.2;};
   run(4);window.defenderBrain=brain;out.live={fouls:nF(),pts:GAME.foulAl.blue};
   return out;});
-const ok=r.pin.fouls===0&&r.pin.pins>0&&r.pin.pinMaxS<3&&r.stubborn.fouls===3&&r.stubborn.by===3&&r.stubborn.pts===0&&r.live.fouls===1&&r.live.pts===0&&r.path.reachS!==null&&r.path.reachS<6&&
+const ok=r.pin.fouls===0&&r.pin.pins>0&&r.pin.pinMaxS<3&&r.stubborn.fouls===3&&r.stubborn.by===3&&r.stubborn.pts===0&&r.live.fouls===1&&r.live.pts===5&&r.path.reachS!==null&&r.path.reachS<6&&
   r.auto.across===0&&r.auto.fouls===0&&r.tower.touching&&r.tower.minGapCm>4&&r.tower.fouls===0;
 console.log(robot,JSON.stringify(r));if(!ok)errs.push('CHECK FAILED');console.log('ERRORS',JSON.stringify(errs));await browser.close();

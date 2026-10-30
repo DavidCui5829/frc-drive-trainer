@@ -8,6 +8,7 @@ const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-u
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(()=>{window.__refSolo=true;});   // single player has no fouls; this test checks the referee's rules there
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',defLevel:'hard'}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
@@ -36,6 +37,6 @@ const R=await page.evaluate(()=>{const P=player,D=defender,out={};window.__noDra
   window.defenderBrain=brain;window.__ap=null;defOn=false;
   return out;});
 console.log(JSON.stringify(R));
-const ok=R.shove.pushedM>0.1&&R.shove.pinMaxS===0&&R.shove.fouls===0&&R.driverPin.foulsMe===3&&R.driverPin.ptsOpp===0&&R.driverPin.foulsDef===0&&
+const ok=R.shove.pushedM>0.1&&R.shove.pinMaxS===0&&R.shove.fouls===0&&R.driverPin.foulsMe===3&&R.driverPin.ptsOpp===35&&R.driverPin.foulsDef===0&&
   /You are pinning/.test(R.driverPin.hud)&&R.driverPin.hudN>=2&&!R.backOff.ppin&&R.backOff.hudGone!=null&&R.backOff.hudGone<0.5&&R.backOff.hudHidden&&R.backOff.foulsMe===3&&/Pinned/.test(R.defPin.hud);
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);
