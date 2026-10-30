@@ -22,13 +22,14 @@ log.push(['after swap',await st()]);ok((await st()).robot==='9995'&&(await st())
 await click('#spAll [data-al="red"]');await page.waitForTimeout(200);ok((await st()).al==='red','red alliance');
 await click('#spMode [data-m="match"]');await click('#spGo');await page.waitForTimeout(400);
 log.push(['match',await st()]);ok((await st()).match&&!(await st()).menu,'match started, menu closed');
-await page.keyboard.press('Escape');await page.waitForTimeout(200);ok((await st()).menu,'Esc opens menu');
+await page.keyboard.press('Escape');await page.waitForTimeout(200);ok(!(await st()).menu&&await page.evaluate(()=>pmOpen&&paused),'Esc opens the pause menu (game paused), not the main menu');
+await click('#pmMenu');await page.waitForTimeout(200);ok((await st()).menu&&await page.evaluate(()=>!pmOpen),'pause menu -> main menu');
 await click('#hResume');await page.waitForTimeout(200);ok(!(await st()).menu&&(await st()).match,'resume keeps the match');
-await page.keyboard.press('Escape');await click('#homeList [data-nav="drills"]');await page.waitForTimeout(200);await click('#scr-drills [data-go="targets"]');await page.waitForTimeout(300);
+await page.keyboard.press('Escape');await click('#pmMenu');await click('#homeList [data-nav="drills"]');await page.waitForTimeout(200);await click('#scr-drills [data-go="targets"]');await page.waitForTimeout(300);
 log.push(['drill',await st()]);ok((await st()).mode==='targets'&&!(await st()).match,'targets drill');
-await page.keyboard.press('Escape');await click('#homeList [data-nav="multi"]');await page.waitForTimeout(300);await click('#mpFree');
+await page.keyboard.press('Escape');await click('#pmMenu');await click('#homeList [data-nav="multi"]');await page.waitForTimeout(300);await click('#mpFree');
 await page.waitForFunction(()=>SPLIT&&SPLIT.c[1].mesh,null,{timeout:120000});log.push(['split',await st()]);ok((await st()).split,'splitscreen starts');
-await page.keyboard.press('Escape');await click('#homeList [data-nav="single"]');await page.waitForTimeout(200);await click('#spMode [data-m="free"]');await click('#spGo');await page.waitForTimeout(300);
+await page.keyboard.press('Escape');await click('#pmMenu');await click('#homeList [data-nav="single"]');await page.waitForTimeout(200);await click('#spMode [data-m="free"]');await click('#spGo');await page.waitForTimeout(300);
 log.push(['single again',await st()]);ok(!(await st()).split&&(await st()).mode==='free','single player ends splitscreen');
 await click('#b-match');await page.evaluate(()=>{for(let i=0;i<4000;i++)step();});
 await page.evaluate(()=>{S.alliance='blue';saveS();});

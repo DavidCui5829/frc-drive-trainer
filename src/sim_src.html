@@ -396,6 +396,17 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
 #pinTag{top:calc(128px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:10px;padding:6px 14px;border-radius:var(--r-2);font:700 17px var(--f-body);color:var(--fg)}
 #pinTag b{font:800 26px/1 var(--f-display);color:var(--warn)}#pinTag.me b{color:var(--danger)}#pinTag small{color:var(--fg-2);font-weight:600}
 #pausedTag{top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font:800 40px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;padding:16px 28px;border-radius:var(--r-3)}
+#pauseMenu{--mY:var(--gold);position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:16px;background:rgba(4,8,6,.6);backdrop-filter:blur(3px)}
+#pauseMenu[hidden]{display:none}
+.pm-card{width:min(360px,100%);background:#0b140f;border:1px solid rgba(170,200,150,.18);border-radius:var(--r-3);padding:20px 18px 14px;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+.pm-card h2{margin:0 0 2px;font:800 30px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:#f2f1ed}
+.pm-note{margin:0 0 12px;color:var(--fg-2);font-size:13px;min-height:1em}
+.pm-list{display:flex;flex-direction:column;gap:4px}
+.pm-item{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;font:700 19px/1.1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:#a9aeab}
+.pm-item::before{content:'';width:5px;height:20px;border-radius:3px;background:transparent}
+.pm-item:hover,.pm-item.sel{background:#112016;color:#f2f1ed}.pm-item.sel::before{background:var(--mY)}.pm-item:focus-visible{outline:2px solid var(--mY);outline-offset:1px}
+.pm-item[hidden]{display:none}
+.pm-keys{display:block;margin-top:12px;color:var(--fg-2);font-size:12px;text-align:center}
 #pausedTag small{font:500 14px var(--f-body);letter-spacing:0;text-transform:none;color:var(--fg-2)}#pausedTag kbd{margin:0 2px}
 @media (max-width:820px){#hint{display:none}#drill{width:220px}#score .side{min-width:96px;padding:0 10px}#score .side b{font-size:24px}}
 @media (max-width:560px){#tele canvas{display:none}#drill{display:none}#score .side span.n{display:none}}
@@ -484,7 +495,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   </div>
 </div>
 <div id="tools" class="hud">
-  <div class="panel seg pe"><button id="b-menu" title="Main menu (Esc)">Menu</button><button id="b-plan" class="planbtn">Training plan</button></div>
+  <div class="panel seg pe"><button id="b-menu" title="Pause menu (Esc)">Menu</button><button id="b-plan" class="planbtn">Training plan</button></div>
   <div class="panel seg pe" role="group" aria-label="Drill"><span class="lbl">Drill</span>
     <button id="m-free" aria-pressed="true">Free</button><button id="m-targets" aria-pressed="false">Targets</button><button id="m-gates" aria-pressed="false">Gates</button><button id="m-aim" aria-pressed="false">Aim</button><button id="m-snaps" aria-pressed="false">Snaps</button><button id="m-cycles" aria-pressed="false">Cycles</button><button id="m-calls" aria-pressed="false">Calls</button>
   </div>
@@ -529,7 +540,18 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <button id="uiShow" class="panel pe" title="Show the on-screen panels (U or Y)">Show UI</button>
 <div id="pinTag" class="hud panel" hidden role="status"></div>
 <div id="ppRep" class="panel" hidden><div class="pprh"><b>Auto report</b><button class="mbtn" id="ppRepX">Close</button></div><div id="ppRepBody"></div></div>
-<div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> menu</small></div>
+<div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> pause menu</small></div>
+<div id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pmTitle" hidden><div class="pm-card">
+  <h2 id="pmTitle">Paused</h2><p class="pm-note" id="pmNote"></p>
+  <div class="pm-list" id="pmList">
+    <button class="pm-item" data-pm="resume">Resume</button>
+    <button class="pm-item" data-pm="restart" id="pmRestart">Restart match</button>
+    <button class="pm-item" data-pm="settings">Settings</button>
+    <button class="pm-item" data-pm="controls">Controls</button>
+    <button class="pm-item" data-pm="menu" id="pmMenu">Quit to main menu</button>
+  </div>
+  <small class="pm-keys"><kbd>Esc</kbd> or <b>B</b> resume · <kbd>↑</kbd><kbd>↓</kbd> / D-pad choose · <kbd>Enter</kbd> or <b>A</b> select</small>
+</div></div>
 <div id="splitHud" class="hud"></div><div id="splitBar" class="hud"></div>
 <div id="repBar" class="hud" hidden role="toolbar" aria-label="Replay controls">
   <button id="rbPlay" aria-label="Play or pause">Pause</button><span id="rbClock">0:00</span>
@@ -645,7 +667,8 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <tr><td>Intake</td><td><kbd>L-Shift</kbd></td><td><kbd>R-Shift</kbd></td></tr>
           <tr><td>Shoot</td><td><kbd>Space</kbd></td><td><kbd>Enter</kbd></td></tr>
           <tr><td>Brake</td><td><kbd>X</kbd></td><td><kbd>/</kbd></td></tr>
-          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or Back</td></tr></table>
+          <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or Back</td></tr>
+          <tr><td>Chase cam front / back</td><td colspan="2">Right stick press</td></tr></table>
       </div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="mpFree">Free drive</button><button class="mbig2 go" id="mpGo">Start splitscreen match</button></footer>
@@ -778,9 +801,9 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <p class="sub" id="helpSub">Your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on the official 2026 REBUILT field. You stand behind the blue driver station glass, just like at an event.</p>
     <div class="cols">
       <div><h4>Xbox controller (matches RobotContainer)</h4>
-        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Change camera (sim only)</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
+        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
       <div><h4>Keyboard</h4>
-        <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Main menu (start position, robot, modes)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
+        <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
         <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through 9 gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl></div>
     </div>
@@ -814,7 +837,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={netStats:false,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -1411,7 +1434,7 @@ let balls=[];
 /* ---------------- REBUILT gameplay: fuel states, intake, hopper, shooting / dumping, hub scoring ----------------
    fuel states: 'floor' (rolling on carpet / bumps), 'air' (ballistic), 'held' (in a robot hopper),
    'hub' (inside a hub, exits on the neutral side), 'store' (outpost supply behind the alliance wall) */
-const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0,foulPtsOpp:0,foulsMe:0};
+const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},hpPts:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulPts:0,fouls:0,foulPtsOpp:0,foulsMe:0};
 let RS={held:0,deploy:0,want:false,shoot:false,eject:false,turret:0,turretT:0,hood:0,cool:0,capTok:0,ejCool:0,feedCool:0,lastShot:-9,inZone:false,ferry:false};
 const hasMech=()=>RP.kind!=='none';
 const hubOf=al=>RB.hubs.find(h=>h.alliance===al);
@@ -1419,7 +1442,7 @@ const ownAl=()=>S.alliance==='red'?'red':'blue';
 function inOwnZone(x){return ax(x)<RB.zoneX;}
 /* field fuel layout (from the CAD): 360 neutral, 24 in each depot, 24 in each outpost */
 function spawnFuelRebuilt(){
-  balls=[];GAME.outpost={blue:0,red:0};RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;
+  balls=[];GAME.outpost={blue:0,red:0};hpReset();RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;
   if(!piecesOn||!GAME.fuelLayout)return;
   const want=Math.min(S.fuelCount||456,GAME.fuelLayout.length);
   // keep depot + outpost fuel, thin out the neutral pile evenly if fewer were asked for
@@ -1428,9 +1451,64 @@ function spawnFuelRebuilt(){
   const nWant=Math.max(0,want-zones.length-store.length);const step=neutral.length/Math.max(1,nWant);
   const pick=[...zones];for(let k=0;k<nWant&&k<neutral.length;k++)pick.push(neutral[Math.floor(k*step)]);
   for(const [x,y] of pick)balls.push({x,y,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'floor'});
-  for(const [x,y] of store){const al=x<0?'blue':'red';GAME.outpost[al]++;balls.push({x,y,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'store',al});}
+  for(const [x,y] of store){const al=x<0?'blue':'red',o={x,y,z:0.85,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'store',al};balls.push(o);hpChuteAdd(al,o,true);}
 }
-function takeStore(al){const o=balls.find(b=>b.st==='store'&&b.al===al);if(o){GAME.outpost[al]--;}return o;}
+/* ---------- HUMAN PLAYER at each OUTPOST ----------
+   Rules (2026 manual and team updates): fuel enters the field only through the CHUTE, through the opening at the bottom of
+   the OUTPOST, or thrown over the alliance wall from the OUTPOST AREA (G425); off the field it may only be kept in the CHUTE
+   and the CORRAL (G427). A thrown fuel that goes in the hub scores like a robot's.
+   The human player here:
+   - an own-alliance robot (with a mechanism) waiting near the outpost: dumps the chute for it. Lined up with its intake
+     running (RS.atOutpost) it is fed straight into the hopper (stepMech); otherwise the fuel rolls out of the chute onto the
+     floor in front of it
+   - nobody near and the alliance's hub active (always outside a match): throws fuel into the hub, corral fuel first
+   - otherwise: picks fuel up out of the corral and puts it back in the chute (24 places, from the field CAD)
+   The chute's fuel is drawn where it sits. Points from throws are kept apart (GAME.hpPts): they count for the alliance,
+   but the leaderboard ranks the driver's own points. */
+const CHUTE_SLOTS=(()=>{const X=[-0.07,-0.218,-0.365,-0.512,-0.639],Z=[0.809,0.849,0.888,0.927,0.962],Y5=[0.362,0.514,0.666,0.819,0.971],Y4=[0.438,0.59,0.743,0.895],s=[];
+  X.forEach((x,i)=>(i<4?Y5:Y4).forEach(y=>s.push([x,y,Z[i]])));return s;})();   // blue end, nearest the field first; red is mirrored
+const HP={blue:null,red:null},HP_SH={k:0.023,lift:0},HP_THROW_EVERY=1.7,HP_ARM=2.25;
+function hpReset(){for(const al of ['blue','red'])HP[al]={chute:[],cool:0.5,nearT:0,dump:false,throws:0,made:0};}
+const hpLoc=(al,x,y)=>al==='red'?[L-x,W-y]:[x,y];   // own-end coordinates <-> field (the red end is the blue end turned 180 degrees)
+function hpChuteAdd(al,o,snap){const H=HP[al];if(!H||H.chute.length>=CHUTE_SLOTS.length)return false;o.st='store';o.al=al;o.vx=o.vy=o.vz=0;o.shot=false;o.hp=null;H.chute.push(o);
+  if(snap){const [x,y]=hpLoc(al,CHUTE_SLOTS[H.chute.length-1][0],CHUTE_SLOTS[H.chute.length-1][1]);o.x=x;o.y=y;o.z=CHUTE_SLOTS[H.chute.length-1][2];}
+  GAME.outpost[al]=H.chute.length;return true;}
+function hpChuteTake(al){const H=HP[al],o=H&&H.chute.shift();GAME.outpost[al]=H?H.chute.length:0;return o||null;}
+// fuel resting in this alliance's corral (behind the wall, under the chute)
+function hpCorral(al){let best=null;for(const o of balls){if(o.st!=='floor'||Math.hypot(o.vx,o.vy)>0.05)continue;if(al==='blue'?o.x<-0.06:o.x>L+0.06){best=o;break;}}return best;}
+// robots that can use an outpost: [{b, al, RS, RP}]
+function hpBots(){if(SPLIT)return SPLIT.c.map(c=>({b:c.player,al:c.S.alliance==='red'?'red':'blue',RS:c.RS,RP:c.RP}));return [{b:player,al:ownAl(),RS,RP}];}
+function stepHP(dt){if(!HP.blue)hpReset();const bots=hpBots(),ph=hubPhase();
+  for(const al of ['blue','red']){const H=HP[al];H.cool-=dt;
+    // chute fuel rolls down to the place in front of it (one leaves, the rest move up)
+    H.chute.forEach((o,i)=>{const S2=CHUTE_SLOTS[i],[tx,ty]=hpLoc(al,S2[0],S2[1]),dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),st=1.2*dt;
+      if(d>st){o.x+=dx/d*st;o.y+=dy/d*st;}else{o.x=tx;o.y=ty;}o.z=S2[2]+(o.z>S2[2]?Math.max(0,o.z-S2[2]-1.2*dt):0);});
+    // an own robot waiting at the outpost: within 1.7 m of the wall and 2.1 m of the side, slower than 1.8 m/s, for 0.4 s
+    let near=null;for(const r of bots){if(r.al!==al||r.RP.kind==='none'||r.RS.held>=r.RP.cap)continue;const [lx,ly]=hpLoc(al,r.b.x,r.b.y);
+      if(lx<1.7&&ly<2.1&&Math.hypot(r.b.vx,r.b.vy)<1.8){near=r;break;}}
+    H.nearT=near?H.nearT+dt:0;H.dump=H.nearT>0.4;
+    if(H.dump){
+      const catching=bots.some(r=>r.al===al&&r.RS.atOutpost);
+      if(!H.chute.length){if(H.cool<=0){const c=hpCorral(al);if(c)hpChuteAdd(al,c,true);H.cool=0.6;}continue;}   // empty chute: refill it from the corral
+      if(catching||H.cool>0)continue;   // lined up: the robot takes it straight from the chute (stepMech)
+      // out of the chute and onto the floor in front of the outpost, about one every 0.12 s
+      const o=hpChuteTake(al);if(!o)continue;const ly=hpLoc(al,o.x,o.y)[1],[x,y]=hpLoc(al,0.1,ly),sx=al==='red'?-1:1;
+      Object.assign(o,{st:'air',x,y,z:0.8,vx:sx*(1.0+Math.random()*0.4),vy:sx*(Math.random()-0.5)*0.3,vz:-0.2,kd:0.023,lift:0,from:null,shot:false,hp:null});H.cool=0.12;continue;}
+    if(H.cool>0)continue;
+    // throw into the hub while it is active
+    if(S.hpThrow!==false&&ph.active[al]&&!(match.on&&match.over)){
+      const c=hpCorral(al),o=c||H.chute[0];
+      if(o){if(!c)hpChuteTake(al);if(hpThrow(al,o)){H.throws++;H.cool=HP_THROW_EVERY*(0.85+Math.random()*0.3);continue;}if(!c)H.chute.unshift(o),GAME.outpost[al]=H.chute.length;}
+    }
+    // otherwise restock: corral fuel back into the chute, about one a second
+    const c=H.chute.length<CHUTE_SLOTS.length&&hpCorral(al);if(c){hpChuteAdd(al,c,false);c.x=hpLoc(al,-0.75,0.67)[0];c.y=hpLoc(al,-0.75,0.67)[1];c.z=1.2;}H.cool=1.0;}}
+// an overhead throw from the outpost area, released above the alliance wall, at the middle of the hub opening; a person
+// misses by about 5% of speed and 2 degrees of direction: 78% go in (300 throws; a practiced human player makes about 80%)
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function hpThrow(al,o){const h=hubOf(al);if(!h)return false;const [x0,y0]=hpLoc(al,0.2,0.67),z0=Math.max(HP_ARM,fieldTop(x0,y0)+BALL_R+0.05);
+  const dx=h.x-x0,dy=h.y-y0,d=Math.hypot(dx,dy),el=0.86,sol=shotAt(shotTable(el,RB.openZ-z0,HP_SH),d);if(!sol)return false;
+  const v=sol.v*(1+gauss()*0.05),az=Math.atan2(dy,dx)+gauss()*0.04,e=el+gauss()*0.035;
+  Object.assign(o,{st:'air',x:x0,y:y0,z:z0,vx:v*Math.cos(e)*Math.cos(az),vy:v*Math.cos(e)*Math.sin(az),vz:v*Math.sin(e),kd:HP_SH.k,lift:0,from:null,shot:false,hp:al,inHub:null,sl:0});return true;}
 /* ---------- hopper: held fuel is simulated inside the hopper (robot frame: x fwd, y left, z up, metres from floor) ---------- */
 Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
 function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
@@ -1495,7 +1573,7 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
 function hopFloor(x){const H=RP.hop;return (H.ext&&x>=H.ext.from)?H.ext.floor:H.floor;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
-function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;const E=H.entry,R=BALL_R;
+function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.hp=null;const E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
   const zs=[E.z,zt];if(netZone())zs.push(zt+0.08,zt+0.16,zt+0.24);
@@ -1602,7 +1680,7 @@ function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
       match.phase='teleop';match.t=140;match.ph=1;}}
   else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]-(GAME.hpPts[ownAl()]||0));if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
@@ -1705,7 +1783,7 @@ function stepMech(dt){
   const al=ownAl(),opx=ax(b.x),opy=ay(b.y);
   const facingWall=Math.cos(wrapPi(b.th-(S.alliance==='red'?0:Math.PI)))>0.8;
   RS.atOutpost=RS.rollersOn&&opx<RB.outpost.x1+0.1&&opy<RB.outpost.y1+0.2&&facingWall;
-  RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap){const o=balls.find(q=>q.st==='store'&&q.al===al);if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){GAME.outpost[al]--;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
+  RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap&&HP[al]&&HP[al].dump){const o=HP[al].chute[0];if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){HP[al].chute.shift();GAME.outpost[al]=HP[al].chute.length;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake: back out through the intake
   RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.from=b;o.fromT=simTime;o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
@@ -1818,6 +1896,7 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
 
 /* 3D flight + hubs, 500 Hz (called from stepBalls) */
 function scoreHub(o,h){o.inHub=null;o.st='hub';o.t=0.5+Math.random()*0.6;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
+  if(o.hp){if(live)GAME.hpPts[h.alliance]++;if(HP[o.hp])HP[o.hp].made++;o.hp=null;}
   if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}
   else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}o.shot=false;}
 // highest / lowest obstacle surface in the 2 cm cell under (x,y): fuel in the air hits the trench, tower, guardrails, walls
@@ -1856,7 +1935,7 @@ function stepAir(o,dt){
   if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.4;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.4;}
   if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.4;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.4;}
   const gz=bumpAt(o.x,o.y)+BALL_R;
-  if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;}}
+  if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;o.hp=null;}}
 }
 function stepHubBall(o,dt){o.t-=dt;if(o.t>0)return;const h=hubOf(o.al),n=o.al==='blue'?1:-1;
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;}
@@ -1886,14 +1965,12 @@ function stepBallsRebuilt(dt0,full){
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   if(SPLIT)useCtx(SPLIT.c[0]);
-  if(full)GL.length=0;
+  if(full){GL.length=0;stepHP(dt);}
   for(const o of balls){
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.6)airVsBots(o,pz,bots,tops,ins);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);
-    // fuel at rest in a CORRAL goes to that alliance's HUMAN PLAYER (the outpost supply the chute is fed from)
-    if((o.x<-0.06||o.x>L+0.06)&&sp<0.05){o.cT=(o.cT||0)+dt;if(o.cT>1){const al=o.x<0?'blue':'red';o.st='store';o.al=al;o.z=-5;o.vx=o.vy=0;o.cT=0;GAME.outpost[al]++;continue;}}else o.cT=0;
     if(sp<0.015){o.sl=(o.sl||0)+dt;if(o.sl>0.4){o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep: only wake if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       let near=false;for(const b of bots){const r=Math.max(b.hx,b.app?b.app.x1:0)+0.3;if(Math.abs(o.x-b.x)<r+b.hy&&Math.abs(o.y-b.y)<r+b.hy){near=true;break;}}
@@ -2293,6 +2370,7 @@ addEventListener('keydown',e=>{
   if(helpOpen&&k!=='h'){closeHelp();return;}
   if(menuOpen){menuKey(e,k);return;}
   if(settingsOpen()){if(k==='escape')closeSettings();return;}
+  if(pmOpen){pauseKey(e,k);return;}
   if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
   const ec=e.code;
   if(ec===kbCode('seed'))seed();
@@ -2303,7 +2381,7 @@ addEventListener('keydown',e=>{
   else if(ec===kbCode('hideUI'))toggleUI();
   else if(k==='h')helpOpen?closeHelp():openHelp();
   else if(k==='1'||k==='2'||k==='3')setStation(+k);
-  else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openMenu();}
+  else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
 });
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
 addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}});
@@ -2333,6 +2411,7 @@ function pollInput(dt){
     if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
     else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
     else if(menuOpen)menuPad(edge);
+    else if(pmOpen)pausePad(edge);
     else{
       if(edge(4)&&!hasMech())seed();
       if(edge(2))resetAll();
@@ -2340,6 +2419,7 @@ function pollInput(dt){
       if(edge(9))fullReset();
       if(edge(13))seed();
       if(edge(8))cycleCam();
+      if(edge(11))chaseFlip();
       if(edge(14))setStation(Math.max(1,S.station-1));
       if(edge(15))setStation(Math.min(3,S.station+1));
     }
@@ -2347,6 +2427,7 @@ function pollInput(dt){
   }
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
+  if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
   stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
 }
@@ -3846,7 +3927,8 @@ function updateCamera(dt){
     // field-centric third person: straight behind the robot as seen from your driver station, high and back, looking
     // down the field (the robot sits just below the centre of the view); the robot's rotation does not move the camera
     // fixed offset straight behind the robot (no easing and no pulling in near walls: it is high enough to see over them)
-    const red=S.alliance==='red',bx=red?1:-1;
+    // right stick press flips it to the front of the robot, looking back toward your driver station
+    const red=S.alliance==='red',bx=(red?1:-1)*(look.chaseFront?-1:1);
     // always the same offset; when the hub or the tower is between the camera and the robot, that part of the field is
     // drawn see-through (CUT) instead of the camera moving
     camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
@@ -4026,7 +4108,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{const st=o.st||'floor';
-      if(st==='hub'||st==='store'){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
+      if(st==='hub'){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
@@ -4096,21 +4178,45 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
   for(let s=Math.ceil(0.35/0.05);s<=n;s++){const t=s/n,i=Math.floor((ax+(bx-ax)*t-V.x0)/V.R),j=Math.floor((ay+(by-ay)*t-V.y0)/V.R),k=Math.floor((az+(bz-az)*t-V.z0)/V.R);
     if(i>=0&&j>=0&&k>=0&&i<V.nx&&j<V.ny&&k<V.nz&&g[(k*V.ny+j)*V.nx+i])return Math.max(0,(s-1)/n);}
   return 1;}
+// right stick press in chase view: camera behind the robot <-> in front of it, looking back
+function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=S.alliance==='red'?1:-1;camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
+function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host restarts online matches
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
   const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
   if(match.on){match.on=false;$('b-match').click();}
-  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;GAME.foulPtsOpp=0;GAME.foulsMe=0;}
+  else{resetAll();GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;GAME.foulPtsOpp=0;GAME.foulsMe=0;}
   each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
 function toggleUI(force){const off=force!==undefined?force:!document.body.classList.contains('ui-off');document.body.classList.toggle('ui-off',off);S.uiOff=off;saveS();}
 $('b-ui').onclick=()=>toggleUI(true);$('uiShow').onclick=()=>toggleUI(false);if(S.uiOff)document.body.classList.add('ui-off');
-function togglePause(){paused=!paused;$('pausedTag').hidden=!paused;}
+function togglePause(){if(pmOpen){closePause();return;}paused=!paused;$('pausedTag').hidden=!paused;}
+/* in-game pause menu (Esc / Menu button): stops the game where it is (single player and splitscreen; online the game keeps
+   running for everyone else, so your robot just stops taking input) and offers the few things you want mid-game, instead of
+   dropping you on the main menu */
+let pmOpen=false;
+const pmItems=()=>[...document.querySelectorAll('#pmList .pm-item')].filter(b=>!b.hidden);
+function pmSel(i){const L=pmItems();if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));L[i].focus({preventScroll:true});}
+function pmCur(){const L=pmItems();return Math.max(0,L.findIndex(b=>b.classList.contains('sel')));}
+function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=true;const online=typeof netLive==='function'&&netLive(),client=ONL.role==='client';
+  if(!online)paused=true;$('pausedTag').hidden=true;
+  $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':'Free drive';
+  $('pmRestart').hidden=client;$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
+  $('pauseMenu').hidden=false;pmSel(0);}
+function closePause(){if(!pmOpen)return;pmOpen=false;$('pauseMenu').hidden=true;paused=false;$('pausedTag').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+function pmDo(a){if(a==='resume')closePause();else if(a==='restart'){closePause();fullReset();}else if(a==='settings')openSettings();else if(a==='controls')openHelp();
+  else if(a==='menu'){closePause();openMenu();}}
+document.querySelectorAll('#pmList .pm-item').forEach(b=>{b.onclick=()=>pmDo(b.dataset.pm);b.onmouseenter=()=>pmSel(pmItems().indexOf(b));});
+$('pauseMenu').addEventListener('click',e=>{if(e.target.id==='pauseMenu')closePause();});
+function pauseKey(e,k){if(k==='escape'||k==='p'){closePause();return;}if(k==='h'){openHelp();return;}
+  if(k==='arrowup'||k==='w'){e.preventDefault();pmSel(pmCur()-1);}else if(k==='arrowdown'||k==='s'){e.preventDefault();pmSel(pmCur()+1);}
+  else if(k==='enter'||k===' '){e.preventDefault();const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
+function pausePad(edge){if(settingsOpen()){if(edge(1))closeSettings();return;}
+  if(edge(1)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 ['free','targets','gates','aim','snaps','cycles','calls'].forEach(m=>$('m-'+m).onclick=()=>setMode(m));
 $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 ['ds','top','chase'].forEach(c=>$('c-'+c).onclick=()=>setCam(c));
@@ -4122,7 +4228,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulPts=0;GAME.fouls=0;match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -4251,7 +4357,7 @@ document.querySelectorAll('#lbyAuto [data-a]').forEach(b=>b.onclick=()=>{if(matc
 document.querySelectorAll('#p2All button').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{alliance:b.dataset.al});saveS();syncMenu();});
 document.querySelectorAll('#p2St [data-st]').forEach(b=>b.onclick=()=>{S.p2=Object.assign({},S.p2,{station:+b.dataset.st});saveS();syncMenu();});
 $('mpGo').onclick=()=>{if(typeof startSplit==='function')startSplit('match');};$('mpFree').onclick=()=>{if(typeof startSplit==='function')startSplit('free');};
-$('b-menu').onclick=()=>openMenu();
+$('b-menu').onclick=()=>openPause();
 window.closeMenu=closeMenu;window.openMenu=openMenu;window.nav=nav;
 /* 3D robot previews: one small renderer draws each robot on a turntable into the menu canvases */
 const PV={r:null,scene:null,cam:null,objs:{},models:{},cad:null,last:0,loading:false};
@@ -4349,6 +4455,7 @@ const SCHEMA=[
   {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive during AUTO (default)'],['shoot','Robot backs up and shoots its preload'],['off','Robot holds still'],['skip','Skip AUTO, teleop only'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
+  {k:'hpThrow',l:'Human players throw into the hub',t:'check',hint:'Each outpost\'s human player throws fuel into their hub while it is active (corral fuel first). With a robot of theirs waiting at the outpost they dump the chute for it instead. Off: they only feed robots.'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
   {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
   {g:'Sound',tab:'general'},
@@ -4465,8 +4572,8 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
 }
 function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
-  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> menu`;
-  $('hintMin').innerHTML=`${base} · <b>Esc</b> menu · <b>H</b> all controls`;}
+  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
+  $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;}
 function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
 function settingsOpen(){return $('drawer').classList.contains('open');}
 function openSettings(tab){if(tab)setTab=tab;rebindA=null;buildSettings();$('drawer').classList.add('open');}
@@ -4567,7 +4674,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
-    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(8))cycleCam();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
+    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(8))cycleCam();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();
@@ -4769,7 +4876,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
     const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0];});   // 31-32: last controls applied (for the joiner's correction)
-  const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
+  const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
   for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,r=>{const c=ONL.conns.get(conn);if(c)c.route=r;});}
@@ -4937,7 +5044,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
         // in the air it also falls: the snapshot pair gives its speed at their midpoint, gravity bends the rest
         const fly=o.z>BALL_R+0.03||Math.abs(vz)>0.5;o.z=Math.max(BALL_R,o.z+vz*e-(fly?9.81*(0.5*e*e+e*(u-0.5)*fspan):0));}}}
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
-  GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];}
+  GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
 function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
@@ -5060,7 +5167,7 @@ addEventListener('keydown',e=>{if(!REP.on||menuOpen)return;const k=e.key;let use
   if(used)e.preventDefault();e.stopImmediatePropagation();},true);
 function repStop(toList){if(!REP.on)return;const back=REP.back||'replays';Object.assign(REP,{on:false,F:null,rep:null,video:null,vg:null});document.body.classList.remove('replay');$('repBar').hidden=true;$('repRec').hidden=true;
   endSplit();playerMesh.visible=true;ONL.roster=[];match.on=false;match.over=false;
-  GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
+  GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};spawnBalls();rebuildBallMesh();spawnPlayer();if(hasMech())resetMech();
   if(toList){openMenu();nav(back);}}
 // video: plays the replay once from the start at normal speed (overhead) and records the picture with a scoreboard on it
 function repVideoStart(){const R=REP;
@@ -5147,7 +5254,7 @@ function updateSplitHud(){const el=$('splitHud');let h='';
    shown: fuel in AUTO and TELEOP (1 point each in an active hub) and fuel that went into an inactive hub (0 points). */
 let RESULT=null;
 function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,sc=GAME.score,fu=GAME.fuel,B={...a},R={};
-  const T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0}};
+  const hp=GAME.hpPts||{blue:0,red:0},T={blue:{auto:a.blue,tele:sc.blue-a.blue,dead:Math.max(0,fu.blue-sc.blue),total:sc.blue,foul:0,hp:hp.blue|0},red:{auto:a.red,tele:sc.red-a.red,dead:Math.max(0,fu.red-sc.red),total:sc.red,foul:0,hp:hp.red|0}};
   // defender fouls credit the driver's alliance (Table 6-6: MINOR 5, MAJOR 15)
   const fp=GAME.foulPts||0,fo=GAME.foulPtsOpp||0,opp=ownAl()==='red'?'blue':'red';if(fp){T[ownAl()].foul=fp;T[ownAl()].total+=fp;}if(fo){T[opp].foul=fo;T[opp].total+=fo;}
   const win=T.blue.total>T.red.total?'blue':T.red.total>T.blue.total?'red':'tie';RESULT={T,win,n:S.matchNo||1};
@@ -5158,7 +5265,7 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
     $(al==='blue'?'rsProgB':'rsProgR').innerHTML=(win==='tie'?'Tie':win===al?'Winner':'Loser')+`<small>${T[al].total} points · ${T[al].auto+T[al].tele} fuel scored</small>`;}
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
-  $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+row('Inactive hub (0 pts)','dead')+
+  $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+(GAME.hpPts.blue||GAME.hpPts.red?row('Human player (in the fuel above)','hp'):'')+row('Inactive hub (0 pts)','dead')+
     (fp||fo?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
     '<tr class="na"><td colspan="3">'+(fp||fo?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
   $('results').classList.add('on');document.body.classList.add('results-on');

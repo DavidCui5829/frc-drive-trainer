@@ -157,8 +157,9 @@ async function pruneReps(env, board, top) {
 async function leaderboard(req, env, url) {
   const q = url.searchParams, m = req.method;
   if (m === 'POST' && q.get('import')) return importOld(req, env, url);
-  if (m === 'GET' && (q.get('logs') || q.get('views'))) {
+  if (m === 'GET' && (q.get('logs') || q.get('views') || q.get('relay'))) {
     if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+    if (q.get('relay')) return relayUsage(env);
     if (q.get('logs')) {
       await env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(Date.now() - LOG_DAYS * 864e5).run();
       const { results } = await env.DB.prepare('SELECT at, ev FROM logs ORDER BY at DESC LIMIT 2000').all();
@@ -313,6 +314,23 @@ async function turnixServers(E) {
   if (!r.ok) throw new Error('turnix ' + r.status);
   const d = await r.json();
   return (Array.isArray(d) ? d : Array.isArray(d.iceServers) ? d.iceServers : []).filter(s => s && s.username && s.credential);   // relays only (STUN is in the page)
+}
+// owner page: this month's Turnix relay use (GET /usage/current), kept 5 minutes so refreshing the page does not ask
+// Turnix every time. Only relayed connections count; players who connect directly use none.
+let relayCache = null;
+async function relayUsage(E) {
+  if (!E.TURNIX_API_TOKEN) return json({ relay: null, why: 'no Turnix token set' });
+  if (relayCache && Date.now() - relayCache.at < 300e3) return json(relayCache.body);
+  try {
+    const api = (E.TURNIX_API || 'https://turnix.io/api/v1').replace(/\/$/, '');
+    const r = await fetch(api + '/usage/current', { headers: { Authorization: `Bearer ${E.TURNIX_API_TOKEN}` } });
+    if (!r.ok) return json({ relay: null, why: 'Turnix answered ' + r.status });
+    const d = await r.json(), n = v => (Number.isFinite(+v) ? +v : null);
+    const body = { relay: { plan: String(d.current_plan || ''), start: d.current_period_start || null, end: d.current_period_end || null,
+      usedGb: n(d.current_period_usage_gb), limitGb: n(d.limit_before_avarage_gb ?? d.limit_before_average_gb), overage: !!d.is_overage_available } };
+    relayCache = { at: Date.now(), body };
+    return json(body);
+  } catch (e) { return json({ relay: null, why: 'could not reach Turnix' }); }
 }
 async function turn(env) {
   const E = env, turnix = !!E.TURNIX_API_TOKEN, provider = E.CF_TURN_KEY_ID && E.CF_TURN_KEY_API_TOKEN ? 'cloudflare'

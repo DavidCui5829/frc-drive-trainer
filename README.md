@@ -87,12 +87,18 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | View | Change camera | C | Change camera |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
 | Y | Hide / show UI | U | Hide / show UI |
-| D-pad / A / B in the menu | Move / pick / back | Esc · P · H | Menu · pause · controls card |
+| Right stick press | Chase view: camera in front of / behind the robot | | |
+| D-pad / A / B in the menus | Move / pick / back (B also resumes from the pause menu) | Esc · P · H | Pause menu · pause · controls card |
 
 **Chase view:** the camera always sits the same distance behind and above the robot (3 m back, 2.7 m up) and never
 slides in or out. When the hub or a tower is between the camera and the robot, that part of the field (and its tags
 and lights) is drawn see-through along the line to the robot, so the robot stays in view (`CUT` in `sim_src.html`;
-`tests/chasecam.mjs` checks the offset and that the robot shows through).
+`tests/chasecam.mjs` checks the offset and that the robot shows through). Pressing the right stick moves the camera to
+the front of the robot, looking back toward your driver station, and pressing it again puts it back.
+
+**Pause menu:** Esc (or the Menu button) in a game opens a small pause menu instead of the main menu: Resume, Restart
+match / Reset robot, Settings, Controls, Quit to main menu. The game stops while it is up; online it keeps going for
+everyone else and your robot just stops. `tests/pause.mjs`.
 
 **Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
@@ -326,6 +332,22 @@ back to `floor`. Matches follow the 2026 manual (TU22): 20 s AUTO (the robot run
 alliance that scored more in AUTO has its hub **inactive in Shift 1** (tie: random), then the hubs alternate. Fuel still
 counts for 3 s after a hub turns off and for 3 s after the match ends. Hub lights follow Table 5-3: solid = active,
 pulse = 3 s warning, white chase during the transition = this hub starts inactive, off = inactive.
+
+**Outpost human player** (both ends; Settings → Human players throw into the hub). Rules: fuel comes onto the field only
+through the chute, through the opening at the bottom of the outpost, or thrown over the alliance wall (G425); off the
+field it is kept only in the chute and the corral (G427); a thrown fuel that goes in scores like a robot's. The 24 outpost
+fuel sit in the chute where the CAD has them and are drawn there. Fuel pushed through the bottom opening stays in the
+corral until the human player picks it up. The human player:
+- with a robot of their alliance waiting near the outpost (within 1.7 m of the wall, slower than 1.8 m/s, for 0.4 s;
+  not full): dumps the chute for it. Lined up with the intake running, the robot is fed straight in (one every 0.28 s);
+  otherwise the fuel rolls out of the chute onto the floor in front of it;
+- with nobody near and their hub active (always, outside a match): throws fuel into the hub about every 1.7 s, corral
+  fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
+- otherwise: puts corral fuel back into the chute, about one a second.
+
+Human player points count for the alliance (results screen: "Human player" row), but the match leaderboard saves the
+alliance score minus them, so it ranks the driver. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
+catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
@@ -680,7 +702,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `cfsite.mjs` | the whole site on a local Worker in a browser: a match posts its score and recording, the leaderboard's Replay link plays it, rooms answer, the owner page takes the owner key and lists the run |
 | `api/turn.test.cjs` | node only: `deploy/api/turn.js` against stand-in provider APIs (not configured, Cloudflare request shape, port-53 URLs dropped, caching, API error, Metered, fixed login) |
 | `api/rooms.test.cjs` | node only: `deploy/api/rooms.js` against an in-memory Blob store (register, refresh, code in use, wrong key, 150 s expiry, bad input, 10 list views = 1 store listing) |
-| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and goes to the human player (both ends); beside the opening and at its centre pipe it bounces back; robots cannot follow |
+| `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and stays there until the human player puts it in the chute (both ends); beside the opening and at its centre pipe it bounces back; a robot driven at the opening is stopped by the wall |
+| `outpost.mjs` | outpost human player: chute fuel drawn in the chute; throws all 24 into an active hub (make rate 60-95%), none while the hub is inactive; dumps onto the floor for a robot waiting nearby; feeds a lined-up robot straight into its hopper |
+| `pause.mjs` | Esc / Menu button open the pause menu and stop the game; keyboard and controller pick; Settings over it; Restart; Quit to main menu; right stick press flips the chase camera |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
@@ -730,8 +754,9 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
      and its API token as the secret `TURNIX_API_TOKEN` (optional `TURNIX_REGION`, default `us-west`). The Worker asks
      Turnix for 4 h logins and lists its relay before the static one (ExpressTURN's free relay is in Paris: about
      300 ms from Houston, against about 120 ms through Portland); if Turnix fails or its port is blocked, the static
-     relay still works. A joiner uses about 110 MB an hour through a relay. `tests/cfturn.test.mjs` checks it against a
-     stand-in Turnix.
+     relay still works. A joiner uses about 110 MB an hour through a relay. The owner page shows this month's Turnix use
+     (GB of the plan's limit and the reset date; the Worker asks Turnix's `GET /usage/current` with the token, owner key
+     only, kept 5 minutes). `tests/cfturn.test.mjs` checks both against a stand-in Turnix.
   3. Set `SITE_HOME` in `src/sim_src.html` to the Worker's address (used by the single-file copy and invite links).
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
