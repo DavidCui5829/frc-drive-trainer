@@ -484,9 +484,9 @@ relayed from the host and the foul points in the snapshot.
 | G418 PINS | Between any two opponents, as in 4.8 (count shown on the HUD; in splitscreen it names who pins whom) | MINOR past 3 s, MAJOR every further 3 s |
 | G420 TOWER | Last 30 s of a match: contact with an opponent touching its own tower, whoever starts it | MAJOR per contact |
 
-In a match a foul credits the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul points* on the results
-screen; the leaderboard keeps the fuel score only. Outside a match (free drive, drills) fouls are shown and tallied
-(`GAME.foulN`) but score nothing. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
+In a splitscreen or online match a foul credits the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul
+points* on the results screen. In single player, and outside a match (free drive, drills), fouls are shown and tallied
+(`GAME.foulN`) but score nothing; the leaderboard never counts them. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
 they need a referee's read of intent or damage: G404, G416/G417 (damage, tipping), G410/G412 (field interaction), and the
 "push or redirect" part of G408. G405 cannot happen: the field walls keep fuel in.
 

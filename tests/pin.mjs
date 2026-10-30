@@ -36,6 +36,6 @@ const R=await page.evaluate(()=>{const P=player,D=defender,out={};window.__noDra
   window.defenderBrain=brain;window.__ap=null;defOn=false;
   return out;});
 console.log(JSON.stringify(R));
-const ok=R.shove.pushedM>0.1&&R.shove.pinMaxS===0&&R.shove.fouls===0&&R.driverPin.foulsMe===3&&R.driverPin.ptsOpp===35&&R.driverPin.foulsDef===0&&
+const ok=R.shove.pushedM>0.1&&R.shove.pinMaxS===0&&R.shove.fouls===0&&R.driverPin.foulsMe===3&&R.driverPin.ptsOpp===0&&R.driverPin.foulsDef===0&&
   /You are pinning/.test(R.driverPin.hud)&&R.driverPin.hudN>=2&&!R.backOff.ppin&&R.backOff.hudGone!=null&&R.backOff.hudGone<0.5&&R.backOff.hudHidden&&R.backOff.foulsMe===3&&/Pinned/.test(R.defPin.hud);
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

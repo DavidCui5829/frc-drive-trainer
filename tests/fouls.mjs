@@ -18,7 +18,7 @@ const A=await page.evaluate((zero)=>{const P=player,out={};window.__noDraw=1;con
   const run=(s,f)=>{for(let i=0;i<4000*s;i++){__sim.step();if(f&&i%40===0)f();}};
   const place=(b,x,y,th)=>{b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;};
   piecesOn=false;spawnBalls();rebuildBallMesh();window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};
-  // G403: in a match AUTO the driver's bumpers fully across the center line: one MAJOR, 15 to red; back on its side, nothing more
+  // G403: in a match AUTO the driver's bumpers fully across the center line: one MAJOR (no points: single player); back on its side, nothing more
   $('b-match').click();Z();place(P,L/2+P.hx+0.4,2.4,0);run(0.3);const msg403=$('toast').textContent;
   place(P,6.0,2.4,0);run(0.3);out.g403={phase:match.phase,by:GAME.foulN.blue,pts:GAME.foulAl.red,msg:msg403};
   // the same in free drive (no match): no G403, AUTO only
@@ -53,7 +53,7 @@ const B=await page.evaluate((zero)=>{const out={};window.__noDraw=1;const Z=()=>
   out.tower={touching:touchingTower(P1,'blue'),byRed:GAME.foulN.red,pts:GAME.foulAl.blue,msg:$('toast').textContent};
   match.on=false;endSplit();return out;},zero);
 const R={...A,...B};console.log(JSON.stringify(R));
-const ok=R.g403.phase==='auto'&&R.g403.by===1&&R.g403.pts===15&&/G403/.test(R.g403.msg)&&R.g403free.by===0&&
+const ok=R.g403.phase==='auto'&&R.g403.by===1&&R.g403.pts===0&&!/\+15/.test(R.g403.msg)&&/G403/.test(R.g403.msg)&&R.g403free.by===0&&
   R.g407.outZone&&!R.g407.inZone&&!R.g407.partly&&R.g407.by===1&&R.g407.pts===0&&
   R.g408.at28===0&&R.g408.by===1&&R.g408land.fresh===true&&R.g408land.landed==='floor'&&R.g408land.hubF===false&&
   R.pin.byRed===2&&R.pin.byBlue===0&&R.pin.pts===0&&/P2 pinning P1/.test(R.pin.hud)&&/G418/.test(R.pin.msg)&&

@@ -2372,8 +2372,9 @@ function refBots(){const out=[];
   if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
   for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
 const refOf=b=>refBots().find(r=>r.b===b);
-// al: the alliance that committed it; points go to the other one, and only in a match
-function foul(kind,rule,why,al,who){const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
+// al: the alliance that committed it; points go to the other one, only in a splitscreen or online match (in single
+// player a foul is called and tallied but scores nothing)
+function foul(kind,rule,why,al,who){const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over&&!!SPLIT;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
   const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');
   if(S.foulToast!==false)toast(msg,true);

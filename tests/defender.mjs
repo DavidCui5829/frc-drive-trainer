@@ -41,6 +41,6 @@ const r=await page.evaluate(()=>{const P=player,D=defender;let ap={lx:0,ly:0,rx:
   window.defenderBrain=()=>{const c=Math.cos(D.th),s=Math.sin(D.th);D.req={type:'robot',vx:-1.2*s,vy:-1.2*c,w:0};DEF.push=1.2;};
   run(4);window.defenderBrain=brain;out.live={fouls:nF(),pts:GAME.foulAl.blue};
   return out;});
-const ok=r.pin.fouls===0&&r.pin.pins>0&&r.pin.pinMaxS<3&&r.stubborn.fouls===3&&r.stubborn.by===3&&r.stubborn.pts===0&&r.live.fouls===1&&r.live.pts===5&&r.path.reachS!==null&&r.path.reachS<6&&
+const ok=r.pin.fouls===0&&r.pin.pins>0&&r.pin.pinMaxS<3&&r.stubborn.fouls===3&&r.stubborn.by===3&&r.stubborn.pts===0&&r.live.fouls===1&&r.live.pts===0&&r.path.reachS!==null&&r.path.reachS<6&&
   r.auto.across===0&&r.auto.fouls===0&&r.tower.touching&&r.tower.minGapCm>4&&r.tower.fouls===0;
 console.log(robot,JSON.stringify(r));if(!ok)errs.push('CHECK FAILED');console.log('ERRORS',JSON.stringify(errs));await browser.close();
