@@ -144,6 +144,16 @@ running) with a Join button, refreshed every 15 s; a host can untick "List this 
 roster change (at most every 10 s), closing the room removes it, and a room not refreshed for 150 s drops off; only the page that opened a
 room (it holds a random key) can refresh or remove it.
 
+**LAN links and the network check:** two computers on the same network link straight across it when they can (no
+setting needed; ICE tries local addresses first), and the room shows **LAN** next to that driver (or *direct* /
+*relay*). On a relay link, the room says why: the local addresses were tried and got no answer (the Wi-Fi keeps
+computers apart: client isolation), or they were never tried because Chrome hides each computer's local address behind
+a random `.local` name and the Wi-Fi didn't pass the lookup. **Allow LAN links** (in the room or the check) asks for
+microphone permission once; with it the browser uses the real local address (the mic is opened and closed at once,
+nothing is recorded), and one computer doing this is enough. **Check this network** (Online screen) reports in a few
+seconds: connection server reachable, local address hidden or visible, direct internet links (STUN; strict router if
+the two STUN servers see different outside ports) and the relay (protocols, about how far away).
+
 **School Wi-Fi relay:** school and work networks usually block direct links between computers, so a joiner can find
 the room but not connect. Before hosting or joining, the page asks `deploy/api/turn.js` for short-lived Cloudflare TURN
 relay logins (including `turns:` on port 443, which such networks let through) and puts them ahead of the built-in
@@ -800,6 +810,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `netfill.mjs <dist> <robot> [off]` | fills the hopper; capacity with/without the net, bulge height, trench rule; renders it |
 | `tower.mjs <dist> <robot> [net]` | driving behind a tower from 30 imperfect starts (off centre up to 8 cm, turned up to 6 degrees, drifting sideways), both towers, both directions: through every time |
 | `rooms.mjs` | open rooms list, two browsers with real PeerJS: hosting lists the room, another driver sees it and joins with one click, drivers count updates, unlisting and closing remove it |
+| `netcheck.mjs` | Check this network lists server / local address / STUN / relay and offers Allow LAN links while the address is hidden; links named LAN / direct / relay with the reason (blocked, hidden, still checking); two browsers with LAN links allowed show LAN in the room |
 | `netice.mjs` | relay logins from `/api/turn` reach the PeerJS config for host and joiner, are cached for an hour, and a slow or broken `/api/turn` falls back to the built-in servers |
 | `autopick.mjs` | AUTO pickers: single player (all modes, PathPlanner greyed out until imported); splitscreen P1 I drive / P2 Robot auto, only P2 drives itself; a room where the joiner picks Robot auto in the lobby: the host runs it, the lobby lists it, the joiner's prediction matches, locked mid-match |
 | `onlineauto.mjs` | online AUTO with *My PathPlanner auto* picked and the list cleared: the room falls back to I drive (no PathPlanner run, robots move only when driven, the joiner's prediction stays on the host's pose); single player falls back to I drive and the driver can drive during AUTO |
