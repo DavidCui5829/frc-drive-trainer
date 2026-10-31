@@ -954,18 +954,20 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 /* ---------- hopper net: a taller net on top of the hopper holds more fuel, but the robot no longer fits under
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
+function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
 const netOn=P=>S.net!==false&&!(P||RP).noNet;
 function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
-  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:netRim()}:null;}
+  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();let cz=top;hopCeil.oh=false;
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
-      cz=Math.max(top,Math.min(edge,z.rim-R+(R+NET.h)*dome));}}
+      cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
   // an overhead bar (trench, tower supports) presses the fuel down (through the net, or in an open hopper): its underside
   // against the top of the ball, so the edge of the bar starts pushing a ball down as soon as it reaches it; foam fuel
   // squeezes by NET_SQ under it
@@ -981,7 +983,7 @@ const NET_SQ=0.02;   // m a foam fuel squeezes under a bar pressing on the net
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
   const on=netOn();RP.hop.top=B.top;RP.height=B.height;
   // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
-  let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*NET.h*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
+  let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*netHeight()*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
 applyNet();
 
 /* ---------- field map: lowest obstacle height + bump height on a 2 cm grid (from the CAD) ---------- */
@@ -1012,7 +1014,7 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){return RP._base?RP._base.height:RP.height;}   // 9995: 22.2 in, under the 22.25 in trench
-function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
+function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
@@ -1898,7 +1900,7 @@ function stepShooters(dt){const TT=RP.kind==='turret'&&RP.turrets;if(!TT||TT.len
   for(const k of TUR_KEYS)RS[k]=mine[k];RS.feeding=RS.feeding||RS.tur.some(t=>t.feeding);Object.assign(RS.shot,shot0,{ready});}
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
-const AIM_DECEL=10,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
+const AIM_DECEL=8,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
 function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')return null;
   let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);

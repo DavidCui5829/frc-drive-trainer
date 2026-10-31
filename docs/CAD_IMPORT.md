@@ -20,10 +20,16 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
    pieces), or come from a separately exported part file. Each has a hinge (clicked or typed), direction, travel and a
    "try it" slider. Named sub-assemblies and AdvantageScope components are filled in automatically.
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel
-   spin-up, hood and turret speed, shooting range. Defaults come from the CAD and from the built-in robot of the same
-   type (9995 for turret shooters, 5829 for chassis-aimed ones).
+   spin-up, hood and turret speed, shooting range, and net span/height for open hoppers. Capacity and fire-rate controls
+   have finite limits; open-hopper net span and height are editable, and net span is bounded by the selected robot's
+   hopper opening. Closed, CAD-covered hoppers default to no net. Hopper capacity remains the selected profile's
+   configured value; CAD-based hopper-volume and internal-clearance modeling are not part of this importer update.
+   For chassis-aimed robots, shooter exit X and height are estimated from the selected hood pivot and are editable to
+   match the actual muzzle. Defaults otherwise come from the built-in robot of the same type (9995 for turret shooters,
+   5829 for chassis-aimed ones).
 5. **Save and test.** The robot is processed (CAD swerve modules cut out so the sim's MK5n modules show, bumpers
-   tagged so they take the alliance colour, meshes merged and simplified to about 150k triangles) and saved as a
+   tagged so they take the alliance colour, high-confidence transparent materials are auto-detected and manually
+   reviewable, meshes merged and locally simplified to about 150k triangles) and saved as a
    draft in this browser. **Test robot** swaps it in and drops into free drive with a bar: *Edit values*, *Reset*,
    *Submit*. Esc goes back to the editor.
 6. **Submit for approval.** Uploads the draft's profile and model. The editor shows its status (pending, approved,
@@ -31,6 +37,9 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 
 Drafts and community robots work in singleplayer. They are not ranked on the leaderboard, and they cannot be used
 online or as player 1 in splitscreen yet (other players would not have the model).
+
+Model simplification uses the local meshoptimizer library. There is no supported OptimizeGLB service API wired into
+the importer; CAD files are not uploaded to external optimizers.
 
 ## Moving parts from two exports
 
