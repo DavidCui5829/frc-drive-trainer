@@ -10,7 +10,11 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 **Import robot** on the home menu (or the Robots screen's **Import robot** button) → the editor screen (`#scr-rimport`), in steps on one screen:
 
 1. **CAD.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb` of the whole robot
-   (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load.
+   (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load. The step
+   asks teams to shrink big exports first with OptimizeGLB.com (glTF Transform in the browser; no API, so it is a link):
+   Draco, Weld, Prune, Deduplicate on; Flatten, Join, Instance off. `parseGLB` refuses a file using
+   `EXT_mesh_gpu_instancing` (three.js r128 draws one copy of each repeated part) and marks a file whose mesh nodes all
+   sit at the scene root (flattened) so the read status says why parts are picked one piece at a time.
 2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
    bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
    the front by 90° and flip Z-up exports. Every measurement can be edited.
@@ -129,6 +133,14 @@ test mode.
 
 ## As built: details and limits
 
+- Speed (2910, two 29 MB exports, 1.1 M vertices; profiled with Chrome's CPU profiler, tests/robot2910.mjs): node
+  names made unique in linear time (three.js r128's `createUniqueName` is quadratic in nodes sharing a name: 2.3 s);
+  mechanisms found by name before measuring, so the robot is measured once less; centring moves the cached triangles
+  instead of transforming the CAD again (`setShift`); the comparison of two exports splits meshes into pieces only when
+  it matches by shape, and reads a part's shape only when it moved; the per-triangle loops of `measure`,
+  `sortChassis` and `shapeInfo` allocate nothing (garbage collection was the largest single cost). Tried and dropped:
+  decoding both exports at once (both 29 MB robots in memory: twice the garbage collection) and simplifying each pass
+  from the last one's result (errors add up: 71 k triangles instead of 125 k).
 - Ownership: every triangle of the CAD belongs to the fixed robot, one mechanism, or nobody (a part file's copy in the
   full robot, found by matching piece boxes like build_robot.mjs). Clicks, boxes and part files all write into that.
 - Model nodes: turret shooter: comp_0 = first turret with its `hood`, comp_1 = first linear intake; chassis-aimed:

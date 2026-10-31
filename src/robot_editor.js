@@ -43,7 +43,9 @@ window.RI_EDITOR=E;
 const loaded={};
 function script(u){return loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete loaded[u];no(new Error('could not load '+u.split('/').pop()));};document.head.appendChild(s);}));}
 let EL=null;
-async function loader(){if(EL)return EL;await script(LIB.draco);const d=new THREE.DRACOLoader();d.setDecoderPath(LIB.dracoPath);EL=new THREE.GLTFLoader();if(window.MeshoptDecoder)EL.setMeshoptDecoder(window.MeshoptDecoder);EL.setDRACOLoader(d);return EL;}
+async function loader(){if(EL)return EL;await script(LIB.draco);const d=new THREE.DRACOLoader();d.setDecoderPath(LIB.dracoPath);d.setWorkerLimit(Math.max(4,Math.min(8,(navigator.hardwareConcurrency||4)-1)));EL=new THREE.GLTFLoader();
+  EL.register(parser=>{const next={};parser.createUniqueName=function(o){const s=THREE.PropertyBinding.sanitizeNodeName(o||'');let n=s;
+    if(this.nodeNamesUsed[n]){let i=next[s]||1;for(;this.nodeNamesUsed[n=s+'_'+i];i++);next[s]=i+1;}this.nodeNamesUsed[n]=true;return n;};return {name:'ri_unique_names'};});if(window.MeshoptDecoder)EL.setMeshoptDecoder(window.MeshoptDecoder);EL.setDRACOLoader(d);return EL;}
 async function tools(){await Promise.all([script(LIB.exporter),script(LIB.simplifier)]);await MeshoptSimplifier.ready;}
 
 /* ---------------- screen ---------------- */
@@ -102,7 +104,16 @@ function status(t,warn){const s=$('riStatus');if(!s)return;s.innerHTML=t||'';s.c
 function busy(on,t){E.busy=on;if(typeof UPD!=='undefined')UPD.saving=Math.max(0,(UPD.saving||0)+(on?1:-1));if(on)status(`<span class="netwait"><span class="spin"></span>${h(t)}</span>`);$('riNext').disabled=on;$('riPrev').disabled=on;}
 
 /* ---------------- step 1: read the CAD ---------------- */
-async function parseGLB(f){const L=await loader(),b=await f.arrayBuffer();return new Promise((ok,no)=>L.parse(b,'',g=>ok(g.scene),no));}
+// A GLB, read as the sim reads it (Draco and meshopt included, so exports shrunk with OptimizeGLB.com load as they are).
+// GPU instancing (OptimizeGLB's "Instance") is refused: this three.js draws one copy of each repeated part, so bolts and
+// wheels would be missing. A file whose parts no longer sit in sub-assemblies (its "Flatten") is marked flat.
+const parsed=new WeakMap();
+function parseGLB(f){let p=parsed.get(f);if(!p){p=parseOne(f);parsed.set(f,p);p.catch(()=>parsed.delete(f));}return p;}
+async function parseOne(f){const L=await loader(),b=await f.arrayBuffer(),g=await new Promise((ok,no)=>L.parse(b,'',ok,no)),j=g.parser&&g.parser.json||{};
+  if((j.extensionsUsed||[]).includes('EXT_mesh_gpu_instancing'))throw new Error(f.name+' was compressed with Instance on (GPU instancing), which the sim cannot draw: repeated parts would be missing. Compress it again with Instance off.');
+  const kid=new Set();(j.nodes||[]).forEach(n=>(n.children||[]).forEach(c=>kid.add(c)));const mn=(j.nodes||[]).map((n,i)=>n.mesh!=null?i:-1).filter(i=>i>=0);
+  g.scene.userData.flat=mn.length>8&&mn.every(i=>!kid.has(i));g.scene.userData.packed=(j.extensionsUsed||[]).some(x=>/draco|meshopt/i.test(x));return g.scene;}
+const OGB='<a href="https://optimizeglb.com/dashboard" target="_blank" rel="noopener">OptimizeGLB.com</a>';
 async function readFiles(files){
   if(E.busy)return;const by=n=>files.find(f=>f.name.toLowerCase()===n);
   const cfgF=by('config.json'),glbs=files.filter(f=>/\.glb$/i.test(f.name));
@@ -120,9 +131,9 @@ async function readFiles(files){
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=movedF;}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
     Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
-    registry();place(true);suggest();place(false);go(1);
-    const n=E.mechs.length;
-    status(`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${(src.bytes/1e6).toFixed(1)} MB.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:''));}
+    registry();suggest();place(true);go(1);
+    const n=E.mechs.length,big=src.bytes>20e6&&!src.base.userData.packed;
+    status((src.base.userData.flat?`Its parts are not in sub-assemblies (OptimizeGLB's Flatten or Join was on): parts are picked one piece at a time, and a moved export cannot be paired by assembly. For easier picking, compress it again with Flatten and Join off. `:'')+`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${src.bytes<1e5?Math.max(1,Math.round(src.bytes/1e3))+' kB':(src.bytes/1e6).toFixed(1)+' MB'}.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:'')+(big?` Large file: ${OGB} with Draco on makes it smaller and quicker to read (see the tip above).`:''),!!src.base.userData.flat);}
   catch(e){console.warn(e);status('Could not read that CAD: '+h(e.message||e),true);}
   finally{busy(false);if(E.step===0)render();}
   if(poseF&&E.src){go(2);await addPose(poseF);}}
@@ -149,7 +160,10 @@ function frameMatrix(){const s=E.src;let m;
 const frameKey=M=>M.elements.map(v=>v.toFixed(6)).join(',');
 function trisOf(e,M,key){if(e.ck===key)return e.c;const o=e.mesh,g=o.geometry,P=g.attributes.position,W=new THREE.Matrix4().multiplyMatrices(M,o.matrixWorld),
     q=P.normalized?(P.array instanceof Int16Array?32767:P.array instanceof Uint16Array?65535:P.array instanceof Int8Array?127:255):1,v=new THREE.Vector3();
-  const V=new Float32Array(P.count*3);for(let i=0;i<P.count;i++){v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(W);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}
+  const V=new Float32Array(P.count*3),m=W.elements;
+  if(!P.isInterleavedBufferAttribute&&P.itemSize===3&&q===1){const S=P.array;for(let i=0;i<P.count*3;i+=3){const x=S[i],y=S[i+1],z=S[i+2],w=1/(m[3]*x+m[7]*y+m[11]*z+m[15]);
+    V[i]=(m[0]*x+m[4]*y+m[8]*z+m[12])*w;V[i+1]=(m[1]*x+m[5]*y+m[9]*z+m[13])*w;V[i+2]=(m[2]*x+m[6]*y+m[10]*z+m[14])*w;}}
+  else for(let i=0;i<P.count;i++){v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(W);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}
   const mat=Array.isArray(o.material)?o.material[0]:o.material,color=mat&&mat.color?[mat.color.r,mat.color.g,mat.color.b,mat.transparent?mat.opacity:1]:[0.5,0.5,0.5,1];
   e.c={V,ix:g.index?Uint32Array.from(g.index.array).subarray(0,e.n*3):Uint32Array.from({length:e.n*3},(_,i)=>i),color};e.ck=key;return e.c;}
 function piecesOf(e,M,key){if(e.pk===key)return e.p;const c=trisOf(e,M,key);e.p=RC.pieces(c.V,c.ix);e.p.tris=[];e.pk=key;return e.p;}
@@ -175,12 +189,17 @@ function groups(O,M){const key=frameKey(M),fixed=[],mech=E.mechs.map(()=>[]);
   return {fixed,mech};}
 // measure the fixed robot; recenter: stand a single GLB on the floor and centre it on its wheels (first box-centred:
 // the wheels are sorted into quadrants about the centre). Later calls keep the frame so picked hinges stay put.
-function place(recenter){if(recenter)E.shift=[0,0,0];
+// a new shift only moves the robot: the cached triangles (and piece boxes) move with it instead of being made again from
+// the CAD (centring a 1.1 M-vertex robot made them three times)
+function setShift(ns){const k0=frameKey(frameMatrix()),d=ns.map((v,i)=>v-E.shift[i]);E.shift=ns;if(!d.some(x=>x))return;const k1=frameKey(frameMatrix());
+  for(const e of E.meshes){if(e.ck===k0){const V=e.c.V;for(let i=0;i<V.length;i+=3){V[i]+=d[0];V[i+1]+=d[1];V[i+2]+=d[2];}e.ck=k1;}else e.ck=null;
+    if(e.pk===k0&&e.ck===k1){for(const b of e.p.box)for(let q=0;q<3;q++){b[q]+=d[q];b[q+3]+=d[q];}e.pk=k1;}else e.pk=null;}}
+function place(recenter){if(recenter)setShift([0,0,0]);
   const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,all:g.fixed.concat(g.mech.flat()),m:RC.measure(g.fixed,g.mech.flat())};};
   let r=run();if(!r.m){E.M=null;view3d();return;}
   if(recenter&&E.src.type!=='as'){const b=r.m.bumper;let lo=1e9;for(const q of r.fixed)for(let i=1;i<q.V.length;i+=3)if(q.V[i]<lo)lo=q.V[i];
-    E.shift=[-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2];r=run();
-    const mc=Object.values(r.m.modules);if(mc.length===4){E.shift[0]-=mc.reduce((a,q)=>a+q.x,0)/4;E.shift[2]-=mc.reduce((a,q)=>a+q.z,0)/4;r=run();}
+    setShift([-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2]);r=run();
+    const mc=Object.values(r.m.modules);if(mc.length===4){setShift([E.shift[0]-mc.reduce((a,q)=>a+q.x,0)/4,E.shift[1],E.shift[2]-mc.reduce((a,q)=>a+q.z,0)/4]);r=run();}
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
   E.M=r.m;E.topCover=topCover(r.all,r.m);view3d();}
 // how much of the robot's footprint (inside the frame) has a surface within 6 cm of its top, the whole robot at rest
@@ -243,7 +262,7 @@ function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=
   const d=mo.dir.map(Math.abs);if(d[0]>0.85)return lowFront&&!taken.slap&&!taken.slide?'slide':!taken.hopper?'hopper':'linear';if(d[1]>0.85)return 'elevator';return 'linear';}
 async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy(true,'Comparing '+file.name+' with the robot…');let turn=0;
   try{const t0=performance.now(),root=await parseGLB(file),M=frameMatrix(),key=frameKey(M),base=E.meshes.filter(e=>e.kind==='base'),other=fileMeshes(root);
-    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,pieces:piecesOf(e,M,key)};});
+    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,get pieces(){return piecesOf(e,M,key);}};});
     // the same parts in the same order (two exports of one assembly, at any detail level): each part's motion comes from
     // its placement in the two files. Otherwise (or when the moved file has its points moved instead of its parts):
     // point for point, or by shape
@@ -333,7 +352,8 @@ function render(){buildScreen();const s=E.step;
   $('riCap').textContent=s>=3&&E.draft?'As the sim draws it · drag to turn':s===2&&act()?(E.pick.mode==='hinge'?'Click the hinge of '+mechName(act()):E.pick.out?(E.pick.mode==='box'?'Drag a box to take parts out of ':'Click parts to take them out of ')+mechName(act()):(E.pick.mode==='box'?'Drag a box around the parts of ':'Click the parts of ')+mechName(act())+' · right-drag or Ctrl-drag: box · click a coloured part to take it out')+' · drag to turn':'Drag to turn · wheel to zoom · gold arrow = front';
   const P=$('riPanel');P.innerHTML=[step0,step1,step2,step3,step4][s]();wire(P);view3d();}
 function step0(){const ds=draftIndex(),keys=Object.keys(ds);
-  return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p></div>
+  return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p>
+    <p><b>Shrink it first</b> (big exports read faster; it runs in your browser, nothing is uploaded): ${OGB} → Custom: turn on <b>Draco</b>, <b>Weld</b>, <b>Prune</b> and <b>Deduplicate</b>; leave <b>Flatten</b>, <b>Join</b> and <b>Instance</b> off (they merge the parts you pick, or drop repeated ones), and <b>Simplify</b> off unless it is still very large. Shrink a moved export the same way.</p></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
     ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
     <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}

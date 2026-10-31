@@ -751,8 +751,13 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
 
 1. **Import robot** on the home menu (also on the Robots screen). Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
    of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y
-   axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo). Draco and meshopt
-   compressed files load.
+   axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo).
+   **Shrink it first** with [OptimizeGLB](https://optimizeglb.com/dashboard) (free, runs in the browser, nothing is
+   uploaded): Custom, with **Draco**, **Weld**, **Prune** and **Deduplicate** on and **Flatten**, **Join** and
+   **Instance** off (Simplify only if it is still very large); shrink a moved export the same way. The MK5n drive base
+   goes from 14.4 MB to 6.2 MB with every sub-assembly kept. Flatten and Join merge the named parts that clicks,
+   automatic mechanisms and moved exports rely on (the page warns); Instance (GPU instancing) is not drawn by the sim, so
+   such a file is refused. Draco and meshopt compressed files load.
 2. **Size.** The page finds the floor, the four wheels, the bumpers and the frame. Turn the front until the gold arrow
    points out of the intake side (single GLB only; an AdvantageScope folder brings its own orientation). Fix any
    measurement that is wrong.
@@ -848,6 +853,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotedit.mjs <dist> [cad folder]` | robot editor end to end: imports the 5829 CAD folder through the file input, checks the measurements and parts, saves, test-drives (drive, intake, shoot, hood and slapdown collisions), Esc, submits to a stubbed API, reloads |
 | `robotmulti.mjs <dist>` | two-turret robot built in the page and imported: both turrets and their hoods found by name, `tur_1` / `tur_1_hood` in the model, both turrets aim and fire from their own muzzles, the fuel scores |
 | `robotshootkey.mjs <dist>` | turret picked by hand on a robot with plain part names; the test drive starts loaded, the real shoot key (Space) fires every fuel from the turret, and the test bar shows the fuel, why it is not firing and an empty hopper |
+| `robotoptimized.mjs <dist>` | exports shrunk by OptimizeGLB / glTF Transform (`tests/fixtures/optimizeglb`): the safe settings read like the original (same triangles, size, mechanisms by name), Flatten is read with a warning, Instance is refused; the CAD step links OptimizeGLB with its settings |
 | `robotglb.mjs <dist>` | a raw Onshape GLB (the MK5n): up axis, floor and wheel centring, front turned; picking parts by click, Bigger / Smaller through the CAD tree, shift-click back, Box, Hinge |
 | `cfrobots.test.mjs` | the Worker's `/api/robots` on a local Worker: submit, upload, every refusal, owner list, review token, approve, reject, withdraw, remove, limits |
 | `robotpublish.mjs` | community robots on a local Worker in a browser: import 9995 (turret), test, submit, owner review link, approve, a fresh browser drives it and starts on it after a reload |
