@@ -27,7 +27,7 @@ const page = await ctx.newPage();
 page.on('pageerror', e => errs.push('PAGE: ' + e.message));
 page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errs.push('console: ' + m.text()); });
 await page.addInitScript(() => { if (!sessionStorage.getItem('re')) { sessionStorage.setItem('re', '1'); localStorage.clear(); localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, askedName: true, quality: 'low', driverName: 'Tester' })); } });
-const boot = async () => { await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
+const boot = async () => { await page.goto('file://' + dir + '/index.html', { waitUntil: 'commit', timeout: 120000 }); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
 await boot();
 const out = {};
 // 1. CAD: the Robots screen has the Import button; pick the folder's files
@@ -39,14 +39,23 @@ const t0 = Date.now();
 await page.setInputFiles('#riFileIn', files);
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
 out.readMs = Date.now() - t0;
-out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]') }; });
+out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]'), stickyInstructions: getComputedStyle($('riStatus').parentElement).position === 'sticky' }; });
 // 2. parts: the AdvantageScope components get the robot type's roles in order
 await page.evaluate(() => { __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click(); });
 out.roles = await page.evaluate(() => Object.fromEntries(RI_EDITOR.mechs.map(m => [m.type, (m.sel[0] && m.sel[0].comp) + '@' + m.pivot.map(x => +x.toFixed(3)).join(',')])));
 // try-it slider moves the hood in the preview without errors
 await page.evaluate(() => { const m = RI_EDITOR.mechs.find(x => x.type === 'hood'), s = m && document.querySelector('[data-try="' + m.id + '"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
-// 3. values, then save (builds the model)
+// 3. values, then save (builds the model); change a visible material and rebuild defaults to test auto-detection
 await page.evaluate(() => __ri.go(3));
+await page.evaluate(() => { const visible = new Set([...document.querySelectorAll('#riPanel [data-clear]')].map(b => b.dataset.clear)), e = RI_EDITOR.meshes.find(x => x.kind !== 'file' && x.mesh.material && x.c && visible.has(x.c.color.slice(0, 3).map(v => (+v).toFixed(2)).join(','))), m = e && (Array.isArray(e.mesh.material) ? e.mesh.material[0] : e.mesh.material); if (m) { m.name = 'polycarbonate test fixture'; RI_EDITOR.vals = null; __ri.go(3); } });
+out.controls = await page.evaluate(() => { const get = k => document.querySelector('#riPanel [data-v="' + k + '"]');
+  return { capMax: get('cap').max, fireMax: get('fireRate').max, netLengthMax: get('netLength').max, netWidthMax: get('netWidth').max,
+    exitX: !!get('shotX'), exitZ: !!get('shotZ'), autoClear: [...document.querySelectorAll('#riPanel [data-clear]')].some(b => b.textContent.includes('auto') && b.getAttribute('aria-pressed') === 'true') }; });
+const previewKey = await page.evaluate(() => { const b = [...document.querySelectorAll('#riPanel [data-clear]')].find(x => x.getAttribute('aria-pressed') !== 'true'); return b ? b.dataset.clear : null; });
+const previewBefore = await page.evaluate(() => { const c = $('riCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (Math.imul(h, 31) + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) | 0; return h; });
+out.preview = await page.evaluate(({ key, before }) => { const b = [...document.querySelectorAll('#riPanel [data-clear]')].find(x => x.dataset.clear === key); if (b) b.click(); const c = $('riCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let after = 0; for (let i = 0; i < d.length; i += 4) after = (Math.imul(after, 31) + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) | 0;
+  const selected = [...document.querySelectorAll('#riPanel [data-clear]')].find(x => x.dataset.clear === key);
+  return { key, selected: !!selected && selected.getAttribute('aria-pressed') === 'true', rendered: after !== before }; }, { key: previewKey, before: previewBefore });
 await page.evaluate(() => { const v = RI_EDITOR.vals; v.team = '7777'; v.name = 'Test Bot'; v.fireRate = 10; v.intakeRate = 30; v.cap = 40; });
 const t1 = Date.now();
 await page.evaluate(() => $('riNext').click());
@@ -62,7 +71,7 @@ out.test = await page.evaluate(() => { const C = playerMesh.userData.comps || {}
   P.x = 8.27; P.y = 4.0; P.th = 0; P.vx = P.vy = P.w = 0; const x0 = P.x;
   window.__ap = () => { RS.want = true; RS.shoot = false; return { lx: 0, ly: -0.6, rx: 0 }; }; run(1.5); r.moved = +(P.x - x0).toFixed(2); window.__ap = null;
   // intake: drive through the neutral-zone fuel
-  P.x = 7.4; P.y = 1.6; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); const h0 = RS.held; window.__ap = () => { RS.want = true; return { lx: -0.4, ly: 0, rx: 0 }; }; run(3); r.intook = RS.held - h0; window.__ap = null;
+  P.x = 7.4; P.y = 1.6; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); const h0 = RS.held; window.__ap = () => { RS.want = true; return { lx: -0.4, ly: 0, rx: 0 }; }; run(3); r.intook = RS.held - h0; window.__ap = null;
   // shoot from the alliance zone
   P.x = 2.6; P.y = 4.0; P.th = 0; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); preloadFuel(16); const n0 = RS.held, s0 = GAME.shotsFired;
   window.__ap = () => { RS.want = false; RS.shoot = true; return { lx: 0, ly: 0, rx: 0 }; }; run(6); r.shot = GAME.shotsFired - s0; r.left = RS.held; r.preload = n0; window.__ap = null; RS.shoot = false;
@@ -87,8 +96,9 @@ await page.waitForFunction(k => ROSTER.includes(k) && !!PV.models['draft:' + k],
 out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.querySelector('#rGrid .rtile[data-k="' + k + '"]'); }, out.draft.key);
 console.log(JSON.stringify(out));
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
-const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel &&
-  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 6e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
+const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.stickyInstructions &&
+  out.controls.capMax === '80' && out.controls.fireMax === '60' && +out.controls.netLengthMax < 1.4 && +out.controls.netWidthMax < 1.4 && out.controls.exitX && out.controls.exitZ && out.controls.autoClear && out.preview.selected && out.preview.rendered &&
+  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
   out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.shot > 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;

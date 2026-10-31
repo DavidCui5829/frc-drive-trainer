@@ -360,8 +360,10 @@ corral until the human player picks it up. The human player:
   fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
 - otherwise: puts corral fuel back into the chute, about one a second.
 
-Human player points count for the alliance (results screen: "Human player" row), but the match leaderboard saves the
-alliance score minus them, so it ranks the driver. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
+Human player points count for the alliance (results screen: "Human player" row). The match leaderboard saves the
+margin: your alliance's score minus the opponent's, human player points included on both sides (fouls not counted), so
+it can be below zero. A score only replaces a driver's best when it is higher (older totals stay until beaten), and
+pages from before the change are asked to reload. Published community robots (604, 1706, …) have their own boards. `tests/outpost.mjs` checks throws, the inactive hub, the dump and the
 catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
@@ -482,9 +484,10 @@ relayed from the host and the foul points in the snapshot.
 | G418 PINS | Between any two opponents, as in 4.8 (count shown on the HUD; in splitscreen it names who pins whom) | MINOR past 3 s, MAJOR every further 3 s |
 | G420 TOWER | Last 30 s of a match: contact with an opponent touching its own tower, whoever starts it | MAJOR per contact |
 
-In a match a foul credits the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul points* on the results
-screen; the leaderboard keeps the fuel score only. Outside a match (free drive, drills) fouls are shown and tallied
-(`GAME.foulN`) but score nothing. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
+Fouls are called in splitscreen and online only; single player has none (nothing called, shown or counted, no pin
+count on screen; the AI defender still times its own pins to back off). In a splitscreen or online match a foul credits
+the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul points* on the results screen; outside a match
+fouls are shown and tallied (`GAME.foulN`) but score nothing. The leaderboard never counts them. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
 they need a referee's read of intent or damage: G404, G416/G417 (damage, tipping), G410/G412 (field interaction), and the
 "push or redirect" part of G408. G405 cannot happen: the field walls keep fuel in.
 
@@ -919,7 +922,7 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
   After that every push to `main` deploys. Locally: `cd cf && npm install && npx wrangler dev` (simulated D1 and KV);
   `tests/cf.test.mjs` and `tests/cfsite.mjs` run the API and the whole site on a local Worker.
   - **Community robots (`/api/robots`, 6.7):** submissions live in D1 (`robots` table) and their models in KV
-    (`robot:<id>`, at most 6 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
+    (`robot:<id>`, at most 7 MB each; 3 submissions a minute and 3 waiting per player, 40 a day in total). The owner
     approves them on `/admin` → Robots. No setup beyond the existing bindings.
   - **Owner page:** `/admin` on the Worker's address, with the `ADMIN_KEY` secret (6+ characters; it is kept only until
     the tab closes). Owner reads only work from the site's own pages, and 10 wrong keys lock owner reads from that

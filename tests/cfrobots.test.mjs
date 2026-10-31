@@ -135,6 +135,13 @@ try {
   R.approveRejected = (await j(`/api/robots?approve=${B.id}`, { method: 'POST', headers: OWN })).code;
   R.listB = (await list()).some(r => r.id === B.id);
 
+  // ---- leaderboards: a published community robot has its own; a rejected or unknown one is refused (not filed as MK5n)
+  const score = (robot, name, value) => j('/api/lb', { method: 'POST', headers: H(), body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 2 }) });
+  const sA = await score(A.id, 'Comm Driver', 123), sB = await score(B.id, 'Comm Driver', 99), sX = await score('cdeadbeef', 'Comm Driver', 98), sY = await score('nope', 'Comm Driver', 97);
+  const lbA = (await j(`/api/lb?board=match&robot=${A.id}`)).d.entries;
+  R.lbComm = { a: [sA.code, !!(sA.d && sA.d.ok)], refused: [sB, sX, sY].map(r => r.code + ' ' + (r.d && r.d.error)), list: lbA.map(e => [e.name, e.value, e.robot].join(':')),
+    mk5n: (await j('/api/lb?board=match&robot=mk5n')).d.entries.some(e => e.name === 'Comm Driver') };
+
   // ---- C: withdrawn by its submitter (a wrong key cannot)
   const C = (await submit(robot(3456))).d;await upload(C.id, C.upKey, GOOD);
   const tC = (await pending()).d.robots.find(r => r.id === C.id).t;
@@ -146,13 +153,13 @@ try {
   R.withdrawAgain = (await j(`/api/robots?id=${C.id}&key=${C.upKey}`, { method: 'DELETE' })).code;
   R.pendHasC = (await pending()).d.robots.some(r => r.id === C.id);
 
-  // ---- D: a 5 MB model (above the 4 MB recording limit, under the 6 MB robot limit); too large with and without a length
+  // ---- D: a 5 MB model (above the 4 MB recording limit, under the 7 MB robot limit); too large with and without a length
   const D = (await submit(robot(4567, { size: 5e6 }))).d;
   const big = n => glb(TRI, Buffer.concat([BIN, Buffer.alloc(n - BIN.length)]));
-  const huge = Buffer.alloc(6e6 + 1000);
+  const huge = Buffer.alloc(7e6 + 1000);
   R.upTooLarge = (await upload(D.id, D.upKey, huge)).code;
   // the same body streamed with no Content-Length: the Worker counts the bytes as they arrive
-  const stream = new ReadableStream({ start(c) { for (let i = 0; i < 61; i++) c.enqueue(new Uint8Array(100000)); c.close(); } });
+  const stream = new ReadableStream({ start(c) { for (let i = 0; i < 71; i++) c.enqueue(new Uint8Array(100000)); c.close(); } });
   R.upChunked = (await j(`/api/robots?id=${D.id}&key=${D.upKey}`, { method: 'PUT', headers: { 'X-Vercel-Forwarded-For': ip() }, body: stream, duplex: 'half' })).code;
   const bigBody = big(5e6), ub = await upload(D.id, D.upKey, bigBody);R.upBig = [ub.code, ub.d.size === bigBody.length];
   const md = await fetch(U + `/api/robots?model=${D.id}`, { headers: OWN });R.modelBig = md.status === 200 && Buffer.from(await md.arrayBuffer()).length === bigBody.length;
@@ -162,7 +169,7 @@ try {
   R.refuse = {
     teamLetters: await code(robot('12a4')), teamLong: await code(robot('123456')), teamMissing: await code(robot(undefined)),
     kind: await code(robot(5001, { kind: 'swerve' })), name: await code(robot(5002, { name: '<<>>' })),
-    sizeBig: await code(robot(5003, { size: 6e6 + 1 })), sizeMissing: await code(robot(5004, { size: undefined })),
+    sizeBig: await code(robot(5003, { size: 7e6 + 1 })), sizeMissing: await code(robot(5004, { size: undefined })),
     tris: await code(robot(5005, { tris: 300001 })), noProfile: await code(robot(5006, { profile: [1, 2] })),
     noMass: await code(robot(5007, {}, { mass: undefined })), massHigh: await code(robot(5008, {}, { mass: 100 })), massText: await code(robot(5009, {}, { mass: '55' })),
     modX: await code(robot(5010, {}, { modX: 0.05 })), hy: await code(robot(5011, {}, { hy: 0.9 })),
@@ -234,7 +241,8 @@ const checks = {
   perPlayer: R.pcCap === '429 too many robots waiting for approval' && R.pcAfterWithdraw === 200,
   // rows so far: 3 (PC) + A, B, C, D + 1 (PC after the withdraw) = 8, so 32 more reach 40
   daily: R.daily.join() === '32,429 too many robots today',
-  log: R.logKinds.join() === 'robot approved,robot refused,robot rejected,robot removed,robot submitted,robot uploaded' &&
+  lbComm: R.lbComm.a.join() === '200,true' && R.lbComm.refused.every(x => x === '400 unknown robot') && R.lbComm.list.join() === 'Comm Driver:123:' + R.approve.id && !R.lbComm.mk5n,
+  log: R.logKinds.filter(k => !/^score/.test(k)).join() === 'robot approved,robot refused,robot rejected,robot removed,robot submitted,robot uploaded' &&
     R.logReject && R.logReject.join() === '2345,Bot 2345,Tester,true,true' &&
     ['not a GLB', 'too many triangles', 'invalid kind', 'too many robots today', 'too many robots waiting for approval'].every(w => R.logRefusedWhy.includes(w)),
 };

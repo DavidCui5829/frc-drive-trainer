@@ -11,8 +11,9 @@
 import ADMIN_PAGE from './admin.html';
 
 const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90, JSON_MAX = 16384;
+// the match board: own alliance score - opponent's (human player points on both sides); older pages are refused
 const BOARDS = {
-  match:   { hi: true, min: 0,   max: 3000 },
+  match:   { hi: true, min: -3000, max: 3000 },
   targets: { min: 0.3, max: 60 },
   gates:   { min: 3,   max: 300 },
   aim:     { min: 1,   max: 300 },
@@ -21,6 +22,14 @@ const BOARDS = {
   calls:   { min: 0.2, max: 30 },
 };
 const ROBOTS = ['5829', '9995', 'mk5n'];
+// a robot with leaderboards: a built-in one, or a published (approved) community robot by its id (c + 8 hex)
+async function boardRobot(env, r) {
+  r = String(r || '');
+  if (ROBOTS.includes(r)) return r;
+  if (!/^c[0-9a-f]{8}$/.test(r)) return null;
+  const row = await env.DB.prepare('SELECT status FROM robots WHERE id = ?').bind(r).first().catch(() => null);
+  return row && row.status === 'approved' ? r : null;
+}
 const cleanName = s => String(s || '').replace(/[^A-Za-z0-9 _.\-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 const hex = s => [...new TextEncoder().encode(s)].map(b => b.toString(16).padStart(2, '0')).join('');
 const repId = (robot, name, ts) => `${robot}_${hex(name)}_${ts}`;
@@ -49,7 +58,7 @@ const player = req => { const v = (req.headers.get('X-Vercel-Forwarded-For') || 
 const ORIGINS = ['https://5829-sim.pages.dev', 'https://drive-trainer-5829.vercel.app'];
 // writes per player per minute, counted in this Worker instance: enough for any driver, too few to flood the free
 // plan's daily writes (CONN_X times that per connection). robot: community robot submissions; robotUp: their model
-// uploads (each can read a 6 MB body)
+// uploads (each can read a 7 MB body)
 const LIMITS = { score: 30, replay: 10, room: 30, robot: 3, robotUp: 10 }, CONN_X = 20, hits = new Map();
 function count(k) {
   const now = Date.now(), h = (hits.get(k) || []).filter(t => now - t < 60000);
@@ -204,7 +213,7 @@ async function leaderboard(req, env, url) {
     if (tooMany(req, 'replay')) return json({ error: 'too many requests' }, 429);
     const board = String(q.get('board') || ''), B = BOARDS[board], robot = String(q.get('robot') || ''), name = cleanName(q.get('name')), ts = Number(q.get('ts'));
     const refuse = async (code, why) => { await logEv(env, { k: 'replay refused', board, robot, name, ts, why }); return json({ error: why }, code); };
-    if (!B || !ROBOTS.includes(robot) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
+    if (!B || !(await boardRobot(env, robot)) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
     if (String(q.get('key') || '') !== await repKey(env, board, robot, name, ts)) return refuse(403, 'not your run');
     const buf = new Uint8Array(await req.arrayBuffer());
     if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || new TextDecoder().decode(buf.slice(0, 4)) === 'DTR1')) return refuse(400, 'not a replay');
@@ -221,14 +230,15 @@ async function leaderboard(req, env, url) {
     let body = {};
     try { body = await req.json(); } catch (e) {}
     const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
-    const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n';
-    const ev = { board, robot, name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
+    const robot = await boardRobot(env, body.robot);
+    const ev = { board, robot: robot || String(body.robot || '').slice(0, 12), name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
     const refuse = async (code, why) => { await logEv(env, { k: 'score refused', ...ev, why }); return json({ error: why }, code); };
     if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
+    if (!robot) return refuse(400, 'unknown robot');   // not built in, not a published community robot
     // ranked runs are driven in driver-station view the whole way, and a practice match must come from a page that can
     // post its recording (an old open tab is told to reload)
     if (body.view !== 'ds') return refuse(400, 'driver station view only');
-    if (board === 'match' && !(Number(body.rv) >= 1)) return refuse(409, 'reload the page to post scores');
+    if (board === 'match' && !(Number(body.rv) >= 2)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
     const mine = await env.DB.prepare('SELECT name, value, ts FROM scores WHERE board = ? AND robot = ? AND lname = ?').bind(board, robot, name.toLowerCase()).first();
     if (mine && (B.hi ? mine.value >= value : mine.value <= value)) { await logEv(env, { k: 'score kept', ...ev, value, best: mine.value }); return json({ ok: true, best: mine.value, improved: false }); }
@@ -312,7 +322,7 @@ async function rooms(req, env, url) {
 // upload key the submit returned. The owner approves or rejects it on /admin (a review token opens it in the sim while
 // it waits); approved robots are listed for everyone. Status: uploading -> pending -> approved | rejected; removed is
 // final (unpublished by the owner, withdrawn by the submitter, or an upload not finished within ROBOT_UPLOAD_TTL).
-const ROBOT_MAX = 6e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
+const ROBOT_MAX = 7e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
 const ROBOT_KINDS = ['turret', 'dumper', 'none'], ROBOT_DROP = ['model', 'key', 'recolor'];
 // values every profile must have, with their sane range (kg, m): the sim cannot drive a robot without them
 const ROBOT_NEED = { mass: [20, 80], modX: [0.1, 0.6], modY: [0.1, 0.6], hx: [0.2, 0.7], hy: [0.2, 0.7] };

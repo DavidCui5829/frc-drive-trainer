@@ -9,6 +9,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
+await page.addInitScript(()=>{window.__refSolo=true;});   // single player has no fouls; this test checks the referee's rules there
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',p2:{robot:'9995',alliance:'red',station:2}}));});
 await page.goto('file:///'+dir.replace(/\\/g,'/').replace(/^\//,'')+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
@@ -35,6 +36,9 @@ const A=await page.evaluate((zero)=>{const P=player,out={};window.__noDraw=1;con
   // a real hub release: fresh until it lands on the carpet
   const b={st:'hub',t:0,al:'blue',x:0,y:0,z:0,vx:0,vy:0,vz:0};stepHubBall(b,0.01);const fresh=b.hubF;for(let i=0;i<2000&&b.st==='air';i++)stepAir(b,0.002);
   out.g408land={fresh,landed:b.st,hubF:b.hubF};
+  // without the test switch: single player calls nothing (no tally, no pop-up, no pin count on screen)
+  window.__refSolo=false;match.on=true;match.over=false;match.phase='auto';match.t=15;$('toast').textContent='';Z();place(P,L/2+P.hx+0.4,2.4,0);run(0.3);
+  out.solo={by:GAME.foulN.blue+GAME.foulN.red,toast:$('toast').textContent,pin:!$('pinTag').hidden};window.__refSolo=true;
   window.__ap=null;return out;},zero);
 // splitscreen: player 1 blue (keyboard WASD), player 2 red (arrows)
 await page.evaluate(()=>{startSplit('free');});
@@ -53,7 +57,7 @@ const B=await page.evaluate((zero)=>{const out={};window.__noDraw=1;const Z=()=>
   out.tower={touching:touchingTower(P1,'blue'),byRed:GAME.foulN.red,pts:GAME.foulAl.blue,msg:$('toast').textContent};
   match.on=false;endSplit();return out;},zero);
 const R={...A,...B};console.log(JSON.stringify(R));
-const ok=R.g403.phase==='auto'&&R.g403.by===1&&R.g403.pts===15&&/G403/.test(R.g403.msg)&&R.g403free.by===0&&
+const ok=R.solo.by===0&&!/foul/i.test(R.solo.toast)&&!R.solo.pin&&R.g403.phase==='auto'&&R.g403.by===1&&R.g403.pts===15&&/G403/.test(R.g403.msg)&&R.g403free.by===0&&
   R.g407.outZone&&!R.g407.inZone&&!R.g407.partly&&R.g407.by===1&&R.g407.pts===0&&
   R.g408.at28===0&&R.g408.by===1&&R.g408land.fresh===true&&R.g408land.landed==='floor'&&R.g408land.hubF===false&&
   R.pin.byRed===2&&R.pin.byBlue===0&&R.pin.pts===0&&/P2 pinning P1/.test(R.pin.hud)&&/G418/.test(R.pin.msg)&&

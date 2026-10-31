@@ -954,18 +954,20 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 /* ---------- hopper net: a taller net on top of the hopper holds more fuel, but the robot no longer fits under
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
+function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
 const netOn=P=>S.net!==false&&!(P||RP).noNet;
 function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
-  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0);return x1-x0>0.02?{x0,x1,y0:H.y0,y1:H.y1,rim:netRim()}:null;}
+  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();let cz=top;hopCeil.oh=false;
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
-      cz=Math.max(top,Math.min(edge,z.rim-R+(R+NET.h)*dome));}}
+      cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
   // an overhead bar (trench, tower supports) presses the fuel down (through the net, or in an open hopper): its underside
   // against the top of the ball, so the edge of the bar starts pushing a ball down as soon as it reaches it; foam fuel
   // squeezes by NET_SQ under it
@@ -981,7 +983,7 @@ const NET_SQ=0.02;   // m a foam fuel squeezes under a bar pressing on the net
 function applyNet(){if(!RP.hop||RP.kind==='none')return;const B=RP._base||(RP._base={top:RP.hop.top,height:RP.height,cap:RP.cap});
   const on=netOn();RP.hop.top=B.top;RP.height=B.height;
   // extra fuel the net can hold: a dome over the open top, about a third of the box it spans
-  let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*NET.h*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
+  let extra=0;if(on){const z=netZone(1);if(z)extra=Math.round((z.x1-z.x0)*(z.y1-z.y0)*netHeight()*0.33*0.6/(4/3*Math.PI*0.075**3));}RP.cap=B.cap+extra;}
 applyNet();
 
 /* ---------- field map: lowest obstacle height + bump height on a 2 cm grid (from the CAD) ---------- */
@@ -1012,7 +1014,7 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){return RP._base?RP._base.height:RP.height;}   // 9995: 22.2 in, under the 22.25 in trench
-function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+NET.h+0.03:0;}
+function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
@@ -1695,7 +1697,7 @@ function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
       match.phase='teleop';match.t=140;match.ph=1;}}
   else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]-(GAME.hpPts[ownAl()]||0));if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]-GAME.score[ownAl()==='red'?'blue':'red']);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
@@ -1898,7 +1900,7 @@ function stepShooters(dt){const TT=RP.kind==='turret'&&RP.turrets;if(!TT||TT.len
   for(const k of TUR_KEYS)RS[k]=mine[k];RS.feeding=RS.feeding||RS.tur.some(t=>t.feeding);Object.assign(RS.shot,shot0,{ready});}
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
-const AIM_DECEL=10,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
+const AIM_DECEL=8,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
 function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')return null;
   let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
@@ -2372,8 +2374,11 @@ function refBots(){const out=[];
   if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
   for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
 const refOf=b=>refBots().find(r=>r.b===b);
-// al: the alliance that committed it; points go to the other one, and only in a match
-function foul(kind,rule,why,al,who){const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
+// al: the alliance that committed it; points go to the other one in a match. Splitscreen and online only: single player
+// has no fouls (nothing called, shown or counted; the defender still keeps its pin count to back off in time).
+// window.__refSolo turns them on in single player for the referee tests.
+const refOn=()=>!!SPLIT||!!window.__refSolo;
+function foul(kind,rule,why,al,who){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
   const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');
   if(S.foulToast!==false)toast(msg,true);
@@ -4051,7 +4056,7 @@ function drawModView(){
 let lastHud=0;
 let fpsN=0,fpsT=performance.now();
 // G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
-function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen?null:REF.show;
+function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?null:REF.show;
   if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),me=R.A.me,them=R.B.me;
   el.className='hud panel'+(me?' me':'');
   el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the pinning robot must back off by 3'}</small>`;el.hidden=false;}
@@ -5479,14 +5484,14 @@ const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper 
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
   ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
-function lbWhyNot(){if(RP&&(RP._draft||RP._community))return RP._draft?'A draft robot is not ranked':'Community robots are not ranked yet';const bad=[];
+function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
     const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
   if(window.__ap)bad.push('autopilot');
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:1,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:2,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
@@ -5497,11 +5502,22 @@ function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot()||LBX.at>=s
 function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
   lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}
 function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2);}
-function lbLoad(){if(!ROBOTS[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
+/* published community robots have leaderboards too (by their id): a button for each, from this browser's list and the
+   robots API (asked once per page, so a robot approved since shows up) */
+const LBC={asked:false,names:{}};
+const lbRobotName=k=>k==='mk5n'?'MK5n':LBC.names[k]||(RINFO[k]&&ROBOTS[k]&&ROBOTS[k]._community?RINFO[k].num:k);
+function lbRobotsSync(){const g=$('lbRobots');if(!g)return;
+  const add=(k,team,name)=>{LBC.names[k]=String(team||k);if(g.querySelector('[data-r="'+k+'"]'))return;const b=document.createElement('button');b.dataset.r=k;b.textContent=String(team||k);b.title=(name||'')+' (community robot)';
+    b.onclick=()=>{LB.robot=k;lbLoad();};g.appendChild(b);};
+  for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community)add(k,ROBOTS[k].team||RINFO[k]&&RINFO[k].num,ROBOTS[k].name);
+  if(!LBC.asked){LBC.asked=true;try{fetch(netApi('robots'),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(!d||!Array.isArray(d.robots))return;
+    for(const r of d.robots)if(r&&/^c[0-9a-f]{8}$/.test(r.id))add(r.id,String(r.team||'').replace(/[^0-9]/g,'').slice(0,5)||r.id,String(r.name||'').slice(0,24));
+    document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));}).catch(()=>{});}catch(e){}}}
+function lbLoad(){lbRobotsSync();if(!ROBOTS[LB.robot]&&!LBC.names[LB.robot])LB.robot=RP.key||'5829';const q=++LB.seq,b=LB.board,B=LB_BOARDS[b];
   document.querySelectorAll('#lbBoards button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.b===b)));document.querySelectorAll('#lbRobots button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.r===LB.robot)));
   $('lbMe').innerHTML=S.driverName?`Driving as <b>${esc(S.driverName)}</b>`:'No driver name yet: <b>Change name</b> to post scores';$('lbState').textContent='Loading…';
   fetch(LB_URL+'?board='+b+'&robot='+LB.robot).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==LB.seq)return;$('lbState').textContent=B.u;
-    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(e.robot==='mk5n'?'MK5n':e.robot)}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
+    const me=(S.driverName||'').toLowerCase();const rows=d.entries.map((e,i)=>`<tr class="${[e.name.toLowerCase()===me?'me':'',i<3?'p'+(i+1):''].join(' ').trim()}"><td class="rk">${i+1}</td><td>${esc(e.name)}${e.rep?` <a class="lbrep" href="${esc(lbRepLink(e.rep))}" data-rep="${esc(e.rep)}" title="Watch this run">&#9654; Replay</a>`:''}</td><td class="rb">${esc(lbRobotName(e.robot))}</td><td class="v">${lbFmt(b,e.value)}</td></tr>`).join('');
     $('lbTab').innerHTML='<tr><th>#</th><th>Driver</th><th>Robot</th><th style="text-align:right">'+(B.hi?'Points':'Time')+'</th></tr>'+(rows||'<tr class="empty"><td colspan="4">No scores yet. Be the first.</td></tr>');})
    .catch(()=>{if(q!==LB.seq)return;$('lbState').textContent='';$('lbTab').innerHTML='<tr class="empty"><td colspan="4">The leaderboard is online only ('+esc(SITE_HOME.replace(/^https:\/\/|\/$/g,''))+').</td></tr>';});}
 document.querySelectorAll('#lbBoards button').forEach(x=>x.onclick=()=>{LB.board=x.dataset.b;lbLoad();});
