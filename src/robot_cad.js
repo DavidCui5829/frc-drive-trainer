@@ -45,7 +45,7 @@ function measure(meshes, extra, opts) {
   if (mc.length === 4) { const a = (k, c) => mods[k] ? Math.abs(mods[k][c]) : 0, asym = Math.max(Math.abs(a('FL', 'x') - a('BL', 'x')), Math.abs(a('FL', 'z') - a('FR', 'z')));
     if (asym > 0.01) notes.push('modules are not symmetric about the robot centre (' + asym.toFixed(3) + ' m): the sim places them symmetrically'); }
   let belly = 1e9, bumpBot = 1e9, aSum = 0, ayS = 0;
-  const RM = opts.modR || 0.078, inMod = (x, z) => mc.some(m => Math.hypot(x - m.x, z - m.z) < RM);
+  const RM = opts.modR || 0.078, RM2 = RM * RM, inMod = (x, z) => { for (let i = 0; i < mc.length; i++) { const dx = x - mc[i].x, dz = z - mc[i].z; if (dx * dx + dz * dz < RM2) return true; } return false; };
   for (const m of meshes) { const V = m.V, n = triCount(m);
     for (let t = 0; t < n; t++) { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
       const x = (V[a] + V[b] + V[c]) / 3, y = Math.min(V[a + 1], V[b + 1], V[c + 1]), z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3;
@@ -58,7 +58,7 @@ function measure(meshes, extra, opts) {
     // CG height guess: surface-weighted height of the fixed model (0.206 m vs 0.22 estimated for 9995, 0.205 vs 0.203 in the 5829 code)
     cgH: aSum ? ayS / aSum : null, notes };
 }
-function area(V, a, b, c) { const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2]; return Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; }
+function area(V, a, b, c) { const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; return Math.sqrt(nx * nx + ny * ny + nz * nz) / 2; }
 
 /* Sort the fixed model's triangles the way build_robot.mjs does: the CAD's own swerve modules are cut out (the sim
    draws MK5n modules at the measured positions), everything low and outside the frame is bumper, the rest is kept.
@@ -67,17 +67,19 @@ function sortChassis(meshes, M, opts) {
   opts = opts || {};
   const mc = Object.values(M.modules || {}), RM = opts.modR || 0.078, HM = opts.modH || 0.23, top = opts.bumperTop || 0.19;
   const fx = M.frameHX, fz = M.frameHY, can = fx != null && fz != null;
-  const inMod = (x, y, z) => y < HM && mc.some(m => Math.hypot(x - m.x, z - m.z) < RM);
+  const RM2 = RM * RM, inMod = (x, y, z) => { if (y >= HM) return false; for (let i = 0; i < mc.length; i++) { const dx = x - mc[i].x, dz = z - mc[i].z; if (dx * dx + dz * dz < RM2) return true; } return false; };
   const isBump = (x, y, z) => can && y < top && (Math.abs(x) > fx + 0.004 || Math.abs(z) > fz + 0.004);
   const byCol = new Map(), out = [];
   let cut = 0;
-  for (const m of meshes) { const V = m.V, n = triCount(m), keep = [], bump = [], col = m.color || [0.5, 0.5, 0.5, 1];
+  for (const m of meshes) { const V = m.V, n = triCount(m), keep = new Uint32Array(n * 3), bump = new Uint32Array(n * 3), col = m.color || [0.5, 0.5, 0.5, 1];
+    const ck = col.slice(0, 3).map(v => v.toFixed(3)).join(','); let nk = 0, nb = 0, ba = 0;
     for (let t = 0; t < n; t++) { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
-      const x = (V[a] + V[b] + V[c]) / 3, y = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3, id = [a / 3, b / 3, c / 3];
+      const x = (V[a] + V[b] + V[c]) / 3, y = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3;
       if (inMod(x, y, z)) { cut++; continue; }
-      if (isBump(x, y, z)) { bump.push(...id); const k = col.slice(0, 3).map(v => v.toFixed(3)).join(','); byCol.set(k, (byCol.get(k) || 0) + area(V, a, b, c)); }
-      else keep.push(...id); }
-    out.push({ keep: new Uint32Array(keep), bumper: new Uint32Array(bump) }); }
+      if (isBump(x, y, z)) { bump[nb++] = a / 3; bump[nb++] = b / 3; bump[nb++] = c / 3; ba += area(V, a, b, c); }
+      else { keep[nk++] = a / 3; keep[nk++] = b / 3; keep[nk++] = c / 3; } }
+    if (nb) byCol.set(ck, (byCol.get(ck) || 0) + ba);
+    out.push({ keep: keep.slice(0, nk), bumper: bump.slice(0, nb) }); }
   let best = null, ba = -1; for (const [k, a] of byCol) if (a > ba) { ba = a; best = k; }
   return { parts: out, cut, bumperColor: best ? best.split(',').map(Number) : null };
 }
@@ -272,11 +274,12 @@ function shapeInfo(meshes, whole) {
       const k = P.id[t], A = acc[k]; A.tris.push(t);
       const i0 = (m.ix ? m.ix[t * 3] : t * 3) * 3, i1 = (m.ix ? m.ix[t * 3 + 1] : t * 3 + 1) * 3, i2 = (m.ix ? m.ix[t * 3 + 2] : t * 3 + 2) * 3, ar = area(V, i0, i1, i2);
       if (!(ar > 0)) continue;
-      const p = [i0, i1, i2].map(i => [V[i], V[i + 1], V[i + 2]]), sum = [0, 1, 2].map(k2 => p[0][k2] + p[1][k2] + p[2][k2]);
-      A.a += ar; for (let k2 = 0; k2 < 3; k2++) A.s[k2] += ar * sum[k2] / 3;
+      const x0 = V[i0], y0 = V[i0 + 1], z0 = V[i0 + 2], x1 = V[i1], y1 = V[i1 + 1], z1 = V[i1 + 2], x2 = V[i2], y2 = V[i2 + 1], z2 = V[i2 + 2];
+      const sx = x0 + x1 + x2, sy = y0 + y1 + y2, sz = z0 + z1 + z2, f = ar / 12, Ms = A.M;
+      A.a += ar; A.s[0] += ar * sx / 3; A.s[1] += ar * sy / 3; A.s[2] += ar * sz / 3;
       // exact second moment of a triangle's surface: area/12 (sum v v^T + s s^T)
-      const idx = [[0, 0], [1, 1], [2, 2], [0, 1], [0, 2], [1, 2]];
-      idx.forEach(([x, y], q) => { A.M[q] += ar / 12 * (p[0][x] * p[0][y] + p[1][x] * p[1][y] + p[2][x] * p[2][y] + sum[x] * sum[y]); });
+      Ms[0] += f * (x0 * x0 + x1 * x1 + x2 * x2 + sx * sx); Ms[1] += f * (y0 * y0 + y1 * y1 + y2 * y2 + sy * sy); Ms[2] += f * (z0 * z0 + z1 * z1 + z2 * z2 + sz * sz);
+      Ms[3] += f * (x0 * y0 + x1 * y1 + x2 * y2 + sx * sy); Ms[4] += f * (x0 * z0 + x1 * z1 + x2 * z2 + sx * sz); Ms[5] += f * (y0 * z0 + y1 * z1 + y2 * z2 + sy * sz);
     }
     acc.forEach((A, k) => {
       if (!(A.a > 0)) return;
@@ -286,8 +289,8 @@ function shapeInfo(meshes, whole) {
       // which way the surface leans along each axis (third moment of the triangle centres): signs the axes
       const sk = [0, 0, 0];
       for (const t of A.tris) { const i0 = (m.ix ? m.ix[t * 3] : t * 3) * 3, i1 = (m.ix ? m.ix[t * 3 + 1] : t * 3 + 1) * 3, i2 = (m.ix ? m.ix[t * 3 + 2] : t * 3 + 2) * 3, ar = area(V, i0, i1, i2);
-        const g = [0, 1, 2].map(q => (V[i0 + q] + V[i1 + q] + V[i2 + q]) / 3 - c[q]);
-        for (let e = 0; e < 3; e++) { const d = g[0] * E.vec[e][0] + g[1] * E.vec[e][1] + g[2] * E.vec[e][2]; sk[e] += ar * d * d * d; } }
+        const g0 = (V[i0] + V[i1] + V[i2]) / 3 - c[0], g1 = (V[i0 + 1] + V[i1 + 1] + V[i2 + 1]) / 3 - c[1], g2 = (V[i0 + 2] + V[i1 + 2] + V[i2 + 2]) / 3 - c[2];
+        for (let e = 0; e < 3; e++) { const d = g0 * E.vec[e][0] + g1 * E.vec[e][1] + g2 * E.vec[e][2]; sk[e] += ar * d * d * d; } }
       const sgn = sk.map((x, e) => { const r = x / A.a / Math.max(1e-9, sd[e] ** 3); return { s: r < 0 ? -1 : 1, clear: Math.abs(r) > 0.08 }; });
       let ax = E.vec.map((v, e) => v.map(x => x * sgn[e].s));
       // a right-handed frame: when the third axis's sign is unclear, it follows the other two
@@ -374,13 +377,19 @@ const motionGap = (T1, T2, b) => Math.max(...corners(b).map(p => { const u = app
 const I0 = { q: [1, 0, 0, 0], t: [0, 0, 0] };
 // a piece's shape after motion T (centre and axes moved, spreads unchanged)
 const moveInfo = (a, T) => Object.assign({}, a, { c: apply(T, a.c), ax: a.ax.map(v => qRot(T.q, v)) });
+// a mesh's bounding box (every vertex, as shapeInfo's whole-mesh box) and its surface area
+function boxArea(m) { const V = m.V, b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], n = triCount(m); let a = 0;
+  for (let i = 0; i < V.length; i += 3) for (let k = 0; k < 3; k++) { const v = V[i + k]; if (v < b[k]) b[k] = v; if (v > b[k + 3]) b[k + 3] = v; }
+  for (let t = 0; t < n; t++) { const ar = area(V, corner(m, t, 0), corner(m, t, 1), corner(m, t, 2)); if (ar > 0) a += ar; }
+  return { box: b, area: a }; }
 function diffMotions(meshes, motions, opts) {
   opts = opts || {}; const notes = [], items = []; let fixed = 0, spun = 0, total = 0;
   meshes.forEach((m, i) => {
     const T = motions[i], nt = (m.ix ? m.ix.length : m.V.length / 3) / 3; if (!nt) return;
-    const Wh = shapeInfo([m], true)[0]; if (!Wh) { fixed += nt; return; }
-    const b = Wh.box, area = Wh.area; total += area;
+    const ba = boxArea(m); if (!(ba.area > 0)) { fixed += nt; return; }
+    const b = ba.box, area = ba.area; total += area;
     if (!T || motionGap(T, I0, b) < 0.0015) { fixed += nt; return; }
+    const Wh = shapeInfo([m], true)[0];
     // spinning in place: a round part landing on itself (same centre, same axes) after its motion
     const round = Wh.sym, P = [Wh];
     if (round && lands(I0, Wh, moveInfo(Wh, T), 0.0015)) { fixed += nt; spun += nt; return; }
