@@ -4,10 +4,11 @@
 // - moving parts paired by their place in the assembly (the moved file has 6 more meshes): the hopper slide and the intake
 // - its modules where its wheels are (±0.276 / ±0.283 m; with the cubes it measured 0.025 m: the wheels had almost no
 //   leverage to turn it, so it turned as if it had an enormous rotational inertia)
-// - its top is covered (closed hopper by default: no net)
+// - roof coverage uses actual triangles; choose Closed to test the enclosed-hopper configuration
 // - saved and driven: no net, the hopper under its own top, it drives under a trench, it spins like the built-in robots
 // Skipped when the files are not in assets/.                                  node tests/robot2910.mjs <dist>
 import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
 import path from 'node:path'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), VENDOR = path.join(HERE, 'vendor'), dir = path.resolve(process.argv[2] || path.join(HERE, '..', 'dist'));
 const FA = path.join(HERE, '..', 'assets', '2910 stowed (1).glb'), FB = path.join(HERE, '..', 'assets', '2910 moved (1).glb');
@@ -27,8 +28,13 @@ await page.waitForTimeout(2000); await page.waitForFunction(() => !RI_EDITOR.bus
 const R = {};
 R.import = await page.evaluate(() => { const E = RI_EDITOR, M = E.M, f = v => +(+v).toFixed(3);
   return { height: f(M.heightCAD), modX: f(M.modX), modY: f(M.modY), notes: M.notes, mechs: E.mechs.filter(m => m.pose).map(m => ({ type: m.type, travel: m.travel })), cover: f(E.topCover), yaw: E.orient.yaw }; });
-R.vals = await page.evaluate(() => { __ri.go(2); const b = document.querySelector('#riKind [data-kind="dumper"]'); if (b) b.click(); __ri.go(3); RI_EDITOR.vals = null; __ri.go(3); const v = RI_EDITOR.vals; Object.assign(v, { team: '2910', name: '2910 test' }); return { closed: v.closed }; });
-await page.evaluate(() => $('riNext').click()); await page.waitForFunction(() => RI_EDITOR.step === 4 && RI_EDITOR.draft && !RI_EDITOR.busy, null, { timeout: 900000 });
+R.vals = await page.evaluate(() => { __ri.go(2); const b = document.querySelector('#riKind [data-kind="dumper"]'); if (b) b.click(); __ri.go(3); RI_EDITOR.vals = null; __ri.go(3);document.querySelector('[data-top="1"]').click(); const v = RI_EDITOR.vals; Object.assign(v, { team: '2910', name: '2910 test',cap:55 }); return { closed: v.closed }; });
+R.preview=await page.evaluate(()=>{window.__noDraw=false;__ri.view3d();const calls=PV.r.info.render.calls,geometries=PV.r.info.memory.geometries;RI_EDITOR.view.yaw+=.01;__ri.view3d();window.__noDraw=true;return {calls,parts:RI_EDITOR.meshes.length,geometries,after:PV.r.info.memory.geometries};});
+assert.ok(R.preview.calls<500,'CAD primitives must share preview draw calls');assert.equal(R.preview.geometries,R.preview.after,'orbiting must reuse GPU geometry');
+R.build=await page.evaluate(async()=>{let frames=0,maxGap=0,last=performance.now();const tick=setInterval(()=>{const now=performance.now();maxGap=Math.max(maxGap,now-last);last=now;frames++;},20),start=performance.now();
+  const ok=await __ri.saveDraft(),ms=performance.now()-start;await new Promise(ok=>setTimeout(ok,40));clearInterval(tick);if(ok)__ri.go(4);
+  return {ok,ms,frames,maxGap,tris:RI_EDITOR.draft?.tris,size:RI_EDITOR.draft?.size,status:$('riStatus').textContent};});
+assert.ok(R.build.ok,R.build.status);assert.ok(R.build.tris<=350000&&R.build.size<=7000000,'2910 fits the existing geometry and upload limits');assert.ok(R.build.frames>20&&R.build.maxGap<3000,'building must keep the UI event loop available: '+JSON.stringify(R.build));
 await page.evaluate(() => $('riTest').click()); await page.waitForFunction(() => RI_EDITOR.testing && RP.key === RI_EDITOR.draft.key, null, { timeout: 120000 });
 R.drive = await page.evaluate(() => { const P = player, f = v => +(+v).toFixed(3), run = (s, inp, fn) => { window.__ap = () => inp; for (let i = 0; i < 4000 * s; i++) { __sim.step(); if (fn) fn(); } };
   const o = { noNet: !!RP.noNet, netTop: f(netTop()), body: f(bodyHeight()), hopTop: f(RP.hop.top), modX: f(RP.modX), modY: f(RP.modY) };
@@ -37,8 +43,13 @@ R.drive = await page.evaluate(() => { const P = player, f = v => +(+v).toFixed(3
   // spin: full turn stick for 1 s from rest in the open; how far it turned
   P.x = 8; P.y = 4; P.th = 0; P.vx = P.vy = P.w = 0; run(0.5, { lx: 0, ly: 0, rx: 0 }); const th0 = P.th; run(1, { lx: 0, ly: 0, rx: 1 }); o.spin1s = f(Math.abs(P.th - th0));
   return o; });
+R.capacity=await page.evaluate(()=>{hopClear();balls=[];RS.deploy=1;RS.slide=0;RS.rollersOn=false;RS.feeding=false;RS.nearBar=false;
+  for(let i=0;i<800&&RS.held<55;i++){const o={st:'floor',q:new THREE.Quaternion()};if(hopAdd(o,(i%7-3)*.08))balls.push(o);for(let k=0;k<25;k++)stepHopper(.002);}
+  return {held:RS.held,inside:RS.hb.every(o=>o.hz<=RP.hop.top-BALL_R+.005&&o.hz>=RP.hop.floor+BALL_R-.005),bounds:RP.hop};});
+assert.equal(R.capacity.held,55,'the measured closed 2910 hopper must hold its configured 55 fuel');assert.ok(R.capacity.inside,'fuel must fit inside the measured CAD floor and roof');
 clearInterval(tick);console.log(JSON.stringify(R));
 const I = R.import, D = R.drive, T = t => I.mechs.filter(m => m.type === t);
-const ok = Math.abs(I.height - 0.556) < 0.004 && Math.abs(I.modX - 0.276) < 0.01 && Math.abs(I.modY - 0.283) < 0.01 && I.mechs.length === 2 && T('slap').length === 1 && T('hopper').length === 1 && Math.abs(T('hopper')[0].travel - 0.298) < 0.003 &&
-  R.vals.closed === true && D.noNet && D.netTop === 0 && D.body < 0.5652 && D.hopTop <= D.body && D.trenchX > 6 && Math.abs(D.modX - 0.276) < 0.01 && D.spin1s > 4 && !errs.length;
+// Automatic front detection turns the intake toward +X (yaw 1), swapping the wheel axes from the raw export.
+const ok = Math.abs(I.height - 0.556) < 0.004 && I.yaw===1 && Math.abs(I.modX - 0.283) < 0.003 && Math.abs(I.modY - 0.276) < 0.003 && I.mechs.length === 2 && T('slap').length === 1 && T('hopper').length === 1 && Math.abs(T('hopper')[0].travel - 0.298) < 0.003 &&
+  R.vals.closed === true && D.noNet && D.netTop === 0 && D.body < 0.5652 && D.hopTop <= D.body && D.trenchX > 6 && Math.abs(D.modX - 0.283) < 0.003 && D.spin1s > 4 && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);
