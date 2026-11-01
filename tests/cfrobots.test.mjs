@@ -71,7 +71,7 @@ try {
   // ---- A: submit with junk in the profile and the card, upload, review while pending, approve
   const junk = { model: '/evil.glb', key: 'x', recolor: [[1, 2]], _draft: true, big: 1e9, tiny: 0.1234567, txt: '<script>alert(1)</script>-long-string-over-24',
     deep: { a: { b: { c: { d: 1 } } } }, arr: Array(70).fill(1), nul: null, mixed: [1, 'a', null], 'bad-key': 1, flag: true, fn: '() => 1' };
-  const a = await submit(robot(1234, { name: 'Ace <b>', by: 'Sam <i>', info: { num: '1234567890', name: 'Test <b>Bots</b> & "co"', loc: "Sam's garage, Houston", tags: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], extra: 1 } }, junk));
+  const a = await submit(robot(1234, { name: 'Ace <b>', by: 'Sam <i>', tris:350000, info: { num: '1234567890', name: 'Test <b>Bots</b> & "co"', loc: "Sam's garage, Houston", tags: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], extra: 1 } }, junk));
   R.submitA = [a.code, /^c[0-9a-f]{8}$/.test(a.d.id), /^[0-9a-f]{32}$/.test(a.d.upKey), a.d.status];
   const A = a.d;
   R.statusA0 = (await j(`/api/robots?status=${A.id}&key=${A.upKey}`)).d;
@@ -83,9 +83,9 @@ try {
   R.upLength = (await upload(A.id, A.upKey, glb(TRI, BIN, { lenDelta: 4 }))).d.error;
   R.upBufUri = (await upload(A.id, A.upKey, variant(t => { t.buffers[0].uri = 'https://evil.example/x.bin'; }))).d.error;
   R.upImgUri = (await upload(A.id, A.upKey, variant(t => { t.images = [{ uri: 'data:image/png;base64,AAAA' }]; }))).d.error;
-  R.upTris = (await upload(A.id, A.upKey, variant(t => { t.accessors[1].count = 900003; }))).d.error;
-  // a mesh drawn by many nodes counts once per node: 100001 nodes x 3 triangles
-  R.upInstTris = (await upload(A.id, A.upKey, variant(t => { t.accessors[1].count = 9; t.nodes = Array.from({ length: 100001 }, () => ({ mesh: 0 })); t.scenes[0].nodes = t.nodes.map((n, i) => i); }))).d.error;
+  R.upTris = (await upload(A.id, A.upKey, variant(t => { t.accessors[1].count = 1050003; }))).d.error;
+  // a mesh drawn by many nodes counts once per node: 116667 nodes x 3 triangles
+  R.upInstTris = (await upload(A.id, A.upKey, variant(t => { t.accessors[1].count = 9; t.nodes = Array.from({ length: 116667 }, () => ({ mesh: 0 })); t.scenes[0].nodes = t.nodes.map((n, i) => i); }))).d.error;
   R.upNotGlb = (await upload(A.id, A.upKey, Buffer.from('hello world, not a model at all'))).d.error;
   R.statusA1 = (await j(`/api/robots?status=${A.id}&key=${A.upKey}`)).d.status;
   const up = await upload(A.id, A.upKey, GOOD);R.upA = [up.code, up.d.status, up.d.tris, up.d.size === GOOD.length];
@@ -170,7 +170,7 @@ try {
     teamLetters: await code(robot('12a4')), teamLong: await code(robot('123456')), teamMissing: await code(robot(undefined)),
     kind: await code(robot(5001, { kind: 'swerve' })), name: await code(robot(5002, { name: '<<>>' })),
     sizeBig: await code(robot(5003, { size: 7e6 + 1 })), sizeMissing: await code(robot(5004, { size: undefined })),
-    tris: await code(robot(5005, { tris: 300001 })), noProfile: await code(robot(5006, { profile: [1, 2] })),
+    tris: await code(robot(5005, { tris: 350001 })), noProfile: await code(robot(5006, { profile: [1, 2] })),
     noMass: await code(robot(5007, {}, { mass: undefined })), massHigh: await code(robot(5008, {}, { mass: 100 })), massText: await code(robot(5009, {}, { mass: '55' })),
     modX: await code(robot(5010, {}, { modX: 0.05 })), hy: await code(robot(5011, {}, { hy: 0.9 })),
     hugeProfile: await code(robot(5012, {}, { pad: Array(4000).fill(1.5) })), notJson: (await j('/api/robots', { method: 'POST', headers: H(), body: '{nope' })).code,

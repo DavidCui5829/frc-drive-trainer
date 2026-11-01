@@ -9,6 +9,8 @@ import '../src/robot_cad.js';
 import '../src/robot_optimizer.mjs';
 await MeshoptSimplifier.ready;
 const RC = globalThis.RobotCAD;
+const duplicate=RC.weld(Float32Array.from([0,0,0,1,0,0,0,1,0]),Uint32Array.from([0,1,2,1,2,0,2,1,0]));
+assert.equal(duplicate.ix.length,6,'drop duplicate CAD faces while preserving the back of a two-sided sheet');
 
 const V = [], I = [], nx = 40, ny = 20;
 for (const z of [0.3, 0.303]) for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) V.push(x / nx - 0.5, y / ny - 0.5, z);
@@ -34,6 +36,11 @@ for(let t=0;t<simplified.length;t+=3){const a=simplified[t]*3,b=simplified[t+1]*
   assert.ok(!(signs.every(v=>v>=0)||signs.every(v=>v<=0)), 'the deliberate central cutout must remain open');
 }
 assert.ok(Math.abs(area0-.97)<1e-5&&Math.abs(area1-.97)<1e-5, 'both plate faces must keep their original area');
+const features=RC.plateFeatures(positions,simplified),frozen=features.locks;
+for(let t=0;t<features.faces.length;t++)if(features.faces[t])for(let k=0;k<3;k++)frozen[simplified[t*3+k]]=1;
+const [hardwarePass]=MeshoptSimplifier.simplifyWithAttributes(simplified,positions,3,new Float32Array(0),0,[],frozen,30,.010,['LockBorder','ErrorAbsolute']);
+const keys=new Set();for(let t=0;t<hardwarePass.length;t+=3)keys.add([...hardwarePass.slice(t,t+3)].sort((a,b)=>a-b).join(','));
+for(let t=0;t<features.faces.length;t++)if(features.faces[t])assert.ok(keys.has([...simplified.slice(t*3,t*3+3)].sort((a,b)=>a-b).join(',')),'the hardware pass must leave every protected plate triangle unchanged');
 const doc = new Document(), buffer = doc.createBuffer();
 const position = doc.createAccessor().setBuffer(buffer).setType('VEC3').setArray(positions);
 const index = doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(simplified);

@@ -8,7 +8,7 @@ const RC=window.RobotCAD,DEG=Math.PI/180;
 const CDN='https://cdn.jsdelivr.net/npm/';
 const LIB={draco:CDN+'three@0.128.0/examples/js/loaders/DRACOLoader.js',dracoPath:CDN+'three@0.128.0/examples/js/libs/draco/gltf/',
   exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js'};
-const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=7e6;
+const TRI_BUDGET=150000,MAX_TRIS=350000,ABS_ERR=0.0025,MAX_GLB=7e6;
 // mechanism types: how each one moves (rot: about axis, lin: along it; robot frame x forward, y up, z right) and what
 // moves it in the sim. The game types are parts the sim's game code uses (every turret, and the first hood, slapdown,
 // linear intake and hopper slide); all others move with the intake, the shooting hood or not at all (riAnimate).
@@ -585,6 +585,11 @@ function applyInterior(P,v){const H=P.hop;if(!H||![v.hopLength,v.hopWidth,v.hopF
   H.x0=r4(cx-l/2);H.x1=r4(cx+l/2);H.y0=r4(cy-w/2);H.y1=r4(cy+w/2);H.floor=r4(floor);H.top=r4(top);
   const mx=x=>H.x0+(x-old.x0)*l/Math.max(0.01,old.x1-old.x0),my=y=>H.y0+(y-old.y0)*w/Math.max(0.01,old.y1-old.y0);
   if(H.feed){H.feed.x=r4(mx(H.feed.x));H.feed.y=r4(my(H.feed.y));}
+  // The 9995 back-wall route depends on its blue plate and small storage box. Imported interiors have their own
+  // bounds and no inherited plate; their floor belt must reach the actual turret feeds directly.
+  delete H.route;
+  const feeds=new Set();if(P.turret&&P.turret.feed)feeds.add(P.turret.feed);for(const t of P.turrets||[])if(t.feed)feeds.add(t.feed);
+  for(const f of feeds){f.x=r4(mx(f.x));f.y=r4(my(f.y));}
   if(H.ext){H.ext.from=r4(mx(H.ext.from));H.ext.floor=H.floor;}
   if(H.entry){H.entry.dx=-Math.min(0.10,l/3);H.entry.z=r4(Math.min(top-0.08,floor+0.16));}
   P.hopper={x0:H.x0,x1:H.x1,y0:H.y0,y1:H.y1,z0:H.floor,z1:H.top};
@@ -629,7 +634,13 @@ async function buildModel(budget){budget=budget||TRI_BUDGET;
   for(const {b,w} of welded){let I=w.ix;
     if(I.length>300){const locks=RC.plateLocks(w.V,w.ix);I=MeshoptSimplifier.simplifyWithAttributes(w.ix,w.V,3,new Float32Array(0),0,[],locks,Math.max(36,Math.floor(w.ix.length*ratio/3)*3),ABS_ERR,['LockBorder','ErrorAbsolute'])[0];}
     if(!I.length)continue;total+=I.length/3;geo0.push({b,w,I});}
-  if(total>300000)throw new Error('The model still has '+fmtTris(total)+' triangles at a safe panel tolerance. Remove small CAD detail before importing.');
+  if(total>MAX_TRIS){
+    // Reduce remaining hardware only when the upload limit requires it. Freeze every vertex of the already-built
+    // plate faces, so a second pass cannot spend a looser error budget on their thickness, outlines or cutouts.
+    for(const g of geo0){g.baseI=g.I;const f=RC.plateFeatures(g.w.V,g.I);g.locks=f.locks;for(let t=0;t<f.faces.length;t++)if(f.faces[t])for(let k=0;k<3;k++)g.locks[g.I[t*3+k]]=1;}
+    for(const error of [0.004,0.006]){total=0;for(const g of geo0){g.I=MeshoptSimplifier.simplifyWithAttributes(g.baseI,g.w.V,3,new Float32Array(0),0,[],g.locks,Math.min(g.baseI.length,Math.max(36,Math.floor(g.baseI.length*0.65/3)*3)),error,['LockBorder','ErrorAbsolute'])[0];total+=g.I.length/3;}if(total<=MAX_TRIS)break;}
+  }
+  if(total>MAX_TRIS)throw new Error('The model still has '+fmtTris(total)+' triangles with its plates protected (limit '+fmtTris(MAX_TRIS)+'). Remove small CAD detail before importing.');
   let geo=geo0;
   geo=geo.map(({b,w,I})=>({b,cn:RC.creaseNormals(w.V,I,38)}));
   // the scene: chassis + one node per mechanism at its pivot (inside its turret for a turret's hood)

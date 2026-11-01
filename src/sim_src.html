@@ -1593,7 +1593,7 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ;if(!H||RS.held+Q.length
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y;
   const x=dx*c+dy*s,y=-dx*s+dy*c,z=o.z-(b.tz||0);
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*BALL_R)return false;
-  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,itX:x,itY:y,itZ:z,itD:0,itLen:0,
+  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,itX:x,itY:y,itZ:z,itD:0,
     itY1:clamp(ly,H.y0+BALL_R+0.01,H.y1-BALL_R-0.01)});Q.push(o);return true;}
 function intakeRelease(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry,vy:b.vy+(b.w||0)*rx,vz:0,from:b,fromT:simTime,sl:0});}
@@ -5162,7 +5162,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
 // Centimetre snapshot rounding is visible on resting fuel, including inside a moving robot. Filter that slow motion
 // in its own coordinate frame. Shots remain unfiltered; catches, releases and replay seeks start at the new pose.
 function netFuelPose(o,x,y,z,owner,speed,dt,t){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
-  const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.055)*(1-clamp((speed-0.8)/1.2,0,1));
+  const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.075)*(1-clamp((speed-0.8)/1.2,0,1));
   o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;o.nOwner=owner;o.nT=t;
   if(owner){o.hx=o.nX;o.hy=o.nY;o.hz=o.nZ;}else{o.x=o.nX;o.y=o.nY;o.z=o.nZ;}}
 function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();

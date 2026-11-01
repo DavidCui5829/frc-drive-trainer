@@ -60,7 +60,18 @@ try {
   await page.waitForFunction(() => !RI_EDITOR.src && RI_EDITOR.step===3);
   await page.evaluate(async () => { RI_EDITOR.vals.fireRate=27;__ri.go(4);await __ri.startTest(); });
   await page.waitForFunction(() => RI_EDITOR.testing && RP.shot.rate===27);
+  await page.evaluate(() => { __ri.endTest(true);__ri.go(3); });
+  const layouts=[];
+  for(const width of [1280,430]){
+    await page.setViewportSize({width,height:760});
+    layouts.push(await page.evaluate(()=>{const left=$('riStatus').parentElement;let scroll=left.parentElement;
+      while(scroll&&!(scroll.scrollHeight>scroll.clientHeight&&/auto|scroll/.test(getComputedStyle(scroll).overflowY)))scroll=scroll.parentElement;
+      if(!scroll)throw new Error('No import scroll container');scroll.scrollTop=500;
+      const a=$('riStatus').getBoundingClientRect(),b=scroll.getBoundingClientRect();return {width:innerWidth,position:getComputedStyle(left).position,visible:a.top>=b.top&&a.bottom<=b.bottom,scrolled:scroll.scrollTop};
+    }));
+  }
+  assert.ok(layouts.every(x=>x.position==='sticky'&&x.visible&&x.scrolled>0),JSON.stringify(layouts));
   assert.deepEqual(errors,[]);
-  console.log(JSON.stringify({built,preview,retest,live,changed,maxDriftDeg:drift}));
+  console.log(JSON.stringify({built,preview,retest,live,changed,maxDriftDeg:drift,layouts}));
   console.log('PASS CAD optimization, live preview, cached values, rebuilt models and reopened drafts ERRORS []');
 } finally { await browser.close(); }

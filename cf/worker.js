@@ -333,7 +333,7 @@ async function rooms(req, env, url) {
 // upload key the submit returned. The owner approves or rejects it on /admin (a review token opens it in the sim while
 // it waits); approved robots are listed for everyone. Status: uploading -> pending -> approved | rejected; removed is
 // final (unpublished by the owner, withdrawn by the submitter, or an upload not finished within ROBOT_UPLOAD_TTL).
-const ROBOT_MAX = 7e6, ROBOT_TRIS = 300000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
+const ROBOT_MAX = 7e6, ROBOT_TRIS = 350000, ROBOT_PENDING = 3, ROBOT_DAY = 40, ROBOT_UPLOAD_TTL = 3600e3, ROBOT_KEEP_DAYS = 30;
 const ROBOT_KINDS = ['turret', 'dumper', 'none'], ROBOT_DROP = ['model', 'key', 'recolor'];
 // values every profile must have, with their sane range (kg, m): the sim cannot drive a robot without them
 const ROBOT_NEED = { mass: [20, 80], modX: [0.1, 0.6], modY: [0.1, 0.6], hx: [0.2, 0.7], hy: [0.2, 0.7] };

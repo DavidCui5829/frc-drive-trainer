@@ -802,8 +802,9 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
 7. **Submit for approval** sends the model and values to the site owner. The editor shows the answer (waiting,
    approved, or not approved with the owner's reason).
 
-Drafts and community robots are singleplayer only (online and splitscreen switch back to a built-in robot), are not
-ranked on the leaderboard. Their hopper interior is estimated from the CAD and editable; intake and feed mechanisms
+Drafts and community robots are singleplayer only (online and splitscreen switch back to a built-in robot).
+Drafts are not ranked; approved community robots have their own leaderboards. Their hopper interior is estimated
+from the CAD and editable; intake and feed mechanisms
 start with the built-in robot of their type. A
 "drive base only" robot is not offered yet (the sim always draws those as its MK5n base).
 

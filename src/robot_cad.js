@@ -63,8 +63,9 @@ function area(V, a, b, c) { const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz
 // Preserve large planar face boundaries, including cutout rims and both sides of thin plates. Coplanar interior
 // triangles can simplify safely, but the outline cannot collapse across the thickness or tear open.
 // Coplanar but disconnected bolt heads are separate faces: their combined area must not lock the whole assembly.
-function plateLocks(V, ix, minArea = 0.015) {
+function plateFeatures(V, ix, minArea = 0.015) {
   const planes = new Map(), nv = V.length / 3, lock = new Uint8Array(nv), parent = new Int32Array(nv).fill(-1), sums = new Float64Array(nv);
+  const faces = new Uint8Array(ix.length / 3);
   const count = new Uint8Array(nv), next = new Int32Array(nv), prev = new Int32Array(nv), visited = new Uint8Array(nv);
   function plane(t) {
     const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
@@ -84,7 +85,7 @@ function plateLocks(V, ix, minArea = 0.015) {
     }
     for (let i = 0; i < group.length; i += 2) sums[find(ix[group[i]])] += group[i + 1];
     const edges = new Map();
-    for (let i = 0; i < group.length; i += 2) { const t = group[i]; if (sums[find(ix[t])] < minArea) continue;
+    for (let i = 0; i < group.length; i += 2) { const t = group[i]; if (sums[find(ix[t])] < minArea) continue;faces[t/3] = 1;
       for (let k = 0; k < 3; k++) { const a = ix[t + k], b = ix[t + (k + 1) % 3], key = Math.min(a, b) * nv + Math.max(a, b); edges.set(key, (edges.get(key) || 0) + 1); }
     }
     const boundary = [];
@@ -106,8 +107,9 @@ function plateLocks(V, ix, minArea = 0.015) {
     for (const v of boundary) { count[v] = 0; visited[v] = 0; }
     for (let i = 0; i < group.length; i += 2) { const t = group[i]; for (let k = 0; k < 3; k++) { const v = ix[t + k]; parent[v] = -1; sums[v] = 0; } }
   }
-  return lock;
+  return { locks: lock, faces };
 }
+function plateLocks(V, ix, minArea) { return plateFeatures(V, ix, minArea).locks; }
 
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
 // point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
@@ -177,7 +179,8 @@ function sortChassis(meshes, M, opts) {
 }
 
 // merge vertices on the same tol grid point (CAD exports repeat them per face) so the simplifier can collapse across
-// faces; drops triangles that become degenerate. An open-addressing hash on the integer grid keeps it fast for
+// faces; drops degenerate triangles and repeated faces with the same winding. Opposite-wound sheet faces are kept.
+// An open-addressing hash on the integer grid keeps it fast for
 // millions of vertices.
 function weld(V, ix, tol) {
   const inv = 1 / (tol || 1e-4), nv = V.length / 3;
@@ -190,8 +193,10 @@ function weld(V, ix, tol) {
     for (;;) { j = table[hsh]; if (j < 0) { j = n++; table[hsh] = j; Q[j * 3] = x; Q[j * 3 + 1] = y; Q[j * 3 + 2] = z; out[j * 3] = V[i * 3]; out[j * 3 + 1] = V[i * 3 + 1]; out[j * 3 + 2] = V[i * 3 + 2]; break; }
       if (Q[j * 3] === x && Q[j * 3 + 1] === y && Q[j * 3 + 2] === z) break; hsh = (hsh + 1) & (cap - 1); }
     rem[i] = j; }
-  const I = new Uint32Array(ix.length); let m = 0;
-  for (let t = 0; t < ix.length; t += 3) { const a = rem[ix[t]], b = rem[ix[t + 1]], c = rem[ix[t + 2]]; if (a === b || b === c || a === c) continue; I[m++] = a; I[m++] = b; I[m++] = c; }
+  const I = new Uint32Array(ix.length), faces = new Set(); let m = 0;
+  for (let t = 0; t < ix.length; t += 3) { const a = rem[ix[t]], b = rem[ix[t + 1]], c = rem[ix[t + 2]]; if (a === b || b === c || a === c) continue;
+    const key=a<b&&a<c?a+','+b+','+c:b<c?b+','+c+','+a:c+','+a+','+b;if(faces.has(key))continue;faces.add(key);
+    I[m++] = a; I[m++] = b; I[m++] = c; }
   return { V: out.slice(0, n * 3), ix: I.slice(0, m) };
 }
 
@@ -559,5 +564,5 @@ function diffPoses(meshesA, meshesB, opts) {
   return { groups: keep, fixed, bent, pieces: nPieces, notes };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, hopperRegion };
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion };
 })(typeof window !== 'undefined' ? window : globalThis);
