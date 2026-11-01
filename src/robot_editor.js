@@ -357,7 +357,7 @@ function step0(){const ds=draftIndex(),keys=Object.keys(ds);
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
     ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
     <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}
-function subText(sub){return !sub?'draft, not submitted':sub.status==='approved'?'approved: everyone can drive it':sub.status==='rejected'?'not approved'+(sub.why?': '+sub.why:''):sub.status==='pending'?'waiting for approval':'submitting…';}
+function subText(sub){return !sub?'draft, not submitted':sub.status==='approved'?'approved: everyone can drive it':sub.status==='rejected'?'not approved'+(sub.why?': '+sub.why:''):sub.status==='pending'?'waiting for approval':sub.status==='removed'?'removed'+(sub.why?': '+sub.why:''):'upload not finished';}
 function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing measurable in this file.</p>`;
   const o=s.type==='glb'?`<div class="mlab">Orientation</div><div class="mseg2 small" id="riUp"><span class="lb">Up axis</span><button data-up="y" aria-pressed="${E.orient.up==='y'}">Y</button><button data-up="z" aria-pressed="${E.orient.up==='z'}">Z</button></div>
     <div class="mseg2 small" id="riYaw"><span class="lb">Front</span>${[0,1,2,3].map(k=>`<button data-yaw="${k}" aria-pressed="${E.orient.yaw===k}">${k*90}°</button>`).join('')}</div><div class="mhint">Turn until the gold arrow points out of the intake side: that is the front in the sim.</div>`
@@ -397,7 +397,7 @@ function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E
     `<div class="mhint">How far each mechanism moves is set under Mechanisms. Hopper shape, intake zone and fuel paths come from ${h(RINFO[BASE[k]]?RINFO[BASE[k]].num:BASE[k])}, the built-in robot of this type.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&sub.status!=='rejected'?'disabled':''}>Submit for approval</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&!['uploading','rejected','removed'].includes(sub.status)?'disabled':''}>${sub&&sub.status==='uploading'?'Retry upload':'Submit for approval'}</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
     ${online?'<div class="ri-warn">Leave the online room to test a robot.</div>':''}
     <div class="mhint">Test robot drops you into free drive with it (Esc comes back here). Submitting sends the model and its values to the site owner; once approved, everyone can pick it on the Robots screen.</div>
     <div class="ri-kv"><label for="riBy">Your name</label><input id="riBy" value="${h(S.driverName||'')}" maxlength="20" style="width:180px;text-align:left"><small>shown to the owner</small></div>`;}
@@ -720,16 +720,28 @@ function pubProfile(P){const o=JSON.parse(JSON.stringify(P));for(const k of Obje
 async function submit(){const d=E.draft;if(!d||E.busy)return;const by=clean(($('riBy')||{}).value||S.driverName||'',20);
   if(!by){status('Enter your name so the owner knows who sent it.',true);return;}
   busy(true,'Uploading…');
-  try{const r=await fetch(netApi('robots'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:d.info.num,name:d.info.name,by,kind:d.kind,profile:pubProfile(d.profile),info:{num:d.info.num,name:d.info.name,loc:'Team '+d.info.num,tags:d.info.tags},size:d.size,tris:d.tris})});
-    const j=await r.json().catch(()=>({}));if(!r.ok||!j.id)throw new Error(j.error||('HTTP '+r.status));
-    const glb=await riGet('glb','draft:'+d.key),r2=await fetch(netApi('robots?id='+j.id+'&key='+encodeURIComponent(j.upKey)),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:glb});
+  try{if(d.sub&&!['rejected','removed'].includes(d.sub.status)){
+      // The previous PUT may have reached the server even if its answer was lost. Check before sending it again.
+      const r=await fetch(netApi('robots?status='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey))),j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||('HTTP '+r.status));d.sub.status=j.status;d.sub.why=j.why||'';await saveSub(d);
+      if(j.status==='pending'||j.status==='approved'){status(j.status==='approved'?'Approved. Everyone can drive it.':'Sent. Waiting for approval.');return;}}
+    if(!d.sub||['rejected','removed'].includes(d.sub.status)){
+      const r=await fetch(netApi('robots'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({team:d.info.num,name:d.info.name,by,kind:d.kind,profile:pubProfile(d.profile),info:{num:d.info.num,name:d.info.name,loc:'Team '+d.info.num,tags:d.info.tags},size:d.size,tris:d.tris})});
+      const j=await r.json().catch(()=>({}));if(!r.ok||!j.id||!j.upKey)throw new Error(j.error||('HTTP '+r.status));
+      d.sub={id:j.id,upKey:j.upKey,status:'uploading'};}
+    // Persist the upload key before the model leaves this page, so a retry or reload can resume the same submission.
+    await saveSub(d);
+    const glb=await riGet('glb','draft:'+d.key);if(!glb)throw new Error('The robot model is not in this browser. Save the draft again.');
+    const r2=await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:glb});
     const j2=await r2.json().catch(()=>({}));if(!r2.ok)throw new Error(j2.error||('HTTP '+r2.status));
-    d.sub={id:j.id,upKey:j.upKey,status:'pending'};await saveSub(d);status('Sent. The owner will test and approve it; this page shows the answer.');}
+    d.sub.status='pending';d.sub.why='';await saveSub(d);status('Sent. The owner will test and approve it; this page shows the answer.');}
   catch(e){status('Could not submit: '+h(e.message||e),true);}finally{busy(false);render();}}
 async function saveSub(d){await riPut('drafts',d.key,d);const ix=draftIndex();if(ix[d.key]){ix[d.key].sub=d.sub;saveIndex(ix);}}
 async function refreshStatus(){const d=E.draft;if(!d||!d.sub||!d.sub.id)return;
   try{const r=await fetch(netApi('robots?status='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)));if(!r.ok)return;const j=await r.json();d.sub.status=j.status;d.sub.why=j.why||'';await saveSub(d);if(mScreen==='rimport')render();}catch(e){}}
-async function withdraw(){const d=E.draft;if(!d||!d.sub)return;await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'}).catch(()=>{});d.sub=null;await saveSub(d);render();}
+async function withdraw(){const d=E.draft;if(!d||!d.sub||E.busy)return;busy(true,'Withdrawing…');
+  try{const r=await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('HTTP '+r.status);
+    d.sub=null;await saveSub(d);status('Withdrawn.');}catch(e){status('Could not withdraw: '+h(e.message||e),true);}finally{busy(false);render();}}
 
 /* ---------------- community robots (approved) ---------------- */
 // numbers, short strings and small nested objects/arrays only (the server cleans them too)

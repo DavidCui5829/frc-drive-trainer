@@ -37,7 +37,9 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
    draft in this browser. **Test robot** swaps it in and drops into free drive with a bar: *Edit values*, *Reset*,
    *Submit*. Esc goes back to the editor.
 6. **Submit for approval.** Uploads the draft's profile and model. The editor shows its status (pending, approved,
-   rejected with the owner's reason).
+   rejected with the owner's reason). If the upload is interrupted, **Retry upload** resumes the same submission,
+   including after reopening the page. The upload key is saved before sending the model. If the server already has
+   the model, retrying checks its status without uploading or submitting it again. A failed withdrawal keeps the key.
 
 Drafts and community robots work in singleplayer. They are not ranked on the leaderboard, and they cannot be used
 online or as player 1 in splitscreen yet (other players would not have the model).

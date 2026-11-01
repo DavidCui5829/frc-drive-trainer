@@ -215,8 +215,9 @@ async function leaderboard(req, env, url) {
     const refuse = async (code, why) => { await logEv(env, { k: 'replay refused', board, robot, name, ts, why }); return json({ error: why }, code); };
     if (!B || !(await boardRobot(env, robot)) || !name || !Number.isFinite(ts)) return refuse(400, 'invalid run');
     if (String(q.get('key') || '') !== await repKey(env, board, robot, name, ts)) return refuse(403, 'not your run');
-    const buf = new Uint8Array(await req.arrayBuffer());
-    if (!buf.length || buf.length > REP_MAX || !((buf[0] === 0x1f && buf[1] === 0x8b) || new TextDecoder().decode(buf.slice(0, 4)) === 'DTR1')) return refuse(400, 'not a replay');
+    const buf = await readBody(req, REP_MAX);
+    if (!buf) return refuse(413, 'too large');
+    if (!buf.length || !((buf[0] === 0x1f && buf[1] === 0x8b) || new TextDecoder().decode(buf.slice(0, 4)) === 'DTR1')) return refuse(400, 'not a replay');
     const id = repId(robot, name, ts), { top } = await ranked(env, board);
     if (!top.has(id)) return refuse(409, 'not in the top 10');
     await env.REPLAYS.put(`rep:${board}:${id}`, buf);
@@ -227,8 +228,9 @@ async function leaderboard(req, env, url) {
   }
   if (m === 'POST') {
     if (tooMany(req, 'score')) return json({ error: 'too many requests' }, 429);
-    let body = {};
-    try { body = await req.json(); } catch (e) {}
+    const raw = await readBody(req, JSON_MAX);
+    if (!raw) return json({ error: 'too large' }, 413);
+    const body = parseJson(raw) || {};
     const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
     const robot = await boardRobot(env, body.robot);
     const ev = { board, robot: robot || String(body.robot || '').slice(0, 12), name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
@@ -240,11 +242,18 @@ async function leaderboard(req, env, url) {
     if (body.view !== 'ds') return refuse(400, 'driver station view only');
     if (board === 'match' && !(Number(body.rv) >= 2)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
-    const mine = await env.DB.prepare('SELECT name, value, ts FROM scores WHERE board = ? AND robot = ? AND lname = ?').bind(board, robot, name.toLowerCase()).first();
-    if (mine && (B.hi ? mine.value >= value : mine.value <= value)) { await logEv(env, { k: 'score kept', ...ev, value, best: mine.value }); return json({ ok: true, best: mine.value, improved: false }); }
     const ts = Date.now();
-    await env.DB.prepare('INSERT OR REPLACE INTO scores (board, robot, name, lname, value, ts) VALUES (?, ?, ?, ?, ?, ?)').bind(board, robot, name, name.toLowerCase(), value, ts).run();
-    const { all, top } = await ranked(env, board), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name), rank = me ? me.rank : 0;
+    // D1 batches run as one transaction: the previous best and the conditional write stay consistent even when two
+    // tabs post together. The comparison belongs in SQL, so a later, worse post cannot replace a better score.
+    const [before, saved] = await env.DB.batch([
+      env.DB.prepare('SELECT name, value, ts FROM scores WHERE board = ? AND robot = ? AND lname = ?').bind(board, robot, name.toLowerCase()),
+      env.DB.prepare(`INSERT INTO scores (board, robot, name, lname, value, ts) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (board, robot, lname) DO UPDATE SET name = excluded.name, value = excluded.value, ts = excluded.ts
+        WHERE excluded.value ${B.hi ? '>' : '<'} scores.value`).bind(board, robot, name, name.toLowerCase(), value, ts),
+    ]);
+    const mine = before.results[0];
+    if (!saved.meta.changes) { await logEv(env, { k: 'score kept', ...ev, value, best: mine.value }); return json({ ok: true, best: mine.value, improved: false }); }
+    const { all, top } = await ranked(env, board), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name && e.value === value), rank = me ? me.rank : 0;
     if (mine) await pruneReps(env, board, top);
     await logEv(env, { k: 'new best', ...ev, value, ts, rank, was: mine ? mine.value : null });
     return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
@@ -258,8 +267,9 @@ const KINDS = ['new best', 'score kept', 'score refused', 'replay posted', 'repl
 async function importOld(req, env, url) {
   if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
   if (await env.DB.prepare("SELECT v FROM meta WHERE k = 'oldlogs'").first()) return json({ error: 'already imported' }, 409);
-  let d = null;
-  try { d = await req.json(); } catch (e) {}
+  const body = await readBody(req, JSON_MAX);
+  if (!body) return json({ error: 'too large' }, 413);
+  const d = parseJson(body);
   if (!d || !Array.isArray(d.logs) || !Array.isArray(d.views)) return json({ error: 'not an owner backup' }, 400);
   const t = v => { const x = Date.parse(v); return Number.isFinite(x) ? x : 0; }, n = v => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
   const s = v => typeof v === 'string' ? v.replace(/[^\w .#-]/g, '').slice(0, 40) : undefined, st = [];
@@ -297,8 +307,9 @@ async function rooms(req, env, url) {
   }
   if (m === 'POST' || m === 'DELETE') { if (tooMany(req, 'room')) return json({ error: 'too many requests' }, 429); }
   if (m === 'POST') {
-    let body = {};
-    try { body = await req.json(); } catch (e) {}
+    const raw = await readBody(req, JSON_MAX);
+    if (!raw) return json({ error: 'too large' }, 413);
+    const body = parseJson(raw) || {};
     const code = String(body.code || ''), key = String(body.key || ''), host = cleanName(body.host) || 'Host';
     const drivers = Math.max(1, Math.min(ROOM_MAX, Math.round(Number(body.drivers) || 1)));
     const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n', match = body.match ? 1 : 0;

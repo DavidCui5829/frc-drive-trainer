@@ -18,6 +18,8 @@ const stop = code => { kill(); try { fs.rmSync(state, { recursive: true, force: 
 for (let i = 0; i < 120 && !/Ready on/.test(log); i++) await new Promise(r => setTimeout(r, 500));
 if (!/Ready on/.test(log)) { console.log(log.slice(-2000)); stop(1); }
 const j = async (p, o = {}) => { const r = await fetch(U + p, o); let d = null; try { d = await r.clone().json(); } catch (e) {} return { code: r.status, d, r }; };
+const streamed = bytes => new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 4096) c.enqueue(bytes.subarray(i, i + 4096)); c.close(); } });
+const chunked = (p, body, headers = {}) => j(p, { method: 'POST', headers, body: streamed(Buffer.from(JSON.stringify(body))), duplex: 'half' });
 const post = (name, value, robot = '5829', extra = {}) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 2, ...extra }) });
 const gz = new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5]), R = {};
 try {
@@ -71,7 +73,9 @@ try {
   const old = JSON.stringify({ logs: [{ at: '2026-10-27T03:00:00.000Z', k: 'new best', board: 'match', robot: '5829', name: 'Old <b>', value: 500, rank: 2, cfg: { auto: 'drive', evil: 1 } }, { at: '2026-10-27T03:01:00.000Z', k: '<script>' }],
     views: [{ at: '2026-10-27T03:02:00.000Z', board: 'match', run: { robot: '5829', name: 'David', ts: 1 }, viewer: 'Ann' }] });
   const imp = (k) => j('/api/lb?import=1', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(k ? { 'X-Admin-Key': k } : {}) }, body: old });
-  R.impNoKey = (await imp('')).code;const im = await imp(KEY);R.imp = [im.code, im.d.logs, im.d.views];R.impAgain = (await imp(KEY)).code;
+  R.impNoKey = (await imp('')).code;
+  R.chunkedImport = (await chunked('/api/lb?import=1', { logs: [], views: [], pad: 'x'.repeat(20000) }, { 'X-Admin-Key': KEY })).code;
+  const im = await imp(KEY);R.imp = [im.code, im.d.logs, im.d.views];R.impAgain = (await imp(KEY)).code;
   const lg2 = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY } })).d.logs, vw2 = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).d.views;
   R.impLog = JSON.stringify(lg2.filter(l => l.from === 'vercel'));R.impView = vw2.some(v => v.viewer === 'Ann' && v.run.name === 'David' && v.at === '2026-10-27T03:02:00.000Z');
   // security: owner reads from another website are refused even with the right key; oversized bodies are refused;
@@ -79,6 +83,18 @@ try {
   R.crossSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://evil.example' } })).code;
   R.sameSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: U } })).code;
   R.tooLarge = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', pad: 'x'.repeat(20000) }) })).code;
+  // The same byte limits apply when HTTP has no Content-Length (fetch streams use chunked transfer).
+  R.chunkedScore = (await chunked('/api/lb', { board: 'match', name: 'Too large', value: 1, robot: '5829', view: 'ds', rv: 2, pad: 'x'.repeat(20000) })).code;
+  R.chunkedRoom = (await chunked('/api/rooms', { code: 'WXYZ', key: K1, pad: 'x'.repeat(20000) })).code;
+  const oversizedReplay = Buffer.alloc(4e6 + 1);oversizedReplay.set(gz);
+  R.chunkedReplay = (await j(q(a.repKey), { method: 'PUT', body: streamed(oversizedReplay), duplex: 'half' })).code;
+  R.concurrent = [];
+  for (const [board, name, values] of [['match', 'Concurrent', [1000, 100]], ['gates', 'Concurrent', [3, 20]]]) {
+    const results = await Promise.all(values.map(value => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': '10.0.0.30' }, body: JSON.stringify({ board, name, value, robot: '5829', view: 'ds', rv: 2 }) })));
+    if (results.some(r => r.code !== 200)) throw new Error('concurrent score post refused');
+    const entries = (await j(`/api/lb?board=${board}&robot=5829`)).d.entries;
+    R.concurrent.push(entries.find(e => e.name === name).value);
+  }
   // players behind Vercel (X-Vercel-Forwarded-For) are counted one by one: one player's flood or wrong keys do not
   // stop another, and the Vercel copy may read owner data
   R.vercelOwner = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://drive-trainer-5829.vercel.app' } })).code;
@@ -100,5 +116,7 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
   R.impNoKey === 404 && R.imp.join() === '200,1,1' && R.impAgain === 409 && R.impView &&
   R.impLog === '[{"at":"2026-10-27T03:00:00.000Z","k":"new best","board":"match","robot":"5829","name":"Old b","value":500,"cfg":{"auto":"drive"},"rank":2,"from":"vercel"}]' &&
-  R.crossSite === 404 && R.sameSite === 200 && R.vercelOwner === 200 && R.vFlood[0] === 30 && R.vFlood[1] === 200 && R.vLock.join() === '404,200' && R.tooLarge === 413 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
+  R.crossSite === 404 && R.sameSite === 200 && R.vercelOwner === 200 && R.vFlood[0] === 30 && R.vFlood[1] === 200 && R.vLock.join() === '404,200' && R.tooLarge === 413 &&
+  [R.chunkedImport, R.chunkedScore, R.chunkedRoom, R.chunkedReplay].every(c => c === 413) && R.concurrent.join() === '1000,3' &&
+  R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
 console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);
