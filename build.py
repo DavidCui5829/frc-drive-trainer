@@ -16,7 +16,6 @@ DIST = os.environ.get('DIST') or os.path.join(ROOT, 'dist')
 # key the page asks for -> (file in assets/, mime type)
 FILES = {
     'robot_optimizer': ('robot_optimizer.js', 'application/javascript'),
-    'robot_processor': ('robot_processor.js', 'application/javascript'),
     'robot_encoder': ('robot_encoder.js', 'application/javascript'),
     'robot_encoder_wasm': ('robot_encoder.wasm', 'application/wasm'),
     'robot_optimizer_license': ('robot_optimizer.LICENSE.txt', 'text/plain'),
@@ -80,7 +79,7 @@ for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
         raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
 # the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
 import glob
-for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'src', '*.mjs')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
     r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)

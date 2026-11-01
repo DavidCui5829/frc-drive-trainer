@@ -4210,9 +4210,6 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   else if(REP.on)repTick(now,dt);
   else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
   else{pollInput(dt);}
-  // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
-  // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
-  if(menuOpen&&mScreen==='rimport'&&!ONL.role&&!REP.on){loaderTick(dt);if(LD.done)menuFrame(now,dt);requestAnimationFrame(frame);return;}
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}

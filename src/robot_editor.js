@@ -46,37 +46,17 @@ let EL=null;
 async function loader(){if(EL)return EL;const d=await riDracoReady();EL=new THREE.GLTFLoader();
   EL.register(parser=>{const next={};parser.createUniqueName=function(o){const s=THREE.PropertyBinding.sanitizeNodeName(o||'');let n=s;
     if(this.nodeNamesUsed[n]){let i=next[s]||1;for(;this.nodeNamesUsed[n=s+'_'+i];i++);next[s]=i+1;}this.nodeNamesUsed[n]=true;return n;};return {name:'ri_unique_names'};});if(window.MeshoptDecoder)EL.setMeshoptDecoder(window.MeshoptDecoder);EL.setDRACOLoader(d);return EL;}
-const yieldUI=()=>globalThis.scheduler&&scheduler.yield?scheduler.yield():new Promise(ok=>setTimeout(ok,0));
-// Transfer copies in short batches; live CAD buffers stay attached for picking, previewing and cancellation.
-async function processCAD(action,lists,extra={}){
-  const absolute=k=>new URL(assetURL(k),location.href).href,url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(absolute('robot_processor'))+')'],{type:'application/javascript'}));
-  let worker;try{worker=new Worker(url);}catch(e){URL.revokeObjectURL(url);throw e;}
-  let error=null,resolve,reject,settled=false,lastProgress=0,lastStage='';
-  const result=new Promise((ok,no)=>{resolve=ok;reject=no;});result.catch(()=>{});
-  const fail=e=>{if(settled)return;settled=true;error=e;reject(e);};
-  const cancel=()=>{const e=new Error('Processing cancelled. You can change settings and try again.');e.name='AbortError';fail(e);worker.terminate();};
-  E.processorCancel=cancel;const button=$('riCancel');if(button)button.hidden=false;
-  worker.onerror=e=>{e.preventDefault();fail(new Error(e.message||'Could not start the CAD processor. Reload the page and try again.'));};
-  worker.onmessage=({data:m})=>{if(m.type==='progress'){const now=performance.now();if(now-lastProgress>80||m.stage!==lastStage){const el=$('riProgress');if(el)el.textContent=m.stage+(m.total>1?' · '+m.done+'/'+m.total:'')+'…';lastProgress=now;lastStage=m.stage;}}
-    else if(m.type==='error')fail(new Error(m.message));else if(m.type==='result'&&!settled){settled=true;resolve(m.result);}};
-  try{
-    worker.postMessage({type:'start',options:{action,mechs:[],...extra,encoderJS:absolute('robot_encoder'),encoderWasm:absolute('robot_encoder_wasm')}});
-    let records=[],transfer=[],started=performance.now();
-    const send=()=>{if(records.length)worker.postMessage({type:'append',records},transfer);records=[];transfer=[];};
-    for(const list of lists)for(const r of list.records){if(error)throw error;
-      const V=new Float32Array(r.V),ix=r.ix?Uint32Array.from(r.ix):Uint32Array.from({length:V.length/3},(_,i)=>i);
-      records.push({V,ix,color:r.color,twoSided:r.twoSided,list:list.name,owner:list.owner});transfer.push(V.buffer,ix.buffer);
-      if(records.length>=96||performance.now()-started>8){send();await yieldUI();started=performance.now();}
-    }
-    send();if(error)throw error;worker.postMessage({type:'run'});return await result;
-  }finally{worker.terminate();URL.revokeObjectURL(url);if(E.processorCancel===cancel)E.processorCancel=null;const b=$('riCancel');if(b)b.hidden=true;}
-}
+async function tools(){await Promise.all([script(LIB.exporter),script(assetURL('robot_optimizer'))]);await MeshoptSimplifier.ready;}
+let encoderPromise=null;
+async function compressModel(glb){if(!encoderPromise)encoderPromise=(async()=>{await Promise.all([script(assetURL('robot_optimizer')),script(assetURL('robot_encoder'))]);
+    const r=await fetch(assetURL('robot_encoder_wasm'));if(!r.ok)throw new Error('could not load the model encoder');return DracoEncoderModule({wasmBinary:await r.arrayBuffer()});})().catch(e=>{encoderPromise=null;throw e;});
+  const encoder=await encoderPromise;return RobotOptimize.compress(glb,encoder);}
 
 /* ---------------- screen ---------------- */
 // the 3D view is sticky: it stays in sight while the mechanism list scrolls (beside it, or under it on a phone)
 const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:var(--sp-4);align-items:start}
 #scr-rimport .ri-left{position:sticky;top:12px;z-index:2;align-self:start;display:flex;flex-direction:column;gap:var(--sp-2)}
-#scr-rimport .ri-view{position:relative;background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-2);overflow:hidden}
+#scr-rimport .ri-view{background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-2);overflow:hidden}
 #scr-rimport .ri-view canvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;cursor:grab}
 #scr-rimport .ri-view .ri-cap{position:absolute;left:10px;bottom:8px;color:var(--fg-3);font:500 12px var(--f-body)}
 #scr-rimport #riStatus{margin:0;min-height:1.6em}#scr-rimport #riStatus.warn{color:var(--warn)}
@@ -125,10 +105,7 @@ function buildScreen(){if($('scr-rimport'))return;
   // the Robots screen gets an Import button
   const f=document.querySelector('#scr-robots .mfoot2');if(f&&!$('rImport')){const b=document.createElement('button');b.className='mbig2';b.id='rImport';b.textContent='Import robot';b.onclick=()=>nav('rimport');f.insertBefore(b,f.querySelector('.sp'));}}
 function status(t,warn){const s=$('riStatus');if(!s)return;s.innerHTML=t||'';s.classList.toggle('warn',!!warn);}
-function busy(on,t){if(E.busy!==on&&typeof UPD!=='undefined')UPD.saving=Math.max(0,(UPD.saving||0)+(on?1:-1));E.busy=on;
-  if(on){status(`<span class="netwait"><span class="spin"></span><span id="riProgress">${h(t)}</span></span> <button class="mlink" id="riCancel" hidden>Cancel</button>`);$('riCancel').onclick=()=>{if(E.processorCancel)E.processorCancel();};}
-  $('scr-rimport').setAttribute('aria-busy',String(on));$('riPanel').inert=on;$('riBack').disabled=on;$('riNext').disabled=on;$('riPrev').disabled=on;
-  document.querySelectorAll('#riSteps button').forEach((b,i)=>b.disabled=on||(i>0&&!E.src&&!(E.draft&&i>=3)));}
+function busy(on,t){E.busy=on;if(typeof UPD!=='undefined')UPD.saving=Math.max(0,(UPD.saving||0)+(on?1:-1));if(on)status(`<span class="netwait"><span class="spin"></span>${h(t)}</span>`);$('riNext').disabled=on;$('riPrev').disabled=on;}
 
 /* ---------------- step 1: read the CAD ---------------- */
 // A GLB, read as the sim reads it (Draco and meshopt included, so exports shrunk with OptimizeGLB.com load as they are).
@@ -192,29 +169,28 @@ function trisOf(e,M,key){if(e.ck===key)return e.c;const o=e.mesh,g=o.geometry,P=
     V[i]=(m[0]*x+m[4]*y+m[8]*z+m[12])*w;V[i+1]=(m[1]*x+m[5]*y+m[9]*z+m[13])*w;V[i+2]=(m[2]*x+m[6]*y+m[10]*z+m[14])*w;}}
   else for(let i=0;i<P.count;i++){v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(W);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}
   const mat=Array.isArray(o.material)?o.material[0]:o.material,color=mat&&mat.color?[mat.color.r,mat.color.g,mat.color.b,mat.transparent?mat.opacity:1]:[0.5,0.5,0.5,1];
-  e.c={V,ix:g.index?Uint32Array.from(g.index.array).subarray(0,e.n*3):Uint32Array.from({length:e.n*3},(_,i)=>i),color,twoSided:!!(mat&&mat.side===THREE.DoubleSide)};e.ck=key;return e.c;}
+  e.c={V,ix:g.index?Uint32Array.from(g.index.array).subarray(0,e.n*3):Uint32Array.from({length:e.n*3},(_,i)=>i),color};e.ck=key;return e.c;}
 function piecesOf(e,M,key){if(e.pk===key)return e.p;const c=trisOf(e,M,key);e.p=RC.pieces(c.V,c.ix);e.p.tris=[];e.pk=key;return e.p;}
 function pieceTris(P,k){if(!P.tris[k]){const L=[];for(let t=0;t<P.id.length;t++)if(P.id[t]===k)L.push(t);P.tris[k]=Uint32Array.from(L);}return P.tris[k];}
 const selRoot=s=>s.k==='file'?E.src.files[s.file].root:s.node;
 function meshesUnder(node){const L=[];node.traverse(o=>{const e=E.byMesh.get(o);if(e)L.push(e);});return L;}
 // which mechanism owns each triangle: 0 the fixed robot, i+1 mechanism i, -1 left out (the copy of a separately
 // uploaded part inside the full-robot file, or a part file no mechanism uses). The last mechanism to take a triangle has it.
-function owners(){const key=E.reg+'|'+E.mechs.map(m=>m.id+':'+m.ver+':'+m.sel.length).join('|');if(E.ownerCache&&E.ownerCache.key===key)return E.ownerCache.O;
-  const O=new Map();for(const e of E.meshes)O.set(e,new Int16Array(e.n).fill(e.kind==='file'?-1:0));
+function owners(){const O=new Map();for(const e of E.meshes)O.set(e,new Int16Array(e.n).fill(e.kind==='file'?-1:0));
   for(const e of E.meshes)if(e.drop)for(const t of e.drop)O.get(e)[t]=-1;
   E.mechs.forEach((m,i)=>{for(const s of m.sel){
     if(s.k==='tris'){const a=O.get(s.e);if(a)for(const t of s.tris)if(a[t]!==-1)a[t]=i+1;continue;}
     for(const e of meshesUnder(selRoot(s))){const a=O.get(e);for(let t=0;t<a.length;t++)if(a[t]!==-1||e.kind==='file')a[t]=i+1;}}});
-  E.ownerCache={key,O};return O;}
+  return O;}
 // triangle records per owner, in the robot frame: the fixed robot, and each mechanism
-function groups(O,M){const key=frameKey(M);if(E.groupCache&&E.groupCache.O===O&&E.groupCache.key===key)return E.groupCache.result;const fixed=[],mech=E.mechs.map(()=>[]);
+function groups(O,M){const key=frameKey(M),fixed=[],mech=E.mechs.map(()=>[]);
   for(const e of E.meshes){const a=O.get(e),c=trisOf(e,M,key);let one=a[0],same=true;for(let t=1;t<a.length;t++)if(a[t]!==one){same=false;break;}
-    const put=(w,ix)=>{if(w<0||!ix.length)return;const r={V:c.V,ix,color:c.color,twoSided:c.twoSided};if(w===0)fixed.push(r);else mech[w-1].push(r);};
+    const put=(w,ix)=>{if(w<0||!ix.length)return;const r={V:c.V,ix,color:c.color};if(w===0)fixed.push(r);else mech[w-1].push(r);};
     if(same){put(one,c.ix);continue;}
     const cnt=new Map();for(let t=0;t<a.length;t++)cnt.set(a[t],(cnt.get(a[t])||0)+1);const arr=new Map(),fill=new Map();for(const [w,n] of cnt){arr.set(w,new Uint32Array(n*3));fill.set(w,0);}
     for(let t=0;t<a.length;t++){const w=a[t],A=arr.get(w);let f=fill.get(w);A[f++]=c.ix[t*3];A[f++]=c.ix[t*3+1];A[f++]=c.ix[t*3+2];fill.set(w,f);}
     for(const [w,A] of arr)put(w,A);}
-  const result={fixed,mech};E.groupCache={O,key,result};return result;}
+  return {fixed,mech};}
 // measure the fixed robot; recenter: stand a single GLB on the floor and centre it on its wheels (first box-centred:
 // the wheels are sorted into quadrants about the centre). Later calls keep the frame so picked hinges stay put.
 // a new shift only moves the robot: the cached triangles (and piece boxes) move with it instead of being made again from
@@ -284,7 +260,7 @@ function guessType(g,taken){const mo=g.motion,b=g.box,cy=(b[1]+b[4])/2,lowFront=
   const d=mo.dir.map(Math.abs);if(d[0]>0.85)return lowFront&&!taken.slap&&!taken.slide?'slide':!taken.hopper?'hopper':'linear';if(d[1]>0.85)return 'elevator';return 'linear';}
 async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy(true,'Comparing '+file.name+' with the robot…');let turn=0;
   try{const t0=performance.now(),root=await parseGLB(file),M=frameMatrix(),key=frameKey(M),base=E.meshes.filter(e=>e.kind==='base'),other=fileMeshes(root);
-    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix};});
+    const A=base.map(e=>{const c=trisOf(e,M,key);return {V:c.V,ix:c.ix,get pieces(){return piecesOf(e,M,key);}};});
     // the same parts in the same order (two exports of one assembly, at any detail level): each part's motion comes from
     // its placement in the two files. Otherwise (or when the moved file has its points moved instead of its parts):
     // point for point, or by shape
@@ -294,8 +270,8 @@ async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy
     const kA=keyed(base),kB=keyed(other),at=new Map(kB.map((k,i)=>[k,i])),paired=kA.filter(k=>at.has(k)).length;
     if(paired>=0.9*base.length){
       const W=o=>new THREE.Matrix4().multiplyMatrices(M,o.mesh.matrixWorld).elements;
-      r=await processCAD('motions',[{name:'A',records:A}],{motions:base.map((e,i)=>{const j=at.get(kA[i]);return j==null?null:RC.motionOf(W(e),W(other[j]));})});if(!r.groups.length)r=null;}
-    if(!r){B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});r=await processCAD('poses',[{name:'A',records:A},{name:'B',records:B}]);}
+      r=RC.diffMotions(A,base.map((e,i)=>{const j=at.get(kA[i]);return j==null?null:RC.motionOf(W(e),W(other[j]));}));if(!r.groups.length)r=null;}
+    if(!r){B=other.map(e=>{const c=trisOf(e,M,key+'|pose');return {V:c.V,ix:c.ix};});r=RC.diffPoses(A,B);}
     E.poseB=B;
     if(r.error){E.pose={say:'Could not compare: '+r.error};status(h(E.pose.say),true);return;}
     if(!r.groups.length){E.pose={say:'Nothing moved between the two files.'};status(h(E.pose.say),true);return;}
@@ -303,7 +279,7 @@ async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy
     // parents first, so a hood can point at its turret
     const rank=g=>g.parent>=0?3:g.motion.move!=='rot'?2:Math.abs(g.motion.axis[1])>0.85?0:1,order=r.groups.map((g,i)=>i).sort((a,b)=>rank(r.groups[a])-rank(r.groups[b]));
     for(const gi of order){const g=r.groups[gi],type=guessType(g,taken),t=MT[type],mo=g.motion;taken[type]=1;
-      const sel=[];for(const p of g.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});for(const t of p.tris)s.tris.push(t);}
+      const sel=[];for(const p of g.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});s.tris.push(...p.tris);}
       sel.forEach(x=>x.tris=Uint32Array.from(x.tris));
       const m=addMech(type,sel,{pose:true});let amount;
       if(mo.move==='rot'){const k='xyz'.indexOf(t.axis);amount=mo.angle;if(Math.abs(mo.axis[k])<0.85)warn.push(mechName(m)+' turns about a tilted axis: only its '+t.axis+' part is used');
@@ -322,7 +298,7 @@ async function addPose(file,again){if(E.busy||!E.src)return;E.poseFile=file;busy
     const n=r.groups.length,ms=Math.round(performance.now()-t0);
     E.pose={say:`Found ${n} moving part${n>1?'s':''}: ${made.filter(Boolean).map(m=>mechName(m)).join(', ')}.`};
     status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byParts?' Read from each part\'s placement in the two files.':r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.notes&&r.notes.length&&r.byParts?' '+h(r.notes.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
-  catch(e){if(e.name!=='AbortError')console.warn(e);status(e.name==='AbortError'?h(e.message):'Could not read that file: '+h(e.message||e),e.name!=='AbortError');}finally{busy(false);render();}
+  catch(e){console.warn(e);status('Could not read that file: '+h(e.message||e),true);}finally{busy(false);render();}
   // turn the robot so that side is the front, and find the parts again in that frame
   if(turn){E.orient.yaw=(E.orient.yaw+turn)%4;for(const m of E.mechs)if(!m.pose)m.pivotSet=false;place(true);render();await addPose(file,true);}}
 // a point moved by a detected motion ({q, t})
@@ -332,18 +308,17 @@ function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
   for(const e of E.meshes){if(e.kind==='file')continue;const P=piecesOf(e,M,key),hit=new Uint8Array(P.count);let any=false;
     P.box.forEach((b,k)=>{if(fb.some(f=>RC.sameBox(b,f))){hit[k]=1;any=true;n++;}});
     if(any){const d=new Set(e.drop||[]);for(let t=0;t<e.n;t++)if(hit[P.id[t]])d.add(t);e.drop=[...d];}}
-  E.ownerCache=null;return n;}
+  return n;}
 function lined(i){const M=frameMatrix(),key=frameKey(M),b=new THREE.Box3(),v=new THREE.Vector3();for(const e of E.meshes)if(e.kind==='file'&&e.file===i){const c=trisOf(e,M,key);for(let k=0;k<c.V.length;k+=3)b.expandByPoint(v.set(c.V[k],c.V[k+1],c.V[k+2]));}
   const R=E.M;if(!R||b.isEmpty())return false;const c=b.getCenter(v);return c.x>R.bumper.x0-0.2&&c.x<R.bumper.x1+0.2&&c.z>R.bumper.z0-0.2&&c.z<R.bumper.z1+0.2&&c.y>-0.05&&c.y<(R.heightCAD||1)+0.3;}
 
 /* ---------------- values (defaults from the CAD and the built-in robot of the same type) ---------------- */
 // a CAD colour as a key, and the colours the CAD uses (most triangles first)
 const colorKey=c=>c.slice(0,3).map(v=>(+v).toFixed(2)).join(',');
-function cadColors(){if(!E.meshes||!E.src)return [];if(E.colors&&E.colors.reg===E.reg&&E.vals)return E.colors.data;
-  const n=new Map();for(const e of E.meshes){if(e.kind==='file')continue;const mat=Array.isArray(e.mesh.material)?e.mesh.material[0]:e.mesh.material,c=mat&&mat.color?[mat.color.r,mat.color.g,mat.color.b]:[.6,.6,.6],k=colorKey(c);n.set(k,(n.get(k)||0)+e.n);}
+function cadColors(){if(!E.meshes||!E.src)return [];const M=frameMatrix(),key=frameKey(M),n=new Map();for(const e of E.meshes){if(e.kind==='file')continue;const c=trisOf(e,M,key).color,k=colorKey(c);n.set(k,(n.get(k)||0)+e.n);}
   const auto=new Set();for(const e of E.meshes){if(e.kind==='file')continue;const mats=Array.isArray(e.mesh.material)?e.mesh.material:[e.mesh.material];for(const m of mats){if(!m||!m.color)continue;
     const k=colorKey([m.color.r,m.color.g,m.color.b,m.transparent?m.opacity:1]);if((m.transparent&&m.opacity<0.98)||/polycarbonate|lexan|transparent|clear/i.test(m.name||''))auto.add(k);}}
-  const data=[...n].sort((a,b)=>b[1]-a[1]).map(([k,count])=>[k,count,auto.has(k)]);E.colors={reg:E.reg,data};return data;}
+  return [...n].sort((a,b)=>b[1]-a[1]).map(([k,count])=>[k,count,auto.has(k)]);}
 function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening,m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper'));
     return {length:clamp(Math.min(E.vals.hopLength,O?O.x1-O.x0:E.vals.hopLength)+(m?m.travel:0),0.1,1.4),width:clamp(Math.min(E.vals.hopWidth,O?O.y1-O.y0:E.vals.hopWidth),0.1,1.4)};}
   const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper')),ext=m?m.travel:(H.ext&&H.ext.len)||0,
@@ -380,7 +355,7 @@ function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pic
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
 function next(){if(E.step===3){saveDraft().then(ok=>{if(ok)go(4);});return;}if(E.step<4)go(E.step+1);}
 function render(){buildScreen();const s=E.step;
-  document.querySelectorAll('#riSteps button').forEach((b,i)=>{b.setAttribute('aria-selected',String(i===s));b.disabled=E.busy||(i>0&&!E.src&&!(E.draft&&i>=3));});
+  document.querySelectorAll('#riSteps button').forEach((b,i)=>{b.setAttribute('aria-selected',String(i===s));b.disabled=i>0&&!E.src&&!(E.draft&&i>=3);});
   $('riTitle').textContent=E.draft?'Robot · '+(E.vals&&E.vals.name||'draft'):'Import robot';
   $('riPrev').hidden=s===0;$('riNext').hidden=s===4;$('riNext').textContent=s===3?'Save draft':'Next';
   $('riCap').textContent=s>=3&&E.draft?'As the sim draws it · drag to turn':s===2&&act()?(E.pick.mode==='hinge'?'Click the hinge of '+mechName(act()):E.pick.out?(E.pick.mode==='box'?'Drag a box to take parts out of ':'Click parts to take them out of ')+mechName(act()):(E.pick.mode==='box'?'Drag a box around the parts of ':'Click the parts of ')+mechName(act())+' · right-drag or Ctrl-drag: box · click a coloured part to take it out')+' · drag to turn':'Drag to turn · wheel to zoom · gold arrow = front';
@@ -481,8 +456,8 @@ function reframe(){for(const m of E.mechs)if(!m.pose)m.pivotSet=false;place(true
 // its connected pieces instead.
 function chainOf(e){const L=[];for(let n=e.mesh;n&&n!==e.root;n=n.parent)L.push(n);return L;}
 function pickAt(nx,ny,shift){const m=act();if(!m||!V3)return false;
-  const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),V3.cam);const hit=rc.intersectObjects(V3.picks,true).find(x=>V3.c2e.has(x.object));if(!hit)return false;
-  const entry=V3.c2e.get(hit.object),e=Array.isArray(entry)?entry[hit.instanceId]:entry;if(!e)return false;
+  const rc=new THREE.Raycaster();rc.setFromCamera(new THREE.Vector2(nx,ny),V3.cam);const hit=rc.intersectObject(V3.root,true).find(x=>V3.c2e.has(x.object));if(!hit)return false;
+  const e=V3.c2e.get(hit.object);
   if(E.pick.mode==='hinge'){m.pivot=[hit.point.x,hit.point.y,hit.point.z].map(r4);m.pivotSet=true;E.pick.mode='select';render();return true;}
   const out=shift||E.pick.out||owns(m,e,hit.faceIndex),chain=chainOf(e),lv=chain.findIndex(n=>realName(n,e.root));remember(m);
   if(lv<0){const M=frameMatrix(),P=piecesOf(e,M,frameKey(M)),k=P.id[hit.faceIndex],T=pieceTris(P,k);
@@ -537,7 +512,7 @@ function boxSelect(a,b,shift){const m=act();if(!m||!V3)return;const B=boxParts(a
   boxPreview(null);m.ver++;E.pick.last=null;if(!m.pivotSet)m.pivot=defaultPivot(m);
   status(n?`${shift?'Took out':'Took'} ${n} part${n>1?'s':''}.`:'No part is mostly inside that box.');render();}
 // while the box is dragged, the parts it will take light up (white)
-function boxPreview(B,out){if(!V3)return 0;let n=0;if(V3.boxPrev){if(V3.boxPrev.parent)V3.boxPrev.parent.remove(V3.boxPrev);disposePreview(V3.boxPrev);V3.boxPrev=null;}
+function boxPreview(B,out){if(!V3)return 0;let n=0;if(V3.boxPrev){V3.boxPrev.geometry.dispose();V3.boxPrev=null;}
   if(B){const M=frameMatrix(),key=frameKey(M),P=[],put=(c,t)=>{for(let q=0;q<3;q++){const k=c.ix[t*3+q]*3;P.push(c.V[k],c.V[k+1],c.V[k+2]);}};
     for(const node of B.nodes)for(const e of meshesUnder(node)){const c=trisOf(e,M,key),d=e.drop?new Set(e.drop):null;for(let t=0;t<e.n&&P.length<6e6;t++)if(!d||!d.has(t))put(c,t);}
     for(const p of B.pieces){const c=trisOf(p.e,M,key);for(const t of p.T)if(P.length<6e6)put(c,t);}
@@ -553,17 +528,7 @@ function motion(m,u){const t=MT[m.type],s=(t.sign||1)*(m.flip?-1:1),p=new THREE.
   else{const d=s*u*m.travel;R.makeTranslation(t.axis==='x'?d:0,t.axis==='y'?d:0,t.axis==='z'?d:0);}
   return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));}
 // a mechanism's triangles as one coloured mesh (robot frame), redrawn only when its selection changes
-function disposePreview(o){const geometries=new Set(),materials=new Set();o.traverse(n=>{if(n.geometry&&!(n.parent&&n.parent.type==='ArrowHelper'))geometries.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
-// CAD exports split each assembly into many tiny material primitives. Join their preview buffers without welding or
-// simplifying any surface; keep separate, shared-geometry pickers so clicks still find the original assembly part.
-function mergePreview(parts){const count=parts.reduce((n,e)=>n+e.mesh.geometry.attributes.position.count,0),P=new Float32Array(count*3),N=new Float32Array(count*3),I=new Uint32Array(parts.reduce((n,e)=>n+e.n*3,0)),v=new THREE.Vector3(),normal=new THREE.Matrix3();let base=0,at=0;
-  for(const e of parts){const o=e.mesh,g=o.geometry,A=g.attributes.position,B=g.attributes.normal,W=o.matrixWorld,q=A.normalized?(A.array instanceof Int16Array?32767:A.array instanceof Uint16Array?65535:A.array instanceof Int8Array?127:255):1,reverse=W.determinant()<0;normal.getNormalMatrix(W);
-    for(let i=0;i<A.count;i++){v.set(A.getX(i)/q,A.getY(i)/q,A.getZ(i)/q).applyMatrix4(W);v.toArray(P,(base+i)*3);if(B){v.set(B.getX(i),B.getY(i),B.getZ(i)).applyNormalMatrix(normal);v.toArray(N,(base+i)*3);}}
-    const ix=g.index;for(let t=0;t<e.n;t++){I[at++]=base+(ix?ix.getX(t*3):t*3);I[at++]=base+(ix?ix.getX(t*3+(reverse?2:1)):t*3+(reverse?2:1));I[at++]=base+(ix?ix.getX(t*3+(reverse?1:2)):t*3+(reverse?1:2));}base+=A.count;
-  }
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));g.setIndex(new THREE.BufferAttribute(I,1));if(parts.some(e=>!e.mesh.geometry.attributes.normal))g.computeVertexNormals();return g;}
 function overlay(m,i,M,key){if(m.ov&&m.ov.ver===m.ver&&m.ov.key===key)return m.ov.mesh;const P=[];const put=(c,t)=>{for(let j=0;j<3;j++){const k=c.ix[t*3+j]*3;P.push(c.V[k],c.V[k+1],c.V[k+2]);}};
-  if(m.ov){if(m.ov.mesh.parent)m.ov.mesh.parent.remove(m.ov.mesh);disposePreview(m.ov.mesh);}
   for(const s of m.sel){if(s.k==='tris'){const c=trisOf(s.e,M,key);for(const t of s.tris)put(c,t);}else for(const e of meshesUnder(selRoot(s))){const c=trisOf(e,M,key),d=e.drop?new Set(e.drop):null;for(let t=0;t<e.n&&P.length<9e6;t++)if(!d||!d.has(t))put(c,t);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
   const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:MCOL[i%MCOL.length],transparent:true,opacity:m.id===E.act?0.85:0.6,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
@@ -571,53 +536,47 @@ function overlay(m,i,M,key){if(m.ov&&m.ov.ver===m.ver&&m.ov.key===key)return m.o
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
   if((E.step>=4||!E.src)&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){pvDraw(E.draft.key,cv,E.view.yaw);return;}
   if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
-  if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group(),guides:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
+  if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
     const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
-  if(V3.reg!==E.reg){for(const o of V3.root.children)if(o.userData.riMerged)o.geometry.dispose();for(const o of V3.picks||[])if(o.dispose)o.dispose();for(const m of V3.materials||[])m.dispose();V3.root.clear();V3.picks=[];V3.c2e=new Map();const mats=new Map(),matte=m=>{if(!mats.has(m)){const c=m&&m.color?m.color:new THREE.Color(0.6,0.6,0.6),t=m&&m.transparent,mat=new THREE.MeshLambertMaterial({color:c,transparent:!!t,opacity:t?Math.max(0.25,m.opacity):1,side:THREE.DoubleSide});
+  // shallow clones of the CAD (geometry shared, matte stand-in materials) under one group that applies the robot frame;
+  // c2e maps each clone mesh back to its registry entry for picking. Left-out copies are hidden.
+  if(V3.reg!==E.reg){V3.root.clear();V3.c2e=new Map();const mats=new Map(),matte=m=>{if(!mats.has(m)){const c=m&&m.color?m.color:new THREE.Color(0.6,0.6,0.6),t=m&&m.transparent,mat=new THREE.MeshLambertMaterial({color:c,transparent:!!t,opacity:t?Math.max(0.25,m.opacity):1,side:THREE.DoubleSide});
       mat.userData.riColor=m&&m.color?[m.color.r,m.color.g,m.color.b].map(v=>(+v).toFixed(2)).join(','):'';mat.userData.riAlpha=!!(t&&m.opacity<0.98);mat.userData.riOpacity=t?Math.max(0.25,m.opacity):1;mats.set(m,mat);}return mats.get(m);};
-    const batches=new Map();for(const e of E.meshes){const o=e.mesh,mat=Array.isArray(o.material)?o.material.map(matte):matte(o.material),key=o.geometry.uuid+'|'+(Array.isArray(mat)?mat.map(m=>m.uuid).join(','):mat.uuid);let b=batches.get(key);if(!b)batches.set(key,b={geometry:o.geometry,material:mat,parts:[]});b.parts.push(e);}
-    const display=new Map();for(const b of batches.values()){const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.parts.length);b.parts.forEach((e,i)=>mesh.setMatrixAt(i,e.mesh.matrixWorld));mesh.instanceMatrix.needsUpdate=true;mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;V3.c2e.set(mesh,b.parts);V3.picks.push(mesh);
-      if(Array.isArray(b.material)){V3.root.add(mesh);continue;}let L=display.get(b.material);if(!L)display.set(b.material,L=[]);for(const e of b.parts)L.push(e);}
-    for(const [mat,parts] of display){const mesh=new THREE.Mesh(mergePreview(parts),mat);mesh.userData.riMerged=true;V3.root.add(mesh);}
-    V3.materials=[...mats.values()];V3.reg=E.reg;V3.pickFrameKey=null;}
-  for(const m of V3.materials)if(m&&m.userData&&m.userData.riColor){
+    const pair=(a,b)=>{const e=E.byMesh.get(a);if(e)V3.c2e.set(b,e);a.children.forEach((c,i)=>pair(c,b.children[i]));};
+    for(const s of [E.src.base,...E.src.comps,...E.src.files.map(f=>f.root)])if(s){const c=s.clone();pair(s,c);c.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(matte):matte(o.material);});V3.root.add(c);}
+    V3.reg=E.reg;}
+  V3.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.userData&&m.userData.riColor){
     const clear=(E.vals&&E.vals.clear||[]).includes(m.userData.riColor),transparent=E.vals?clear:m.userData.riAlpha,opacity=transparent?(m.userData.riAlpha?m.userData.riOpacity:0.32):1;
-    if(m.transparent!==transparent||m.opacity!==opacity){m.transparent=transparent;m.opacity=opacity;m.needsUpdate=true;}}
+    if(m.transparent!==transparent||m.opacity!==opacity){m.transparent=transparent;m.opacity=opacity;m.needsUpdate=true;}}});
   V3.root.matrixAutoUpdate=false;V3.root.matrix.copy(frameMatrix());V3.root.updateMatrixWorld(true);
-  const pickKey=frameKey(V3.root.matrix);if(V3.pickFrameKey!==pickKey){for(const o of V3.picks)if(!o.parent){o.matrix.copy(V3.root.matrix);o.updateMatrixWorld(true);}V3.pickFrameKey=pickKey;}
-  const M=frameMatrix(),key=frameKey(M),previous=V3.marks.children.slice(),live=new Set();V3.marks.clear();
+  const M=frameMatrix(),key=frameKey(M);V3.marks.clear();
   // each mechanism in its colour, moved to its "try it" position; its hinge and axis
-  E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);live.add(o);});
-  for(const o of previous)if(o!==V3.guides&&o!==V3.boxPrev&&!live.has(o))disposePreview(o);
-  const R=E.M,guideKey=JSON.stringify([E.reg,key,E.act,['hx','hy','modX','modY','bumperBottom'].map(val),E.mechs.map(m=>[m.id,m.type,m.pivot])]);
-  if(V3.guideKey!==guideKey){disposePreview(V3.guides);V3.guides.clear();
-  for(const m of E.mechs){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.guides.add(s);
+  E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);});
+  for(const m of E.mechs){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.marks.add(s);
     if(m.id===E.act&&(t.move==='rot'||m.type==='turret')){const ax=new THREE.Vector3(t.axis==='x'?1:0,t.axis==='y'?1:0,t.axis==='z'?1:0),p=new THREE.Vector3(...m.pivot);
-      const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(ax,-0.25),p.clone().addScaledVector(ax,0.25)]),new THREE.LineBasicMaterial({color:0xff5a5a,depthTest:false}));ln.renderOrder=9;V3.guides.add(ln);}}
-  if(R){const hx=val('hx')||R.hx,hy=val('hy')||R.hy;V3.guides.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(hx,0.03,0),0.35,0xffd21f,0.1,0.06));
-    const bx=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*hx,0.1,2*hy)),new THREE.LineBasicMaterial({color:0xffd21f}));bx.position.y=0.05+((val('bumperBottom')||0.03));V3.guides.add(bx);
-    const mx=val('modX'),my=val('modY');if(mx&&my)for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.01,24),new THREE.MeshBasicMaterial({color:0x4ade80}));c.position.set(a*mx,0.005,b*my);V3.guides.add(c);}}
-    V3.guideKey=guideKey;
-  }
-  V3.marks.add(V3.guides);
+      const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(ax,-0.25),p.clone().addScaledVector(ax,0.25)]),new THREE.LineBasicMaterial({color:0xff5a5a,depthTest:false}));ln.renderOrder=9;V3.marks.add(ln);}}
   if(V3.boxPrev)V3.marks.add(V3.boxPrev);
+  const R=E.M;
+  if(R){const hx=val('hx')||R.hx,hy=val('hy')||R.hy;V3.marks.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(hx,0.03,0),0.35,0xffd21f,0.1,0.06));
+    const bx=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*hx,0.1,2*hy)),new THREE.LineBasicMaterial({color:0xffd21f}));bx.position.y=0.05+((val('bumperBottom')||0.03));V3.marks.add(bx);
+    const mx=val('modX'),my=val('modY');if(mx&&my)for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.01,24),new THREE.MeshBasicMaterial({color:0x4ade80}));c.position.set(a*mx,0.005,b*my);V3.marks.add(c);}}
   const W=cv.width,H=cv.height,cam=V3.cam,ht=(R&&R.heightCAD)||0.5,rad=R?Math.hypot((val('hx')||R.hx)+0.4,val('hy')||R.hy,ht/2):0.8,d=rad/Math.sin(cam.fov*DEG/2)/E.view.zoom,cy=ht/2;
   cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,cy+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
   if(PV.r.domElement.width!==W||PV.r.domElement.height!==H)PV.r.setSize(W,H,false);PV.r.render(V3.scene,cam);const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(PV.r.domElement,0,0,W,H);}
 // drag turns the view; a click (no drag) picks on the Mechanisms step; in Box mode a drag draws the box
-function orbit(cv){let d=null,frame=null;const draw=()=>{if(frame!==null)return;frame=requestAnimationFrame(()=>{frame=null;view3d();});};const box=document.createElement('div');box.style.cssText='position:absolute;border:1px dashed #ffd21f;background:rgba(255,210,31,.08);pointer-events:none;display:none';cv.parentNode.appendChild(box);
+function orbit(cv){let d=null;const box=document.createElement('div');box.style.cssText='position:absolute;border:1px dashed #ffd21f;background:rgba(255,210,31,.08);pointer-events:none;display:none';cv.parentNode.appendChild(box);
   const ndc=(e)=>{const r=cv.getBoundingClientRect();return [((e.clientX-r.left)/r.width)*2-1,-(((e.clientY-r.top)/r.height)*2-1)];};
   cv.addEventListener('contextmenu',e=>{if(E.step===2)e.preventDefault();});
   // a box: the Box tool, or anytime by dragging with the right mouse button or with Ctrl held
-  cv.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,n0:ndc(e),boxing:!E.busy&&E.step===2&&!!act()&&(E.pick.mode==='box'||e.button===2||e.ctrlKey||e.metaKey),t:0};cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointerdown',e=>{d={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,n0:ndc(e),boxing:E.step===2&&!!act()&&(E.pick.mode==='box'||e.button===2||e.ctrlKey||e.metaKey),t:0};cv.setPointerCapture(e.pointerId);});
   cv.addEventListener('pointermove',e=>{if(!d)return;
     if(d.boxing){const pr=cv.parentNode.getBoundingClientRect();Object.assign(box.style,{display:'block',left:(Math.min(d.x0,e.clientX)-pr.left)+'px',top:(Math.min(d.y0,e.clientY)-pr.top)+'px',width:Math.abs(e.clientX-d.x0)+'px',height:Math.abs(e.clientY-d.y0)+'px'});
       const now=performance.now();if(now-d.t>120&&Math.hypot(e.clientX-d.x0,e.clientY-d.y0)>6){d.t=now;boxPreview(boxParts(d.n0,ndc(e)),e.shiftKey||!!E.pick.out);}return;}
-    E.view.yaw+=(e.clientX-d.x)*0.01;E.view.pitch=clamp(E.view.pitch+(e.clientY-d.y)*0.01,-0.2,1.4);d.x=e.clientX;d.y=e.clientY;draw();});
-  const up=e=>{if(!d)return;const moved=Math.hypot(e.clientX-d.x0,e.clientY-d.y0);box.style.display='none';if(E.busy){d=null;return;}
+    E.view.yaw+=(e.clientX-d.x)*0.01;E.view.pitch=clamp(E.view.pitch+(e.clientY-d.y)*0.01,-0.2,1.4);d.x=e.clientX;d.y=e.clientY;view3d();});
+  const up=e=>{if(!d)return;const moved=Math.hypot(e.clientX-d.x0,e.clientY-d.y0);box.style.display='none';
     if(d.boxing&&moved>6)boxSelect(d.n0,ndc(e),e.shiftKey||!!E.pick.out);else{if(d.boxing)boxPreview(null);if(moved<5&&E.step===2&&e.button!==2)pickAt(...ndc(e),e.shiftKey);}d=null;};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{d=null;box.style.display='none';boxPreview(null);});
-  cv.addEventListener('wheel',e=>{e.preventDefault();E.view.zoom=clamp(E.view.zoom*(e.deltaY<0?1.1:1/1.1),0.4,4);draw();},{passive:false});}
+  cv.addEventListener('wheel',e=>{e.preventDefault();E.view.zoom=clamp(E.view.zoom*(e.deltaY<0?1.1:1/1.1),0.4,4);view3d();},{passive:false});}
 
 /* ---------------- processing: robot-frame triangles -> sim model (GLB) + profile ---------------- */
 function agitationProfile(v){return {enabled:v.agitate!==false,delay:v.agitDelay??(kind()==='turret'?0:1.5),speed:v.agitSpeed??1,stroke:clamp((v.agitStroke??100)/100,0,1),pause:v.agitPause??0.05,repeat:!!v.agitRepeat};}
@@ -655,10 +614,50 @@ function slots(k){const L=E.mechs.map(()=>null),tur=E.mechs.map((m,i)=>m.type===
 // a hood's turret: the one it was found in (or picked), otherwise the nearest turret
 function hoodTurret(m,tur){if(m.parent){const j=E.mechs.findIndex(x=>x.id===m.parent);if(tur.includes(j))return j;}
   let best=-1,bd=1e9;for(const j of tur){const p=E.mechs[j].pivot,d=Math.hypot(p[0]-m.pivot[0],p[2]-m.pivot[2]);if(d<bd){bd=d;best=j;}}return best;}
-async function buildModel(budget){
-  await yieldUI();const M=frameMatrix(),G=groups(owners(),M),S=slots(kind());await yieldUI();
-  return processCAD('build',[{name:'fixed',records:G.fixed},...G.mech.map((records,owner)=>({name:'mech',owner,records}))],
-    {budget:budget||TRI_BUDGET,maxTris:MAX_TRIS,slots:S,mechs:E.mechs.map(m=>({pivot:m.pivot})),clear:E.vals&&E.vals.clear||[]});}
+async function buildModel(budget){budget=budget||TRI_BUDGET;
+  await tools();const M=frameMatrix(),G=groups(owners(),M),k=kind(),S=slots(k);
+  const meas=RC.measure(G.fixed,G.mech.flat())||E.M,sorted=RC.sortChassis(G.fixed,meas);
+  // triangles per (part, colour): collected as references first, then copied once into one typed array per bucket
+  const buckets=new Map(),add=(group,key,color,V,idx)=>{if(!idx.length)return;let b=buckets.get(group+'|'+key);if(!b){b={group,key,color,src:[],n:0};buckets.set(group+'|'+key,b);}b.src.push([V,idx]);b.n+=idx.length;};
+  const ck=c=>(c[3]<0.99?'t_':'c_')+c.slice(0,3).map(v=>Math.round(v*100)).join('_');
+  G.fixed.forEach((r,i)=>{const s=sorted.parts[i],sub=x=>{const o=new Uint32Array(x.length);for(let j=0;j<x.length;j++)o[j]=x[j];return o;};
+    // sortChassis gives vertex ids per kept / bumper triangle
+    add('chassis',ck(r.color),r.color,r.V,sub(s.keep));add('chassis','bumper',[...(sorted.bumperColor||[0.1,0.1,0.1]),1],r.V,sub(s.bumper));});
+  G.mech.forEach((L,i)=>{for(const r of L)add('m'+i,ck(r.color),r.color,r.V,r.ix);});
+  // weld, simplify to the triangle budget, creased normals
+  const welded=[];
+  for(const b of buckets.values()){const P=new Float32Array(b.n*3);let o=0;for(const [V,idx] of b.src)for(let i=0;i<idx.length;i++){const q=idx[i]*3;P[o++]=V[q];P[o++]=V[q+1];P[o++]=V[q+2];}
+    b.src=null;const w=RC.weld(P,Uint32Array.from({length:b.n},(_,i)=>i),1e-4);if(w.ix.length)welded.push({b,w});}
+  // A fixed geometry tolerance, locked planar faces and locked open borders preserve panels and intentional cutouts.
+  // Draco handles the byte budget; increasing geometric error to force a triangle target scars thin/large plates.
+  let total=0;const geo0=[],ratio=Math.min(0.95,budget/welded.reduce((n,x)=>n+x.w.ix.length/3,0));
+  for(const {b,w} of welded){let I=w.ix;
+    if(I.length>300){const locks=RC.plateLocks(w.V,w.ix);I=MeshoptSimplifier.simplifyWithAttributes(w.ix,w.V,3,new Float32Array(0),0,[],locks,Math.max(36,Math.floor(w.ix.length*ratio/3)*3),ABS_ERR,['LockBorder','ErrorAbsolute'])[0];}
+    if(!I.length)continue;total+=I.length/3;geo0.push({b,w,I});}
+  if(total>MAX_TRIS){
+    // Reduce remaining hardware only when the upload limit requires it. Freeze every vertex of the already-built
+    // plate faces, so a second pass cannot spend a looser error budget on their thickness, outlines or cutouts.
+    for(const g of geo0){g.baseI=g.I;const f=RC.plateFeatures(g.w.V,g.I);g.locks=f.locks;for(let t=0;t<f.faces.length;t++)if(f.faces[t])for(let k=0;k<3;k++)g.locks[g.I[t*3+k]]=1;}
+    for(const error of [0.004,0.006]){total=0;for(const g of geo0){g.I=MeshoptSimplifier.simplifyWithAttributes(g.baseI,g.w.V,3,new Float32Array(0),0,[],g.locks,Math.min(g.baseI.length,Math.max(36,Math.floor(g.baseI.length*0.65/3)*3)),error,['LockBorder','ErrorAbsolute'])[0];total+=g.I.length/3;}if(total<=MAX_TRIS)break;}
+  }
+  if(total>MAX_TRIS)throw new Error('The model still has '+fmtTris(total)+' triangles with its plates protected (limit '+fmtTris(MAX_TRIS)+'). Remove small CAD detail before importing.');
+  let geo=geo0;
+  geo=geo.map(({b,w,I})=>({b,cn:RC.creaseNormals(w.V,I,38)}));
+  // the scene: chassis + one node per mechanism at its pivot (inside its turret for a turret's hood)
+  const root=new THREE.Group();root.name='robot';const chassis=new THREE.Group();chassis.name='chassis';root.add(chassis);const nodes=[];
+  E.mechs.forEach((m,i)=>{const s=S[i];if(!s||!G.mech[i].length)return;const g=new THREE.Group();g.name=s.name;if(s.sign)g.userData.sign=s.sign;
+    const pv=new THREE.Vector3(...m.pivot);let outer=g;if(s.mirror){outer=new THREE.Group();outer.name=s.name+'_rev';outer.scale.set(-1,1,1);outer.add(g);}
+    const inner=new THREE.Group();inner.name=s.name+'_geo';if(s.mirror)inner.scale.set(-1,1,1);inner.position.copy(pv).negate();if(s.mirror)inner.position.x*=-1;g.add(inner);
+    nodes[i]={g,outer,inner,pv,parent:s.parent};});
+  nodes.forEach(n=>{if(!n)return;const p=n.parent>=0&&nodes[n.parent];if(p){n.outer.position.copy(n.pv).sub(p.pv);p.g.add(n.outer);}else{n.outer.position.copy(n.pv);root.add(n.outer);}});
+  const mats=new Map();
+  for(const {b,cn} of geo){const i=b.group==='chassis'?-1:+b.group.slice(1),target=i<0?chassis:nodes[i]&&nodes[i].inner;if(!target)continue;
+    const g=new THREE.BufferGeometry(),nv=cn.V.length/3;g.setAttribute('position',new THREE.BufferAttribute(cn.V,3));g.setAttribute('normal',new THREE.BufferAttribute(cn.N,3));g.setIndex(new THREE.BufferAttribute(nv<65536?Uint16Array.from(cn.ix):cn.ix,1));
+    let mt=mats.get(b.key);if(!mt){const tr=E.vals?(E.vals.clear||[]).includes(colorKey(b.color)):b.color[3]<0.99;mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
+    const mesh=new THREE.Mesh(g,mt);mesh.name=b.key;target.add(mesh);}
+  let tris=0;root.traverse(o=>{if(o.isMesh)tris+=o.geometry.index.count/3;});
+  const glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(root,ok,{binary:true});}catch(e){no(e);}});
+  const compressed=await compressModel(glb);return {glb:compressed.byteLength<glb.byteLength?compressed:glb,tris,meas,S,rawSize:glb.byteLength};}
 // the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
 function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B)),v=E.vals,m=Object.assign({},meas,E.over);
   for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
@@ -718,7 +717,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
     const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:d.sub,vals:d.vals,kind:d.kind,tris,size:d.size};if(!saveIndex(ix))return false;
     E.draft=d;await register(key,glb);status(`Saved <b>${h(v.name)}</b>: ${fmtTris(tris)} triangles, ${(glb.byteLength/1e6).toFixed(2)} MB. Test it, then submit it.`);return true;}
-  catch(e){if(e.name!=='AbortError')console.warn(e);status(e.name==='AbortError'?h(e.message):'Could not build the robot: '+h(e.message||e),e.name!=='AbortError');return false;}
+  catch(e){console.warn(e);status('Could not build the robot: '+h(e.message||e),true);return false;}
   finally{busy(false);}}
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
@@ -819,7 +818,6 @@ async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of 
 /* ---------------- hooks from the sim ---------------- */
 let lastScr='home';
 window.riNav=function(scr){buildScreen();
-  if(lastScr==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
   if(lastScr==='rimport'&&scr!=='rimport'&&!E.testing)restore();
   if(scr==='robots'){drafts();community();const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
   if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}
