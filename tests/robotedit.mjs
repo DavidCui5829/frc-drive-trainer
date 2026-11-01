@@ -47,6 +47,8 @@ out.roles = await page.evaluate(() => Object.fromEntries(RI_EDITOR.mechs.map(m =
 await page.evaluate(() => { const m = RI_EDITOR.mechs.find(x => x.type === 'hood'), s = m && document.querySelector('[data-try="' + m.id + '"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
 // 3. values, then save (builds the model); change a visible material and rebuild defaults to test auto-detection
 await page.evaluate(() => __ri.go(3));
+// Exercise the actual material preview even when a headless runner disables continuous drawing for physics checks.
+await page.evaluate(() => { window.__noDraw = false; __ri.view3d(); });
 await page.evaluate(() => { const visible = new Set([...document.querySelectorAll('#riPanel [data-clear]')].map(b => b.dataset.clear)), e = RI_EDITOR.meshes.find(x => x.kind !== 'file' && x.mesh.material && x.c && visible.has(x.c.color.slice(0, 3).map(v => (+v).toFixed(2)).join(','))), m = e && (Array.isArray(e.mesh.material) ? e.mesh.material[0] : e.mesh.material); if (m) { m.name = 'polycarbonate test fixture'; RI_EDITOR.vals = null; __ri.go(3); } });
 out.controls = await page.evaluate(() => { const get = k => document.querySelector('#riPanel [data-v="' + k + '"]');
   return { capMax: get('cap').max, fireMax: get('fireRate').max, netLengthMax: get('netLength').max, netWidthMax: get('netWidth').max,
@@ -56,6 +58,7 @@ const previewBefore = await page.evaluate(() => { const c = $('riCv'), d = c.get
 out.preview = await page.evaluate(({ key, before }) => { const b = [...document.querySelectorAll('#riPanel [data-clear]')].find(x => x.dataset.clear === key); if (b) b.click(); const c = $('riCv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let after = 0; for (let i = 0; i < d.length; i += 4) after = (Math.imul(after, 31) + d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7) | 0;
   const selected = [...document.querySelectorAll('#riPanel [data-clear]')].find(x => x.dataset.clear === key);
   return { key, selected: !!selected && selected.getAttribute('aria-pressed') === 'true', rendered: after !== before }; }, { key: previewKey, before: previewBefore });
+await page.evaluate(() => { window.__noDraw = true; });
 await page.evaluate(() => { const v = RI_EDITOR.vals; v.team = '7777'; v.name = 'Test Bot'; v.fireRate = 10; v.intakeRate = 30; v.cap = 40; });
 const t1 = Date.now();
 await page.evaluate(() => $('riNext').click());
@@ -98,7 +101,7 @@ console.log(JSON.stringify(out));
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.stickyInstructions &&
   out.controls.capMax === '80' && out.controls.fireMax === '60' && +out.controls.netLengthMax < 1.4 && +out.controls.netWidthMax < 1.4 && out.controls.exitX && out.controls.exitZ && out.controls.autoClear && out.preview.selected && out.preview.rendered &&
-  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 150000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
+  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 300000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
   out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.shot > 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;

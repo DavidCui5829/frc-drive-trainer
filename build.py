@@ -15,6 +15,10 @@ DIST = os.environ.get('DIST') or os.path.join(ROOT, 'dist')
 
 # key the page asks for -> (file in assets/, mime type)
 FILES = {
+    'robot_optimizer': ('robot_optimizer.js', 'application/javascript'),
+    'robot_encoder': ('robot_encoder.js', 'application/javascript'),
+    'robot_encoder_wasm': ('robot_encoder.wasm', 'application/wasm'),
+    'robot_optimizer_license': ('robot_optimizer.LICENSE.txt', 'text/plain'),
     'field':     ('field_m.glb',   'model/gltf-binary'),  # field elements + perimeter, visual only
     'fieldmap':  ('fieldmap.png',  'image/png'),          # 2 cm collision grid: R,G = lowest obstacle (mm), B = bump height (mm)
     'fieldtop':  ('fieldtop.png',  'image/png'),          # same grid: highest obstacle surface (cm), for fuel in the air

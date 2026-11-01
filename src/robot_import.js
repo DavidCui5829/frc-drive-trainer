@@ -37,6 +37,14 @@ window.robotImportMenu=function(RINFO,ROSTER){
    takes the key. Draft and community GLBs live in IndexedDB 'drivetrainer5829-robots' (store 'glb'); community models
    are fetched from the robots API the first time. */
 let dbp=null;
+let dracoPromise=null;
+window.riDracoReady=function(){return dracoPromise||(dracoPromise=(async()=>{
+  if(!THREE.DRACOLoader)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js';s.onload=ok;s.onerror=()=>no(new Error('could not load the Draco decoder'));document.head.appendChild(s);});
+  const d=new THREE.DRACOLoader();d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');d.setWorkerLimit(Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-1)));GLL.setDRACOLoader(d);return d;
+})().catch(e=>{dracoPromise=null;throw e;}));};
+window.riParse=async function(buf){const b=ArrayBuffer.isView(buf)?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf;
+  if(b.byteLength>=20){const v=new DataView(b),n=v.getUint32(12,true);if(n<=b.byteLength-20&&new TextDecoder().decode(new Uint8Array(b,20,n)).includes('KHR_draco_mesh_compression'))await riDracoReady();}
+  return new Promise((ok,no)=>GLL.parse(b,'',ok,no));};
 window.riDB=function(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('drivetrainer5829-robots',1);
   r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('glb'))d.createObjectStore('glb');if(!d.objectStoreNames.contains('drafts'))d.createObjectStore('drafts');};
   r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error);};}));};
@@ -49,6 +57,6 @@ window.riLoad=function(key,cb){const m=/^(draft|comm):(\w+)$/.exec(key);if(!m)re
     if(!buf&&m[1]==='comm'){const r=await fetch(netApi('robots?model='+m[2]+(window.RI_REVIEW&&RI_REVIEW.id===m[2]?'&t='+encodeURIComponent(RI_REVIEW.t):'')));if(!r.ok)throw new Error('HTTP '+r.status);buf=await r.arrayBuffer();
       if(!(window.RI_REVIEW&&RI_REVIEW.id===m[2])){await riPut('glb',key,buf).catch(()=>{});const c=read(RI_KEYS.community)||{};c.cached=[...new Set([...(c.cached||[]),m[2]])];try{localStorage.setItem(RI_KEYS.community,JSON.stringify(c));}catch(e){}}}
     if(!buf)throw new Error('model not in this browser');
-    GLL.parse(buf,'',g=>{window.__assets[key]='ok';cb(g);},fail);})().catch(fail);
+    const g=await riParse(buf);window.__assets[key]='ok';cb(g);})().catch(fail);
   return true;};
 })();

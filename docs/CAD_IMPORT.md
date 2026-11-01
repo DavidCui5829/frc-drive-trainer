@@ -1,6 +1,6 @@
 # CAD import, test and publish (design)
 
-Status: built on branch `claude/cad-import-editor` (on top of the importer from PR #2 and the latest `main`). How to use it: README 6.7.
+Status: available in the simulator. How to use it: README 6.7.
 
 A person imports their robot's CAD in the browser, sets its values, drives it in the sim to test it, and submits it.
 The owner approves it on `/admin`, and from then on everyone can pick it on the Robots screen. No robot code is needed.
@@ -11,7 +11,7 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 
 1. **CAD.** Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb` of the whole robot
    (Onshape: export the top-level assembly as GLB with "Y axis up"). Draco and meshopt compressed files load. The step
-   asks teams to shrink big exports first with OptimizeGLB.com (glTF Transform in the browser; no API, so it is a link):
+   includes local Draco output compression; exceptionally large source exports can first be shrunk with OptimizeGLB.com:
    Draco, Weld, Prune, Deduplicate on; Flatten, Join, Instance off. `parseGLB` refuses a file using
    `EXT_mesh_gpu_instancing` (three.js r128 draws one copy of each repeated part) and marks a file whose mesh nodes all
    sit at the scene root (flattened) so the read status says why parts are picked one piece at a time.
@@ -26,16 +26,19 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate, flywheel
    spin-up, hood and turret speed, shooting range, and net span/height for open hoppers. Capacity and fire-rate controls
    have finite limits; open-hopper net span and height are editable, and net span is bounded by the selected robot's
-   hopper opening. Closed, CAD-covered hoppers default to no net. Hopper capacity remains the selected profile's
-   configured value; CAD-based hopper-volume and internal-clearance modeling are not part of this importer update.
-   For chassis-aimed robots, shooter exit X and height are estimated from the selected hood pivot and are editable to
-   match the actual muzzle. Defaults otherwise come from the built-in robot of the same type (9995 for turret shooters,
-   5829 for chassis-aimed ones).
+   hopper opening. Closed, CAD-covered hoppers default to no net. Interior bounds, floor and roof/rim are estimated
+   from the CAD and editable; they no longer inherit a smaller built-in robot's storage box. Roof coverage uses actual
+   triangles, and the largest roof opening sets the initial net span. Review these estimates: internal obstructions
+   and sloped storage walls are not reconstructed. Capacity is a limit, not permission to overlap fuel.
+   Shooter exit height is estimated from named muzzle geometry, falling back to the hood/turret mechanism height,
+   and is editable for both shooter types. Agitation can be disabled or adjusted in delay, speed, stroke and pause;
+   chassis-aimed intakes can retract once or repeat. Other defaults come from the built-in robot of the same type.
 5. **Save and test.** The robot is processed (CAD swerve modules cut out so the sim's MK5n modules show, bumpers
    tagged so they take the alliance colour, high-confidence transparent materials are auto-detected and manually
-   reviewable, meshes merged and locally simplified to about 150k triangles) and saved as a
+   reviewable, meshes merged and locally simplified toward 150k triangles) and saved as a
    draft in this browser. **Test robot** swaps it in and drops into free drive with a bar: *Edit values*, *Reset*,
-   *Submit*. Esc goes back to the editor.
+   *Submit*. Esc goes back to the editor. Test saves edited values or geometry first, including when reached through
+   the Test tab. Value-only edits reuse the completed geometry; geometry/material changes replace the live model.
 6. **Submit for approval.** Uploads the draft's profile and model. The editor shows its status (pending, approved,
    rejected with the owner's reason). If the upload is interrupted, **Retry upload** resumes the same submission,
    including after reopening the page. The upload key is saved before sending the model. If the server already has
@@ -44,8 +47,9 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 Drafts and community robots work in singleplayer. They are not ranked on the leaderboard, and they cannot be used
 online or as player 1 in splitscreen yet (other players would not have the model).
 
-Model simplification uses the local meshoptimizer library. There is no supported OptimizeGLB service API wired into
-the importer; CAD files are not uploaded to external optimizers.
+Model simplification and Draco compression run locally using the existing meshoptimizer, glTF Transform and Draco
+dependencies. `node pipeline/build_optimizer.mjs` rebuilds the checked-in browser assets; `python3 build.py` packages
+them. Notices ship in `assets/robot_optimizer.LICENSE.txt`. No OptimizeGLB service API is used.
 
 ## Moving parts from two exports
 

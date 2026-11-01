@@ -7,7 +7,7 @@
 const RC=window.RobotCAD,DEG=Math.PI/180;
 const CDN='https://cdn.jsdelivr.net/npm/';
 const LIB={draco:CDN+'three@0.128.0/examples/js/loaders/DRACOLoader.js',dracoPath:CDN+'three@0.128.0/examples/js/libs/draco/gltf/',
-  exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js',simplifier:CDN+'meshoptimizer@0.22.0/meshopt_simplifier.js'};
+  exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js'};
 const TRI_BUDGET=150000,ABS_ERR=0.0025,MAX_GLB=7e6;
 // mechanism types: how each one moves (rot: about axis, lin: along it; robot frame x forward, y up, z right) and what
 // moves it in the sim. The game types are parts the sim's game code uses (every turret, and the first hood, slapdown,
@@ -43,10 +43,14 @@ window.RI_EDITOR=E;
 const loaded={};
 function script(u){return loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete loaded[u];no(new Error('could not load '+u.split('/').pop()));};document.head.appendChild(s);}));}
 let EL=null;
-async function loader(){if(EL)return EL;await script(LIB.draco);const d=new THREE.DRACOLoader();d.setDecoderPath(LIB.dracoPath);d.setWorkerLimit(Math.max(4,Math.min(8,(navigator.hardwareConcurrency||4)-1)));EL=new THREE.GLTFLoader();
+async function loader(){if(EL)return EL;const d=await riDracoReady();EL=new THREE.GLTFLoader();
   EL.register(parser=>{const next={};parser.createUniqueName=function(o){const s=THREE.PropertyBinding.sanitizeNodeName(o||'');let n=s;
     if(this.nodeNamesUsed[n]){let i=next[s]||1;for(;this.nodeNamesUsed[n=s+'_'+i];i++);next[s]=i+1;}this.nodeNamesUsed[n]=true;return n;};return {name:'ri_unique_names'};});if(window.MeshoptDecoder)EL.setMeshoptDecoder(window.MeshoptDecoder);EL.setDRACOLoader(d);return EL;}
-async function tools(){await Promise.all([script(LIB.exporter),script(LIB.simplifier)]);await MeshoptSimplifier.ready;}
+async function tools(){await Promise.all([script(LIB.exporter),script(assetURL('robot_optimizer'))]);await MeshoptSimplifier.ready;}
+let encoderPromise=null;
+async function compressModel(glb){if(!encoderPromise)encoderPromise=(async()=>{await Promise.all([script(assetURL('robot_optimizer')),script(assetURL('robot_encoder'))]);
+    const r=await fetch(assetURL('robot_encoder_wasm'));if(!r.ok)throw new Error('could not load the model encoder');return DracoEncoderModule({wasmBinary:await r.arrayBuffer()});})().catch(e=>{encoderPromise=null;throw e;});
+  const encoder=await encoderPromise;return RobotOptimize.compress(glb,encoder);}
 
 /* ---------------- screen ---------------- */
 // the 3D view is sticky: it stays in sight while the mechanism list scrolls (beside it, or under it on a phone)
@@ -68,7 +72,7 @@ const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.2
 #scr-rimport .ri-steps button{min-width:0}#scr-rimport .ri-warn{color:var(--gold-2);font:500 13px var(--f-body)}
 #scr-rimport .ri-drafts{display:flex;flex-direction:column;gap:6px}#scr-rimport .ri-drafts .ri-d{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--stroke);border-radius:var(--r-1);font:500 14px var(--f-body);color:var(--fg-2)}
 #scr-rimport .ri-drafts .ri-d b{color:var(--fg)}
-@media (max-width:860px){#scr-rimport .ri-grid{grid-template-columns:1fr}#scr-rimport .ri-left{top:0}#scr-rimport .ri-view{box-shadow:0 8px 16px rgba(0,0,0,.45)}#scr-rimport .ri-view canvas{max-height:38vh;object-fit:contain}}
+@media (max-width:860px){#scr-rimport .ri-grid{display:block}#scr-rimport .ri-left{top:0;margin-bottom:var(--sp-3);background:var(--s-0,#101711)}#scr-rimport .ri-view{box-shadow:0 8px 16px rgba(0,0,0,.45)}#scr-rimport .ri-view canvas{max-height:38vh;object-fit:contain}}
 #riBar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:8px 10px;border-radius:12px;background:rgba(8,12,10,.86);border:1px solid var(--stroke);z-index:30;pointer-events:auto}
 #riBar[hidden]{display:none}#riBar span{color:var(--fg-2);font:600 14px var(--f-body);padding:0 6px}#riBar b{color:var(--gold-2)}#riBar #riBarShot{color:var(--fg-3);font-weight:500}#riBar #riBarShot.warn{color:var(--gold-2)}
 #riBar button{all:unset;cursor:pointer;padding:7px 11px;border-radius:7px;background:var(--s-2);border:1px solid var(--stroke);color:var(--fg);font:600 14px var(--f-body)}#riBar button:hover{border-color:var(--gold-2)}`;
@@ -130,7 +134,7 @@ async function readFiles(files){
       const o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(nm(f))&&!rs.test(nm(f)))||o.find(f=>!rs.test(nm(f))&&o.some(g=>g!==f&&rs.test(nm(g))))||o[1],f=o.find(x=>x!==movedF);
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=movedF;}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
-    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null});
+    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,built:null});
     registry();suggest();place(true);go(1);
     const n=E.mechs.length,big=src.bytes>20e6&&!src.base.userData.packed;
     status((src.base.userData.flat?`Its parts are not in sub-assemblies (OptimizeGLB's Flatten or Join was on): parts are picked one piece at a time, and a moved export cannot be paired by assembly. For easier picking, compress it again with Flatten and Join off. `:'')+`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${src.bytes<1e5?Math.max(1,Math.round(src.bytes/1e3))+' kB':(src.bytes/1e6).toFixed(1)+' MB'}.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:'')+(big?` Large file: ${OGB} with Draco on makes it smaller and quicker to read (see the tip above).`:''),!!src.base.userData.flat);}
@@ -201,15 +205,9 @@ function place(recenter){if(recenter)setShift([0,0,0]);
     setShift([-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2]);r=run();
     const mc=Object.values(r.m.modules);if(mc.length===4){setShift([E.shift[0]-mc.reduce((a,q)=>a+q.x,0)/4,E.shift[1],E.shift[2]-mc.reduce((a,q)=>a+q.z,0)/4]);r=run();}
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
-  E.M=r.m;E.topCover=topCover(r.all,r.m);view3d();}
-// how much of the robot's footprint (inside the frame) has a surface within 6 cm of its top, the whole robot at rest
-// (moving parts too: 2910's hopper slides), on a 2 cm grid. Measured: 2910 (closed hopper) 92 %; open hoppers 5829 32 %,
-// Mirage 43 %, 9995 61 % (its turret and top plate)
-function topCover(fixed,M){if(!M||M.frameHX==null)return 0;const g=0.02,nx=Math.ceil(2*M.frameHX/g),nz=Math.ceil(2*M.frameHY/g),hit=new Uint8Array(nx*nz),top=M.heightCAD-0.06;
-  for(const q of fixed){const V=q.V,ix=q.ix;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;if(Math.max(V[a+1],V[b+1],V[c+1])<top)continue;
-    const x0=Math.min(V[a],V[b],V[c]),x1=Math.max(V[a],V[b],V[c]),z0=Math.min(V[a+2],V[b+2],V[c+2]),z1=Math.max(V[a+2],V[b+2],V[c+2]);
-    for(let i=Math.max(0,Math.floor((x0+M.frameHX)/g));i<=Math.min(nx-1,Math.floor((x1+M.frameHX)/g));i++)for(let j=Math.max(0,Math.floor((z0+M.frameHY)/g));j<=Math.min(nz-1,Math.floor((z1+M.frameHY)/g));j++)hit[i*nz+j]=1;}}
-  let n=0;for(const h of hit)n+=h;return n/hit.length;}
+  E.M=r.m;E.hopperRegion=RC.hopperRegion(r.all,r.m);E.topCover=E.hopperRegion?E.hopperRegion.cover:0;view3d();}
+// Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
+function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
 
 /* ---------------- mechanisms ---------------- */
 // a hood's travel defaults to the built-in robot's hood range (9995: 26 deg, 5829: 22.8 deg)
@@ -321,26 +319,37 @@ function cadColors(){if(!E.meshes||!E.src)return [];const M=frameMatrix(),key=fr
   const auto=new Set();for(const e of E.meshes){if(e.kind==='file')continue;const mats=Array.isArray(e.mesh.material)?e.mesh.material:[e.mesh.material];for(const m of mats){if(!m||!m.color)continue;
     const k=colorKey([m.color.r,m.color.g,m.color.b,m.transparent?m.opacity:1]);if((m.transparent&&m.opacity<0.98)||/polycarbonate|lexan|transparent|clear/i.test(m.name||''))auto.add(k);}}
   return [...n].sort((a,b)=>b[1]-a[1]).map(([k,count])=>[k,count,auto.has(k)]);}
-function netLimits(){const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper')),ext=m?m.travel:(H.ext&&H.ext.len)||0,
+function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening,m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper'));
+    return {length:clamp(Math.min(E.vals.hopLength,O?O.x1-O.x0:E.vals.hopLength)+(m?m.travel:0),0.1,1.4),width:clamp(Math.min(E.vals.hopWidth,O?O.y1-O.y0:E.vals.hopWidth),0.1,1.4)};}
+  const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper')),ext=m?m.travel:(H.ext&&H.ext.len)||0,
     x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+ext:H.x1+ext,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;
   return {length:clamp(x1-x0,0.1,1.4),width:clamp(y1-y0,0.1,1.4)};}
 function clampNetValues(v){const L=netLimits();v.netLength=clamp(+v.netLength||L.length,0.1,L.length);v.netWidth=clamp(+v.netWidth||L.width,0.1,L.width);}
-function defaults(){const T=ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass;
+function shooterExit(T){const M=E.src&&frameMatrix(),key=M&&frameKey(M),box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
+  if(M)for(const e of E.meshes){let names='';for(let n=e.mesh;n;n=n.parent)names+=' '+n.name;if(!/muzzle|(?:shooter|fuel|ball)[ _.\-]*(?:exit|outlet)/i.test(names))continue;
+    const V=trisOf(e,M,key).V;for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){box[k]=Math.min(box[k],V[i+k]);box[k+3]=Math.max(box[k+3],V[i+k]);}}
+  if(Number.isFinite(box[0]))return {x:(box[0]+box[3])/2,z:(box[1]+box[4])/2};
+  const hood=E.mechs.find(m=>m.type==='hood'),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
+  return kind()==='dumper'&&hood?{x:hood.pivot[0]-0.0755,z:hood.pivot[1]+0.0622}:turret&&T.turret?{x:sh.x||0,z:turret.pivot[1]+sh.z-T.turret.z}:{x:sh.x||0,z:sh.z||0.52};}
+function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
-    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=(E.topCover||0)>0.8,
-    hood=E.mechs.find(m=>m.type==='hood'),shotX=kind()==='dumper'&&hood?hood.pivot[0]-0.0755:(sh.x||0),
-    shotZ=kind()==='dumper'&&hood?hood.pivot[1]+0.0622:(sh.z||0.52),
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8:!!T.noNet,
+    exit=shooterExit(T),shotX=exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
-  return {name:E.src?E.src.name:'Robot',team:'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+  const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
+  return {name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
-    netLength:Math.max(0.1,(x1||0)-(x0||0)),netWidth:Math.max(0.1,(y1||0)-(y0||0)),netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ)};}
+    hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
+    agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,
+    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(E.mechs.find(m=>m.type===(kind()==='turret'?'slide':'hopper'))?.travel||0)):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ)};}
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
-  ['Hopper',[['cap','Capacity','fuel',8,80,1],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
-  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05],['hubMax','Farthest hub shot','m',2,12,0.1],['shotX','Shooter exit X','m',-0.6,0.6,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
+  ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate],['agitSpeed','Movement speed','×',0.25,3,0.05,'',()=>E.vals.agitate],['agitStroke','Retraction stroke','%',0,100,1,'',()=>E.vals.agitate],['agitPause','Pause between strokes','s',0,1,0.01,'',()=>E.vals.agitate]]],
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05],['hubMax','Farthest hub shot','m',2,12,0.1],['shotX','Shooter exit X','m',-0.6,0.6,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
 function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
@@ -353,7 +362,7 @@ function render(){buildScreen();const s=E.step;
   const P=$('riPanel');P.innerHTML=[step0,step1,step2,step3,step4][s]();wire(P);view3d();}
 function step0(){const ds=draftIndex(),keys=Object.keys(ds);
   return `<div class="pcard"><h3>Your robot's CAD</h3><p>An <b>AdvantageScope folder</b> (config.json + model.glb + model_N.glb), or <b>one .glb</b> of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y axis up". STEP: convert it to GLB first (CAD Assistant or Mayo). You can add separately exported moving parts later, under Mechanisms.</p>
-    <p><b>Shrink it first</b> (big exports read faster; it runs in your browser, nothing is uploaded): ${OGB} → Custom: turn on <b>Draco</b>, <b>Weld</b>, <b>Prune</b> and <b>Deduplicate</b>; leave <b>Flatten</b>, <b>Join</b> and <b>Instance</b> off (they merge the parts you pick, or drop repeated ones), and <b>Simplify</b> off unless it is still very large. Shrink a moved export the same way.</p></div>
+    <p>The model builder includes local <b>Draco</b> compression and protects large plates and openings. Nothing is uploaded until you submit. For very large source exports, you can first use ${OGB}: <b>Weld</b>, <b>Prune</b> and <b>Deduplicate</b> on; <b>Flatten</b>, <b>Join</b>, <b>Instance</b> and <b>Simplify</b> off to keep the parts and thin panels intact. Shrink a moved export the same way.</p></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
     ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
     <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}
@@ -393,8 +402,10 @@ function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E
     ${E.src?`<div class="mlab">See-through parts</div><div class="mhint">High-confidence transparent materials are selected automatically. Review the colours and toggle any missed polycarbonate; Onshape may omit transparency metadata.</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${cadColors().slice(0,18).map(([k,n,auto])=>`<button class="mbtn" data-clear="${k}" aria-pressed="${(v.clear||[]).includes(k)}" title="${k} · ${fmtTris(n)} triangles${auto?' · detected transparent/polycarbonate':''}" style="display:flex;align-items:center;gap:6px"><i style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #fff4;background:rgb(${k.split(',').map(x=>Math.round(Math.pow(+x,1/2.2)*255)).join(',')})"></i>${(v.clear||[]).includes(k)?'clear':fmtTris(n)}${auto?' · auto':''}</button>`).join('')}</div>`:''}
     <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="0" aria-pressed="${!v.closed}">Open (net)</button><button data-top="1" aria-pressed="${!!v.closed}">Closed</button></div>
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
+    `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
+    (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
     VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
-    `<div class="mhint">How far each mechanism moves is set under Mechanisms. Hopper shape, intake zone and fuel paths come from ${h(RINFO[BASE[k]]?RINFO[BASE[k]].num:BASE[k])}, the built-in robot of this type.</div>`;}
+    `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions start at the detected roof opening. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&!['uploading','rejected','removed'].includes(sub.status)?'disabled':''}>${sub&&sub.status==='uploading'?'Retry upload':'Submit for approval'}</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
@@ -432,6 +443,8 @@ function wire(P){
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('[data-top]',b=>b.onclick=()=>{E.vals.closed=b.dataset.top==='1';render();});
+  q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
+  q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
   q('[data-clear]',b=>b.onclick=()=>{const L=E.vals.clear||(E.vals.clear=[]),k=b.dataset.clear,i=L.indexOf(k);if(i>=0)L.splice(i,1);else L.push(k);render();});
   q('#riTest',b=>b.onclick=()=>startTest());q('#riSubmit',b=>b.onclick=()=>submit());q('#riWithdraw',b=>b.onclick=()=>withdraw());}
 // a new orientation moves everything: measure again, and hinges not typed in follow their parts
@@ -521,7 +534,7 @@ function overlay(m,i,M,key){if(m.ov&&m.ov.ver===m.ver&&m.ov.key===key)return m.o
   const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:MCOL[i%MCOL.length],transparent:true,opacity:m.id===E.act?0.85:0.6,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   mesh.matrixAutoUpdate=false;m.ov={ver:m.ver,key,mesh};return mesh;}
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
-  if(E.step>=3&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){pvDraw(E.draft.key,cv,E.view.yaw);return;}
+  if((E.step>=4||!E.src)&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){pvDraw(E.draft.key,cv,E.view.yaw);return;}
   if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
   if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
     const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
@@ -533,7 +546,7 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
     for(const s of [E.src.base,...E.src.comps,...E.src.files.map(f=>f.root)])if(s){const c=s.clone();pair(s,c);c.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(matte):matte(o.material);});V3.root.add(c);}
     V3.reg=E.reg;}
   V3.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m&&m.userData&&m.userData.riColor){
-    const clear=(E.vals&&E.vals.clear||[]).includes(m.userData.riColor),transparent=m.userData.riAlpha||clear,opacity=m.userData.riAlpha?m.userData.riOpacity:clear?0.32:1;
+    const clear=(E.vals&&E.vals.clear||[]).includes(m.userData.riColor),transparent=E.vals?clear:m.userData.riAlpha,opacity=transparent?(m.userData.riAlpha?m.userData.riOpacity:0.32):1;
     if(m.transparent!==transparent||m.opacity!==opacity){m.transparent=transparent;m.opacity=opacity;m.needsUpdate=true;}}});
   V3.root.matrixAutoUpdate=false;V3.root.matrix.copy(frameMatrix());V3.root.updateMatrixWorld(true);
   const M=frameMatrix(),key=frameKey(M);V3.marks.clear();
@@ -566,6 +579,21 @@ function orbit(cv){let d=null;const box=document.createElement('div');box.style.
   cv.addEventListener('wheel',e=>{e.preventDefault();E.view.zoom=clamp(E.view.zoom*(e.deltaY<0?1.1:1/1.1),0.4,4);view3d();},{passive:false});}
 
 /* ---------------- processing: robot-frame triangles -> sim model (GLB) + profile ---------------- */
+function agitationProfile(v){return {enabled:v.agitate!==false,delay:v.agitDelay??(kind()==='turret'?0:1.5),speed:v.agitSpeed??1,stroke:clamp((v.agitStroke??100)/100,0,1),pause:v.agitPause??0.05,repeat:!!v.agitRepeat};}
+function applyInterior(P,v){const H=P.hop;if(!H||![v.hopLength,v.hopWidth,v.hopFloor,v.hopTop].every(Number.isFinite))return;
+  const old={...H},cx=v.hopCX||0,cy=v.hopCY||0,l=clamp(v.hopLength,0.16,1.4),w=clamp(v.hopWidth,0.16,1.4),floor=clamp(v.hopFloor,0.05,1.2),top=Math.max(floor+0.15,v.hopTop);
+  H.x0=r4(cx-l/2);H.x1=r4(cx+l/2);H.y0=r4(cy-w/2);H.y1=r4(cy+w/2);H.floor=r4(floor);H.top=r4(top);
+  const mx=x=>H.x0+(x-old.x0)*l/Math.max(0.01,old.x1-old.x0),my=y=>H.y0+(y-old.y0)*w/Math.max(0.01,old.y1-old.y0);
+  if(H.feed){H.feed.x=r4(mx(H.feed.x));H.feed.y=r4(my(H.feed.y));}
+  if(H.ext){H.ext.from=r4(mx(H.ext.from));H.ext.floor=H.floor;}
+  if(H.entry){H.entry.dx=-Math.min(0.10,l/3);H.entry.z=r4(Math.min(top-0.08,floor+0.16));}
+  P.hopper={x0:H.x0,x1:H.x1,y0:H.y0,y1:H.y1,z0:H.floor,z1:H.top};
+  const C=E.src&&E.hopperRegion;if(C){const O=C.opening||C,m=E.mechs.find(x=>x.type===(P.kind==='turret'?'slide':'hopper')),slide=m?m.travel:0;
+    P.netZone={x0:Math.max(H.x0,O.x0),x1:Math.min(H.x1,O.x1),y0:Math.max(H.y0,O.y0),y1:Math.min(H.y1,O.y1),rim:H.top,slide};
+    if(H.ext){if(m)H.ext.len=slide;else delete H.ext;}}
+  if(P.netZone)P.netZone.rim=H.top;
+  delete P._base;delete P._slots;
+}
 // where each mechanism goes in the model. The sim's own code moves comp_0 / comp_1 / comp_2 and 'hood' (animateComps):
 // turret shooter: comp_0 = the first turret, 'hood' = its hood, comp_1 = the first linear intake; chassis-aimed: comp_0 =
 // the first hood, comp_1 = the first slapdown, comp_2 = the first hopper slide (reversed ones sit in a mirrored wrapper).
@@ -594,13 +622,15 @@ async function buildModel(budget){budget=budget||TRI_BUDGET;
   // weld, simplify to the triangle budget, creased normals
   const welded=[];
   for(const b of buckets.values()){const P=new Float32Array(b.n*3);let o=0;for(const [V,idx] of b.src)for(let i=0;i<idx.length;i++){const q=idx[i]*3;P[o++]=V[q];P[o++]=V[q+1];P[o++]=V[q+2];}
-    b.src=null;const w=RC.weld(P,Uint32Array.from({length:b.n},(_,i)=>i),1e-4);if(w.ix.length)welded.push({b,w,scale:MeshoptSimplifier.getScale(w.V,3)||1});}
-  let err=ABS_ERR,geo=null;
-  for(let pass=0;pass<5;pass++){let total=0;geo=[];
-    for(const {b,w,scale} of welded){let I=w.ix;
-      if(I.length>300){const r=MeshoptSimplifier.simplify(w.ix,w.V,3,Math.max(36,Math.floor(w.ix.length*0.02/3)*3),Math.min(1,err/scale));I=r[0];}
-      if(!I.length)continue;total+=I.length/3;geo.push({b,w,I});}
-    if(total<=budget)break;err*=1.8;}
+    b.src=null;const w=RC.weld(P,Uint32Array.from({length:b.n},(_,i)=>i),1e-4);if(w.ix.length)welded.push({b,w});}
+  // A fixed geometry tolerance, locked planar faces and locked open borders preserve panels and intentional cutouts.
+  // Draco handles the byte budget; increasing geometric error to force a triangle target scars thin/large plates.
+  let total=0;const geo0=[],ratio=Math.min(0.95,budget/welded.reduce((n,x)=>n+x.w.ix.length/3,0));
+  for(const {b,w} of welded){let I=w.ix;
+    if(I.length>300){const locks=RC.plateLocks(w.V,w.ix);I=MeshoptSimplifier.simplifyWithAttributes(w.ix,w.V,3,new Float32Array(0),0,[],locks,Math.max(36,Math.floor(w.ix.length*ratio/3)*3),ABS_ERR,['LockBorder','ErrorAbsolute'])[0];}
+    if(!I.length)continue;total+=I.length/3;geo0.push({b,w,I});}
+  if(total>300000)throw new Error('The model still has '+fmtTris(total)+' triangles at a safe panel tolerance. Remove small CAD detail before importing.');
+  let geo=geo0;
   geo=geo.map(({b,w,I})=>({b,cn:RC.creaseNormals(w.V,I,38)}));
   // the scene: chassis + one node per mechanism at its pivot (inside its turret for a turret's hood)
   const root=new THREE.Group();root.name='robot';const chassis=new THREE.Group();chassis.name='chassis';root.add(chassis);const nodes=[];
@@ -612,11 +642,11 @@ async function buildModel(budget){budget=budget||TRI_BUDGET;
   const mats=new Map();
   for(const {b,cn} of geo){const i=b.group==='chassis'?-1:+b.group.slice(1),target=i<0?chassis:nodes[i]&&nodes[i].inner;if(!target)continue;
     const g=new THREE.BufferGeometry(),nv=cn.V.length/3;g.setAttribute('position',new THREE.BufferAttribute(cn.V,3));g.setAttribute('normal',new THREE.BufferAttribute(cn.N,3));g.setIndex(new THREE.BufferAttribute(nv<65536?Uint16Array.from(cn.ix):cn.ix,1));
-    let mt=mats.get(b.key);if(!mt){const tr=b.color[3]<0.99||((E.vals&&E.vals.clear)||[]).includes(colorKey(b.color));mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
+    let mt=mats.get(b.key);if(!mt){const tr=E.vals?(E.vals.clear||[]).includes(colorKey(b.color)):b.color[3]<0.99;mt=new THREE.MeshStandardMaterial({color:new THREE.Color(b.color[0],b.color[1],b.color[2]),metalness:0,roughness:tr?0.15:0.6});mt.name=b.key;if(tr){mt.transparent=true;mt.opacity=0.32;mt.side=THREE.DoubleSide;}mats.set(b.key,mt);}
     const mesh=new THREE.Mesh(g,mt);mesh.name=b.key;target.add(mesh);}
   let tris=0;root.traverse(o=>{if(o.isMesh)tris+=o.geometry.index.count/3;});
   const glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(root,ok,{binary:true});}catch(e){no(e);}});
-  return {glb,tris,meas,S};}
+  const compressed=await compressModel(glb);return {glb:compressed.byteLength<glb.byteLength?compressed:glb,tris,meas,S,rawSize:glb.byteLength};}
 // the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
 function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B)),v=E.vals,m=Object.assign({},meas,E.over);
   for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
@@ -626,6 +656,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
   if(v.closed)P.noNet=true;else delete P.noNet;
   if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
+  applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.hop&&P.netZone){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
       y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
     N.x0=+ (cx-v.netLength/2).toFixed(3);N.x1=+ (cx+v.netLength/2-(N.slide||0)).toFixed(3);N.y0=+ (cy-v.netWidth/2).toFixed(3);N.y1=+ (cy+v.netWidth/2).toFixed(3);}
@@ -641,33 +672,35 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
     // every turret: its place, shooter height and feed point follow its axis (9995's shooter is 5.6 cm above its turret axis)
     const T0=B.turret,list=[];
     E.mechs.forEach((x,i)=>{if(x.type!=='turret'||!S[i])return;const p=x.pivot,n=S[i].turret,hood=E.mechs.findIndex((y,j)=>S[j]&&S[j].hoodOf===i);
-      const t=Object.assign({},T0,{x:r4(p[0]),y:r4(-p[2]),z:r4(p[1]),slew:v.turretRate*DEG,shotZ:r4(p[1]+(B.shot.z-T0.z)),node:S[i].name,hood:hood>=0?S[hood].name:null,hoodSign:hood>=0?S[hood].sign:1});
+      const primary=E.mechs.find(m=>m.type==='turret'),offset=Number.isFinite(v.shotZ)?v.shotZ-(primary?primary.pivot[1]:T0.z):B.shot.z-T0.z;
+      const t=Object.assign({},T0,{x:r4(p[0]),y:r4(-p[2]),z:r4(p[1]),slew:v.turretRate*DEG,shotZ:r4(p[1]+offset),node:S[i].name,hood:hood>=0?S[hood].name:null,hoodSign:hood>=0?S[hood].sign:1});
       // its feed point: 9995's offset from its turret, turned toward the robot's centre line, kept inside the hopper
       if(P.hop&&P.hop.feed){const H=P.hop,dy=Math.abs(B.hop.feed.y-T0.y)*(t.y>0?-1:1);t.feed={x:r4(clamp(B.hop.feed.x+(t.x-T0.x),H.x0+0.05,H.x1-0.05)),y:r4(clamp(t.y+dy,H.y0+0.08,H.y1-0.08)),r:B.hop.feed.r};}
       list[n]=t;});
-    if(list[0]){Object.assign(P.turret,list[0]);sh.z=list[0].shotZ;if(list[0].feed)P.hop.feed=Object.assign({},list[0].feed);}else P.turret.slew=v.turretRate*DEG;
+    if(list[0]){Object.assign(P.turret,list[0]);sh.z=list[0].shotZ;if(list[0].feed)P.hop.feed=Object.assign({},list[0].feed);}else{P.turret.slew=v.turretRate*DEG;sh.z=r4(v.shotZ);}
     if(list.length>1)P.turrets=list;}
   else{const sp=firstOf('slap'),hp=firstOf('hopper');if(sp)P.intake.angle=sp.travel*DEG;if(hp){P.hopperSlide=hp.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=hp.travel;}
     // 5829's hood pivot is (-0.2245, 0.4578) and its shot leaves 7.6 cm behind and 6.2 cm above it
-    if(hd){sh.x=r4(v.shotX);sh.z=r4(v.shotZ);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}}
+    sh.x=r4(v.shotX);sh.z=r4(v.shotZ);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}
 }
   // everything else moves with the intake, the shooting hood or not at all
   const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
   if(gen.length)P.mechs=gen;
   return P;}
 /* ---------------- drafts ---------------- */
+// Values-only edits reuse the processed geometry. Everything that changes its frame, ownership, hinges or materials
+// belongs in this signature; preview angles and selection focus do not change the model at rest.
+function buildSignature(){return JSON.stringify([E.reg,frameKey(frameMatrix()),kind(),E.over,(E.vals&&E.vals.clear||[]).slice().sort(),E.mechs.map(m=>[m.id,m.type,m.ver,m.pivot,m.travel,m.flip,m.parent,m.drive])]);}
 function draftIndex(){try{return JSON.parse(localStorage.getItem(RI_KEYS.drafts)||'{}')||{};}catch(e){return {};}}
 function saveIndex(ix){try{localStorage.setItem(RI_KEYS.drafts,JSON.stringify(ix));return true;}catch(e){status('Browser storage is full: delete a draft first.',true);return false;}}
 async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaults());
   if(!/^\d{1,5}$/.test(v.team||'')){status('Enter your team number (digits only) before saving.',true);return false;}
-  if(!E.src){if(E.draft){await updateDraftValues();return true;}return false;}
   busy(true,'Building the robot model… (large CAD can take a minute)');
-  try{const key=E.key||('d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36));E.key=key;
-    // over the 7 MB upload limit (many parts and colours: 2910 came out 6.5 MB at 150k triangles): simplify further, in
-    // proportion to how far over it is, and build again
-    let budget=TRI_BUDGET,out=await buildModel(budget);
-    for(let k=0;k<4&&out.glb.byteLength>MAX_GLB;k++){budget=Math.floor(budget*Math.min(0.9,0.92*MAX_GLB/out.glb.byteLength));status('<span class="netwait"><span class="spin"></span>Simplifying the model further to fit 7 MB…</span>');out=await buildModel(budget);}
-    const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after simplifying (limit 7 MB)');
+  try{if(!E.src){if(E.draft){await updateDraftValues();return true;}return false;}
+    const key=E.key||('d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36));E.key=key;
+    const signature=buildSignature(),out=E.built&&E.built.key===signature?E.built.out:await buildModel(TRI_BUDGET);
+    const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after panel-safe compression (limit 7 MB). Remove small CAD detail and try again.');
+    E.built={key:signature,out};
     const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
     const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
@@ -679,14 +712,15 @@ function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
   Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed)P.noNet=true;else delete P.noNet;
+  applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
       N.x0=+(cx-v.netLength/2).toFixed(3);N.x1=+(cx+v.netLength/2-(N.slide||0)).toFixed(3);N.y0=+(cy-v.netWidth/2).toFixed(3);N.y1=+(cy+v.netWidth/2).toFixed(3);}
     const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
     if(P.kind==='dumper'&&P.dump){sh.x=r4(v.shotX);sh.z=r4(v.shotZ);P.dump.x=sh.x;P.dump.z=sh.z;}
-    if(P.kind==='turret'){P.turret.slew=v.turretRate*DEG;for(const t of P.turrets||[])t.slew=v.turretRate*DEG;}}
+    if(P.kind==='turret'){const dz=v.shotZ-sh.z;sh.z=v.shotZ;P.turret.slew=v.turretRate*DEG;if(P.turret.shotZ!=null)P.turret.shotZ=v.shotZ;for(const t of P.turrets||[]){t.slew=v.turretRate*DEG;if(t.shotZ!=null)t.shotZ+=dz;}}}
   d.info.num=v.team;d.info.name=v.name;d.vals=Object.assign({},v);d.at=Date.now();await riPut('drafts',d.key,d);
-  const ix=draftIndex();ix[d.key]=Object.assign(ix[d.key]||{},{profile:P,info:d.info,vals:d.vals});saveIndex(ix);
+  const ix=draftIndex();ix[d.key]=Object.assign(ix[d.key]||{},{profile:P,info:d.info,vals:d.vals});if(!saveIndex(ix))throw new Error('could not save the draft index');
   const buf=await riGet('glb','draft:'+d.key);await register(d.key,buf);status('Saved.');}
 async function openDraft(key){const d=await riGet('drafts',key).catch(()=>null);if(!d){status('That draft is not in this browser any more.',true);return;}
   E.src=null;E.mechs=[];E.draft=d;E.key=key;E.kindSet=d.kind;E.vals=Object.assign(defaults(),d.vals);const buf=await riGet('glb','draft:'+key);await register(key,buf);if(d.sub&&d.sub.id)refreshStatus();go(3);}
@@ -698,7 +732,7 @@ async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draf
   Object.assign(P,extra?{key,model:'comm:'+key,_community:true}:{key,model:'draft:'+key,_draft:true,_from:d.base});ROBOTS[key]=P;
   const I=extra?extra.info:d.info;RINFO[key]={num:clean(I.num,8),name:clean(I.name),loc:clean(I.loc||(extra?'Community robot':'Draft · not published'),60),tags:(I.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(key))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,key);
-  if(glb){const g=await new Promise((ok,no)=>GLL.parse(glb.slice?glb.slice(0):glb,'',ok,no));PV.models[P.model]=prepRobotModel(g.scene,P.model);}
+  if(glb){const g=await riParse(glb.slice?glb.slice(0):glb);PV.models[P.model]=prepRobotModel(g.scene,P.model);}
   pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
 // a robot's preview leaves the shared preview scene too (a preview only dropped from PV.objs stayed in the scene, always
 // visible, and was drawn into every robot tile)
@@ -706,7 +740,9 @@ function pvDrop(k){const o=PV.objs[k];if(o){if(o.parent)o.parent.remove(o);}dele
 function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
 
 /* ---------------- test drive ---------------- */
-function startTest(){const d=E.draft;if(!d||E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
+async function startTest(){if(E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
+  const changed=E.vals&&E.draft&&JSON.stringify(E.vals)!==JSON.stringify(E.draft.vals),geometry=E.src&&E.draft&&(!E.built||E.built.key!==buildSignature());
+  if((changed||geometry)&&!(await saveDraft()))return;const d=E.draft;if(!d)return;
   if(!E.prev&&!(RP._draft||RP._community))E.prev=rkey();
   status(`<span class="netwait"><span class="spin"></span>Loading ${h(d.info.name)}…</span>`);
   swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;});}

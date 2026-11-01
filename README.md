@@ -790,9 +790,11 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
    - **Hinge**: click where it turns (the red dot and line), or type it. Check **Direction**, **Travel** and **Try it**.
    The robot type follows: a turret makes it a turret shooter, otherwise pick chassis-aimed.
 4. **Values.** Name, team number, mass, inertia, intake rate, hopper capacity and belt speed, fire rate (per turret),
-   flywheel spin-up and idle, hood speed and travel, shot range, turret speed.
+   flywheel spin-up and idle, hood speed and travel, shot range, turret speed. Check the estimated shooter exit height,
+   hopper interior and roof opening; net span/height and intake agitation are editable. Transparency changes preview live.
 5. **Save draft.** The page builds the sim model (the CAD's own swerve modules cut out so the sim's MK5n modules show,
-   bumpers tagged for the alliance colour, simplified to 150k triangles) and keeps it in this browser.
+   bumpers tagged for the alliance colour, simplified toward 150k triangles with protected plate edges and cutouts,
+   then locally Draco-compressed) and keeps it in this browser.
 6. **Test robot** drops you into free drive with it, hopper loaded (bar: Load fuel, Reset robot, Back to editor; Esc goes
    back too). The bar shows the fuel on board and, while shoot is held, why it is not firing (spinning up, aiming, out of
    range, hopper empty…).
@@ -801,7 +803,8 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
    approved, or not approved with the owner's reason).
 
 Drafts and community robots are singleplayer only (online and splitscreen switch back to a built-in robot), are not
-ranked on the leaderboard, and use the hopper shape, intake zone and fuel paths of the built-in robot of their type. A
+ranked on the leaderboard. Their hopper interior is estimated from the CAD and editable; intake and feed mechanisms
+start with the built-in robot of their type. A
 "drive base only" robot is not offered yet (the sim always draws those as its MK5n base).
 
 **For the owner:** `/admin` → **Robots** lists submissions (waiting first) with **Test in sim** (opens the site with

@@ -60,6 +60,88 @@ function measure(meshes, extra, opts) {
 }
 function area(V, a, b, c) { const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; return Math.sqrt(nx * nx + ny * ny + nz * nz) / 2; }
 
+// Preserve large planar face boundaries, including cutout rims and both sides of thin plates. Coplanar interior
+// triangles can simplify safely, but the outline cannot collapse across the thickness or tear open.
+// Coplanar but disconnected bolt heads are separate faces: their combined area must not lock the whole assembly.
+function plateLocks(V, ix, minArea = 0.015) {
+  const planes = new Map(), nv = V.length / 3, lock = new Uint8Array(nv), parent = new Int32Array(nv).fill(-1), sums = new Float64Array(nv);
+  const count = new Uint8Array(nv), next = new Int32Array(nv), prev = new Int32Array(nv), visited = new Uint8Array(nv);
+  function plane(t) {
+    const a = ix[t] * 3, b = ix[t + 1] * 3, c = ix[t + 2] * 3;
+    const ux = V[b] - V[a], uy = V[b + 1] - V[a + 1], uz = V[b + 2] - V[a + 2], vx = V[c] - V[a], vy = V[c + 1] - V[a + 1], vz = V[c + 2] - V[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const n = Math.hypot(nx, ny, nz); if (n < 1e-12) return null;
+    nx /= n; ny /= n; nz /= n;
+    const sign = Math.abs(nx) >= Math.abs(ny) && Math.abs(nx) >= Math.abs(nz) ? nx : Math.abs(ny) >= Math.abs(nz) ? ny : nz;
+    if (sign < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    return [Math.round(nx * 1000) + ',' + Math.round(ny * 1000) + ',' + Math.round(nz * 1000) + ',' + Math.round((nx * V[a] + ny * V[a + 1] + nz * V[a + 2]) * 2000), n / 2];
+  }
+  for (let t = 0; t < ix.length; t += 3) { const p = plane(t); if (!p) continue; let group = planes.get(p[0]); if (!group) planes.set(p[0], group = []); group.push(t, p[1]); }
+  const find = v => { while (parent[v] !== v) { parent[v] = parent[parent[v]]; v = parent[v]; } return v; };
+  for (const group of planes.values()) {
+    for (let i = 0; i < group.length; i += 2) { const t = group[i]; for (let k = 0; k < 3; k++) { const v = ix[t + k]; if (parent[v] < 0) parent[v] = v; }
+      const a = find(ix[t]); parent[find(ix[t + 1])] = a; parent[find(ix[t + 2])] = a;
+    }
+    for (let i = 0; i < group.length; i += 2) sums[find(ix[group[i]])] += group[i + 1];
+    const edges = new Map();
+    for (let i = 0; i < group.length; i += 2) { const t = group[i]; if (sums[find(ix[t])] < minArea) continue;
+      for (let k = 0; k < 3; k++) { const a = ix[t + k], b = ix[t + (k + 1) % 3], key = Math.min(a, b) * nv + Math.max(a, b); edges.set(key, (edges.get(key) || 0) + 1); }
+    }
+    const boundary = [];
+    const link = (a, b) => { if (!count[a]) { boundary.push(a); next[a] = b; } else prev[a] = b; count[a]++; };
+    for (const [key, n] of edges) if (n !== 2) { const a = Math.floor(key / nv), b = key % nv; link(a, b); link(b, a); }
+    // Keep corners, junctions and extrema of each outline/hole. Allow redundant vertices along straight or gently
+    // curved edges to collapse at the fixed error tolerance, instead of retaining every CAD tessellation segment.
+    for (const v of boundary) { if (count[v] !== 2) { lock[v] = 1; continue; }
+      const a = next[v] * 3, b = prev[v] * 3, p = v * 3, ax = V[a]-V[p], ay = V[a+1]-V[p+1], az = V[a+2]-V[p+2], bx = V[b]-V[p], by = V[b+1]-V[p+1], bz = V[b+2]-V[p+2];
+      if ((ax*bx+ay*by+az*bz) / (Math.hypot(ax,ay,az)*Math.hypot(bx,by,bz)||1) > -0.98) lock[v] = 1;
+    }
+    for (const v of boundary) { if (visited[v]) continue; const todo = [v], extrema = new Int32Array(6).fill(v);
+      while (todo.length) { const q = todo.pop(); if (visited[q]) continue; visited[q] = 1;
+        for (let k = 0; k < 3; k++) { if (V[q*3+k] < V[extrema[k*2]*3+k]) extrema[k*2] = q; if (V[q*3+k] > V[extrema[k*2+1]*3+k]) extrema[k*2+1] = q; }
+        if (count[q] === 2) { if (!visited[next[q]]) todo.push(next[q]); if (!visited[prev[q]]) todo.push(prev[q]); }
+      }
+      for (const q of extrema) lock[q] = 1;
+    }
+    for (const v of boundary) { count[v] = 0; visited[v] = 0; }
+    for (let i = 0; i < group.length; i += 2) { const t = group[i]; for (let k = 0; k < 3; k++) { const v = ix[t + k]; parent[v] = -1; sums[v] = 0; } }
+  }
+  return lock;
+}
+
+// An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
+// point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
+function hopperRegion(meshes, M) {
+  if (!M || !(M.frameHX > 0.1) || !(M.frameHY > 0.1)) return null;
+  const x0 = -M.frameHX + 0.01, x1 = M.frameHX - 0.01, y0 = -M.frameHY + 0.01, y1 = M.frameHY - 0.01;
+  const nx = 24, ny = 24, dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, cover = new Uint8Array(nx * ny), heights = new Map(), roof = M.heightCAD - 0.06;
+  for (const m of meshes) for (let t = 0; t < triCount(m); t++) {
+    const V = m.V, a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
+    const ax = V[a], az = -V[a + 2], bx = V[b], bz = -V[b + 2], cx = V[c], cz = -V[c + 2];
+    const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(den) < 1e-10) continue;
+    const ar = area(V, a, b, c), projected = Math.abs(den) / 2;
+    if (projected < ar * 0.85) continue;
+    const h = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, px = (ax + bx + cx) / 3, py = (az + bz + cz) / 3;
+    if (px >= x0 && px <= x1 && py >= y0 && py <= y1 && h > 0.12 && h < M.heightCAD * 0.75) {
+      const k = Math.round(h * 100); heights.set(k, (heights.get(k) || 0) + projected);
+    }
+    if (Math.max(V[a + 1], V[b + 1], V[c + 1]) < roof) continue;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx, cx) - x0) / dx)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - x0) / dx));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - y0) / dy)), j1 = Math.min(ny - 1, Math.floor((Math.max(az, bz, cz) - y0) / dy));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = x0 + (i + 0.5) * dx, y = y0 + (j + 0.5) * dy, u = ((bz - cz) * (x - cx) + (cx - bx) * (y - cz)) / den, v = ((cz - az) * (x - cx) + (ax - cx) * (y - cz)) / den;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) cover[i * ny + j] = 1;
+    }
+  }
+  let floor = 0.18, best = 0; for (const [h, a] of heights) if (a > best) { best = a; floor = h / 100 + 0.005; }
+  const top = Math.max(floor + 0.16, M.heightCAD - 0.01), rows = new Int16Array(ny); let opening = null, areaMax = 0, covered = 0;
+  for (let i = 0; i < nx; i++) {
+    for (let j = 0; j < ny; j++) { covered += cover[i * ny + j]; rows[j] = cover[i * ny + j] ? 0 : rows[j] + 1; }
+    for (let a = 0; a < ny; a++) { let width = nx; for (let b = a; b < ny; b++) { width = Math.min(width, rows[b]); const area = width * (b - a + 1); if (area > areaMax) { areaMax = area; opening = { x0: x0 + (i + 1 - width) * dx, x1: x0 + (i + 1) * dx, y0: y0 + a * dy, y1: y0 + (b + 1) * dy }; } } }
+  }
+  return { x0, x1, y0, y1, floor, top, cover: covered / cover.length, opening, floorDetected: best > 0.02 };
+}
+
 /* Sort the fixed model's triangles the way build_robot.mjs does: the CAD's own swerve modules are cut out (the sim
    draws MK5n modules at the measured positions), everything low and outside the frame is bumper, the rest is kept.
    Returns per mesh {keep, bumper} index arrays, and the bumper colour (the colour with the most area in that band). */
@@ -69,14 +151,24 @@ function sortChassis(meshes, M, opts) {
   const fx = M.frameHX, fz = M.frameHY, can = fx != null && fz != null;
   const RM2 = RM * RM, inMod = (x, y, z) => { if (y >= HM) return false; for (let i = 0; i < mc.length; i++) { const dx = x - mc[i].x, dz = z - mc[i].z; if (dx * dx + dz * dz < RM2) return true; } return false; };
   const isBump = (x, y, z) => can && y < top && (Math.abs(x) > fx + 0.004 || Math.abs(z) > fz + 0.004);
+  // The module clearance cylinders can overlap the inner bumper skin. Identify its main material before cutting
+  // wheels out, so that clearance cannot punch random holes in the original bumper (or fill its deliberate gaps).
+  const bumperAreas = new Map();
+  for (const m of meshes) { const V = m.V, col = (m.color || [0.5, 0.5, 0.5, 1]).slice(0, 3).map(v => v.toFixed(3)).join(',');
+    for (let t = 0; t < triCount(m); t++) { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
+      if (isBump((V[a] + V[b] + V[c]) / 3, (V[a + 1] + V[b + 1] + V[c + 1]) / 3, (V[a + 2] + V[b + 2] + V[c + 2]) / 3)) bumperAreas.set(col, (bumperAreas.get(col) || 0) + area(V, a, b, c));
+    }
+  }
+  let bumperMain = null, bumperArea = 0; for (const [col, a] of bumperAreas) if (a > bumperArea) { bumperArea = a; bumperMain = col; }
   const byCol = new Map(), out = [];
   let cut = 0;
   for (const m of meshes) { const V = m.V, n = triCount(m), keep = new Uint32Array(n * 3), bump = new Uint32Array(n * 3), col = m.color || [0.5, 0.5, 0.5, 1];
     const ck = col.slice(0, 3).map(v => v.toFixed(3)).join(','); let nk = 0, nb = 0, ba = 0;
     for (let t = 0; t < n; t++) { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
       const x = (V[a] + V[b] + V[c]) / 3, y = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3;
-      if (inMod(x, y, z)) { cut++; continue; }
-      if (isBump(x, y, z)) { bump[nb++] = a / 3; bump[nb++] = b / 3; bump[nb++] = c / 3; ba += area(V, a, b, c); }
+      const bumper = isBump(x, y, z);
+      if (inMod(x, y, z) && !(bumper && ck === bumperMain)) { cut++; continue; }
+      if (bumper) { bump[nb++] = a / 3; bump[nb++] = b / 3; bump[nb++] = c / 3; ba += area(V, a, b, c); }
       else { keep[nk++] = a / 3; keep[nk++] = b / 3; keep[nk++] = c / 3; } }
     if (nb) byCol.set(ck, (byCol.get(ck) || 0) + ba);
     out.push({ keep: keep.slice(0, nk), bumper: bump.slice(0, nb) }); }
@@ -467,5 +559,5 @@ function diffPoses(meshesA, meshesB, opts) {
   return { groups: keep, fixed, bent, pieces: nPieces, notes };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe };
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, hopperRegion };
 })(typeof window !== 'undefined' ? window : globalThis);

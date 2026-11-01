@@ -1525,7 +1525,7 @@ function hpThrow(al,o){const h=hubOf(al);if(!h)return false;const [x0,y0]=hpLoc(
   const v=sol.v*(1+gauss()*0.05),az=Math.atan2(dy,dx)+gauss()*0.04,e=el+gauss()*0.035;
   Object.assign(o,{st:'air',x:x0,y:y0,z:z0,vx:v*Math.cos(e)*Math.cos(az),vy:v*Math.cos(e)*Math.sin(az),vz:v*Math.sin(e),kd:HP_SH.k,lift:0,from:null,shot:false,hp:al,inHub:null,sl:0});return true;}
 /* ---------- hopper: held fuel is simulated inside the hopper (robot frame: x fwd, y left, z up, metres from floor) ---------- */
-Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
+Object.assign(RS,{armJam:0,armW:0,pack:0,hb:[],intakeQ:[],ax:0,ay:0,pvx:0,pvy:0,pw:0,fw:0,fwT:0,slide:0,jam:0,full:false,fullBuzz:false,rumbleT:-9,feeding:false,aimX:0,aimY:0,aligning:false,dumpReady:false});
 function hopFront(){const H=RP.hop;return H.x1+(H.ext?H.ext.len*RS.slide:0);}
 /* 5829 slapdown inside the hopper, from its CAD. Every triangle of the slapdown (rollers, cross tube, side plates) is
    sampled into a 1 cm voxel grid around its pivot in the retracted pose and turned into a distance field. Each step the
@@ -1587,6 +1587,29 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
     if(dv>0&&rz2>0){o.hvx+=tx*dv;o.hvz+=tz*dv;}}}}
 function hopFloor(x){const H=RP.hop;return (H.ext&&x>=H.ext.from)?H.ext.floor:H.floor;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
+// The rollers carry the same fuel from its actual mouth position to the hopper entrance. Holding it on the belt when
+// the entrance is packed prevents both teleporting through the pile and accepting more than the robot can hold.
+function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ;if(!H||RS.held+Q.length>=RP.cap)return false;
+  const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y;
+  const x=dx*c+dy*s,y=-dx*s+dy*c,z=o.z-(b.tz||0);
+  for(const q of Q)if(Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*BALL_R)return false;
+  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,itX:x,itY:y,itZ:z,itD:0,itLen:0,
+    itY1:clamp(ly,H.y0+BALL_R+0.01,H.y1-BALL_R-0.01)});Q.push(o);return true;}
+function intakeRelease(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
+  Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry,vy:b.vy+(b.w||0)*rx,vz:0,from:b,fromT:simTime,sl:0});}
+function stepIntake(dt){const Q=RS.intakeQ,H=RP.hop,R=BALL_R;
+  for(let i=Q.length-1;i>=0;i--){const o=Q[i];if(!RS.rollersOn||RS.eject){intakeRelease(o);Q.splice(i,1);continue;}
+    const tx=clamp(hopFront()+H.entry.dx,H.x0+R,hopFront()-R),ty=o.itY1,tz=clamp(H.entry.z,H.floor+R,H.top-R);
+    // Lift outside the front wall, then hand over to the hopper belt. The guide follows the deployed intake.
+    const mid=Math.max(tx+2*R,o.itX-0.05),lift=Math.hypot(o.itX-mid,tz-o.itZ),run=Math.hypot(tx-mid,ty-o.itY),len=lift+run;
+    let d=Math.min(len,o.itD+2.5*dt),x,y,z;
+    if(d<lift){const u=d/Math.max(lift,1e-6);x=o.itX+(mid-o.itX)*u;y=o.itY;z=o.itZ+(tz-o.itZ)*u;}
+    else{const u=clamp((d-lift)/Math.max(run,1e-6),0,1);x=mid+(tx-mid)*u;y=o.itY+(ty-o.itY)*u;z=tz;}
+    if(!hopFree(x,y,z))continue;
+    let clear=true;for(const q of Q)if(q!==o&&Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*R*0.95){clear=false;break;}if(!clear)continue;
+    o.itD=d;o.hx=x;o.hy=y;o.hz=z;
+    if(d>=len){Object.assign(o,{st:'held',hvx:H.entry.vx*0.6,hvy:0,hvz:H.entry.vz});RS.hb.push(o);RS.held=RS.hb.length;Q.splice(i,1);onIntake();}}
+}
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
 function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.hp=null;const E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
@@ -1596,7 +1619,7 @@ function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.
   if(!spot)return false;
   o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);RS.held=RS.hb.length;return true;}
 function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);RS.held=RS.hb.length;}
-function hopClear(){RS.hb.length=0;RS.held=0;}
+function hopClear(){for(const o of RS.intakeQ)intakeRelease(o);RS.intakeQ.length=0;RS.hb.length=0;RS.held=0;}
 // match preload: up to 8 fuel already in the robot (extra fuel, not taken from the field)
 function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP.hop;hopClear();
   const nx=Math.max(1,Math.floor((hopFront()-H.x0-0.01)/0.155)),ny=Math.max(1,Math.floor((H.y1-H.y0-0.01)/0.155));
@@ -1610,7 +1633,7 @@ function stepHopper(dt){
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
   if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
-  RS.jam=0;RS.pack=0;const n=RS.hb.length;
+  stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
     RS.netPts=netField(z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
@@ -1763,38 +1786,44 @@ function solveShot(d,dz,el){const ge=el*100,gz=dz*20,e0=Math.floor(ge),z0=Math.f
 /* intake / outpost / shooting control, 50 Hz */
 function stepMech(dt){
   if(!hasMech()){RS.held=0;return;}
-  player.m=S.mass+RS.held*BALL_M;player.I=S.moi+RS.held*BALL_M*0.07; // fuel in the hopper is real weight too
-  const b=player,c=Math.cos(b.th),s=Math.sin(b.th);
+  const carried=RS.held+RS.intakeQ.length;player.m=S.mass+carried*BALL_M;player.I=S.moi+carried*BALL_M*0.07; // fuel on the intake and in the hopper is real weight too
+  const b=player,c=Math.cos(b.th),s=Math.sin(b.th),AG=RP.agitation||{},agSpeed=clamp(AG.speed??1,0.25,3),agPause=clamp(AG.pause??0.05,0,1);
+  RS.shootT=RS.shoot?RS.shootT+dt:0;
   if(RP.intake.type==='slide'){ // 9995 pushout (MotionMagic: 80 rot/s cruise, 80 rot/s^2)
     const P=RP.push;if(AM.on){if(AM.push==='ext')RS.pushT=P.ext;else if(AM.push==='ret')RS.pushT=P.ret;}else if(RS.want)RS.pushT=P.ext;else if(RS.retract)RS.pushT=P.ret;
     /* agitate while shooting: in to agitIn (20 cm out, not flush: a full stroke crushed a full hopper) and back out. It turns
        around when it gets there or when packed fuel stops it for 0.15 s; pushing on (it is compliant and stalls) kept the
        pile squeezed for as long as RT was held, lifting the fuel over the turret feed out of reach: a jam. */
-    if(AM.on?AM.agit:RS.shoot&&!RS.want){
-      if(RS.agit===0)RS.agit=1;const tgt=RS.agit===1?(P.agitIn??P.flush):P.ext;RS.pushT=tgt;
+    if(AG.enabled!==false&&(AM.on?AM.agit:RS.shoot&&!RS.want&&RS.shootT>=(AG.delay??0))){
+      if(RS.agit===0)RS.agit=1;const inside=AG.stroke==null?(P.agitIn??P.flush):P.ext*(1-clamp(AG.stroke,0,1)),tgt=RS.agit===1?inside:P.ext;RS.pushT=tgt;
       const there=Math.abs(RS.push-tgt)<0.004,stalled=!there&&Math.abs(RS.pushV)<0.01;RS.agitStall=stalled?(RS.agitStall||0)+dt:0;
-      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>0.05||RS.agitStall>0.15){RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}
+      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>agPause||RS.agitStall>0.15){RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}
     else if(RS.agit){RS.agit=0;RS.pushT=P.ext;}
     // agitating moves faster (120 rot/s, 320 rot/s^2: about 0.66 s in and out) than deploying and retracting
-    const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120:80)*PUSH_M_PER_ROT,amax=(ag?320:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
+    const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120*agSpeed:80)*PUSH_M_PER_ROT,amax=(ag?320*agSpeed:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
     let nv=RS.pushV+clamp(vt-RS.pushV,-amax*dt,amax*dt);if(nv<0&&RS.jam>0.004)nv=0; // compliant: stalls against packed fuel
     RS.pushV=nv;RS.push=clamp(RS.push+nv*dt,0,P.ext);if(Math.abs(err)<0.002&&Math.abs(nv)<0.05){RS.push=RS.pushT;RS.pushV=0;}
     RS.deploy=RS.push/P.ext;RS.slide=RS.deploy;RS.rollersOn=(AM.on?AM.roll:RS.want||RS.shoot)&&RS.push>0.2;}
   else{ // 5829 slapdown: LT puts it down and it stays down; LB retracts; shooting > 3 s slow-retracts it
     if(AM.on){if(AM.slapT!=null){RS.slapT=AM.slapT;RS.slapRate=AM.slapRate;}}   // an auto's slapdown commands (the robot code's own timing)
     else{if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}}
-    RS.shootT=RS.shoot?RS.shootT+dt:0;
     // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): 1.5 s after RT the
     // slapdown starts in and comes in as far as the fuel lets it (see hopSlap), so how far it goes
     // follows how much fuel is left, and the plate keeps the fuel packed toward the shooter as it empties
     // it waits AGIT_DELAY after RT is pressed before it starts coming in
-    if(!AM.on&&RS.shoot&&!RS.want&&RS.slapT>0&&RS.shootT>=AGIT_DELAY){RS.slapT=0;RS.slapRate=1/2.5;}
+    const agit=!AM.on&&AG.enabled!==false&&RS.shoot&&!RS.want&&RS.shootT>=(AG.delay??AGIT_DELAY),inside=1-clamp(AG.stroke??1,0,1);
+    if(agit&&(RS.slapT>inside||RS.agit)){
+      if(AG.repeat){if(!RS.agit)RS.agit=1;const target=RS.agit===1?inside:1;RS.slapT=target;
+        if(Math.abs(RS.deploy-target)<0.004){RS.agitWait+=dt;if(RS.agitWait>=agPause){RS.agit=RS.agit===1?2:1;RS.agitWait=0;}}}
+      else RS.slapT=inside;
+      RS.slapRate=agSpeed/2.5;
+    }else if(!agit){RS.agit=0;RS.agitWait=0;}
     const e=RS.slapT-RS.deploy,stall=e<0&&RS.armJam>0.008,d0=RS.deploy;   // fuel it cannot push any further: the motor stalls
     if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
     // the intake rollers spin with LT and while the slapdown agitates (RT), so fuel on the slapdown is fed back over it
     // into the hopper (an auto runs them only when it runs the robot code's intake command);
     // fuel is picked up off the floor only when it is down
-    RS.slapSpin=AM.on?AM.roll:RS.want||(RS.shoot&&RS.shootT>=AGIT_DELAY);RS.rollersOn=RS.slapSpin&&RS.deploy>0.95;}
+    RS.slapSpin=AM.on?AM.roll:RS.want||(RS.shoot&&RS.shootT>=(AG.delay??AGIT_DELAY));RS.rollersOn=RS.slapSpin&&RS.deploy>0.95;}
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
   const al=ownAl(),opx=ax(b.x),opy=ay(b.y);
@@ -1991,7 +2020,7 @@ const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1);let GORD=new I
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
-  const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held<RP.cap;
+  const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held+RS.intakeQ.length<RP.cap;
     const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=I.halfW;}ins.push(it);}
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
@@ -2018,7 +2047,7 @@ function stepBallsRebuilt(dt0,full){
     let inMouth=null,got=false;
     for(const it of ins){if(!it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){inMouth=it;if(it.c)useCtx(it.c);
-        if(RS.capTok>=1){if(hopAdd(o,ly)){RS.capTok-=1;onIntake();got=true;}else{RS.full=true;inMouth=null;}}
+        if(RS.capTok>=1){if(intakeCapture(o,ly)){RS.capTok-=1;got=true;}else{RS.full=RS.held+RS.intakeQ.length>=RP.cap;}}
         else{const pull=Math.min(1,dt*30);o.vx+=(P.vx-2.5*it.pc-o.vx)*pull;o.vy+=(P.vy-2.5*it.ps-o.vy)*pull;o.sl=0;}
         if(SPLIT)useCtx(SPLIT.c[0]);break;}}
     if(got)continue;
@@ -4187,7 +4216,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
     balls.forEach((o,i)=>{const st=o.st||'floor';
       if(st==='hub'){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       const pmw=(o.own&&own.get(o.own))||pmw0;
-      if(st==='held'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
+      if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
@@ -4398,7 +4427,7 @@ $('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}$('rGo').textCon
    is part of your seat in the room, which still goes through the room (rejoin / reopen). */
 function swapRobot(k,cb){const P=ROBOTS[k];if(!P)return;
   if(SPLIT&&SPLIT.online){S.robot=k;S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();setTimeout(()=>location.reload(),60);return;}
-  pvLoadAll();const model=P.kind==='none'?null:(P.model===RP.model&&ROBOT3D)||PV.models[P.model],cad=CAD||PV.cad;
+  pvLoadAll();const model=P.kind==='none'?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
   if(!FMAP.ready||!MODS3D||(P.kind==='none'?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
   if(SPLIT)endSplit();
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
@@ -5007,7 +5036,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   // fuel: world cm, except fuel held or feeding in a robot, which goes out in that robot's frame with the holder's id
   // (H = netId + 1), so every page draws it inside the robot where that page shows the robot
   const n=ballMesh?balls.length:0,B=new Int16Array(n*3),H=new Uint16Array(n),im=ballMesh?ballMesh.instanceMatrix.array:null,hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
-  for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed')&&ob.own?hold.get(ob.own)||0:0;
+  for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed'||ob.st==='intake')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
     const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
@@ -5130,6 +5159,12 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
 /* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
    they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
    -1 for a replay, where every robot is drawn from the snapshots. */
+// Centimetre snapshot rounding is visible on resting fuel, including inside a moving robot. Filter that slow motion
+// in its own coordinate frame. Shots remain unfiltered; catches, releases and replay seeks start at the new pose.
+function netFuelPose(o,x,y,z,owner,speed,dt,t){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
+  const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.055)*(1-clamp((speed-0.8)/1.2,0,1));
+  o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;o.nOwner=owner;o.nT=t;
+  if(owner){o.hx=o.nX;o.hy=o.nY;o.hz=o.nZ;}else{o.x=o.nX;o.y=o.nY;o.z=o.nZ;}}
 function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
   for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
     if(c&&c!==SPLIT.c[0]&&(c.S.robot!==rB[1]||c.S.alliance!==rB[2])){netDropCtx(c);c=null;}   // that driver changed seat or robot
@@ -5167,10 +5202,11 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
   const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
-  const fspan=sameN&&b!==a?(b.at-a.at)/1000:0;   // host seconds between the two snapshots (for fuel velocity)
-  for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2];if(z1===-32768){o.st='hub';continue;}const z0=BA[k*3+2],hb=HB[k];
+  const fspan=sameN&&b!==a?(b.at-a.at)/1000:0,ft=Lr(a.s.st,b.s.st)+ext;   // host seconds between the two snapshots (for fuel velocity)
+  for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2];if(z1===-32768){o.st='hub';o.nOwner=-1;continue;}const z0=BA[k*3+2],hb=HB[k];
+    const speed=fspan>0?Math.hypot(BB[k*3]-BA[k*3],BB[k*3+1]-BA[k*3+1],z1-z0)/100/fspan:0;
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
-      o.st='held';o.own=c.RS;o.hx=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.hy=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.hz=(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100;c.RS.hb.push(o);continue;}
+      o.st='held';o.own=c.RS;netFuelPose(o,(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100,(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100,(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100,hb,speed,dt,ft);c.RS.hb.push(o);continue;}
     const uu=z0===-32768||HA[k]?1:u;o.st='air';o.own=null;o.x=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.y=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.z=(z0===-32768?z1:z0+(z1-z0)*uu)/100;
     // like the robots: fuel moving between the two snapshots is carried forward along that motion (ext s), so shots and
     // rolling fuel show about where they are now (fuel that just left a robot or just appeared is not)
@@ -5180,7 +5216,8 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
     if(ext>0&&fspan>0&&z0!==-32768&&!HA[k]){const vx=(BB[k*3]-BA[k*3])/100/fspan,vy=(BB[k*3+1]-BA[k*3+1])/100/fspan,vz=(z1-z0)/100/fspan,sp=Math.hypot(vx,vy,vz),g=clamp((sp-0.8)/1.2,0,1);
       if(g>0){const e=ext*g;o.x+=vx*e;o.y+=vy*e;
         // in the air it also falls: the snapshot pair gives its speed at their midpoint, gravity bends the rest
-        const fly=o.z>BALL_R+0.03||Math.abs(vz)>0.5;o.z=Math.max(BALL_R,o.z+vz*e-(fly?9.81*(0.5*e*e+e*(u-0.5)*fspan):0));}}}
+        const fly=o.z>BALL_R+0.03||Math.abs(vz)>0.5;o.z=Math.max(BALL_R,o.z+vz*e-(fly?9.81*(0.5*e*e+e*(u-0.5)*fspan):0));}}
+    netFuelPose(o,o.x,o.y,o.z,0,o.z>BALL_R+0.03?2:speed,dt,ft);}
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
@@ -5546,5 +5583,5 @@ if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA
 loadRobotModels();
 setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
-window.__sim={player,battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
+window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>

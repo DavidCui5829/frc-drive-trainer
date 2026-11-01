@@ -9,6 +9,8 @@ source ./run_test.sh
 node runner.test.mjs || fail=1
 node robotsubmit.test.mjs || fail=1
 node cfedge.test.mjs || fail=1
+node cadquality.mjs || fail=1
+node fuelview.test.mjs || fail=1
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run full.mjs "$D" $r $f; done; done
 run intk.mjs "$D" 5829
 run intk.mjs "$D" 9995
@@ -66,6 +68,8 @@ run admin.mjs
 run battery.mjs "$D"
 run robotswap.mjs "$D"
 run robotedit.mjs "$D"
+run importimprovements.mjs "$D"
+run fueltransfer.mjs "$D"
 run robotsubmit.mjs "$D"
 run robotglb.mjs "$D"
 run robotmulti.mjs "$D"
