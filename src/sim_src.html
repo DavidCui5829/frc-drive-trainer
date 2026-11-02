@@ -1612,6 +1612,7 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H|
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*BALL_R)return false;
   Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,hvx:((o.vx||0)-b.vx)*c+((o.vy||0)-b.vy)*s+(b.w||0)*y,hvy:-((o.vx||0)-b.vx)*s+((o.vy||0)-b.vy)*c-(b.w||0)*x,hvz:o.vz||0});Q.push(o);return true;}
 function intakeRelease(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
+  {const v=Math.hypot(o.hvx||0,o.hvy||0,o.hvz||0);if(v>2.5){const k=2.5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}if((o.hvz||0)>1)o.hvz=1;}   // let go by the rollers: no launch
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry+(o.hvx||0)*c-(o.hvy||0)*s,vy:b.vy+(b.w||0)*rx+(o.hvx||0)*s+(o.hvy||0)*c,vz:o.hvz||0,from:null,sl:0});}
 function intakeLooseContact(o){if(!RS.intakeQ.length)return;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,x=dx*c+dy*s,y=-dx*s+dy*c,w=b.w||0;
   const a={hx:x,hy:y,hz:o.z-(b.tz||0),hvx:(o.vx-b.vx)*c+(o.vy-b.vy)*s+w*y,hvy:-(o.vx-b.vx)*s+(o.vy-b.vy)*c-w*x,hvz:o.vz||0};let hit=false;
@@ -1628,10 +1629,16 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
     shooterFuelContact(o);for(const q of RS.hb)RobotIntake.fuelContact(o,q);
     for(let j=i+1;j<Q.length;j++)RobotIntake.fuelContact(o,Q[j]);
-    const inside=intakeWithinHopper(o);
+    const inside=intakeWithinHopper(o),canIn=inside&&o.hx<T.ax-R&&RS.capTok>=1&&intakeStorageClear(o);
+    // The channel is one fuel high (the upper roller above it) and ends at the hopper: fuel lifted by the fuel behind it
+    // stays under the roller, and fuel that cannot be handed in (hopper full or the spot taken) waits at the end. Both
+    // used to leave the channel with the rollers' speed along the climbing path and fly up, over the net (6.5 m/s up
+    // measured on a full 5829) or out in front of the intake.
+    {const hh=RobotIntake.height(o,T),roof=R+0.02;if(hh>roof){const d=hh-roof;o.hx-=T.nx*d;o.hz-=T.nz*d;const vn=o.hvx*T.nx+o.hvz*T.nz;if(vn>0){o.hvx-=T.nx*vn;o.hvz-=T.nz*vn;}}
+      const pr=RobotIntake.progress(o,T);if(!canIn&&pr>T.length){const d=pr-T.length;o.hx-=T.ux*d;o.hz-=T.uz*d;const vu=o.hvx*T.ux+o.hvz*T.uz;if(vu>0){o.hvx-=T.ux*vu;o.hvz-=T.uz*vu;}}}
     // Ownership can change as soon as the fuel is physically inside the hopper. Waiting for one fixed endpoint
     // stranded balls that the growing pile had already lifted into usable storage space.
-    if(handoff&&inside&&o.hx<T.ax-R&&RS.capTok>=1&&intakeStorageClear(o)){o.st='held';o.justIntaked=true;RS.hb.push(o);RS.held=RS.hb.length;RS.capTok--;Q.splice(i--,1);onIntake();continue;}
+    if(handoff&&canIn){o.st='held';o.justIntaked=true;RS.hb.push(o);RS.held=RS.hb.length;RS.capTok--;Q.splice(i--,1);onIntake();continue;}
     if(!RobotIntake.near(o,T)&&!inside&&(o.hz<R+.01||Math.hypot(o.hx-T.ax,o.hz-T.az)>T.length+.4)){intakeRelease(o);Q.splice(i--,1);}
   }
 }
