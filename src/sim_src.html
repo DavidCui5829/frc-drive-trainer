@@ -1157,11 +1157,11 @@ function terrainSolve(b){
   if(!bodyIn.length&&wheelsIn.length===4){for(let q=0;q<4;q++)b.N[q]=mg/4;}
   else{for(const q of [i,j,k]){if(tp[q].w>=0)b.N[tp[q].w]+=lam[q]*mg;else if(lam[q]>0){b.bodyN+=lam[q]*mg;b.bodyPts.push({x:wx[q],y:wy[q],n:lam[q]*mg});}}}
   // tread and frame compliance: a wheel within ~8 mm of the support plane still presses on the carpet, taking load off the belly.
-  // A robot that has sat on its belly (high-centred, e.g. bumpers riding up the side of a bump next to the trench) for half
-  // a second without moving rocks on its frame as the driver pushes: wheels further off the carpet grip too (up to 11 cm
-// after 1.7 s), so it
-  // can always drive or spin itself free (it used to stay stuck there with no traction at all)
-  b.bellyT=b.bodyN>mg*0.3&&Math.hypot(b.vx||0,b.vy||0)<0.08?(b.bellyT||0)+0.01:0;const cmpl=0.008+clamp((b.bellyT-0.5)*0.06,0,0.1);   // grows to 11 cm over 1.7 s: the driver rocking it until a wheel bites
+  // A robot resting on its belly (high-centred, e.g. lengthwise on a bump crest against the trench wall) rocks on its frame
+  // as the driver pushes: wheels further off the carpet grip too (up to 11 cm after 1.7 s) and the belly slides easier on
+  // the bump top. The state builds while it is on its belly, moving or not, and fades once it is off, so creeping free
+  // does not drop it back onto its belly (that left it stuck there).
+  b.bellyT=b.bodyN>mg*0.3?Math.min(3,(b.bellyT||0)+0.01):Math.max(0,(b.bellyT||0)-0.03);const cmpl=0.008+clamp((b.bellyT-0.5)*0.06,0,0.1);   // grows to 11 cm over 1.7 s: the driver rocking it until a wheel bites
   if(b.bodyN>0){let share=0;const ws=[];for(let q=0;q<4;q++){const gap=z0+a*tp[q].u+bb*tp[q].v-H[q];if(gap<cmpl&&b.N[q]<mg*0.25){const f=(1-Math.max(0,gap)/cmpl)*0.6;ws.push([q,f]);share+=f;}}
     if(ws.length){const take=b.bodyN*Math.min(0.85,share/ws.length);for(const [q,f] of ws)b.N[q]+=take*f/share;const kk=1-take/b.bodyN;b.bodyN-=take;for(const bp of b.bodyPts)bp.n*=kk;}}
   // horizontal push from the sloped surface under each loaded contact
@@ -1353,7 +1353,7 @@ function physBot(b,dt,Vbus,enabled){
     isum+=Math.max(0,Isup)+md.sIsup;
   }
   if(b.N){Fx+=b.slopeFx||0;Fy+=b.slopeFy||0;
-    if(b.bodyPts)for(const bp of b.bodyPts){const rx=bp.x-b.x,ry=bp.y-b.y,vx=b.vx-b.w*ry,vy=b.vy+b.w*rx,vm=Math.hypot(vx,vy);if(vm>1e-6){const f=0.45*bp.n*Math.tanh(vm/0.03),fx=-vx/vm*f,fy=-vy/vm*f;Fx+=fx;Fy+=fy;Tz+=rx*fy-ry*fx;}}}
+    if(b.bodyPts)for(const bp of b.bodyPts){const rx=bp.x-b.x,ry=bp.y-b.y,vx=b.vx-b.w*ry,vy=b.vy+b.w*rx,vm=Math.hypot(vx,vy);if(vm>1e-6){const f=(b.bellyT>0.5?0.25:0.45)*bp.n*Math.tanh(vm/0.03),fx=-vx/vm*f,fy=-vy/vm*f;Fx+=fx;Fy+=fy;Tz+=rx*fy-ry*fx;}}}
   b.vx+=Fx/b.m*dt;b.vy+=Fy/b.m*dt;b.w+=Tz/b.I*dt;
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;
   return isum;
