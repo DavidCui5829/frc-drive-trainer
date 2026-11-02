@@ -7,6 +7,7 @@ import { MeshoptSimplifier } from 'meshoptimizer-v1';
 import { io } from '../pipeline/robot_common.mjs';
 import '../src/robot_cad.js';
 import '../src/robot_optimizer.mjs';
+import {encodeRobot} from '../src/robot_processing.mjs';
 await MeshoptSimplifier.ready;
 const RC = globalThis.RobotCAD;
 const duplicate=RC.weld(Float32Array.from([0,0,0,1,0,0,0,1,0]),Uint32Array.from([0,1,2,1,2,0,2,1,0]));
@@ -25,7 +26,7 @@ for(let t=0;t<frontCount;t+=3)for(let k=0;k<3;k++){const a=I[t+k],b=I[t+(k+1)%3]
 for(const [a,b] of edgeMap.values())I.push(a,a+stride,b+stride,a,b+stride,b);
 const positions = Float32Array.from(V), indices = Uint32Array.from(I), locks = RC.plateLocks(positions, indices);
 assert.ok(locks.filter(Boolean).length >= 16, 'corners on both plate faces and cutout rims must be protected');
-const [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, new Float32Array(0), 0, [], locks, 30, 0.0025, ['LockBorder', 'ErrorAbsolute']);
+const [simplified] = MeshoptSimplifier.simplifyWithAttributes(indices, positions, 3, new Float32Array(0), 0, [], locks, 30, 0.0025, ['ErrorAbsolute']);
 assert.ok(simplified.length < indices.length / 2, 'coplanar interiors should still simplify');
 let area0=0,area1=0;
 for(let t=0;t<simplified.length;t+=3){const a=simplified[t]*3,b=simplified[t+1]*3,c=simplified[t+2]*3;
@@ -38,7 +39,7 @@ for(let t=0;t<simplified.length;t+=3){const a=simplified[t]*3,b=simplified[t+1]*
 assert.ok(Math.abs(area0-.97)<1e-5&&Math.abs(area1-.97)<1e-5, 'both plate faces must keep their original area');
 const features=RC.plateFeatures(positions,simplified),frozen=features.locks;
 for(let t=0;t<features.faces.length;t++)if(features.faces[t])for(let k=0;k<3;k++)frozen[simplified[t*3+k]]=1;
-const [hardwarePass]=MeshoptSimplifier.simplifyWithAttributes(simplified,positions,3,new Float32Array(0),0,[],frozen,30,.010,['LockBorder','ErrorAbsolute']);
+const [hardwarePass]=MeshoptSimplifier.simplifyWithAttributes(simplified,positions,3,new Float32Array(0),0,[],frozen,30,.010,['ErrorAbsolute']);
 const keys=new Set();for(let t=0;t<hardwarePass.length;t+=3)keys.add([...hardwarePass.slice(t,t+3)].sort((a,b)=>a-b).join(','));
 for(let t=0;t<features.faces.length;t++)if(features.faces[t])assert.ok(keys.has([...simplified.slice(t*3,t*3+3)].sort((a,b)=>a-b).join(',')),'the hardware pass must leave every protected plate triangle unchanged');
 const doc = new Document(), buffer = doc.createBuffer();
@@ -57,6 +58,18 @@ for (let n = 0; n < a.getCount(); n++) {
   const xyz = a.getElement(n, []);
   assert.ok(Math.min(Math.abs(xyz[2] - 0.3), Math.abs(xyz[2] - 0.303)) < 0.00005, 'compression must not scar the plate faces');
 }
+// Open CAD sheets need their topology and cutout preserved without freezing every redundant border segment.
+const sheet=indices.slice(0,frontCount),[reducedSheet]=MeshoptSimplifier.simplifyWithAttributes(sheet,positions,3,new Float32Array(0),0,[],RC.plateLocks(positions,sheet),30,.0025,['ErrorAbsolute']);
+let sheetArea=0;
+for(let t=0;t<reducedSheet.length;t+=3){const A=[...reducedSheet.slice(t,t+3)].map(i=>i*3),signs=A.map((v,i)=>{const w=A[(i+1)%3];return positions[v]*positions[w+1]-positions[v+1]*positions[w];});assert.ok(!(signs.every(v=>v>=0)||signs.every(v=>v<=0)),'open sheet cutout stays open');sheetArea+=Math.abs(signs.reduce((a,b)=>a+b))/2;}
+assert.ok(Math.abs(sheetArea-.97)<1e-5);assert.ok(reducedSheet.length<sheet.length/4,'redundant sheet boundaries must simplify');
+const surface=RC.creaseNormals(positions,reducedSheet,38),color=[.4,.5,.6,1],meshes=['chassis','m0','m1','m2'].map(group=>({...surface,group,key:'sheet',color,twoSided:true}));
+const encoded=await encodeRobot({meshes},{mechs:[{pivot:[.2,.4,0]},{pivot:[.3,.5,0]},{pivot:[-.1,.3,0]}],slots:[{name:'comp_0',parent:-1},{name:'hood',parent:0,sign:-1},{name:'comp_1',parent:-1,mirror:true}],clear:[]},await draco.createEncoderModule());
+const decoded=await io.readBinary(new Uint8Array(encoded)),nodes=decoded.getRoot().listNodes(),named=n=>nodes.find(x=>x.getName()===n);
+assert.equal(named('hood').getParentNode(),named('comp_0'));assert.ok(named('hood').getTranslation().every((v,i)=>Math.abs(v-[.1,.1,0][i])<1e-10));assert.equal(named('hood').getExtras().sign,-1);
+assert.deepEqual(named('comp_1_rev').getScale(),[-1,1,1]);
+for(const node of nodes.filter(n=>n.getMesh())){const m=node.getWorldMatrix(),P=node.getMesh().listPrimitives()[0].getAttribute('POSITION'),lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];for(let i=0;i<P.getCount();i++){const p=P.getElement(i,[]),world=[0,1,2].map(k=>m[k]*p[0]+m[4+k]*p[1]+m[8+k]*p[2]+m[12+k]);assert.ok(Math.abs(world[2]-.3)<.00005,'nested and mirrored pivots preserve the resting plate');for(let k=0;k<2;k++){lo[k]=Math.min(lo[k],world[k]);hi[k]=Math.max(hi[k],world[k]);}}assert.ok(lo.every(v=>Math.abs(v+.5)<.00005)&&hi.every(v=>Math.abs(v-.5)<.00005),'pivots preserve the complete resting plate bounds');}
+assert.ok(decoded.getRoot().listMaterials().every(m=>m.getDoubleSided()),'CAD sheet backs remain visible after building');
 
 const rect = (x0, x1, y0, y1, h) => ({ V: Float32Array.from([x0,h,-y0, x1,h,-y0, x1,h,-y1, x0,h,-y1]), ix: Uint32Array.from([0,1,2,0,2,3]) });
 const bounds = { frameHX: 0.38, frameHY: 0.38, heightCAD: 0.6 };
