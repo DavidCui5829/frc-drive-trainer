@@ -1584,6 +1584,7 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
   // until that fuel has slid back over the tip into the hopper (trapped fuel is pushed back, toward the hopper)
   const rin=RS.slapT<RS.deploy-1e-3,into=svx*nx+svz*nz>0.02,over=rin&&into&&nz>0.3&&o.hz+nz*pen>RP.hop.top-BALL_R;   // (fuel just resting on it is not pushed)
   if(last&&rin&&into&&Math.max(pen,over?0.02:0)>RS.armJam)RS.armJam=Math.max(pen,over?0.02:0);
+  if(last&&rin&&into){RS.armTouch=(RS.armTouch||0)+1;if(o.hx<(RS.armFront??9))RS.armFront=o.hx;}
   if(over){o.hx-=pen*0.6;if(o.hvx>-0.3)o.hvx=-0.3;}else{o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;}
   const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}
   // the spinning intake roller (the full-width tube at the arm's tip, axis SLAP_ROLL in the slapdown frame) drags the fuel
@@ -1692,7 +1693,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);if(F)hopSlap(o,F,th,aw,last);}}
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
   // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
@@ -1891,7 +1892,12 @@ function stepMech(dt){
       RS.slapRate=agSpeed/2.5;
     }else if(!agit){RS.agit=0;RS.agitWait=0;}
     const e=RS.slapT-RS.deploy,stall=e<0&&RS.armJam>0.008,d0=RS.deploy;   // fuel it cannot push any further: the motor stalls
-    if(!stall)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
+    // and below that, a motor with finite torque: coming in against fuel, it slows with how much fuel it is shoving (the
+    // fuel it touches and the pile behind it toward the back of the hopper, which slides along the floor), and stalls
+    // with about 30 in front of it; a deep pile is no longer swept to the back as if it weighed nothing
+    let load=0;if(e<0&&(RS.armTouch||0)>0){const f=RS.armFront;for(const o of RS.hb)if(o.hx<=f+BALL_R)load++;load=Math.max(load,RS.armTouch);}
+    RS.armLoad=load;const slow=e<0?clamp(1-load/30,0,1):1;
+    if(!stall&&slow>0)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*slow*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
     // the intake rollers spin with LT and while the slapdown agitates (RT), so fuel on the slapdown is fed back over it
     // into the hopper (an auto runs them only when it runs the robot code's intake command);
     // fuel is picked up off the floor only when it is down
@@ -3364,7 +3370,7 @@ if(FM==='practice'){buildDS('blue');buildDS('red');}else buildDSRebuilt();
  const pts=[];for(let x=-L/2-7;x<=L/2+7;x+=2.6)for(let z=-W/2-9;z<=W/2+9;z+=2.6)pts.push([x+((Math.round(z/2.6))%2?1.3:0),z]);
  const dot=new THREE.InstancedMesh(new THREE.CircleGeometry(0.16,12).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(7,6.7,6.2),toneMapped:false}),pts.length);
  const glowTex=canvasTex(64,64,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,246,226,0.9)');r.addColorStop(0.25,'rgba(255,240,215,0.35)');r.addColorStop(1,'rgba(255,240,215,0)');g.fillStyle=r;g.fillRect(0,0,w,h);});
- const glow=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,side:THREE.DoubleSide}),pts.length);
+ const glow=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5,1.5).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({map:glowTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}),pts.length);   // facing down only: from the overhead camera (above the roof) the halos showed as white blobs all over the view
  const m4=new THREE.Matrix4();pts.forEach(([x,z],i)=>{m4.makeTranslation(x,12.3,z);dot.setMatrixAt(i,m4);m4.makeTranslation(x,12.25,z);glow.setMatrixAt(i,m4);});dot.frustumCulled=glow.frustumCulled=false;scene.add(dot,glow);}
 
 
@@ -3632,12 +3638,20 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\nfloat cutB2(vec2 a){a=floor(a);return fract(dot(a,vec2(0.5,a.y*0.75)));}')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){vec3 ab=uCutB-uCutA;float t=clamp(dot(vCutW-uCutA,ab)/dot(ab,ab),0.0,1.0);float d=length(vCutW-(uCutA+ab*t));\n  float k=(1.0-smoothstep(uCutR*0.55,uCutR,d))*(1.0-smoothstep(0.86,0.97,t))*step(0.35,vCutW.y);\n  if(k*0.85>cutB2(0.5*gl_FragCoord.xy)*0.25+cutB2(gl_FragCoord.xy))discard;}');};
   m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
+// The field model carries no normals, so it was drawn flat-shaded: round tube (tower uprights and rungs, guardrail
+// posts) showed every facet like a square bar, and the many small flat facets glinted as specks of light. Normals are
+// computed once here, smooth across bends under 40 degrees and sharp at real edges (boxes stay crisp).
+function fieldNormals(o){const g=o.geometry,P=g.attributes.position,I=g.index;if(!P||!I||!window.RobotCAD)return false;
+  const A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1):1,V=new Float32Array(P.count*3);
+  for(let i=0;i<P.count;i++){V[i*3]=P.getX(i)/q;V[i*3+1]=P.getY(i)/q;V[i*3+2]=P.getZ(i)/q;}
+  const r=RobotCAD.creaseNormals(V,I.array,40),n=new THREE.BufferGeometry();n.setAttribute('position',new THREE.BufferAttribute(r.V,3));n.setAttribute('normal',new THREE.BufferAttribute(r.N,3));
+  n.setIndex(new THREE.BufferAttribute(r.V.length/3<65536?Uint16Array.from(r.ix):r.ix,1));g.dispose();o.geometry=n;return true;}
 function prepField(root){
-  root.traverse(o=>{if(!o.isMesh)return;const m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
+  root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
     if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
-    if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:true});return;}
-    if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:true});return;}
-    const lum=(c.r+c.g+c.b)/3;m.flatShading=true;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
+    if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
+    if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
+    const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.5:0.6;m.metalness=lum>0.6?0.25:0.12;m.needsUpdate=true;});
   linearize(root);root.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});}
 function loadFieldModel(){if(FM!=='rebuilt')return;
   loadGLB('field',g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);hubLightsFromCAD();});}
