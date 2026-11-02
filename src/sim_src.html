@@ -994,8 +994,13 @@ function loadFieldMap(src,done){
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
     for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;}
     FMAP.ready=true;rebuildSDFs();if(done)done();};
-  fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(finish)
-    .catch(()=>{const img=new Image();img.onload=()=>finish(img);img.src=src;});
+  // a stalled download is given up after 20 s and tried again (up to 4 times), so a slow link can never leave the
+  // field without its collision maps; a browser that cannot decode it through createImageBitmap uses an <img>
+  let tries=0;const go=()=>{if(FMAP.ready)return;tries++;const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),20000);
+    fetch(src,ctl?{signal:ctl.signal}:undefined).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(b=>{clearTimeout(tm);finish(b);})
+      .catch(e=>{clearTimeout(tm);if(FMAP.ready)return;if(e&&e.name==='AbortError'&&tries<4){console.warn('field map download stalled, retrying');go();return;}
+        const img=new Image();img.onload=()=>{if(!FMAP.ready)finish(img);};img.onerror=()=>{if(tries<4)setTimeout(go,1000);};img.src=src;});};
+  go();
 }
 function loadFieldTop(src){if(!src)return;fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bmp=>{
   const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data,N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
@@ -5366,7 +5371,16 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
     else{// carried forward along a velocity blended between the two snapshots like the position (the newer snapshot's own
       // velocity changed in steps 30 times a second, and times the lead that made the drawn path jump a little each time)
       const vxi=Lr(rA[24]||0,rB[24]||0),vyi=Lr(rA[25]||0,rB[25]||0),wi=Lr(rA[26]||0,rB[26]||0);
-      P.x=Lr(rA[4],rB[4])+vxi*ext;P.y=Lr(rA[5],rB[5])+vyi*ext;P.th=La(rA[6],rB[6])+wi*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;P.netVx=vxi;P.netVy=vyi;P.netW=wi;
+      const tx=Lr(rA[4],rB[4])+vxi*ext,ty=Lr(rA[5],rB[5])+vyi*ext,tth=La(rA[6],rB[6])+wi*ext;
+      // the lead above overshoots when a robot stops or bounces (a wall, another robot) and the next snapshot pulled it
+      // back in one frame (up to ~0.5 m at full speed). A correction beyond normal motion is kept as an offset that fades
+      // in 0.1 s instead, so the robot eases onto the new path; a respawn or a jump over 1.5 m is drawn at once
+      {const D=c.netDisp;let ox=0,oy=0,oth=0;
+        if(D&&dt>0&&dt<0.25){const jx=tx-(D.tx+D.vx*dt),jy=ty-(D.ty+D.vy*dt),jth=wrapPi(tth-(D.tth+D.w*dt));ox=D.ox;oy=D.oy;oth=D.oth;
+          if(Math.hypot(jx,jy)>0.01){ox-=jx;oy-=jy;}if(Math.abs(jth)>0.02)oth-=jth;const f=Math.exp(-dt/0.1);ox*=f;oy*=f;oth*=f;
+          if(Math.hypot(ox,oy)>1.5){ox=oy=oth=0;}}
+        c.netDisp={tx,ty,tth,vx:vxi,vy:vyi,w:wi,ox,oy,oth};P.x=tx+ox;P.y=ty+oy;P.th=tth+oth;}
+      P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;P.netVx=vxi;P.netVy=vyi;P.netW=wi;
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
     if(RP.turrets&&rB.length>34)RS.tur=RP.turrets.slice(1).map((t,i)=>({turret:La(rA[34+i*2]??rB[34+i*2],rB[34+i*2]),hoodDeg:Lr(rA[35+i*2]??rB[35+i*2],rB[35+i*2])}));

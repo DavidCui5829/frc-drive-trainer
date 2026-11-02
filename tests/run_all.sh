@@ -111,6 +111,7 @@ run aimstep.mjs "$D"
 run pin.mjs "$D"
 run fouls.mjs "$D"
 run refsync.mjs "$D"
+run stressroom.mjs "$D"
 node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
