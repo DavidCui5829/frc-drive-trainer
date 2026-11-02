@@ -1976,14 +1976,14 @@ function stepShooter(dt){
     aimErr=Math.abs(wrapPi(RS.turretT-RS.turret))*180/Math.PI;tolDeg=T.tolDeg;}
   else{RS.wrap=false;aimErr=Math.abs(wrapPi(Math.atan2(aimY-py,aimX-px)-(b.th+Math.PI)))*180/Math.PI;tolDeg=Math.atan2(tolM,Math.max(0.1,d))*180/Math.PI;}
   RS.dumpAng=aimErr;RS.dumpDist=d;RS.hood=clamp((RS.hoodDeg-SH.hoodMin)/(SH.hoodMax-SH.hoodMin),0,1);
-  const tooClose=mode==='hub'&&d<(auto?SH.hubMin:SH.minShot)-.001;
+  const tooClose=mode==='hub'&&d<(auto?SH.hubMin:SH.minShot)-.001,zoneOK=FM!=='rebuilt'||mode!=='hub'||!launchOutOfZone(b);   // G407: hub shots need the bumpers at least partly in the ALLIANCE ZONE
   const atSpeed=rpmT>0&&(auto?RS.rpm>=rpmT*.99:RS.firing?RS.rpm>=rpmT*SH.floor:RS.rpm>=rpmT-SH.margin),rangeOK=!auto||mode!=='hub'||d>=SH.hubMin-.001&&d<=SH.hubMax+.001;
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // Remember trigger acquisition, but require current aim and hood readiness for every release. Queued fuel waits
   // through braking/heading reversals, turret wrapping and trench contact, then resumes when aligned again.
   const hoodHold=tucked||!hoodOK;
-  if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg;
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&zoneOK&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg;
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':!zoneOK?'outside the alliance zone (G407)':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;
   // (9995 used to reverse its rollers to unjam; with a full hopper that cost more time than it saved, so it is gone)
   RS.feeding=RS.firing;
@@ -2392,6 +2392,9 @@ function botGap(a,b){const dx=b.x-a.x,dy=b.y-a.y;let g=-1e9;
   return g;}
 // an alliance's TOWER (blue box in RB, mirrored for red; default the driver's) and whether a robot's bumpers touch it
 function ownTower(al=ownAl()){const t=RB.tower;if(al!=='red')return t;const [x0,y0]=rbMirror(t.x1,t.y1),[x1,y1]=rbMirror(t.x0,t.y0);return {x0,x1,y0,y1};}
+// bumper outline samples: corners plus every 6 cm along each side (cached per robot size), for tower contact
+function botPts(b){if(b._bp&&b._bp.hx===b.hx&&b._bp.hy===b.hy)return b._bp.p;const p=[[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]],st=0.06;
+  for(let u=-b.hx+st;u<b.hx-1e-9;u+=st)p.push([u,b.hy],[u,-b.hy]);for(let v=-b.hy+st;v<b.hy-1e-9;v+=st)p.push([b.hx,v],[-b.hx,v]);b._bp={hx:b.hx,hy:b.hy,p};return p;}
 function touchingTower(b,al=ownAl()){const t=ownTower(al),c=Math.cos(b.th),s=Math.sin(b.th),m=0.04;
   for(const [lx,ly] of botPts(b)){const x=b.x+lx*c-ly*s,y=b.y+lx*s+ly*c;if(x>t.x0-m&&x<t.x1+m&&y>t.y0-m&&y<t.y1+m)return true;}return false;}
 const towerProtected=()=>FM==='rebuilt'&&match.on&&match.phase==='teleop'&&match.t<=30;
@@ -2483,7 +2486,7 @@ function defenderBrain(){
         MOMENTARY (the manual's "fewer than approximately 3 seconds"). MINOR.
    G418 3-count on PINS between any two opponents (pinCount). G420 TOWER protection in the last 30 s. MAJOR. */
 const REF={pins:new Map(),flags:new Map(),n:0,show:null};
-function resetReferee(){REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
+function resetReferee(){refUiReset();REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
 // every robot on the field with its alliance and a name for the foul call
 function refBots(){const out=[];
   if(SPLIT)SPLIT.c.forEach((c,i)=>out.push({b:c.player,al:c.S.alliance==='red'?'red':'blue',who:c.name||(SPLIT.online?'Driver':'P'+(i+1)),c}));
@@ -2495,20 +2498,21 @@ const refOf=b=>refBots().find(r=>r.b===b);
 // has no fouls (nothing called, shown or counted; the defender still keeps its pin count to back off in time).
 // window.__refSolo turns them on in single player for the referee tests.
 const refOn=()=>!!SPLIT||!!window.__refSolo;
-function foul(kind,rule,why,al,who){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
+function foul(kind,rule,why,al,who,r){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
-  const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');
-  if(S.foulToast!==false)toast(msg,true);
-  if(ONL.role==='host')netBroadcast({t:'foul',m:msg});}
+  const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');REF.last=msg;
+  // a referee's flag over the robot that committed it (in its alliance colour), instead of a text pop-up
+  const k=r?refKey(r):null;if(k)refFlag(k,al,kind,rule);
+  if(ONL.role==='host')netBroadcast({t:'foul',m:msg,k,al,kind,rule});}
 /* G418 PIN 3-count, one counter per pinning robot. A robot is PINNED when an opponent holds it still against the field
    (wall, hub, trench, tower: contact with the field in the last 0.25 s), not when it is merely shoved across the carpet.
    The count pauses while the robots are 72 in (1.83 m) apart or either has moved 72 in from where the PIN started, and
    ends once that has lasted 3 s. Over 3 s: MINOR FOUL, then a MAJOR FOUL for every further 3 s. */
-function pinCount(pn,pinning,gap,A,B,dt,al,who,why){
+function pinCount(pn,pinning,gap,A,B,dt,al,who,why,rec){
   if(!pn&&pinning)pn={t:0,px:A.x,py:A.y,dx:B.x,dy:B.y,sepT:0,movT:0,n:0,out:false};
   if(!pn)return null;const sep=gap>=PIN_SEP,mov=Math.hypot(A.x-pn.px,A.y-pn.py)>=PIN_SEP||Math.hypot(B.x-pn.dx,B.y-pn.dy)>=PIN_SEP;
   pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;if(pn.sepT>PIN_T||pn.movT>PIN_T)return null;
-  if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',why,al,who);pn.n++;}}
+  if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',why,al,who,rec);pn.n++;}}
   return pn;}
 // is this robot pushing toward B? the defender by its own command, a driver by its stick (field frame for its alliance)
 function pushingInto(r,B){if(r.def)return DEF.push>0.15;const st=r.c?r.c.stick:stick,op=r.al==='red'?Math.PI:0,sx=-st.ly,sy=-st.lx,
@@ -2516,26 +2520,66 @@ function pushingInto(r,B){if(r.def)return DEF.push>0.15;const st=r.c?r.c.stick:s
 // once per episode: true on the tick a condition starts
 function refEdge(key,on){const was=REF.flags.get(key)||false;REF.flags.set(key,on);return on&&!was;}
 const refName=r=>r.me?'you':r.who;
-function refStep(dt){if(SPLIT&&SPLIT.replay)return;const R=refBots(),held=b=>simTime-(b.fieldT??-9)<0.25,auto=inAuto(),tw=towerProtected();REF.show=null;
+function refStep(dt){if(SPLIT&&(SPLIT.replay||SPLIT.client))return;const R=refBots(),held=b=>simTime-(b.fieldT??-9)<0.25,auto=inAuto(),tw=towerProtected();REF.show=null;
   // G403: each robot on its own side of the CENTER LINE in AUTO
-  for(const r of R){const across=auto&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who);}
+  for(const r of R){const across=auto&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who,r);}
   for(const A of R)for(const B of R){if(A===B||A.al===B.al)continue;const a=A.b,b=B.b,gap=botGap(a,b),touch=gap<0.04,k=a.rid+'>'+b.rid;
     // G418: A pins B (each ordered pair has its own count)
-    const pn=pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s');
+    const pn=pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s',A);
     if(pn)REF.pins.set(k,pn);else REF.pins.delete(k);
     if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A,B};
     // G420: A touches B while B is on its own TOWER in the last 30 s, whoever started the contact
-    if(refEdge('t'+k,touch&&tw&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who);
+    if(refEdge('t'+k,touch&&tw&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who,A);
     // G403: contact with an opponent while completely across the CENTER LINE in AUTO
-    if(refEdge('c'+k,touch&&auto&&acrossCenter(a,A.al)))foul('major','G403','contact while across the center line',A.al,A.who);}
+    if(refEdge('c'+k,touch&&auto&&acrossCenter(a,A.al)))foul('major','G403','contact while across the center line',A.al,A.who,A);}
+  // G418 C: the count ends once the PINNING ROBOT gets PINNED (its own count is running)
+  for(const [k,pn] of REF.pins){const pinner=k.split('>')[0];for(const [k2,p2] of REF.pins)if(k2!==k&&k2.endsWith('>'+pinner)&&p2.t>0&&!p2.sepT&&!p2.movT){REF.pins.delete(k);break;}}
+  // the counts shown over the PINNING robots: 1, 2, 3 as a referee counts aloud, again for each further 3 s
+  {const byRid=new Map(R.map(r=>[r.b.rid,r])),out=[];for(const [k,pn] of REF.pins){if(!(pn.t>0)||pn.sepT||pn.movT)continue;const A=byRid.get(+k.split('>')[0]);if(A)out.push([refKey(A),Math.floor(pn.t)%3+1,A.al]);}
+    refPins(out);}
   // the defender's own counts, for its brain (break off a pin in time) and the pin count on screen
   if(defOn&&!SPLIT){DEF.pin=REF.pins.get(defender.rid+'>'+player.rid)||null;DEF.ppin=REF.pins.get(player.rid+'>'+defender.rid)||null;}}
 // G407: launched with the bumpers completely outside the ALLIANCE ZONE (runs in the launching robot's context)
 function launchOutOfZone(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of [[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]])if(ax(b.x+lx*c-ly*s)<=RB.zoneX)return false;return true;}
-function refScored(o,h){if(o.shot&&o.lOut&&o.lAl===h.alliance){const r=refOf(o.from);foul('major','G407','scored from outside the alliance zone',o.lAl,r?r.who:o.lAl);}}
+function refScored(o,h){if(o.shot&&o.lOut&&o.lAl===h.alliance){const r=refOf(o.from);foul('major','G407','scored from outside the alliance zone',o.lAl,r?r.who:o.lAl,r);}}
 // G408: hub fuel riding on top of a robot before it has touched anything else; dt is the fuel step
+// G408 is called per instance, not per FUEL: fuel kept flowing onto the same robot is one instance; a new one starts
+// after the flow has stopped (no hub fuel held past MOMENTARY for 2 s)
 function refHubRide(o,b,dt){if(!o.hubF)return;if(o.ctlBy!==b){o.ctlBy=b;o.ctlT=0;}o.ctlT+=dt;
-  if(o.ctlT>3&&!o.ctlF){o.ctlF=true;const r=refOf(b);if(r)foul('minor','G408','carried fuel from the hub',r.al,r.who);}}
+  if(o.ctlT>3&&!o.ctlF){o.ctlF=true;const fresh=simTime-(b._g408T??-9)>2;b._g408T=simTime;const r=refOf(b);if(r&&fresh)foul('minor','G408','carried fuel from the hub',r.al,r.who,r);}
+  else if(o.ctlF)b._g408T=simTime;}
+
+/* referee signals over the robots, like a real referee: a PIN count (1, 2, 3, again every 3 s) over the PINNING robot,
+   and a flag in the colour of the alliance that committed a foul (MINOR / MAJOR and the rule on it) over that robot for
+   2.5 s. Sprites at a fixed size on screen and drawn over the field, so they read from every camera. The host sends
+   both to joiners (the pins when a count changes, each flag as it is called). Single player shows pins only (it has no
+   fouls). Settings: Display -> Referee flags and pin count. */
+const REF_COL={red:'#e3242b',blue:'#1d5bff'},REFUI={g:null,items:new Map(),tex:new Map(),pins:[],pinKey:'',flags:[]};
+function refKey(r){if(r.def)return 'def';if(!r.c)return 'me';return SPLIT&&SPLIT.online?'n'+r.c.netId:'i'+SPLIT.c.indexOf(r.c);}
+function refMesh(k){if(k==='me')return SPLIT?null:playerMesh;if(k==='def')return !SPLIT&&defOn?defenderMesh:null;if(!SPLIT)return null;
+  const c=k[0]==='n'?SPLIT.c.find(x=>x.netId===+k.slice(1)):SPLIT.c[+k.slice(1)];return c?c.mesh:null;}
+function refPins(list){REFUI.pins=list;if(ONL.role!=='host')return;const key=list.map(x=>x.join(':')).join(',');if(key!==REFUI.pinKey){REFUI.pinKey=key;netBroadcast({t:'pins',p:list});}}
+function refFlag(k,al,kind,rule){REFUI.flags=REFUI.flags.filter(f=>f.k!==k);REFUI.flags.push({k,al:al==='red'?'red':'blue',kind:kind==='major'?'major':'minor',rule:String(rule).slice(0,5),until:performance.now()+2500});}
+function refSigTex(key,draw){let t=REFUI.tex.get(key);if(!t){const c=document.createElement('canvas');c.width=c.height=256;draw(c.getContext('2d'));t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;REFUI.tex.set(key,t);}return t;}
+function refPinTex(n,al){return refSigTex('p'+n+al,g=>{g.beginPath();g.arc(128,128,104,0,TAU);g.fillStyle='#ffd23f';g.fill();g.lineWidth=16;g.strokeStyle=REF_COL[al];g.stroke();
+  g.fillStyle='#141414';g.textAlign='center';g.textBaseline='middle';g.font='800 36px system-ui,sans-serif';g.fillText('PIN',128,62);g.font='800 136px system-ui,sans-serif';g.fillText(String(n),128,150);});}
+function refFlagTex(al,kind,rule){return refSigTex('f'+al+kind+rule,g=>{g.fillStyle='#e8e8e8';g.fillRect(22,8,13,240);g.fillStyle=REF_COL[al];
+  g.beginPath();g.moveTo(35,14);g.bezierCurveTo(110,-6,170,40,246,18);g.lineTo(246,150);g.bezierCurveTo(170,172,110,126,35,146);g.closePath();g.fill();
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='800 44px system-ui,sans-serif';g.fillText(kind==='major'?'MAJOR':'MINOR',140,58);g.font='800 40px system-ui,sans-serif';g.fillText(rule,140,108);});}
+function refSprite(cx){const s=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false,depthWrite:false,transparent:true,sizeAttenuation:false}));s.renderOrder=999;s.center.set(cx,0);s.visible=false;REFUI.g.add(s);return s;}
+// the robot's height from its profile (the model's own bounds include far-away helper parts)
+function refTop(k){const P=k==='me'?(SPLIT?null:RP):k==='def'?null:(k[0]==='n'?SPLIT.c.find(x=>x.netId===+k.slice(1)):SPLIT.c[+k.slice(1)])?.RP;return P&&(P.heightCAD||P.height)||0.62;}
+function refUiFrame(){if(!REFUI.g){if(typeof scene==='undefined')return;REFUI.g=new THREE.Group();REFUI.g.name='refereeSignals';scene.add(REFUI.g);}
+  const now=performance.now(),on=S.foulToast!==false&&!menuOpen;REFUI.flags=REFUI.flags.filter(f=>f.until>now);
+  const want=new Map();if(on){for(const [k,n,al] of REFUI.pins)(want.get(k)||want.set(k,{}).get(k)).pin=[n,al];for(const f of REFUI.flags)(want.get(f.k)||want.set(f.k,{}).get(f.k)).flag=f;}
+  for(const [k,it] of REFUI.items)if(!want.has(k)){it.pin.visible=it.flag.visible=false;}
+  for(const [k,w] of want){const m=refMesh(k);let it=REFUI.items.get(k);if(!it){it={pin:refSprite(1.02),flag:refSprite(-0.02)};REFUI.items.set(k,it);}
+    if(!m||!m.visible){it.pin.visible=it.flag.visible=false;continue;}const y=m.position.y+refTop(k)+0.3;
+    for(const sp of [it.pin,it.flag])sp.position.set(m.position.x,y,m.position.z);
+    it.pin.visible=!!w.pin;if(w.pin){const t=refPinTex(w.pin[0],w.pin[1]);if(it.pin.material.map!==t){it.pin.material.map=t;it.pin.material.needsUpdate=true;}it.pin.scale.set(.11,.11,1);it.pin.center.set(w.flag?1.02:0.5,0);}
+    it.flag.visible=!!w.flag;if(w.flag){const f=w.flag,t=refFlagTex(f.al,f.kind,f.rule);if(it.flag.material.map!==t){it.flag.material.map=t;it.flag.material.needsUpdate=true;}
+      const wave=1+0.06*Math.sin(now/90);it.flag.scale.set(.15*wave,.15,1);if(!w.pin)it.flag.center.set(0.5,0);else it.flag.center.set(-0.02,0);}}}
+function refUiReset(){REFUI.pins=[];REFUI.pinKey='';REFUI.flags=[];}
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
@@ -4326,7 +4370,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
-  if(!window.__noDraw){if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
+  if(!window.__noDraw){refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
   adaptQuality(dt);
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
@@ -4684,7 +4728,7 @@ const SCHEMA=[
   {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
   {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {k:'foulToast',l:'Foul pop-ups',t:'check',hint:'Shows a short MINOR / MAJOR FOUL note when any robot breaks a rule (pins, tower contact, center line in AUTO, scoring from outside the zone, carrying hub fuel). In matches foul points still count on the results screen.'},
+  {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
@@ -5204,7 +5248,8 @@ function netClientData(d,receivedAt){if(!d)return;
   if(d.t==='pong'){const r=performance.now()-d.c;if(r>0&&r<5000)ONL.rtt=ONL.rtt*0.7+r*0.3;return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
-  if(d.t==='foul'){if(S.foulToast!==false&&typeof d.m==='string')toast(d.m.slice(0,140),true);return;}
+  if(d.t==='foul'){if(typeof d.k==='string'&&/^(n\d+|i\d+|me|def)$/.test(d.k))refFlag(d.k,d.al,d.kind,d.rule);return;}
+  if(d.t==='pins'){if(Array.isArray(d.p))REFUI.pins=d.p.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&/^n\d+$/.test(x[0])).slice(0,12).map(x=>[x[0],Math.max(1,Math.min(3,x[1]|0)),x[2]==='red'?'red':'blue']);return;}
   if(d.t==='s'&&ONL.role==='client'){let B,H;const arrived=receivedAt??performance.now(),KF=ONL.kfs||(ONL.kfs=new Map());
     const releaseWaiting=()=>{if(!d.full||!ONL.snapWait)return;const ready=[];for(const [k,q]of ONL.snapWait){if(q.d.kf===d.k){ready.push(q);ONL.snapWait.delete(k);}else if(ONL.lastK!=null&&k<=ONL.lastK)ONL.snapWait.delete(k);}ready.sort((a,b)=>a.d.k-b.d.k);for(const q of ready)netClientData(q.d,q.at);};
     if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);KF.set(d.k,{B,H});if(KF.size>4)KF.delete(KF.keys().next().value);}
