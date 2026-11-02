@@ -4839,9 +4839,11 @@ $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
 const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
-// a roster robot whose model failed to load is skipped (its menu preview stays empty) instead of holding the loading
-// screen forever
-function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
+// the loading screen waits for the built-in robots and the one being driven; any other robot on the roster (imported
+// ones) keeps loading in the background and its menu preview appears when ready. A model that failed to load is
+// skipped instead of holding the loading screen forever.
+const PV_CORE=['5829','9995','mk5n'];
+function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){if(!PV_CORE.includes(k)&&k!==S.robot)continue;const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',FM!=='rebuilt'||!!FIELD3D,0.32],['Building collision maps',FM!=='rebuilt'||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
