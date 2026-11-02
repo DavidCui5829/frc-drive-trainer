@@ -3466,7 +3466,7 @@ const ASSETS=window.ASSETS||{};
 const assetURL=k=>ASSETS[k]||null;
 const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(window.MeshoptDecoder);
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
-function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
+function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;if(key==='preview2910'||key==='preview1706'){fetch(assetURL(key)).then(r=>r.arrayBuffer()).then(riParse).then(g=>{window.__assets[key]='ok';cb(g);}).catch(e=>{window.__assets[key]='error';console.warn(e);});return;}const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
   GLL.load(u,g=>{window.__assets[key]='ok';cb(g);},undefined,e=>{window.__assets[key]='error';console.warn('asset failed',key,e);});}
 const ALLI={red:0xd8343c,blue:0x2350d8};
 function diamondPlate(){const S2=256,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');
