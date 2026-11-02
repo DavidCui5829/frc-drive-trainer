@@ -232,7 +232,7 @@ function place(recenter){if(recenter)setShift([0,0,0]);
   E.M=r.m;E.lastFrame=frameMatrix().clone();
   const shooters=E.mechs.map((m,i)=>m.type==='turret'?r.mech[i]:null).filter(Boolean),hm=hopperMech(),hi=E.mechs.indexOf(hm);
   E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[]});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
-  const hd=E.mechs.find(m=>m.type==='hood'),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
+  const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
   syncAutoValues();view3d();}
 // Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
 function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
@@ -351,6 +351,7 @@ function cadColors(){if(!E.meshes||!E.src)return [];if(E.colors&&E.colors.reg===
   const auto=new Set();for(const e of E.meshes){if(e.kind==='file')continue;const mats=Array.isArray(e.mesh.material)?e.mesh.material:[e.mesh.material];for(const m of mats){if(!m||!m.color)continue;
     const k=colorKey([m.color.r,m.color.g,m.color.b,m.transparent?m.opacity:1]);if((m.transparent&&m.opacity<0.98)||/polycarbonate|lexan|transparent|clear/i.test(m.name||''))auto.add(k);}}
   const data=[...n].sort((a,b)=>b[1]-a[1]).map(([k,count])=>[k,count,auto.has(k)]);E.colors={reg:E.reg,data};return data;}
+function primaryHood(){const tur=E.mechs.map((m,i)=>m.type==='turret'?i:-1).filter(i=>i>=0);return E.mechs.find(m=>m.type==='hood'&&(!tur.length||hoodTurret(m,tur)===tur[0]))||E.mechs.find(m=>m.type==='hood');}
 function hopperMech(){return E.mechs.find(m=>m.type==='hopper')||E.mechs.find(m=>m.type==='slide');}
 function netTravel(){const m=hopperMech();return m?Math.max(0,m.travel):!E.src?(E.draft?.profile.netZone?.slide||E.draft?.profile.hop?.ext?.len||0):0;}
 function autoNet(v){const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),length=O?Math.max(.1,Math.min(v.hopLength,O.x1-O.x0)):v.hopLength,width=O?Math.max(.1,Math.min(v.hopWidth,O.y1-O.y0)):v.hopWidth;
@@ -363,13 +364,14 @@ function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src
   const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=hopperMech(),ext=m?m.travel:(H.ext&&H.ext.len)||0,
     x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+ext:H.x1+ext,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;
   return {length:clamp(x1-x0,0.1,1.4),width:clamp(y1-y0,0.1,1.4)};}
+function refreshNetControls(){const limits=netLimits();for(const [k,max] of [['netLength',limits.length],['netWidth',limits.width],['netHeight',.6]]){const i=document.querySelector('#riPanel [data-v="'+k+'"]');if(!i)continue;i.max=max;i.value=E.vals[k];i.style.setProperty('--p',clamp((+i.value-i.min)/(i.max-i.min)*100,0,100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(E.vals[k],+i.step)+' m';}}
 function clampNetValues(v){const L=netLimits();v.netLength=clamp(+v.netLength||L.length,0.1,L.length);v.netWidth=clamp(+v.netWidth||L.width,0.1,L.width);}
 function shooterExit(T){const M=E.src&&frameMatrix(),key=M&&frameKey(M),box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
   if(M)for(const e of E.meshes){let names='';for(let n=e.mesh;n;n=n.parent)names+=' '+n.name;if(!/muzzle|(?:shooter|fuel|ball)[ _.\-]*(?:exit|outlet)/i.test(names))continue;
     const V=trisOf(e,M,key).V;for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){box[k]=Math.min(box[k],V[i+k]);box[k+3]=Math.max(box[k+3],V[i+k]);}}
   if(Number.isFinite(box[0]))return {x:(box[0]+box[3])/2,z:(box[1]+box[4])/2,method:'named CAD outlet'};
   if(E.shooterEstimate)return E.shooterEstimate;
-  const hood=E.mechs.find(m=>m.type==='hood'),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
+  const hood=primaryHood(),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
   return kind()==='dumper'&&hood?{x:hood.pivot[0]-0.0755,z:hood.pivot[1]+0.0622}:turret&&T.turret?{x:sh.x||0,z:turret.pivot[1]+sh.z-T.turret.z}:{x:sh.x||0,z:sh.z||0.52};}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
@@ -483,7 +485,7 @@ function wire(P){
   if($('riAutoHopper'))$('riAutoHopper').onclick=()=>{E.vals.hopAuto=true;E.vals.netAuto=true;place(false);render();};
   if($('riAutoNet'))$('riAutoNet').onclick=()=>{E.vals.netAuto=true;syncAutoValues();render();};
   if($('riAutoExit'))$('riAutoExit').onclick=()=>{const d=defaults();for(const k of ['shotX','shotZ','exitMethod'])E.vals[k]=d[k];render();};
-  q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;if(k.startsWith('net'))E.vals.netAuto=false;if(k.startsWith('hop'))E.vals.hopAuto=false;if(k==='shotX'||k==='shotZ')E.vals.exitMethod='adjusted';syncAutoValues();i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');if(/^(shot|hop|net)/.test(k))schedulePreview();};});
+  q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;if(k.startsWith('net'))E.vals.netAuto=false;if(k.startsWith('hop'))E.vals.hopAuto=false;if(k==='shotX'||k==='shotZ')E.vals.exitMethod='adjusted';syncAutoValues();if(k.startsWith('hop'))refreshNetControls();i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');if(/^(shot|hop|net)/.test(k))schedulePreview();};});
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('[data-top]',b=>b.onclick=()=>{E.vals.closed=b.dataset.top==='1';render();});
@@ -629,11 +631,11 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
   const pickKey=frameKey(V3.root.matrix);if(V3.pickFrameKey!==pickKey){for(const o of V3.picks)if(!o.parent){o.matrix.copy(V3.root.matrix);o.updateMatrixWorld(true);}V3.pickFrameKey=pickKey;}
   const M=frameMatrix(),key=frameKey(M),previous=V3.marks.children.slice(),live=new Set();V3.marks.clear();
   // each mechanism in its colour, moved to its "try it" position; its hinge and axis
-  E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);live.add(o);});
-  for(const o of previous)if(o!==V3.guides&&o!==V3.boxPrev&&o!==E.valueGuides&&!live.has(o))disposePreview(o);
-  const R=E.M,guideKey=JSON.stringify([E.reg,key,E.act,['hx','hy','modX','modY','bumperBottom'].map(val),E.mechs.map(m=>[m.id,m.type,m.pivot])]);
+  if(E.step===2)E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);live.add(o);});
+  for(const o of previous)if(o!==V3.guides&&o!==V3.boxPrev&&o!==E.valueGuides&&!live.has(o)&&!E.mechs.some(m=>m.ov?.mesh===o))disposePreview(o);
+  const R=E.M,guideKey=JSON.stringify([E.reg,key,E.step,E.act,['hx','hy','modX','modY','bumperBottom'].map(val),E.mechs.map(m=>[m.id,m.type,m.pivot])]);
   if(V3.guideKey!==guideKey){disposePreview(V3.guides);V3.guides.clear();
-  for(const m of E.mechs){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.guides.add(s);
+  for(const m of E.step===2?E.mechs:[]){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.guides.add(s);
     if(m.id===E.act&&(t.move==='rot'||m.type==='turret')){const ax=new THREE.Vector3(t.axis==='x'?1:0,t.axis==='y'?1:0,t.axis==='z'?1:0),p=new THREE.Vector3(...m.pivot);
       const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(ax,-0.25),p.clone().addScaledVector(ax,0.25)]),new THREE.LineBasicMaterial({color:0xff5a5a,depthTest:false}));ln.renderOrder=9;V3.guides.add(ln);}}
   if(R){const hx=val('hx')||R.hx,hy=val('hy')||R.hy;V3.guides.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(hx,0.03,0),0.35,0xffd21f,0.1,0.06));

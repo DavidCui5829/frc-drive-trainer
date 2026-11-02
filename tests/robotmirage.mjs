@@ -55,7 +55,7 @@ await page.evaluate(async()=>{if(!await __ri.saveDraft())throw new Error($('riSt
 if(process.env.SIM_EXPORT_FIXTURE_DIR){const destination=path.resolve(process.env.SIM_EXPORT_FIXTURE_DIR);fs.mkdirSync(destination,{recursive:true});const data=await page.evaluate(async()=>{const d=RI_EDITOR.draft,b=new Uint8Array(await riGet('glb','draft:'+d.key));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return {profile:d.profile,model:btoa(s)};});fs.writeFileSync(path.join(destination,'1706-profile.json'),JSON.stringify(data.profile));fs.writeFileSync(path.join(destination,'1706-model.glb'),Buffer.from(data.model,'base64'));}
 const physics=await page.evaluate(async()=>{await __ri.startTest();paused=true;closeMenu();const P=player;P.x=8.27;P.y=4;P.th=P.vx=P.vy=P.w=P.tz=P.pitch=P.roll=0;resetMech();hopClear();balls=[];
   RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;updateApp();cadFuelPose();
-  for(let i=0;i<70;i++){hopAdd([0,.15,-.15][i%3]);for(let j=0;j<60;j++)stepHopper(.004);}
+  for(let i=0;i<70;i++){const o={st:'floor',x:0,y:0,z:0,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M};if(hopAdd(o,[0,.15,-.15][i%3]))balls.push(o);for(let j=0;j<60;j++)stepHopper(.004);}
   const loaded=RS.held,overlap=RS.hb.filter(o=>!shooterFuelClear(o.hx,o.hy,o.hz-.002)).length;
   const towerProbes=[];for(const c of RS.cadShooters){const B=c.F.bounds;if(!B)continue;const p=new THREE.Vector3((B[0]+B[3])/2,(B[1]+B[4])/2,(B[2]+B[5])/2).applyMatrix4(c.pose),o={hx:p.x,hy:-p.z,hz:p.y,hvx:0,hvy:0,hvz:0};
     let min=1,best;for(let x=B[0];x<=B[3];x+=.025){const d=RobotInterior.distance(c.F,x,(B[1]+B[4])/2,(B[2]+B[5])/2);if(d<min){min=d;best=x;}}

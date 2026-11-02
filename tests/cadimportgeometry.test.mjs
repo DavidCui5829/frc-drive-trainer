@@ -19,7 +19,7 @@ const a=roller(-.12,.38,.035),b=roller(-.12,.55,.035),hood=[quad([-.3,.3,-.2],[-
 const start=performance.now(),exit=RC.shooterExit([a,b,...hood],hood,-1);
 assert.equal(exit.method,'roller gap');assert.ok(Math.abs(exit.z-.465)<.002);
 for(const r of exit.rollers)assert.ok(Math.hypot(exit.x-r.x,exit.z-r.y)>=r.r+.074,'the released fuel centre clears both rollers');
-assert.equal(RC.shooterExit([floor,...hood],hood),null,'flat plates cannot invent a roller pair');
+assert.equal(RC.shooterExit([floor,...hood],hood).method,'hood opening estimate','flat plates cannot invent a roller pair');
 const forward=RC.shooterExit([a,b,...hood],hood,1);assert.ok(forward.x>-.12&&exit.x<-.12);
 const samples=RobotInterior.surfaceSamples([roller(0,.58,.025,.65)]);
 assert.ok(samples.some(p=>Math.abs(p[2])<.013&&p[1]>.59),'the middle of a long hood roller needs trench contact samples');

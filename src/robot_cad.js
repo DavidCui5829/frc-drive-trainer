@@ -121,7 +121,7 @@ function meshBounds(parts) { const b = [Infinity, Infinity, Infinity, -Infinity,
 function shooterExit(parts, hood, direction = -1) {
   const H = meshBounds(hood); if (!H) return null; const rollers = [], seen = new Set();
   for (const m of parts) { const b = meshBounds([m]); if (!b) continue; const x=(b[0]+b[3])/2,y=(b[1]+b[4])/2,z=(b[2]+b[5])/2,dx=b[3]-b[0],dy=b[4]-b[1],dz=b[5]-b[2],r=(dx+dy)/4;
-    if (dx<.035||dy<.035||dx>.25||dy>.25||dx/dy<.75||dx/dy>1.33||dz<.035||y<H[1]-.025||y>H[4]+.025||x<H[0]-.12||x>H[3]+.12||z<H[2]||z>H[5]) continue;
+    if (dx<.035||dy<.035||dx>.25||dy>.25||dx/dy<.75||dx/dy>1.33||dz<.035||y<H[1]-.025||y>H[4]+.10||x<H[0]-.12||x>H[3]+.12||z<H[2]||z>H[5]) continue;
     let outer=0,n=0;const V=m.V,ix=m.ix,step=Math.max(1,Math.floor((ix?ix.length:V.length/3)/80));
     for(let j=0,nv=ix?ix.length:V.length/3;j<nv;j+=step){const i=(ix?ix[j]:j)*3,d=Math.hypot(V[i]-x,V[i+1]-y);if(d>r*.82&&d<r*1.18)outer++;n++;}
     if(outer<.55*n)continue;const key=[x,y,r].map(v=>Math.round(v*200)).join(',');if(seen.has(key))continue;seen.add(key);rollers.push({x,y,z,r,b});
@@ -135,7 +135,7 @@ function shooterExit(parts, hood, direction = -1) {
     for(let t=0;t<=.25;t+=.002){exit=x+direction*t;if(Math.hypot(exit-a.x,y-a.y)>=a.r+.075&&Math.hypot(exit-b.x,y-b.y)>=b.r+.075)break;}
     score=rank;best={x:exit,z:y,y:-z,method:'roller gap',gap,rollers:[a,b]};
   }
-  return best;
+  return best||{x:direction<0?H[0]:H[3],z:(H[1]+H[4])/2,y:-(H[2]+H[5])/2,method:'hood opening estimate'};
 }
 
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses

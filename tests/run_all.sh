@@ -10,6 +10,7 @@ node runner.test.mjs || fail=1
 node robotsubmit.test.mjs || fail=1
 node cfedge.test.mjs || fail=1
 node cadquality.mjs || fail=1
+node cadimportgeometry.test.mjs || fail=1
 node fuelview.test.mjs || fail=1
 node intakechannel.test.mjs || fail=1
 node interior.test.mjs || fail=1
@@ -53,6 +54,8 @@ run start.mjs "$D" red
 run settings.mjs "$D"
 run shots.mjs "$D"
 run trenchstop.mjs "$D"
+run stopshoot.mjs "$D"
+run straightcoast.mjs "$D"
 run hubwall.mjs "$D" 5829
 run hubwall.mjs "$D" 9995
 run online.mjs "$D"

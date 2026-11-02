@@ -74,3 +74,26 @@ Implement shared import fixes, add meaningful regression tests, run serial build
 review diff, commit and push source branch. Merge source into fixture preview worktree, rebuild and deploy
 preview using connected Vercel tools; verify version and actual page. Record exact commits/build/deployment
 and remaining limitations here. Production stays gated on user testing.
+
+## Fresh-import verification checkpoint
+
+- Real 1706 exports: pure vertical turret axes, correctly parented/flipped hoods; corrected receiving compartment
+  begins at X=-0.0259 m, rather than including the rear shooter towers. 70 stored, zero overlap with actual moving
+  shooter fields, all 70 fired, none left in the hopper/feeder. Four tower/hood contact probes push fuel clear.
+- Real 2910: existing dimensions preserved (0.6787 × 0.666 m, floor 0.155, rim 0.546). Natural intake stores 49;
+  zero fixed-shooter overlaps. Scores 8/8 near and 49/49 at each of 1.2, 2.5, 4.8 m. Calibration worker 156 ms,
+  maximum main timer gap 25.1 ms. These are responsiveness measurements, not FPS claims.
+- Live marker X/height matches actual slider values; same overlay geometry is reused. SwiftShader renders the large
+  raw CAD slowly (~2.4 s for the test redraw), so this is not proof of interactive GPU performance. Values step no
+  longer redraws duplicate mechanism-selection surfaces; full CAD and Mechanisms-step editing remain available.
+- Net auto length follows +0.1 m extra hopper travel exactly, manual net survives later travel changes.
+- `robotedit`, `robotposemulti`, `stopshoot`, `straightcoast`, `aimstep`, `aimhold`, `trenchstop`, `intakespeed` pass.
+  Full-stick straight/coast test peaks around 4 m/s, settles to zero; maximum lateral displacement <3 cm. Remaining
+  transient tire dynamics and documented tower-lane assist are retained; no artificial zeroing of velocity added.
+- Numeric: `cadimportgeometry`, `interior`, `cadquality`, `poseaddition`, `shotcalibration`, `robotroom`,
+  `robotcontacts` pass. Shared-room regression still running; native STUN/TURN remains policy-blocked.
+- Fresh preview fixtures are exported under `work/drift/fresh-fixtures/` by the real import tests. Copy their GLBs
+  and profiles into preview worktree only; strip runtime caches, retain unranked preview flags. Do not ship fixtures
+  to production. 604 exact CAD is unavailable; earlier 604-profile-on-template checks are not exact CAD validation.
+- Exit detection is an estimate, with named-outlet / roller-gap / hood-opening methods. 1706 currently uses the
+  labelled hood-opening fallback. Manual override remains. Existing malformed drafts require re-import/comparison.

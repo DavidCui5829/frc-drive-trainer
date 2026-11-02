@@ -1979,9 +1979,8 @@ function stepShooter(dt){
   const tooClose=mode==='hub'&&d<(auto?SH.hubMin:SH.minShot)-.001;
   const atSpeed=rpmT>0&&(auto?RS.rpm>=rpmT*.99:RS.firing?RS.rpm>=rpmT*SH.floor:RS.rpm>=rpmT-SH.margin),rangeOK=!auto||mode!=='hub'||d>=SH.hubMin-.001&&d<=SH.hubMax+.001;
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
-  // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting),
-  // except on 9995 while the turret wraps, the hood is tucked for the trench, or the hood is still moving to its angle:
-  // then it holds fire (fuel waits in the feeder) and shoots on once the hood is set (firing through the tuck missed)
+  // Remember trigger acquisition, but require current aim and hood readiness for every release. Queued fuel waits
+  // through braking/heading reversals, turret wrapping and trench contact, then resumes when aligned again.
   const hoodHold=tucked||!hoodOK;
   if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg;
   SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
