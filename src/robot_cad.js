@@ -564,5 +564,18 @@ function diffPoses(meshesA, meshesB, opts) {
   return { groups: keep, fixed, bent, pieces: nPieces, notes };
 }
 
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion };
+// Compare every extra pose against the original CAD. Existing triangle assignments are stable: rediscovery reuses
+// them, a new group takes only unassigned parts, and independent motion of a proper subset discovers a child.
+function poseAddition(group,existing,owners){const hits=new Map(),parts=[];let total=0,fresh=0;
+  for(const p of group.parts){const ids=[];for(const t of p.tris){const owner=owners[p.mesh]?.[t]||0;total++;if(owner>0)hits.set(owner-1,(hits.get(owner-1)||0)+1);else if(owner===0){ids.push(t);fresh++;}}if(ids.length)parts.push({mesh:p.mesh,tris:ids});}
+  const dominant=[...hits].sort((a,b)=>b[1]-a[1])[0];
+  function sameMotion(a,b){if(!a||a.move!==b.move)return false;const u=a.move==='rot'?a.axis:a.dir,v=b.move==='rot'?b.axis:b.dir,dot=u.reduce((n,x,i)=>n+x*v[i],0);if(Math.abs(dot)<.99)return false;
+    if(a.move==='rot'){const d=a.pivot.map((x,i)=>x-b.pivot[i]),along=d.reduce((n,x,i)=>n+x*u[i],0);if(Math.hypot(...d.map((x,i)=>x-along*u[i]))>.005)return false;}return true;}
+  if(dominant){const [index,n]=dominant,old=existing[index],same=sameMotion(old.motion,group.motion);
+    if(n>=total*.95&&(!old.motion||n>=old.count*.95||same))return {reuse:index,parts};
+    if(!fresh&&hits.size===1&&old.motion&&!same)return {parts:group.parts,parent:index};
+    if(same&&n>=total*.8)return {reuse:index,parts};}
+  return {parts};
+}
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, poseAddition };
 })(typeof window !== 'undefined' ? window : globalThis);

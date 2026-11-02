@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import '../src/robot_cad.js';
+const R=globalThis.RobotCAD,turn={move:'rot',axis:[0,1,0],pivot:[0,.3,0],angle:40},hinge={move:'rot',axis:[0,0,1],pivot:[0,.4,0],angle:25},slide={move:'lin',dir:[1,0,0],dist:.2};
+const group=(motion,ids)=>({motion,parts:[{mesh:0,tris:ids}]}),old=[{count:6,motion:turn}],owners=[Int16Array.from([1,1,1,1,1,1,0,0,0])];
+const add=R.poseAddition(group(slide,[6,7,8]),old,owners);assert.deepEqual(add.parts,[{mesh:0,tris:[6,7,8]}]);assert.equal(add.reuse,undefined);
+const repeated=R.poseAddition(group({...turn,angle:80},[0,1,2,3,4,5]),old,owners);assert.equal(repeated.reuse,0);assert.equal(repeated.parts.length,0,'a different pose of a known mechanism must not duplicate it');
+const child=R.poseAddition(group(hinge,[3,4,5]),old,owners);assert.equal(child.parent,0);assert.deepEqual(child.parts,[{mesh:0,tris:[3,4,5]}],'independent hood motion discovers a child inside the known turret');
+assert.equal(R.poseAddition(group(turn,[0,1,2]),old,owners).reuse,0,'a partial match on the same hinge preserves the earlier full selection');
+const manual=R.poseAddition(group(hinge,[3,4,5]),[{count:6}],owners);assert.equal(manual.reuse,0,'a comparison must not replace manually assigned parts');
+const extended=R.poseAddition(group(turn,[0,1,2,3,4,5,6]),old,owners);assert.equal(extended.reuse,0);assert.deepEqual(extended.parts,[{mesh:0,tris:[6]}],'previously missed parts may be added without losing old parts');
+const combined=R.poseAddition(group(slide,[0,1,2,3,4,5,6,7,8]),[{count:3,motion:turn},{count:3,motion:hinge}],[Int16Array.from([1,1,1,2,2,2,0,0,0])]);assert.deepEqual(combined.parts,[{mesh:0,tris:[6,7,8]}],'a later combined motion does not steal either existing mechanism');
+assert.deepEqual(Array.from(owners[0]),[1,1,1,1,1,1,0,0,0],'planning cannot mutate earlier assignments');
+console.log('PASS additive poses: new subsystem, repeat, partial match, child, manual assignment and combined motion');

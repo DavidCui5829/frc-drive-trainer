@@ -18,7 +18,12 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
 2. **Orientation and size.** The robot is shown in a preview. The page finds the floor, the four wheel contacts, the
    bumpers (lowest band outside the frame, most-used colour) and the frame, and lists the measurements. Buttons turn
    the front by 90° and flip Z-up exports. Every measurement can be edited.
-3. **Mechanisms.** A list of the robot's moving parts, any number of each type (turret, hood, slapdown, linear intake,
+3. **Mechanisms.** Keep the first whole-robot export as the rest pose. **Add moved exports** accepts one or several
+   additional poses, then **Add more poses** adds further comparisons against that same original CAD. Earlier
+   mechanisms keep their identities, parts, roles, hinges, travel, direction and control settings; newly detected
+   subsystems are added. A pose that only moves a hood can discover it inside a turret found in an earlier comparison.
+   Repeating a pose does not duplicate mechanisms; a failed comparison does not clear earlier work. Selecting a new
+   whole-robot CAD in the CAD step starts a new import. The list supports any number of each type (turret, hood, slapdown, linear intake,
    hopper slide, elevator, arm, climber, other sliding / turning part). Parts are picked by clicking them in the view
    (Bigger / Smaller walk the CAD tree, clicking an owned part takes it out, a box (Box tool, right-drag or Ctrl-drag) takes every part at least half inside it, lit up while dragging; merged meshes split into their
    pieces), or come from a separately exported part file. Each has a hinge (clicked or typed), direction, travel and a
@@ -53,10 +58,11 @@ them. Notices ship in `assets/robot_optimizer.LICENSE.txt`. No OptimizeGLB servi
 The target is 150k triangles, with a 350k hard limit and 7 MB upload limit. Plates use a fixed 2.5 mm error budget;
 if needed, remaining hardware is simplified at 4–6 mm while every vertex of the built planar faces stays locked.
 
-## Moving parts from two exports
+## Moving parts from consecutive exports
 
 The fastest way from a whole-robot CAD to a working robot: the team exports the robot twice from the same assembly,
-the second time with its mechanisms moved. Both files have the same meshes in the same order (an export only changes
+then with its mechanisms moved. Different poses can expose different mechanisms; the importer accumulates them.
+The rest pose and multiple moved exports can also be picked together in the CAD step. Both files have the same meshes in the same order (an export only changes
 where each part sits), so `RobotCAD.diffPoses` (src/robot_cad.js) compares them point for point:
 
 - each connected piece of the rest pose: fixed if every sampled point is within 1.5 mm of where it was; otherwise the
@@ -103,6 +109,11 @@ The editor (`addPose` in src/robot_editor.js) turns each group into a mechanism:
 type). `tests/posediff.mjs` (Node) checks it on the MK5n Onshape export, 5829 and 9995 with known moves (pivots within
 3 mm, axes within 1 deg, travel exact); `tests/robotpose.mjs` checks the editor end to end with a moved export written
 by GLTFExporter, and both files picked at once.
+
+`tests/poseaddition.test.mjs` checks additive ownership planning. `tests/robotposemulti.mjs` exercises consecutive and
+batch uploads in the editor, including independently moved nested hoods, preserved edited settings, repeated poses,
+failed files and orientation changes. Comparisons never replace established part assignments merely because a
+subsystem was stationary in the new pose.
 
 ## Pieces
 
