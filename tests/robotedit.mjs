@@ -69,7 +69,7 @@ out.draft = await page.evaluate(() => { const d = RI_EDITOR.draft; if (!d) retur
 // 4. test drive: in free drive with the draft, the bar shows; it drives, intakes and shoots, and its parts are found
 await page.evaluate(() => $('riTest').click());
 await page.waitForFunction(k => RP && RP.key === k && RI_EDITOR.testing && !menuOpen, out.draft.key, { timeout: 120000 });
-out.test = await page.evaluate(() => { const C = playerMesh.userData.comps || {}, r = { bar: !$('riBar').hidden, comps: Object.keys(C).sort(), hoodProf: !!hoodProfile(playerMesh), slap: !!slapField(), lb: lbWhyNot() };
+out.test = await page.evaluate(() => { const C = playerMesh.userData.comps || {}, r = { bar: !$('riBar').hidden, comps: Object.keys(C).sort(), hoodProf: !!hoodProfile(playerMesh), slap: !!slapField()||!!RP._interior?.some(F=>F.name==='comp_1'), lb: lbWhyNot() };
   const P = player, run = (sec, f) => { for (let i = 0; i < 4000 * sec; i++) { __sim.step(); if (f) f(); } };
   P.x = 8.27; P.y = 4.0; P.th = 0; P.vx = P.vy = P.w = 0; const x0 = P.x;
   window.__ap = () => { RS.want = true; RS.shoot = false; return { lx: 0, ly: -0.6, rx: 0 }; }; run(1.5); r.moved = +(P.x - x0).toFixed(2); window.__ap = null;

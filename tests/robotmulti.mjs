@@ -32,7 +32,11 @@ await page.evaluate(async () => {
   const red = M(0xcc1111);
   part('Bumper Front', new THREE.BoxGeometry(0.08, 0.1, 0.84, 2, 2, 12), red, 0.38, 0.08, 0); part('Bumper Back', new THREE.BoxGeometry(0.08, 0.1, 0.84, 2, 2, 12), red, -0.38, 0.08, 0);
   part('Bumper Left', new THREE.BoxGeometry(0.68, 0.1, 0.08, 12, 2, 2), red, 0, 0.08, -0.38); part('Bumper Right', new THREE.BoxGeometry(0.68, 0.1, 0.08, 12, 2, 2), red, 0, 0.08, 0.38);
-  part('Hopper', new THREE.BoxGeometry(0.5, 0.2, 0.6, 8, 4, 8), M(0x3355aa), 0.05, 0.24, 0);
+  // Fuel now collides with actual CAD surfaces: model the storage as an open container.
+  const hopper=new THREE.Group();hopper.name='Hopper';root.add(hopper);const blue=M(0x3355aa);
+  part('Hopper Floor',new THREE.BoxGeometry(.5,.01,.6),blue,.05,.145,0,hopper);
+  for(const x of [-.195,.295])part('Hopper End',new THREE.BoxGeometry(.01,.2,.6),blue,x,.24,0,hopper);
+  for(const z of [-.295,.295])part('Hopper Side',new THREE.BoxGeometry(.48,.2,.01),blue,.05,.24,z,hopper);
   for (const [side, z] of [['Left', -0.2], ['Right', 0.2]]) {
     const t = new THREE.Group(); t.name = 'Turret ' + side; t.position.set(-0.18, 0.34, z); root.add(t);
     part('Turret Ring ' + side, new THREE.CylinderGeometry(0.09, 0.09, 0.05, 64, 4), M(0xee8800), 0, 0, 0, t);

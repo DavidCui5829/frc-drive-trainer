@@ -1,6 +1,5 @@
 // Real 2910 CAD: unchanged editable hopper bounds, CAD shooter/wall contacts, sustained continuous intake.
 import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor');
@@ -25,13 +24,21 @@ try{
       const previous=new Map(RS.intakeQ.map(o=>[o,[o.hx,o.hy,o.hz]]));stepHopper(.004);for(const [o,p] of previous)maxStep=Math.max(maxStep,Math.hypot(o.hx-p[0],o.hy-p[1],o.hz-p[2]));
       if(i%500===499)samples.push([+(i*.004).toFixed(1),RS.held,RS.intakeQ.length]);
     }
-    let clearance=Infinity;for(const o of RS.hb)for(const c of RS.cadContacts){const p=cadFuelPoint(c,o.hx,o.hy,o.hz);clearance=Math.min(clearance,RobotInterior.distance(c.F,...p));}
-    return {bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,clearance,conserved:new Set([...RS.hb,...RS.intakeQ]).size===captured};
+    // The editable hopper planes define its floor/ceiling, and only the deployed intake port is open.
+    // Measure every other CAD surface independently, including the entire fixed shooter/chassis.
+    let clearance=Infinity,shooterClearance=Infinity;
+    for(const o of RS.hb)for(const c of RS.cadContacts){const p=cadFuelPoint(c,o.hx,o.hy,o.hz),F=c.F,d=RobotInterior.distance(F,...p),h=F.VS;
+      if(F.name==='chassis')shooterClearance=Math.min(shooterClearance,d);
+      const gx=RobotInterior.distance(F,p[0]+h,p[1],p[2])-RobotInterior.distance(F,p[0]-h,p[1],p[2]),gy=RobotInterior.distance(F,p[0],p[1]+h,p[2])-RobotInterior.distance(F,p[0],p[1]-h,p[2]),gz=RobotInterior.distance(F,p[0],p[1],p[2]+h)-RobotInterior.distance(F,p[0],p[1],p[2]-h);
+      if(F.name==='comp_2'&&(Math.abs(gy)>2*Math.max(Math.abs(gx),Math.abs(gz))||o.intakeEntry&&cadIntakePort(c,o.hx,o.hy,o.hz)&&Math.abs(gx)>2*Math.max(Math.abs(gy),Math.abs(gz))))continue;
+      clearance=Math.min(clearance,d);
+    }
+    return {bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,clearance,shooterClearance,conserved:new Set([...RS.hb,...RS.intakeQ]).size===captured};
   });
   console.log(JSON.stringify(result));
   assert.ok(Math.abs(result.bounds[0]-.6786)<.005&&Math.abs(result.bounds[1]-.666)<.005&&Math.abs(result.bounds[2]-.155)<.005&&Math.abs(result.bounds[3]-.546)<.005,'keep existing 2910 hopper dimensions');
   assert.ok(result.fields.some(f=>f.name==='chassis')&&result.fields.some(f=>f.name==='comp_2'),'shooter and moving hopper walls need CAD contact fields');
   assert.ok(result.build.tris<=350000&&result.build.size<=7000000);assert.ok(result.held>=42,'sustained intake must get beyond an early shallow jam');assert.ok(result.conserved&&result.maxStep<.025);
-  assert.ok(result.clearance>.055,'held fuel must not phase deeply into CAD shooter/walls');assert.deepEqual(errors,[]);
+  assert.ok(result.shooterClearance>.055,'fixed shooter must remain solid');assert.ok(result.clearance>.055,'held fuel must not phase deeply into CAD shooter/walls');assert.deepEqual(errors,[]);
   console.log('PASS 2910 CAD hopper boundaries, shooter contacts and sustained intake ERRORS []');
 }finally{await browser.close();}
