@@ -3,6 +3,7 @@ import {Document, WebIO} from '@gltf-transform/core';
 import {KHRDracoMeshCompression} from '@gltf-transform/extensions';
 import {MeshoptSimplifier as MS} from 'meshoptimizer-v1';
 import './robot_cad.js';
+import './robot_interior.js';
 const RC=globalThis.RobotCAD;
 const colorKey=c=>c.slice(0,3).map(v=>(+v).toFixed(2)).join(',');
 
@@ -54,6 +55,9 @@ export async function encodeRobot(result, options, encoder, progress=()=>{}) {
     const primitive=doc.createPrimitive().setAttribute('POSITION',pos).setAttribute('NORMAL',normal).setIndices(index).setMaterial(material);target.addChild(doc.createNode(m.key).setMesh(doc.createMesh(m.key).addPrimitive(primitive)));
   }
   const io=new WebIO().registerExtensions([KHRDracoMeshCompression]).registerDependencies({'draco3d.encoder':encoder});
+  const fieldGroups=new Map();for(const mesh of result.meshes){if(mesh.key==='bumper')continue;let L=fieldGroups.get(mesh.group);if(!L)fieldGroups.set(mesh.group,L=[]);L.push(mesh);}
+  const interior=[];for(const [group,parts] of fieldGroups){progress('Building CAD fuel contacts',interior.length,fieldGroups.size);const F=RobotInterior.build(parts);if(F){const node=group==='chassis'?chassis:nodes[+group.slice(1)]?.g;if(node)interior.push({...await RobotInterior.pack(F),name:node.getName(),rest:Array.from(node.getWorldMatrix())});}}
+  doc.getRoot().setExtras({riInterior:interior});
   doc.createExtension(KHRDracoMeshCompression).setRequired(true).setEncoderOptions({encodeSpeed:5,decodeSpeed:7,quantizationBits:{POSITION:16,NORMAL:12,TEX_COORD:14,COLOR:10,GENERIC:12}});
   const bytes=await io.writeBinary(doc);return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }

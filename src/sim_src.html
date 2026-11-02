@@ -923,6 +923,7 @@ const ROBOTS={
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
       ferryRpm:[[2,1065],[2.5,1240],[3,1400],[4,1680],[5,1930],[6,2160],[7,2375],[8,2575],[9,2770],[10,2955]]}}};
+function robotUsesCad(p){return p.kind==='none'&&(!p.model||p.model==='mk5n_base');}
 Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
 let RP=ROBOTS[S.robot]||ROBOTS['5829'];
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
@@ -1071,21 +1072,30 @@ function hoodProfile(M){if(RP._hoodProf!==undefined)return RP._hoodProf;if(!M||!
 // deepest point of the hood inside the trench roof at hood angle deg (negative = inside), with the robot where it is
 function hoodDepth(b,deg){const keep=RS.hoodDeg;RS.hoodDeg=deg;let m=1;try{const hp=hoodPts();if(hp&&hp.length){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of hp){const d=sdfAt(FMAP.sdfTr,b.x+lx*c-ly*s,b.y+lx*s+ly*c);if(d<m)m=d;}}}finally{RS.hoodDeg=keep;}return m;}
 function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return null;const sh=RP.shot,u=clamp(((RS.hoodDeg||sh.hoodMin)-sh.hoodMin)/(sh.hoodMax-sh.hoodMin),0,1),f=u*4,i0=Math.min(3,Math.floor(f)),w=f-i0;
-  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=[];
-  for(const [lx,ly,h] of pr){const hh=h[i0]+(h[i0+1]-h[i0])*w;if(hh<=TRENCH_CLEAR)continue;out.push(tur?[tx+lx*ca-ly*sa,ty+lx*sa+ly*ca,hh]:[lx,ly,hh]);}return out;}
+  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,cache=RS.hoodPoints;if(cache&&cache.pr===pr&&cache.u===u&&cache.a===a&&cache.tx===(tur?RP.turret.x:0)&&cache.ty===(tur?RP.turret.y:0))return cache.points;const ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=[];
+  for(const [lx,ly,h] of pr){const hh=h[i0]+(h[i0+1]-h[i0])*w;if(hh<=TRENCH_CLEAR)continue;out.push(tur?[tx+lx*ca-ly*sa,ty+lx*sa+ly*ca,hh]:[lx,ly,hh]);}RS.hoodPoints={pr,u,a,tx,ty,points:out};return out;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
-  const reach=Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0))+0.03;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
+  const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=RobotContacts.wallPoints(b),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
+  for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,bz+x*sp+y*sr+z1*cz);
+  const wallSd=wallPts.length?(wallTop<=bodyHeight()+.001?sd:wallTop<=.62?FMAP.sdfH||sd:FMAP.sdfT||FMAP.sdfH||sd):null;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,hsd=hp&&hp.length?FMAP.sdfTr:null;  // a raised hood: checked against the trench roof too
-  if(sdfAt(sd,b.x,b.y)>reach&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
+  if(sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
   const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
+  // A hopper wall is a thin, elevated solid. Keep its open interior empty, and allow it over lower obstacles and
+  // under higher bars. The field's min/top maps provide the vertical overlap; the SDF provides a stable normal.
+  if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lx*sp+ly*sr+lo*cz,z1=bz+lx*sp+ly*sr+hi*cz;
+    if(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0))continue;
+    const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
   if(!pen.length)return;b.fieldT=simTime;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
-  for(const [d0,lx,ly,sdx] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
-    if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;const d=sdfAt(sdx,px,py);if(d>=0)continue;
+  for(const [d0,lx,ly,sdx,r0,z0,z1] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
+    if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;
+    if(r0&&(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0)))continue;
+    const d=sdfAt(sdx,px,py)-(r0||0);if(d>=0)continue;
     const g=sdfGrad(sdx,px,py),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;
     // the hood against the trench roof stops the robot's motion into it but never shoves the robot out (at most 8 cm/s of
     // correction): the hood is what gives way (stepMech pushes it down), so a robot turning or raising its hood next
@@ -1376,8 +1386,7 @@ function polyContainsDepth(pts,px,py){ // pts CCW; returns {d,nx,ny} if inside e
 function ensureCCW(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}return a<0?pts.slice().reverse():pts;}
 function hit(b,j){if(b.isPlayer&&j>3){b.contact=simTime;if(mode==='gates'&&gateState.running&&simTime-b.lastHit>0.45){b.lastHit=simTime;gateState.penalty+=0.5;toast('+0.5 s contact',true);}playClack(Math.min(1,j/40));}}
 function collideBot(b){
-  const cs=corners(b);
-  if(b.app){const c=Math.cos(b.th),s=Math.sin(b.th),W2=b.app.hwW||b.app.hw;for(const [lx,ly] of [[b.app.x1,W2],[b.app.x1,-W2]])cs.push([b.x+lx*c-ly*s,b.y+lx*s+ly*c]);}
+  const co=Math.cos(b.th),si=Math.sin(b.th),cs=RobotContacts.outlinePoints(b).map(([x,y])=>[b.x+x*co-y*si,b.y+x*si+y*co]);
   if(FM==='rebuilt'){for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}collideBotSDF(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
   // walls
   for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}
@@ -1425,23 +1434,11 @@ function circleVsBot(b,cx,cy,cr){
   const nx=nlx*c-nly*s,ny=nlx*s+nly*c,px=b.x+qx*c-qy*s,py=b.y+qx*s+qy*c;
   return {nx,ny,pen,px,py};
 }
-// bumper outline samples: corners plus every 6 cm along each side, so side-to-side and corner-to-side contact
-// is resolved where the bumpers actually touch instead of only at the four corners
-function botPts(b){if(b._bp&&b._bp.hx===b.hx&&b._bp.hy===b.hy)return b._bp.p;const p=[[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]],st=0.06;
-  for(let u=-b.hx+st;u<b.hx-1e-9;u+=st)p.push([u,b.hy],[u,-b.hy]);for(let v=-b.hy+st;v<b.hy-1e-9;v+=st)p.push([b.hx,v],[-b.hx,v]);b._bp={hx:b.hx,hy:b.hy,p};return p;}
-function boxContacts(a,b,pts){const out=[],ca=Math.cos(a.th),sa=Math.sin(a.th),cb=Math.cos(b.th),sb=Math.sin(b.th);
-  for(const [ux,uy] of pts){const px=a.x+ux*ca-uy*sa,py=a.y+ux*sa+uy*ca,dx=px-b.x,dy=py-b.y,lx=dx*cb+dy*sb,ly=-dx*sb+dy*cb,ox=b.hx-Math.abs(lx),oy=b.hy-Math.abs(ly);
-    if(ox>0&&oy>0){let nlx=0,nly=0,pen;if(ox<oy){nlx=sgn(lx)||1;pen=ox;}else{nly=sgn(ly)||1;pen=oy;}out.push([pen,px,py,nlx*cb-nly*sb,nlx*sb+nly*cb]);}}
-  return out;}
-// up to 3 well-separated contacts, deepest first; the push-out is shared between them so a flat side is not over-corrected
-function solveContacts(L,p,q,who){if(!L.length)return;L.sort((u,v)=>v[0]-u[0]);const pick=[];for(const c of L){if(pick.length>=3)break;if(pick.some(d=>Math.hypot(d[1]-c[1],d[2]-c[2])<0.1))continue;pick.push(c);}
-  for(const [pen,px,py,nx,ny] of pick)hit(who,impulsePair(p,q,px,py,nx,ny,pen/pick.length,0.15,0.5));}
-function collideBots(a,b){
-  const reach=Math.hypot(Math.max(a.hx,a.app?a.app.x1:0),a.hy)+Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),b.hy);if(Math.hypot(a.x-b.x,a.y-b.y)>reach)return;
-  for(const [p,q] of [[a,b],[b,a]])if(p.app){const W2=p.app.hwW||p.app.hw,ap=[];for(let y=-W2;y<=W2+1e-9;y+=0.06)ap.push([p.app.x1,y]);for(let x=p.app.x0+0.06;x<p.app.x1;x+=0.06)ap.push([x,W2],[x,-W2]);solveContacts(boxContacts(p,q,ap),p,q,a);}
-  solveContacts(boxContacts(a,b,botPts(a)),a,b,a);
-  solveContacts(boxContacts(b,a,botPts(b)),b,a,a);
-}
+function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
+// Prediction treats remote robots as kinematic contacts. The host alone changes their authoritative state.
+function netPredictContacts(){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
+  for(let i=1;i<SPLIT.c.length;i++)RobotContacts.collide(A,SPLIT.c[i].player,{kinematicB:true,restitution:0});}
+
 
 /* ---------------- game pieces ---------------- */
 const BALL_R=0.075, BALL_M=0.215;
@@ -1538,7 +1535,7 @@ const slapAngle=()=>-RS.deploy*(window.__slapA||RP.intake.angle||1.92);   // dra
 function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared distance transform (Felzenszwalb)
   for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
   k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}}
-function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
+function slapField(){if(RP._interior)return null;if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
   if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
   const save=N.rotation.z;N.rotation.z=0;M.updateMatrixWorld(true);
   const inv=new THREE.Matrix4().copy(M.matrixWorld).invert(),m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(N.matrixWorld).applyMatrix4(inv);
@@ -1593,22 +1590,34 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ;if(!H||RS.held+Q.length
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y;
   const x=dx*c+dy*s,y=-dx*s+dy*c,z=o.z-(b.tz||0);
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*BALL_R)return false;
-  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,itX:x,itY:y,itZ:z,itD:0,
+  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:y,hz:z,itX:x,itY:y,itZ:z,itD:0,itStage:0,itLift:H.entry.z,
     itY1:clamp(ly,H.y0+BALL_R+0.01,H.y1-BALL_R-0.01)});Q.push(o);return true;}
 function intakeRelease(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry,vy:b.vy+(b.w||0)*rx,vz:0,from:b,fromT:simTime,sl:0});}
 function stepIntake(dt){const Q=RS.intakeQ,H=RP.hop,R=BALL_R;
-  for(let i=Q.length-1;i>=0;i--){const o=Q[i];if(!RS.rollersOn||RS.eject){intakeRelease(o);Q.splice(i,1);continue;}
-    const tx=clamp(hopFront()+H.entry.dx,H.x0+R,hopFront()-R),ty=o.itY1,tz=clamp(H.entry.z,H.floor+R,H.top-R);
-    // Lift outside the front wall, then hand over to the hopper belt. The guide follows the deployed intake.
-    const mid=Math.max(tx+2*R,o.itX-0.05),lift=Math.hypot(o.itX-mid,tz-o.itZ),run=Math.hypot(tx-mid,ty-o.itY),len=lift+run;
-    let d=Math.min(len,o.itD+2.5*dt),x,y,z;
-    if(d<lift){const u=d/Math.max(lift,1e-6);x=o.itX+(mid-o.itX)*u;y=o.itY;z=o.itZ+(tz-o.itZ)*u;}
-    else{const u=clamp((d-lift)/Math.max(run,1e-6),0,1);x=mid+(tx-mid)*u;y=o.itY+(ty-o.itY)*u;z=tz;}
-    if(!hopFree(x,y,z))continue;
-    let clear=true;for(const q of Q)if(q!==o&&Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*R*0.95){clear=false;break;}if(!clear)continue;
-    o.itD=d;o.hx=x;o.hy=y;o.hz=z;
-    if(d>=len){Object.assign(o,{st:'held',hvx:H.entry.vx*0.6,hvy:0,hvz:H.entry.vz});RS.hb.push(o);RS.held=RS.hb.length;Q.splice(i,1);onIntake();}}
+  cadFuelPose();
+  // Oldest first: a newly captured ball must not reserve the handoff ahead of the one already on the rollers.
+  for(let i=0;i<Q.length;i++){const o=Q[i];if(!RS.rollersOn||RS.eject){intakeRelease(o);Q.splice(i--,1);continue;}
+    const tx=clamp(hopFront()+H.entry.dx,H.x0+R,hopFront()-R),ty=o.itY1,ceil=hopCeil(tx,ty),tz=clamp(o.itLift??H.entry.z,H.floor+R,ceil),mid=Math.max(tx+2*R,o.itX-.05);
+    if(o.itStage&&o.hx<=hopFront()+R+.02&&o.hz>=hopFloor(o.hx)+R-.006&&cadFuelClear(o.hx,o.hy,o.hz,true)){Object.assign(o,{st:'held',intakeEntry:true,hvx:H.entry.vx*.6,hvy:0,hvz:H.entry.vz});RS.hb.push(o);RS.held=RS.hb.length;Q.splice(i--,1);onIntake();continue;}
+    let gx=o.itStage?tx:mid,gy=o.itStage?ty:o.itY;
+    // Contact with a growing pile lifts fuel over it at the roller's speed, up to the real ceiling. Keep the actual
+    // position as the path's origin so a changing pile or hopper extension cannot teleport fuel to a new curve.
+    if(o.itStage&&tz>o.hz+.001){gx=o.hx;gy=o.hy;}
+    const dx=gx-o.hx,dy=gy-o.hy,dz=tz-o.hz,len=Math.hypot(dx,dy,dz),u=Math.min(1,2.5*dt/Math.max(len,1e-9)),x=o.hx+dx*u,y=o.hy+dy*u,z=o.hz+dz*u,D=2*R*.97;
+    let blocked=false;
+    for(const q of RS.hb){let ax=q.hx-x,ay=q.hy-y,az=q.hz-z,d=Math.hypot(ax,ay,az);if(d>=D)continue;blocked=true;
+      // A stopped handoff still transmits the roller's finite force into the pile. Previously it froze silently and
+      // the storage belt also stayed off while intaking, so even a shallow row could stop every subsequent ball.
+      if(d<1e-8){ax=dx;ay=dy;az=dz;d=len||1;}const nx=ax/d,ny=ay/d,nz=az/d,dv=Math.max(0,Math.min(12*dt,2.5-((q.hvx||0)*nx+(q.hvy||0)*ny+(q.hvz||0)*nz)));
+      q.hvx=(q.hvx||0)+nx*dv;q.hvy=(q.hvy||0)+ny*dv;q.hvz=(q.hvz||0)+nz*dv;
+    }
+    if(!cadFuelClear(x,y,z,true))blocked=true;
+    if(blocked){o.itLift=Math.min(ceil,tz+1.2*dt);continue;}
+    let queued=false;for(const q of Q)if(q!==o&&Math.hypot(q.hx-x,q.hy-y,q.hz-z)<D){queued=true;break;}if(queued)continue;
+    o.itD+=len*u;o.hx=x;o.hy=y;o.hz=z;
+    if(len<=2.5*dt){if(!o.itStage){o.itStage=1;continue;}if(Math.hypot(o.hx-tx,o.hy-ty,o.hz-tz)>1e-6)continue;
+      Object.assign(o,{st:'held',hvx:H.entry.vx*.6,hvy:0,hvz:H.entry.vz});RS.hb.push(o);RS.held=RS.hb.length;Q.splice(i--,1);onIntake();}}
 }
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
 function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.hp=null;const E=H.entry,R=BALL_R;
@@ -1632,7 +1641,8 @@ function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
-  if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
+  const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
+  if(RS.slide!==oldSlide)updateApp();
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
@@ -1645,7 +1655,8 @@ function stepHopper(dt){
   const front=hopFront(),belt=H.belt||1.6,dmp=1-0.6*dt;
   for(const o of RS.hb){
     let fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
-    if(RS.feeding&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
+    if(o.intakeEntry&&RS.rollersOn)fx+=clamp((-2.5-o.hvx)*14,-18,18);
+    if((RS.feeding||RS.rollersOn)&&o.hz<hopFloor(o.hx)+BALL_R+0.03){let tx=-1,ty=0;
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
       if(H.route==='back'){const dy=hopFeedOf(o).y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
       else if(H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*belt-o.hvx)*14;fy+=(ty*belt-o.hvy)*14;}
@@ -1655,7 +1666,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F&&!o.intakeEntry)hopSlap(o,F,th,aw,last);cadFuelContact(o);}}
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
   // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
@@ -1672,7 +1683,7 @@ function netSqueezeOut(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),vl=b.
   o.vx=b.vx+(ux*c-uy*s)*0.8;o.vy=b.vy+(ux*s+uy*c)*0.8;o.vz=0.3;o.squeezedOut=true;RS.squeezed=(RS.squeezed||0)+1;}
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(o.hx<H.x0+R){o.hx=H.x0+R;if(o.hvx<0)o.hvx=-o.hvx*e;}
-  if(o.hx>front-R){RS.jam=Math.max(RS.jam,o.hx-(front-R));o.hx=front-R;if(o.hvx>0)o.hvx=-o.hvx*e;}
+  if(o.intakeEntry&&o.hx<=front-R)o.intakeEntry=false;const frontLimit=o.intakeEntry?Math.max(front-R,(player.app?player.app.x1:front)+R):front-R;if(o.hx>frontLimit){RS.jam=Math.max(RS.jam,o.hx-frontLimit);o.hx=frontLimit;if(o.hvx>0)o.hvx=-o.hvx*e;}
   if(o.hy<H.y0+R){o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;}
   if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
@@ -1680,6 +1691,27 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
   if(H.ramp)hopRamp(o,H);
   if(H.blocks)for(const B of H.blocks)hopBox(o,B);
   {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(o.hvz>0)o.hvz=0;}}}
+// Imported fuel collides with actual CAD surfaces, including the shooter and moving hopper walls. Fields are shared;
+// transforms belong to each driver. The same rest -> current mechanism transforms are used by rendering and physics.
+function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);if(!fields||!playerMesh)return;RP._interior=fields;
+  const key=[RS.deploy,RS.slide,RS.hoodDeg,RS.turret,...(RS.tur||[]).flatMap(t=>[t.turret,t.hoodDeg])].join('|');
+  if(RS.cadContacts&&RS.cadMesh===playerMesh&&RS.cadKey===key)return;
+  if(!RS.cadContacts||RS.cadMesh!==playerMesh){RS.cadContacts=fields.map(F=>({F,node:playerMesh.getObjectByName(F.name),rest:new THREE.Matrix4().fromArray(F.rest),q:new THREE.Matrix4(),pose:new THREE.Matrix4()}));RS.cadMesh=playerMesh;}
+  animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
+  RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
+    if(c.F.name==='comp_1'&&c.F.bounds){const B=c.F.bounds,e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity};
+      for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]]){const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}RS.cadIntake=A;}
+  }RS.cadKey=key;}
+const CAD_FUEL_P=new Float64Array(3);
+function cadFuelPoint(c,x,y,z){const e=c.q.elements,p=CAD_FUEL_P;p[0]=e[0]*x+e[4]*z-e[8]*y+e[12];p[1]=e[1]*x+e[5]*z-e[9]*y+e[13];p[2]=e[2]*x+e[6]*z-e[10]*y+e[14];return p;}
+function cadFuelClear(x,y,z,intaking){if(!RS.cadContacts)return true;for(const c of RS.cadContacts){
+    // The compliant intake rollers grip fuel; its rigid shooter/storage surfaces still block the transfer path.
+    if(intaking&&c.F.name==='comp_1')continue;const p=cadFuelPoint(c,x,y,z);if(RobotInterior.distance(c.F,...p)<BALL_R-.006){if(cadIntakePort(c,x,y,z)){const h=c.F.VS,gx=RobotInterior.distance(c.F,p[0]+h,p[1],p[2])-RobotInterior.distance(c.F,p[0]-h,p[1],p[2]),gy=RobotInterior.distance(c.F,p[0],p[1]+h,p[2])-RobotInterior.distance(c.F,p[0],p[1]-h,p[2]);if(Math.abs(gx)>Math.abs(gy)*2)continue;}return false;}}return true;}
+function cadIntakePort(c,x,y,z){const H=RP.hop;return c.F.name==='comp_2'&&RS.deploy>.85&&x>hopFront()-BALL_R-.02&&x<hopFront()+2*BALL_R&&Math.abs(y)<RP.intake.halfW-BALL_R*.5&&z>hopFloor(x)+BALL_R-.008&&z<H.entry.z+BALL_R+.02;}
+function cadFuelContact(o){if(!RS.cadContacts)return;for(const c of RS.cadContacts){if(o.intakeEntry&&c.F.name==='comp_1')continue;const p=cadFuelPoint(c,o.hx,o.hy,o.hz),F=c.F,d=RobotInterior.distance(F,...p),R=BALL_R-.003;if(d>=R)continue;const h=F.VS;
+    const gx=RobotInterior.distance(F,p[0]+h,p[1],p[2])-RobotInterior.distance(F,p[0]-h,p[1],p[2]),gy=RobotInterior.distance(F,p[0],p[1]+h,p[2])-RobotInterior.distance(F,p[0],p[1]-h,p[2]),gz=RobotInterior.distance(F,p[0],p[1],p[2]+h)-RobotInterior.distance(F,p[0],p[1],p[2]-h),e=c.q.elements;
+    let nx=e[0]*gx+e[1]*gy+e[2]*gz,ny=-(e[8]*gx+e[9]*gy+e[10]*gz),nz=e[4]*gx+e[5]*gy+e[6]*gz,n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;if(o.intakeEntry&&cadIntakePort(c,o.hx,o.hy,o.hz)&&Math.abs(nx)>2*Math.max(Math.abs(ny),Math.abs(nz)))continue;const pen=R-d;
+    o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.15*vn*nx;o.hvy-=1.15*vn*ny;o.hvz-=1.15*vn*nz;}}}
 function hopBox(o,B){const R=BALL_R,qx=clamp(o.hx,B.x0,B.x1),qy=clamp(o.hy,B.y0,B.y1),qz=clamp(o.hz,B.z0,B.z1);let dx=o.hx-qx,dy=o.hy-qy,dz=o.hz-qz,d=Math.hypot(dx,dy,dz);
   if(d>=R)return;if(d<1e-9){dx=1;dy=dz=0;d=1;o.hx=B.x1;}const nx=dx/d,ny=dy/d,nz=dz/d,pen=R-(d<1?d:0);o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;
   const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}}
@@ -1746,7 +1778,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;}
+function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -1836,10 +1868,13 @@ function stepMech(dt){
   RS.cool-=dt;stepShooters(dt);updateApp();
 }
 // deployed intake + hopper extension (5829) or pushout (9995) stick out past the bumper: give them collision
-function updateApp(){const b=player;if(!RP.app||!hasMech()){b.app=null;return;}let x1;
-  if(RP.app.type==='slap'){const u=clamp((RS.deploy-0.35)/0.65,0,1);x1=b.hx+(RP.app.front-b.hx)*u;}else x1=RP.app.front0+RS.push;
-  b.app=x1>b.hx+0.01?{x0:b.hx-0.03,x1,hw:RP.app.hw,hwW:RP.app.hwW||RP.app.hw}:null;}
-function appPoints(b){const A=b.app,W2=A.hwW||A.hw,p=[],st=0.025;for(let y=-W2;y<=W2+1e-9;y+=st)p.push([A.x1,y]);for(let x=A.x0;x<A.x1;x+=st)p.push([x,W2],[x,-W2]);return p;}
+function updateApp(){const b=player;b.app=null;if(RP.app&&hasMech()){let x1;
+  if(RP.app.type==='slap'){const u=clamp((RS.deploy-.35)/.65,0,1);x1=b.hx+(RP.app.front-b.hx)*u;}else x1=RP.app.front0+(RS.push||0);
+  if(x1>b.hx+.01)b.app={x0:b.hx-.03,x1,hw:RP.app.hw,hwW:RP.app.hwW||RP.app.hw};
+  if(RP._interior){cadFuelPose();const A=RS.cadIntake;if(A&&RS.deploy>.35){const hw=Math.max(Math.abs(A.y0),Math.abs(A.y1));b.app=A.x1>b.hx+.01?{x0:b.hx-.03,x1:A.x1,hw,hwW:hw,z0:Math.max(.02,A.z0),z1:A.z1}:null;}}}
+  RobotContacts.update(b,RP,RS);}
+
+function appPoints(b){const A=b.app,W2=A.hwW||A.hw,C=b._appPoints;if(C&&C.x0===A.x0&&C.x1===A.x1&&C.hw===W2)return C.points;const p=[],st=0.025;for(let y=-W2;y<=W2+1e-9;y+=st)p.push([A.x1,y]);for(let x=A.x0;x<A.x1;x+=st)p.push([x,W2],[x,-W2]);b._appPoints={x0:A.x0,x1:A.x1,hw:W2,points:p};return p;}
 function circleVsApp(b,cx,cy,cr){const A=b.app,c=Math.cos(b.th),s=Math.sin(b.th),dx=cx-b.x,dy=cy-b.y,lx=dx*c+dy*s,ly=-dx*s+dy*c;
   const qx=clamp(lx,A.x0,A.x1),qy=clamp(ly,-A.hw,A.hw);let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);if(d>=cr)return null;let nlx,nly,pen;
   if(d<1e-6){const ox=A.x1-lx,oy=A.hw-Math.abs(ly);if(ox<oy){nlx=-1;nly=0;pen=ox+cr;}else{nlx=0;nly=-sgn(ly)||1;pen=oy+cr;}}else{nlx=-ddx/d;nly=-ddy/d;pen=cr-d;}
@@ -2016,7 +2051,7 @@ function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-r
   const sp=Math.hypot(o.vx,o.vy);if(sp>1e-4){const k=Math.max(0,1-Math.min(sp,(FUEL_A0+FUEL_KD*sp*sp)*dt)/sp);o.vx*=k;o.vy*=k;rx*=k;ry*=k;}
   o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
-const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1);let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
+const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32Array(GW*GH+1),GACTIVE=[],GBITS=new Int32Array(Math.ceil((GW*GH+1)/32));let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
@@ -2055,12 +2090,15 @@ function stepBallsRebuilt(dt0,full){
     for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}}
     GL.push(o);
   }
-  if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}GSTART.fill(0);
-    for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;GKEY[i]=k;GSTART[k+1]++;}
-    for(let k=0;k<GW*GH;k++)GSTART[k+1]+=GSTART[k];GCUR.set(GSTART);for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
+  if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}
+    // Visit occupied cells in bitset order, preserving the dense grid's exact contact order without sorting.
+    for(const k of GACTIVE){GCUR[k]=0;GEND[k]=0;}GACTIVE.length=0;GBITS.fill(0);
+    for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;GKEY[i]=k;GCUR[k]++;GBITS[k>>>5]|=1<<(k&31);}
+    let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
+    for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
     const R2=4*BALL_R*BALL_R;
-    for(let k=0;k<GW*GH;k++){const a0=GSTART[k],a1=GSTART[k+1];if(a0===a1)continue;
-      for(let f=0;f<5;f++){const nk=k+GOFF[f],b0=GSTART[nk],b1=GSTART[nk+1];if(b0===b1)continue;
+    for(const k of GACTIVE){const a0=GSTART[k],a1=GEND[k];
+      for(let f=0;f<5;f++){const nk=k+GOFF[f],b1=GEND[nk];if(!b1)continue;const b0=GSTART[nk];
         for(let p=a0;p<a1;p++){const a=GL[GORD[p]];for(let q=(f===0?p+1:b0);q<b1;q++){const c=GL[GORD[q]];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
           if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
 }
@@ -3653,7 +3691,7 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
   return [before,after];}
 // team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
 function loadRobotGLB(model,cb){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));});}
-function loadRobotModels(){if(RP.kind==='none')return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
+function loadRobotModels(){if(robotUsesCad(RP))return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
   loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
   loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
 // split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
@@ -3672,6 +3710,7 @@ function applyRecolor(root,P){if(!P||!P.recolor)return;const list=[];root.traver
     const tg=opt&&opt.xMax!=null?splitMesh(root,o,x=>x<opt.xMax):o;if(!tg)continue;
     const mt=tg.material.clone();if(t==='clear'){mt.color.setRGB(0.8,0.82,0.84);mt.transparent=true;mt.opacity=0.3;}else mt.color.setRGB(t[0],t[1],t[2]);tg.material=mt;if(tg===o)break;}}
 function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';applyRecolor(root,P);
+  if(P&&root._riFields)P._interior=root._riFields;
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
@@ -3782,7 +3821,8 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
 function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);}
-function animateComps(mesh){updateNet(mesh);if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
+function animateComps(mesh){updateNet(mesh);animateMechanisms(mesh);}
+function animateMechanisms(mesh){if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
   if(RP.kind==='dumper'){const sl=RS.slide||0;
     // the slapdown is drawn at the same angle the hopper fuel collides with (hopSlap)
@@ -3890,9 +3930,9 @@ function addElectronics(grp,y0,yF,fh){
 }
 let CAD=null;
 function buildRobotMesh(bot,colorMat,label){
-  if(bot.isPlayer&&RP.kind!=='none'&&ROBOT3D&&MODS3D)return buildRealRobot(bot,colorMat,label);
+  if(bot.isPlayer&&!robotUsesCad(RP)&&ROBOT3D&&MODS3D)return buildRealRobot(bot,colorMat,label);
   const grp=new THREE.Group();
-  const useCad=!!(CAD&&bot.isPlayer&&RP.kind==='none');
+  const useCad=!!(CAD&&bot.isPlayer&&robotUsesCad(RP));
   const fh=S.frameIn*IN/2, bh=bot.hx;
   // bumper: square royal-blue box bumper around the frame
   const bhx=bot.hx,bhy=bot.hy,fhx=bot.frameHX||fh,fhy=bot.frameHY||fh,btx=bhx-fhx,bty=bhy-fhy, bH=0.127, bY=bot.bumperBottom||0.03;
@@ -3948,7 +3988,7 @@ function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o
   if(m&&m.name==='plywood'){o.material=new THREE.MeshStandardMaterial({map:plyTex,roughness:0.85});return;}
   if(/^wheel_\d/.test(o.name)){const tread=m&&m.color&&m.color.r>0.9;o.material=new THREE.MeshStandardMaterial({color:tread?0x26282a:0x44474b,roughness:tread?0.9:0.6});return;}
   if(m&&m.color){const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.85?0.45:0.15;m.roughness=lum>0.85?0.42:0.55;}});}
-function loadCad(){if(RP.kind!=='none')return;
+function loadCad(){if(!robotUsesCad(RP))return;
   loadGLB('mk5n_base',g=>{CAD=g.scene;prepCad(CAD);rebuildRobots();window.__cadLoaded=true;});}
 function rebuildRobots(){
   if(playerMesh)scene.remove(playerMesh);if(defenderMesh)scene.remove(defenderMesh);
@@ -4430,8 +4470,8 @@ $('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}$('rGo').textCon
    is part of your seat in the room, which still goes through the room (rejoin / reopen). */
 function swapRobot(k,cb){const P=ROBOTS[k];if(!P)return;
   if(SPLIT&&SPLIT.online){S.robot=k;S.mass=P.mass;S.moi=P.moi;S._mscr='single';saveS();setTimeout(()=>location.reload(),60);return;}
-  pvLoadAll();const model=P.kind==='none'?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
-  if(!FMAP.ready||!MODS3D||(P.kind==='none'?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
+  pvLoadAll();const model=robotUsesCad(P)?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
+  if(!FMAP.ready||!MODS3D||(robotUsesCad(P)?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
   if(SPLIT)endSplit();
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
   S.robot=k;S.mass=P.mass;S.moi=P.moi;saveS();
@@ -4476,9 +4516,9 @@ function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,pr
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
 function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
-  for(const k of ROSTER){const P=ROBOTS[k];if(P.kind==='none'){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
+  for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
 function pvClear(){for(const o of Object.values(PV.objs))if(PV.scene)PV.scene.remove(o);PV.objs={};}
-function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(P.kind==='none'?!PV.cad:!PV.models[P.model]))return null;pvInit();
+function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(robotUsesCad(P)?!PV.cad:!PV.models[P.model]))return null;pvInit();
   const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
     if(g.userData.net)updateNetStatic(g,b);linearize(g);const hh=(P.height||0.55)+0.02;g.userData.pvR=Math.max(0.45,Math.hypot(b.hx+0.04,b.hy+0.04,hh/2));g.userData.pvY=hh/2;}finally{RP=sRP;ROBOT3D=sR3;CAD=sCAD;applyNet();}
   PV.scene.add(g);PV.objs[k]=g;return g;}
@@ -4702,8 +4742,8 @@ $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
 const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
-function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){const P=ROBOTS[k];if(P.kind==='none'?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)))return false;}return true;}
-function ldSteps(){const R=RP.kind==='none'?!!window.__cadLoaded:!!window.__robotLoaded;
+function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)))return false;}return true;}
+function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',FM!=='rebuilt'||!!FIELD3D,0.32],['Building collision maps',FM!=='rebuilt'||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
@@ -4749,14 +4789,14 @@ function useCtx(c){if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
 function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
-  pvLoadAll();const model=P.kind==='none'?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
+  pvLoadAll();const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
   if(!FMAP.ready||!MODS3D||!model){toast('Loading player 2 robot…');setTimeout(()=>startSplit(m),400);return;}
   endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
   const A={i:0,kb:{lx:0,ly:0,rx:0},prev:[]},B={i:1,kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A,B],m};CUR=A;ctxSave(A);
   // player 2 starts on its own spot: on the same alliance, the lane farthest from player 1
   const S2=Object.assign({},S,{robot:k,alliance:p2.alliance==='red'?'red':'blue',station:p2.station||3,mass:P.mass,moi:P.moi,autoMode:autoShared(p2.auto)});
   const c1=startCfg();if(S2.alliance===S.alliance){const ys=[0.66,8.07/2,8.07-0.66].sort((a,b)=>Math.abs(b-c1.y)-Math.abs(a-c1.y));S2.start={y:ys[0],th:0,x:null,free:false,under:false};}else S2.start=Object.assign({},S.start);
-  Object.assign(B,{S:S2,RP:P,ROBOT3D:P.kind==='none'?null:model,CAD:CAD||PV.cad,RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
+  Object.assign(B,{S:S2,RP:P,ROBOT3D:robotUsesCad(P)?null:model,CAD:CAD||PV.cad,RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:A.sdfN});
   useCtx(B);player=makeBot(true);sizeBot(player);applyNet();
   if(P!==A.RP){FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;}
@@ -4814,7 +4854,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=4;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=5;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};
@@ -4961,13 +5001,13 @@ function netBegin(role){endSplit();if(match.on)$('b-match').click();if(mode!=='f
 function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCtx(p||SPLIT.c[0]);}}
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
-  const model=P.kind==='none'?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D)return null;
+  const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D)return null;
   const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi,autoMode:autoShared(info.auto)});
   // the joiner's own starting spot if it sent one (same alliance as asked), else a station lane clear of the bumps
   let st0=info.start&&info.alliance===info.askedAl&&isFinite(+info.start.y)?info.start:null;
   if(st0&&!SPLIT.client&&SPLIT.c.some(c=>c.S.alliance===S2.alliance&&Math.abs(relY(c)-(+st0.y))<0.95))st0=null;  // spot taken: use the station lane
   S2.start=st0?{x:st0.x==null||!isFinite(+st0.x)?null:clamp(+st0.x,0.3,8.2),y:clamp(+st0.y,0.3,W-0.3),th:+st0.th||0,free:!!st0.free,under:!!st0.under}:{y:[W-0.66,W/2,0.66][S2.station-1],th:0,x:null,free:false,under:false};
-  const B={i:SPLIT.c.length,netId:id,name:String(info.name||'Driver').replace(/[^A-Za-z0-9 _.\-]/g,'').slice(0,20)||'Driver',remote:true,netIn:{},inAt:0,ping:0,kb:{lx:0,ly:0,rx:0},prev:[],S:S2,RP:P,ROBOT3D:P.kind==='none'?null:model,CAD:CAD||PV.cad,
+  const B={i:SPLIT.c.length,netId:id,name:String(info.name||'Driver').replace(/[^A-Za-z0-9 _.\-]/g,'').slice(0,20)||'Driver',remote:true,netIn:{},inAt:0,ping:0,kb:{lx:0,ly:0,rx:0},prev:[],S:S2,RP:P,ROBOT3D:robotUsesCad(P)?null:model,CAD:CAD||PV.cad,
     RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:null};
   SPLIT.c.push(B);useCtx(B);player=makeBot(true);sizeBot(player);applyNet();if(!SPLIT.client&&P!==A.RP)FMAP.sdfP=buildSDF(bodyHeight());resetMech();
@@ -5044,7 +5084,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
     const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
-  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0];});   // 31-32: last controls applied (for the joiner's correction)
+  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
   return {B,H,base};}
 function netHostTick(now){if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<33||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // 30 a second
@@ -5137,7 +5177,7 @@ function netClientData(d){if(!d)return;
 function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0)terrainSolve(P);if(tick%80===0){robotPeriodic();disableIfOff();}
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
-  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0)collideBot(P);}
+  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0){collideBot(P);netPredictContacts();}}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
@@ -5197,11 +5237,14 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
     else{// carried forward along a velocity blended between the two snapshots like the position (the newer snapshot's own
       // velocity changed in steps 30 times a second, and times the lead that made the drawn path jump a little each time)
       const vxi=Lr(rA[24]||0,rB[24]||0),vyi=Lr(rA[25]||0,rB[25]||0),wi=Lr(rA[26]||0,rB[26]||0);
-      P.x=Lr(rA[4],rB[4])+vxi*ext;P.y=Lr(rA[5],rB[5])+vyi*ext;P.th=La(rA[6],rB[6])+wi*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;
+      P.x=Lr(rA[4],rB[4])+vxi*ext;P.y=Lr(rA[5],rB[5])+vyi*ext;P.th=La(rA[6],rB[6])+wi*ext;P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;P.netVx=vxi;P.netVy=vyi;P.netW=wi;
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
-    RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];
+    RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
+    if(RP.turrets&&rB.length>34)RS.tur=RP.turrets.slice(1).map((t,i)=>({turret:La(rA[34+i*2]??rB[34+i*2],rB[34+i*2]),hoodDeg:Lr(rA[35+i*2]??rB[35+i*2],rB[35+i*2])}));
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}
   useCtx(SPLIT.c[0]);for(const c of SPLIT.c.slice(1))if(!seen.has(c.netId))netDropCtx(c);
+  if(me>=0&&ONL.role==='client'){netPredictContacts();const H=ONL.ph,p=H&&H[H.length-1];if(p&&Math.abs(now-p.t)<100){p.x=player.x;p.y=player.y;p.vx=player.vx;p.vy=player.vy;p.w=player.w;}}
+
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
   const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
@@ -5270,7 +5313,7 @@ async function repSave(rep){try{await repTx(['rep','idx'],'readwrite',t=>{t.obje
     const old=(await repList()).filter(m=>!m.keep).slice(REP_KEEP);   // leaderboard runs (keep) are never droppedif(old.length)await repTx(['rep','idx'],'readwrite',t=>{for(const m of old){t.objectStore('rep').delete(m.id);t.objectStore('idx').delete(m.id);}});
     if(menuOpen&&mScreen==='replays')repListUi();}catch(e){console.warn('replay not saved',e);}}
 // the list (FRS layout)
-const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.robot==='mk5n'?'MK5n':String(r.robot);
+const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.team||(r.robot==='mk5n'?'MK5n':String(r.robot));
 async function repListUi(){const box=$('rpList');let L;try{L=await repList();}catch(e){box.innerHTML='<div class="rp-empty">Replays need this browser\'s storage, which is turned off here.</div>';return;}
   if(!L.length){box.innerHTML='<div class="rp-empty">No replays yet. Every practice match you play is recorded here.</div>';return;}
   const today=new Date().toDateString();

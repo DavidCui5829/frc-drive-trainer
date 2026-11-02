@@ -660,7 +660,7 @@ async function buildModel(budget){
   return processCAD('build',[{name:'fixed',records:G.fixed},...G.mech.map((records,owner)=>({name:'mech',owner,records}))],
     {budget:budget||TRI_BUDGET,maxTris:MAX_TRIS,slots:S,mechs:E.mechs.map(m=>({pivot:m.pivot})),clear:E.vals&&E.vals.clear||[]});}
 // the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
-function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B)),v=E.vals,m=Object.assign({},meas,E.over);
+function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B,(key,value)=>key.startsWith('_')?undefined:value)),v=E.vals,m=Object.assign({},meas,E.over);
   for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
   const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
@@ -745,7 +745,7 @@ async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draf
   const I=extra?extra.info:d.info;RINFO[key]={num:clean(I.num,8),name:clean(I.name),loc:clean(I.loc||(extra?'Community robot':'Draft · not published'),60),tags:(I.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(key))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,key);
   if(glb){const g=await riParse(glb.slice?glb.slice(0):glb);PV.models[P.model]=prepRobotModel(g.scene,P.model);}
-  pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
+  pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';if(window.netRobotMenus)netRobotMenus();}
 // a robot's preview leaves the shared preview scene too (a preview only dropped from PV.objs stayed in the scene, always
 // visible, and was drawn into every robot tile)
 function pvDrop(k){const o=PV.objs[k];if(o){if(o.parent)o.parent.remove(o);}delete PV.objs[k];}
@@ -764,7 +764,7 @@ function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){l
 function restore(){if(E.testing)return;if(RP&&RP._draft&&E.prev&&ROBOTS[E.prev]){const k=E.prev;E.prev=null;swapRobot(k);}}
 
 /* ---------------- submit ---------------- */
-function pubProfile(P){const o=JSON.parse(JSON.stringify(P));for(const k of Object.keys(o))if(k[0]==='_'||k==='model'||k==='key'||k==='recolor')delete o[k];return o;}
+function pubProfile(P){return JSON.parse(JSON.stringify(P,(key,value)=>key.startsWith('_')||key==='model'||key==='key'||key==='recolor'?undefined:value));}
 async function submit(){const d=E.draft;if(!d||E.busy)return;const by=clean(($('riBy')||{}).value||S.driverName||'',20);
   if(!by){status('Enter your name so the owner knows who sent it.',true);return;}
   busy(true,'Uploading…');
@@ -820,11 +820,9 @@ async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of 
 let lastScr='home';
 window.riNav=function(scr){buildScreen();
   if(lastScr==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
-  if(lastScr==='rimport'&&scr!=='rimport'&&!E.testing)restore();
+  if(lastScr==='rimport'&&scr!=='rimport'&&!E.testing&&!['online','multi'].includes(scr))restore();
   if(scr==='robots'){drafts();community();const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
   if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}
-  // imported robots are singleplayer only: other players would not have the model
-  if((scr==='online'||scr==='multi')&&RP&&(RP._draft||RP._community)){const b=(RP._from&&RP._from.key)||'5829';swapRobot(b);}
   lastScr=scr;};
 // the test bar only shows while the draft is being driven
 setInterval(()=>{if(E.testing&&(!RP||!(RP._draft||RP._community))){E.testing=false;const b=$('riBar');if(b)b.hidden=true;}},500);

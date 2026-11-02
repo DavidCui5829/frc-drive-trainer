@@ -1,0 +1,31 @@
+/* CAD surface distance fields for fuel contacts. Pure numeric code: shared by the CAD worker and regression tests. */
+(function(G){
+function edt(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;
+  for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}v[++k]=q;z[k]=s;z[k+1]=1e30;}
+  k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]];}}
+function build(parts){const VS=.01,pad=.1,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const p of parts)for(let i=0;i<p.V.length;i+=3)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p.V[i+k]);hi[k]=Math.max(hi[k],p.V[i+k]);}
+  if(!Number.isFinite(lo[0]))return null;
+  const origin=lo.map(x=>Math.floor((x-pad)/VS)*VS),size=hi.map((x,k)=>Math.ceil((x+pad-origin[k])/VS)+1),[NX,NY,NZ]=size,NN=NX*NY*NZ;
+  if(NN>4000000)throw new Error('CAD collision bounds are too large');
+  const f=new Float64Array(NN).fill(1e20);
+  for(const {V,ix} of parts)for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3;
+    const edge=(u,v)=>Math.hypot(V[u]-V[v],V[u+1]-V[v+1],V[u+2]-V[v+2]),n=Math.max(1,Math.ceil(Math.max(edge(a,b),edge(b,c),edge(c,a))/(VS*.5)));
+    for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,w=j/n,r=1-u-w,x=Math.floor((V[a]*r+V[b]*u+V[c]*w-origin[0])/VS),y=Math.floor((V[a+1]*r+V[b+1]*u+V[c+1]*w-origin[1])/VS),z=Math.floor((V[a+2]*r+V[b+2]*u+V[c+2]*w-origin[2])/VS);f[(z*NY+y)*NX+x]=0;}}
+  const L=Math.max(...size),fi=new Float64Array(L),di=new Float64Array(L),v=new Int32Array(L),z=new Float64Array(L+1);
+  const pass=(n,index)=>{for(let i=0;i<n;i++)fi[i]=f[index(i)];edt(fi,n,di,v,z);for(let i=0;i<n;i++)f[index(i)]=di[i];};
+  for(let k=0;k<NZ;k++)for(let j=0;j<NY;j++)pass(NX,i=>(k*NY+j)*NX+i);
+  for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++)pass(NY,j=>(k*NY+j)*NX+i);
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)pass(NZ,k=>(k*NY+j)*NX+i);
+  const d=new Uint8Array(NN);for(let i=0;i<NN;i++)d[i]=Math.round(Math.min(.255,Math.max(0,Math.sqrt(f[i])*VS-VS*.5))*1000);
+  return {origin,size,VS,d,bounds:lo.concat(hi)};
+}
+function distance(F,x,y,z){const [NX,NY,NZ]=F.size,gx=(x-F.origin[0])/F.VS-.5,gy=(y-F.origin[1])/F.VS-.5,gz=(z-F.origin[2])/F.VS-.5,i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
+  if(i<0||j<0||k<0||i>=NX-1||j>=NY-1||k>=NZ-1)return .255;const u=gx-i,v=gy-j,w=gz-k,D=F.d,b=(k*NY+j)*NX+i,NXY=NX*NY;
+  const a=(D[b]*(1-u)+D[b+1]*u)*(1-v)+(D[b+NX]*(1-u)+D[b+NX+1]*u)*v,b1=b+NXY,c=(D[b1]*(1-u)+D[b1+1]*u)*(1-v)+(D[b1+NX]*(1-u)+D[b1+NX+1]*u)*v;return (a*(1-w)+c*w)/1000;}
+async function pack(F){let bytes=F.d,zip=typeof CompressionStream!=='undefined';if(zip)bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return {...F,d:btoa(s),zip};}
+async function unpack(F){const N=Array.isArray(F.size)&&F.size.length===3&&F.size.every(n=>Number.isInteger(n)&&n>1)&&F.size.reduce((a,b)=>a*b,1);if(!N||N>4000000||F.VS!==.01||!Array.isArray(F.origin)||F.origin.length!==3||!F.origin.every(Number.isFinite)||typeof F.d!=='string'||F.d.length>5500000||!Array.isArray(F.rest)||F.rest.length!==16||!F.rest.every(Number.isFinite)||!/^(chassis|comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(F.name))throw new Error('Invalid CAD contact field');
+  let bytes=Uint8Array.from(atob(F.d),c=>c.charCodeAt(0));if(F.zip){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(),parts=[];let total=0;for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>N){await reader.cancel();throw new Error('CAD contact field exceeds its bounds');}parts.push(value);}bytes=new Uint8Array(total);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}}
+  if(bytes.length!==N)throw new Error('Incomplete CAD contact field');return {...F,d:bytes};}
+G.RobotInterior={build,distance,pack,unpack};
+})(globalThis);
