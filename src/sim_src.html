@@ -1535,7 +1535,7 @@ const slapAngle=()=>-RS.deploy*(window.__slapA||RP.intake.angle||1.92);   // dra
 function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared distance transform (Felzenszwalb)
   for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
   k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}}
-function slapField(){if(RP._interior)return null;if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
+function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
   if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
   const save=N.rotation.z;N.rotation.z=0;M.updateMatrixWorld(true);
   const inv=new THREE.Matrix4().copy(M.matrixWorld).invert(),m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(N.matrixWorld).applyMatrix4(inv);
@@ -1635,12 +1635,10 @@ function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.
 function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);RS.held=RS.hb.length;}
 function hopClear(){for(const o of RS.intakeQ)intakeRelease(o);RS.intakeQ.length=0;RS.hb.length=0;RS.held=0;}
 // match preload: up to 8 fuel already in the robot (extra fuel, not taken from the field)
-function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP.hop;hopClear();cadFuelPose();
-  const cad=!!RP._interior,spacing=cad?.04:.155,zStep=cad?.04:.15;
-  const nx=Math.max(1,Math.floor((hopFront()-H.x0-.01)/spacing)),ny=Math.max(1,Math.floor((H.y1-H.y0-.01)/spacing)),maxZ=H.top-BALL_R+(cad&&netZone()?netHeight():0);
-  for(let i=0;RS.hb.length<Math.min(n,RP.cap);i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny)),x=H.x0+BALL_R+.01+ix*spacing,y=H.y0+BALL_R+.01+iy*spacing,z=H.floor+BALL_R+.005+iz*zStep;
-    if(z>maxZ)break;if(cad&&(x>hopFront()-BALL_R||y>H.y1-BALL_R||z>hopCeil(x,y)||!cadFuelClear(x,y,z,false)||RS.hb.some(o=>Math.hypot(o.hx-x,o.hy-y,o.hz-z)<2*BALL_R)))continue;
-    const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:x,hy:y,hz:z,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
+function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP.hop;hopClear();
+  const nx=Math.max(1,Math.floor((hopFront()-H.x0-0.01)/0.155)),ny=Math.max(1,Math.floor((H.y1-H.y0-0.01)/0.155));
+  for(let i=0;i<n;i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));if(H.floor+BALL_R+0.005+iz*0.15>H.top-BALL_R)break;
+    const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:H.x0+BALL_R+0.01+ix*0.155,hy:H.y0+BALL_R+0.01+iy*0.155,hz:H.floor+BALL_R+0.005+iz*0.15,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
     balls.push(o);RS.hb.push(o);}
   RS.held=RS.hb.length;rebuildBallMesh();}
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
@@ -1674,7 +1672,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);cadFuelContact(o,dt,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);}}
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
   // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
