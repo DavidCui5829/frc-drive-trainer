@@ -44,6 +44,8 @@ try{
   await A.evaluate(()=>netHostTick(performance.now()+1000));await B.waitForFunction(()=>SPLIT.c.length===2,null,{timeout:30000});
   const state=await Promise.all(pages.map(p=>p.evaluate(()=>({own:S.robot,contexts:SPLIT.c.map(c=>({key:c.S.robot,kind:c.RP.kind,model:c.RP.model,real:!!c.ROBOT3D,components:!!c.mesh.userData.comps})),wire:snapBuild().base.rb.map(r=>r[1])}))));
   assert.equal(state[0].own,draft.key);assert.equal(state[1].own,'c12345678');assert.ok(state.every(s=>s.contexts.length===2&&s.contexts.every(c=>c.real&&c.components)),'remote custom drive base and shooter use their actual CAD');assert.ok(state[0].wire.every(k=>RobotKey(k)));
+  for(const p of pages){const intact=await p.evaluate(()=>{const k=snapBuild().base.rb.map(r=>r[1]).find(k=>ROBOTS[k]?.shot&&ROBOTS[k].kind!=='none'),a=netRoomAsset(k),P=ROBOTS[k],before=JSON.stringify(a.manifest),angle=P.shot.hoodMin,top=P.hop.top;
+    P.shot.hoodMin+=.01;P.hop.top+=.01;const same=JSON.stringify(a.manifest)===before;P.shot.hoodMin=angle;P.hop.top=top;return same;});assert.ok(intact,'runtime tuning/net geometry must not mutate the hashed room manifest');}
   assert.ok(!JSON.stringify(packets).includes('PRIVATE_UPLOAD_KEY'),'private fields never leave the browser');const chunks=packets.filter(m=>m.op==='chunk');assert.ok(chunks.length>0&&chunks.every(m=>m.bytes.$ab.length<=16384));
   // Backpressure on a model stream must not block the actual reliable fuel keyframe stream.
   if(!fallback){const seq=await B.evaluate(()=>ONL.lastK);

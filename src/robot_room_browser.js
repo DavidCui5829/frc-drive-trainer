@@ -6,7 +6,7 @@ const CACHE='drivetrainer5829roomrobots';
 const custom=p=>!!(p&&(p._draft||p._community||p._room));
 const ready=k=>{const p=ROBOTS[k];return !!(p&&(robotUsesCad(p)?CAD||PV.cad:PV.models[p.model]||(p.model===RP.model&&ROBOT3D)));};
 const say=e=>toast('Could not load the robot: '+(e.message||e),true);
-function alias(asset,model,source){const k=asset.manifest.key,p=Object.assign({},asset.manifest.profile,{key:k,model,_room:true,_draft:true});if(source?._interior)p._interior=source._interior;ROBOTS[k]=p;RINFO[k]=asset.manifest.info;return k;}
+function alias(asset,model,source){const k=asset.manifest.key,p=Object.assign({},JSON.parse(JSON.stringify(asset.manifest.profile)),{key:k,model,_room:true,_draft:true});if(source?._interior)p._interior=source._interior;ROBOTS[k]=p;RINFO[k]=asset.manifest.info;return k;}
 async function saveAsset(asset){const k=asset.manifest.key;await riPut('glb','room:'+k,asset.bytes);await riPut('drafts','room:'+k,asset.manifest);
   let list=[];try{list=JSON.parse(localStorage.getItem(CACHE)||'[]');}catch(e){}if(!Array.isArray(list))list=[];list=list.filter(x=>x&&RR.isKey(x.key)&&Number.isInteger(x.size)&&x.key!==k);list.push({key:k,size:asset.bytes.byteLength,at:Date.now()});let total=list.reduce((s,x)=>s+x.size,0);
   while(list.length>18||total>64000000){const i=list.findIndex(x=>!SPLIT?.c.some(c=>netWireRobot(c.S.robot)===x.key));if(i<0)break;const old=list.splice(i,1)[0];total-=old.size;await riDel('glb','room:'+old.key);await riDel('drafts','room:'+old.key);assets.delete(old.key);}
@@ -17,7 +17,7 @@ async function install(asset,guard=()=>true){const k=asset.manifest.key;if(ready
 async function cached(k,guard){let a=assets.get(k);if(!a){const meta=await riGet('drafts','room:'+k).catch(()=>null),b=meta&&await riGet('glb','room:'+k).catch(()=>null);if(!b)return null;a=await RR.makeAsset(meta.profile,meta.info,b);if(a.manifest.key!==k)throw new Error('Cached robot identity does not match');assets.set(k,a);}await install(a,guard);return a;}
 async function sourceBytes(k){const p=ROBOTS[k];let b=await riGet('glb',p.model).catch(()=>null);if(!b&&p._community){const r=await fetch(netApi('robots?model='+k));if(!r.ok)throw new Error('Community robot is unavailable');b=await r.arrayBuffer();await riPut('glb',p.model,b).catch(()=>{});}if(!b)throw new Error('The draft model is no longer in this browser. Save it again in the robot editor.');return b;}
 async function prepare(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot');if(p._room){const a=await cached(k);if(!a)throw new Error('The room robot model is unavailable');return k;}if(!custom(p))return k;
-  const a=await RR.makeAsset(p,RINFO[k]||{},await sourceBytes(k));assets.set(a.manifest.key,a);wire.set(k,a.manifest.key);alias(a,p.model,p);await saveAsset(a).catch(()=>{});return a.manifest.key;}
+  await prepareImportedShooter(p);const a=await RR.makeAsset(p,RINFO[k]||{},await sourceBytes(k));assets.set(a.manifest.key,a);wire.set(k,a.manifest.key);alias(a,p.model,p);await saveAsset(a).catch(()=>{});return a.manifest.key;}
 G.netWireRobot=k=>wire.get(k)||k;
 G.netPrepareRobot=prepare;
 G.netRoomAsset=k=>assets.get(k);

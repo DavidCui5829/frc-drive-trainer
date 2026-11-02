@@ -17,7 +17,7 @@ bounds remain intact. `docs/INTAKE_PREVIEW_WORK.md` records that investigation a
   steady progress refreshes inactivity timers. Cache races and closure during asynchronous lookup are handled.
 - Model transfers now use their own reliable ordered data channel on the existing peer connection. Gameplay
   keyframes and room events retain the original reliable channel; fast snapshots/controls retain their unreliable
-  channel. Transfers choose a fixed lane, respect backpressure and fall back if unavailable. Protocol revision 6
+  channel. Transfers choose a fixed lane, respect backpressure and fall back if unavailable. Protocol revision 7
   refuses incompatible pages with a reload explanation. No new service or fee is required.
 - The client buffers at most 32 deltas whose reliable fuel keyframe has not arrived, then decodes them against the
   actual base in sequence order. It no longer relabels old fuel as a newer state. Packet debug history is bounded.
