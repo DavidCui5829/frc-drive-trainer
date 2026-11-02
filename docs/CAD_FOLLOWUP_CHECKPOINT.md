@@ -97,3 +97,19 @@ and remaining limitations here. Production stays gated on user testing.
   to production. 604 exact CAD is unavailable; earlier 604-profile-on-template checks are not exact CAD validation.
 - Exit detection is an estimate, with named-outlet / roller-gap / hood-opening methods. 1706 currently uses the
   labelled hood-opening fallback. Manual override remains. Existing malformed drafts require re-import/comparison.
+
+## Review checkpoint (Claude, 2026-11-02)
+
+- Source `codex/intake-plane-preview` adds: restored `botPts` (the contact rewrite removed it but the G420 tower check
+  still called it: a ReferenceError in splitscreen/online endgame contact; also cherry-picked to main as `d00fa2d`),
+  referee signals (pin count, alliance-colour foul flags, synced online) and the manual review fixes
+  (`docs/GAME_MANUAL_REVIEW.md`: G407 hub hold, G408 per instance, G418 C).
+- Review preview: `codex/intake-review-preview` `3be17ed`, build `a73a72858147`, deployment `ii4ndrcet`, aliased to
+  https://drive-trainer-5829-intake-review.vercel.app (verified version.json and page). Production Vercel unchanged.
+- Passing here: all numeric tests; browser stopshoot, straightcoast, aimstep, aimhold, trenchstop, intakespeed,
+  intakeflow, fueltransfer, hopagit, robotedit, robotposemulti, robotpose, robotmirage, importinterior, cadquality,
+  custommulti, snapshotfuel, match, online, lobby, fouls, refsync, netcheck, lbview, outpost, pause, pin, defender,
+  shotmode, shots. Real-CAD tests that fetch fixtures need the page served over loopback http (Codex's adapter is not
+  in the repo).
+- `netstable` does not pass in this container even at Codex's own commit `b3b954e` (frozen 13–52 % across runs vs
+  the 12 % bound): the emulated transport depends on real-time pacing. Not a demonstrated regression; not re-validated.
