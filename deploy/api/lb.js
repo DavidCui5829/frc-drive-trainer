@@ -177,9 +177,8 @@ module.exports = async (req, res) => {
       if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
       // ranked runs are driven in driver-station view the whole way (the page checks; older pages without the check are refused)
       if (body.view !== 'ds') return refuse(400, 'driver station view only');
-      // a practice match in the top 10 must come with its recording: pages from before recordings (an old open tab) cannot
-      // post one, so their match scores are refused until the page is reloaded
-      if (board === 'match' && !(Number(body.rv) >= 1)) return refuse(409, 'reload the page to post scores');
+      // Future solo matches use own-alliance totals. Refuse older scoring pages until reloaded.
+      if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
       const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
       const mine = (await entries(board)).filter(x => x.name.toLowerCase() === name.toLowerCase() && x.robot === robot);
       const keep = mine.find(x => (B.hi ? x.value >= value : x.value <= value));

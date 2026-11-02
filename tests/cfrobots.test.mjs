@@ -136,7 +136,7 @@ try {
   R.listB = (await list()).some(r => r.id === B.id);
 
   // ---- leaderboards: a published community robot has its own; a rejected or unknown one is refused (not filed as MK5n)
-  const score = (robot, name, value) => j('/api/lb', { method: 'POST', headers: H(), body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 2 }) });
+  const score = (robot, name, value) => j('/api/lb', { method: 'POST', headers: H(), body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 3 }) });
   const sA = await score(A.id, 'Comm Driver', 123), sB = await score(B.id, 'Comm Driver', 99), sX = await score('cdeadbeef', 'Comm Driver', 98), sY = await score('nope', 'Comm Driver', 97);
   const lbA = (await j(`/api/lb?board=match&robot=${A.id}`)).d.entries;
   R.lbComm = { a: [sA.code, !!(sA.d && sA.d.ok)], refused: [sB, sX, sY].map(r => r.code + ' ' + (r.d && r.d.error)), list: lbA.map(e => [e.name, e.value, e.robot].join(':')),

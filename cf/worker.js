@@ -11,9 +11,9 @@
 import ADMIN_PAGE from './admin.html';
 
 const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90, JSON_MAX = 16384;
-// the match board: own alliance score - opponent's (human player points on both sides); older pages are refused
+// Future single-player matches post the own-alliance score, including human-player points. Older scoring pages are refused.
 const BOARDS = {
-  match:   { hi: true, min: -3000, max: 3000 },
+  match:   { hi: true, min: 0, max: 3000 },
   targets: { min: 0.3, max: 60 },
   gates:   { min: 3,   max: 300 },
   aim:     { min: 1,   max: 300 },
@@ -240,7 +240,7 @@ async function leaderboard(req, env, url) {
     // ranked runs are driven in driver-station view the whole way, and a practice match must come from a page that can
     // post its recording (an old open tab is told to reload)
     if (body.view !== 'ds') return refuse(400, 'driver station view only');
-    if (board === 'match' && !(Number(body.rv) >= 2)) return refuse(409, 'reload the page to post scores');
+    if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
     const ts = Date.now();
     // D1 batches run as one transaction: the previous best and the conditional write stay consistent even when two

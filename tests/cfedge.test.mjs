@@ -35,7 +35,7 @@ async function call(path, options = {}) {
   const response = await worker.fetch(new Request('https://test.local' + path, options), env);
   return { status: response.status, body: await response.json() };
 }
-const score = (name, value, board = 'match') => ({ board, robot: '5829', name, value, view: 'ds', rv: 2 });
+const score = (name, value, board = 'match') => ({ board, robot: '5829', name, value, view: 'ds', rv: 3 });
 const post = data => call('/api/lb', { method: 'POST', body: JSON.stringify(data) });
 const board = async b => (await call('/api/lb?board=' + b + '&robot=5829')).body.entries;
 await board('match');
@@ -49,8 +49,8 @@ try {
     assert.equal((await board(b)).find(e => e.name === name).value, best, name + ': the better score must survive');
     if (values[0] === best) { assert.equal(replies[1].body.improved, false); assert.equal(replies[1].body.best, best); assert.equal(replies[1].body.repKey, undefined); }
   }
-  const first = await post(score('Tie', -10));
-  const tie = await post(score('tIe', -10));
+  const first = await post(score('Tie', 10));
+  const tie = await post(score('tIe', 10));
   assert.equal(tie.body.improved, false);
   assert.equal((await board('match')).find(e => e.name === 'Tie').ts, first.body.ts, 'a tied score preserves the run and its recording key');
 

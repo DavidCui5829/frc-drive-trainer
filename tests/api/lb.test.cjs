@@ -9,7 +9,7 @@ const load=Module._load;Module._load=function(r,...a){if(r==='@vercel/blob')retu
 process.env.BLOB_READ_WRITE_TOKEN='test-secret';
 const fn=require(path.resolve(__dirname,'../../deploy/api/lb.js'));
 const call=(method,{query={},body}={})=>new Promise(ok=>{const res={code:200,h:{},setHeader(k,v){this.h[k]=v;},status(c){this.code=c;return this;},json(d){ok({code:this.code,d});},send(b){ok({code:this.code,b});},end(){ok({code:this.code});}};fn({method,query,body,headers:{host:'drive-trainer-5829.vercel.app'}},res);});
-const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds',rv:1}});
+const post=(name,value,robot='5829')=>call('POST',{body:{board:'match',name,value,robot,view:'ds',rv:3}});
 const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
 (async()=>{const R={};
   for(let i=1;i<=11;i++)await post('D'+i,i*10);                       // D11 best (110) ... D1 last
@@ -28,7 +28,7 @@ const gz=Buffer.from([0x1f,0x8b,8,0,1,2,3,4,5]);
   R.viewsPrivate={code:vp.code,total:vp.d.total,first:vp.d.views&&vp.d.views.map(v=>[v.viewer,v.run.name,v.run.robot])};R.fetched=f.code===200&&Buffer.compare(f.b,gz)===0;
   R.missing=(await call('GET',{query:{board:'match',rep:'nope'}})).code;
   // the settings a run used ride along into the log, cleaned: known keys only, plain short values
-  await call('POST',{body:{board:'match',name:'Cfg',value:7,robot:'9995',view:'ds',rv:1,cfg:{auto:'drive',stock:true,mass:57.00001,rotCap:'<b>drive</b>',evil:'x',net:{a:1}}}});
+  await call('POST',{body:{board:'match',name:'Cfg',value:7,robot:'9995',view:'ds',rv:3,cfg:{auto:'drive',stock:true,mass:57.00001,rotCap:'<b>drive</b>',evil:'x',net:{a:1}}}});
   // an old copy of the owner page (no ap=2) is told to reload, and nothing is listed
   {let n=0;const L0=blob.list;blob.list=async a=>{n++;return L0(a);};const T='drive-trainer-5829-team.vercel.app';
    R.oldOwner=[(await callH(T,{logs:'1'})).code,(await callH(T,{views:'1'})).code,(await callH(T,{board:'match'},'https://'+T+'/admin')).code];R.oldOwnerLists=n;blob.list=L0;}
