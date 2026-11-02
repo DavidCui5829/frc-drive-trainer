@@ -3569,8 +3569,11 @@ let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
 // decoder is ready (the robot importer's riParse loads it on first use); anything else goes straight to the glTF parser
 function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
   const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);},done=g=>{window.__assets[key]='ok';cb(g);};
-  fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();})
-    .then(b=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no))).then(done,fail);}
+  glbBytes(u).then(b=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no))).then(done,fail);}
+// one download per file, shared by callers asking at the same time (each still parses its own copy of the scene, which
+// callers change); the browser's cache serves later requests
+const GLB_DL=new Map();
+function glbBytes(u){let p=GLB_DL.get(u);if(!p){p=fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();});GLB_DL.set(u,p);p.then(()=>GLB_DL.delete(u),()=>GLB_DL.delete(u));}return p;}
 // does this GLB use Draco mesh compression? (its JSON chunk names the extension)
 function glbDraco(b){if(b.byteLength<20)return false;const v=new DataView(b),n=v.getUint32(12,true);return n<=b.byteLength-20&&new TextDecoder().decode(new Uint8Array(b,20,n)).includes('KHR_draco_mesh_compression');}
 const ALLI={red:0xd8343c,blue:0x2350d8};
