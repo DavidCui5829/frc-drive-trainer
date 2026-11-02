@@ -1,49 +1,50 @@
-# Intake, multiplayer and performance validation
+# Intake, imports and multiplayer release checkpoint
 
-The requested order was intake/CAD boundaries, robot contacts, custom robots online/splitscreen and gameplay
-performance, then multiplayer fuel rubberbanding, then single-player leaderboard scoring. The original 2910 hopper
-bounds are preserved. These changes restore the CAD build and preview improvements from `5eba6d1` alongside the fixes.
+Current behavior supersedes the earlier CAD-specific stored-fuel solver experiment. The owner accepted the shooter
+restoration and requested a shared intake channel rather than robot-specific roller fitting. Existing 2910 hopper
+bounds remain intact. `docs/INTAKE_PREVIEW_WORK.md` records that investigation and the review deployments.
 
-- `robot_contacts.js`: clipped SAT contacts, thin hopper walls independent of intake deployment, height-aware field
-  contacts and kinematic client prediction. Core and browser contact tests cover rotated overlap, pushing, conservation
-  of momentum, stationary contacts, folded intake with extended hopper, snapshot pushout and client contact.
-- `robot_room.js` / `robot_room_browser.js`: private content-addressed model transfer over reliable room peers,
-  bounded chunks, decode-ready acknowledgments, custom robots in all four pickers, and private replay model caches.
-  Core and browser tests pass between isolated contexts using an ordered mock connection. Models are not published
-  or uploaded to a new service to play in a room.
-- `robot_interior.js`: bounded compressed CAD surface fields for new builds and local migration of existing GLBs.
-  Moving mechanisms use the same transforms for rendering and fuel contacts. The editable hopper planes define its
-  floor/ceiling, with actual CAD vertical walls and shooter surfaces; the deployed intake has a narrow functional port.
-- Sparse occupied-cell fuel broadphase and cached hood/intake outlines preserve exact seeded simulation results.
-  Sixty dense-grid equivalence cases pass. Local median CPU per simulated second: single driver 132.6 to 109.9 ms,
-  six drivers 262.9 to 245.0 ms. Samples are noisy; these are CPU timings, not guaranteed FPS. No paid service added.
+- `robot_intake.js` and the simulator use a continuous shared channel from the deployed intake inlet into the hopper.
+  The same fuel object keeps its position and velocity at capture, handoff and physical release. Motor traction,
+  gravity, lateral support and full-diameter ball contacts move it; hopper handoff requires physical entry. Stored
+  fuel uses the accepted hopper/shooter path, without the rejected generic decorative-CAD collision layer.
+- `robot_cad.js` / `robot_editor.js` accumulate additional moved exports against the original rest export. New
+  mechanisms preserve existing selections, settings and parent relationships; repeated poses do not duplicate them.
+- `robot_contacts.js` provides SAT contacts, thin hopper walls independent of intake deployment and kinematic
+  client prediction. Integrated tests cover pushing, folded intake/extended hopper and snapshot corrections.
+- `robot_room.js` / `robot_room_browser.js` privately share bounded, hashed models with decode-ready acknowledgments.
+  Drafts/community robots work in room and splitscreen pickers. Queued transfers start their timeout when active;
+  steady progress refreshes inactivity timers. Cache races and closure during asynchronous lookup are handled.
+- Model transfers now use their own reliable ordered data channel on the existing peer connection. Gameplay
+  keyframes and room events retain the original reliable channel; fast snapshots/controls retain their unreliable
+  channel. Transfers choose a fixed lane, respect backpressure and fall back if unavailable. Protocol revision 6
+  refuses incompatible pages with a reload explanation. No new service or fee is required.
+- The client buffers at most 32 deltas whose reliable fuel keyframe has not arrived, then decodes them against the
+  actual base in sequence order. It no longer relabels old fuel as a newer state. Packet debug history is bounded.
+  Joining clients receive progress and periodic keepalives during model preparation, avoiding false join timeouts.
+- Fuel rendering interpolates authoritative buffered positions without robot latency extrapolation. Sparse occupied
+  cell broadphase/cached outlines from the previous release preserve numerical order. Prior CPU measurements were
+  132.6 to 109.9 ms per simulated second for one driver and 262.9 to 245.0 ms for six (noisy local samples, not FPS).
+- Future solo match scores submit own-alliance totals with revision 3. Historical bests are unchanged; online and
+  splitscreen remain unranked. The isolated leaderboard hotfix is already live on Vercel.
 
-Latest validation (2026-11-02):
+Validation on 2026-11-02:
 
-- Shared sustained intake now reaches 60/61 (5829) and 52/54 (9995), with all captured fuel conserved and travel
-  bounded to 1 cm per 4 ms guide step. The rollers transmit contact force and fuel can slide around a pile instead
-  of freezing every axis. Handoff checks the receiving walls/ceiling before changing ownership. Storage conveyors
-  run while intaking; feeder routing remains specific to shooting.
-- Imported intake plates retain CAD contact and now provide load-limited roller friction. The cached actual 2910
-  reaches 48 held plus five on the intake, without changing its hopper dimensions. Its non-port CAD surfaces retain
-  over 7 cm of fuel-centre clearance. This is a sustained stationary intake check, not proof of filling every CAD
-  configuration to its advertised capacity. Editable hopper floor/roof planes remain authoritative; vertical CAD
-  hopper walls and the fixed shooter remain solid. Only the deployed functional intake aperture is open.
-- CAD preloads search free space rather than spawning inside shooter plates. The twin-turret fixture now models a
-  hollow hopper, since its former solid box deliberately had no usable CAD interior. Both turrets shoot all 16 fuel.
-- Browser tests pass: `intakeflow`, `fueltransfer`, fresh actual `importinterior`, `robot2910` (338,339 triangles,
-  3.17 MB, preview 82 calls, build maximum UI timer gap 751 ms), `robotedit`, `robotmulti`, `feed9995` (324/324 shot),
-  `hopshoot`, `intk`, `contactflow`, `custommulti`, `snapshotfuel`. Node core tests listed above pass again.
-- Fuel rubberbanding reproduced with variable 120–250 ms latency compensation: the old renderer overshot a host
-  collision by 1.35 m and reversed by 0.90 m in a rendered step. Fuel now interpolates buffered host snapshots,
-  without robot latency extrapolation. Its collision test reports zero overshoot and maximum step 3.5 cm. Fast-flight,
-  ownership changes, replay seeking and slow-fuel jitter regressions pass. Host physics/scoring is unchanged.
+- Intake core, sustained collection then shooting, continuity/pressure, fresh real 2910 CAD build, sequential/multiple
+  pose import and real Mirage pose tests pass. Real preview 2910 collects/shoots 55/55; 1706 collects/shoots 60/60.
+  Built-in 5829 and 9995 collect/shoot 61/61 and 54/54, respectively. No shooter timing/aim retuning was introduced.
+- Room transfer core tests pass, including two slow queued 900 kB assets lasting longer than their inactivity timeout,
+  cache populated during a wait, and closing during a lookup. Custom-model browser tests pass with an 11-second
+  preparation delay against a 6-second join watchdog. Blocking model backpressure still permits a reliable fuel
+  keyframe; releasing it completes the exact model transfer. Private fields never leave the browser.
+- Deterministic two-page protocol stress passes with loss, jitter, reordering, actual physics and binary codec:
+  37/264 fast packets dropped, 420 movement frames, 0.24% nearly stationary frames, maximum step 3.19 cm. All 177
+  checked fuel snapshots exactly match the host; neutral controls and reconnect/host cleanup pass. This is transport
+  emulation, not a native WebRTC or TURN validation.
+- Integrated host/client contact, hopper-wall, fuel interpolation/snapshot, force reload and blue/red/zero leaderboard
+  tests pass. The build syntax checks and `git diff --check` pass. Browser tests run serially.
 
-Local artifacts and detailed logs remain under `work/multiplayer/` (not committed). Live school/PeerJS networking
-remains unverified in this restricted environment. Future solo matches now post their own-alliance total with score revision 3. Both active Worker and legacy Vercel
-leaderboard handlers refuse older match revisions; past bests and recordings stay intact. Splitscreen and online
-matches remain unranked. Worker score/replay/rank/room integration, atomic-best edge tests and the legacy API tests pass.
-The browser check verifies blue, red and zero-score submissions through actual match completion and HTTP requests.
-
-The public `netloss` test could not complete its initial page load in this environment. Local ordered-peer transfer,
-client contacts and snapshot rendering are tested; live school network latency remains a deployment verification limit.
+Native live WebRTC cannot be tested here: managed Chromium disables non-proxied UDP and gathers no ICE candidates.
+Do not bypass that policy. Actual school Wi-Fi, TURN route latency and real-device controller behavior remain live
+verification limits. No claim of universal network stability is made. Exact 604 CAD is not available locally; its
+published profile shooting check passes, and the owner accepted shooting after testing. No paid relay was added.

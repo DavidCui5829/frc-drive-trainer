@@ -1,4 +1,4 @@
-/* Private room robot sharing over the existing reliable peer link. No draft uploads or extra service. */
+/* Private room robot sharing over a reliable stream on the existing peer link. No draft uploads or extra service. */
 (function(G){
 'use strict';
 // Leave room for PeerJS's envelope under its 16,300-byte internal chunk threshold.
@@ -40,13 +40,14 @@ class Channel{
   constructor(options){this.o=options;this.timeout=options.timeout??90000;this.incoming=new Map();this.ignored=new Set();this.outgoing=new Map();this.waiters=new Map();this.have=new Set();this.cache=new Map();this.closed=false;this.queue=Promise.resolve();this.rx=Promise.resolve();}
   emit(m){if(this.closed||this.o.isOpen&&!this.o.isOpen())throw new Error('Robot sharing connection closed');this.o.send({t:'robot',...m});}
   get(k){return this.cache.get(k)||this.o.lookup?.(k);}
-  pending(map,k){let p=map.get(k);if(!p){p=deferred();p.timer=setTimeout(()=>{map.delete(k);p.reject(new Error('Timed out sharing the robot model'));},this.timeout);map.set(k,p);}return p;}
+  refresh(map,k){const p=map.get(k);if(!p)return;clearTimeout(p.timer);p.timer=setTimeout(()=>{map.delete(k);p.reject(new Error('Timed out sharing the robot model'));},this.timeout);}
+  pending(map,k,start=true){let p=map.get(k);if(!p){p=deferred();map.set(k,p);if(start)this.refresh(map,k);}return p;}
   finish(map,k,error){const p=map.get(k);if(!p)return;clearTimeout(p.timer);map.delete(k);error?p.reject(error):p.resolve(k);}
-  async wait(k){if(!KEY.test(k))throw new Error('Unknown room robot');if(await this.get(k))return k;const p=this.pending(this.waiters,k);this.emit({op:'need',key:k});return p.promise;}
-  sendAsset(asset){const k=asset.manifest.key;if(this.have.has(k))return Promise.resolve(k);if(this.outgoing.has(k))return this.outgoing.get(k).promise;const p=this.pending(this.outgoing,k);
-    this.queue=this.queue.catch(()=>{}).then(async()=>{try{if(this.have.has(k))return;this.emit({op:'begin',manifest:asset.manifest});let chunks=0;
+  async wait(k){if(!KEY.test(k))throw new Error('Unknown room robot');const cached=await this.get(k);if(this.closed)throw new Error('Robot sharing connection closed');if(cached)return k;const p=this.pending(this.waiters,k);this.emit({op:'need',key:k});return p.promise;}
+  sendAsset(asset){if(this.closed)return Promise.reject(new Error('Robot sharing connection closed'));const k=asset.manifest.key;if(this.have.has(k))return Promise.resolve(k);if(this.outgoing.has(k))return this.outgoing.get(k).promise;const p=this.pending(this.outgoing,k,false);
+    this.queue=this.queue.catch(()=>{}).then(async()=>{try{if(this.have.has(k)){this.finish(this.outgoing,k);return;}this.refresh(this.outgoing,k);this.emit({op:'begin',manifest:asset.manifest});let chunks=0;
       for(let off=0;off<asset.bytes.length&&!this.have.has(k);off+=CHUNK){while((this.o.bufferedAmount?.()||0)>262144){if(!this.outgoing.has(k))throw new Error('Robot sharing timed out');await new Promise(ok=>setTimeout(ok,8));}if(!this.outgoing.has(k))throw new Error('Robot sharing cancelled');
-        this.emit({op:'chunk',key:k,offset:off,bytes:asset.bytes.slice(off,off+CHUNK).buffer});if(++chunks%16===0)await new Promise(ok=>setTimeout(ok,0));}
+        this.emit({op:'chunk',key:k,offset:off,bytes:asset.bytes.slice(off,off+CHUNK).buffer});this.refresh(this.outgoing,k);this.o.onProgress?.(asset.manifest,Math.min(off+CHUNK,asset.bytes.length),'send');if(++chunks%16===0)await new Promise(ok=>setTimeout(ok,0));}
       if(!this.have.has(k))this.emit({op:'end',key:k});await p.promise;
     }catch(e){this.finish(this.outgoing,k,e);}});return p.promise;}
   receive(m){if(m?.t!=='robot')return Promise.resolve(false);this.rx=this.rx.catch(()=>{}).then(()=>this.handle(m));return this.rx;}
@@ -55,12 +56,12 @@ class Channel{
       if(m.op==='ready'){if(KEY.test(k)&&this.outgoing.has(k)){this.have.add(k);this.finish(this.outgoing,k);}return true;}
       if(m.op==='error'){const e=new Error(text(m.why||'Could not share robot',120));this.finish(this.outgoing,k,e);this.finish(this.waiters,k,e);const a=this.incoming.get(k);if(a)clearTimeout(a.timer);this.incoming.delete(k);return true;}
       if(m.op==='need'){if(!KEY.test(k))throw new Error('Invalid robot identity');const asset=await this.get(k);if(!asset)throw new Error('The requested robot is unavailable');this.sendAsset(asset).catch(e=>{try{this.emit({op:'error',key:k,why:e.message});}catch(x){}});return true;}
-      if(m.op==='begin'){const d=await manifest(m.manifest),key=d.key;if(this.incoming.has(key)||this.incoming.size>=2)throw new Error('Too many robot transfers');
-        const cached=await this.get(key);if(cached){this.ignored.add(key);this.emit({op:'ready',key});return true;}
-        const a={manifest:d,bytes:new Uint8Array(d.size),offset:0};a.timer=setTimeout(()=>{this.incoming.delete(key);this.finish(this.waiters,key,new Error('Robot transfer timed out'));try{this.emit({op:'error',key,why:'Robot transfer timed out'});}catch(e){}},this.timeout);this.incoming.set(key,a);return true;}
+      if(m.op==='begin'){const d=await manifest(m.manifest),key=d.key;if(this.closed)return true;if(this.incoming.has(key)||this.incoming.size>=2)throw new Error('Too many robot transfers');
+        const cached=await this.get(key);if(this.closed)return true;if(cached){this.ignored.add(key);this.finish(this.waiters,key);this.emit({op:'ready',key});return true;}
+        const a={manifest:d,bytes:new Uint8Array(d.size),offset:0};a.touch=()=>{clearTimeout(a.timer);a.timer=setTimeout(()=>{this.incoming.delete(key);this.finish(this.waiters,key,new Error('Robot transfer timed out'));try{this.emit({op:'error',key,why:'Robot transfer timed out'});}catch(e){}},this.timeout);};a.touch();this.refresh(this.waiters,key);this.incoming.set(key,a);return true;}
       if(!KEY.test(k))throw new Error('Invalid robot identity');if(this.ignored.has(k)){if(m.op==='end')this.ignored.delete(k);return true;}const a=this.incoming.get(k);if(!a)throw new Error('Robot transfer has not started');
-      if(m.op==='chunk'){const b=bytes(m.bytes);if(!b||!b.length||b.length>CHUNK||m.offset!==a.offset||a.offset+b.length>a.bytes.length)throw new Error('Invalid robot model chunk');a.bytes.set(b,a.offset);a.offset+=b.length;this.o.onProgress?.(a.manifest,a.offset);return true;}
-      if(m.op==='end'){if(a.offset!==a.bytes.length)throw new Error('Robot transfer is incomplete');const {tris}=inspectGlb(a.bytes);if(tris!==a.manifest.tris||await hash(a.bytes)!==a.manifest.modelHash)throw new Error('Robot model does not match its description');
+      if(m.op==='chunk'){const b=bytes(m.bytes);if(!b||!b.length||b.length>CHUNK||m.offset!==a.offset||a.offset+b.length>a.bytes.length)throw new Error('Invalid robot model chunk');a.bytes.set(b,a.offset);a.offset+=b.length;a.touch();this.refresh(this.waiters,k);this.o.onProgress?.(a.manifest,a.offset,'receive');return true;}
+      if(m.op==='end'){if(a.offset!==a.bytes.length)throw new Error('Robot transfer is incomplete');const {tris}=inspectGlb(a.bytes);if(tris!==a.manifest.tris||await hash(a.bytes)!==a.manifest.modelHash)throw new Error('Robot model does not match its description');if(this.closed)return true;
         await this.o.install(a.manifest,a.bytes);if(this.closed)return true;const asset={manifest:a.manifest,bytes:a.bytes};this.cache.set(k,asset);await this.o.put?.(asset);clearTimeout(a.timer);this.incoming.delete(k);this.finish(this.waiters,k);this.emit({op:'ready',key:k});return true;}
       throw new Error('Unknown robot transfer message');
     }catch(e){const key=k||m.manifest?.key,a=this.incoming.get(key);if(a)clearTimeout(a.timer);this.incoming.delete(key);this.finish(this.waiters,key,e);try{this.emit({op:'error',key,why:e.message});}catch(x){}this.o.onError?.(e);return true;}

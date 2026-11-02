@@ -4849,7 +4849,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=5;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=6;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};
@@ -4881,12 +4881,20 @@ function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)co
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
    reliable and in order, so one lost packet there holds back everything behind it until it is resent: on a lossy link
    (school Wi-Fi, a relay) that came out as stalls and bursts, and the others were drawn up to 350 ms late to hide them.
-   Both ends open the lane with the same fixed id (negotiated), so it needs no extra signalling. Everything else (room,
-   roster, match events, fuel keyframes) stays on the PeerJS channel, and so does everything if the lane never opens. */
-const NET_FAST_ID=1000,NET_BIN=['b','h','bi','bp','bh'];
+   Both ends open the lane with the same fixed id (negotiated), so it needs no extra signalling. Room, roster, match
+   events and fuel keyframes stay on the PeerJS channel; models use a separate reliable stream. Each lane falls back
+   to PeerJS when unavailable. */
+const NET_FAST_ID=1000,NET_BULK_ID=1001,NET_BIN=['b','h','bi','bp','bh','bytes'];
 function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if(!pc||!pc.createDataChannel)return;
   try{const ch=pc.createDataChannel('fast',{negotiated:true,id:NET_FAST_ID,ordered:false,maxRetransmits:0});ch.binaryType='arraybuffer';
-    ch.onmessage=e=>{NETSTAT.inM++;NETSTAT.inB+=typeof e.data==='string'?e.data.length:e.data.byteLength;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}}
+    ch.onmessage=e=>{NETSTAT.inM++;NETSTAT.inB+=typeof e.data==='string'?e.data.length:e.data.byteLength;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}
+  // Models have their own reliable stream: their retransmissions must not queue ahead of fuel keyframes/room events.
+  // Keep each transfer on one stream throughout, even if this lane opens after its fallback transfer has begun.
+  try{const ch=pc.createDataChannel('robots',{negotiated:true,id:NET_BULK_ID,ordered:true});ch.binaryType='arraybuffer';conn.bulk=ch;
+    ch.onmessage=e=>{let d;try{d=netUnpack(e.data);}catch(x){return;}if(d.t==='robot')onMsg(d);};
+    ch.onclose=ch.onerror=()=>{if(window.netRoomBulkLost)netRoomBulkLost(conn);};}catch(e){}}
+function netBulkReady(conn){const ch=conn.bulk;if(!ch||ch.readyState!=='connecting')return Promise.resolve();
+  return new Promise(ok=>{const done=()=>{clearTimeout(timer);ch.removeEventListener('open',done);ch.removeEventListener('close',done);ok();},timer=setTimeout(done,1500);ch.addEventListener('open',done);ch.addEventListener('close',done);});}
 // on the lane when it is open (dropped when it is backed up: a newer one follows), else on the PeerJS channel
 function netFastSend(conn,m){const f=conn&&conn.fast;
   if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{const b=m.t==='s'?netPack(m):JSON.stringify(m);f.send(b);NETSTAT.outM++;NETSTAT.outB+=b.byteLength||b.length;}catch(e){}else NETSTAT.drop++;return;}
@@ -5128,8 +5136,8 @@ function netChangeRobot(k){if(!ROBOTS[k]||k===rkey())return;if(match.on&&netLive
   S.robot=k;const P=ROBOTS[k];S.mass=P.mass;S.moi=P.moi;S._mscr='online';
   if(ONL.role==='client')S._rejoin={code:ONL.code,until:Date.now()+90000};else if(ONL.role==='host'){S._rehost={code:ONL.code,until:Date.now()+90000};netBroadcast({t:'brb'});}
   ONL.reloading=true;saveS();document.querySelectorAll('#lbyRobs button,#onRob button').forEach(b=>{if(b.dataset.k===k)b.textContent='Loading…';});setTimeout(()=>location.reload(),netLive()?300:60);}
-function netClientData(d){if(!d)return;
-  if(d.t==='wait'){if(ONL.pend)netStage('hello',d.why||'Joining…');return;}
+function netClientData(d,receivedAt){if(!d)return;
+  if(d.t==='wait'){if(ONL.pend){if(d.keep&&ONL.stage==='hello')ONL.stageT=performance.now();else netStage('hello',d.why||'Joining…');}return;}
   if(d.t==='welcome'){try{netBegin('client');ONL.retryUntil=0;ONL.me=d.id;ONL.code=d.code;ONL.hostName=d.host||'Host';const A=SPLIT.c[0];A.netId=d.id;A.name=S.driverName||'Driver';
       if(S.alliance!==d.al||S.station!==d.st){const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;saveS();if(ch)rebuildRobots();ctxSave(A);}netSay('');netUi();syncMenu();
       if(d.m){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
@@ -5142,19 +5150,21 @@ function netClientData(d){if(!d)return;
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
   if(d.t==='foul'){if(S.foulToast!==false&&typeof d.m==='string')toast(d.m.slice(0,140),true);return;}
-  if(d.t==='s'&&ONL.role==='client'){let B,H;const KF=ONL.kfs||(ONL.kfs=new Map());
+  if(d.t==='s'&&ONL.role==='client'){let B,H;const arrived=receivedAt??performance.now(),KF=ONL.kfs||(ONL.kfs=new Map());
+    const releaseWaiting=()=>{if(!d.full||!ONL.snapWait)return;const ready=[];for(const [k,q]of ONL.snapWait){if(q.d.kf===d.k){ready.push(q);ONL.snapWait.delete(k);}else if(ONL.lastK!=null&&k<=ONL.lastK)ONL.snapWait.delete(k);}ready.sort((a,b)=>a.d.k-b.d.k);for(const q of ready)netClientData(q.d,q.at);};
     if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);KF.set(d.k,{B,H});if(KF.size>4)KF.delete(KF.keys().next().value);}
-    else{const K=KF.get(d.kf),L0=ONL.snaps.length?ONL.snaps[ONL.snaps.length-1]:null;
+    else{const K=KF.get(d.kf);
       if(K&&K.B.length===d.n*3){B=K.B.slice();H=K.H.slice();const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=new Uint16Array(d.bh);
         for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh[j];}}
-      else if(L0&&L0.B.length===d.n*3){B=L0.B;H=L0.H;}   // its keyframe is still on the way: fuel stays as drawn, robots move
-      else return;}
-    NETSTAT.ks.push(d.k);
-    if(ONL.lastK!=null&&d.k<=ONL.lastK)return;ONL.lastK=d.k;   // the fast lane is unordered: one that comes after a newer one is skipped
+      else{if(ONL.lastK!=null&&d.k<=ONL.lastK)return;const wait=ONL.snapWait||(ONL.snapWait=new Map());wait.set(d.k,{d,at:arrived});while(wait.size>32)wait.delete(wait.keys().next().value);return;}}
+    // Fast deltas may beat their reliable keyframe. Never label old fuel coordinates as a newer authoritative
+    // snapshot: retain a bounded set of deltas and decode them when their actual base arrives.
+    if(S.netStats){NETSTAT.ks.push(d.k);if(NETSTAT.ks.length>180)NETSTAT.ks.shift();}
+    if(ONL.lastK!=null&&d.k<=ONL.lastK){releaseWaiting();return;}ONL.lastK=d.k;   // unordered fast messages can arrive late
     /* snapshot times come from the host's clock (its sim time), placed on this page's clock by the earliest any snapshot
        has arrived: a link that delivers in bursts (a relay over TCP) then still gives evenly spaced snapshots to move between.
        How late each one came sets how far behind the others are drawn. */
-    const now0=performance.now(),o=now0-d.st*1000;
+    const now0=performance.now(),o=arrived-d.st*1000;
     if(ONL.off==null||o<ONL.off||o-ONL.off>1500)ONL.off=o;else ONL.off+=(now0-(ONL.lastRx||now0))*0.1*Math.min(1,(o-ONL.off)/200);   // follow a host that runs slow
     ONL.lastRx=now0;const late=o-ONL.off;
     // how late snapshots come: the 90th percentile of the last 2 s (a slowly fading maximum kept the others drawn late for
@@ -5163,7 +5173,7 @@ function netClientData(d){if(!d)return;
     const pv=ONL.snaps[ONL.snaps.length-1],at=Math.max(d.st*1000+ONL.off,pv?pv.at+1:0);   // a paused host still sends: keep order
     // host sim speed vs real time, over 1 s windows (snapshot to snapshot it is mostly arrival jitter)
     if(!ONL.rw)ONL.rw={at:now0,st:d.st};else if(now0-ONL.rw.at>=1000){const r=(d.st-ONL.rw.st)/((now0-ONL.rw.at)/1000);ONL.rate=clamp(ONL.rate*0.5+r*0.5,0.1,1.2);ONL.rw={at:now0,st:d.st};}
-    ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>16)ONL.snaps.shift();}}
+    ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>16)ONL.snaps.shift();releaseWaiting();}}
 // joiner: send controls, then draw the host's state 60-350 ms behind (interpolated; more on a jittery link)
 /* client-side prediction (own robot only): the joiner runs the same drivetrain physics locally against the field, so its
    robot answers the sticks at once; each snapshot pulls the prediction toward the host's state, extrapolated by the
@@ -5260,7 +5270,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}

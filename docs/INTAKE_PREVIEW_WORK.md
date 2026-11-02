@@ -79,3 +79,14 @@ production artifact for a deployment of the unfinished intake/multiplayer branch
 Useful local scripts and logs are under `work/intake-plane/`; browser adapter is `work/use-system-chromium.mjs`.
 Run browser tests serially. The old work scripts which refer to fitted rollers are obsolete; use `gameplay-2910.mjs`,
 `gameplay-1706.mjs`, the `universal-*.log` logs and the current tests instead.
+
+Combined release preparation (2026-11-02):
+
+- Intake review: https://drive-trainer-5829-intake-review.vercel.app/ (`dpl_A5YtpmSf3ejTouHpPBH7js7H9MmV`, build
+  `52080248b2d6`). It includes real 2910 and 1706 fixtures for review and is unranked. Those preview-only fixtures
+  and loader changes are not part of the production branch. Both preview robots pass full collection/shooting.
+- The owner's latest instruction is to investigate online stability after intake/imports and deploy everything.
+  The combined release follows that instruction after regression checks; the earlier leaderboard exception remains
+  separate from this release. Intake manual acceptance has not been reported, so do not claim it was approved.
+- Online root causes, fixes, measured stress results and live-network limitations are recorded in
+  `docs/MULTIPLAYER_FIX_CHECKPOINT.md`. Logs are under `work/intake-plane/`. Native WebRTC policy was not bypassed.

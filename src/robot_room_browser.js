@@ -22,9 +22,11 @@ G.netWireRobot=k=>wire.get(k)||k;
 G.netPrepareRobot=prepare;
 G.netRoomAsset=k=>assets.get(k);
 function channel(conn){if(channels.has(conn))return channels.get(conn);const token=epoch,guard=()=>epoch===token&&conn.open!==false;
-  const c=new RR.Channel({send:m=>conn.send(m),isOpen:guard,bufferedAmount:()=>conn.dataChannel?.bufferedAmount||conn._dc?.bufferedAmount||0,
+  const bulk=conn.bulk?.readyState==='open'?conn.bulk:null;
+  const c=new RR.Channel({send:m=>bulk?bulk.send(netPack(m)):conn.send(m),isOpen:()=>guard()&&(!bulk||bulk.readyState==='open'),bufferedAmount:()=>bulk?bulk.bufferedAmount:conn.dataChannel?.bufferedAmount||conn._dc?.bufferedAmount||0,
     lookup:k=>cached(k,guard),put:a=>saveAsset(a).catch(()=>{}),install:async(m,b)=>install({manifest:m,bytes:b},guard),
-    onProgress:(m,n)=>{if(ONL.pend==='join'){ONL.stageMsg='Receiving '+(m.info.name||'robot')+' · '+Math.floor(n/m.size*100)+'%';netShowWait();}}});channels.set(conn,c);return c;}
+    onProgress:(m,n,direction)=>{if(ONL.pend==='join'){const now=performance.now();ONL.stageT=now;if(now-(ONL.assetUiAt||0)<100&&n<m.size)return;ONL.assetUiAt=now;ONL.stageMsg=(direction==='send'?'Sending ':'Receiving ')+(m.info.name||'robot')+' · '+Math.floor(n/m.size*100)+'%';netShowWait();}}});channels.set(conn,c);return c;}
+G.netRoomBulkLost=conn=>{channels.get(conn)?.close();channels.delete(conn);};
 async function model(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot');if(ready(k))return;if(loads.has(k))return loads.get(k);
   const task=(async()=>{if(custom(p)){const g=await riParse(await sourceBytes(k));PV.models[p.model]=prepRobotModel(g.scene,p.model);return;}
     await new Promise((ok,no)=>{const timer=setTimeout(()=>no(new Error('Robot model loading timed out')),30000);loadRobotGLB(p.model,g=>{clearTimeout(timer);PV.models[p.model]=prepRobotModel(g.scene,p.model);ok();});});})();loads.set(k,task);try{await task;}finally{loads.delete(k);}}
@@ -42,13 +44,16 @@ G.netHost=code=>loading('host',rkey(),()=>host0(code));G.netJoin=(code,re)=>Stri
 const info0=G.netInfo;G.netInfo=function(){const r=info0();r.robot=netWireRobot(r.robot);return r;};
 const hello0=G.netHello;G.netHello=async function(conn,d){if(ONL.conns.has(conn)||conn._roomAdding)return;
   if(d.v!==NET_V||SPLIT.c.length>=NET_MAX)return hello0(conn,d);conn._roomAdding=true;conn._roomAuthorized=true;const peer=ONL.peer;
-  try{conn.send({t:'wait',why:'Sharing the robots used in this room…'});const ch=channel(conn);if(RR.isKey(d.robot))await ch.wait(d.robot);else if(!ROBOTS[d.robot])throw new Error('Unknown robot');
+  // Preparing models for the other drivers can outlast the page's join watchdog, even after this joiner's own
+  // upload finished. Keep the handshake alive while the bounded model transfers are still running.
+  const pulse=setInterval(()=>{if(ONL.role!=='host'||ONL.peer!==peer||!conn.open){clearInterval(pulse);return;}try{conn.send({t:'wait',keep:true});}catch(e){}},5000);
+  try{conn.send({t:'wait',why:'Sharing the robots used in this room…'});await netBulkReady(conn);const ch=channel(conn);if(RR.isKey(d.robot))await ch.wait(d.robot);else if(!ROBOTS[d.robot])throw new Error('Unknown robot');
     for(const c of SPLIT.c){const key=await prepare(c.S.robot),a=assets.get(key);if(a)await ch.sendAsset(a);}
     const incoming=assets.get(d.robot);if(incoming)await Promise.all([...ONL.conns.keys()].map(async other=>{try{await channel(other).sendAsset(incoming);}catch(e){if(other.open)throw e;}}));
     if(ONL.role==='host'&&ONL.peer===peer&&conn.open)hello0(conn,d);
-  }catch(e){try{conn.send({t:'bye',why:'Could not share the robot: '+e.message});setTimeout(()=>conn.close(),300);}catch(x){}}finally{conn._roomAdding=false;}};
+  }catch(e){try{conn.send({t:'bye',why:'Could not share the robot: '+e.message});setTimeout(()=>conn.close(),300);}catch(x){}}finally{clearInterval(pulse);conn._roomAdding=false;}};
 const hostData0=G.netHostData;G.netHostData=function(conn,d){if(d?.t==='robot'){if(conn._roomAuthorized||ONL.conns.has(conn))channel(conn).receive(d).catch(()=>{});return;}return hostData0(conn,d);};
-const clientData0=G.netClientData;G.netClientData=function(d){if(d?.t==='robot'){if(ONL.host)channel(ONL.host).receive(d).catch(()=>{});return;}return clientData0(d);};
+const clientData0=G.netClientData;G.netClientData=function(d,at){if(d?.t==='robot'){if(ONL.host)channel(ONL.host).receive(d).catch(()=>{});return;}return clientData0(d,at);};
 const add0=G.netAddCtx;G.netAddCtx=function(info,id){if(!ROBOTS[info.robot])return null;return add0(info,id);};
 const roster0=G.netRosterNow;G.netRosterNow=function(){return roster0().map(r=>Object.assign({},r,{robot:netWireRobot(r.robot)}));};
 const snap0=G.snapBuild;G.snapBuild=function(){const s=snap0();if(SPLIT?.online)for(const row of s.base.rb)row[1]=netWireRobot(row[1]);return s;};

@@ -11,6 +11,10 @@ node robotsubmit.test.mjs || fail=1
 node cfedge.test.mjs || fail=1
 node cadquality.mjs || fail=1
 node fuelview.test.mjs || fail=1
+node intakechannel.test.mjs || fail=1
+node poseaddition.test.mjs || fail=1
+node robotroom.test.mjs || fail=1
+node robotcontacts.test.mjs || fail=1
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run full.mjs "$D" $r $f; done; done
 run intk.mjs "$D" 5829
 run intk.mjs "$D" 9995
@@ -59,6 +63,9 @@ run onlineauto.mjs "$D"
 run autopick.mjs "$D"
 run netjitter.mjs "$D"
 run netloss.mjs "$D"
+run netstable.mjs "$D"
+run custommulti.mjs "$D" --slow-join
+run custommulti.mjs "$D" --fallback
 run replay.mjs "$D"
 run lbreplay.mjs "$D"
 run lbsettings.mjs "$D"
@@ -70,6 +77,8 @@ run robotswap.mjs "$D"
 run robotedit.mjs "$D"
 run importimprovements.mjs "$D"
 run fueltransfer.mjs "$D"
+run intakeflow.mjs "$D"
+run importinterior.mjs "$D"
 run snapshotfuel.mjs "$D"
 run robotsubmit.mjs "$D"
 run robotglb.mjs "$D"
@@ -101,6 +110,7 @@ node cf.test.mjs || fail=1
 node cfrobots.test.mjs || fail=1
 run robotpublish.mjs
 run robotpose.mjs "$D"
+run robotposemulti.mjs "$D"
 run robotmirage.mjs "$D"
 node posediff.mjs || fail=1
 node cfturn.test.mjs || fail=1
