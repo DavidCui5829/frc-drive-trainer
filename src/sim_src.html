@@ -3649,14 +3649,26 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
 function fieldNormals(o){const g=o.geometry,P=g.attributes.position,I=g.index;if(!P||!I||!window.RobotCAD)return false;
   const A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1):1,V=new Float32Array(P.count*3);
   for(let i=0;i<P.count;i++){V[i*3]=P.getX(i)/q;V[i*3+1]=P.getY(i)/q;V[i*3+2]=P.getZ(i)/q;}
-  const r=RobotCAD.creaseNormals(V,I.array,40),n=new THREE.BufferGeometry();n.setAttribute('position',new THREE.BufferAttribute(r.V,3));n.setAttribute('normal',new THREE.BufferAttribute(r.N,3));
+  const r=RobotCAD.creaseNormals(V,I.array,40);
+  // only meshes that are mostly round (tube, poles): flat surfaces (carpet, walls, panels) keep the flat shading they had,
+  // which kept their look exactly (smoothing them washed the whole view out)
+  {let curved=0,tot=0;const ix=I.array;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vy=V[c+1]-V[a+1],vz=V[c+2]-V[a+2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const ar=Math.hypot(nx,ny,nz);if(ar<1e-12)continue;nx/=ar;ny/=ar;nz/=ar;tot+=ar;
+    for(let k=0;k<3;k++){const j=r.ix[t+k]*3;if(r.N[j]*nx+r.N[j+1]*ny+r.N[j+2]*nz<0.996){curved+=ar;break;}}}
+   if(!tot||curved<tot*0.3)return false;}
+  const n=new THREE.BufferGeometry();n.setAttribute('position',new THREE.BufferAttribute(r.V,3));n.setAttribute('normal',new THREE.BufferAttribute(r.N,3));
+  // keep every other attribute (texture coordinates, colours): each new vertex copies the one it was split from. Dropping
+  // them left the carpet and textured parts untextured and washed out
+  const src=new Uint32Array(r.V.length/3);for(let i=0;i<r.ix.length;i++)src[r.ix[i]]=I.array[i];
+  for(const k in g.attributes){if(k==='position'||k==='normal')continue;const a=g.attributes[k],sz=a.itemSize,out=new a.array.constructor(src.length*sz);
+    for(let i=0;i<src.length;i++)for(let c=0;c<sz;c++)out[i*sz+c]=a.array[src[i]*sz+c];n.setAttribute(k,new THREE.BufferAttribute(out,sz,a.normalized));}
   n.setIndex(new THREE.BufferAttribute(r.V.length/3<65536?Uint16Array.from(r.ix):r.ix,1));g.dispose();o.geometry=n;return true;}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
     if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
-    const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.5:0.6;m.metalness=lum>0.6?0.25:0.12;m.needsUpdate=true;});
+    const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
   linearize(root);root.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});}
 function loadFieldModel(){if(FM!=='rebuilt')return;
   loadGLB('field',g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);hubLightsFromCAD();});}
