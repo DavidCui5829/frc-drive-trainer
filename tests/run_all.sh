@@ -83,6 +83,8 @@ run robotedit.mjs "$D"
 run importimprovements.mjs "$D"
 run fueltransfer.mjs "$D"
 run intakeflow.mjs "$D"
+run intakerelease.mjs "$D"
+run intakebounce.mjs "$D"
 run intakespeed.mjs "$D"
 run importinterior.mjs "$D"
 run snapshotfuel.mjs "$D"
@@ -110,6 +112,7 @@ run aimstep.mjs "$D"
 run pin.mjs "$D"
 run fouls.mjs "$D"
 run refsync.mjs "$D"
+run stressroom.mjs "$D"
 node pplib.mjs || fail=1
 node api/rooms.test.cjs || fail=1
 node api/turn.test.cjs || fail=1
