@@ -2392,6 +2392,9 @@ function botGap(a,b){const dx=b.x-a.x,dy=b.y-a.y;let g=-1e9;
   return g;}
 // an alliance's TOWER (blue box in RB, mirrored for red; default the driver's) and whether a robot's bumpers touch it
 function ownTower(al=ownAl()){const t=RB.tower;if(al!=='red')return t;const [x0,y0]=rbMirror(t.x1,t.y1),[x1,y1]=rbMirror(t.x0,t.y0);return {x0,x1,y0,y1};}
+// bumper outline samples: corners plus every 6 cm along each side (cached per robot size), for tower contact
+function botPts(b){if(b._bp&&b._bp.hx===b.hx&&b._bp.hy===b.hy)return b._bp.p;const p=[[b.hx,b.hy],[-b.hx,b.hy],[-b.hx,-b.hy],[b.hx,-b.hy]],st=0.06;
+  for(let u=-b.hx+st;u<b.hx-1e-9;u+=st)p.push([u,b.hy],[u,-b.hy]);for(let v=-b.hy+st;v<b.hy-1e-9;v+=st)p.push([b.hx,v],[-b.hx,v]);b._bp={hx:b.hx,hy:b.hy,p};return p;}
 function touchingTower(b,al=ownAl()){const t=ownTower(al),c=Math.cos(b.th),s=Math.sin(b.th),m=0.04;
   for(const [lx,ly] of botPts(b)){const x=b.x+lx*c-ly*s,y=b.y+lx*s+ly*c;if(x>t.x0-m&&x<t.x1+m&&y>t.y0-m&&y<t.y1+m)return true;}return false;}
 const towerProtected=()=>FM==='rebuilt'&&match.on&&match.phase==='teleop'&&match.t<=30;
