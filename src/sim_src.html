@@ -1506,9 +1506,12 @@ function stepHP(dt){if(!HP.blue)hpReset();const bots=hpBots(),ph=hubPhase();
       const catching=bots.some(r=>r.al===al&&r.RS.atOutpost);
       if(!H.chute.length){if(H.cool<=0){const c=hpCorral(al);if(c)hpChuteAdd(al,c,true);H.cool=0.6;}continue;}   // empty chute: refill it from the corral
       if(catching||H.cool>0)continue;   // lined up: the robot takes it straight from the chute (stepMech)
-      // out of the chute and onto the floor in front of the outpost, about one every 0.12 s
-      const o=hpChuteTake(al);if(!o)continue;const ly=hpLoc(al,o.x,o.y)[1],[x,y]=hpLoc(al,0.1,ly),sx=al==='red'?-1:1;
-      Object.assign(o,{st:'air',x,y,z:0.8,vx:sx*(1.0+Math.random()*0.4),vy:sx*(Math.random()-0.5)*0.3,vz:-0.2,kd:0.023,lift:0,from:null,shot:false,hp:null});H.cool=0.12;continue;}
+      // the door opens: the CHUTE's front row (5 across its 80.8 cm opening) rolls out together onto the floor in front of
+      // the outpost, each from its own lane across the full width, then the next row follows down the 15 degree slope
+      const sx=al==='red'?-1:1,n=Math.min(5,H.chute.length);
+      for(let i=0;i<n;i++){const o=hpChuteTake(al);if(!o)break;const ly=clamp(hpLoc(al,o.x,o.y)[1],OUTPOST_OPEN.y0+BALL_R,OUTPOST_OPEN.y1-BALL_R),[x,y]=hpLoc(al,0.1,ly);
+        Object.assign(o,{st:'air',x,y,z:0.714+BALL_R,vx:sx*(1.0+Math.random()*0.35),vy:sx*(Math.random()-0.5)*0.15,vz:-0.27,kd:0.023,lift:0,from:null,shot:false,hp:null});}
+      H.cool=0.3;continue;}
     if(H.cool>0)continue;
     // throw into the hub while it is active
     if(S.hpThrow!==false&&ph.active[al]&&!(match.on&&match.over)){
@@ -1748,6 +1751,14 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return shooterFeed(H.feed);let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return shooterFeed(best);}
 function hopPickFeed(){const H=RP.hop,F=shooterFeed(H.feed);let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
+/* outtake: the intake rollers run backwards and spit fuel out of the intake mouth across its whole width. The front
+   row of stored fuel (up to 3, within one fuel of the front-most) goes at once, each from its own place across the
+   intake (clamped to the intake's width), low at the roller, with the roller's surface speed plus the robot's own
+   motion (including turning) */
+function ejectRow(b,c,s){const R=BALL_R,I=RP.intake||{halfW:0.3},hw=Math.max(R,(I.halfW||0.3)-R),front=hopPickFront();if(!front)return;
+  const row=RS.hb.filter(o=>o.hx>front.hx-2*R).sort((p,q)=>q.hx-p.hx).slice(0,3),lx=Math.max(b.hx,(player.app&&player.app.x1)||0)+R+0.02,w=b.w||0,sp=Math.min(4,0.5*intakeSurfaceSpeed());
+  for(const o of row){const ly=clamp(o.hy,-hw,hw);hopRemove(o);const rx=lx*c-ly*s,ry=lx*s+ly*c;
+    Object.assign(o,{st:'air',from:b,fromT:simTime,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+R+0.04,vx:b.vx-w*ry+sp*c-(ly/hw)*0.35*s,vy:b.vy+w*rx+sp*s+(ly/hw)*0.35*c,vz:0.35,shot:false,hp:null,kd:0.023,lift:0,sl:0});}}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
 // the robot being simulated right now is driven on this machine (online, the host also runs everyone else's robot)
@@ -1881,7 +1892,7 @@ function stepMech(dt){
   RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap&&HP[al]&&HP[al].dump){const o=HP[al].chute[0];if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){HP[al].chute.shift();GAME.outpost[al]=HP[al].chute.length;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake: back out through the intake
-  RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){const o=hopPickFront();if(o){hopRemove(o);const lx=b.hx+0.12;o.st='air';o.from=b;o.fromT=simTime;o.x=b.x+lx*c;o.y=b.y+lx*s;o.z=0.18;o.vx=b.vx+2.6*c;o.vy=b.vy+2.6*s;o.vz=0.6;RS.ejCool=0.16;}}
+  RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){ejectRow(b,c,s);RS.ejCool=0.16;}
   RS.cool-=dt;stepShooters(dt);updateApp();
 }
 // deployed intake + hopper extension (5829) or pushout (9995) stick out past the bumper: give them collision

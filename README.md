@@ -78,6 +78,10 @@ The gamepad mapping matches the robots' `RobotContainer` bindings so practice tr
 | LT (hold) | Intake (stays deployed) | Left Shift (hold) | Intake |
 | RT (hold) | Shoot, aims itself | Space (hold) | Shoot, aims itself |
 | RB (hold) | Outtake | O | Outtake |
+
+The outtake runs the intake rollers backwards: the front row of stored fuel (up to 3 at a time) leaves through the
+intake mouth across its whole width, each from its own place, low at the roller, at the roller's surface speed plus the
+robot's own motion and turning.
 | LB | Retract intake (team robots) / reset heading (bare drive base) | G | Retract intake |
 | A (hold) | X-brake | X | X-brake |
 | B (hold) | Point wheels at left stick | Z / Right Shift | Half speed |
@@ -355,7 +359,8 @@ fuel sit in the chute where the CAD has them and are drawn there. Fuel pushed th
 corral until the human player picks it up. The human player:
 - with a robot of their alliance waiting near the outpost (within 1.7 m of the wall, slower than 1.8 m/s, for 0.4 s;
   not full): dumps the chute for it. Lined up with the intake running, the robot is fed straight in (one every 0.28 s);
-  otherwise the fuel rolls out of the chute onto the floor in front of it;
+  otherwise the chute door opens and its front row (5 across the 80.8 cm opening) rolls out together, each fuel from
+  its own lane across the full width, then the next row (every 0.3 s);
 - with nobody near and their hub active (always, outside a match): throws fuel into the hub about every 1.7 s, corral
   fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
 - otherwise: puts corral fuel back into the chute, about one a second.
