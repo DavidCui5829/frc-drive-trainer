@@ -1060,20 +1060,23 @@ function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/F
    9995: on the turret, up to 0.59 m, and it turns with the turret). Stowed, both fit under. */
 function hoodNode(M){const C=M&&M.userData.comps;return RP.kind==='turret'?M&&M.userData.hood:C&&C.comp_0&&C.comp_0.node;}
 function hoodProfile(M){if(RP._hoodProf!==undefined)return RP._hoodProf;if(!M||!RP.shot)return null;const node=hoodNode(M);if(!node){if(ROBOT3D)RP._hoodProf=null;return null;}
-  const tur=RP.kind==='turret',C=M.userData.comps,T=tur&&C&&C.comp_0?C.comp_0.node:null,sh=RP.shot,span=(sh.hoodMax-sh.hoodMin)*Math.PI/180,save=[node.rotation.z,T?T.rotation.y:0];if(T)T.rotation.y=0;
-  const inv=new THREE.Matrix4(),v=new THREE.Vector3(),cells=new Map(),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0;
-  [0,0.25,0.5,0.75,1].forEach((u,k)=>{node.rotation.z=(tur?(node.userData.sign||1):1)*u*span;M.updateMatrixWorld(true);inv.copy(M.matrixWorld).invert();
-    node.traverse(o=>{if(!o.isMesh)return;const P=o.geometry.attributes.position,A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1):1,st=Math.max(1,Math.floor(P.count/4000));
-      for(let i=0;i<P.count;i+=st){v.fromBufferAttribute(P,i).divideScalar(q).applyMatrix4(o.matrixWorld).applyMatrix4(inv);const gx=Math.round(v.x/0.05),gy=Math.round(-v.z/0.05),key=gx*1000+gy;
-        let c=cells.get(key);if(!c){c={lx:gx*0.05,ly:gy*0.05,h:[0,0,0,0,0]};cells.set(key,c);}if(v.y>c.h[k])c.h[k]=v.y;}});});
-  node.rotation.z=save[0];if(T)T.rotation.y=save[1];M.updateMatrixWorld(true);
-  RP._hoodProf=[...cells.values()].filter(c=>Math.max(...c.h)>TRENCH_CLEAR-0.03).map(c=>[c.lx-tx,c.ly-ty,c.h]);return RP._hoodProf;}
-// the hood points above the trench clearance right now (robot frame), at the hood's current angle (and turret angle)
-// deepest point of the hood inside the trench roof at hood angle deg (negative = inside), with the robot where it is
+  const tur=RP.kind==='turret',C=M.userData.comps,T=tur&&C&&C.comp_0?C.comp_0.node:null,sh=RP.shot,span=(sh.hoodMax-sh.hoodMin)*Math.PI/180,save=[node.rotation.z,T?T.rotation.y:0],parts=[];
+  M.updateMatrixWorld(true);const invNode=new THREE.Matrix4().copy(node.matrixWorld).invert(),mat=new THREE.Matrix4(),v=new THREE.Vector3();
+  node.traverse(o=>{if(!o.isMesh)return;const P=o.geometry.attributes.position,A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:255):1,V=new Float32Array(P.count*3);mat.multiplyMatrices(invNode,o.matrixWorld);
+    for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).divideScalar(q).applyMatrix4(mat);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}parts.push({V,ix:o.geometry.index?o.geometry.index.array:Uint32Array.from({length:P.count},(_,i)=>i)});});
+  const cloud=RobotInterior.surfaceSamples(parts),tracks=cloud.map(()=>new Float32Array(15)),inv=new THREE.Matrix4(),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0;if(T)T.rotation.y=0;
+  try{for(let k=0;k<5;k++){node.rotation.z=(tur?(node.userData.sign||1):1)*k/4*span;M.updateMatrixWorld(true);inv.copy(M.matrixWorld).invert();mat.multiplyMatrices(inv,node.matrixWorld);
+    for(let i=0;i<cloud.length;i++){v.set(...cloud[i]).applyMatrix4(mat);tracks[i].set([v.x-tx,-v.z-ty,v.y],k*3);}}}
+  finally{node.rotation.z=save[0];if(T)T.rotation.y=save[1];M.updateMatrixWorld(true);}
+  return RP._hoodProf=tracks.filter(t=>Math.max(t[2],t[5],t[8],t[11],t[14])>TRENCH_CLEAR-.03);}
+// Samples move with their triangles. Interpolating heights in fixed XY cells made thin rollers disappear mid-stroke.
 function hoodDepth(b,deg){const keep=RS.hoodDeg;RS.hoodDeg=deg;let m=1;try{const hp=hoodPts();if(hp&&hp.length){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of hp){const d=sdfAt(FMAP.sdfTr,b.x+lx*c-ly*s,b.y+lx*s+ly*c);if(d<m)m=d;}}}finally{RS.hoodDeg=keep;}return m;}
-function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return null;const sh=RP.shot,u=clamp(((RS.hoodDeg||sh.hoodMin)-sh.hoodMin)/(sh.hoodMax-sh.hoodMin),0,1),f=u*4,i0=Math.min(3,Math.floor(f)),w=f-i0;
-  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,cache=RS.hoodPoints;if(cache&&cache.pr===pr&&cache.u===u&&cache.a===a&&cache.tx===(tur?RP.turret.x:0)&&cache.ty===(tur?RP.turret.y:0))return cache.points;const ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=[];
-  for(const [lx,ly,h] of pr){const hh=h[i0]+(h[i0+1]-h[i0])*w;if(hh<=TRENCH_CLEAR)continue;out.push(tur?[tx+lx*ca-ly*sa,ty+lx*sa+ly*ca,hh]:[lx,ly,hh]);}RS.hoodPoints={pr,u,a,tx,ty,points:out};return out;}
+function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return null;const sh=RP.shot,u=clamp(((RS.hoodDeg??sh.hoodMin)-sh.hoodMin)/(sh.hoodMax-sh.hoodMin),0,1),f=u*4,i0=Math.min(3,Math.floor(f)),w=f-i0;
+  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,cache=RS.hoodPoints;if(cache&&cache.pr===pr&&cache.u===u&&cache.a===a&&cache.tx===(tur?RP.turret.x:0)&&cache.ty===(tur?RP.turret.y:0))return cache.points;
+  const ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=cache?.points||[],pool=cache?.pool||[],cells=cache?.cells||new Map();cells.clear();let n=0;
+  for(const t of pr){const i=i0*3,x=t[i]+(t[i+3]-t[i])*w,y=t[i+1]+(t[i+4]-t[i+1])*w,h=t[i+2]+(t[i+5]-t[i+2])*w;if(h<=TRENCH_CLEAR)continue;
+    const lx=tur?tx+x*ca-y*sa:x,ly=tur?ty+x*sa+y*ca:y,key=Math.round(lx/.025)*10000+Math.round(ly/.025),old=cells.get(key);if(old&&old[2]>=h)continue;const row=old||(pool[n]||(pool[n]=[0,0,0]));row[0]=lx;row[1]=ly;row[2]=h;if(!old){cells.set(key,row);out[n++]=row;}}
+  out.length=n;RS.hoodPoints={pr,u,a,tx,ty,points:out,pool,cells};return out;}
 function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=RobotContacts.wallPoints(b),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
@@ -1615,7 +1618,7 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;
     RobotIntake.contact(o,T,dt,true,intakeSurfaceSpeed());
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
-    for(const q of RS.hb)RobotIntake.fuelContact(o,q);
+    shooterFuelContact(o);for(const q of RS.hb)RobotIntake.fuelContact(o,q);
     for(let j=i+1;j<Q.length;j++)RobotIntake.fuelContact(o,Q[j]);
     const inside=intakeWithinHopper(o);
     // Ownership can change as soon as the fuel is physically inside the hopper. Waiting for one fixed endpoint
@@ -1629,7 +1632,7 @@ function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
   const zs=[E.z,zt];if(netZone())zs.push(zt+0.08,zt+0.16,zt+0.24);
-  outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
+  outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
   if(!spot)return false;
   o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);RS.held=RS.hb.length;return true;}
 function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);RS.held=RS.hb.length;}
@@ -1639,7 +1642,7 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
   const nx=Math.max(1,Math.floor((hopFront()-H.x0-0.01)/0.155)),ny=Math.max(1,Math.floor((H.y1-H.y0-0.01)/0.155));
   for(let i=0,loaded=0;loaded<n;i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));if(H.floor+BALL_R+0.005+iz*0.15>H.top-BALL_R)break;
     const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:H.x0+BALL_R+0.01+ix*0.155,hy:H.y0+BALL_R+0.01+iy*0.155,hz:H.floor+BALL_R+0.005+iz*0.15,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
-    if(RP.kind==='dumper'&&RP._interior&&o.hx<storageRear(o.hy,o.hz))continue;balls.push(o);RS.hb.push(o);loaded++;}
+    if(RP.kind==='dumper'&&RP._interior&&o.hx<storageRear(o.hy,o.hz)||!shooterFuelClear(o.hx,o.hy,o.hz))continue;balls.push(o);RS.hb.push(o);loaded++;}
   RS.held=RS.hb.length;rebuildBallMesh();}
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
 function stepHopper(dt){
@@ -1674,7 +1677,7 @@ function stepHopper(dt){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-1.15*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last)RS.armJam=0;for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);if(F)hopSlap(o,F,th,aw,last);}}
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
   // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
@@ -1704,7 +1707,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;
 function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);if(!fields||!playerMesh)return;RP._interior=fields;
   const key=[RS.deploy,RS.slide,RS.hoodDeg,RS.turret,...(RS.tur||[]).flatMap(t=>[t.turret,t.hoodDeg])].join('|');
   if(RS.cadContacts&&RS.cadMesh===playerMesh&&RS.cadKey===key)return;
-  if(!RS.cadContacts||RS.cadMesh!==playerMesh){RS.cadContacts=fields.map(F=>({F,node:playerMesh.getObjectByName(F.name),rest:new THREE.Matrix4().fromArray(F.rest),q:new THREE.Matrix4(),pose:new THREE.Matrix4()}));RS.cadMesh=playerMesh;}
+  if(!RS.cadContacts||RS.cadMesh!==playerMesh){RS.cadContacts=fields.map(F=>({F,node:playerMesh.getObjectByName(F.name),rest:new THREE.Matrix4().fromArray(F.rest),q:new THREE.Matrix4(),pose:new THREE.Matrix4()}));RS.cadMesh=playerMesh;RS.cadShooters=RP.kind==='turret'?RS.cadContacts.filter(c=>/^(comp_0|hood|tur_\d+(_hood)?)$/.test(c.F.name)):[];}
   animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
   RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
     if(c.F.name==='comp_1'&&c.F.bounds){const B=c.F.bounds,e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity};
@@ -1712,6 +1715,15 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
   }RS.cadKey=key;}
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
+function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
+function shooterFuelClear(x,y,z){for(const c of RS.cadShooters||[])if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
+function shooterFuelContact(o){for(const c of RS.cadShooters||[]){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
+  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
+function shooterFeed(F){if(!RS.cadShooters?.length)return F;const H=RP.hop,key=F.x+'|'+F.y+'|'+F.r+'|'+H.floor+'|'+RS.cadKey,cache=RS.shooterFeeds||(RS.shooterFeeds=new Map());if(cache.has(key))return cache.get(key);
+  // Feed at the accessible mouth of the CAD tower, not at an inherited point inside its housing.
+  const cx=(H.x0+hopFront())/2,cy=(H.y0+H.y1)/2,dx=cx-F.x,dy=cy-F.y,l=Math.hypot(dx,dy)||1,z=H.floor+BALL_R+.01;let result=F;
+  for(let t=0;t<=.55;t+=.01){const x=F.x+dx/l*t,y=F.y+dy/l*t;if(shooterFuelClear(x,y,z)){result={...F,x,y};break;}}
+  if(cache.size>32)cache.clear();cache.set(key,result);return result;}
 function storageRear(y,z){const H=RP.hop,base=H.x0+BALL_R;if(RP.kind!=='dumper')return base;
   let C=RP._storageRear;if(!C||C.fields!==RP._interior||C.x0!==H.x0||C.x1!==H.x1||C.y0!==H.y0||C.y1!==H.y1||C.floor!==H.floor||C.top!==H.top){const F=RP._interior?.find(f=>f.name==='chassis');if(!F)return base;C=RP._storageRear={...H,fields:RP._interior,grid:RobotInterior.storageRear(F,H,BALL_R)};}
   return Math.max(base,RobotInterior.rearAt(C.grid,y,z));}
@@ -1733,8 +1745,8 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 // (fuel squeezed up a little in the queue at the feed opening still drops into it)
 // 9995: only fuel that has come along the back wall to the feed corner (not from over the plate)
 // the feed point a fuel heads for: with several turrets (RP.turrets) the one nearest across the robot, otherwise the hopper's
-function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return H.feed;let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return best;}
-function hopPickFeed(){const H=RP.hop,F=H.feed;let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
+function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return shooterFeed(H.feed);let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return shooterFeed(best);}
+function hopPickFeed(){const H=RP.hop,F=shooterFeed(H.feed);let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloor(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){if(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>H.floor+BALL_R+0.08)continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){bx=o.hx;best=o;}return best;}
 /* controller rumble (Chrome / Edge with a standard gamepad) */
@@ -1781,7 +1793,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
+function resetMech(){RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -1948,7 +1960,7 @@ function stepShooter(dt){
   {const step=clamp(hoodT-RS.hoodDeg,-SH.hoodRate*dt,SH.hoodRate*dt);let blocked=false;
     // the trench bar stops the hood from rising into it; a raised hood pressed against the bar (driven or shoved into it)
     // holds where it is: it is a hard stop and does not fold down to let the robot under
-    if(FMAP.sdfTr&&b.isPlayer&&step>0&&hoodDepth(b,RS.hoodDeg+step)<Math.min(-0.002,hoodDepth(b,RS.hoodDeg)))blocked=true;
+    if(FMAP.sdfTr&&b.isPlayer&&step!==0&&hoodDepth(b,RS.hoodDeg+step)<Math.min(-0.002,hoodDepth(b,RS.hoodDeg)))blocked=true;
     if(!blocked)RS.hoodDeg+=step;RS.hoodBlocked=blocked&&hoodT>RS.hoodDeg+SH.hoodTol;}
   RS.hoodT=hoodT;const hoodOK=Math.abs(RS.hoodDeg-RS.hoodT)<=SH.hoodTol;
   const recovery=auto?Math.min(SH.fwTau,.005*Math.max(1000,SH.idle)/Math.max(1,SH.dip*SH.rate)):SH.fwTau;
@@ -1970,8 +1982,8 @@ function stepShooter(dt){
   // once it has lined up, it keeps firing for as long as the trigger is held (pushed, bumped, turned: it keeps shooting),
   // except on 9995 while the turret wraps, the hood is tucked for the trench, or the hood is still moving to its angle:
   // then it holds fire (fuel waits in the feeder) and shoots on once the hood is set (firing through the tuck missed)
-  const hoodHold=turret&&(tucked||!hoodOK);
-  if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch);
+  const hoodHold=tucked||!hoodOK;
+  if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;const ready=RS.shoot&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg;
   SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;
   // (9995 used to reverse its rollers to unjam; with a full hopper that cost more time than it saved, so it is gone)
@@ -1982,7 +1994,7 @@ function stepShooter(dt){
       hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+Math.random()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
       RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.7+Math.random()*0.6));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
   // fuel already in the feeder waits there while the turret wraps or lines up again (RT held), instead of leaving off target
-  const hold=(turret||auto)&&RS.shoot&&!ready;
+  const hold=RS.shoot&&!ready;
   for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold||auto&&RS.shoot&&RS.rpm<rpmT*.99){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
   RS.shotV=sol?sol.v:0;
 }
@@ -2005,8 +2017,12 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
   const c=Math.cos(b.th),s=Math.sin(b.th),px=b.x+RP.shot.x*c,py=b.y+RP.shot.x*s;
-  const tgt=Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI,err=wrapPi(tgt-b.th);const d=Math.max(0.5,Math.hypot(RS.aimX-b.x,RS.aimY-b.y));
-  const ux=(RS.aimX-b.x)/d,uy=(RS.aimY-b.y)/d,wff=(uy*b.vx-ux*b.vy)/d;
+  // Use the current velocity at the control tick: the previous shooter tick's lead is stale while braking.
+  if(RS.shot.mode==='hub'&&RS.lastSol){const h=hubOf(ownAl());RS.aimX=h.x-b.vx*RS.lastSol.tof;RS.aimY=h.y-b.vy*RS.lastSol.tof;}
+  const dx=RS.aimX-px,dy=RS.aimY-py,tgt=Math.atan2(dy,dx)+Math.PI,err=wrapPi(tgt-b.th),d=Math.max(.5,Math.hypot(dx,dy)),prev=RS.aimTrack,dt=prev?simTime-prev.t:0;
+  const tracking=prev&&prev.mode===RS.shot.mode&&dt>.001&&dt<.08&&Math.hypot(RS.aimX-prev.x,RS.aimY-prev.y)<1;
+  const avx=tracking?(RS.aimX-prev.x)/dt:0,avy=tracking?(RS.aimY-prev.y)/dt:0,wff=(dx*(avy-b.vy)-dy*(avx-b.vx))/(d*d);
+  RS.aimTrack={x:RS.aimX,y:RS.aimY,t:simTime,mode:RS.shot.mode};
   const tolDeg=Math.atan2(RP.shot.shotTol||RP.shot.tolM,d)*180/Math.PI;
   // heading loop with a stopping profile: never faster than it can still stop in the angle left (decel AIM_DECEL), so it
   // does not swing past the target and back (backlash); near the target it is the plain P loop
