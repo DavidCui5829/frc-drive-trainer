@@ -3565,8 +3565,11 @@ const ASSETS=window.ASSETS||{};
 const assetURL=k=>ASSETS[k]||null;
 const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(window.MeshoptDecoder);
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
-function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
-  GLL.load(u,g=>{window.__assets[key]='ok';cb(g);},undefined,e=>{window.__assets[key]='error';console.warn('asset failed',key,e);});}
+function loadGLB(key,cb,retry){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
+  GLL.load(u,g=>{window.__assets[key]='ok';cb(g);},undefined,e=>{
+    // a Draco-compressed model (what the robot editor builds): load the decoder once, then try again
+    if(!retry&&window.riDracoReady&&/DRACOLoader/.test(String(e&&e.message||e))){riDracoReady().then(()=>loadGLB(key,cb,true),x=>{window.__assets[key]='error';console.warn('asset failed',key,x);});return;}
+    window.__assets[key]='error';console.warn('asset failed',key,e);});}
 const ALLI={red:0xd8343c,blue:0x2350d8};
 function diamondPlate(){const S2=256,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');
   const gr=g.createLinearGradient(0,0,S2,S2);gr.addColorStop(0,'#aab0b7');gr.addColorStop(0.5,'#c3c8ce');gr.addColorStop(1,'#a3a9b0');g.fillStyle=gr;g.fillRect(0,0,S2,S2);
@@ -4836,7 +4839,9 @@ $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
 const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
-function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)))return false;}return true;}
+// a roster robot whose model failed to load is skipped (its menu preview stays empty) instead of holding the loading
+// screen forever
+function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',FM!=='rebuilt'||!!FIELD3D,0.32],['Building collision maps',FM!=='rebuilt'||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
