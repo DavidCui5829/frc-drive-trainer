@@ -29,10 +29,10 @@ try{
       const blocker={hx:a.hx-.14,hy:a.hy,hz:a.hz+.02,hvx:0,hvy:0,hvz:0};RS.hb.push(blocker);const prior=[a.hx,a.hy,a.hz];stepIntake(.002);
       const stalled=Math.hypot(a.hx-prior[0],a.hy-prior[1],a.hz-prior[2])<.015&&blocker.hvx<0&&balls.includes(a)&&RS.intakeQ.includes(a);
       RS.hb.length=0;hopClear();
-      return {caught,captureJump,maxStep,seconds:n*.002,handed,owner,released,releaseJump,accepted,blocked,stalled};
+      return {surfaceSpeed:intakeSurfaceSpeed(),caught,captureJump,maxStep,seconds:n*.002,handed,owner,released,releaseJump,accepted,blocked,stalled};
     });
     const r=results[key];assert.ok(r.caught&&r.handed&&r.owner===1&&r.released&&r.accepted&&r.blocked&&r.stalled,JSON.stringify(r));
-    assert.ok(r.captureJump<1e-8&&r.releaseJump<1e-8&&r.maxStep<.015&&r.seconds>.05&&r.seconds<1.5,JSON.stringify(r));
+    assert.ok(r.captureJump<1e-8&&r.releaseJump<1e-8&&r.maxStep<.002*r.surfaceSpeed&&r.seconds>.05&&r.seconds<1.5,JSON.stringify(r));
   }
   await page.evaluate(()=>swapRobot('5829'));await page.waitForFunction(()=>RP.key==='5829');
   const settings=await page.evaluate(()=>{

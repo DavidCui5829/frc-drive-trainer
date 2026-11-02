@@ -377,7 +377,7 @@ const VALS=[
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
   ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
   ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate],['agitSpeed','Movement speed','×',0.25,3,0.05,'',()=>E.vals.agitate],['agitStroke','Retraction stroke','%',0,100,1,'',()=>E.vals.agitate],['agitPause','Pause between strokes','s',0,1,0.01,'',()=>E.vals.agitate]]],
-  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05],['hubMax','Farthest hub shot','m',2,12,0.1],['shotX','Shooter exit X','m',-0.6,0.6,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05,'Automatic tuning targets scoring from this distance (robot centre to hub centre)'],['hubMax','Farthest hub shot','m',2,12,0.1,'Automatic tuning targets scoring up to this distance; hood limits still apply'],['shotX','Shooter exit X','m',-0.6,0.6,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
 function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
@@ -432,7 +432,7 @@ function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
-    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
+    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
     `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions start at the detected roof opening. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
@@ -683,7 +683,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   const dx=m.hx-B.hx;   // the intake sits at the bumper front: move the intake zone and outline with it
   if(P.intake){P.intake.rate=v.intakeRate;P.intake.zoneX0+=dx;P.intake.zoneX1+=dx;}if(P.app){if(P.app.front0!=null)P.app.front0+=dx;if(P.app.front!=null)P.app.front+=dx;}
   P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;
-  const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+  const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
   // how far the game mechanisms move: the first of each type
   const firstOf=t=>E.mechs.find((x,i)=>x.type===t&&S[i]&&!S[i].generic);
   const hd=k==='turret'?E.mechs.find((x,i)=>S[i]&&S[i].name==='hood'):firstOf('hood');if(hd)sh.hoodMax=+(sh.hoodMin+hd.travel).toFixed(2);
@@ -702,6 +702,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
     // 5829's hood pivot is (-0.2245, 0.4578) and its shot leaves 7.6 cm behind and 6.2 cm above it
     sh.x=r4(v.shotX);sh.z=r4(v.shotZ);if(P.dump){P.dump.x=sh.x;P.dump.z=sh.z;}
 }
+  sh.tuneTravel=sh.hoodMax-sh.hoodMin;
   // everything else moves with the intake, the shooting hood or not at all
   const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
   if(gen.length)P.mechs=gen;
@@ -721,6 +722,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
     const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after panel-safe compression (limit 7 MB). Remove small CAD detail and try again.');
     E.built={key:signature,out};
     const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
+    status('Tuning the shooter for the selected scoring range…');await prepareImportedShooter(profile);
     const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
     const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:d.sub,vals:d.vals,kind:d.kind,tris,size:d.size};if(!saveIndex(ix))return false;
@@ -735,9 +737,10 @@ async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
       N.x0=+(cx-v.netLength/2).toFixed(3);N.x1=+(cx+v.netLength/2-(N.slide||0)).toFixed(3);N.y0=+(cy-v.netWidth/2).toFixed(3);N.y1=+(cy+v.netWidth/2).toFixed(3);}
-    const sh=P.shot;Object.assign(sh,{rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+    const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
     if(P.kind==='dumper'&&P.dump){sh.x=r4(v.shotX);sh.z=r4(v.shotZ);P.dump.x=sh.x;P.dump.z=sh.z;}
     if(P.kind==='turret'){const dz=v.shotZ-sh.z;sh.z=v.shotZ;P.turret.slew=v.turretRate*DEG;if(P.turret.shotZ!=null)P.turret.shotZ=v.shotZ;for(const t of P.turrets||[]){t.slew=v.turretRate*DEG;if(t.shotZ!=null)t.shotZ+=dz;}}}
+  await prepareImportedShooter(P);
   d.info.num=v.team;d.info.name=v.name;d.vals=Object.assign({},v);d.at=Date.now();await riPut('drafts',d.key,d);
   const ix=draftIndex();ix[d.key]=Object.assign(ix[d.key]||{},{profile:P,info:d.info,vals:d.vals});if(!saveIndex(ix))throw new Error('could not save the draft index');
   const buf=await riGet('glb','draft:'+d.key);await register(d.key,buf);status('Saved.');}
@@ -764,7 +767,7 @@ async function startTest(){if(E.busy)return;if(typeof netLive==='function'&&netL
   if((changed||geometry)&&!(await saveDraft()))return;const d=E.draft;if(!d)return;
   if(!E.prev&&!(RP._draft||RP._community))E.prev=rkey();
   status(`<span class="netwait"><span class="spin"></span>Loading ${h(d.info.name)}…</span>`);
-  swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;});}
+  return new Promise(resolve=>swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;resolve();}));}
 // back from a test drive to the editor (the draft stays the robot until you leave the editor)
 function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){lastScr='test';openMenu();nav('rimport');go(E.draft?4:E.step);}}
 // leaving the editor puts the robot you had back (a draft is only driven while testing it)

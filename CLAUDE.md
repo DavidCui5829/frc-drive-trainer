@@ -13,3 +13,8 @@ Project specifics:
   `main` deploys Cloudflare by itself; then deploy the Vercel copy (the address that works on the school network):
   `python3 build.py`, then `npx vercel deploy --prod` from `dist/vercel-cf` (project `drive-trainer-5829`), and check
   that https://drive-trainer-5829.vercel.app/version.json matches `dist/vercel-cf/version.json`.
+- Include a relevant performance/responsiveness check with every change; optimize affected hot paths and avoid
+  blocking gameplay with import/calibration work. Report measured results and distinguish them from FPS claims.
+- Optimization must add no hosting/service costs and must preserve the game's existing features, controls, graphics
+  options and simulation behavior unless the owner explicitly requests a behavior change. Improve the implementation;
+  do not achieve performance targets by removing functionality or silently reducing gameplay quality.

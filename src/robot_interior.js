@@ -27,5 +27,17 @@ async function pack(F){let bytes=F.d,zip=typeof CompressionStream!=='undefined';
 async function unpack(F){const N=Array.isArray(F.size)&&F.size.length===3&&F.size.every(n=>Number.isInteger(n)&&n>1)&&F.size.reduce((a,b)=>a*b,1);if(!N||N>4000000||F.VS!==.01||!Array.isArray(F.origin)||F.origin.length!==3||!F.origin.every(Number.isFinite)||typeof F.d!=='string'||F.d.length>5500000||!Array.isArray(F.rest)||F.rest.length!==16||!F.rest.every(Number.isFinite)||!/^(chassis|comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(F.name))throw new Error('Invalid CAD contact field');
   let bytes=Uint8Array.from(atob(F.d),c=>c.charCodeAt(0));if(F.zip){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(),parts=[];let total=0;for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>N){await reader.cancel();throw new Error('CAD contact field exceeds its bounds');}parts.push(value);}bytes=new Uint8Array(total);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}}
   if(bytes.length!==N)throw new Error('Incomplete CAD contact field');return {...F,d:bytes};}
-G.RobotInterior={build,distance,pack,unpack};
+// Hopper-facing envelope of fixed shooter surfaces. Horizontal floor/roof triangles do not become rear walls.
+// Keep a whole fuel radius clear of the shooter, including its curved rollers, rather than using the frame as storage.
+function storageRear(F,H,R=.075){const step=.02,y0=H.y0+R,y1=H.y1-R,z0=H.floor+R,z1=H.top-R;
+  const ny=Math.max(2,Math.ceil((y1-y0)/step)+1),nz=Math.max(2,Math.ceil((z1-z0)/step)+1),dy=Math.max(.00001,(y1-y0)/(ny-1)),dz=Math.max(.00001,(z1-z0)/(nz-1)),base=H.x0+R,stop=Math.min(H.x1-R,(H.x0+H.x1)/2+R),data=new Float32Array(ny*nz).fill(base);
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++){const y=y0+j*dy,z=z0+k*dz;let rear=base;
+    for(let x=base;x<=stop+1e-6;x+=.01){const d=distance(F,x,z,-y);if(d>=R+.005)continue;
+      const gx=distance(F,x+.01,z,-y)-distance(F,x-.01,z,-y),gz=distance(F,x,z+.01,-y)-distance(F,x,z-.01,-y);
+      if(gx>Math.max(.001,Math.abs(gz)*.5))rear=x+.015;}
+    data[k*ny+j]=rear;}
+  return {base,y0,z0,dy,dz,ny,nz,data};}
+function rearAt(F,y,z){const gy=Math.max(0,Math.min(F.ny-1,(y-F.y0)/F.dy)),gz=Math.max(0,Math.min(F.nz-1,(z-F.z0)/F.dz)),j=Math.min(F.ny-2,Math.floor(gy)),k=Math.min(F.nz-2,Math.floor(gz)),u=gy-j,v=gz-k,D=F.data,i=k*F.ny+j;
+  return (D[i]*(1-u)+D[i+1]*u)*(1-v)+(D[i+F.ny]*(1-u)+D[i+F.ny+1]*u)*v;}
+G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt};
 })(globalThis);

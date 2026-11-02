@@ -12,6 +12,8 @@ node cfedge.test.mjs || fail=1
 node cadquality.mjs || fail=1
 node fuelview.test.mjs || fail=1
 node intakechannel.test.mjs || fail=1
+node interior.test.mjs || fail=1
+node shotcalibration.test.mjs || fail=1
 node poseaddition.test.mjs || fail=1
 node robotroom.test.mjs || fail=1
 node robotcontacts.test.mjs || fail=1
@@ -78,6 +80,7 @@ run robotedit.mjs "$D"
 run importimprovements.mjs "$D"
 run fueltransfer.mjs "$D"
 run intakeflow.mjs "$D"
+run intakespeed.mjs "$D"
 run importinterior.mjs "$D"
 run snapshotfuel.mjs "$D"
 run robotsubmit.mjs "$D"

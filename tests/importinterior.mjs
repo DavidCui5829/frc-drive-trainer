@@ -13,7 +13,7 @@ try{
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
   const result=await page.evaluate(async()=>{
     nav('robots');$('rImport').click();const files=await Promise.all(['rest','moved'].map(async n=>new File([await(await fetch('/cad-fixture/'+n)).arrayBuffer()],n+'.glb')));await __ri.readFiles(files);
-    __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55});
+    __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2,hubMax:4.8});
     const bounds=['hopLength','hopWidth','hopFloor','hopTop'].map(k=>RI_EDITOR.vals[k]);if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);
     const build={tris:RI_EDITOR.draft.tris,size:RI_EDITOR.draft.size};await __ri.startTest();paused=true;closeMenu();
     const P=player;P.x=8.27;P.y=4;P.th=P.vx=P.vy=P.w=P.tz=P.pitch=P.roll=0;resetMech();hopClear();balls=[];RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;updateApp();cadFuelPose();
@@ -26,12 +26,34 @@ try{
     }
     const H=RP.hop,inside=RS.hb.every(o=>o.hx>=H.x0+BALL_R-.005&&o.hx<=hopFront()-BALL_R+.005&&o.hy>=H.y0+BALL_R-.005&&o.hy<=H.y1-BALL_R+.005&&o.hz>=hopFloor(o.hx)+BALL_R-.005&&o.hz<=hopCeil(o.hx,o.hy)+.005);
     const back={x:P.x+H.x0,y:P.y,z:BALL_R,vx:0,vy:0,vz:0};const rearRefused=!intakeCapture(back,0);
-    return {bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,inside,rearRefused,conserved:new Set(balls).size===captured&&balls.length===captured,capacity:RP.cap};
+    window.__storedFuel=RS.hb.map(o=>({...o,q:o.q.clone()}));
+    const fixed=fields.find(f=>f.name==='chassis'),guards=[];
+    for(const y of [-.2,0,.2])for(const z of [.35,.45]){const o={hx:-.2,hy:y,hz:z,hvx:-1,hvy:0,hvz:0};hopWalls(o,hopFront());guards.push({y,z,x:o.hx,distance:RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)});}
+    const shooterOverlap=RS.hb.filter(o=>o.hx<.17&&o.hz>.30&&RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)<BALL_R-.015).length;
+    return {guards,shooterOverlap,surfaceSpeed:intakeSurfaceSpeed(),bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,inside,rearRefused,conserved:new Set(balls).size===captured&&balls.length===captured,capacity:RP.cap};
   });
   console.log(JSON.stringify(result));
   assert.ok(Math.abs(result.bounds[0]-.6786)<.005&&Math.abs(result.bounds[1]-.666)<.005&&Math.abs(result.bounds[2]-.155)<.005&&Math.abs(result.bounds[3]-.546)<.005,'keep existing 2910 hopper dimensions');
   assert.ok(result.fields.some(f=>f.name==='chassis')&&result.fields.some(f=>f.name==='comp_2'),'shooter and moving hopper walls need CAD contact fields');
-  assert.ok(result.build.tris<=350000&&result.build.size<=7000000);assert.ok(result.held>=42,'sustained intake must get beyond an early shallow jam');assert.ok(result.conserved&&result.maxStep<.025);
+  assert.ok(result.build.tris<=350000&&result.build.size<=7000000);assert.ok(result.held>=42,'sustained intake must get beyond an early shallow jam');assert.ok(result.conserved&&result.maxStep<.004*result.surfaceSpeed);assert.equal(result.shooterOverlap,0,'stored fuel must stay clear of the fixed shooter');for(const g of result.guards)assert.ok(g.distance>=.06,'the shooter must block fuel at '+JSON.stringify(g));
   assert.ok(result.inside&&result.rearRefused,'fuel stays inside its hopper and cannot enter through the robot rear');assert.ok(result.held+result.pending<=result.capacity);assert.deepEqual(errors,[]);
+  const shots=await page.evaluate(async()=>{
+    const results=[];for(const C of [{d:1.2,n:8},{d:1.2,n:__storedFuel.length},{d:2.5,n:__storedFuel.length},{d:4.8,n:__storedFuel.length}]){
+      resetMech();hopClear();balls=[];const b=player,h=hubOf(ownAl());b.x=C.d<3?h.x-C.d:.75;b.y=C.d<3?h.y:h.y-Math.sqrt(C.d*C.d-(h.x-b.x)**2);b.th=Math.atan2(h.y-b.y,h.x-b.x)-Math.PI;b.vx=b.vy=b.w=b.tz=b.pitch=b.roll=0;
+      RS.want=false;RS.deploy=RS.slide=RS.slapT=1;RS.hopOut=true;RS.feedQ=[];RS.feeding=RS.rollersOn=false;RS.hb=__storedFuel.slice(0,C.n).map(o=>({...o,st:'held',own:RS,q:o.q.clone(),hvx:0,hvy:0,hvz:0}));RS.held=RS.hb.length;balls.push(...RS.hb);updateApp();rebuildBallMesh();
+      const initial=new Set(RS.hb),count=new Map(),firstScores=new Set(),launch0=launchFuel,score0=scoreHub;let first=null,last=null;
+      window.launchFuel=(...args)=>{const o=args[0];if(initial.has(o)){count.set(o,(count.get(o)||0)+1);first??=simTime;last=simTime;}return launch0(...args);};
+      window.scoreHub=(o,h)=>{if(initial.has(o)&&count.get(o)===1)firstScores.add(o);return score0(o,h);};
+      let seed=58291706;const random=Math.random;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};try{for(let i=0;i<4000*12;i++)__sim.step();}finally{window.__ap=null;Math.random=random;window.launchFuel=launch0;window.scoreHub=score0;}
+      results.push({...C,shot:count.size,firstScores:firstScores.size,left:RS.held,feed:RS.feedQ.length,bps:(count.size-1)/(last-first)});
+    }
+    let last=performance.now(),gap=0;const tick=setInterval(()=>{const now=performance.now();gap=Math.max(gap,now-last);last=now;},10),start=performance.now();RP.shot.hubMin=1.3;
+    try{await prepareImportedShooter();}finally{clearInterval(tick);}const background={ms:performance.now()-start,maxTimerGap:gap};
+    const h=hubOf(ownAl());player.x=h.x-1.2;player.y=h.y;player.th=Math.PI;player.vx=player.vy=0;RS.shoot=true;RS.shotLatch=true;stepShooter(.02);const rejected=!RS.shot.ready&&RS.shot.why==='outside configured hub range';
+    return {results,background,rejected,autoTune:RP.shot.autoTune};
+  });
+  console.log(JSON.stringify({shots}));for(const r of shots.results){assert.equal(r.shot,r.n);assert.ok(r.firstScores>=r.n*.9,'requested range must score through actual flight: '+JSON.stringify(r));assert.equal(r.left,0);assert.equal(r.feed,0);}
+  assert.ok(shots.autoTune&&shots.rejected);assert.ok(shots.background.maxTimerGap<150,'calibration must not block gameplay');assert.deepEqual(errors,[]);
   console.log('PASS real 2910 CAD bounds, shared intake, rear rejection, capacity and continuous travel ERRORS []');
 }finally{await browser.close();}
