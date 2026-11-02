@@ -18,7 +18,7 @@ function build(parts){const VS=.01,pad=.1,lo=[Infinity,Infinity,Infinity],hi=[-I
   for(let k=0;k<NZ;k++)for(let i=0;i<NX;i++)pass(NY,j=>(k*NY+j)*NX+i);
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)pass(NZ,k=>(k*NY+j)*NX+i);
   const d=new Uint8Array(NN);for(let i=0;i<NN;i++)d[i]=Math.round(Math.min(.255,Math.max(0,Math.sqrt(f[i])*VS-VS*.5))*1000);
-  return {origin,size,VS,d,bounds:lo.concat(hi)};
+  return {origin,size,VS,d,bounds:lo.concat(hi),rollers:G.RobotIntake?G.RobotIntake.rollers(parts):[]};
 }
 function distance(F,x,y,z){const [NX,NY,NZ]=F.size,gx=(x-F.origin[0])/F.VS-.5,gy=(y-F.origin[1])/F.VS-.5,gz=(z-F.origin[2])/F.VS-.5,i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
   if(i<0||j<0||k<0||i>=NX-1||j>=NY-1||k>=NZ-1)return .255;const u=gx-i,v=gy-j,w=gz-k,D=F.d,b=(k*NY+j)*NX+i,NXY=NX*NY;

@@ -100,6 +100,7 @@ try: _count = _sp.run(['git', 'rev-list', '--count', 'HEAD'], cwd=ROOT, capture_
 except Exception: _count = '0'
 VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
 fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_interior.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_contacts.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_room.js'), encoding='utf-8').read()

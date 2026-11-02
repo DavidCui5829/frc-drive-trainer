@@ -3,6 +3,7 @@ import {Document, WebIO} from '@gltf-transform/core';
 import {KHRDracoMeshCompression} from '@gltf-transform/extensions';
 import {MeshoptSimplifier as MS} from 'meshoptimizer-v1';
 import './robot_cad.js';
+import './robot_intake.js';
 import './robot_interior.js';
 const RC=globalThis.RobotCAD;
 const colorKey=c=>c.slice(0,3).map(v=>(+v).toFixed(2)).join(',');
