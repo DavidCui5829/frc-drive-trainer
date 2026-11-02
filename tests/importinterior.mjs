@@ -1,5 +1,6 @@
 // Real 2910 CAD: unchanged editable hopper bounds, collision metadata and continuous shared intake.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor');
@@ -32,6 +33,7 @@ try{
     const shooterOverlap=RS.hb.filter(o=>o.hx<.17&&o.hz>.30&&RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)<BALL_R-.015).length;
     return {guards,shooterOverlap,surfaceSpeed:intakeSurfaceSpeed(),bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,inside,rearRefused,conserved:new Set(balls).size===captured&&balls.length===captured,capacity:RP.cap};
   });
+  if(process.env.SIM_EXPORT_FIXTURE_DIR){const destination=path.resolve(process.env.SIM_EXPORT_FIXTURE_DIR);fs.mkdirSync(destination,{recursive:true});const data=await page.evaluate(async()=>{const d=RI_EDITOR.draft,b=new Uint8Array(await riGet('glb','draft:'+d.key));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return {profile:d.profile,model:btoa(s)};});fs.writeFileSync(path.join(destination,'2910-profile.json'),JSON.stringify(data.profile));fs.writeFileSync(path.join(destination,'2910-model.glb'),Buffer.from(data.model,'base64'));}
   console.log(JSON.stringify(result));
   assert.ok(Math.abs(result.bounds[0]-.6786)<.005&&Math.abs(result.bounds[1]-.666)<.005&&Math.abs(result.bounds[2]-.155)<.005&&Math.abs(result.bounds[3]-.546)<.005,'keep existing 2910 hopper dimensions');
   assert.ok(result.fields.some(f=>f.name==='chassis')&&result.fields.some(f=>f.name==='comp_2'),'shooter and moving hopper walls need CAD contact fields');

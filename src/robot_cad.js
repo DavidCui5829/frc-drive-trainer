@@ -111,9 +111,36 @@ function plateFeatures(V, ix, minArea = 0.015) {
 }
 function plateLocks(V, ix, minArea) { return plateFeatures(V, ix, minArea).locks; }
 
+// Bounds must honor indices: mechanism selections often share vertex buffers with the rest of the robot.
+function meshBounds(parts) { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+  for (const m of parts) { const V = m.V, ix = m.ix; for (let j = 0, n = ix ? ix.length : V.length / 3; j < n; j++) { const i = (ix ? ix[j] : j) * 3; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], V[i+k]); b[k+3] = Math.max(b[k+3], V[i+k]); } } }
+  return Number.isFinite(b[0]) ? b : null;
+}
+// Roller pairs define the launch gap better than a template offset from a hinge. Work in the CAD robot frame.
+// Only circular cross-sections spanning the hood opening qualify; plates, shafts and drivetrain wheels do not.
+function shooterExit(parts, hood, direction = -1) {
+  const H = meshBounds(hood); if (!H) return null; const rollers = [], seen = new Set();
+  for (const m of parts) { const b = meshBounds([m]); if (!b) continue; const x=(b[0]+b[3])/2,y=(b[1]+b[4])/2,z=(b[2]+b[5])/2,dx=b[3]-b[0],dy=b[4]-b[1],dz=b[5]-b[2],r=(dx+dy)/4;
+    if (dx<.035||dy<.035||dx>.25||dy>.25||dx/dy<.75||dx/dy>1.33||dz<.035||y<H[1]-.025||y>H[4]+.10||x<H[0]-.12||x>H[3]+.12||z<H[2]||z>H[5]) continue;
+    let outer=0,n=0;const V=m.V,ix=m.ix,step=Math.max(1,Math.floor((ix?ix.length:V.length/3)/80));
+    for(let j=0,nv=ix?ix.length:V.length/3;j<nv;j+=step){const i=(ix?ix[j]:j)*3,d=Math.hypot(V[i]-x,V[i+1]-y);if(d>r*.82&&d<r*1.18)outer++;n++;}
+    if(outer<.55*n)continue;const key=[x,y,r].map(v=>Math.round(v*200)).join(',');if(seen.has(key))continue;seen.add(key);rollers.push({x,y,z,r,b});
+  }
+  let best=null,score=-Infinity;
+  for(let i=0;i<rollers.length;i++)for(let j=i+1;j<rollers.length;j++){const a=rollers[i],b=rollers[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),gap=d-a.r-b.r,overlap=Math.min(a.b[5],b.b[5],H[5])-Math.max(a.b[2],b.b[2],H[2]);
+    if(gap<.035||gap>.16||overlap<.035||Math.abs(dy)<Math.abs(dx)*.5)continue;
+    const x=a.x+dx*(a.r+gap/2)/d,y=a.y+dy*(a.r+gap/2)/d,z=(Math.max(a.b[2],b.b[2],H[2])+Math.min(a.b[5],b.b[5],H[5]))/2;
+    const rank=overlap*3-Math.abs(gap-.10)-Math.abs(x-(H[0]+H[3])/2)*.3;
+    if(rank<=score)continue;let exit=x; // first full-ball centre clear of the two rollers on the outgoing side
+    for(let t=0;t<=.25;t+=.002){exit=x+direction*t;if(Math.hypot(exit-a.x,y-a.y)>=a.r+.075&&Math.hypot(exit-b.x,y-b.y)>=b.r+.075)break;}
+    score=rank;best={x:exit,z:y,y:-z,method:'roller gap',gap,rollers:[a,b]};
+  }
+  return best||{x:direction<0?H[0]:H[3],z:(H[1]+H[4])/2,y:-(H[2]+H[5])/2,method:'hood opening estimate'};
+}
+
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
 // point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
-function hopperRegion(meshes, M) {
+function hopperRegion(meshes, M, options = {}) {
   if (!M || !(M.frameHX > 0.1) || !(M.frameHY > 0.1)) return null;
   const x0 = -M.frameHX + 0.01, x1 = M.frameHX - 0.01, y0 = -M.frameHY + 0.01, y1 = M.frameHY - 0.01;
   const nx = 24, ny = 24, dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, cover = new Uint8Array(nx * ny), heights = new Map(), roof = M.heightCAD - 0.06;
@@ -136,12 +163,28 @@ function hopperRegion(meshes, M) {
     }
   }
   let floor = 0.18, best = 0; for (const [h, a] of heights) if (a > best) { best = a; floor = h / 100 + 0.005; }
-  const top = Math.max(floor + 0.16, M.heightCAD - 0.01), rows = new Int16Array(ny); let opening = null, areaMax = 0, covered = 0;
+  // Moving shooter assemblies are occupied volumes, including their supporting towers. Use their indexed CAD
+  // footprint instead of allowing storage in the entire frame. Keep the largest clear receiving compartment.
+  const blocked = new Uint8Array(nx * ny);
+  for (const parts of options.shooters || []) { const b = meshBounds(parts); if (!b || b[4] < floor + .10) continue;
+    for (let i=0;i<nx;i++) for(let j=0;j<ny;j++){const x=x0+(i+.5)*dx,y=y0+(j+.5)*dy;
+      if(x>=b[0]-.01&&x<=b[3]+.01&&y>=-b[5]-.01&&y<=-b[2]+.01)blocked[i*ny+j]=1;}
+  }
+  function rectangle(mask) { const rows = new Int16Array(ny); let best=null,score=0;
+    for(let i=0;i<nx;i++){for(let j=0;j<ny;j++)rows[j]=mask[i*ny+j]?0:rows[j]+1;
+      for(let a=0;a<ny;a++){let width=nx;for(let b=a;b<ny;b++){width=Math.min(width,rows[b]);const area=width*(b-a+1);if(area>score){score=area;best={x0:x0+(i+1-width)*dx,x1:x0+(i+1)*dx,y0:y0+a*dy,y1:y0+(b+1)*dy};}}}}
+    return best;
+  }
+  const storage=rectangle(blocked), receiving=meshBounds(options.hopper || []), rim=receiving&&receiving[4]>floor+.16?receiving[4]:M.heightCAD-.01;
+  const top = Math.max(floor + 0.16, rim), rows = new Int16Array(ny); let opening = null, areaMax = 0, covered = 0;
   for (let i = 0; i < nx; i++) {
-    for (let j = 0; j < ny; j++) { covered += cover[i * ny + j]; rows[j] = cover[i * ny + j] ? 0 : rows[j] + 1; }
+    for (let j = 0; j < ny; j++) { covered += cover[i * ny + j]; rows[j] = (cover[i * ny + j] || blocked[i * ny + j]) ? 0 : rows[j] + 1; }
     for (let a = 0; a < ny; a++) { let width = nx; for (let b = a; b < ny; b++) { width = Math.min(width, rows[b]); const area = width * (b - a + 1); if (area > areaMax) { areaMax = area; opening = { x0: x0 + (i + 1 - width) * dx, x1: x0 + (i + 1) * dx, y0: y0 + a * dy, y1: y0 + (b + 1) * dy }; } } }
   }
-  return { x0, x1, y0, y1, floor, top, cover: covered / cover.length, opening, floorDetected: best > 0.02 };
+  const valid=storage&&storage.x1-storage.x0>=.16&&storage.y1-storage.y0>=.16;
+  return { ...(valid?storage:{x0,x1,y0,y1}), floor, top, cover: covered / cover.length, opening, floorDetected: best > 0.02,
+    storageDetected:!!valid&&blocked.some(Boolean),netHeight:Math.max(.05,Math.min(.6,top-floor-.15)) };
+
 }
 
 /* Sort the fixed model's triangles the way build_robot.mjs does: the CAD's own swerve modules are cut out (the sim
@@ -330,6 +373,9 @@ function finishGroups(groups, opts, notes) {
     keep.forEach((P, j) => {
       // P turns about a vertical axis (a turret); g's own motion is judged after taking P's out
       if (i === j || g.parent >= 0 || P.parent >= 0 || P.motion.move !== 'rot' || Math.abs(P.motion.axis[1]) < 0.85) return;
+      // A hood moved together with its turret has a mostly vertical *combined* axis. It cannot be the parent of
+      // the purer vertical rotation. Otherwise iteration order reverses the real turret and hood ownership.
+      if (Math.abs(P.motion.axis[1]) <= Math.abs(g.motion.axis[1]) + .005) return;
       // relative motion in the rest pose: P^-1 o g
       const qi = qInv(P.T.q), rel = { q: qMul(qi, g.T.q) }, tt = [g.T.t[0] - P.T.t[0], g.T.t[1] - P.T.t[1], g.T.t[2] - P.T.t[2]]; rel.t = qRot(qi, tt);
       const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2], d = describe(rel, c);
@@ -577,5 +623,5 @@ function poseAddition(group,existing,owners){const hits=new Map(),parts=[];let t
     if(same&&n>=total*.8)return {reuse:index,parts};}
   return {parts};
 }
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, poseAddition };
+G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, meshBounds, shooterExit, poseAddition };
 })(typeof window !== 'undefined' ? window : globalThis);

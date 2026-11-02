@@ -39,5 +39,10 @@ function storageRear(F,H,R=.075){const step=.02,y0=H.y0+R,y1=H.y1-R,z0=H.floor+R
   return {base,y0,z0,dy,dz,ny,nz,data};}
 function rearAt(F,y,z){const gy=Math.max(0,Math.min(F.ny-1,(y-F.y0)/F.dy)),gz=Math.max(0,Math.min(F.nz-1,(z-F.z0)/F.dz)),j=Math.min(F.ny-2,Math.floor(gy)),k=Math.min(F.nz-2,Math.floor(gz)),u=gy-j,v=gz-k,D=F.data,i=k*F.ny+j;
   return (D[i]*(1-u)+D[i+1]*u)*(1-v)+(D[i+F.ny]*(1-u)+D[i+F.ny+1]*u)*v;}
-G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt};
+// Surface samples include triangle interiors: a long cylinder can have vertices only on its end rings.
+function surfaceSamples(parts,step=.025){const points=new Map(),cell=step/2;
+  for(const {V,ix} of parts)for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,edge=(u,v)=>Math.hypot(V[u]-V[v],V[u+1]-V[v+1],V[u+2]-V[v+2]),n=Math.max(1,Math.ceil(Math.max(edge(a,b),edge(b,c),edge(c,a))/step));
+    for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,v=j/n,w=1-u-v,x=V[a]*w+V[b]*u+V[c]*v,y=V[a+1]*w+V[b+1]*u+V[c+1]*v,z=V[a+2]*w+V[b+2]*u+V[c+2]*v,key=Math.round(x/cell)+','+Math.round(y/cell)+','+Math.round(z/cell);if(!points.has(key))points.set(key,[x,y,z]);}}
+  return [...points.values()];}
+G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt,surfaceSamples};
 })(globalThis);

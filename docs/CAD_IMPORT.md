@@ -202,3 +202,21 @@ Stored fuel in imported chassis-aimed shooters respects a cached boundary at the
 surfaces. The measured frame box is not all usable hopper space. Fuel feeds from that boundary when shooting;
 preloading does not insert it inside the shooter. The shared intake rollers target twice the driver's configured
 maximum drivetrain speed, independent of half-speed driving controls.
+
+The importer separates a turret's vertical rotation from its hood's combined yaw/tilt before assigning roles.
+This avoids reversing the two when both moved in one comparison. Additional poses still preserve previously
+assigned mechanisms and manual settings. A mechanism that did not move needs another comparison or a manual assignment.
+
+The Values preview shows a **cyan exit marker and direction arrow**, a **green storage outline**, and a
+**gold net outline at full hopper extension**. Exit position controls redraw the marker live without rebuilding
+or recalibrating the robot. Detection prefers named CAD outlets, then a recognizable roller gap, then an explicitly
+labelled hood-opening estimate; ambiguous geometry still needs visual review. The turret's muzzle offset is editable too.
+
+Storage estimates exclude detected shooter assemblies instead of treating their space as cargo. Actual moving
+shooter surfaces use the CAD collision data to keep stored fuel clear. Net length includes the detected hopper
+slide's full travel even on turret robots with a separate hopper slide. Width follows its clear opening; height
+starts from an editable estimate of the hopper depth. Use **Detect hopper**, **Detect shooter exit**, or **Detect net**
+to restore the estimates. Manual hopper/net edits are retained across later comparisons; automatic dimensions follow
+new mechanism travel. Previously misclassified drafts need a fresh import/comparison to repair their geometry roles.
+
+After changing CAD worker sources, run `node pipeline/build_optimizer.mjs` before `python3 build.py`.

@@ -223,13 +223,17 @@ function setShift(ns){const k0=frameKey(frameMatrix()),d=ns.map((v,i)=>v-E.shift
   for(const e of E.meshes){if(e.ck===k0){const V=e.c.V;for(let i=0;i<V.length;i+=3){V[i]+=d[0];V[i+1]+=d[1];V[i+2]+=d[2];}e.ck=k1;}else e.ck=null;
     if(e.pk===k0&&e.ck===k1){for(const b of e.p.box)for(let q=0;q<3;q++){b[q]+=d[q];b[q+3]+=d[q];}e.pk=k1;}else e.pk=null;}}
 function place(recenter){if(recenter)setShift([0,0,0]);
-  const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,all:g.fixed.concat(g.mech.flat()),m:RC.measure(g.fixed,g.mech.flat())};};
+  const run=()=>{const M=frameMatrix(),g=groups(owners(),M);return {fixed:g.fixed,mech:g.mech,all:g.fixed.concat(g.mech.flat()),m:RC.measure(g.fixed,g.mech.flat())};};
   let r=run();if(!r.m){E.M=null;view3d();return;}
   if(recenter&&E.src.type!=='as'){const b=r.m.bumper;let lo=1e9;for(const q of r.fixed)for(let i=1;i<q.V.length;i+=3)if(q.V[i]<lo)lo=q.V[i];
     setShift([-(b.x0+b.x1)/2,-lo,-(b.z0+b.z1)/2]);r=run();
     const mc=Object.values(r.m.modules);if(mc.length===4){setShift([E.shift[0]-mc.reduce((a,q)=>a+q.x,0)/4,E.shift[1],E.shift[2]-mc.reduce((a,q)=>a+q.z,0)/4]);r=run();}
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
-  E.M=r.m;E.lastFrame=frameMatrix().clone();E.hopperRegion=RC.hopperRegion(r.all,r.m);E.topCover=E.hopperRegion?E.hopperRegion.cover:0;view3d();}
+  E.M=r.m;E.lastFrame=frameMatrix().clone();
+  const shooters=E.mechs.map((m,i)=>m.type==='turret'?r.mech[i]:null).filter(Boolean),hm=hopperMech(),hi=E.mechs.indexOf(hm);
+  E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[]});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
+  const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
+  syncAutoValues();view3d();}
 // Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
 function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
 
@@ -260,7 +264,7 @@ function autoAS(){E.mechs=E.mechs.filter(m=>!m.auto);const order=AS_ORDER[E.kind
 const realName=(n,root)=>n&&n!==root&&n.name&&!/^(mesh|merged|scene|node|object|group|primitive)\d*([\s_](mesh|primitive)?[\s_\d]*)?$/i.test(n.name)&&!/^occurrence[\s_]of/i.test(n.name);
 function suggest(){E.mechs=[];E.act=null;const s=E.src;if(s.type==='as'){autoAS();return;}
   (function walk(o,inside){for(const ch of o.children){const nm=(ch.name||'').replace(/_/g,' ');let t=null;
-      if(realName(ch,s.base))for(const k of MT_ORDER){const re=MT[k].re;if(re&&re.test(nm)){t=k;break;}}
+      if(realName(ch,s.base))for(const k of ['hood',...MT_ORDER.filter(k=>k!=='hood')]){const re=MT[k].re;if(re&&re.test(nm)){t=k;break;}}
       if(t&&countTris(ch)>=200){if(inside&&t!=='hood'){walk(ch,inside);continue;}
         const m=addMech(t,[{k:'node',node:ch}],{sug:true});if(inside)m.parent=inside.id;if(t==='turret')walk(ch,m);continue;}
       walk(ch,inside);}})(s.base,null);
@@ -347,37 +351,47 @@ function cadColors(){if(!E.meshes||!E.src)return [];if(E.colors&&E.colors.reg===
   const auto=new Set();for(const e of E.meshes){if(e.kind==='file')continue;const mats=Array.isArray(e.mesh.material)?e.mesh.material:[e.mesh.material];for(const m of mats){if(!m||!m.color)continue;
     const k=colorKey([m.color.r,m.color.g,m.color.b,m.transparent?m.opacity:1]);if((m.transparent&&m.opacity<0.98)||/polycarbonate|lexan|transparent|clear/i.test(m.name||''))auto.add(k);}}
   const data=[...n].sort((a,b)=>b[1]-a[1]).map(([k,count])=>[k,count,auto.has(k)]);E.colors={reg:E.reg,data};return data;}
-function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening,m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper'));
-    return {length:clamp(Math.min(E.vals.hopLength,O?O.x1-O.x0:E.vals.hopLength)+(m?m.travel:0),0.1,1.4),width:clamp(Math.min(E.vals.hopWidth,O?O.y1-O.y0:E.vals.hopWidth),0.1,1.4)};}
-  const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=E.mechs.find(x=>x.type===(kind()==='turret'?'slide':'hopper')),ext=m?m.travel:(H.ext&&H.ext.len)||0,
+function primaryHood(){const tur=E.mechs.map((m,i)=>m.type==='turret'?i:-1).filter(i=>i>=0);return E.mechs.find(m=>m.type==='hood'&&(!tur.length||hoodTurret(m,tur)===tur[0]))||E.mechs.find(m=>m.type==='hood');}
+function hopperMech(){return E.mechs.find(m=>m.type==='hopper')||E.mechs.find(m=>m.type==='slide');}
+function netTravel(){const m=hopperMech();return m?Math.max(0,m.travel):!E.src?(E.draft?.profile.netZone?.slide||E.draft?.profile.hop?.ext?.len||0):0;}
+function autoNet(v){const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),length=O?Math.max(.1,Math.min(v.hopLength,O.x1-O.x0)):v.hopLength,width=O?Math.max(.1,Math.min(v.hopWidth,O.y1-O.y0)):v.hopWidth;
+  return {netLength:clamp(length+netTravel(),.1,1.4),netWidth:clamp(width,.1,1.4),netHeight:clamp(C?C.netHeight:v.netHeight||.24,.05,.6)};}
+function syncAutoValues(){const v=E.vals,C=E.src&&E.hopperRegion;if(!v)return;
+  if(v.hopAuto&&C)Object.assign(v,{hopLength:r4(C.x1-C.x0),hopWidth:r4(C.y1-C.y0),hopCX:r4((C.x0+C.x1)/2),hopCY:r4((C.y0+C.y1)/2),hopFloor:r4(C.floor),hopTop:r4(C.top)});
+  if(v.netAuto)Object.assign(v,autoNet(v));}
+function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening,m=hopperMech();
+    return {length:clamp(Math.min(E.vals.hopLength,O?O.x1-O.x0:E.vals.hopLength)+netTravel(),0.1,1.4),width:clamp(Math.min(E.vals.hopWidth,O?O.y1-O.y0:E.vals.hopWidth),0.1,1.4)};}
+  const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=hopperMech(),ext=m?m.travel:(H.ext&&H.ext.len)||0,
     x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+ext:H.x1+ext,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;
   return {length:clamp(x1-x0,0.1,1.4),width:clamp(y1-y0,0.1,1.4)};}
+function refreshNetControls(){const limits=netLimits();for(const [k,max] of [['netLength',limits.length],['netWidth',limits.width],['netHeight',.6]]){const i=document.querySelector('#riPanel [data-v="'+k+'"]');if(!i)continue;i.max=max;i.value=E.vals[k];i.style.setProperty('--p',clamp((+i.value-i.min)/(i.max-i.min)*100,0,100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(E.vals[k],+i.step)+' m';}}
 function clampNetValues(v){const L=netLimits();v.netLength=clamp(+v.netLength||L.length,0.1,L.length);v.netWidth=clamp(+v.netWidth||L.width,0.1,L.width);}
 function shooterExit(T){const M=E.src&&frameMatrix(),key=M&&frameKey(M),box=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity];
   if(M)for(const e of E.meshes){let names='';for(let n=e.mesh;n;n=n.parent)names+=' '+n.name;if(!/muzzle|(?:shooter|fuel|ball)[ _.\-]*(?:exit|outlet)/i.test(names))continue;
     const V=trisOf(e,M,key).V;for(let i=0;i<V.length;i+=3)for(let k=0;k<3;k++){box[k]=Math.min(box[k],V[i+k]);box[k+3]=Math.max(box[k+3],V[i+k]);}}
-  if(Number.isFinite(box[0]))return {x:(box[0]+box[3])/2,z:(box[1]+box[4])/2};
-  const hood=E.mechs.find(m=>m.type==='hood'),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
+  if(Number.isFinite(box[0]))return {x:(box[0]+box[3])/2,z:(box[1]+box[4])/2,method:'named CAD outlet'};
+  if(E.shooterEstimate)return E.shooterEstimate;
+  const hood=primaryHood(),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
   return kind()==='dumper'&&hood?{x:hood.pivot[0]-0.0755,z:hood.pivot[1]+0.0622}:turret&&T.turret?{x:sh.x||0,z:turret.pivot[1]+sh.z-T.turret.z}:{x:sh.x||0,z:sh.z||0.52};}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8:!!T.noNet,
-    exit=shooterExit(T),shotX=exit.x,shotZ=exit.z,
+    exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?Math.abs(exit.x-primary.pivot[0]):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
-  return {name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+  return {hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
     agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,
-    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(E.mechs.find(m=>m.type===(kind()==='turret'?'slide':'hopper'))?.travel||0)):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ)};}
+    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?C.netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ)};}
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
   ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
   ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate],['agitSpeed','Movement speed','×',0.25,3,0.05,'',()=>E.vals.agitate],['agitStroke','Retraction stroke','%',0,100,1,'',()=>E.vals.agitate],['agitPause','Pause between strokes','s',0,1,0.01,'',()=>E.vals.agitate]]],
-  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05,'Automatic tuning targets scoring from this distance (robot centre to hub centre)'],['hubMax','Farthest hub shot','m',2,12,0.1,'Automatic tuning targets scoring up to this distance; hood limits still apply'],['shotX','Shooter exit X','m',-0.6,0.6,0.005,'Estimated from the hood pivot; adjust to the actual muzzle',k=>k==='dumper'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05,'Automatic tuning targets scoring from this distance (robot centre to hub centre)'],['hubMax','Farthest hub shot','m',2,12,0.1,'Automatic tuning targets scoring up to this distance; hood limits still apply'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
 function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
@@ -423,17 +437,18 @@ function mechCard(m,i){const t=MT[m.type],on=m.id===E.act,n=selCount(m),col='#'+
     ${m.type==='hood'&&turrets.length>1?seg('On turret','data-ht',turrets.map(x=>[x.id,mechName(x)]),m.parent||''):''}
     <div class="sx-row"><div class="sx-lab">Try it</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-try="${m.id}" min="0" max="1" step="0.01" value="${m.tryV||0}"></div></div></div>
     <button class="mlink" data-delm="${m.id}">Remove ${h(mechName(m))}</button></div>`;}
-function step3(){if(!E.vals)E.vals=defaults();const v=E.vals,k=E.draft&&!E.src?E.draft.kind:kind(),nt=E.mechs.filter(m=>m.type==='turret').length;
+function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=E.draft&&!E.src?E.draft.kind:kind(),nt=E.mechs.filter(m=>m.type==='turret').length;
   const sl=(key,l,u,mn,mx,st,hint)=>{mx=Math.max(mn,typeof mx==='function'?mx():mx);const x=+v[key];const p=Math.round(((x-mn)/(mx-mn))*100);return `<div class="sx-row"><div class="sx-lab">${l}${hint?`<small>${hint}</small>`:''}</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-v="${key}" min="${mn}" max="${mx}" step="${st}" value="${x}" style="--p:${clamp(p,0,100)}%"><output id="riO-${key}">${fmtNum(x,st)} ${u}</output></div></div></div>`;};
   clampNetValues(v);
   return `<div class="ri-kv"><label for="riName">Robot name</label><input id="riName" data-t="name" value="${h(v.name)}" maxlength="40" style="width:180px;text-align:left"><small></small><label for="riTeam">Team number</label><input id="riTeam" data-t="team" value="${h(v.team)}" maxlength="5" inputmode="numeric" style="width:80px"><small></small></div>
     ${E.src?`<div class="mlab">See-through parts</div><div class="mhint">High-confidence transparent materials are selected automatically. Review the colours and toggle any missed polycarbonate; Onshape may omit transparency metadata.</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${cadColors().slice(0,18).map(([k,n,auto])=>`<button class="mbtn" data-clear="${k}" aria-pressed="${(v.clear||[]).includes(k)}" title="${k} · ${fmtTris(n)} triangles${auto?' · detected transparent/polycarbonate':''}" style="display:flex;align-items:center;gap:6px"><i style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #fff4;background:rgb(${k.split(',').map(x=>Math.round(Math.pow(+x,1/2.2)*255)).join(',')})"></i>${(v.clear||[]).includes(k)?'clear':fmtTris(n)}${auto?' · auto':''}</button>`).join('')}</div>`:''}
+    ${E.src?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riAutoHopper">Detect hopper from CAD</button><button class="mbtn" id="riAutoExit">Detect shooter exit</button></div><p class="mhint">Cyan marker: shooter exit (${h(v.exitMethod||'adjusted')}). Green outline: storage. Gold outline: net with the hopper fully extended.</p>`:''}
     <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="0" aria-pressed="${!v.closed}">Open (net)</button><button data-top="1" aria-pressed="${!!v.closed}">Closed</button></div>
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
-    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
-    `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions start at the detected roof opening. Mechanism travel is set under Mechanisms.</div>`;}
+    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&!v.closed?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
+    `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&!['uploading','rejected','removed'].includes(sub.status)?'disabled':''}>${sub&&sub.status==='uploading'?'Retry upload':'Submit for approval'}</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
@@ -453,7 +468,7 @@ function wire(P){
   q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
   q('[data-add]',b=>b.onclick=()=>{addMech(b.dataset.add);E.pick.mode='select';render();});
   q('[data-act]',b=>b.onclick=()=>{E.act=b.dataset.act;E.pick.mode='select';E.pick.out=false;render();});
-  q('[data-tp]',b=>b.onclick=()=>{const m=mOf(b.dataset.m),i=MT_ORDER.indexOf(m.type);setType(m,MT_ORDER[(i+(+b.dataset.tp)+MT_ORDER.length)%MT_ORDER.length]);E.vals=null;render();});
+  q('[data-tp]',b=>b.onclick=()=>{const m=mOf(b.dataset.m),i=MT_ORDER.indexOf(m.type);setType(m,MT_ORDER[(i+(+b.dataset.tp)+MT_ORDER.length)%MT_ORDER.length]);m.edited=true;E.vals=null;place(false);render();});
   q('[data-mode]',b=>b.onclick=()=>{E.pick.mode=b.dataset.mode;render();});
   q('[data-grow]',b=>b.onclick=()=>grow(+b.dataset.grow));
   q('[data-out]',b=>b.onclick=()=>{E.pick.out=!E.pick.out;if(E.pick.mode==='hinge')E.pick.mode='select';render();});
@@ -461,13 +476,16 @@ function wire(P){
   q('[data-clear-mech]',b=>b.onclick=()=>{const m=mOf(b.dataset.clearMech);remember(m);m.sel=[];m.ver++;E.pick.last=null;render();});
   q('[data-file]',b=>b.onclick=()=>{E.fileFor=b.dataset.file;$('riPartIn').click();});
   q('[data-piv]',i=>i.onchange=()=>{const x=parseFloat(i.value),m=mOf(i.dataset.piv);if(m&&isFinite(x)){m.pivot[+i.dataset.a]=x;m.pivotSet=true;m.edited=true;view3d();}});
-  q('[data-travel]',i=>i.onchange=()=>{const x=parseFloat(i.value),m=mOf(i.dataset.travel);if(m&&isFinite(x)){m.travel=x;m.edited=true;view3d();}});
+  q('[data-travel]',i=>i.onchange=()=>{const x=parseFloat(i.value),m=mOf(i.dataset.travel);if(m&&isFinite(x)){m.travel=x;m.edited=true;syncAutoValues();view3d();}});
   q('[data-flip]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.flip=b.dataset.flip==='1';m.edited=true;render();});
   q('[data-drive]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.drive=b.dataset.drive;m.edited=true;render();});
   q('[data-ht]',b=>b.onclick=()=>{const m=mOf(b.dataset.m);m.parent=b.dataset.ht;m.edited=true;render();});
   q('[data-try]',i=>i.oninput=()=>{const m=mOf(i.dataset.try);if(m){m.tryV=+i.value;view3d();}});
   q('[data-delm]',b=>b.onclick=()=>{E.mechs=E.mechs.filter(m=>m.id!==b.dataset.delm);if(E.act===b.dataset.delm)E.act=E.mechs.length?E.mechs[0].id:null;E.vals=null;render();});
-  q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');};});
+  if($('riAutoHopper'))$('riAutoHopper').onclick=()=>{E.vals.hopAuto=true;E.vals.netAuto=true;place(false);render();};
+  if($('riAutoNet'))$('riAutoNet').onclick=()=>{E.vals.netAuto=true;syncAutoValues();render();};
+  if($('riAutoExit'))$('riAutoExit').onclick=()=>{const d=defaults();for(const k of ['shotX','shotZ','exitMethod'])E.vals[k]=d[k];render();};
+  q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;if(k.startsWith('net'))E.vals.netAuto=false;if(k.startsWith('hop'))E.vals.hopAuto=false;if(k==='shotX'||k==='shotZ')E.vals.exitMethod='adjusted';syncAutoValues();if(k.startsWith('hop'))refreshNetControls();i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');if(/^(shot|hop|net)/.test(k))schedulePreview();};});
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('[data-top]',b=>b.onclick=()=>{E.vals.closed=b.dataset.top==='1';render();});
@@ -574,8 +592,28 @@ function overlay(m,i,M,key){if(m.ov&&m.ov.ver===m.ver&&m.ov.key===key)return m.o
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
   const mesh=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:MCOL[i%MCOL.length],transparent:true,opacity:m.id===E.act?0.85:0.6,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   mesh.matrixAutoUpdate=false;m.ov={ver:m.ver,key,mesh};return mesh;}
+let previewFrame=null;
+function schedulePreview(){if(previewFrame!==null)return;previewFrame=requestAnimationFrame(()=>{previewFrame=null;view3d();});}
+// Reuse a tiny overlay across slider events. No CAD rebuild, export, calibration or new WebGL context is needed.
+function valueGuides(){const v=E.vals;if(!v||E.step!==3)return null;
+  let G=E.valueGuides;if(!G){G=E.valueGuides=new THREE.Group();G.name='import_value_guides';const mat=c=>new THREE.LineBasicMaterial({color:c,depthTest:false,transparent:true,opacity:.85});
+    G.userData.hopper=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),mat(0x4ade80));
+    G.userData.net=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),mat(0xffd21f));
+    G.userData.exit=new THREE.Group();const dot=new THREE.Mesh(new THREE.SphereGeometry(.022,12,8),new THREE.MeshBasicMaterial({color:0x22d3ee,depthTest:false}));
+    const cross=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.055,0,0),new THREE.Vector3(.055,0,0),new THREE.Vector3(0,-.055,0),new THREE.Vector3(0,.055,0),new THREE.Vector3(0,0,-.055),new THREE.Vector3(0,0,.055)]),mat(0x22d3ee));
+    const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(),.28,0x22d3ee,.06,.035);arrow.line.material.depthTest=arrow.cone.material.depthTest=false;
+    G.userData.exit.add(dot,cross,arrow);G.userData.arrow=arrow;G.add(G.userData.hopper,G.userData.net,G.userData.exit);G.traverse(o=>o.renderOrder=20);
+  }
+  const k=E.draft&&!E.src?E.draft.kind:kind(),P=E.draft?.profile,T=E.mechs.find(m=>m.type==='turret'),tx=T?T.pivot[0]:P?.turret?.x||0,tz=T?T.pivot[2]:-(P?.turret?.y||0),exit=G.userData.exit;
+  exit.position.set(k==='turret'?tx+v.shotX:v.shotX,v.shotZ,k==='turret'?tz:0);
+  const angle=((P?.shot||ROBOTS[BASE[k]].shot).hoodMin||0)*DEG,dir=new THREE.Vector3((k==='turret'?1:-1)*Math.sin(angle),Math.cos(angle),0).normalize();G.userData.arrow.setDirection(dir);
+  const H=G.userData.hopper;H.scale.set(v.hopLength,v.hopTop-v.hopFloor,v.hopWidth);H.position.set(v.hopCX,(v.hopTop+v.hopFloor)/2,-v.hopCY);
+  const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),travel=E.src?netTravel():P?.netZone?.slide||0,N=G.userData.net;
+  N.visible=!v.closed;N.scale.set(v.netLength,v.netHeight,v.netWidth);N.position.set(O?(O.x0+O.x1+travel)/2:v.hopCX+travel/2,v.hopTop+v.netHeight/2,O?-(O.y0+O.y1)/2:-v.hopCY);
+  E.previewExit={x:exit.position.x,y:-exit.position.z,z:exit.position.y,direction:dir.toArray()};return G;
+}
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
-  if((E.step>=4||!E.src)&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){pvDraw(E.draft.key,cv,E.view.yaw);return;}
+  if((E.step>=4||!E.src)&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){const o=pvObj(E.draft.key),guides=valueGuides();if(o&&guides)o.add(guides);try{pvDraw(E.draft.key,cv,E.view.yaw);}finally{if(guides?.parent)guides.parent.remove(guides);}return;}
   if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
   if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group(),guides:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
     const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
@@ -593,11 +631,11 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
   const pickKey=frameKey(V3.root.matrix);if(V3.pickFrameKey!==pickKey){for(const o of V3.picks)if(!o.parent){o.matrix.copy(V3.root.matrix);o.updateMatrixWorld(true);}V3.pickFrameKey=pickKey;}
   const M=frameMatrix(),key=frameKey(M),previous=V3.marks.children.slice(),live=new Set();V3.marks.clear();
   // each mechanism in its colour, moved to its "try it" position; its hinge and axis
-  E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);live.add(o);});
-  for(const o of previous)if(o!==V3.guides&&o!==V3.boxPrev&&!live.has(o))disposePreview(o);
-  const R=E.M,guideKey=JSON.stringify([E.reg,key,E.act,['hx','hy','modX','modY','bumperBottom'].map(val),E.mechs.map(m=>[m.id,m.type,m.pivot])]);
+  if(E.step===2)E.mechs.forEach((m,i)=>{if(!m.sel.length)return;const o=overlay(m,i,M,key);o.matrix.copy(motion(m,m.tryV||0));o.material.opacity=m.id===E.act?0.85:0.6;V3.marks.add(o);live.add(o);});
+  for(const o of previous)if(o!==V3.guides&&o!==V3.boxPrev&&o!==E.valueGuides&&!live.has(o)&&!E.mechs.some(m=>m.ov?.mesh===o))disposePreview(o);
+  const R=E.M,guideKey=JSON.stringify([E.reg,key,E.step,E.act,['hx','hy','modX','modY','bumperBottom'].map(val),E.mechs.map(m=>[m.id,m.type,m.pivot])]);
   if(V3.guideKey!==guideKey){disposePreview(V3.guides);V3.guides.clear();
-  for(const m of E.mechs){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.guides.add(s);
+  for(const m of E.step===2?E.mechs:[]){const t=MT[m.type],s=new THREE.Mesh(new THREE.SphereGeometry(m.id===E.act?0.022:0.015,12,8),new THREE.MeshBasicMaterial({color:0xff5a5a,depthTest:false}));s.position.set(...m.pivot);s.renderOrder=9;V3.guides.add(s);
     if(m.id===E.act&&(t.move==='rot'||m.type==='turret')){const ax=new THREE.Vector3(t.axis==='x'?1:0,t.axis==='y'?1:0,t.axis==='z'?1:0),p=new THREE.Vector3(...m.pivot);
       const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().addScaledVector(ax,-0.25),p.clone().addScaledVector(ax,0.25)]),new THREE.LineBasicMaterial({color:0xff5a5a,depthTest:false}));ln.renderOrder=9;V3.guides.add(ln);}}
   if(R){const hx=val('hx')||R.hx,hy=val('hy')||R.hy;V3.guides.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(hx,0.03,0),0.35,0xffd21f,0.1,0.06));
@@ -605,7 +643,7 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
     const mx=val('modX'),my=val('modY');if(mx&&my)for(const [a,b] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const c=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.01,24),new THREE.MeshBasicMaterial({color:0x4ade80}));c.position.set(a*mx,0.005,b*my);V3.guides.add(c);}}
     V3.guideKey=guideKey;
   }
-  V3.marks.add(V3.guides);
+  V3.marks.add(V3.guides);const values=valueGuides();if(values)V3.marks.add(values);
   if(V3.boxPrev)V3.marks.add(V3.boxPrev);
   const W=cv.width,H=cv.height,cam=V3.cam,ht=(R&&R.heightCAD)||0.5,rad=R?Math.hypot((val('hx')||R.hx)+0.4,val('hy')||R.hy,ht/2):0.8,d=rad/Math.sin(cam.fov*DEG/2)/E.view.zoom,cy=ht/2;
   cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,cy+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -640,7 +678,7 @@ function applyInterior(P,v){const H=P.hop;if(!H||![v.hopLength,v.hopWidth,v.hopF
   if(H.ext){H.ext.from=r4(mx(H.ext.from));H.ext.floor=H.floor;}
   if(H.entry){H.entry.dx=-Math.min(0.10,l/3);H.entry.z=r4(Math.min(top-0.08,floor+0.16));}
   P.hopper={x0:H.x0,x1:H.x1,y0:H.y0,y1:H.y1,z0:H.floor,z1:H.top};
-  const C=E.src&&E.hopperRegion;if(C){const O=C.opening||C,m=E.mechs.find(x=>x.type===(P.kind==='turret'?'slide':'hopper')),slide=m?m.travel:0;
+  const C=E.src&&E.hopperRegion;if(C){const O=C.opening||C,m=hopperMech(),slide=m?m.travel:0;
     P.netZone={x0:Math.max(H.x0,O.x0),x1:Math.min(H.x1,O.x1),y0:Math.max(H.y0,O.y0),y1:Math.min(H.y1,O.y1),rim:H.top,slide};
     if(H.ext){if(m)H.ext.len=slide;else delete H.ext;}}
   if(P.netZone)P.netZone.rim=H.top;
@@ -687,7 +725,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   // how far the game mechanisms move: the first of each type
   const firstOf=t=>E.mechs.find((x,i)=>x.type===t&&S[i]&&!S[i].generic);
   const hd=k==='turret'?E.mechs.find((x,i)=>S[i]&&S[i].name==='hood'):firstOf('hood');if(hd)sh.hoodMax=+(sh.hoodMin+hd.travel).toFixed(2);
-  if(k==='turret'){const sl=firstOf('slide');if(sl){P.intake.reach=sl.travel;if(P.push)P.push.ext=sl.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=sl.travel;if(P.netZone&&P.netZone.slide!=null)P.netZone.slide=sl.travel;}
+  if(k==='turret'){P.turret.muzzle=r4(v.shotX);const sl=firstOf('slide');if(sl){P.intake.reach=sl.travel;if(P.push)P.push.ext=sl.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=sl.travel;if(P.netZone&&P.netZone.slide!=null)P.netZone.slide=sl.travel;}
     // every turret: its place, shooter height and feed point follow its axis (9995's shooter is 5.6 cm above its turret axis)
     const T0=B.turret,list=[];
     E.mechs.forEach((x,i)=>{if(x.type!=='turret'||!S[i])return;const p=x.pivot,n=S[i].turret,hood=E.mechs.findIndex((y,j)=>S[j]&&S[j].hoodOf===i);
@@ -696,6 +734,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
       // its feed point: 9995's offset from its turret, turned toward the robot's centre line, kept inside the hopper
       if(P.hop&&P.hop.feed){const H=P.hop,dy=Math.abs(B.hop.feed.y-T0.y)*(t.y>0?-1:1);t.feed={x:r4(clamp(B.hop.feed.x+(t.x-T0.x),H.x0+0.05,H.x1-0.05)),y:r4(clamp(t.y+dy,H.y0+0.08,H.y1-0.08)),r:B.hop.feed.r};}
       list[n]=t;});
+    for(const t of list)if(t)t.muzzle=r4(v.shotX);
     if(list[0]){Object.assign(P.turret,list[0]);sh.z=list[0].shotZ;if(list[0].feed)P.hop.feed=Object.assign({},list[0].feed);}else{P.turret.slew=v.turretRate*DEG;sh.z=r4(v.shotZ);}
     if(list.length>1)P.turrets=list;}
   else{const sp=firstOf('slap'),hp=firstOf('hopper');if(sp)P.intake.angle=sp.travel*DEG;if(hp){P.hopperSlide=hp.travel;if(P.hop&&P.hop.ext)P.hop.ext.len=hp.travel;}
@@ -739,7 +778,7 @@ async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
       N.x0=+(cx-v.netLength/2).toFixed(3);N.x1=+(cx+v.netLength/2-(N.slide||0)).toFixed(3);N.y0=+(cy-v.netWidth/2).toFixed(3);N.y1=+(cy+v.netWidth/2).toFixed(3);}
     const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
     if(P.kind==='dumper'&&P.dump){sh.x=r4(v.shotX);sh.z=r4(v.shotZ);P.dump.x=sh.x;P.dump.z=sh.z;}
-    if(P.kind==='turret'){const dz=v.shotZ-sh.z;sh.z=v.shotZ;P.turret.slew=v.turretRate*DEG;if(P.turret.shotZ!=null)P.turret.shotZ=v.shotZ;for(const t of P.turrets||[]){t.slew=v.turretRate*DEG;if(t.shotZ!=null)t.shotZ+=dz;}}}
+    if(P.kind==='turret'){P.turret.muzzle=r4(v.shotX);for(const t of P.turrets||[])t.muzzle=r4(v.shotX);const dz=v.shotZ-sh.z;sh.z=v.shotZ;P.turret.slew=v.turretRate*DEG;if(P.turret.shotZ!=null)P.turret.shotZ=v.shotZ;for(const t of P.turrets||[]){t.slew=v.turretRate*DEG;if(t.shotZ!=null)t.shotZ+=dz;}}}
   await prepareImportedShooter(P);
   d.info.num=v.team;d.info.name=v.name;d.vals=Object.assign({},v);d.at=Date.now();await riPut('drafts',d.key,d);
   const ix=draftIndex();ix[d.key]=Object.assign(ix[d.key]||{},{profile:P,info:d.info,vals:d.vals});if(!saveIndex(ix))throw new Error('could not save the draft index');
@@ -859,5 +898,5 @@ window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
     if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
-window.__ri={E,addPose,motion,parseGLB,topCover,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+window.__ri={E,netLimits,autoNet,shooterExit,hopperMech,addPose,motion,parseGLB,topCover,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
 })();
