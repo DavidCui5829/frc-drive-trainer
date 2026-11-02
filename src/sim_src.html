@@ -1158,9 +1158,10 @@ function terrainSolve(b){
   else{for(const q of [i,j,k]){if(tp[q].w>=0)b.N[tp[q].w]+=lam[q]*mg;else if(lam[q]>0){b.bodyN+=lam[q]*mg;b.bodyPts.push({x:wx[q],y:wy[q],n:lam[q]*mg});}}}
   // tread and frame compliance: a wheel within ~8 mm of the support plane still presses on the carpet, taking load off the belly.
   // A robot that has sat on its belly (high-centred, e.g. bumpers riding up the side of a bump next to the trench) for half
-  // a second without moving rocks on its frame as the driver pushes: wheels up to 3 cm off the carpet then grip too, so it
+  // a second without moving rocks on its frame as the driver pushes: wheels further off the carpet grip too (up to 11 cm
+// after 1.7 s), so it
   // can always drive or spin itself free (it used to stay stuck there with no traction at all)
-  b.bellyT=b.bodyN>mg*0.3&&Math.hypot(b.vx||0,b.vy||0)<0.08?(b.bellyT||0)+0.01:0;const cmpl=b.bellyT>0.5?0.03:0.008;
+  b.bellyT=b.bodyN>mg*0.3&&Math.hypot(b.vx||0,b.vy||0)<0.08?(b.bellyT||0)+0.01:0;const cmpl=0.008+clamp((b.bellyT-0.5)*0.06,0,0.1);   // grows to 11 cm over 1.7 s: the driver rocking it until a wheel bites
   if(b.bodyN>0){let share=0;const ws=[];for(let q=0;q<4;q++){const gap=z0+a*tp[q].u+bb*tp[q].v-H[q];if(gap<cmpl&&b.N[q]<mg*0.25){const f=(1-Math.max(0,gap)/cmpl)*0.6;ws.push([q,f]);share+=f;}}
     if(ws.length){const take=b.bodyN*Math.min(0.85,share/ws.length);for(const [q,f] of ws)b.N[q]+=take*f/share;const kk=1-take/b.bodyN;b.bodyN-=take;for(const bp of b.bodyPts)bp.n*=kk;}}
   // horizontal push from the sloped surface under each loaded contact
