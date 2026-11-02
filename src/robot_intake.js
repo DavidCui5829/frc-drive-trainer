@@ -1,42 +1,31 @@
-/* Roller geometry and contact-driven intake motion. Coordinates here are robot x-forward, z-up. */
+/* Universal intake channel in robot x-forward / z-up coordinates. No CAD-specific wheel matching is required. */
 (function(G){
 'use strict';
-const R=.075,SQUEEZE=.012;
-function hull(points){const a=points.slice().sort((p,q)=>p[0]-q[0]||p[1]-q[1]),cross=(o,p,q)=>(p[0]-o[0])*(q[1]-o[1])-(p[1]-o[1])*(q[0]-o[0]),lo=[],hi=[];for(const p of a){while(lo.length>1&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}for(let i=a.length-1;i>=0;i--){const p=a[i];while(hi.length>1&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}lo.pop();hi.pop();return lo.concat(hi);}
-function fitCircle(points){
-  if(points.length<8)return null;let cx=0,cz=0;for(const p of points){cx+=p[0];cz+=p[1];}cx/=points.length;cz/=points.length;
-  const A=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
-  for(const p of points){const x=p[0]-cx,z=p[1]-cz,v=[x,z,1],q=-(x*x+z*z);for(let i=0;i<3;i++){for(let j=0;j<3;j++)A[i][j]+=v[i]*v[j];A[i][3]+=v[i]*q;}}
-  for(let i=0;i<3;i++){let k=i;for(let j=i+1;j<3;j++)if(Math.abs(A[j][i])>Math.abs(A[k][i]))k=j;if(Math.abs(A[k][i])<1e-10)return null;[A[i],A[k]]=[A[k],A[i]];const d=A[i][i];for(let j=i;j<4;j++)A[i][j]/=d;for(let k=0;k<3;k++)if(k!==i){const f=A[k][i];for(let j=i;j<4;j++)A[k][j]-=f*A[i][j];}}
-  const x=cx-A[0][3]/2,z=cz-A[1][3]/2,r2=(A[0][3]**2+A[1][3]**2)/4-A[2][3];if(r2<=0)return null;const r=Math.sqrt(r2);
-  if(r<.005||r>.13)return null;let error=0;for(const p of points)error+=(Math.hypot(p[0]-x,p[1]-z)-r)**2;error=Math.sqrt(error/points.length);
-  return error<=Math.max(.0008,r*.045)?{x,z,r,error}:null;
+const R=.075,SQUEEZE=.012,PULL_ACCEL=80; // 17.2 N / 43 W at 2.5 m/s for 215 g fuel: finite roller drive under pile load
+function channel(p){const dx=p.bx-p.ax,dz=p.bz-p.az,length=Math.hypot(dx,dz);if(![...Object.values(p),length].every(Number.isFinite)||length<.05||dx>=0||p.y1<=p.y0)return null;return {...p,length,ux:dx/length,uz:dz/length,nx:dz/length,nz:-dx/length};}
+const progress=(o,T)=>(o.hx-T.ax)*T.ux+(o.hz-T.az)*T.uz;
+const height=(o,T)=>(o.hx-T.ax)*T.nx+(o.hz-T.az)*T.nz;
+function atInlet(o,T){const p=progress(o,T),h=height(o,T);return p>-.08&&p<.10&&h>-.025&&h<.03&&o.hy>=T.y0&&o.hy<=T.y1;}
+function near(o,T){const p=progress(o,T),h=height(o,T);return p>-.10&&p<T.length+.025&&h>-.032&&h<R+.05&&o.hy>T.y0-R&&o.hy<T.y1+R;}
+function contact(o,T,dt,active){const p=progress(o,T),h=height(o,T);
+  if(o.hy<T.y0){o.hy=T.y0;if(o.hvy<0)o.hvy*=-.15;}if(o.hy>T.y1){o.hy=T.y1;if(o.hvy>0)o.hvy*=-.15;}
+  if(p<-.035||p>T.length+.025)return false;
+  if(h<=.003){const vn=o.hvx*T.nx+o.hvz*T.nz,a=Math.max(0,Math.min(120,-h*6000-vn*65));o.hvx+=T.nx*a*dt;o.hvz+=T.nz*a*dt;
+    if(h<-SQUEEZE){o.hx+=T.nx*(-h-SQUEEZE);o.hz+=T.nz*(-h-SQUEEZE);}}
+  // The shared model represents both lower and upper intake rollers: fuel raised off the lower surface by another
+  // ball stays gripped within the one-fuel-wide opening. Modelling only the lower belt stranded it below the hopper.
+  // Pull is directed through the opening, with no prescribed position changes.
+  const gripped=active&&h<R;if(gripped){const v=o.hvx*T.ux+o.hvz*T.uz,dv=Math.max(-PULL_ACCEL*dt,Math.min(PULL_ACCEL*dt,2.5-v));o.hvx+=T.ux*dv;o.hvz+=T.uz*dv;}
+  return h<=.003||gripped;
 }
-// Recover shaft centres even when the CAD splits a cylindrical surface into separate half-shells or colours.
-function rollers(parts){const out=[];
-  for(const {V,ix} of parts){const P=G.RobotCAD.pieces(V,ix),sets=new Map();
-    P.box.forEach((b,k)=>{const sx=b[3]-b[0],sz=b[4]-b[1],w=b[5]-b[2];if(w>.008&&sx<.27&&sz<.27&&Math.max(sx,sz)>.025)sets.set(k,new Map());});
-    for(let t=0;t<P.id.length;t++){const set=sets.get(P.id[t]);if(!set)continue;for(let j=0;j<3;j++){const n=ix[t*3+j]*3,x=V[n],z=V[n+1];set.set(Math.round(x*5000)+','+Math.round(z*5000),[x,z]);}}
-    for(const [k,set] of sets){const b=P.box[k],sx=b[3]-b[0],sz=b[4]-b[1],points=hull([...set.values()]);let circle=fitCircle(points);if(!circle&&points.length<=8&&b[5]-b[2]>.3&&sx<.055&&sz<.065&&sx>.012&&sz>.012)circle={x:(b[0]+b[3])/2,z:(b[1]+b[4])/2,r:Math.hypot(sx,sz)/2,kind:'bar'};if(!circle)continue;const prior=out.find(q=>Math.hypot(q.x-circle.x,q.z-circle.z)<.002&&Math.abs(q.r-circle.r)<.003);if(prior){prior.r=Math.max(prior.r,circle.r);prior.y0=Math.min(prior.y0,-b[5]);prior.y1=Math.max(prior.y1,-b[2]);prior.segments.push([-b[5],-b[2]]);}else out.push({...circle,y0:-b[5],y1:-b[2],segments:[[-b[5],-b[2]]]});}
-  }return out.filter(q=>{const a=q.segments.sort((p,r)=>p[0]-r[0]);let end=a[0][1],gap=0;for(const p of a){gap=Math.max(gap,p[0]-end);end=Math.max(end,p[1]);}return q.y1-q.y0>.20&&gap<.12;});
+// Loose fuel still pushes fuel waiting at the entrance. The carpet removes the grounded ball's vertical degree of
+// freedom from contact mass and correction, so it transmits pressure without being pushed below the floor.
+function fuelContact(a,b,grounded=false){const dx=a.hx-b.hx,dy=a.hy-b.hy,dz=a.hz-b.hz,d=Math.hypot(dx,dy,dz),D=2*R;if(d>=D||d<1e-8)return false;
+  const nx=dx/d,ny=dy/d,nz=dz/d,m=(grounded?nx*nx+ny*ny:1)+1,p=(D-d)/m;
+  a.hx+=nx*p;a.hy+=ny*p;if(!grounded)a.hz+=nz*p;b.hx-=nx*p;b.hy-=ny*p;b.hz-=nz*p;
+  const vn=(a.hvx-(b.hvx||0))*nx+(a.hvy-(b.hvy||0))*ny+(a.hvz-(b.hvz||0))*nz;
+  if(vn<0){const j=-1.12*vn/m;a.hvx+=j*nx;a.hvy+=j*ny;if(!grounded)a.hvz+=j*nz;b.hvx=(b.hvx||0)-j*nx;b.hvy=(b.hvy||0)-j*ny;b.hvz=(b.hvz||0)-j*nz;}
+  return true;
 }
-function fromPair(upper,lower){const dx=upper.x-lower.x,dz=upper.z-lower.z,d=Math.hypot(dx,dz),gap=d-upper.r-lower.r,mid=lower.r+gap/2;return {upper,lower,nx:-dz/d,nz:dx/d,x:lower.x+dx/d*mid,z:lower.z+dz/d*mid,y0:Math.max(upper.y0,lower.y0),y1:Math.min(upper.y1,lower.y1),gap};}
-function throat(candidates,front){let best=null,score=-Infinity;
-  for(const upper of candidates)for(const lower of candidates){if(upper===lower||upper.z<lower.z+.025||upper.r<.02||lower.z>.19||lower.z<-.02||Math.min(upper.x,lower.x)<front-.18)continue;
-    const dx=upper.x-lower.x,dz=upper.z-lower.z,d=Math.hypot(dx,dz),gap=d-upper.r-lower.r,y0=Math.max(upper.y0,lower.y0),y1=Math.min(upper.y1,lower.y1);
-    if(gap<2*(R-SQUEEZE)-.006||gap>.23||y1-y0<.20)continue;
-    const ux=dx/d,uz=dz/d,nx=-uz,nz=ux,mid=lower.r+gap/2;
-    const s=upper.x*2-lower.z*3+Math.min(upper.r,.09)*2+(y1-y0)*.1-Math.abs(gap-.15);
-    if(s>score){score=s;best={upper,lower,nx,nz,x:lower.x+ux*mid,z:lower.z+uz*mid,y0,y1,gap};}
-  }return best;
-}
-function near(o,T){return o.hy>T.y0+R*.25&&o.hy<T.y1-R*.25&&[T.upper,T.lower].some(c=>Math.hypot(o.hx-c.x,o.hz-c.z)<=c.r+R+.012);}
-function contact(o,T,dt,active){let gripped=false;
-  for(const [i,c] of [T.lower,T.upper].entries()){const dx=o.hx-c.x,dz=o.hz-c.z,d=Math.hypot(dx,dz),pen=c.r+R-d;if(pen<-.002||d<1e-8||o.hy<c.y0-R||o.hy>c.y1+R)continue;
-    const nx=dx/d,nz=dz/d,vn=o.hvx*nx+o.hvz*nz,a=Math.max(0,Math.min(120,pen*6000-vn*65));o.hvx+=nx*a*dt;o.hvz+=nz*a*dt;
-    if(pen>SQUEEZE){o.hx+=nx*(pen-SQUEEZE);o.hz+=nz*(pen-SQUEEZE);}
-    if(active){const tx=i?nz:-nz,tz=i?-nx:nx,v=o.hvx*tx+o.hvz*tz,dv=Math.max(-1.2*a*dt,Math.min(1.2*a*dt,2.5-v));o.hvx+=tx*dv;o.hvz+=tz*dv;gripped=true;}
-  }return gripped;
-}
-G.RobotIntake={fitCircle,rollers,throat,fromPair,near,contact,R,SQUEEZE};
+G.RobotIntake={channel,progress,height,atInlet,near,contact,fuelContact,R,SQUEEZE};
 })(globalThis);

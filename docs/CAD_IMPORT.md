@@ -49,12 +49,18 @@ The owner approves it on `/admin`, and from then on everyone can pick it on the 
    including after reopening the page. The upload key is saved before sending the model. If the server already has
    the model, retrying checks its status without uploading or submitting it again. A failed withdrawal keeps the key.
 
-Drafts and community robots work in singleplayer. Drafts are not ranked; approved community robots have their own
-leaderboards. Imported models cannot be used online or as player 1 in splitscreen yet (other players would not have the model).
+Drafts and community robots work in singleplayer, both splitscreen slots and online rooms. Room participants receive
+the exact model privately over the existing connection; using a draft in a room does not publish it. Drafts are not
+ranked; approved community robots have their own leaderboards.
 
 Model simplification and Draco compression run locally using the existing meshoptimizer, glTF Transform and Draco
 dependencies. `node pipeline/build_optimizer.mjs` rebuilds the checked-in browser assets; `python3 build.py` packages
 them. Notices ship in `assets/robot_optimizer.LICENSE.txt`. No OptimizeGLB service API is used.
+Imported and built-in robots share the same continuous intake channel, using their existing intake reach, frame and
+hopper dimensions. Fuel stays visible as the same object moving through the extended intake opening into the hopper;
+no extra wheel selection, pose export or robot-specific intake tuning is required. The mechanism comparisons above
+are for discovering and animating subsystems, not for enabling the shared intake behavior.
+
 The target is 150k triangles, with a 350k hard limit and 7 MB upload limit. Plates use a fixed 2.5 mm error budget;
 if needed, remaining hardware is simplified at 4–6 mm while every vertex of the built planar faces stays locked.
 

@@ -25,11 +25,16 @@ try{
         for(const [o,p] of before)maxStep=Math.max(maxStep,Math.hypot(o.hx-p[0],o.hy-p[1],o.hz-p[2]));
         if(i%500===499)samples.push([+(i*.004).toFixed(1),RS.held,RS.intakeQ.length]);
       }
-      const unique=new Set([...RS.hb,...RS.intakeQ]);
-      return {held:RS.held,pending:RS.intakeQ.length,capacity:RP.cap,captured,maxStep,samples,conserved:unique.size===captured&&balls.length===captured,finite:[...unique].every(o=>[o.hx,o.hy,o.hz].every(Number.isFinite))};
+      const unique=new Set(balls);
+      const result={held:RS.held,pending:RS.intakeQ.length,capacity:RP.cap,captured,maxStep,samples,conserved:unique.size===captured&&balls.length===captured&&RS.held+RS.intakeQ.length<=RP.cap,finite:[...unique].every(o=>(o.st==='held'||o.st==='intake'?[o.hx,o.hy,o.hz]:[o.x,o.y,o.z]).every(Number.isFinite))};
+      // Shooting must also drain fuel collected through the actual intake, not just a synthetic preload.
+      P.x=2.5;P.y=4;P.th=RP.kind==='dumper'?Math.PI:0;P.vx=P.vy=P.w=0;const fired=GAME.shotsFired;
+      window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};
+      for(let i=0;i<4000*12;i++)__sim.step();window.__ap=null;
+      result.shot=GAME.shotsFired-fired;result.left=RS.held;result.feeding=RS.feedQ.length;return result;
     });
   }
   console.log(JSON.stringify(results));assert.deepEqual(errors,[]);
-  for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.025,'intake travel stays continuous');}
-  console.log('PASS sustained intake, usable capacity and conservation ERRORS []');
+  for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.025,'intake travel stays continuous');assert.ok(r.shot>=r.held&&r.left===0&&r.feeding===0,key+' must fire its naturally collected fuel: '+JSON.stringify(r));}
+  console.log('PASS sustained intake, usable capacity, conservation and complete shooting cycle ERRORS []');
 }finally{await browser.close();}

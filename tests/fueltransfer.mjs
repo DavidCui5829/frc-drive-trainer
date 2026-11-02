@@ -14,8 +14,8 @@ try{
     await page.evaluate(key=>swapRobot(key),key);await page.waitForFunction(key=>RP.key===key,key);
     results[key]=await page.evaluate(()=>{
       closeMenu();paused=true;const P=player;P.x=8.27;P.y=4;P.th=.7;P.vx=P.vy=P.w=0;resetMech();hopClear();balls=[];
-      RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;
-      const c=Math.cos(P.th),s=Math.sin(P.th),make=()=>{const x=P.hx+RP.intake.zoneX0+.12;const o={x:P.x+x*c,y:P.y+x*s,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,st:'floor'};balls.push(o);return o;};
+      RS.deploy=RS.slide=1;RS.hopOut=true;RS.slapT=1;if(RP.push)RS.push=RS.pushT=RP.push.ext;RS.rollersOn=true;RS.capTok=6;updateApp();
+      const c=Math.cos(P.th),s=Math.sin(P.th),make=()=>{const x=intakeThroat().ax-.003;const o={x:P.x+x*c,y:P.y+x*s,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,st:'floor'};balls.push(o);return o;};
       const o=make(),x0=o.x,y0=o.y,z0=o.z,caught=intakeCapture(o,0);
       const captureJump=Math.hypot(P.x+o.hx*c-o.hy*s-x0,P.y+o.hx*s+o.hy*c-y0,o.hz-z0);
       rebuildBallMesh();const snap=snapBuild(),owner=snap.H[0];let maxStep=0,n=0;
@@ -25,8 +25,9 @@ try{
       const before=[P.x+q.hx*c-q.hy*s,P.y+q.hx*s+q.hy*c,q.hz];RS.rollersOn=false;stepIntake(.002);
       const releaseJump=Math.hypot(q.x-before[0],q.y-before[1],q.z-before[2]),released=q.st==='air'&&!q.own&&RS.intakeQ.length===0&&balls.includes(q);
       RS.rollersOn=true;RP.cap=1;const a=make(),accepted=intakeCapture(a,0),blocked=!intakeCapture(make(),.2);
-      // With the guide packed, fuel remains on its belt at its current position until there is space.
-      const blocker={hx:a.hx,hy:a.hy,hz:a.hz};RS.hb.push(blocker);const prior=[a.hx,a.hy,a.hz];stepIntake(.002);const stalled=Math.hypot(a.hx-prior[0],a.hy-prior[1],a.hz-prior[2])<1e-9;
+      // A packed entrance exchanges force with the waiting fuel; it cannot ignore or teleport through it.
+      const blocker={hx:a.hx-.14,hy:a.hy,hz:a.hz+.02,hvx:0,hvy:0,hvz:0};RS.hb.push(blocker);const prior=[a.hx,a.hy,a.hz];stepIntake(.002);
+      const stalled=Math.hypot(a.hx-prior[0],a.hy-prior[1],a.hz-prior[2])<.015&&blocker.hvx<0&&balls.includes(a)&&RS.intakeQ.includes(a);
       RS.hb.length=0;hopClear();
       return {caught,captureJump,maxStep,seconds:n*.002,handed,owner,released,releaseJump,accepted,blocked,stalled};
     });
