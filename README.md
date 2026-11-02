@@ -479,15 +479,20 @@ relayed from the host and the foul points in the snapshot.
 | Rule | Called when | Foul |
 |---|---|---|
 | G403 AUTO | A robot's bumpers are completely across the CENTER LINE in AUTO; and each contact with an opponent while across | MAJOR each |
-| G407 | Fuel scores in a robot's own hub after it was launched with the bumpers completely outside the alliance zone (for example a ferry shot that drops in) | MAJOR |
-| G408 | Fuel released by the hub rides on top of a robot for more than 3 s (MOMENTARY) before touching anything else. Intakes only take fuel off the carpet, which already counts as touching something else | MINOR |
-| G418 PINS | Between any two opponents, as in 4.8 (count shown on the HUD; in splitscreen it names who pins whom) | MINOR past 3 s, MAJOR every further 3 s |
+| G407 | Fuel scores in a robot's own hub after it was launched with the bumpers completely outside the alliance zone (for example a ferry shot that drops in). The shooter itself holds fire at the hub there ("outside the alliance zone (G407)") | MAJOR |
+| G408 | Fuel released by the hub rides on top of a robot for more than 3 s (MOMENTARY) before touching anything else. Intakes only take fuel off the carpet, which already counts as touching something else. Called per instance (a flow of hub fuel), not per FUEL: a new instance starts after the flow has stopped for 2 s | MINOR |
+| G418 PINS | Between any two opponents, as in 4.8. The count ends when the robots are 1.83 m apart (or one has moved 1.83 m) for 3 s, or when the PINNING robot gets PINNED | MINOR past 3 s, MAJOR every further 3 s |
 | G420 TOWER | Last 30 s of a match: contact with an opponent touching its own tower, whoever starts it | MAJOR per contact |
 
-Fouls are called in splitscreen and online only; single player has none (nothing called, shown or counted, no pin
-count on screen; the AI defender still times its own pins to back off). In a splitscreen or online match a foul credits
+**Referee signals over the robots:** a yellow *PIN* badge counting 1, 2, 3 (again for every further 3 s; ringed in
+the pinning robot's alliance colour) floats over a robot that is pinning an opponent, in every mode including single
+player. When a foul is called, a flag in the colour of the alliance that committed it (*MINOR* / *MAJOR* and the rule)
+waves over that robot for 2.5 s instead of a text pop-up. Online, the host sends both to the joiners.
+
+Fouls are called in splitscreen and online only; single player has none (nothing called or counted; the pin count
+still shows, and the AI defender times its own pins to back off). In a splitscreen or online match a foul credits
 the other alliance (MINOR 5, MAJOR 15, Table 6-6) and shows as *Foul points* on the results screen; outside a match
-fouls are shown and tallied (`GAME.foulN`) but score nothing. The leaderboard never counts them. Settings → Display → *Foul pop-ups* turns the on-screen note off. Not judged, because
+fouls are shown and tallied (`GAME.foulN`) but score nothing. The leaderboard never counts them. Settings → Display → *Referee flags and pin count* turns both signals off. Not judged, because
 they need a referee's read of intent or damage: G404, G416/G417 (damage, tipping), G410/G412 (field interaction), and the
 "push or redirect" part of G408. G405 cannot happen: the field walls keep fuel in.
 
@@ -894,7 +899,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |
 | `shotmode.mjs <dist> <robot>` | hub or ferry by position, both alliances: ferry only past the bump's neutral-zone edge |
 | `pin.mjs` | G418 pin count both ways (driver and defender), HUD count, no count for an open-field shove |
-| `fouls.mjs` | referee in every mode: G403 in AUTO (and not outside it), G407 from outside the zone, G408 hub fuel carried, splitscreen G418 pin and G420 tower contact between the drivers; points only in matches |
+| `refsync.mjs` | online: a foul on the joiner's robot shows its red flag over that robot on the joiner's page, the host's pin count arrives over the pinning robot, the host's own blue flag over the host's robot |
+| `fouls.mjs` | referee in every mode (flags and pin counts over the right robots; G408 per instance; G418 C; the shooter holds at the hub outside the zone): G403 in AUTO (and not outside it), G407 from outside the zone, G408 hub fuel carried, splitscreen G418 pin and G420 tower contact between the drivers; points only in matches |
 | `fuelhit.mjs <dist> <robot>` | how far a fuel ball rolls after a full-speed and a half-speed bumper hit (under 5 m / 3 m) |
 | `robotcheck.mjs <dist> <robot> [old dist]` | not a pass/fail test: six-angle render of a robot, old build next to new, after a model rebuild |
 | `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |
