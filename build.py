@@ -88,7 +88,7 @@ for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.pat
 # the robot editor (CAD import, test drive, submit for approval; docs/CAD_IMPORT.md) runs after the sim's own script and
 # uses its globals: src/robot_cad.js (CAD maths, shared with pipeline/import/measure.mjs) + src/robot_editor.js
 _end = src.rindex('</script>') + len('</script>')
-EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js'))
+EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js', 'robot_room_browser.js'))
 src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
@@ -100,6 +100,9 @@ try: _count = _sp.run(['git', 'rev-list', '--count', 'HEAD'], cwd=ROOT, capture_
 except Exception: _count = '0'
 VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
 fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+fielddata += open(os.path.join(ROOT, 'src', 'robot_interior.js'), encoding='utf-8').read()
+fielddata += open(os.path.join(ROOT, 'src', 'robot_contacts.js'), encoding='utf-8').read()
+fielddata += open(os.path.join(ROOT, 'src', 'robot_room.js'), encoding='utf-8').read()
 fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()
 
 def wrap(page):

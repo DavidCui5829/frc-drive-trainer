@@ -1,0 +1,35 @@
+// Sustained intake through the shared capture/handoff path, without using hopAdd's preload placement shortcut.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {chromium} from 'playwright';
+const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor');
+const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:600,height:400}}),errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+try{
+  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
+  await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off'}));});
+  await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
+  const results={};
+  for(const key of ['5829','9995']){
+    await page.evaluate(key=>swapRobot(key),key);await page.waitForFunction(key=>RP.key===key,key);
+    results[key]=await page.evaluate(()=>{
+      closeMenu();paused=true;const P=player;P.x=8.27;P.y=4;P.th=P.vx=P.vy=P.w=P.tz=P.pitch=P.roll=0;resetMech();hopClear();balls=[];
+      RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;if(RP.push)RS.push=RS.pushT=RP.push.ext;RS.rollersOn=true;updateApp();
+      let captured=0,maxStep=0;const samples=[];
+      for(let i=0;i<6000;i++){
+        simTime+=.004;
+        if(i%5===0){RS.want=true;stepMech(.02);}
+        if(i%55===0&&RS.held+RS.intakeQ.length<RP.cap){const ly=[0,.18,-.18,.08,-.08][captured%5],x=Math.max(P.hx+.1,P.app?.x1||0),o={x:P.x+x,y:P.y+ly,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,st:'floor'};if(intakeCapture(o,ly)){balls.push(o);captured++;}}
+        const before=new Map(RS.intakeQ.map(o=>[o,[o.hx,o.hy,o.hz]]));stepHopper(.004);
+        for(const [o,p] of before)maxStep=Math.max(maxStep,Math.hypot(o.hx-p[0],o.hy-p[1],o.hz-p[2]));
+        if(i%500===499)samples.push([+(i*.004).toFixed(1),RS.held,RS.intakeQ.length]);
+      }
+      const unique=new Set([...RS.hb,...RS.intakeQ]);
+      return {held:RS.held,pending:RS.intakeQ.length,capacity:RP.cap,captured,maxStep,samples,conserved:unique.size===captured&&balls.length===captured,finite:[...unique].every(o=>[o.hx,o.hy,o.hz].every(Number.isFinite))};
+    });
+  }
+  console.log(JSON.stringify(results));assert.deepEqual(errors,[]);
+  for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.025,'intake travel stays continuous');}
+  console.log('PASS sustained intake, usable capacity and conservation ERRORS []');
+}finally{await browser.close();}

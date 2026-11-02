@@ -20,7 +20,7 @@ if (!/Ready on/.test(log)) { console.log(log.slice(-2000)); stop(1); }
 const j = async (p, o = {}) => { const r = await fetch(U + p, o); let d = null; try { d = await r.clone().json(); } catch (e) {} return { code: r.status, d, r }; };
 const streamed = bytes => new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += 4096) c.enqueue(bytes.subarray(i, i + 4096)); c.close(); } });
 const chunked = (p, body, headers = {}) => j(p, { method: 'POST', headers, body: streamed(Buffer.from(JSON.stringify(body))), duplex: 'half' });
-const post = (name, value, robot = '5829', extra = {}) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 2, ...extra }) });
+const post = (name, value, robot = '5829', extra = {}) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name, value, robot, view: 'ds', rv: 3, ...extra }) });
 const gz = new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5]), R = {};
 try {
   // seeded from the Vercel store: 891 David with its recording
@@ -28,13 +28,14 @@ try {
   R.seedRep = (await j('/api/lb?board=match&rep=' + s0[0].rep + '&by=Seeder')).r.headers.get('content-type');
   // old page (no rv) refused for matches, fine for drills; views must be driver station
   R.oldPage = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Old', value: 999, robot: '5829', view: 'ds' }) })).code;
-  // pages from before the score margin (rv 1) are refused; a lower score never replaces a best (David's 891 stays), and a
-  // margin below zero is a score (a new driver's first)
+  // Both older match metrics are refused. Future scores are nonnegative own-alliance totals; historical bests stay.
   R.rv1 = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Old', value: 50, robot: '5829', view: 'ds', rv: 1 }) })).code;
-  const dv = (await post('David', -12)).d, dl = (await j('/api/lb?board=match&robot=5829')).d.entries.find(e => e.name === 'David'), nv = (await post('Neg', -7)).d;
-  R.margin = [dv.ok, dv.improved, dl && dl.value, nv.ok, nv.improved];
+  R.rv2 = (await post('Old metric', 50, '5829', {rv:2})).code;
+  R.negative = (await post('Negative', -7)).code;
+  const dv = (await post('David', 12)).d, dl = (await j('/api/lb?board=match&robot=5829')).d.entries.find(e => e.name === 'David'), nv = (await post('New driver', 7)).d;
+  R.ownScore = [dv.ok, dv.improved, dl && dl.value, nv.ok, nv.improved];
   R.drill = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'gates', name: 'Old', value: 20, robot: '5829', view: 'ds' }) })).code;
-  R.notDs = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Top', value: 10, robot: '5829', view: 'chase', rv: 2 }) })).code;
+  R.notDs = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Top', value: 10, robot: '5829', view: 'chase', rv: 3 }) })).code;
   // a new #1 gets an upload key; a low score does not; keeping a worse score keeps the best
   const a = (await post('Ace', 2000, '5829', { cfg: { auto: 'drive', stock: true, mass: 58.97, evil: 'x', rotCap: '<b>drive</b>' } })).d;R.ace = { rank: a.rank, key: !!a.repKey };
   const low = (await post('Low', 1)).d;R.low = { rank: low.rank, key: !!low.repKey };
@@ -84,13 +85,13 @@ try {
   R.sameSite = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: U } })).code;
   R.tooLarge = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', pad: 'x'.repeat(20000) }) })).code;
   // The same byte limits apply when HTTP has no Content-Length (fetch streams use chunked transfer).
-  R.chunkedScore = (await chunked('/api/lb', { board: 'match', name: 'Too large', value: 1, robot: '5829', view: 'ds', rv: 2, pad: 'x'.repeat(20000) })).code;
+  R.chunkedScore = (await chunked('/api/lb', { board: 'match', name: 'Too large', value: 1, robot: '5829', view: 'ds', rv: 3, pad: 'x'.repeat(20000) })).code;
   R.chunkedRoom = (await chunked('/api/rooms', { code: 'WXYZ', key: K1, pad: 'x'.repeat(20000) })).code;
   const oversizedReplay = Buffer.alloc(4e6 + 1);oversizedReplay.set(gz);
   R.chunkedReplay = (await j(q(a.repKey), { method: 'PUT', body: streamed(oversizedReplay), duplex: 'half' })).code;
   R.concurrent = [];
   for (const [board, name, values] of [['match', 'Concurrent', [1000, 100]], ['gates', 'Concurrent', [3, 20]]]) {
-    const results = await Promise.all(values.map(value => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': '10.0.0.30' }, body: JSON.stringify({ board, name, value, robot: '5829', view: 'ds', rv: 2 }) })));
+    const results = await Promise.all(values.map(value => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': '10.0.0.30' }, body: JSON.stringify({ board, name, value, robot: '5829', view: 'ds', rv: 3 }) })));
     if (results.some(r => r.code !== 200)) throw new Error('concurrent score post refused');
     const entries = (await j(`/api/lb?board=${board}&robot=5829`)).d.entries;
     R.concurrent.push(entries.find(e => e.name === name).value);
@@ -98,7 +99,7 @@ try {
   // players behind Vercel (X-Vercel-Forwarded-For) are counted one by one: one player's flood or wrong keys do not
   // stop another, and the Vercel copy may read owner data
   R.vercelOwner = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY, Origin: 'https://drive-trainer-5829.vercel.app' } })).code;
-  const vpost = (who, i) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': who }, body: JSON.stringify({ board: 'match', name: 'V' + i, value: 1, robot: '5829', view: 'ds', rv: 2 }) });
+  const vpost = (who, i) => j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': who }, body: JSON.stringify({ board: 'match', name: 'V' + i, value: 1, robot: '5829', view: 'ds', rv: 3 }) });
   let vf = 0;for (let i = 0; i < 40; i++) { if ((await vpost('10.0.0.1', i)).code === 429) { vf = i; break; } }
   R.vFlood = [vf, (await vpost('10.0.0.2', 99)).code];
   for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-yyyy', 'X-Vercel-Forwarded-For': '10.0.0.3' } });
@@ -108,7 +109,7 @@ try {
   R.lockedOut = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).code;
 } catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); stop(1); }
 console.log(JSON.stringify(R));
-const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep === 'application/octet-stream' && R.oldPage === 409 && R.rv1 === 409 && R.margin.join() === 'true,false,891,true,true' && R.drill === 200 && R.notDs === 400 &&
+const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep === 'application/octet-stream' && R.oldPage === 409 && R.rv1 === 409 && R.rv2 === 409 && R.negative === 400 && R.ownScore.join() === 'true,false,891,true,true' && R.drill === 200 && R.notDs === 400 &&
   R.ace.rank === 1 && R.ace.key && !R.low.key && R.kept.improved === false && R.kept.best === 2000 && R.badKey === 403 && R.notRep === 400 && R.up === 200 && R.aceRep && R.fetched && R.missing === 404 &&
   R.logsNoKey === 404 && R.logsBadKey === 404 && R.logKinds.join() === 'new best,replay posted,replay refused,score kept,score refused' && R.cfg === '{"auto":"drive","stock":true,"mass":58.97,"rotCap":"bdriveb"}' &&
   R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&

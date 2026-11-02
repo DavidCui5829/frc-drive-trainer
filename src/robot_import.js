@@ -6,7 +6,7 @@
    - drafts made in the robot editor (src/robot_editor.js): profile in localStorage, model in IndexedDB.
    - community robots the owner approved: the list cached in localStorage, models from /api/robots (kept in IndexedDB).
    Drafts and community robots stay out of ROSTER at boot (the loading screen waits for every roster model); the editor
-   adds them when the Robots screen opens. They are singleplayer only. */
+   adds them when the Robots screen opens. They can also be selected for splitscreen and shared privately in a room. */
 (function(){
 const X=window.ROBOTS_EXTRA=window.ROBOTS_EXTRA||{};
 const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}};
@@ -22,7 +22,7 @@ for(const r of Array.isArray(comm.robots)?comm.robots:[]){if(!r||!/^c[0-9a-f]{8}
 // a draft is tested from the editor and is never the robot at boot; a community robot is, once its model is kept in this
 // browser. Otherwise start on the built-in robot (the editor puts its mass and inertia back, S._riReset)
 try{const s=read('drivetrainer5829'),P=s&&X[s.robot];
-  if(P&&(P._draft||(P._community&&!(comm.cached||[]).includes(s.robot)))){s.robot=P._from&&P._from.key||'5829';s._riReset=1;localStorage.setItem('drivetrainer5829',JSON.stringify(s));}}catch(e){}
+  if(P&&!s._riMultiplayer&&(P._draft||(P._community&&!(comm.cached||[]).includes(s.robot)))){s.robot=P._from&&P._from.key||'5829';s._riReset=1;localStorage.setItem('drivetrainer5829',JSON.stringify(s));}}catch(e){}
 
 window.robotImportMenu=function(RINFO,ROSTER){
   for(const k of Object.keys(X)){const P=X[k],I=P._info||{};
@@ -44,7 +44,19 @@ window.riDracoReady=function(){return dracoPromise||(dracoPromise=(async()=>{
 })().catch(e=>{dracoPromise=null;throw e;}));};
 window.riParse=async function(buf){const b=ArrayBuffer.isView(buf)?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf;
   if(b.byteLength>=20){const v=new DataView(b),n=v.getUint32(12,true);if(n<=b.byteLength-20&&new TextDecoder().decode(new Uint8Array(b,20,n)).includes('KHR_draco_mesh_compression'))await riDracoReady();}
-  return new Promise((ok,no)=>GLL.parse(b,'',ok,no));};
+  const g=await new Promise((ok,no)=>GLL.parse(b,'',ok,no));
+  const encoded=g.parser.json.extras&&g.parser.json.extras.riInterior;
+  if(Array.isArray(encoded)){if(encoded.length>32||encoded.reduce((n,F)=>n+(Array.isArray(F.size)?F.size.reduce((a,b)=>a*b,1):Infinity),0)>8000000)throw new Error('Too many CAD contact cells');g.scene._riFields=await Promise.all(encoded.map(RobotInterior.unpack));}
+  else g.scene._riFields=await riBuildInterior(g.scene);
+  return g;};
+// Upgrade previously built drafts/community models locally; no upload or source CAD is required.
+async function riBuildInterior(root){root.updateMatrixWorld(true);const groups=new Map(),v=new THREE.Vector3();
+  root.traverse(o=>{if(!o.isMesh||!o.geometry.attributes.position||o.material?.name==='bumper')return;let node=null;for(let p=o.parent;p&&p!==root;p=p.parent)if(/^(comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(p.name)){node=p;break;}const name=node?node.name:'chassis';let g=groups.get(name);if(!g)groups.set(name,g={name,rest:node?node.matrixWorld.toArray():new THREE.Matrix4().toArray(),parts:[]});
+    const a=o.geometry.attributes.position,q=a.normalized?(a.array instanceof Int16Array?32767:a.array instanceof Uint16Array?65535:a.array instanceof Int8Array?127:255):1,V=new Float32Array(a.count*3);for(let i=0;i<a.count;i++){v.set(a.getX(i)/q,a.getY(i)/q,a.getZ(i)/q).applyMatrix4(o.matrixWorld).toArray(V,i*3);}g.parts.push({V,ix:o.geometry.index?Uint32Array.from(o.geometry.index.array):Uint32Array.from({length:a.count},(_,i)=>i)});});
+  const url=URL.createObjectURL(new Blob(['importScripts('+JSON.stringify(new URL(assetURL('robot_processor'),location.href).href)+')'],{type:'application/javascript'}));let worker;
+  try{return await new Promise((ok,no)=>{worker=new Worker(url);worker.onerror=e=>{e.preventDefault();no(new Error(e.message||'Could not build CAD contacts'));};worker.onmessage=({data:m})=>m.type==='error'?no(new Error(m.message)):m.type==='result'&&ok(m.fields);const data=[...groups.values()],transfer=data.flatMap(g=>g.parts.flatMap(p=>[p.V.buffer,p.ix.buffer]));worker.postMessage({type:'interior',groups:data},transfer);});}
+  finally{if(worker)worker.terminate();URL.revokeObjectURL(url);}
+}
 window.riDB=function(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('drivetrainer5829-robots',1);
   r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('glb'))d.createObjectStore('glb');if(!d.objectStoreNames.contains('drafts'))d.createObjectStore('drafts');};
   r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error);};}));};
