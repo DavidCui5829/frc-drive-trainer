@@ -191,3 +191,14 @@ test mode.
   `[A-Za-z0-9 ._-]` (24 characters), and keeps only plain text in card fields and reasons.
 - Not verified: the Worker's real Cloudflare limits (KV consistency, CPU time on large GLB JSON) and whether the Vercel
   copy's rewrite accepts a 7 MB upload.
+
+Imported shooter tuning runs automatically when saving or editing a shooter profile. Set **Closest hub shot** and
+**Farthest hub shot** as distances from robot centre to hub centre. The simulator calibrates the arc/backspin and
+flywheel recovery for that scoring range, preserves mechanism travel, and checks that near shots clear the hub wall.
+It reports ranges that cannot be reached with the selected exit height/travel. Actual field obstacles, motion,
+shot scatter and hub activity still matter. Calibration runs in a background worker, not on the gameplay thread.
+
+Stored fuel in imported chassis-aimed shooters respects a cached boundary at the fixed shooter's hopper-facing
+surfaces. The measured frame box is not all usable hopper space. Fuel feeds from that boundary when shooting;
+preloading does not insert it inside the shooter. The shared intake rollers target twice the driver's configured
+maximum drivetrain speed, independent of half-speed driving controls.

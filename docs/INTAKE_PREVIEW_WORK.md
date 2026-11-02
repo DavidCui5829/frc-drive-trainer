@@ -79,3 +79,54 @@ production artifact for a deployment of the unfinished intake/multiplayer branch
 Useful local scripts and logs are under `work/intake-plane/`; browser adapter is `work/use-system-chromium.mjs`.
 Run browser tests serially. The old work scripts which refer to fitted rollers are obsolete; use `gameplay-2910.mjs`,
 `gameplay-1706.mjs`, the `universal-*.log` logs and the current tests instead.
+
+Combined release preparation (2026-11-02):
+
+- Intake review: https://drive-trainer-5829-intake-review.vercel.app/ (`dpl_A5YtpmSf3ejTouHpPBH7js7H9MmV`, build
+  `52080248b2d6`). It includes real 2910 and 1706 fixtures for review and is unranked. Those preview-only fixtures
+  and loader changes are not part of the production branch. Both preview robots pass full collection/shooting.
+- The owner's latest instruction is to investigate online stability after intake/imports and deploy everything.
+  The combined release follows that instruction after regression checks; the earlier leaderboard exception remains
+  separate from this release. Intake manual acceptance has not been reported, so do not claim it was approved.
+- Online root causes, fixes, measured stress results and live-network limitations are recorded in
+  `docs/MULTIPLAYER_FIX_CHECKPOINT.md`. Logs are under `work/intake-plane/`. Native WebRTC policy was not bypassed.
+
+Follow-up after the owner tested intake flow (2026-11-02):
+
+- The owner reports improved flow and requests intake roller surface speed >= 2x maximum drivetrain speed. The
+  old channel was capped at 2.5 m/s and the slapdown surface at 3 m/s. Both now use 2 x the current driver's
+  configured `speedAt12` (10.6 m/s at stock 5.3). Current velocity, battery sag and half-speed controls do not reduce
+  that target. Traction remains finite; capture/handoff remain continuous. `intakespeed` covers 4/5.3/6.5 settings,
+  50/100% limiters, stopped robots and separate player contexts. Continuity limits now use speed x step duration.
+- The new screenshot confirms stored 2910 fuel overlapped its fixed shooter. Its measured frame box includes that
+  equipment. A cached hopper-facing rear boundary sampled from the existing chassis field now excludes its solid
+  shooter surfaces; horizontal floor/roof surfaces do not replace the editable hopper planes. The feed selector
+  reaches the actual boundary instead of demanding that fuel first enter the shooter. No generic decorative-CAD
+  stored-fuel solver was restored. Preloads skip occupied shooter space too.
+- Imported shooters now calibrate absolute hood zero/backspin for the requested scoring range while retaining hood
+  travel. Inherited template angles could not produce descending closest shots; excessive backspin also folded the
+  high-speed table's range and invalidated its binary search. Tables keep their lowest-energy increasing-range
+  branch. Calibration checks front-wall clearance with speed/angle scatter and a solution at the far endpoint.
+- Flywheel recovery is tuned to the requested load/rate, and every imported release checks recovery instead of
+  letting a full-hopper latch launch under-speed fuel. Import turret solutions also account for muzzle offset.
+  Closest/farthest distances are robot-centre to hub-centre; outside that range the controller explains why it holds.
+  Impossible requested ranges produce a clear import/save error rather than a silently ineffective setting.
+- Calibration runs in a cached worker using the same numeric trajectory functions as gameplay. Fresh saves and
+  values-only edits await it; test-drive entry awaits model/calibration readiness. Drive-base-only imports skip it.
+  This tunes the simulator; CAD alone does not identify real hardware motor/hood calibration.
+- Fresh real two-export 2910 build: original .6787 x .666 / .155 floor / .546 rim preserved; 49 naturally stored fuel
+  plus 5 waiting on the intake, with physical releases conserved. Six shooter-blocking probes and stored-fuel
+  clearance assertions pass. Every one of those 49 stored fuel scores on its first shot at 1.2, 2.5 and 4.8 m; an
+  8-fuel closest-shot load also scores 8/8. Each load drains completely. These are actual field flight/sensor checks,
+  not a success flag or an empty-hopper-only check. The 55 configured capacity was not relabeled as 55 collected.
+- A cold background recalibration takes ~150 ms; maximum main-thread timer gap ~34 ms in the headless check. Browser
+  timing is not a guarantee of FPS on other machines. Sustained built-in intake/shooting, transfer continuity,
+  all-five-profile loaded shooting, robot editor/save/reload/submit, slow multiplayer custom-robot join, core CAD,
+  range physics and runner checks pass. Exact 604 CAD remains unavailable; its published profile uses template CAD.
+- Production is still held for the requested preview check. Previous automatic review refused the direct main push
+  before manual acceptance; do not bypass it by another deployment route. The owner accepted improved intake flow
+  but has since requested these speed, collision and shooter changes, which need an updated review artifact.
+- The owner clarified that every update should include optimization, with **no extra hosting/service costs and no
+  sacrifice of existing game functionality or quality**. This is now recorded in CLAUDE.md. The current work uses
+  cached data and a browser worker; it adds no paid infrastructure and does not reduce graphics options, fuel count,
+  collision fidelity or drivetrain/other existing features as a performance shortcut.

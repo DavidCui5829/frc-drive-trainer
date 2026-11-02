@@ -21,4 +21,14 @@ let E,F;const got=new Map();E=new R.Channel({lookup:k=>cacheA.get(k),send:m=>que
 const silent=new R.Channel({send:()=>{},install:async()=>{},timeout:20});await assert.rejects(silent.sendAsset(asset),/Timed out/);assert.equal(silent.outgoing.size,0);silent.close();
 const messages=[],bad=new R.Channel({send:m=>messages.push(m),install:async()=>{throw new Error('must not install');}});await bad.receive({t:'robot',op:'begin',manifest:asset.manifest});await bad.receive({t:'robot',op:'chunk',key:asset.manifest.key,offset:123,bytes:new ArrayBuffer(10)});assert.ok(messages.some(m=>m.op==='error'));assert.equal(bad.incoming.size,0);bad.close();
 const cancel=new R.Channel({send:()=>{},install:async()=>{}}),waiting=cancel.wait(asset.manifest.key);await new Promise(ok=>setTimeout(ok,0));cancel.close();await assert.rejects(waiting,/closed/);
+// A slow connection makes steady progress for longer than the idle timeout; queued models do not expire before
+// their turn. Buffered bytes model the actual data-channel backpressure, including its final in-flight chunks.
+const large=await R.makeAsset(p,{name:'Slow one'},glb(1,900000)),second=await R.makeAsset({...p,cap:56},{name:'Slow two'},large.bytes),slowCache=new Map(),progress=[];let G,H,buffered=0,wire=Promise.resolve();
+G=new R.Channel({timeout:300,bufferedAmount:()=>buffered,send:m=>{const n=m.bytes?.byteLength||0;buffered+=n;wire=wire.then(async()=>{await new Promise(ok=>setTimeout(ok,10));buffered-=n;await H.receive(m);});},install:async()=>{},onProgress:(m,n,d)=>progress.push([m.key,n,d])});
+H=new R.Channel({timeout:300,put:a=>slowCache.set(a.manifest.key,a),send:m=>queueMicrotask(()=>G.receive(m)),install:async()=>{}});
+await Promise.all([G.sendAsset(large),G.sendAsset(second)]);assert.equal(slowCache.size,2);assert.ok(progress.some(p=>p[2]==='send'));G.close();H.close();
+// Another room connection may populate the shared cache after wait() checked it but before begin arrived.
+let populated=false;const race=new R.Channel({timeout:50,lookup:()=>populated?asset:null,send:()=>{},install:async()=>{throw new Error('cached model must not reinstall');}}),raced=race.wait(asset.manifest.key);
+await new Promise(ok=>setTimeout(ok,0));populated=true;await race.receive({t:'robot',op:'begin',manifest:asset.manifest});await raced;assert.equal(race.waiters.size,0);race.close();
+let lookupDone;const closing=new R.Channel({lookup:()=>new Promise(ok=>{lookupDone=ok;}),send:()=>{},install:async()=>{}}),closedWait=closing.wait(asset.manifest.key);closing.close();lookupDone(null);await assert.rejects(closedWait,/closed/);assert.equal(closing.waiters.size,0);await assert.rejects(closing.sendAsset(asset),/closed/);
 console.log('PASS private robot identities, bounded GLBs/chunks, ready ACKs, cache, timeout and cleanup ERRORS []');
