@@ -4889,7 +4889,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=6;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=7;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};

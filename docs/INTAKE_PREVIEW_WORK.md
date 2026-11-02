@@ -130,3 +130,8 @@ Follow-up after the owner tested intake flow (2026-11-02):
   sacrifice of existing game functionality or quality**. This is now recorded in CLAUDE.md. The current work uses
   cached data and a browser worker; it adds no paid infrastructure and does not reduce graphics options, fuel count,
   collision fidelity or drivetrain/other existing features as a performance shortcut.
+- Multiplayer integration also canonicalizes custom-shooter calibration before computing the shared model identity.
+  Runtime room profiles now deep-copy the verified manifest profile, so tuning or net geometry cannot mutate an
+  already-hashed asset and break later model transfers. The browser regression explicitly mutates nested runtime
+  values and verifies the manifest remains unchanged. Protocol revision 7 requires both sides to reload for the
+  combined imported-shooter/collision update. This is still one peer connection and the same free infrastructure.
