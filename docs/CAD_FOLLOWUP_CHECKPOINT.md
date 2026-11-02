@@ -37,7 +37,23 @@ before manual intake acceptance. Do not bypass this gate. Never merge fixture-on
   roof opening is already in the receiving compartment. Mechanism and CAD surfaces must inform storage.
 - Existing net defaults add travel but retained values are not refreshed after consecutive pose uploads;
   no automatic/manual state and height inherited from template. Fix without overwriting manual settings.
-- Live exit preview and improved geometry-based exit detection still to implement.
+- Live exit preview and roller-gap detection are implemented, under fresh-import validation.
+
+## Second checkpoint (implementation saved, validation continuing)
+
+- Root cause of the real 1706 role reversal confirmed: the combined hood+turret motion was selected as
+  the turret, while the actual pure vertical rotation became its hood. `finishGroups` now requires the
+  parent rotation to be more vertical than the child's combined motion. Fresh diagnostic now reports
+  turret axes exactly vertical; hood directions reverse correctly. Synthetic ordering regression added.
+- `robot_cad.js`: indexed bounds, receiving-compartment estimate excluding shooter volumes, roller-gap exit.
+- `robot_editor.js`: full-extension net dimensions, auto/manual flags, reset-detection buttons, reusable live
+  exit marker/arrow and storage/net outlines; turret exit offset is editable and persisted too.
+- `tests/cadimportgeometry.test.mjs` passes, including ambiguous motion parent ordering. `cadquality`,
+  `interior`, `poseaddition`, and `shotcalibration` pass. Fresh 1706 browser test is still being refined;
+  its first live-slider assertion revealed browser range-step rounding, so it now checks actual input values.
+- **Rebuild browser worker after CAD source changes:** `node pipeline/build_optimizer.mjs` before
+  `python3 build.py`. The worker is checked in as `assets/robot_processor.js`; Python alone does not rebuild it.
+- No new changes deployed yet. Production remains unchanged.
 
 ## Useful tools and evidence
 

@@ -1716,8 +1716,8 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
 function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
-function shooterFuelClear(x,y,z){for(const c of RS.cadShooters||[])if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
-function shooterFuelContact(o){for(const c of RS.cadShooters||[]){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
+function shooterFuelClear(x,y,z){if(!RS.cadShooters?.length)return true;for(const c of RS.cadShooters)if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
+function shooterFuelContact(o){if(!RS.cadShooters?.length)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
 function shooterFeed(F){if(!RS.cadShooters?.length)return F;const H=RP.hop,key=F.x+'|'+F.y+'|'+F.r+'|'+H.floor+'|'+RS.cadKey,cache=RS.shooterFeeds||(RS.shooterFeeds=new Map());if(cache.has(key))return cache.get(key);
   // Feed at the accessible mouth of the CAD tower, not at an inherited point inside its housing.
