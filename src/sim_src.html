@@ -5556,7 +5556,7 @@ const LB_LOCK=[['mass','mass'],['moi','rotational inertia'],['bumperIn','bumper 
   ['speedAt12','top speed'],['rotCap','turn rate'],['supplyLimit','current limits'],['slipCurrent','current limits'],['steerKP','steer tuning'],['steerKD','steer tuning'],
   ['pro','Pro steering'],['speedLimit','practice speed limit'],['fuelCount','fuel on the field'],['pieces','game pieces'],['net','hopper net'],['tol','target tolerance']];
 function lbDefault(k){if(k==='mass'||k==='moi'){const P=ROBOTS[S.robot];if(P)return P[k];}return DEFAULTS[k];}
-function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const bad=[];
+function lbWhyNot(){if(RP&&RP._previewUnranked)return 'Preview reference robots are not ranked';if(RP&&RP._draft)return 'A draft robot is not ranked';const bad=[];
   for(const [k,l] of LB_LOCK){const d=lbDefault(k);let v=S[k];if(k==='pieces')v=piecesOn;if(k==='net'||k==='pieces')v=v!==false;
     const off=typeof d==='number'?!(Math.abs((+v)-d)<=1e-6):v!==d;if(off&&!bad.includes(l))bad.push(l);}
   if(window.__ap)bad.push('autopilot');
