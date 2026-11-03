@@ -975,7 +975,7 @@ function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=H.top-R,z=netZone();let cz=top;hopCeil.oh=false;
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=RP.openTop?9:H.top-R,z=netZone();let cz=top;hopCeil.oh=false;   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
@@ -1773,6 +1773,7 @@ function stepHopper(dt){
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
   {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<0.0625){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}
+  for(let i=RS.hb.length-1;i>=0;i--)if(RS.hb[i]._spill)hopSpill(RS.hb[i]);
   stationPaths();
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is pushed over the side wall
   // into the stretched net, where it hangs beside the robot until the bar has passed (netBag)
@@ -1807,11 +1808,18 @@ function netSqueezeOut(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),vl=b.
   const R=BALL_R,tx=ux>1e-6?(b.hx-o.hx)/ux:ux<-1e-6?(-b.hx-o.hx)/ux:1e9,ty=uy>1e-6?(b.hy-o.hy)/uy:uy<-1e-6?(-b.hy-o.hy)/uy:1e9,t=Math.min(tx,ty)+R+0.03;
   const lx=o.hx+ux*t,ly=o.hy+uy*t;hopRemove(o);o.st='air';o.x=b.x+lx*c-ly*s;o.y=b.y+lx*s+ly*c;o.z=(b.tz||0)+netRim()+R+0.02;
   o.vx=b.vx+(ux*c-uy*s)*0.8;o.vy=b.vy+(ux*s+uy*c)*0.8;o.vz=0.3;o.squeezedOut=true;RS.squeezed=(RS.squeezed||0)+1;}
+const cadWalls=()=>!RP._base&&!!RP._interior&&!!RS.cadHopper&&RS.cadHopper.length>0;
+// a hopper fuel that has left the robot (over an open top, out of a gap): loose on the field, moving as it was
+function hopSpill(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),w=b.w||0,rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;hopRemove(o);delete o._spill;
+  o.st='air';o.x=b.x+rx;o.y=b.y+ry;o.z=(b.tz||0)+o.hz;o.vx=b.vx+(o.hvx*c-o.hvy*s)-w*ry;o.vy=b.vy+(o.hvx*s+o.hvy*c)+w*rx;o.vz=o.hvz;RS.spilled=(RS.spilled||0)+1;}
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   const back=storageRear(o.hy,o.hz);if(o.hx<back){o.hx=back;if(o.hvx<0)o.hvx=-o.hvx*e;}
   const frontLimit=front-R;if(o.hx>frontLimit){RS.jam=Math.max(RS.jam,o.hx-frontLimit);o.hx=frontLimit;if(o.hvx>0)o.hvx=-o.hvx*e;}
-  if(o.hy<H.y0+R){o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;}
-  if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}
+  /* an imported robot with its CAD: its own panels hold the fuel at the sides (hopperCADContact), not the hopper box, so fuel
+     leaves through real gaps and a heaped open top spills over the side; out past the frame it is loose on the field */
+  if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
+  else{if(o.hy<H.y0+R){o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;}
+  if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
   if(H.ext&&o.hx<H.ext.from){const dx=o.hx-H.ext.from,dz=o.hz-H.ext.floor,d=Math.hypot(dx,dz);if(d<R&&d>1e-9){o.hx=H.ext.from+dx/d*R;o.hz=H.ext.floor+dz/d*R;const vn=(o.hvx*dx+o.hvz*dz)/d;if(vn<0){o.hvx-=1.2*vn*dx/d;o.hvz-=1.2*vn*dz/d;}}}
   if(H.ramp)hopRamp(o,H);
