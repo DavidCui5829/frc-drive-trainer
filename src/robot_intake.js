@@ -20,11 +20,12 @@ function contact(o,T,dt,active,surfaceSpeed){const p=progress(o,T),h=height(o,T)
 }
 // Loose fuel still pushes fuel waiting at the entrance. The carpet removes the grounded ball's vertical degree of
 // freedom from contact mass and correction, so it transmits pressure without being pushed below the floor.
-function fuelContact(a,b,grounded=false){const dx=a.hx-b.hx,dy=a.hy-b.hy,dz=a.hz-b.hz,d=Math.hypot(dx,dy,dz),D=2*R;if(d>=D||d<1e-8)return false;
-  const nx=dx/d,ny=dy/d,nz=dz/d,m=(grounded?nx*nx+ny*ny:1)+1,p=(D-d)/m;
-  a.hx+=nx*p;a.hy+=ny*p;if(!grounded)a.hz+=nz*p;b.hx-=nx*p;b.hy-=ny*p;b.hz-=nz*p;
+function fuelContact(a,b,grounded=false,pile=false){const dx=a.hx-b.hx,dy=a.hy-b.hy,dz=a.hz-b.hz,d=Math.hypot(dx,dy,dz),D=2*R;if(d>=D||d<1e-8)return false;
+  // pile: b sits in the hopper; the contact does not bounce (fuel fed into the pile used to ricochet off it)
+  const nx=dx/d,ny=dy/d,nz=dz/d,m=(grounded?nx*nx+ny*ny:1)+1,p=(D-d)/m,wa=pile===2?2:1,wb=pile===2?0:1;   // 2: a fuel stuck against a full pile is held back by it but no longer shoves it
+  a.hx+=nx*p*wa;a.hy+=ny*p*wa;if(!grounded)a.hz+=nz*p*wa;b.hx-=nx*p*wb;b.hy-=ny*p*wb;b.hz-=nz*p*wb;
   const vn=(a.hvx-(b.hvx||0))*nx+(a.hvy-(b.hvy||0))*ny+(a.hvz-(b.hvz||0))*nz;
-  if(vn<0){const j=-1.12*vn/m;a.hvx+=j*nx;a.hvy+=j*ny;if(!grounded)a.hvz+=j*nz;b.hvx=(b.hvx||0)-j*nx;b.hvy=(b.hvy||0)-j*ny;b.hvz=(b.hvz||0)-j*nz;}
+  if(vn<0){const j=-(pile?1:1.12)*vn/m;a.hvx+=j*nx*wa;a.hvy+=j*ny*wa;if(!grounded)a.hvz+=j*nz*wa;b.hvx=(b.hvx||0)-j*nx*wb;b.hvy=(b.hvy||0)-j*ny*wb;b.hvz=(b.hvz||0)-j*nz*wb;}
   return true;
 }
 G.RobotIntake={channel,progress,height,atInlet,near,contact,fuelContact,R,SQUEEZE};
