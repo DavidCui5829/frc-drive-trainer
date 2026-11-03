@@ -1759,11 +1759,15 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
     put.push([x,y,z]);balls.push(o);RS.hb.push(o);loaded++;}
   heldSync();rebuildBallMesh();}
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
+/* a sliding hopper stops where its front meets something solid (the hub at the start line, a trench leg, a wall) instead of
+   shoving the whole robot back: 5829 slid into the hub at the match start and moved 19 cm with nobody driving */
+function slideBlocked(b,H,n){const sd=FMAP.sdfP;if(!sd)return false;const fx=H.x1+H.ext.len*n+0.01,c=Math.cos(b.th),s=Math.sin(b.th);
+  for(let k=0;k<=4;k++){const ly=H.y0+(H.y1-H.y0)*k/4,px=b.x+fx*c-ly*s,py=b.y+fx*s+ly*c;if(sdfAt(sd,px,py)<0.004)return true;}return false;}
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
   // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
-  const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide)RS.slide=Math.min(tgt,RS.slide+dt/0.22);}
+  const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const tgt=RS.hopOut?1:0;if(tgt>RS.slide){const n=Math.min(tgt,RS.slide+dt/0.22);if(!slideBlocked(b,H,n))RS.slide=n;}}
   if(RS.slide!==oldSlide)updateApp();
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
