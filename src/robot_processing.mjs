@@ -12,7 +12,10 @@ export async function optimizeRobot(input, options, progress=()=>{}) {
   const {fixed,mech}=input,meas=RC.measure(fixed,mech.flat()),sorted=RC.sortChassis(fixed,meas),buckets=new Map();
   const add=(group,key,color,V,ix,twoSided)=>{if(!ix.length)return;const id=group+'|'+key;let b=buckets.get(id);if(!b)buckets.set(id,b={group,key,color,parts:[],n:0,twoSided:false});b.parts.push({V,ix});b.n+=ix.length;b.twoSided||=!!twoSided;};
   const ck=c=>(c[3]<.99?'t_':'c_')+c.slice(0,3).map(v=>Math.round(v*100)).join('_');
-  fixed.forEach((r,i)=>{add('chassis',ck(r.color),r.color,r.V,sorted.parts[i].keep,r.twoSided);add('chassis','bumper',[...(sorted.bumperColor||[.1,.1,.1]),1],r.V,sorted.parts[i].bumper,r.twoSided);});
+  /* only the bumper's own fabric colour becomes the bumper (recoloured per alliance in the sim); lettering and anything
+     else in the bumper band keeps its own colour, so the team's numbers and their style stay as in the CAD */
+  const bk=sorted.bumperColor?sorted.bumperColor.map(v=>v.toFixed(3)).join(','):null,isFab=c=>!bk||(c||[.5,.5,.5]).slice(0,3).map(v=>(+v).toFixed(3)).join(',')===bk;
+  fixed.forEach((r,i)=>{add('chassis',ck(r.color),r.color,r.V,sorted.parts[i].keep,r.twoSided);if(isFab(r.color))add('chassis','bumper',[...(sorted.bumperColor||[.1,.1,.1]),1],r.V,sorted.parts[i].bumper,r.twoSided);else add('chassis','letter_'+ck(r.color),r.color,r.V,sorted.parts[i].bumper,r.twoSided);});   // lettering: its own group, never reduced past recognition (9128's digits are flat decals on the fabric)
   mech.forEach((list,i)=>list.forEach(r=>add('m'+i,ck(r.color),r.color,r.V,r.ix,r.twoSided)));
   const welded=[];let done=0;
   for(const b of buckets.values()){
@@ -27,13 +30,20 @@ export async function optimizeRobot(input, options, progress=()=>{}) {
     progress('Reducing detail and protecting plates',++done,welded.length);
     // Meshoptimizer preserves open-boundary topology itself. Locking *every* border vertex prevents redundant CAD
     // edge segments from collapsing. Keep explicit plate corners and hole extrema, with a fixed 2.5 mm error budget.
-    const I=w.ix.length>300?MS.simplifyWithAttributes(w.ix,w.V,3,new Float32Array(0),0,[],RC.plateLocks(w.V,w.ix),Math.max(36,Math.floor(w.ix.length*ratio/3)*3),.0025,['ErrorAbsolute'])[0]:w.ix;
+    const I=w.ix.length>300&&!b.key.startsWith('letter_')?MS.simplifyWithAttributes(w.ix,w.V,3,new Float32Array(0),0,[],RC.plateLocks(w.V,w.ix),Math.max(36,Math.floor(w.ix.length*ratio/3)*3),.0025,['ErrorAbsolute'])[0]:w.ix;
     if(I.length){tris+=I.length/3;geometry.push({b,w,I});}
   }
   if(tris>options.maxTris){
     for(const g of geometry){g.baseI=g.I;const f=RC.plateFeatures(g.w.V,g.I);g.locks=f.locks;for(let t=0;t<f.faces.length;t++)if(f.faces[t])for(let k=0;k<3;k++)g.locks[g.I[t*3+k]]=1;}
-    for(const error of [.004,.006]){tris=0;for(const g of geometry){g.I=MS.simplifyWithAttributes(g.baseI,g.w.V,3,new Float32Array(0),0,[],g.locks,Math.min(g.baseI.length,Math.max(36,Math.floor(g.baseI.length*.65/3)*3)),error,['ErrorAbsolute'])[0];tris+=g.I.length/3;}if(tris<=options.maxTris)break;}
+    for(const error of [.004,.006]){tris=0;for(const g of geometry){if(g.b.key.startsWith('letter_')){tris+=g.I.length/3;continue;}g.I=MS.simplifyWithAttributes(g.baseI,g.w.V,3,new Float32Array(0),0,[],g.locks,Math.min(g.baseI.length,Math.max(36,Math.floor(g.baseI.length*.65/3)*3)),error,['ErrorAbsolute'])[0];tris+=g.I.length/3;}if(tris<=options.maxTris)break;}
   }
+  /* still too many (some exports split every part into one mesh per face and their protected plate edges add up: 9128's
+     smaller export kept 656 k): reduce further without the plate protection, a few mm of error, rather than refuse the
+     robot; the shape stays, fine plate detail goes first */
+  /* collapses across the open face borders are allowed (Permissive; not Prune, which dropped the bumper lettering); as
+     the very last resort, clustering by position (sloppy) */
+  if(tris>options.maxTris){for(const error of [.006,.01,.016]){const target=options.maxTris/Math.max(1,tris)*0.95;let n=0;for(const g of geometry){if(g.b.key.startsWith('letter_')){n+=g.I.length/3;continue;}const src=g.baseI||g.I;g.I=MS.simplifyWithAttributes(src,g.w.V,3,new Float32Array(0),0,[],null,Math.min(src.length,Math.max(36,Math.floor(src.length*target/3)*3)),error,['ErrorAbsolute','Permissive'])[0];n+=g.I.length/3;}tris=n;if(tris<=options.maxTris)break;}}
+  if(tris>options.maxTris){const target=options.maxTris/Math.max(1,tris)*0.9;let n=0;for(const g of geometry){if(g.I.length<300||g.b.key.startsWith('letter_')){n+=g.I.length/3;continue;}g.I=MS.simplifySloppy(g.I,g.w.V,3,null,Math.max(36,Math.floor(g.I.length*target/3)*3),0.01)[0];n+=g.I.length/3;}tris=n;}
   if(tris>options.maxTris)throw new Error('The model still has '+Math.round(tris/1000)+' k triangles with its plates protected (limit '+Math.round(options.maxTris/1000)+' k). Remove small CAD detail before importing.');
   done=0;const meshes=geometry.map(({b,w,I})=>{progress('Preparing surfaces',++done,geometry.length);return {...b,...RC.creaseNormals(w.V,I,38)};});
   return {meshes,tris,meas};
