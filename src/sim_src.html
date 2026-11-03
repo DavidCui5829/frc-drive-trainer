@@ -1096,7 +1096,7 @@ function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return nu
   for(const t of pr){const i=i0*3,x=t[i]+(t[i+3]-t[i])*w,y=t[i+1]+(t[i+4]-t[i+1])*w,h=t[i+2]+(t[i+5]-t[i+2])*w;if(h<=TRENCH_CLEAR)continue;
     const lx=tur?tx+x*ca-y*sa:x,ly=tur?ty+x*sa+y*ca:y,key=Math.round(lx/.025)*10000+Math.round(ly/.025),old=cells.get(key);if(old&&old[2]>=h)continue;const row=old||(pool[n]||(pool[n]=[0,0,0]));row[0]=lx;row[1]=ly;row[2]=h;if(!old){cells.set(key,row);out[n++]=row;}}
   out.length=n;RS.hoodPoints={pr,u,a,tx,ty,points:out,pool,cells};return out;}
-function collideBotSDF(b){const sd=b.isPlayer?FMAP.sdfP:FMAP.sdfD;if(!sd)return;
+function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=RobotContacts.wallPoints(b),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
   for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,bz+x*sp+y*sr+z1*cz);
