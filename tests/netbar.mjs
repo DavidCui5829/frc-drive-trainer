@@ -1,7 +1,8 @@
 // Hopper net under the trench bar (0.565 m): the net is not a wall. Driving under at full speed, the bar presses the fuel
-// in the net down (foam fuel squeezes up to 2 cm); fuel it cannot press down (a full net) is squeezed out of the net and
-// drops to the floor behind the robot. Cases, both robots: some fuel stacked above the rim (passes, keeps it all, no
-// jolt or turn), and a full net (passes, squeezes some out, keeps the rest). While under the bar no fuel sits more than
+// in the net down (foam fuel squeezes up to 2 cm); fuel it cannot press down (a full net) is pushed over the side wall
+// into the stretched net and hangs beside the robot, and the net pulls it back in once past the bar. Cases, both robots:
+// some fuel stacked above the rim (passes, keeps it all, no jolt or turn), and a full net (passes, some fuel hangs in
+// the stretched net, none is dropped, all of it is back inside after). While under the bar no fuel sits more than
 // 2.5 cm into it.   node tests/netbar.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -22,17 +23,17 @@ for(const robot of ['5829','9995']){
         rebuildBallMesh();}
       else{window.__ap=()=>({lx:0,ly:0,rx:0});run(0.2);preloadFuel(16);}
       window.__ap=()=>({lx:0,ly:0,rx:0});run(0.6);P.x=2.6;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;
-      const h0=RS.held,top0=Math.max(0,...RS.hb.map(o=>o.hz+BALL_R));RS.squeezed=0;let t=0,minV=9,maxTurn=0,deep=0,v0=null;
+      const h0=RS.held,top0=Math.max(0,...RS.hb.map(o=>o.hz+BALL_R));RS.squeezed=0;let t=0,minV=9,maxTurn=0,deep=0,v0=null,bagMax=0;
       window.__ap=()=>{RS.want=false;RS.shoot=false;t+=0.02;return {lx:0,ly:-1,rx:0};};
-      run(3,()=>{const c=Math.cos(P.th),s=Math.sin(P.th);maxTurn=Math.max(maxTurn,Math.abs(wrapPi(P.th-Math.PI)));
+      run(3,()=>{const c=Math.cos(P.th),s=Math.sin(P.th);bagMax=Math.max(bagMax,RS.hb.filter(o=>o.bag).length);maxTurn=Math.max(maxTurn,Math.abs(wrapPi(P.th-Math.PI)));
         if(P.x>barX-0.6&&P.x<bar1+0.6){if(v0==null)v0=P.vx;minV=Math.min(minV,P.vx);}
         // fuel under the bar: how far its top goes into the bar (fuel world position from the robot)
-        for(const o of RS.hb){const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c,oh=overheadAt(wx,wy);if(oh>0.3&&oh<0.7)deep=Math.max(deep,o.hz+(P.tz||0)+BALL_R-oh);}});
-      window.__ap=null;const behind=balls.filter(o=>o.squeezedOut).length;
-      return {loaded:h0,topCm:+(top0*100).toFixed(1),x:+P.x.toFixed(2),kept:RS.held,squeezed:RS.squeezed,v0:+(v0||0).toFixed(2),minV:+minV.toFixed(2),turnDeg:+(maxTurn*180/Math.PI).toFixed(1),deepCm:+(deep*100).toFixed(1)};};
+        for(const o of RS.hb){if(o.bag)continue;const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c,oh=overheadAt(wx,wy);if(oh>0.3&&oh<0.7)deep=Math.max(deep,o.hz+(P.tz||0)+BALL_R-oh);}});
+      window.__ap=()=>({lx:0,ly:0,rx:0});run(0.8);window.__ap=null;const behind=balls.filter(o=>o.squeezedOut).length;
+      return {loaded:h0,topCm:+(top0*100).toFixed(1),x:+P.x.toFixed(2),kept:RS.held,squeezed:RS.squeezed,v0:+(v0||0).toFixed(2),minV:+minV.toFixed(2),turnDeg:+(maxTurn*180/Math.PI).toFixed(1),deepCm:+(deep*100).toFixed(1),bagMax,bagAfter:RS.hb.filter(o=>o.bag).length};};
     out.stacked=drive('stacked');out.full=drive('full');return out;});
   await page.close();}
 for(const [k,v] of Object.entries(R))console.log(k,JSON.stringify(v));
-const okCase=(c,full)=>c.x>5.5&&c.turnDeg<3&&c.deepCm<=2.5&&c.kept+c.squeezed===c.loaded&&(full?c.squeezed>0&&c.kept>0:c.squeezed===0&&c.minV>0.8*c.v0);
+const okCase=(c,full)=>c.x>5.5&&c.turnDeg<3&&c.deepCm<=2.5&&c.squeezed===0&&c.kept===c.loaded&&c.bagAfter===0&&(full?c.bagMax>0:c.minV>0.8*c.v0);
 const ok=['5829','9995'].every(r=>okCase(R[r].stacked,false)&&okCase(R[r].full,true))&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);
