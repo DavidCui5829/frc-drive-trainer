@@ -69,6 +69,20 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   driving, shoot or wait after; generic named commands Intake and Shoot (autos in folder "Drive Trainer"); zip laid out
   as deploy/pathplanner. Tested on 5829 and 2910: drives out intaking (33 held) and shoots 33 in AUTO.
 
+## Done 2026-11-03 (latest)
+
+- Shooter exit search prefers roller gaps high up on the shooting side (9128 took a low front pair; 2910 unchanged).
+- Stationed fuel starts one fuel back from the exit (it sat on top of 9128's shooter).
+- A fuel pushed into a thin side plate goes back into the hopper (thin plates let it through to the outside).
+- Imported robots: the CAD holds hopper fuel at the sides (no box walls), so fuel leaves through real gaps and an open
+  top spills; past the frame it is loose on the field (`hopSpill`). Editor "Hopper top": Open / Net / Closed (CAD
+  default: solid cover closed, clear cover net, else open). Measured: closed 2910 and net 1706 spill nothing while
+  spinning at 13.8 rad/s; an open-top 1706 overfilled sheds its heap (69/70 kept).
+- Hopper flopper (clear Lexan cover, 9128): detected from clear roof parts, acts like a net; height for the trench is
+  the solid parts; 85 % full or more, the pile under it is the height and the trench bar stops the robot. Measured on
+  1706 with the flopper on: 30 fuel passes under the trench (all kept), 70 stops at x 4.13 m.
+- Ready sign faces the field; Elastic field widget transparent.
+
 ## Open items
 
 1. `tests/robotedit.mjs` fails on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
