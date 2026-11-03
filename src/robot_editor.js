@@ -403,11 +403,11 @@ function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.o
 const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
-    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8&&!E.flopper:!!T.noNet,
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8&&!E.flopper:!!T.noNet&&!T.openTop,topMode=closed?'closed':E.src?(E.flopper?'net':'open'):(T.openTop?'open':'net'),
     exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?turretOffset(exit,primary):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
-  return {hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+  return {top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
@@ -420,7 +420,7 @@ function lanesFor(w,cy){const n=Math.max(1,Math.floor((w+0.02)/0.15)),sp=w/n;ret
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers']]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
-  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
+  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>E.vals.top==='net'],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>E.vals.top==='net'],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>E.vals.top==='net']]],
   ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate]]],
   ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['hubMin','Closest hub shot','m',0,4,0.05,'From the side of the hub to your bumpers (0 = touching the hub); automatic tuning targets scoring from here'],['hubMax','Farthest hub shot','m',1,11,0.1,'From the side of the hub to your bumpers; automatic tuning targets scoring up to here (hood limits still apply)'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
@@ -474,11 +474,11 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
   return `<div class="ri-kv"><label for="riName">Robot name</label><input id="riName" data-t="name" value="${h(v.name)}" maxlength="40" style="width:180px;text-align:left"><small></small><label for="riTeam">Team number</label><input id="riTeam" data-t="team" value="${h(v.team)}" maxlength="5" inputmode="numeric" style="width:80px"><small></small></div>
     ${E.src?`<div class="mlab">See-through parts</div><div class="mhint">High-confidence transparent materials are selected automatically. Review the colours and toggle any missed polycarbonate; Onshape may omit transparency metadata.</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px">${cadColors().slice(0,18).map(([k,n,auto])=>`<button class="mbtn" data-clear="${k}" aria-pressed="${(v.clear||[]).includes(k)}" title="${k} · ${fmtTris(n)} triangles${auto?' · detected transparent/polycarbonate':''}" style="display:flex;align-items:center;gap:6px"><i style="display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid #fff4;background:rgb(${k.split(',').map(x=>Math.round(Math.pow(+x,1/2.2)*255)).join(',')})"></i>${(v.clear||[]).includes(k)?'clear':fmtTris(n)}${auto?' · auto':''}</button>`).join('')}</div>`:''}
     ${E.src?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riAutoHopper">Detect hopper from CAD</button><button class="mbtn" id="riAutoExit">Detect shooter exit</button></div><p class="mhint">Cyan marker: shooter exit (${h(v.exitMethod||'adjusted')})${kind()==='dumper'&&v.shotWidth?`, ${lanesFor(+v.shotWidth,0).length} fuel side by side across ${(+v.shotWidth).toFixed(2)} m`:''}. Green outline: storage. Gold outline: net with the hopper fully extended.</p>`:''}
-    <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="0" aria-pressed="${!v.closed}">Open (net)</button><button data-top="1" aria-pressed="${!!v.closed}">Closed</button></div>
+    <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="open" aria-pressed="${v.top==='open'}" title="Nothing over the fuel: a heaped pile can spill">Open</button><button data-top="net" aria-pressed="${v.top==='net'}" title="A net (or a flexible cover, like a Lexan flopper) over the hopper">Net</button><button data-top="closed" aria-pressed="${v.top==='closed'}">Closed</button></div>
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
-    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&!v.closed?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
+    VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&v.top==='net'?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
     `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
@@ -519,7 +519,7 @@ function wire(P){
   q('input[data-v]',i=>{i.oninput=()=>{const k=i.dataset.v,st=+i.step;E.vals[k]=+i.value;if(k.startsWith('net'))E.vals.netAuto=false;if(k.startsWith('hop'))E.vals.hopAuto=false;if(k==='shotX'||k==='shotZ')E.vals.exitMethod='adjusted';syncAutoValues();if(k.startsWith('hop'))refreshNetControls();i.style.setProperty('--p',((+i.value-i.min)/(i.max-i.min)*100)+'%');const o=$('riO-'+k);if(o)o.textContent=fmtNum(+i.value,st)+' '+o.textContent.split(' ').slice(1).join(' ');if(/^(shot|hop|net)/.test(k))schedulePreview();};});
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
-  q('[data-top]',b=>b.onclick=()=>{E.vals.closed=b.dataset.top==='1';render();});
+  q('[data-top]',b=>b.onclick=()=>{E.vals.top=b.dataset.top;E.vals.closed=E.vals.top==='closed';render();});
   q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
   q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
   q('[data-clear]',b=>b.onclick=()=>{const L=E.vals.clear||(E.vals.clear=[]),k=b.dataset.clear,i=L.indexOf(k);if(i>=0)L.splice(i,1);else L.push(k);render();});
@@ -640,7 +640,7 @@ function valueGuides(){const v=E.vals;if(!v||E.step!==3)return null;
   const angle=((P?.shot||ROBOTS[BASE[k]].shot).hoodMin||0)*DEG,dir=new THREE.Vector3((k==='turret'?1:-1)*Math.sin(angle),Math.cos(angle),0).normalize();G.userData.arrow.setDirection(dir);
   const H=G.userData.hopper;H.scale.set(v.hopLength,v.hopTop-v.hopFloor,v.hopWidth);H.position.set(v.hopCX,(v.hopTop+v.hopFloor)/2,-v.hopCY);
   const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),travel=E.src?netTravel():P?.netZone?.slide||0,N=G.userData.net;
-  N.visible=!v.closed;N.scale.set(v.netLength,v.netHeight,v.netWidth);N.position.set(O?(O.x0+O.x1+travel)/2:v.hopCX+travel/2,v.hopTop+v.netHeight/2,O?-(O.y0+O.y1)/2:-v.hopCY);
+  N.visible=v.top==='net';N.scale.set(v.netLength,v.netHeight,v.netWidth);N.position.set(O?(O.x0+O.x1+travel)/2:v.hopCX+travel/2,v.hopTop+v.netHeight/2,O?-(O.y0+O.y1)/2:-v.hopCY);
   E.previewExit={x:exit.position.x,y:-exit.position.z,z:exit.position.y,direction:dir.toArray()};return G;
 }
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
@@ -742,8 +742,8 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
   if(v.finish)P.finish='real';else delete P.finish;
   // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
-  if(v.closed)P.noNet=true;else delete P.noNet;
-  if(E.flopper&&E.hopperRegion.solidTop>0.2&&!v.closed){P.flopper=true;P.height=P.heightCAD=+Math.min(P.height,E.hopperRegion.solidTop).toFixed(4);}else delete P.flopper;
+  if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;   // open: no net, nothing above the pile
+  if(E.flopper&&E.hopperRegion.solidTop>0.2&&v.top==='net'){P.flopper=true;P.height=P.heightCAD=+Math.min(P.height,E.hopperRegion.solidTop).toFixed(4);}else delete P.flopper;
   if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.hop&&P.netZone){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
@@ -803,7 +803,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
-  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed)P.noNet=true;else delete P.noNet;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
