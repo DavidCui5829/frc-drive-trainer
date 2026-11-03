@@ -375,6 +375,10 @@ function shooterExit(T){const M=E.src&&frameMatrix(),key=M&&frameKey(M),box=[Inf
   if(E.shooterEstimate)return E.shooterEstimate;
   const hood=primaryHood(),turret=E.mechs.find(m=>m.type==='turret'),sh=T.shot||{};
   return kind()==='dumper'&&hood?{x:hood.pivot[0]-0.0755,z:hood.pivot[1]+0.0622}:turret&&T.turret?{x:sh.x||0,z:turret.pivot[1]+sh.z-T.turret.z}:{x:sh.x||0,z:sh.z||0.52};}
+// the hub-range settings are measured from the hub's side to the bumpers; the shooter tables use robot centre to hub
+// centre, so this is added (hub half-width 0.597 m + the robot's half-length). From the centre, small values put the
+// shooter exit inside the hub and the import failed
+const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8:!!T.noNet,
@@ -384,7 +388,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
   return {hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
-    hubMin:sh.hubMin||1,hubMax:sh.hubMax||8,turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
+    hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
     agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,
     netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?C.netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
@@ -396,7 +400,7 @@ const VALS=[
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
   ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
   ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate],['agitSpeed','Movement speed','×',0.25,3,0.05,'',()=>E.vals.agitate],['agitStroke','Retraction stroke','%',0,100,1,'',()=>E.vals.agitate],['agitPause','Pause between strokes','s',0,1,0.01,'',()=>E.vals.agitate]]],
-  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0.5,5,0.05,'Automatic tuning targets scoring from this distance (robot centre to hub centre)'],['hubMax','Farthest hub shot','m',2,12,0.1,'Automatic tuning targets scoring up to this distance; hood limits still apply'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0,4,0.05,'From the side of the hub to your bumpers (0 = touching the hub); automatic tuning targets scoring from here'],['hubMax','Farthest hub shot','m',1,11,0.1,'From the side of the hub to your bumpers; automatic tuning targets scoring up to here (hood limits still apply)'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
 function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
@@ -726,7 +730,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   const dx=m.hx-B.hx;   // the intake sits at the bumper front: move the intake zone and outline with it
   if(P.intake){P.intake.rate=v.intakeRate;P.intake.zoneX0+=dx;P.intake.zoneX1+=dx;}if(P.app){if(P.app.front0!=null)P.app.front0+=dx;if(P.app.front!=null)P.app.front+=dx;}
   P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;
-  const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+  const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:r4(v.hubMin+hubGap()),hubMax:r4(Math.max(v.hubMax,v.hubMin+0.5)+hubGap())});
   // how far the game mechanisms move: the first of each type
   const firstOf=t=>E.mechs.find((x,i)=>x.type===t&&S[i]&&!S[i].generic);
   const hd=k==='turret'?E.mechs.find((x,i)=>S[i]&&S[i].name==='hood'):firstOf('hood');if(hd)sh.hoodMax=+(sh.hoodMin+hd.travel).toFixed(2);
@@ -781,7 +785,7 @@ async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
       N.x0=+(cx-v.netLength/2).toFixed(3);N.x1=+(cx+v.netLength/2-(N.slide||0)).toFixed(3);N.y0=+(cy-v.netWidth/2).toFixed(3);N.y1=+(cy+v.netWidth/2).toFixed(3);}
-    const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:v.hubMin,hubMax:Math.max(v.hubMax,v.hubMin+0.5)});
+    const sh=P.shot;Object.assign(sh,{autoTune:true,rate:v.fireRate,fwAccel:v.fwAccel,idle:v.idle,hoodRate:v.hoodRate,hubMin:r4(v.hubMin+hubGap()),hubMax:r4(Math.max(v.hubMax,v.hubMin+0.5)+hubGap())});
     if(P.kind==='dumper'&&P.dump){sh.x=r4(v.shotX);sh.z=r4(v.shotZ);P.dump.x=sh.x;P.dump.z=sh.z;if(P.dump&&v.shotWidth)P.dump.lanes=lanesFor(+v.shotWidth,+v.shotY||0);}
     if(P.kind==='turret'){P.turret.muzzle=r4(v.shotX);for(const t of P.turrets||[])t.muzzle=r4(v.shotX);const dz=v.shotZ-sh.z;sh.z=v.shotZ;P.turret.slew=v.turretRate*DEG;if(P.turret.shotZ!=null)P.turret.shotZ=v.shotZ;for(const t of P.turrets||[]){t.slew=v.turretRate*DEG;if(t.shotZ!=null)t.shotZ+=dz;}}}
   await prepareImportedShooter(P);

@@ -1,4 +1,4 @@
-# Handoff: open work on the drive trainer (2026-11-03)
+# Handoff: open work on the drive trainer (updated 2026-11-03)
 
 For whoever picks this up next (person or AI). Read `CLAUDE.md` and `docs/DEVELOPMENT_STANDARDS.md` first. All of the
 sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `tests/` run one at a time
@@ -41,19 +41,43 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - Already earlier: referee flags/pin count, game-manual fixes (`docs/GAME_MANUAL_REVIEW.md`), 5-wide outpost dump,
   full-width outtake, loader fixes, multiplayer smoothing.
 
-## Open items
+## Also done (2026-11-03, later)
 
-1. **Hopper churn: done** (`a75a2d1`). A full pile now sits still with the intake held (1706 11-16 -> 0.1 cm/s);
-   fill unchanged. Measured with a probe like the one described in that commit message.
-2. **2910 capacity.** Its setting is 55 (binder: holds 50+), the sim's CAD hopper fits ~44-45 plus up to two rows
-   waiting in the intake. Either measure capacity from the CAD in the import editor (pack a lattice of fuel into the
-   CAD free space) and default the setting to it, or find the missing volume (e.g. fuel squeeze: foam fuel packs denser
-   than rigid spheres).
-3. **Fire rate: done** (`7c18cdc`). 1706 fires 68/70 at 14.8/s (setting 14); 5829 15.5/s (16). Chassis-aimed
-   imports default to 8.5/s per measured lane (2910: 34). 2910 reaches ~22/s in the sim: fuel reaching its 4 lanes
-   (`hopPickLane`, `feedDepth`, belt speed) is the limit; its binder says 30-34.
-4. **Import streamlining.** Owner wants every spec found from CAD automatically and checked against the 2910 tech binder
-   (`2910 Tech Binder 2026 Reblitz` PDF the owner uploaded): shooter 4" drum + 1.5" hood rollers (matches), 4 fuel
-   wide (matches), intake 4 fuel at once, feeder 15 degree incline (matches the CAD floor), hopper 50+ fuel (sim ~45).
-   Still template-derived for imports: fire rate, capacity, intake rate.
-5. Pre-existing test failures listed above.
+- **Ball paths from CAD (any chassis-aimed import):** `ballPaths()` searches each lane's free channel (1 cm x-z grid,
+  fuel may squeeze 4 cm) from the shooter exit back into the hopper; `stationPaths()` parks fuel in slots one fuel
+  apart along it when not shooting, and those fire first at the lane rate. 2910: 3 slots per lane, 12 stationed, 55/55
+  fired at ~30/s. Inside the path the CAD still collides, with 2 cm squeeze (`hopperCADContact`), so fuel no longer
+  passes through rollers and ramps.
+- **Hub range sliders measured from the hub's side** (`hubGap()` in `src/robot_editor.js`: hub half-width 0.597 m +
+  robot half-length); saved profiles still store centre distances.
+- **Preload skips the stowed slapdown** (`slapClear` in `preloadFuel`).
+
+## Open items (owner requests, in order)
+
+1. **`tests/robotedit.mjs` fails** (also on `492e2eb`, before the work above): the draft test robot leaves 1 fuel
+   (4 at worst) after 6 s of shooting. Cause found: a packed pile pushes a fuel up onto the top of the stowed slapdown
+   (z 0.546, x 0.064 where `storageRear` is also 0.064), above `hopPickLane`'s pickup height, and nothing moves it.
+   Removing the slapdown field lets it fall. A "creep off the arm while feeding" rule was tried and did not move it
+   (removed again, not committed). Next idea from the owner: **preload into the shooter tunnel** (fill
+   `ballPaths()` slots first in `preloadFuel`, then the hopper), plus find what holds x at 0.064 (`hopWalls`).
+2. **1706 shooter exit detection is off.** Owner's correct values: exit X / turret offset **-0.020 m**, exit height
+   **0.475 m**. Fix and speed up `RobotCAD.shooterGap` (`src/robot_cad.js`) for turret robots; keep 2910
+   (-0.160, 0.505).
+3. **Import editor: fewer options.** Take settings like flywheel idle out of the import process and use working
+   defaults; too many options is confusing.
+4. **AUTO / settings / online:** remove "Robot auto", "Hold still" and "Skip AUTO" (keep "I drive" and PathPlanner);
+   remove unneeded settings and make the rest intuitive; make online navigation easier; in a match, Esc / Xbox View
+   menu gets **End match** (back to the room), the only way to end a match early; in chase view the 180-degree flip
+   also flips field-oriented driving; bind the flip to **V** on the keyboard.
+5. **Driver stations:** field-facing white sponsor strip on every station (FIRST, Honeywell, Emerson|NI, molex,
+   optimum, FIRST Robotics Competition) and realistic diamond-plate aluminium lower panels (owner's photos).
+6. **Elastic dashboard field image:** owner sent a new top-down 2026 field image (red/blue hubs, trenches, centre
+   fuel grid, outposts) to use as the field image on the Elastic board; ask them for the file if it is not in the
+   repo.
+7. **Auto builder (proposed, owner asked if possible):** draw paths/autos on the website and download a PathPlanner
+   project (`.path`/`.auto` JSON, the sim already parses them with `PPL.pathFromJson`), plus generic named commands
+   (Intake, Shoot) so autos work on imported robots (today named commands exist only for 5829 and 9995;
+   `ppaRobot()` maps every other robot to `mk5n` with none).
+8. **Deploy** everything: review site, merge to `main` without `robots/p*`, Vercel prod and the version.json check.
+9. Hood glitch slamming into the trench with the hood up: deferred by the owner.
+10. Pre-existing test failures listed above.
