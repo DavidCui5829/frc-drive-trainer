@@ -1602,6 +1602,9 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
 // the highest floor under a fuel's footprint: on a floor of rollers and cross bars (1706's measured CAD floor has humps
 // 8-10 cm high) a fuel resting on a hump or across a dip still sits on the floor rollers. Checking only the floor right
 // under its centre left those fuel out of reach of the feed: 9 of 70 never fired
+// floor speed while feeding: fast enough to bring each lane its next fuel in time (two fuel lengths per shot, so the
+// lane mouth is never waiting); 2910 (34/s over 4 lanes) inherited 5829's 1.8 m/s floor and starved at ~22/s
+function feedSpeed(){const n=RP.kind==='dumper'&&RP.dump?RP.dump.lanes.length:1;return (RP.shot?RP.shot.rate:12)/Math.max(1,n)*4*BALL_R;}
 function hopFloorNear(x){return Math.max(hopFloor(x-0.06),hopFloor(x),hopFloor(x+0.06));}
 function hopFloor(x){const H=RP.hop,f=(H.ext&&x>=H.ext.from)?H.ext.floor:H.floor,c=RS.cadHopper?.length?cadFloorAt(x):null;return c!=null&&c>f?c:f;}
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
@@ -1712,7 +1715,7 @@ function stepHopper(dt){
     // the floor runs over its whole length only while feeding the shooter; while intaking only the fuel just in
     // through the entrance is carried back off it: the whole pile was churned at belt speed (up to 6 m/s) whenever
     // the intake ran
-    if((RS.feeding||RS.rollersOn&&(H.route==='back'&&!RP._interior||o.hx>front-0.22))&&o.hz<hopFloorNear(o.hx)+BALL_R+0.03){/* 9995's own powered floor runs with its intake; an imported turret robot inherits its route from 9995's profile but not that floor (1706's pile churned at 11 cm/s with the intake held) */const bs=RS.feeding||H.route==='back'&&!RP._interior?belt:Math.min(belt,1.5);let tx=-1,ty=0;   // carrying fuel in off the entrance needs no feeder speed (1706 inherited 9995's 6 m/s and drove it into the pile)
+    if((RS.feeding||RS.rollersOn&&(H.route==='back'&&!RP._interior||o.hx>front-0.22))&&o.hz<hopFloorNear(o.hx)+BALL_R+0.03){/* 9995's own powered floor runs with its intake; an imported turret robot inherits its route from 9995's profile but not that floor (1706's pile churned at 11 cm/s with the intake held) */const bs=RS.feeding?Math.max(belt,feedSpeed()):H.route==='back'&&!RP._interior?belt:Math.min(belt,1.5);let tx=-1,ty=0;   // carrying fuel in off the entrance needs no feeder speed (1706 inherited 9995's 6 m/s and drove it into the pile)
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
       if((RS.feeding||RS.shoot)&&H.route==='back'){const dy=hopFeedOf(o).y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
       else if((RS.feeding||RS.shoot)&&H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*bs-o.hvx)*14;fy+=(ty*bs-o.hvy)*14;}
