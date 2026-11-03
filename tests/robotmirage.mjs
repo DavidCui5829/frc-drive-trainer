@@ -30,7 +30,7 @@ const ok = /stowed/.test(R.base) && R.yaw === 2 && R.n === 6 && T('turret').leng
 // Verify the geometry roles and the receiving compartment, not just the number of labels.
 assert.ok(T('turret').every(m=>Math.abs(m.axis[1])>.99));
 assert.ok(T('hood').every(m=>Math.abs(m.axis[2])>.99));
-const ui=await page.evaluate(async()=>{const E=RI_EDITOR;__ri.go(3);E.vals.closed=false;__ri.go(3);
+const ui=await page.evaluate(async()=>{const E=RI_EDITOR;__ri.go(3);E.vals.closed=false;E.vals.top='net';__ri.go(3);
   const C=E.hopperRegion,m=__ri.hopperMech(),old=m.travel,initial=E.vals.netLength;
   m.travel+=.1;__ri.go(3);const extended=E.vals.netLength;m.travel=old;
   const slider=document.querySelector('[data-v="netLength"]');slider.value=String(initial-.05);slider.dispatchEvent(new Event('input'));
