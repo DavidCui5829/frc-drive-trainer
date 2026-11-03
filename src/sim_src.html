@@ -3794,12 +3794,29 @@ function glbBytes(u){let p=GLB_DL.get(u);if(!p){p=fetch(u).then(r=>{if(!r.ok)thr
 // does this GLB use Draco mesh compression? (its JSON chunk names the extension)
 function glbDraco(b){if(b.byteLength<20)return false;const v=new DataView(b),n=v.getUint32(12,true);return n<=b.byteLength-20&&new TextDecoder().decode(new Uint8Array(b,20,n)).includes('KHR_draco_mesh_compression');}
 const ALLI={red:0xd8343c,blue:0x2350d8};
-function diamondPlate(){const S2=256,c=document.createElement('canvas');c.width=c.height=S2;const g=c.getContext('2d');
-  const gr=g.createLinearGradient(0,0,S2,S2);gr.addColorStop(0,'#aab0b7');gr.addColorStop(0.5,'#c3c8ce');gr.addColorStop(1,'#a3a9b0');g.fillStyle=gr;g.fillRect(0,0,S2,S2);
-  for(let i=0;i<5000;i++){const v=150+Math.random()*60|0;g.fillStyle=`rgba(${v},${v+3},${v+8},0.25)`;g.fillRect(Math.random()*S2,Math.random()*S2,2,1);}
-  const n=8,st=S2/n;for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++){const cx=ix*st+st/2,cy=iy*st+st/2,a=((ix+iy)%2?1:-1)*Math.PI/4;g.save();g.translate(cx,cy);g.rotate(a);
-    g.fillStyle='rgba(60,64,70,0.55)';g.fillRect(-st*0.36+1.5,-st*0.07+1.5,st*0.72,st*0.14);g.fillStyle='#e6e9ec';g.fillRect(-st*0.36,-st*0.07,st*0.72,st*0.14);g.fillStyle='rgba(255,255,255,0.7)';g.fillRect(-st*0.34,-st*0.07,st*0.68,st*0.04);g.restore();}
-  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;}
+/* aluminium tread plate (driver station lower panels, photo): raised bars about 2.5 cm apart, each at 90 degrees to its
+   neighbours, on a brushed sheet. The colour, a normal map from the bars' height (so they catch the arena lights as you
+   move) and a roughness map (worn shiny tops, duller sheet) come from one height drawing. One 0.35 m tile repeats. */
+function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;const N=512,n=14,st=N/n,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
+  const H=mk(),h=H.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,N,N);
+  const bar=(g,cx,cy,a,f)=>{g.save();g.translate(cx,cy);g.rotate(a);const w=st*0.74,t=st*0.2;g.beginPath();g.ellipse(0,0,w/2,t/2,0,0,Math.PI*2);f(g,w,t);g.restore();};
+  const cells=[];for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++)cells.push([ix*st+st/2,iy*st+st/2,((ix+iy)%2?1:-1)*Math.PI/4]);
+  // height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam
+  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){h.filter='blur('+blur+'px)';h.fillStyle=`rgb(${v},${v},${v})`;
+    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(h,cx+ox,cy+oy,a,g=>g.fill());}
+  h.filter='none';const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
+  // colour: brushed sheet (fine horizontal streaks), bars a little brighter on top
+  const C=mk(),g=C.getContext('2d');g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
+  for(let i=0;i<2600;i++){const v=150+Math.random()*80|0,y=Math.random()*N;g.fillStyle=`rgba(${v},${v+2},${v+6},${0.08+Math.random()*0.12})`;g.fillRect(Math.random()*N-40,y,40+Math.random()*160,1);}
+  const cd=g.getImageData(0,0,N,N),c=cd.data;
+  const NM=mk(),nm=NM.getContext('2d'),nd=nm.createImageData(N,N),RM=mk(),rm=RM.getContext('2d'),rd=rm.createImageData(N,N),k=3.2;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*N+x)*4,e=ht(x,y),dx=(ht(x+1,y)-ht(x-1,y))*k,dy=(ht(x,y+1)-ht(x,y-1))*k,l=Math.hypot(dx,dy,1);
+    nd.data[q]=(-dx/l*0.5+0.5)*255;nd.data[q+1]=(dy/l*0.5+0.5)*255;nd.data[q+2]=(1/l*0.5+0.5)*255;nd.data[q+3]=255;
+    const r=0.46-0.2*e;rd.data[q]=rd.data[q+1]=rd.data[q+2]=r*255;rd.data[q+3]=255;
+    const b=1+0.14*e;c[q]=Math.min(255,c[q]*b);c[q+1]=Math.min(255,c[q+1]*b);c[q+2]=Math.min(255,c[q+2]*b);}
+  g.putImageData(cd,0,0);nm.putImageData(nd,0,0);rm.putImageData(rd,0,0);
+  const tex=(cv,srgb)=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
+  return diamondPlate.T={map:tex(C,true),normalMap:tex(NM),roughnessMap:tex(RM)};}
 // split the field's polycarbonate: driver station panels below the shelf become diamond-plate aluminium
 function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g.index;if(!ix)return false;o.updateMatrixWorld(true);const v=new THREE.Vector3(),M4=o.matrixWorld;
   const d=pa.normalized?(pa.array instanceof Int16Array?32767:pa.array instanceof Uint16Array?65535:pa.array instanceof Int8Array?127:255):1;
@@ -3810,7 +3827,7 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
   const uv=new Float32Array(pa.count*2);for(let k=0;k<pa.count;k++){uv[2*k]=wp[3*k+1]/0.35;uv[2*k+1]=wp[3*k+2]/0.35;}
   g.setAttribute('uv',new THREE.BufferAttribute(uv,2));const all=new (I.length>65535?Uint32Array:Uint16Array)(A.length+B.length);all.set(A,0);all.set(B,A.length);g.setIndex(new THREE.BufferAttribute(all,1));
   g.clearGroups();g.addGroup(0,A.length,0);g.addGroup(A.length,B.length,1);
-  const metal=new THREE.MeshStandardMaterial({map:diamondPlate(),color:0xffffff,metalness:0.7,roughness:0.36,side:THREE.DoubleSide,flatShading:true});
+  const D=diamondPlate(),metal=new THREE.MeshStandardMaterial({map:D.map,normalMap:D.normalMap,normalScale:new THREE.Vector2(1,1),roughnessMap:D.roughnessMap,color:0xffffff,metalness:0.85,roughness:1,side:THREE.DoubleSide,flatShading:true});
   o.material=[glass,metal];o.castShadow=false;return true;}
 // field polycarbonate (Lexan) is a little metallic and glossy so it picks up the roof lights from the environment map
 /* chase camera see-through: a soft window in the field along the line from the camera to the robot. Field parts above
@@ -3949,6 +3966,22 @@ function buildHubGraphics(){if(FM!=='rebuilt')return;let tex=hubGraphicTex();con
 /* REBUILT driver stations (the AndyMark CAD provides the walls and the 30 cm shelf at 0.89 m): what a team puts on the
    shelf, from a photo of 5829's station: the laptop on an aluminium stand running the Elastic dashboard, a black and a
    green Xbox controller, the FMS e-stop box, a velcro strip along the shelf and the ethernet / USB cables */
+/* the white sponsor panel across each driver station, facing the field (field photo / AndyMark CAD): the FIRST mark and
+   the field sponsors' names in their colours, drawn once and shared */
+function sponsorMat(){if(sponsorMat.M)return sponsorMat.M;const c=document.createElement('canvas');c.width=2048;c.height=180;const g=c.getContext('2d'),H=c.height,mid=H/2;
+  g.fillStyle='#f7f7f5';g.fillRect(0,0,c.width,H);g.fillStyle='#d9d9d6';g.fillRect(0,H-6,c.width,6);g.fillRect(0,0,c.width,4);
+  const first=(x,s)=>{g.save();g.translate(x,mid);g.fillStyle='#1a5fb4';g.fillRect(-0.15*s,-0.42*s,0.84*s,0.84*s);   // FIRST mark: blue square, red triangle, white circle
+    g.fillStyle='#e01b24';g.beginPath();g.moveTo(-1.15*s,0.42*s);g.lineTo(-0.62*s,-0.48*s);g.lineTo(-0.1*s,0.42*s);g.closePath();g.fill();
+    g.fillStyle='#fff';g.strokeStyle='#222';g.lineWidth=0.07*s;g.beginPath();g.arc(-0.12*s,0.04*s,0.37*s,0,Math.PI*2);g.fill();g.stroke();g.restore();};
+  const word=(t,x,col,font,w)=>{g.fillStyle=col;g.font=font;g.textBaseline='middle';g.textAlign='center';g.fillText(t,x,mid+2,w);};
+  first(150,92);word('FIRST',300,'#222','italic 900 64px Arial, sans-serif',190);
+  word('Honeywell',610,'#e01b24','900 70px Arial, sans-serif',300);
+  word('EMERSON',925,'#1a5fb4','700 56px Arial, sans-serif',230);g.fillStyle='#888';g.fillRect(1052,mid-34,4,68);word('NI',1110,'#2b2b2b','900 64px Arial, sans-serif',90);
+  word('molex',1335,'#d0202a','italic 800 72px Arial, sans-serif',210);
+  word('optimum',1600,'#1c1c1c','700 62px Arial, sans-serif',240);
+  first(1780,58);g.fillStyle='#222';g.font='800 28px Arial, sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText('FIRST',1830,mid-26,150);g.fillText('ROBOTICS',1830,mid+2,190);g.fillText('COMPETITION',1830,mid+30,200);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  return sponsorMat.M=new THREE.MeshStandardMaterial({map:t,roughness:0.6,metalness:0,side:THREE.DoubleSide});}
 function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
   const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.55,metalness:0.1},o||{}));
   const alu=mat(0xc9ced3,{metalness:0.8,roughness:0.32}),blk=mat(0x141518,{roughness:0.6}),grn=mat(0x58d23a,{roughness:0.45}),gry=mat(0xd6d8da,{roughness:0.7}),
@@ -3968,6 +4001,7 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       // local frame per station: x out from the wall (toward the driver), y to the driver's left, z up
       const P=new THREE.Group();P.position.copy(fp(x,y,0));P.rotation.y=side==='blue'?Math.PI:0;G.add(P);const mid=(SHELF_X0+SHELF_X1)/2;
       box(1.66,0.05,0.003,velcro,0.25,0,SHELF_Z+0.0015,P);                                   // velcro strip along the shelf
+      {const m=new THREE.Mesh(new THREE.PlaneGeometry(1.70,0.15),sponsorMat());m.position.set(-0.035,0.80,0);m.rotation.y=-Math.PI/2;P.add(m);}   // sponsor panel facing the field, along the top of the metal
       box(0.40,0.27,0.012,alu,mid,0,SHELF_Z+0.006,P);                                          // laptop stand
       box(0.355,0.24,0.018,blk,mid+0.03,0,SHELF_Z+0.021,P);                                     // laptop base
       box(0.30,0.09,0.002,mat(0x26282d),mid+0.055,0,SHELF_Z+0.031,P);                          // keyboard
