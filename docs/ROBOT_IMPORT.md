@@ -112,6 +112,21 @@ below is specific to one team.
 | Shooter lanes | spread across the measured width | 4 at +-0.22, +-0.075 m |
 | Feed floor speed while shooting | at least rate / lanes x 0.30 m/s | 2.55 m/s |
 
+**Robot types the import has to handle by itself** (no owner input; add a case here when a new kind shows up)
+
+| Variation | Handled by |
+|---|---|
+| CAD exported Z-up or Y-up, robot about as tall as it is long (9128) | editor tries the other up axis when the wheels are not on the floor (4 contact groups); front from the intake's motion |
+| Every part split into one mesh per face (9128: 72 000 meshes) | `partRecords` joins meshes under one part node before rollers are fitted |
+| Wheels and drums as one part with hub and end plugs | `circleOf` falls back to a round cross-section with most points on the rim |
+| Shooter: flywheel + second roller (2910) | `shooterGap` roller pair, ranked high and on the shooting side |
+| Shooter: flywheel + fixed back plate / hood (9128) | `plateGap`: the CAD cut through the wheel, the channel where the plate keeps a ball's width, its upper end is the exit |
+| Turret shooter, stowed sideways or with no fitted rollers (1706) | `turretGap` on the turret's own parts (also turned a quarter turn); else over the turret axis |
+| Closed roof / net / open top / clear Lexan cover / folding flopper above the trench | Hopper top Open / Net / Closed from the CAD; clear roof or parts above the trench over the hopper = flopper |
+| Hopper with gaps, open top | the CAD holds the fuel at the sides, fuel leaves through gaps and over an open top (`hopSpill`) |
+| Thin side plates | a fuel pushed into one goes back into the hopper |
+| Team bumpers and lettering | kept from the CAD (`nativeBumpers`); fabric takes the alliance colour when it differs |
+
 **Same physics for every imported robot**
 
 - Intake: takes fuel across the full roller width; fuel stuck against a really full hopper (90 %) is rolled back out of

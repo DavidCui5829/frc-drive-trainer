@@ -158,7 +158,11 @@ async function readFiles(files){
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=o.filter(x=>x!==f);}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
     Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,poseFiles:[],poseFile:null,built:null});
-    registry();suggest();place(true);go(1);
+    registry();suggest();place(true);
+    /* up axis: the box-shape guess fails for a robot about as tall as it is long (9128 came in upside down). If the wheels
+       are not on the floor (4 contact groups), try the other axis and keep it when it puts them there */
+    if(src.type==='glb'){const wheels=()=>Object.keys((E.M&&E.M.modules)||{}).length;if(wheels()!==4){const was=E.orient.up;E.orient.up=was==='y'?'z':'y';place(true);if(wheels()!==4){E.orient.up=was;place(true);}}}
+    go(1);
     const n=E.mechs.length,big=src.bytes>20e6&&!src.base.userData.packed;
     status((src.base.userData.flat?`Its parts are not in sub-assemblies (OptimizeGLB's Flatten or Join was on): parts are picked one piece at a time, and a moved export cannot be paired by assembly. For easier picking, compress it again with Flatten and Join off. `:'')+`Read <b>${h(src.name)}</b>: ${fmtTris(E.meshes.reduce((a,e)=>a+e.n,0))} triangles, ${src.bytes<1e5?Math.max(1,Math.round(src.bytes/1e3))+' kB':(src.bytes/1e6).toFixed(1)+' MB'}.`+(n?` Found ${n} mechanism${n>1?'s':''}${src.type==='as'?' (one per component)':' by name'}: check them under Mechanisms.`:'')+(big?` Large file: ${OGB} with Draco on makes it smaller and quicker to read (see the tip above).`:''),!!src.base.userData.flat);}
   catch(e){console.warn(e);status('Could not read that CAD: '+h(e.message||e),true);}
@@ -209,7 +213,7 @@ function owners(){const key=E.reg+'|'+E.mechs.map(m=>m.id+':'+m.ver+':'+m.sel.le
 // triangle records per owner, in the robot frame: the fixed robot, and each mechanism
 function groups(O,M){const key=frameKey(M);if(E.groupCache&&E.groupCache.O===O&&E.groupCache.key===key)return E.groupCache.result;const fixed=[],mech=E.mechs.map(()=>[]);
   for(const e of E.meshes){const a=O.get(e),c=trisOf(e,M,key);let one=a[0],same=true;for(let t=1;t<a.length;t++)if(a[t]!==one){same=false;break;}
-    const put=(w,ix)=>{if(w<0||!ix.length)return;const r={V:c.V,ix,color:c.color,twoSided:c.twoSided};if(w===0)fixed.push(r);else mech[w-1].push(r);};
+    const put=(w,ix)=>{if(w<0||!ix.length)return;const r={V:c.V,ix,color:c.color,twoSided:c.twoSided,part:e.mesh.parent};if(w===0)fixed.push(r);else mech[w-1].push(r);};
     if(same){put(one,c.ix);continue;}
     const cnt=new Map();for(let t=0;t<a.length;t++)cnt.set(a[t],(cnt.get(a[t])||0)+1);const arr=new Map(),fill=new Map();for(const [w,n] of cnt){arr.set(w,new Uint32Array(n*3));fill.set(w,0);}
     for(let t=0;t<a.length;t++){const w=a[t],A=arr.get(w);let f=fill.get(w);A[f++]=c.ix[t*3];A[f++]=c.ix[t*3+1];A[f++]=c.ix[t*3+2];fill.set(w,f);}
@@ -236,13 +240,18 @@ function place(recenter){if(recenter)setShift([0,0,0]);
   /* a hopper covered over the top mostly by clear plastic has a 'hopper flopper' (9128): a thin Lexan sheet resting on the
      fuel. It acts like a net (a trench bar pushes it down over a part-full hopper; a full one does not fit under), so it is
      not a closed roof, and the robot's own height for the trench is that of its solid parts */
-  E.flopper=!!E.hopperRegion&&E.topCover>0.8&&E.hopperRegion.solidCover<0.5;
+  E.flopper=!!E.hopperRegion&&E.topCover>0.8&&E.hopperRegion.solidCover<0.5;E.flopTop=null;
+  /* or by position (owner, 9128): what stands above the trench opening over the hopper folds down under the bar (9128's
+     cage, its 'front_hopper_flopper' and 'Rear_Net_Holder'); the robot is only as tall as the rest of it */
+  {const H=E.hopperRegion,T=0.565;if(H){let solid=0,flop=0;for(const q of r.all){const V=q.V;for(const i of q.ix){const x=V[i*3],y=V[i*3+1],yl=-V[i*3+2];
+      if(y>T&&x>=H.x0-0.06&&x<=H.x1+0.06&&yl>=H.y0-0.06&&yl<=H.y1+0.06){if(y>flop)flop=y;}else if(y>solid)solid=y;}}
+    if(flop>T&&solid<=T+0.005){E.flopper=true;E.flopTop=solid;}}}
   const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
   {const gk=frameKey(frameMatrix())+'|'+E.reg+'|'+kind();if(E.shooterGapKey!==gk){E.shooterGapKey=gk;/* a turret's shooter is on the turret: search only its own parts and the hoods riding on it (over the whole robot, 1706's
       intake rollers at the front were taken for the shooter: 0.42 m out, 0.27 m up) */
     const tu=kind()==='turret'?E.mechs.find(m=>m.type==='turret'):null,ti=tu?E.mechs.indexOf(tu):-1,
       recs=ti>=0?r.mech[ti].concat(...E.mechs.map((m,i)=>m.parent===tu.id?r.mech[i]:[])):r.all;
-    const g=!recs.length?null:tu?turretGap(recs,tu.pivot):RC.shooterGap(recs,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;}}
+    const pr=partRecords(recs),g=!pr.length?null:tu?turretGap(pr,tu.pivot):RC.shooterGap(pr,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;}}
   syncAutoValues();view3d();}
 // Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
 function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
@@ -395,6 +404,14 @@ function turretGap(recs,pivot){let last=null;
     for(const dir of [1,-1]){const g=RC.shooterGap(R,{direction:dir});last=g;if(!g||!g.method)continue;const px=q?pivot[2]:pivot[0];
       return {...g,offset:(g.x-px)*(Math.abs(g.dirX)>0.2?Math.sign(g.dirX):1),turned:!!q,method:'turret roller gap'};}}
   return last;}
+/* the CAD's parts as single records: some exports split every part into one mesh per face (9128: 72 000 meshes, most of
+   them two triangles), and a roller's circle cannot be fitted to one face of it, so the shooter's rollers went unseen.
+   Meshes under the same part node are joined (only the vertices their triangles use) */
+function partRecords(recs){const by=new Map();for(const r of recs){const k=r.part||r;let L=by.get(k);if(!L)by.set(k,L=[]);L.push(r);}
+  const out=[];for(const L of by.values()){if(L.length===1){out.push(L[0]);continue;}let n=0;for(const r of L)n+=r.ix.length;
+    const V=new Float32Array(n*3),ix=new Uint32Array(n);let k=0;for(const r of L)for(const i of r.ix){V[k*3]=r.V[i*3];V[k*3+1]=r.V[i*3+1];V[k*3+2]=r.V[i*3+2];ix[k]=k;k++;}
+    out.push({V,ix,color:L[0].color});}
+  return out;}
 // a turret's muzzle offset: from the turret axis to the fuel at release, along the shot (negative: behind the axis)
 function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.offset;
   // no rollers found on the turret: the fuel is fed up through the turret and leaves over its axis (1706: owner-measured
@@ -740,10 +757,10 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
   const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
-  if(v.finish)P.finish='real';else delete P.finish;
+  if(v.finish)P.finish='real';else delete P.finish;P.nativeBumpers=true;   // the CAD's own bumpers and lettering (the fabric takes the alliance colour when it differs)
   // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
   if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;   // open: no net, nothing above the pile
-  if(E.flopper&&E.hopperRegion.solidTop>0.2&&v.top==='net'){P.flopper=true;P.height=P.heightCAD=+Math.min(P.height,E.hopperRegion.solidTop).toFixed(4);}else delete P.flopper;
+  if(E.flopper&&v.top==='net'){const h=E.flopTop!=null?E.flopTop:E.hopperRegion.solidTop;P.flopper=true;if(h>0.2)P.height=P.heightCAD=+Math.min(P.height,h).toFixed(4);}else delete P.flopper;
   if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.hop&&P.netZone){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
@@ -930,5 +947,5 @@ window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];
     if(c)c.node.rotation.y=st?st.turret:0;if(hc)hc.node.rotation.z=(T.hoodSign||1)*(((st?st.hoodDeg:sh.hoodMin)||sh.hoodMin)-sh.hoodMin)*DEG;});};
-window.__ri={E,netLimits,autoNet,shooterExit,hopperMech,addPose,motion,parseGLB,topCover,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
+window.__ri={partRecords:r=>partRecords(r),reframe:()=>reframe(),records:()=>{const g=groups(owners(),frameMatrix());return {fixed:g.fixed,mech:g.mech};},E,netLimits,autoNet,shooterExit,hopperMech,addPose,motion,parseGLB,topCover,buildModel,makeProfile,saveDraft,startTest,endTest,register,readFiles,go,addMech,pickAt,grow,boxSelect,addPartFile,kind,owners,view3d,undo,boxParts,boxPreview};
 })();

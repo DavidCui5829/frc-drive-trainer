@@ -1031,9 +1031,9 @@ function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop())
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){if(RP.flopper)return Math.max(RP.height,flopperTop());return RP._base?RP._base.height:RP.height;}
 /* a 'hopper flopper' (a Lexan sheet resting on the fuel, 9128): over a part-full hopper a trench bar pushes it and the fuel
-   down; once the hopper is (nearly) full the pile cannot go down, so the robot is as tall as the pile under the sheet,
+   down; once the pile under it stands above the trench opening it cannot go down, so the robot is as tall as the pile,
    less the few cm the sheet and the foam give, and does not fit under */
-function flopperTop(){return RS.held>=0.85*(RP.cap||1)&&RS.fuelTop?RS.fuelTop-0.03:0;}   // 9995: 22.2 in, under the 22.25 in trench
+function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own height decides (a deep hopper holds a lot below the trench line)   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
@@ -4285,15 +4285,23 @@ function bumperShell(root){if(root.userData.shell)return root.userData.shell;con
   if(out.length)for(const o of BM){const part=splitMesh(root,o,(x,y,z)=>{const p=[x,y,z];return cov.some(c=>c.sg*p[c.a]>c.O-0.12&&p[c.u]>=c.lo&&p[c.u]<=c.hi);});if(part)part.userData.bumperCovered=true;}
   return out;}
 function buildRealRobot(bot,colorMat,label){
-  bumperShell(ROBOT3D);  // first, so the clone carries the split CAD bumper
+  const native=!!RP.nativeBumpers;
+  if(!native)bumperShell(ROBOT3D);  // first, so the clone carries the split CAD bumper
   const grp=new THREE.Group();const R=ROBOT3D.clone(true);grp.add(R);
   const bmat=colorMat.clone();bmat.map=fabricTex;bmat.roughness=0.82;bmat.flatShading=true;const bmatF=bmat;
-  R.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='bumper')o.material=o.geometry.attributes.normal?bmat:bmatF;});
+  /* an imported robot keeps its own bumpers and lettering: on the alliance of its CAD bumper colour the fabric keeps that
+     colour, on the other one only the fabric takes the alliance colour (owner) */
+  const blueish=c=>c.b>c.r,allyBlue=blueish(colorMat.color);
+  R.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='bumper')return;
+    if(native){const m=blueish(o.material.color)===allyBlue?o.material.clone():bmat.clone();m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
+    o.material=o.geometry.attributes.normal?bmat:bmatF;});
+  if(!native){   // the sim's own bumper pads and number (built-in robots; imports keep the CAD's)
   {const sh=bumperShell(ROBOT3D);if(sh.length){R.traverse(o=>{if(o.isMesh&&o.userData.bumperCovered)o.visible=false;});for(const g of sh){const sm=new THREE.Mesh(g,bmat);sm.castShadow=sm.receiveShadow=true;grp.add(sm);}}}
   // fabric backing just inside each bumper face: seals hairline seams left where the CAD lettering was
   {const yb=(bot.bumperBottom||0.036)+0.064;for(const [x,z,r,wd] of [[bot.hx-0.002,0,Math.PI/2,2*bot.hy-0.02],[-bot.hx+0.002,0,-Math.PI/2,2*bot.hy-0.02],[0,-bot.hy+0.002,Math.PI,2*bot.hx-0.02],[0,bot.hy-0.002,0,2*bot.hx-0.02]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(wd,0.07),bmat);p.position.set(x,yb-0.004,z);p.rotation.y=r;grp.add(p);}}
   const tex=numberTex(label),nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
   for(const [x,z,r,wd] of [[bot.hx+0.003,0,Math.PI/2,0.46],[-bot.hx-0.003,0,-Math.PI/2,0.46],[0,-bot.hy-0.003,Math.PI,0.5],[0,bot.hy+0.003,0,0.5]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(wd,wd*0.25),nm);p.position.set(x,(bot.bumperBottom||0.036)+0.064,z);p.rotation.y=r;grp.add(p);}
+  }
   const modGroups=[];const MC=MODS3D.clone(true);const nodes=MC.children.filter(o=>/^mod_\d$/.test(o.name));
   bot.mods.forEach(md=>{const node=nodes.find(o=>Math.sign(o.userData.cadX)===Math.sign(md.px)&&Math.sign(-o.userData.cadY)===Math.sign(-md.py));if(!node)return;
     node.position.set(md.px,0,-md.py);grp.add(node);const k=node.name.slice(4);const steer=node.getObjectByName('steer_'+k);const wheelNode=steer.getObjectByName('wheel_'+k);

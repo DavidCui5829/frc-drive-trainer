@@ -157,10 +157,17 @@ function circleOf(V, ix) { // Kasa fit of the (x,y) cross-section of a lateral-a
   for (let c = 0; c < 3; c++) { let p = c; for (let r = c+1; r < 3; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c],A[p]] = [A[p],A[c]]; if (Math.abs(A[c][c]) < 1e-12) return null;
     for (let r = 0; r < 3; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 4; k++) A[r][k] -= f * A[c][k]; } }
   const D = A[0][3]/A[0][0], E = A[1][3]/A[1][1], F = A[2][3]/A[2][2], cx = -D/2, cy = -E/2, r = Math.sqrt(Math.max(0, cx*cx + cy*cy - F));
-  if (!(r > 0.012 && r < 0.12)) return null; let err = 0; const bins = new Set();
-  for (let k = 0; k < P.length; k += 2) { const dx = P[k]-cx, dy = P[k+1]-cy; err += (Math.hypot(dx,dy) - r) ** 2; bins.add(Math.floor((Math.atan2(dy,dx)+Math.PI)/(Math.PI/6))); }
-  if (Math.sqrt(err / m) > 0.06 * r || bins.size < 5) return null;
-  return { x: cx, y: cy, r, z0, z1 };
+  const fit = (r > 0.012 && r < 0.12) ? (() => { let err = 0; const bins = new Set();
+    for (let k = 0; k < P.length; k += 2) { const dx = P[k]-cx, dy = P[k+1]-cy; err += (Math.hypot(dx,dy) - r) ** 2; bins.add(Math.floor((Math.atan2(dy,dx)+Math.PI)/(Math.PI/6))); }
+    return Math.sqrt(err / m) <= 0.06 * r && bins.size >= 5; })() : false;
+  if (fit) return { x: cx, y: cy, r, z0, z1 };
+  /* a whole wheel or drum as one part (hub, spokes, end plugs: points inside the rim spoil the fit, 9128's shooter drum):
+     round in its cross-section, with most points on the rim all the way round */
+  const bx = (x0 + x1) / 2, by = (y0 + y1) / 2, br = (x1 - x0 + y1 - y0) / 4;
+  if (!(br > 0.02 && br < 0.12) || Math.abs((x1 - x0) - (y1 - y0)) > 0.1 * Math.max(x1 - x0, y1 - y0)) return null;
+  let rim = 0; const bins = new Set();
+  for (let k = 0; k < P.length; k += 2) { const dx = P[k]-bx, dy = P[k+1]-by, d = Math.hypot(dx, dy); if (d > 0.85 * br && d < 1.12 * br) { rim++; bins.add(Math.floor((Math.atan2(dy,dx)+Math.PI)/(Math.PI/6))); } }
+  return rim >= 0.4 * m && bins.size >= 10 ? { x: bx, y: by, r: br, z0, z1 } : null;
 }
 function shooterGap(records, opts = {}) {
   const D = 0.150, dir = opts.direction || -1, floor = opts.floor ?? 0.15, raw = [];
@@ -186,10 +193,43 @@ function shooterGap(records, opts = {}) {
     const rank = a.r * 4 + last.ov + last.y * 3 + dir * last.x * 1.5;
     if (!best || rank > best.rank) best = { rank, flywheel: a, gap: last, gaps };
   }
-  if (!best) return { rollers: wide.length };
+  if (!best) { const pg = plateGap(wide, records, dir, D); if (pg) return { ...pg, rollers: wide.length }; return { rollers: wide.length }; }
   const g = best.gap, width = g.z1 - g.z0, lanes = Math.max(1, Math.floor((width + 0.02) / 0.15));
   return { x: g.x, z: g.y, y: -(g.z0 + g.z1) / 2, width, lanes, method: 'roller gap', dirX: g.tx, dirZ: g.ty, flywheel: { x: best.flywheel.x, y: best.flywheel.y, r: best.flywheel.r }, rollers: wide.length };
 }
+/* A flywheel with a fixed plate (a hood that does not move) instead of a second roller (9128): the ball is squeezed
+   between the wheel and the plate and leaves at the plate's end. The CAD is cut through the wheel's middle; around the
+   wheel, the plate's distance per 4 degrees gives the channel (a ball's width, squeezed), and the exit is the channel's
+   upper end. */
+function plateGap(wide, records, dir, D) {
+  const cands = wide.filter(q => q.r >= 0.035 && q.y > 0.25).sort((a, b) => (b.y * 3 + dir * b.x * 1.5 + b.r * 4) - (a.y * 3 + dir * a.x * 1.5 + a.r * 4));
+  for (const a of cands.slice(0, 3)) {
+    const zc = (a.z0 + a.z1) / 2, N = 90, far = new Float64Array(N).fill(Infinity), reach = a.r + 0.3;
+    for (const rec of records) { const V = rec.V, n = triCount(rec);
+      for (let t = 0; t < n; t++) { const i0 = corner(rec, t, 0), i1 = corner(rec, t, 1), i2 = corner(rec, t, 2), P = [[V[i0], V[i0+1], V[i0+2]], [V[i1], V[i1+1], V[i1+2]], [V[i2], V[i2+1], V[i2+2]]];
+        if (Math.min(P[0][2], P[1][2], P[2][2]) > zc || Math.max(P[0][2], P[1][2], P[2][2]) < zc) continue;
+        if (Math.min(P[0][0], P[1][0], P[2][0]) > a.x + reach || Math.max(P[0][0], P[1][0], P[2][0]) < a.x - reach || Math.min(P[0][1], P[1][1], P[2][1]) > a.y + reach || Math.max(P[0][1], P[1][1], P[2][1]) < a.y - reach) continue;
+        // the triangle cut by the plane z = zc: a segment in (x, y)
+        const pts = []; for (const [p, q] of [[P[0], P[1]], [P[1], P[2]], [P[2], P[0]]]) { const dz = q[2] - p[2]; if (Math.abs(dz) < 1e-12) continue; const u = (zc - p[2]) / dz; if (u >= 0 && u <= 1) pts.push([p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]); }
+        if (pts.length < 2) continue; const [p, q] = pts;
+        // sample the segment and keep, per angle around the wheel, the nearest surface outside the wheel itself
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]), k = Math.max(1, Math.ceil(L / 0.004));
+        for (let j = 0; j <= k; j++) { const x = p[0] + (q[0] - p[0]) * j / k - a.x, y = p[1] + (q[1] - p[1]) * j / k - a.y, d = Math.hypot(x, y); if (d < a.r + 0.012 || d > reach) continue;
+          const b = Math.floor((Math.atan2(y, x) + Math.PI) / (2 * Math.PI) * N) % N; if (d < far[b]) far[b] = d; } } }
+    // the channel: angles where the plate keeps a squeezed ball's width from the wheel
+    const inC = b => far[b] - a.r >= 0.6 * D && far[b] - a.r <= 1.15 * D; let bestRun = null;
+    for (let s0 = 0; s0 < N; s0++) { if (!inC(s0) || inC((s0 + N - 1) % N)) continue; let e = s0; while (inC((e + 1) % N) && (e + 1) % N !== s0) e = (e + 1) % N; const len = (e - s0 + N) % N + 1; if (!bestRun || len > bestRun.len) bestRun = { s0, e, len }; }
+    if (!bestRun || bestRun.len < 4) continue;
+    const ang = b => (b + 0.5) / N * 2 * Math.PI - Math.PI, at = b => { const th = ang(b), g = far[b] - a.r; return { th, x: a.x + Math.cos(th) * (a.r + g / 2), y: a.y + Math.sin(th) * (a.r + g / 2), g }; };
+    const A = at(bestRun.s0), B = at(bestRun.e), ex = B.y >= A.y ? B : A, other = ex === B ? A : B;
+    // leaving along the wheel's tangent, away from the rest of the channel
+    let tx = -Math.sin(ex.th), ty = Math.cos(ex.th); if ((ex.x - other.x) * tx + (ex.y - other.y) * ty < 0) { tx = -tx; ty = -ty; }
+    const width = a.z1 - a.z0, lanes = Math.max(1, Math.floor((width + 0.02) / 0.15));
+    return { x: ex.x, z: ex.y, y: -zc, width, lanes, method: 'flywheel and plate', dirX: tx, dirZ: ty, flywheel: { x: a.x, y: a.y, r: a.r }, arcDeg: bestRun.len * 360 / N };
+  }
+  return null;
+}
+
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
 // point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
 function hopperRegion(meshes, M, options = {}) {
