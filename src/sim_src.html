@@ -1846,7 +1846,8 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
      leaves through real gaps and a heaped open top spills over the side; out past the frame it is loose on the field */
   if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;
     // a net (or flopper) over the hopper holds the fuel heaped above the rim: it does not roll out over the side walls
-    const z=netZone();if(z&&o.hz>z.rim-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
+    // a flopper's cage comes down to the robot's own height (its bars are too thin for the CAD field): it holds from there
+    const z=netZone();if(z&&o.hz>(RP.flopper?Math.min(z.rim,RP.height):z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
   if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
