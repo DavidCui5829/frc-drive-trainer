@@ -1033,6 +1033,9 @@ function bodyHeight(){if(RP.flopper)return Math.max(RP.height,flopperTop());retu
 /* a 'hopper flopper' (a Lexan sheet resting on the fuel, 9128): over a part-full hopper a trench bar pushes it and the fuel
    down; once the pile under it stands above the trench opening it cannot go down, so the robot is as tall as the pile,
    less the few cm the sheet and the foam give, and does not fit under */
+/* a flopper robot's moving parts (9128: the cage rides on the hopper that slides out with the intake) fold under the
+   trench like the rest of the flopper: nothing counts above the robot's own height (which grows with the pile) */
+function flopperClip(b,pts){if(!b.isPlayer||!RP.flopper)return pts;const h=bodyHeight();return pts.map(p=>p[3]>h?[p[0],p[1],p[2],Math.max(p[2],h),...p.slice(4)]:p);}
 function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own height decides (a deep hopper holds a lot below the trench line)   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
@@ -1098,7 +1101,7 @@ function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return nu
   out.length=n;RS.hoodPoints={pr,u,a,tx,ty,points:out,pool,cells};return out;}
 function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
-  const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=RobotContacts.wallPoints(b),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
+  const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
   for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,bz+x*sp+y*sr+z1*cz);
   const wallSd=wallPts.length?(wallTop<=bodyHeight()+.001?sd:wallTop<=.62?FMAP.sdfH||sd:FMAP.sdfT||FMAP.sdfH||sd):null;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,hsd=hp&&hp.length?FMAP.sdfTr:null;  // a raised hood: checked against the trench roof too
@@ -1817,7 +1820,10 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   const frontLimit=front-R;if(o.hx>frontLimit){RS.jam=Math.max(RS.jam,o.hx-frontLimit);o.hx=frontLimit;if(o.hvx>0)o.hvx=-o.hvx*e;}
   /* an imported robot with its CAD: its own panels hold the fuel at the sides (hopperCADContact), not the hopper box, so fuel
      leaves through real gaps and a heaped open top spills over the side; out past the frame it is loose on the field */
-  if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
+  if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;
+    // a net (or flopper) over the hopper holds the fuel heaped above the rim: it does not roll out over the side walls
+    const z=netZone();if(z&&o.hz>z.rim-R){if(o.hy<z.y0+R){o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;}if(o.hy>z.y1-R){o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}}
+    if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;}
   if(o.hy>H.y1-R){o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;}}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
