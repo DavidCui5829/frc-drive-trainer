@@ -550,6 +550,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   <div class="pm-list" id="pmList">
     <button class="pm-item" data-pm="resume">Resume</button>
     <button class="pm-item" data-pm="restart" id="pmRestart">Restart match</button>
+    <button class="pm-item" data-pm="end" id="pmEnd" hidden>End match</button>
     <button class="pm-item" data-pm="settings">Settings</button>
     <button class="pm-item" data-pm="controls">Controls</button>
     <button class="pm-item" data-pm="menu" id="pmMenu">Quit to main menu</button>
@@ -630,7 +631,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mhint">Drag to place it, hold <kbd>J</kbd> or <kbd>L</kbd> to turn it. <span id="startRule"></span></div>
       </div>
         <div class="mlab" style="margin-top:14px">Practice match AUTO</div>
-        <div class="mseg2 small apick" id="spAuto"><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button><button data-a="skip">Skip AUTO</button><button data-a="pp">PathPlanner</button></div>
+        <div class="mseg2 small apick" id="spAuto"><button data-a="drive">I drive</button><button data-a="pp">PathPlanner</button></div>
       </div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" data-nav="rules">Rules</button><button class="mbig2" data-nav="settings">Settings</button><button class="mbig2 go" id="spGo">Start match</button></footer>
@@ -655,14 +656,12 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <canvas class="rprev" id="p1Prev" width="520" height="200"></canvas>
         <div class="mlab">Alliance</div><div class="mall" id="p1All"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
         <div class="mseg2 small" id="p1St"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
-        <div class="mseg2 small apick" id="p1Auto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
       </div>
       <div class="pcard mpl" id="mpP2"><div class="mplh"><span class="pn">P2</span><b>Player 2</b><span class="mpin" id="p2In"></span></div>
         <div class="mlab">Robot</div><div class="mseg2" id="p2Rob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
         <canvas class="rprev" id="p2Prev" width="520" height="200"></canvas>
         <div class="mlab">Alliance</div><div class="mall" id="p2All"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
         <div class="mseg2 small" id="p2St"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
-        <div class="mseg2 small apick" id="p2Auto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
       </div>
       <div class="pcard mpctl"><h3>Controls</h3><p>Two drivers, one screen. Pick who uses what; with controllers each player has the normal controller layout (<kbd>H</kbd> shows it).</p>
         <div class="mlab">Inputs</div><div class="mseg2 small" id="spInput"><button data-v="auto">Auto</button><button data-v="kbpad">P1 keyboard · P2 controller</button><button data-v="padpad">Two controllers</button><button data-v="kb">Both on keyboard</button></div>
@@ -673,7 +672,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <tr><td>Shoot</td><td><kbd>Space</kbd></td><td><kbd>Enter</kbd></td></tr>
           <tr><td>Brake</td><td><kbd>X</kbd></td><td><kbd>/</kbd></td></tr>
           <tr><td>Camera</td><td><kbd>C</kbd></td><td><kbd>\</kbd> or D-pad ↑</td></tr>
-          <tr><td>Chase cam front / back</td><td colspan="2">Right stick press</td></tr></table>
+          <tr><td>Chase view: turn 180° (driving turns with it)</td><td colspan="2">Right stick press · V</td></tr></table>
       </div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="mpFree">Free drive</button><button class="mbig2 go" id="mpGo">Start splitscreen match</button></footer>
@@ -713,7 +712,6 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-me"><canvas id="onPrevL" width="300" height="170"></canvas>
             <div class="lby-mei"><div class="mlab">Your robot</div><div class="lby-rob" id="lbyRob"></div>
               <div class="mseg2 small" id="lbyRobs"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
-              <div class="mseg2 small apick" id="lbyAuto"><span class="lb">AUTO</span><button data-a="drive">I drive</button><button data-a="shoot">Robot auto</button><button data-a="off">Hold still</button></div>
               <div class="netrow"><span class="mlab">Driving as</span><b id="netName2"></b><button class="mlink" id="netRename2">Change</button></div></div></div>
         </div>
       </div>
@@ -853,6 +851,9 @@ let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('dr
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
+if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
+// expert tuning taken out of Settings (it confused drivers): these stay at the tested values; moi follows the robot
+for(const k of ['bumperIn','mu','battR','supplyLimit','slipCurrent','steerKP','steerKD','pro','vectors','netStats','defSpeed'])if(k in DEFAULTS)S[k]=DEFAULTS[k];   // Robot auto, Hold still and Skip AUTO are gone: you drive AUTO, or your PathPlanner auto does
 if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
@@ -1252,7 +1253,7 @@ function applyRequest(b){
     const ms=S.speedAt12;
     if(!b.isPlayer||RP.kind==='none'){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}
     if(S.fieldCentric||!b.isPlayer){
-      const op=b.isPlayer?(S.alliance==='red'?Math.PI:0):0;
+      const op=b.isPlayer?(S.alliance==='red'?Math.PI:0)+(camMode==='chase'&&look.chaseFront?Math.PI:0):0;   // the chase view flipped to face the robot: field-oriented driving flips with it, so pushing up still drives away from the camera
       const fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
       const h=b.th-b.offset;
       vx=fx*Math.cos(h)+fy*Math.sin(h);vy=-fx*Math.sin(h)+fy*Math.cos(h);
@@ -2808,9 +2809,9 @@ function refUiReset(){REFUI.pins=[];REFUI.pinKey='';REFUI.flags=[];}
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
 // rebindable keys (Settings → Keyboard), stored as KeyboardEvent.code so they follow the key's position, not the layout
-const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'KeyE',intake:'ShiftLeft',shoot:'Space',eject:'KeyO',retract:'KeyG',brake:'KeyX',slow:'KeyZ',seed:'KeyF',reset:'KeyR',view:'KeyC',pause:'KeyP',hideUI:'KeyU'};
+const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'KeyE',intake:'ShiftLeft',shoot:'Space',eject:'KeyO',retract:'KeyG',brake:'KeyX',slow:'KeyZ',seed:'KeyF',reset:'KeyR',view:'KeyC',flip:'KeyV',pause:'KeyP',hideUI:'KeyU'};
 const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
-  ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
+  ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['flip','Chase view: turn 180° (driving turns with it)'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
 const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
@@ -2835,6 +2836,7 @@ addEventListener('keydown',e=>{
   else if(k==='\\'&&SPLIT&&!SPLIT.online&&SPLIT.c[1]){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
   else if(ec===kbCode('pause'))togglePause();
   else if(ec===kbCode('hideUI'))toggleUI();
+  else if(ec===kbCode('flip'))chaseFlip();
   else if(k==='h')helpOpen?closeHelp():openHelp();
   else if(k==='1'||k==='2'||k==='3')setStation(+k);
   else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
@@ -3338,27 +3340,15 @@ $('ppRepX').onclick=()=>{$('ppRep').hidden=true;};
 // AUTO for the robot whose code is running (S = that robot's settings). Single player: any mode. Splitscreen and rooms:
 // each driver picks for their own robot (I drive / Robot auto / Hold still); the match is shared, so no Skip, and
 // PathPlanner autos are single player. Anything not set, or a PathPlanner auto that cannot run: the default, I drive.
-const AUTO_SHARED=['drive','shoot','off'],autoShared=m=>AUTO_SHARED.includes(m)?m:DEFAULTS.autoMode,AUTO_NAME={drive:'I drive',shoot:'Robot auto',off:'Hold still',skip:'Skip AUTO',pp:'PathPlanner'};
+const AUTO_SHARED=['drive'],autoShared=m=>AUTO_SHARED.includes(m)?m:DEFAULTS.autoMode,AUTO_NAME={drive:'I drive',pp:'PathPlanner'};
 function autoModeNow(){const m=S.autoMode;if(SPLIT)return autoShared(m);
   if(m==='pp'&&!PPA.lib.autos[PPA.sel||S.ppAuto])return DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}   // anything not set (or a PathPlanner auto that cannot run): the default, I drive
-function autoRoutine(){const P=player,h=hubOf(ownAl());if(!hasMech()||autoModeNow()==='off'){P.req={type:'brake'};RS.shoot=false;RS.want=false;return;}
-  const SH=RP.shot,red=ownAl()==='red',sx=red?-1:1,clear=Math.max(P.hx,P.hy)+0.3,xSafe=(red?L-RB.zoneX:RB.zoneX)-sx*clear;
-  RS.want=false;
-  if(!RS.autoBacked){const off=sx*(P.x-xSafe);if(off>0.02){const v=Math.min(2.0,0.4+3*off);P.req={type:'auto',fx:-sx*v,fy:0,w:0};RS.shoot=false;return;}RS.autoBacked=true;}
-  const dWant=Math.max(SH.hubMin+0.7,2.1),dx=P.x-h.x,dy=P.y-h.y,d=Math.hypot(dx,dy)||1;
-  let tx=h.x+dx/d*dWant,ty=h.y+dy/d*dWant;if(sx*(tx-xSafe)>0)tx=xSafe;ty=clamp(ty,P.hy+0.3,W-P.hy-0.3);
-  const ex=tx-P.x,ey=ty-P.y,e=Math.hypot(ex,ey);
-  if(e>0.08&&!RS.autoShooting){const v=Math.min(2.2,3*e);P.req={type:'auto',fx:ex/e*v,fy:ey/e*v,w:0};RS.shoot=false;}
-  else{RS.autoShooting=true;RS.shoot=RS.held>0;P.req={type:'field',vx:0,vy:0,w:0};}}
 function robotPeriodic(){
   // a PathPlanner auto (Autos screen) runs the robot during AUTO; it is cancelled when AUTO ends or the match restarts
   if(PPA.run&&(!(match.on&&match.phase==='auto')||PPA.run.matchT0!==match.t0))ppaStop();
   const am=autoModeNow();
   if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&am==='pp'){if(!PPA.run&&!(PPA.last&&PPA.last.matchT0===match.t0))ppaStart();if(PPA.run&&!PPA.run.fatal){ppaPeriodic();return;}}
   if(match.on&&match.phase==='auto'&&(stick.lx||stick.ly||stick.rx||stick.a||stick.b||RS.want||RS.shoot||RS.eject||RS.retract))RS.autoTaken=true;
-  if(match.on&&match.phase==='auto'&&FM==='rebuilt'&&am!=='drive'&&!RS.autoTaken){autoRoutine();RS.aligning=false;
-    if(RS.shoot&&RP.kind==='dumper'&&S.autoAlign!==false){const A=autoAlignReq(S.speedAt12,maxAngRate(player));if(A){player.req=A;RS.aligning=true;}}
-    else if(RS.shoot&&RP.kind==='turret')player.req={type:'brake'};return;}
   RS.autoShooting=false;
   // RobotContainer bindings
   const MaxSpeed=S.speedAt12*(S.speedLimit||100)/100, MaxAng=maxAngRate(player);
@@ -4705,7 +4695,8 @@ function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf
 function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
-function fullReset(){if(ONL.role==='client'){hideResults();return;}  // the host restarts online matches
+function fullReset(){if(netLive()&&match.on&&!match.over){toast('To end the match: Esc / View, then End match');return;}   // online, a match ends early only from the pause menu
+  if(ONL.role==='client'){hideResults();return;}  // the host restarts online matches
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
   const each=fn=>{if(SPLIT)splitEach(fn);else fn();};each(()=>{RS.want=RS.shoot=RS.eject=RS.retract=false;});
   if(match.on){match.on=false;$('b-match').click();}
@@ -4726,11 +4717,17 @@ function pmCur(){const L=pmItems();return Math.max(0,L.findIndex(b=>b.classList.
 function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=true;const online=typeof netLive==='function'&&netLive(),client=ONL.role==='client';
   if(!online)paused=true;$('pausedTag').hidden=true;
   $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':'Free drive';
-  $('pmRestart').hidden=client;$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
+  const live=online&&match.on&&!match.over;$('pmRestart').hidden=client||live;$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
+  $('pmEnd').hidden=!(live&&ONL.role==='host');$('pmEnd').title='Ends the match for everyone and brings the room back';
   $('pauseMenu').hidden=false;pmSel(0);}
 function closePause(){if(!pmOpen)return;pmOpen=false;$('pauseMenu').hidden=true;paused=false;$('pausedTag').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
 function pmDo(a){if(a==='resume')closePause();else if(a==='restart'){closePause();fullReset();}else if(a==='settings')openSettings();else if(a==='controls')openHelp();
-  else if(a==='menu'){closePause();openMenu();}}
+  else if(a==='menu'){closePause();openMenu();}
+  else if(a==='end'){closePause();netEndMatch();}}
+/* online: the host ends the match early for everyone and the whole room goes back to the room screen (the only way to end a
+   match early online) */
+function netEndMatch(){if(ONL.role!=='host')return;if(match.on)$('b-match').click();splitReset();netBroadcast({t:'room'});toRoom();}
+function toRoom(){if(pmOpen)closePause();if(typeof hideResults==='function')hideResults();openMenu();nav('online');netUi();}
 document.querySelectorAll('#pmList .pm-item').forEach(b=>{b.onclick=()=>pmDo(b.dataset.pm);b.onmouseenter=()=>pmSel(pmItems().indexOf(b));});
 $('pauseMenu').addEventListener('click',e=>{if(e.target.id==='pauseMenu')closePause();});
 function pauseKey(e,k){if(k==='escape'||k==='p'){closePause();return;}if(k==='h'){openHelp();return;}
@@ -4749,7 +4746,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?(autoModeNow()==='skip'?140:20):135;match.phase=FM==='rebuilt'?(autoModeNow()==='skip'?'teleop':'auto'):'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -4974,7 +4971,7 @@ const SCHEMA=[
   {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
   {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
   {g:'Match',tab:'general'},
-  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive during AUTO (default)'],['shoot','Robot backs up and shoots its preload'],['off','Robot holds still'],['skip','Skip AUTO, teleop only'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
+  {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive (default)'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
   {k:'hpThrow',l:'Human players throw into the hub',t:'check',hint:'Each outpost\'s human player throws fuel into their hub while it is active (corral fuel first). With a robot of theirs waiting at the outpost they dump the chute for it instead. Off: they only feed robots.'},
@@ -4982,7 +4979,6 @@ const SCHEMA=[
   {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
   {g:'Sound',tab:'general'},
   {k:'sound',l:'Robot sounds',t:'check',rebuild:13,hint:'Drivetrain whine, crowd, scoring and contact sounds.'},
-  {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
@@ -4991,7 +4987,6 @@ const SCHEMA=[
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
-  {k:'defSpeed',l:'Defender speed',t:'range',min:1.5,max:5,step:0.1,u:'m/s'},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Graphics',tab:'display'},
   {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
@@ -5009,23 +5004,13 @@ const SCHEMA=[
   {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
   {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
-  {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
-  {k:'moi',l:'Rotational inertia',t:'range',min:2,max:10,step:0.1,u:'kg·m²',rebuild:1},
-  {k:'bumperIn',l:'Bumper outer size',t:'range',min:30,max:36,step:0.25,u:'in',rebuild:1},
-  {k:'mu',l:'Wheel grip (μ)',t:'range',min:0.8,max:1.5,step:0.01,u:''},
-  {k:'battR',l:'Battery + wiring resistance',t:'range',min:12,max:45,step:1,u:'mΩ'},
   {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (resets sag).'},
-  {g:'Drivetrain (TunerConstants)',tab:'robot'},
+  {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
   {k:'maxRot',l:'MaxAngularRate (custom)',t:'range',min:0.25,max:2.5,step:0.05,u:'rot/s'},
-  {k:'supplyLimit',l:'Drive supply limit',t:'range',min:20,max:80,step:1,u:'A'},
-  {k:'slipCurrent',l:'Slip current (stator)',t:'range',min:40,max:150,step:1,u:'A'},
-  {k:'steerKP',l:'Steer kP',t:'range',min:20,max:150,step:1,u:''},
-  {k:'steerKD',l:'Steer kD',t:'range',min:0,max:1,step:0.01,u:''},
-  {k:'pro',l:'Simulate Pro + CAN FD',t:'check',hint:'FusedCANcoder steer feedback at 1 kHz and 250 Hz module updates instead of 100 Hz.'},
   {g:'Keyboard',tab:'keyboard'},
   {k:'_keys',t:'keys'},
   {g:'Controller',tab:'controller',st:'pad'},
@@ -5528,6 +5513,7 @@ function netClientData(d,receivedAt){if(!d)return;
   if(d.t==='roster'){ONL.roster=d.r||[];if(SPLIT)for(const c of SPLIT.c.slice(1)){const r=ONL.roster.find(x=>x.id===c.netId);if(r)c.name=r.name;}netUi();return;}
   if(d.t==='seat'&&SPLIT){const A=SPLIT.c[0];netInCtx(A,()=>{const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;if(ch)rebuildRobots();if(!match.on){spawnPlayer();if(hasMech())resetMech();}});saveS();buildSigns();netUi();drawStart();return;}
   if(d.t==='go'){if(menuOpen&&mScreen==='online'&&!settingsOpen())closeMenu();else toast('The match started');return;}
+  if(d.t==='room'){toRoom();toast('The host ended the match');return;}
   if(d.t==='pong'){const r=performance.now()-d.c;if(r>0&&r<5000)ONL.rtt=ONL.rtt*0.7+r*0.3;return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
@@ -5831,7 +5817,7 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
   const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));}
   const k=rkey(),I=RINFO[k];$('lbyRob').innerHTML=`<b>${esc(I.num)}</b><span>${esc(I.name)}</span>`;
   document.querySelectorAll('#lbyRobs button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});
-  $('netSwitch').disabled=lock;$('netMatch').hidden=!host;$('netFree').hidden=!host||!match.on;$('netMatch').textContent=match.on?'Restart match':'Start match';
+  $('netSwitch').disabled=lock;$('netMatch').hidden=!host||match.on&&!match.over;$('netFree').hidden=true;$('b-match').hidden=netLive();$('netMatch').textContent=match.on?'Restart match':'Start match';
   $('netDrive').textContent=match.on?'Back to the match':host?'Drive':'Drive while you wait';
   $('netLobbyHint').textContent=match.on?'A match is running. Seats and robots change between matches.':host?'Teammates can drive while they wait. Start the match when everyone is in.':'Drag your robot on the field to pick your starting spot. The host starts the match.';}
 document.querySelectorAll('#onRob button').forEach(b=>b.onclick=()=>{if(ONL.pend||netLive())return;netChangeRobot(b.dataset.k);});
