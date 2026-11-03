@@ -1,0 +1,25 @@
+[
+ {
+  "date": "2026-11-03",
+  "title": "Robot import, 9128 and the field",
+  "items": [
+   "Brownout is now a setting, off by default: the battery still sags, but the robot never cuts out unless you turn it on (Settings).",
+   "Hopper flopper stays squashed the whole time it is under the trench bar (it used to pop up when the bar was between the points it checked).",
+   "Fuel no longer hangs at the outer edges of an imported robot's intake: the intake takes it across its full width.",
+   "New: this What's new page. Every update to the site is listed here.",
+   "Hopper flopper (9128): sways when the robot speeds up or brakes, more front to back than side to side, and squashes down under the trench bar. Re-import 9128 to see it move.",
+   "A full 9128 drives under the trench: the bar pushes the extra fuel off the top. 9128 can also start under the trench.",
+   "Trench: no more jumping or being thrown back and forth under the bar; a thin trench post no longer slips into the robot before it is felt.",
+   "Sliding hoppers stop when they reach something solid instead of shoving the robot (5829 used to move at the match start).",
+   "Fuel no longer shows through the solid side plates of imported robots, and stays clear of the robot's parts.",
+   "Fuel in the hopper settles instead of sloshing, grips the walls in hard turns, and still packs to full while you intake.",
+   "Field walls are smooth: no bumps from the posts and brackets along the perimeter.",
+   "The extended intake only hits things it actually touches, and picks up fuel across its real width.",
+   "Fuel pinned against a wall rolls past the robot instead of catching on it.",
+   "Robot import: the robot type (turret or chassis shooter) is found from the moved export. Fuel capacity goes up to 120.",
+   "Review links: Back to editor copies the robot into your own draft on any computer, so you can change it, test it and submit it.",
+   "Tower lane assist works for every robot, imported ones included.",
+   "Multiplayer: robots no longer move by themselves at the start of AUTO."
+  ]
+ }
+]

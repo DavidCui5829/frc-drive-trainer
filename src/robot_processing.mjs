@@ -21,7 +21,8 @@ export async function optimizeRobot(input, options, progress=()=>{}) {
   fixed.forEach((r,i)=>{const [kp,fl]=flopSplit(r.V,sorted.parts[i].keep);add('chassis',ck(r.color),r.color,r.V,kp,r.twoSided);if(fl)add('chassis','flop_'+ck(r.color),r.color,r.V,fl,r.twoSided);if(isFab(r.color))add('chassis','bumper',[...(sorted.bumperColor||[.1,.1,.1]),1],r.V,sorted.parts[i].bumper,r.twoSided);else{const B=meas.bumper,V=r.V,ix=sorted.parts[i].bumper,lt=[],ot=[];   // lettering: on the bumper's outer face (9128's digits are flat decals on it); never reduced past recognition
     for(let t=0;t<ix.length;t+=3){let x=0,z=0;for(let k=0;k<3;k++){x+=V[ix[t+k]*3];z+=V[ix[t+k]*3+2];}x/=3;z/=3;const face=B&&(x<B.x0+0.012||x>B.x1-0.012||z<B.z0+0.012||z>B.z1-0.012);(face?lt:ot).push(ix[t],ix[t+1],ix[t+2]);}
     add('chassis','letter_'+ck(r.color),r.color,V,Uint32Array.from(lt),r.twoSided);add('chassis',ck(r.color),r.color,V,Uint32Array.from(ot),r.twoSided);}});
-  mech.forEach((list,i)=>list.forEach(r=>add('m'+i,ck(r.color),r.color,r.V,r.ix,r.twoSided)));
+  // a flopper riding on a sliding mechanism (9128's cage on its hopper slide) is split from it too: it slides with it, and squashes
+  mech.forEach((list,i)=>{const lin=['hopper','slide','linear'].includes(options.mechs&&options.mechs[i]&&options.mechs[i].type);list.forEach(r=>{const [kp,fl]=lin?flopSplit(r.V,r.ix):[r.ix,null];add('m'+i,ck(r.color),r.color,r.V,kp,r.twoSided);if(fl)add('m'+i,'flop_'+ck(r.color),r.color,r.V,fl,r.twoSided);});});
   const welded=[];let done=0;
   for(const b of buckets.values()){
     progress('Joining CAD parts',++done,buckets.size);
@@ -67,6 +68,7 @@ export async function encodeRobot(result, options, encoder, progress=()=>{}) {
   let flopNode=null;
   for(const m of result.meshes){const i=m.group==='chassis'?-1:+m.group.slice(1);let target=i<0?chassis:nodes[i]?.inner;if(!target)continue;
     if(i<0&&m.key.startsWith('flop_')){if(!flopNode){flopNode=doc.createNode('flopper');chassis.addChild(flopNode);}target=flopNode;}
+    else if(i>=0&&m.key.startsWith('flop_')){const n=nodes[i];if(!n.flop){n.flop=doc.createNode('flopper_'+i);n.inner.addChild(n.flop);}target=n.flop;}
     let material=materials.get(m.key);if(!material){const tr=clear.has(colorKey(m.color));material=doc.createMaterial(m.key).setBaseColorFactor([...m.color.slice(0,3),tr?.32:1]).setMetallicFactor(0).setRoughnessFactor(tr?.15:.6).setDoubleSided(!!(tr||m.twoSided)).setExtras({riColor:colorKey(m.color),riTwoSided:!!m.twoSided});if(tr)material.setAlphaMode('BLEND');materials.set(m.key,material);}else if(m.twoSided){material.setDoubleSided(true);material.setExtras({...material.getExtras(),riTwoSided:true});}
     const pos=doc.createAccessor().setBuffer(buffer).setType('VEC3').setArray(m.V),normal=doc.createAccessor().setBuffer(buffer).setType('VEC3').setArray(m.N),index=doc.createAccessor().setBuffer(buffer).setType('SCALAR').setArray(m.V.length/3<65536?Uint16Array.from(m.ix):m.ix);
     const primitive=doc.createPrimitive().setAttribute('POSITION',pos).setAttribute('NORMAL',normal).setIndices(index).setMaterial(material);target.addChild(doc.createNode(m.key).setMesh(doc.createMesh(m.key).addPrimitive(primitive)));

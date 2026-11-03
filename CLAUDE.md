@@ -9,6 +9,8 @@ Project specifics:
   deployed). Run the headless tests in `tests/` (`bash tests/run_all.sh`, or one script: `node tests/<name>.mjs dist`).
   Run browser tests one at a time: SwiftShader is slow, and parallel runs time out.
 - Robot models come from `pipeline/build_robot.mjs`; after a rebuild, check them with `node tests/robotcheck.mjs`.
+- Every deployed change gets a line in `src/changelog.json` (the site's What's new page): plain words for drivers,
+  newest entry first; start a new entry (date + title) for a new day.
 - Always commit, push and deploy changes for this simulator (the owner asked for every change to be deployed). A push to
   `main` deploys Cloudflare by itself; then deploy the Vercel copy (the address that works on the school network):
   `python3 build.py`, then `npx vercel deploy --prod` from `dist/vercel-cf` (project `drive-trainer-5829`), and check

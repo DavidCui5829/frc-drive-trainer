@@ -98,6 +98,10 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   measured top its inner sides hold fuel for every robot (no bulging through CAD cut-outs).
 - Import: robot type comes from the moved export (autoKind: a part turning about the vertical axis = turret, else
   chassis-aimed) until the user picks one. Capacity slider 8-120.
+- What's new page: src/changelog.json (newest first), embedded by build.py as window.CHANGELOG; a dot on the menu item
+  until the newest entry is opened. Brownout is a setting (S.brownout, default off). Intake width: intakeHalfW() for
+  both the mouth and capture. Flopper squash samples the bar every 4 cm; flopper parts on a sliding mechanism get
+  their own flopper_N node (re-import).
 - Field perimeter: robots meet one flat wall face (flatPerimeter: x 0.03 / 16.51, y 0.015 / 8.055 m); the alliance-wall
   posts made 2 cm bumps when sliding along it. Fuel keeps the detailed wall (buildSDF(H,true)).
   flopper by position, reduction that never refuses a robot (and never reduces the bumper lettering), native bumpers.

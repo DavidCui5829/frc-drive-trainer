@@ -156,7 +156,12 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .mscr{animation:mIn .18s ease-out}#results.on{animation:mIn .28s ease-out}@keyframes mIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.mscr,#results.on{animation:none}}
 #scr-home{justify-content:center;padding-bottom:28px;position:relative}
-#verTag{position:absolute;right:clamp(16px,4vw,72px);bottom:12px;color:var(--fg-3);font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.02em;user-select:text}
+/* What's new */
+.news{max-width:760px;display:flex;flex-direction:column;gap:var(--sp-5);margin-bottom:var(--sp-5)}
+.news article h3{margin:0 0 6px;font:700 18px var(--f-body);color:var(--fg)}.news article time{display:block;color:var(--fg-3);font-size:13px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.news ul{margin:0;padding-left:20px;color:var(--fg-2);line-height:1.5}.news li{margin:4px 0}
+.newsdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent,#f5c542);margin-left:8px;vertical-align:middle}
+#verTag{cursor:pointer;position:absolute;right:clamp(16px,4vw,72px);bottom:12px;color:var(--fg-3);font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.02em;user-select:text}
 .mseason{font:500 clamp(16px,2.2vh,22px) var(--f-body);color:var(--fg-2);margin:0 0 6px 6px}
 /* team logo (assets/logo.png when present) */
 .tlogo{display:none;object-fit:contain}.has-logo .tlogo{display:inline-block}
@@ -604,6 +609,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <button class="mitem" data-nav="plan">Training plan</button>
       <button class="mitem" data-nav="settings">Settings</button>
       <button class="mitem" data-nav="controls">Controls</button>
+      <button class="mitem" data-nav="news" id="hNews">What's new<span class="newsdot" id="newsDot" hidden></span></button>
     </div>
     <div class="mfootnote" id="homeNote"></div>
     <div id="verTag"></div>
@@ -782,6 +788,13 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
   </section>
 
+  <section class="mscr" id="scr-news" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
+    <h2 class="mh">What's new</h2>
+    <div class="news" id="newsList"></div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
+  </section>
+
   <section class="mscr" id="scr-replays" hidden>
     <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
     <h2 class="mh rp-title">Replays</h2>
@@ -855,7 +868,7 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
@@ -1057,7 +1070,8 @@ function flopperStep(dt,alx,aly){const F=RS.flop||(RS.flop={dx:0,dy:0,vx:0,vy:0,
   const tx=clamp(-alx*0.006,-0.07,0.07),ty=clamp(-aly*0.002,-0.025,0.025);
   F.vx+=(wf*wf*(tx-F.dx)-2*zf*wf*F.vx)*dt;F.vy+=(wf*wf*(ty-F.dy)-2*zf*wf*F.vy)*dt;F.dx+=F.vx*dt;F.dy+=F.vy*dt;
   const G=RP._flopGeo;let ct=1;if(G&&RS.nearBar){const P=player,c=Math.cos(P.th),s=Math.sin(P.th);let oh=9;
-    for(const [lx,ly] of [[G.x0,G.z0],[G.x1,G.z0],[G.x0,G.z1],[G.x1,G.z1],[(G.x0+G.x1)/2,(G.z0+G.z1)/2]]){const wx=P.x+lx*c-ly*s,wy=P.y+lx*s+ly*c,h=overheadAt(wx,wy);if(h>0.3&&h<oh)oh=h;}
+    // every 4 cm over the flopper (its corners and centre missed the 16 cm trench bar most of the time: the flopper popped up under it)
+    const nx=Math.max(2,Math.ceil((G.x1-G.x0)/0.04)),ny=Math.max(2,Math.ceil((G.z1-G.z0)/0.08));for(let i=0;i<=nx;i++)for(let j=0;j<=ny;j++){const lx=G.x0+(G.x1-G.x0)*i/nx,ly=G.z0+(G.z1-G.z0)*j/ny,wx=P.x+lx*c-ly*s,wy=P.y+lx*s+ly*c,h=overheadAt(wx,wy);if(h>0.3&&h<oh)oh=h;}
     if(oh<9){const top=oh-(P.tz||0)-0.005,low=G.y0+0.02;ct=clamp((top-G.y0)/(G.y1-G.y0),clamp((low-G.y0)/(G.y1-G.y0),0.05,1),1);}}
   F.vc+=(wc*wc*(ct-F.c)-2*zc*wc*F.vc)*dt;F.c=clamp(F.c+F.vc*dt,0.05,1);}
 function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own height decides (a deep hopper holds a lot below the trench line)   // 9995: 22.2 in, under the 22.25 in trench
@@ -1671,12 +1685,14 @@ function intakeThroat(){const H=RP.hop,I=RP.intake;if(!H||!I)return null;const f
   if(T&&T.ax===ax&&T.az===az&&T.bx===x&&T.bz===z&&T.y0===y0&&T.y1===y1)return T;
   return RS.throat=RobotIntake.channel({ax,az,bx:x,bz:z,y0,y1});
 }
+// how far out to each side the rollers take fuel: an import's real intake width (9128: 0.69 m, inherited halfW 0.30)
+function intakeHalfW(P){const I=RP.intake;return Math.max(I.halfW,P&&P.app&&RP._interior&&P.app.hw?P.app.hw-0.02:0);}
 function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H||!T||RS.held+Q.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3)return false;
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,x=dx*c+dy*s,y=-dx*s+dy*c,z=o.z-(b.tz||0);
   // the rollers grab fuel anywhere across their width; the side plates funnel it in to the channel (hopper width).
   // Checking the channel width here left fuel in the outer 4 cm of each side of the mouth neither grabbed nor bounced
   // off: the robot pushed it along in front of the intake corner (14-17 % of single fuel driven at, all robots)
-  if(Math.abs(y)>RP.intake.halfW)return false;const yc=clamp(y,T.y0,T.y1);
+  if(Math.abs(y)>intakeHalfW(b))return false;const yc=clamp(y,T.y0,T.y1);   // the same width the mouth uses: fuel let into the mouth but refused here hung in the intake (9128)
   if(!RobotIntake.atInlet({hx:x,hy:yc,hz:z},T))return false;
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-yc,q.hz-z)<2*BALL_R)return false;
   if(Q.length>=2*Math.max(2,Math.floor((T.y1-T.y0+2*BALL_R)/0.15))&&Q.some(q=>(q.stuckT||0)>0.25))return false;   // backed up against the hopper: at most two rows across the rollers (2910's channel filled with 12 fuel against a full hopper); fuel flowing through is not limited
@@ -2421,7 +2437,7 @@ function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
-    const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=Math.max(I.halfW,P.app&&RP._interior&&P.app.hw?P.app.hw-0.02:0);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
+    const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   if(SPLIT)useCtx(SPLIT.c[0]);
@@ -3580,7 +3596,7 @@ function step(){
   battery.ah+=I*PH/3600;
   const voc=K.Voc-0.18*battery.ah;
   battery.V=voc-battery.Isum*S.battR/1000;
-  if(!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('Brownout',true);}
+  if(S.brownout&&!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('Brownout',true);}if(!S.brownout)battery.brown=false;   // brownout is a setting, off by default
   if(battery.brown&&battery.V>7.5&&simTime-battery.brownT>0.1)battery.brown=false;
 }
 
@@ -4385,11 +4401,12 @@ function buildRealRobot(bot,colorMat,label){
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
   if(netOn()&&RP.hop&&RP._base&&!RP.flopper)grp.userData.net=buildNet(grp);   // a flopper is the robot's own Lexan, no net drawn
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
-  {const fl=R.getObjectByName('flopper');if(fl&&RP.flopper){grp.userData.flopper=fl;grp.updateMatrixWorld(true);const b3=new THREE.Box3().setFromObject(fl),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();b3.applyMatrix4(inv);
+  {const fls=[];R.traverse(o=>{if(/^flopper(_\d+)?$/.test(o.name))fls.push(o);});if(fls.length&&RP.flopper){grp.userData.flopper=fls;grp.updateMatrixWorld(true);const b3=new THREE.Box3(),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();for(const fl of fls)b3.union(new THREE.Box3().setFromObject(fl));b3.applyMatrix4(inv);
     RP._flopGeo={x0:b3.min.x,x1:b3.max.x,y0:Math.max(0.3,Math.min(b3.min.y,0.565)),y1:b3.max.y,z0:-b3.max.z,z1:-b3.min.z};}}
   grp.userData.mods=modGroups;return grp;}
 // the flopper node's shape: its top shifted by the spring state, squeezed down under a bar (about its base)
-function flopperPose(mesh){const N=mesh.userData.flopper;if(!N||!RP.flopper)return;const G=RP._flopGeo,F=RS.flop;if(!G||!F)return;const h=Math.max(0.05,G.y1-G.y0),kx=F.dx/h,kz=-F.dy/h,sc=F.c,y0=G.y0;
+function flopperPose(mesh){const L=mesh.userData.flopper;if(!L||!RP.flopper)return;for(const N of (Array.isArray(L)?L:[L]))flopperPoseOne(N);}
+function flopperPoseOne(N){const G=RP._flopGeo,F=RS.flop;if(!G||!F)return;const h=Math.max(0.05,G.y1-G.y0),kx=F.dx/h,kz=-F.dy/h,sc=F.c,y0=G.y0;
   N.matrixAutoUpdate=false;N.matrix.set(1,kx,0,-kx*y0, 0,sc,0,y0-sc*y0, 0,kz,1,-kz*y0, 0,0,0,1);N.matrixWorldNeedsUpdate=true;}
 /* hopper slots (robot-local) for showing held fuel */
 function hopperSlots(){if(!RP.hopper)return [];if(RP._slots)return RP._slots;const H=RP.hopper,d=0.142,out=[];
@@ -5030,7 +5047,7 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
-  if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();
+  if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();if(scr==='news')newsUi();
   document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
 function homeSel(i){const L=[...document.querySelectorAll('#homeList .mitem')].filter(b=>!b.hidden);if(!L.length)return;i=(i+L.length)%L.length;L.forEach((b,j)=>b.classList.toggle('sel',j===i));homeIdx=i;}
 let homeIdx=0;
@@ -5229,6 +5246,7 @@ const SCHEMA=[
   {g:'Match',tab:'general'},
   {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive (default)'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
+  {k:'brownout',l:'Brownout',t:'check',hint:'Off: the battery still sags under load, but the robot never cuts out. On: below 6.75 V the roboRIO disables the robot until the battery recovers, as on a real robot.'},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
   {k:'hpThrow',l:'Human players throw into the hub',t:'check',hint:'Each outpost\'s human player throws fuel into their hub while it is active (corral fuel first). With a robot of theirs waiting at the outpost they dump the chute for it instead. Off: they only feed robots.'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
@@ -5454,7 +5472,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
     let I=physBot(P,PH,battery.V,enabled);histPush(P);
     if(tick%4===0)collideBot(P);
     I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;battery.ah+=I*PH/3600;battery.V=K.Voc-0.18*battery.ah-battery.Isum*S.battR/1000;
-    if(!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('P'+(c.i+1)+' brownout',true);}
+    if(S.brownout&&!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('P'+(c.i+1)+' brownout',true);}if(!S.brownout)battery.brown=false;
     if(battery.brown&&battery.V>7.5&&simTime-battery.brownT>0.1)battery.brown=false;}
   useCtx(A);
   if(tick%80===0){matchTick(0.02);refStep(0.02);}
@@ -6043,7 +6061,13 @@ function repVideoStop(keep){const r=REP.video;if(r){r._keep=keep;try{r.stop();}c
    back. A newer deploy must be loaded before playing on: in the menus a screen asks for the reload (nothing else can be
    used); during a match, a replay video or an online room it shows a banner and asks once that is over. */
 const UPD={newer:false,saving:0};
-{const v=window.VERSION||{},el=$('verTag');if(el){el.textContent=(v.v?'v'+v.v:'dev')+(window.BUILD?' · '+window.BUILD.slice(0,7):'');el.title=v.date?'Version '+v.v+', built '+v.date+(window.BUILD?' (build '+window.BUILD+')':''):'';}}   // version, bottom right of the home screen   // saving: score / replay uploads still going (the reload waits for them)
+/* What's new: window.CHANGELOG (src/changelog.json, newest first); a dot on the menu item until the newest entry is seen */
+const NEWS_KEY='dt_news_seen';function newsId(){const c=window.CHANGELOG||[];return c.length?c[0].date+'|'+c[0].title:'';}
+function newsSync(){const d=$('newsDot');if(!d)return;let seen='';try{seen=localStorage.getItem(NEWS_KEY)||'';}catch(e){}d.hidden=!newsId()||seen===newsId();}
+function newsUi(){const L=$('newsList');if(!L)return;const c=window.CHANGELOG||[];L.innerHTML=c.length?c.map(e=>`<article><h3>${esc(e.title||'Update')}</h3><time>${esc(e.date||'')}</time><ul>${(e.items||[]).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></article>`).join(''):'<p>No changes listed yet.</p>';
+  try{localStorage.setItem(NEWS_KEY,newsId());}catch(e){}newsSync();}
+newsSync();
+{const v=window.VERSION||{},el=$('verTag');if(el){el.onclick=()=>nav('news');el.textContent=(v.v?'v'+v.v:'dev')+(window.BUILD?' · '+window.BUILD.slice(0,7):'');el.title=v.date?'Version '+v.v+', built '+v.date+(window.BUILD?' (build '+window.BUILD+')':''):'';}}   // version, bottom right of the home screen   // saving: score / replay uploads still going (the reload waits for them)
 function updCheck(){if(!window.BUILD||!(/^https?:$/.test(location.protocol)||window.__updTest))return;
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.build&&d.build!==window.BUILD){UPD.newer=true;updShow();}}).catch(()=>{});}
 function updShow(){if(!UPD.newer)return;const busy=(match.on&&!match.over)||!!REP.video||UPD.saving>0;$('updBan').hidden=!busy;$('updDlg').hidden=busy;}   // online too: the match finishes, then everyone reloads
