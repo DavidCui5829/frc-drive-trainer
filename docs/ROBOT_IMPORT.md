@@ -76,3 +76,49 @@ Why (b) is not a drop-in: `halsim_ws_server` mirrors only HAL devices (PWM, DIO,
   collision outline. The report lists them under "From the template robot".
 - Follow-ups: STEP input (`occt-import-js`), a browser import page, per-robot drivetrain physics, generic joints,
   PathPlanner auto playback, live robot code over NT4 (option b).
+
+## What every import gets automatically (checked against 2910's tech binder)
+
+The rule: anything the CAD shows is measured from the CAD; anything the CAD cannot show (speeds, rates) starts from a
+default derived from what was measured and stays an editable setting; the physics is the same for every robot. Nothing
+below is specific to one team.
+
+**Measured from the CAD** (editor, `src/robot_cad.js`, `src/robot_editor.js`)
+
+| What | How | 2910 measured vs binder / owner |
+|---|---|---|
+| Frame, bumpers, module positions, height, CG height | `RobotCAD.measure` | modules +-0.283 / +-0.276 m |
+| Mechanisms (intake, hopper slide, hood, turret) and their motion | moved-vs-stowed exports (`diffMotions`) | slapdown intake + sliding hopper |
+| Hopper box, closed top or net | `hopperRegion` (roof coverage by real triangles) | closed top (binder: closed-top hopper) |
+| Shooter exit point | `shooterGap`: rollers found by circle fits about the lateral axis; the last flywheel/roller gap 0.6-1.1 fuel wide on the ball path | (-0.164, 0.499) vs owner-tuned (-0.160, 0.505) |
+| Shooter width and fuel side by side | shared width of that roller pair / 0.15 m (2 cm squeeze) | 0.596 m, 4 (binder: 4-wide) |
+
+**Measured from the CAD in the sim** (per robot load, `src/sim_src.html`; needs the model's CAD contact fields)
+
+| What | How |
+|---|---|
+| Real hopper shape: walls, panels, crossbars, the shooter tower | hopper fuel collides with the chassis and hopper-part CAD (`hopperCADContact`) |
+| Floor profile (inclined feeder floor, floor rollers) | `cadFloorAt` (median of 5 points across); where there is no floor, the side panels' lower edge |
+| Floor under a fuel | the highest floor under its footprint (`hopFloorNear`), so fuel on rollers reaches the feed |
+
+**Derived defaults** (editable in the import editor)
+
+| Setting | Default | 2910 |
+|---|---|---|
+| Fire rate (chassis-aimed) | 8.5 fuel/s per measured lane | 34 (binder: 30-34) |
+| Shooter lanes | spread across the measured width | 4 at +-0.22, +-0.075 m |
+| Feed floor speed while shooting | at least rate / lanes x 0.30 m/s | 2.55 m/s |
+
+**Same physics for every imported robot**
+
+- Intake: takes fuel across the full roller width; fuel stuck against a full hopper stays in the intake (no drop),
+  at most two rows back up; hand-in at 5 m/s at most.
+- Hopper: while intaking only the entrance carries fuel (1.5 m/s at most); the whole floor runs only while feeding;
+  a packed pile settles (no bouncing, net/roof friction); foam squeeze 8 mm per contact.
+- Chassis-aimed shooter: one fuel per lane staged in the tower while not shooting (counts as carried, fires first).
+- Agitation: the intake coming in pushes only the chain of fuel pressed against it; a chain backed against the rear
+  resists (stalls at ~25), loose fuel barely slows it; it stops where the fuel behind it would not fit.
+
+**Still the owner's to set** (no CAD source): robot mass and MOI (PathPlanner), intake rate, capacity setting (the sim
+also stops at what physically fits), agitation timing, flywheel spin-up and idle, hood speed, hub range. Built-in
+robots (5829, 9995) keep their hand-tuned team-code values.

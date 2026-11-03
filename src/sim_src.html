@@ -1589,7 +1589,7 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
   // until that fuel has slid back over the tip into the hopper (trapped fuel is pushed back, toward the hopper)
   const rin=RS.slapT<RS.deploy-1e-3,into=svx*nx+svz*nz>0.02,over=rin&&into&&nz>0.3&&o.hz+nz*pen>RP.hop.top-BALL_R;   // (fuel just resting on it is not pushed)
   if(last&&rin&&into&&Math.max(pen,over?0.02:0)>RS.armJam)RS.armJam=Math.max(pen,over?0.02:0);
-  if(last&&rin&&into){RS.armTouch=(RS.armTouch||0)+1;if(o.hx<(RS.armFront??9))RS.armFront=o.hx;}
+  if(last&&rin&&into){RS.armTouch=(RS.armTouch||0)+1;if(o.hx<(RS.armFront??9))RS.armFront=o.hx;(RS.armHit||(RS.armHit=[])).push(o);}
   if(over){o.hx-=pen*0.6;if(o.hvx>-0.3)o.hvx=-0.3;}else{o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;}
   const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}
   // the spinning intake roller (the full-width tube at the arm's tip, axis SLAP_ROLL in the slapdown frame) drags the fuel
@@ -1664,7 +1664,7 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     // stranded balls that the growing pile had already lifted into usable storage space.
     // into the hopper at 5 m/s at most: it kept the rollers' speed (up to ~10 m/s) and ricocheted
     // around the hopper, knocking the pile about
-    if(handoff&&canIn){{const v=Math.hypot(o.hvx,o.hvy,o.hvz);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}}o.st='held';o.justIntaked=true;RS.hb.push(o);RS.held=RS.hb.length;RS.capTok--;Q.splice(i--,1);onIntake();continue;}
+    if(handoff&&canIn){{const v=Math.hypot(o.hvx,o.hvy,o.hvz);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}}o.st='held';o.justIntaked=true;RS.hb.push(o);heldSync();RS.capTok--;Q.splice(i--,1);onIntake();continue;}
     // stuck in the channel (not moving on for 0.25 s): the hopper is physically full there and the intake stops taking
     // fuel (RS.chanFull); it pushes the rest along the floor. Before, the channel counted toward the capacity number, so with the hopper physically full at 49
     // of 55 (2910) the intake held six more fuel and dropped them all when it stopped
@@ -1680,16 +1680,24 @@ function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.
   const zs=[E.z,zt];if(netZone())zs.push(zt+0.08,zt+0.16,zt+0.24);
   outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
   if(!spot)return false;
-  o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);RS.held=RS.hb.length;return true;}
-function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);RS.held=RS.hb.length;}
-function hopClear(){for(const o of RS.intakeQ)intakeRelease(o);RS.intakeQ.length=0;RS.hb.length=0;RS.held=0;}
+  o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);heldSync();return true;}
+// fuel carried: in the hopper and staged in the shooter tower
+function heldSync(){let n=RS.hb.length;if(RS.feedQ)for(const o of RS.feedQ)if(o.staged)n++;RS.held=n;}
+// an imported chassis-aimed robot stages one fuel per lane in its shooter tower while it is not shooting (2910's binder:
+// sensors pre-load fuel into the tower); staged fuel counts as carried, makes room in the hopper, and fires first
+function stageLanes(){if(!RP._interior||RP.kind!=='dumper'||!RP.dump||RS.feeding||!RS.hb.length)return;const SH=RP.shot;
+  for(const lane of RP.dump.lanes){if(RS.feedQ.some(o=>o.lane===lane))continue;const o=hopPickLane(lane);if(!o)continue;
+    hopRemove(o);o.st='feed';o.staged=true;o.fd=0.06;o.ft=o.fd;o.f0=[o.hx,o.hy,o.hz];o.f1=[o.hx+(SH.x-o.hx)*0.6,lane,o.hz+(SH.z-o.hz)*0.6];o.lane=lane;RS.feedQ.push(o);}
+  heldSync();}
+function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);heldSync();}
+function hopClear(){for(const o of RS.intakeQ)intakeRelease(o);RS.intakeQ.length=0;RS.hb.length=0;if(RS.feedQ)for(let i=RS.feedQ.length-1;i>=0;i--)if(RS.feedQ[i].staged)RS.feedQ.splice(i,1);RS.held=0;}
 // match preload: up to 8 fuel already in the robot (extra fuel, not taken from the field)
 function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP.hop;hopClear();
   const nx=Math.max(1,Math.floor((hopFront()-H.x0-0.01)/0.155)),ny=Math.max(1,Math.floor((H.y1-H.y0-0.01)/0.155));
   for(let i=0,loaded=0;loaded<n;i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));if(H.floor+BALL_R+0.005+iz*0.15>H.top-BALL_R)break;
     const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:H.x0+BALL_R+0.01+ix*0.155,hy:H.y0+BALL_R+0.01+iy*0.155,hz:H.floor+BALL_R+0.005+iz*0.15,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
     if(RP.kind==='dumper'&&RP._interior&&o.hx<storageRear(o.hy,o.hz)||!shooterFuelClear(o.hx,o.hy,o.hz))continue;balls.push(o);RS.hb.push(o);loaded++;}
-  RS.held=RS.hb.length;rebuildBallMesh();}
+  heldSync();rebuildBallMesh();}
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
@@ -1721,18 +1729,21 @@ function stepHopper(dt){
       else if((RS.feeding||RS.shoot)&&H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*bs-o.hvx)*14;fy+=(ty*bs-o.hvy)*14;}
 
     o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
-  const D=2*BALL_R,D2=D*D;
+  // foam fuel packed in an imported robot's hopper squeezes by up to 8 mm per contact: rigid spheres settled at about
+  // 0.53 packing, short of the 0.6 that real foam fuel reaches (2910 held ~45 where its binder says 50+)
+  const D=2*BALL_R-(RP._interior?0.008:0),D2=D*D;
   for(const o of RS.hb)o._nc=0;
   const iters=n>16?3:2;for(let it=0;it<iters;it++){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         if(it===iters-1){a._nc=(a._nc||0)+1;q._nc=(q._nc||0)+1;}
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-(vn>-0.3?1:1.15)*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;RS.armHit=[];}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(F)hopSlap(o,F,th,aw,last);}}
   // a packed pile comes to rest: slow fuel pressed by two or more others loses its small motions to friction (foam on
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
   {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<0.0625){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}
+  stageLanes();
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is squeezed out of the net,
   // over the side of the hopper away from the way the robot is going, and drops to the floor behind it
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
@@ -1787,7 +1798,10 @@ function hopperCADContact(o){const C=RS.cadHopper;if(!C||!C.length)return;const 
 function cadFloorAt(x){const C=RS.cadHopper;if(!C||!C.length)return null;const H=RP.hop,key=RS.cadKey+'|'+H.floor+'|'+H.x0+'|'+hopFront();let P=RS.cadFloor;
   if(!P||P.key!==key){const x0=H.x0,x1=hopFront(),n=Math.max(2,Math.round((x1-x0)/0.02)+1),z=new Float32Array(n),w=(H.y1-H.y0)/2,cy=(H.y0+H.y1)/2;
     for(let i=0;i<n;i++){const xx=x0+(x1-x0)*i/(n-1),hits=[];for(const f of [-0.6,-0.3,0,0.3,0.6]){const yy=cy+f*w;for(let zz=H.floor+0.12;zz>=H.floor-0.02;zz-=0.005){let d=9;for(const c of C)d=Math.min(d,shooterFuelDistance(c,xx,yy,zz));if(d<0.006){if(zz<H.floor+0.115)hits.push(zz);break;}}}   // solid from the top of the scan: a wall or the shooter, not a floor
-      hits.sort((a,b)=>a-b);z[i]=hits.length>=3?hits[hits.length>>1]:-1;}
+      hits.sort((a,b)=>a-b);z[i]=hits.length>=3?hits[hits.length>>1]:-1;
+      // no floor of its own here (2910's sliding front section: the intake fills the opening below it): the floor is
+      // the lower edge of the side panels, so fuel never hangs below the walls
+      if(z[i]<0){let lo=-1;for(const yy of [H.y0+0.01,H.y1-0.01]){let b=-1;for(let zz=H.floor;zz<=H.floor+0.15;zz+=0.005){let d=9;for(const c of C)d=Math.min(d,shooterFuelDistance(c,xx,yy,zz));if(d<0.02){b=zz;break;}}if(b<0){lo=-1;break;}lo=Math.max(lo,b);}if(lo>H.floor+0.005)z[i]=lo;}}
     P=RS.cadFloor={key,x0,x1,n,z};}
   const t=clamp((x-P.x0)/(P.x1-P.x0),0,1)*(P.n-1),i=Math.min(P.n-2,Math.floor(t)),a=P.z[i],b=P.z[i+1];if(a<0&&b<0)return null;if(a<0)return b;if(b<0)return a;return a+(b-a)*(t-i);}
 function shooterFeed(F){if(!RS.cadShooters?.length)return F;const H=RP.hop,key=F.x+'|'+F.y+'|'+F.r+'|'+H.floor+'|'+RS.cadKey,cache=RS.shooterFeeds||(RS.shooterFeeds=new Map());if(cache.has(key))return cache.get(key);
@@ -1954,13 +1968,19 @@ function stepMech(dt){
     // and below that, a motor with finite torque: coming in against fuel, it slows with how much fuel it is shoving (the
     // fuel it touches and the pile behind it toward the back of the hopper, which slides along the floor), and stalls
     // with about 30 in front of it; a deep pile is no longer swept to the back as if it weighed nothing
-    let load=0,packed=false;if(e<0&&(RS.armTouch||0)>0){const f=RS.armFront;for(const o of RS.hb)if(o.hx<=f+BALL_R)load++;load=Math.max(load,RS.armTouch);
-      // and it cannot squeeze the pile into less room than it needs: stuck while the fuel behind it fills what is left
-      const H=RP.hop,rear=H.x0,len=hopFront()-rear;packed=len>0.05&&load+0.5>RP.cap*clamp((f+BALL_R-rear)/len,0,1);}
+    // the load is the fuel it actually pushes: the ones it touches and every fuel pressed against those, back toward the
+    // rear (a chain of contacts). Counting every fuel behind it made loose fuel with gaps between it as heavy as a packed
+    // pile, so the intake crawled in at 20 % speed with 20 loose fuel in the hopper
+    let load=0,packed=false,rearHit=false;if(e<0&&(RS.armTouch||0)>0){const f=RS.armFront,D=2*BALL_R+0.012,seen=new Set(RS.armHit||[]),todo=[...seen];
+      while(todo.length){const c=todo.pop();if(c.hx<=storageRear(c.hy,c.hz)+0.02)rearHit=true;for(const q of RS.hb){if(seen.has(q)||q.hx>c.hx+0.03)continue;const dx=q.hx-c.hx,dy=q.hy-c.hy,dz=q.hz-c.hz;if(dx*dx+dy*dy+dz*dz<D*D){seen.add(q);todo.push(q);}}}
+      load=Math.max(seen.size,RS.armTouch);
+      // and it cannot squeeze a pile that reaches the back into less room than it needs: stuck while that fuel fills what is left
+      const H=RP.hop,rear=H.x0,len=hopFront()-rear;packed=rearHit&&len>0.05&&load+0.5>RP.cap*clamp((f+BALL_R-rear)/len,0,1);}
     // the pile it pushes only lets go slowly (fades at 20 fuel/s): a frame where the fuel had shifted off the arm let it
     // sweep in at full speed, so a big pile barely slowed it (2910: in from full out to a third in 3.5 s with 30 against it)
     RS.armLoadS=e<0?Math.max(load,(RS.armLoadS||0)-20*dt):0;load=RS.armLoadS;
-    RS.armLoad=load;const slow=e<0?(packed?0:clamp(1-load/25,0,1)):1;
+    RS.armLoadRear=e<0&&(RS.armTouch||0)>0?rearHit:RS.armLoadRear;   // fuel that can still slide away is light to push; a pile backed against the rear has to compress
+    RS.armLoad=load;const slow=e<0?(packed?0:clamp(1-load/(RS.armLoadRear?25:80),0,1)):1;
     if(!stall&&slow>0)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*slow*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
     // the intake rollers spin with LT and while the slapdown agitates (RT), so fuel on the slapdown is fed back over it
     // into the hopper (an auto runs them only when it runs the robot code's intake command);
@@ -2087,7 +2107,7 @@ function stepShooter(dt){
       RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+Math.random()*0.3));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
   // fuel already in the feeder waits there while the turret wraps or lines up again (RT held), instead of leaving off target
   const hold=RS.shoot&&!ready;
-  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold||auto&&RS.shoot&&RS.rpm<rpmT*.99){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
+  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold||o.staged&&!RS.feeding||auto&&RS.shoot&&RS.rpm<rpmT*.99){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);o.staged=false;heldSync();launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
   RS.shotV=sol?sol.v:0;
 }
 /* robots with more than one turret (RP.turrets, made in the robot editor): every turret aims, sets its own hood and
