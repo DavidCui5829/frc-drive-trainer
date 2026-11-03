@@ -1808,7 +1808,7 @@ function netSqueezeOut(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),vl=b.
   const R=BALL_R,tx=ux>1e-6?(b.hx-o.hx)/ux:ux<-1e-6?(-b.hx-o.hx)/ux:1e9,ty=uy>1e-6?(b.hy-o.hy)/uy:uy<-1e-6?(-b.hy-o.hy)/uy:1e9,t=Math.min(tx,ty)+R+0.03;
   const lx=o.hx+ux*t,ly=o.hy+uy*t;hopRemove(o);o.st='air';o.x=b.x+lx*c-ly*s;o.y=b.y+lx*s+ly*c;o.z=(b.tz||0)+netRim()+R+0.02;
   o.vx=b.vx+(ux*c-uy*s)*0.8;o.vy=b.vy+(ux*s+uy*c)*0.8;o.vz=0.3;o.squeezedOut=true;RS.squeezed=(RS.squeezed||0)+1;}
-const cadWalls=()=>!RP._base&&!!RP._interior&&!!RS.cadHopper&&RS.cadHopper.length>0;
+const cadWalls=()=>!!RP._interior&&!!RS.cadHopper&&RS.cadHopper.length>0;   // imported robots only: the built-in ones have no CAD contact fields
 // a hopper fuel that has left the robot (over an open top, out of a gap): loose on the field, moving as it was
 function hopSpill(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),w=b.w||0,rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;hopRemove(o);delete o._spill;
   o.st='air';o.x=b.x+rx;o.y=b.y+ry;o.z=(b.tz||0)+o.hz;o.vx=b.vx+(o.hvx*c-o.hvy*s)-w*ry;o.vy=b.vy+(o.hvx*s+o.hvy*c)+w*rx;o.vz=o.hvz;RS.spilled=(RS.spilled||0)+1;}
@@ -4300,7 +4300,7 @@ function buildRealRobot(bot,colorMat,label){
     const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
     const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
-  if(netOn()&&RP.hop&&RP._base)grp.userData.net=buildNet(grp);
+  if(netOn()&&RP.hop&&RP._base&&!RP.flopper)grp.userData.net=buildNet(grp);   // a flopper is the robot's own Lexan, no net drawn
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
   grp.userData.mods=modGroups;return grp;}
 /* hopper slots (robot-local) for showing held fuel */
