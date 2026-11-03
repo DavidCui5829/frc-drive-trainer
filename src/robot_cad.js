@@ -181,7 +181,9 @@ function shooterGap(records, opts = {}) {
     if (!gaps.length) continue;
     // the ball passes every gap along its path; it leaves at the last one
     const t = gaps[0], last = gaps.reduce((p, g) => (g.x*t.tx + g.y*t.ty) > (p.x*t.tx + p.y*t.ty) ? g : p);
-    const rank = a.r * 4 + last.ov + a.y * 0.5;
+    // a shooter's exit is high up and on the side the robot shoots from: an intake or hopper-floor roller pair lower down
+    // on the other side outranked it before (9128: found 0.252 m / 0.301 m, its exit is -0.205 m / 0.515 m)
+    const rank = a.r * 4 + last.ov + last.y * 3 + dir * last.x * 1.5;
     if (!best || rank > best.rank) best = { rank, flywheel: a, gap: last, gaps };
   }
   if (!best) return { rollers: wide.length };
