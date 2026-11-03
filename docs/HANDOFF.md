@@ -92,6 +92,12 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   down to a trench bar, never below the fuel (flopperStep / flopperPose). Robots imported before this have no node:
   re-import them to see it move. Hopper fuel: rolling resistance 2.2/s, packed-fuel friction up to 0.4 m/s.
 - Intake collision: the deployed intake's outline comes from its real CAD surface (intakeSurface), not its rotated box.
+- 9128 / flopper hoppers: the flopper covers the hopper from the roof opening's front edge forward (flopZone); the opening
+  stays open. A flopper robot is always RP.height tall (0.565): full, it drives under the trench and the bar shoves the
+  fuel it cannot press down off the robot (netSqueezeOut). Hopper fuel: wall grip mu 0.5 (wallGrip); below the hopper's
+  measured top its inner sides hold fuel for every robot (no bulging through CAD cut-outs).
+- Import: robot type comes from the moved export (autoKind: a part turning about the vertical axis = turret, else
+  chassis-aimed) until the user picks one. Capacity slider 8-120.
 - Field perimeter: robots meet one flat wall face (flatPerimeter: x 0.03 / 16.51, y 0.015 / 8.055 m); the alliance-wall
   posts made 2 cm bumps when sliding along it. Fuel keeps the detailed wall (buildSDF(H,true)).
   flopper by position, reduction that never refuses a robot (and never reduces the bumper lettering), native bumpers.
