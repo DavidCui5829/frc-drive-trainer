@@ -83,6 +83,16 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   1706 with the flopper on: 30 fuel passes under the trench (all kept), 70 stops at x 4.13 m.
 - Ready sign faces the field; Elastic field widget transparent.
 
+## Done 2026-11-03 (9128 import)
+
+- Automatic for any import (see docs/ROBOT_IMPORT.md "Robot types the import has to handle"): up axis from the
+  wheels, face-split CAD joined per part, drum circle fallback, flywheel + fixed plate shooter exit (`plateGap`),
+  flopper by position, reduction that never refuses a robot (and never reduces the bumper lettering), native bumpers.
+- 9128 from the two files in `assets/` (owner's smaller export): Z-up, front from the intake, exit -0.203/0.532
+  (owner -0.205/0.515), width 0.610, flopper (trench height 0.565), 301 k triangles, its own navy bumpers and lettering.
+- After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
+  regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
+
 ## Open items
 
 1. `tests/robotedit.mjs` fails on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
