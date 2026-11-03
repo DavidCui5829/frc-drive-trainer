@@ -233,7 +233,11 @@ function place(recenter){if(recenter)setShift([0,0,0]);
   const shooters=E.mechs.map((m,i)=>m.type==='turret'?r.mech[i]:null).filter(Boolean),hm=hopperMech(),hi=E.mechs.indexOf(hm);
   E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[]});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
   const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
-  {const gk=frameKey(frameMatrix())+'|'+E.reg+'|'+kind();if(E.shooterGapKey!==gk){E.shooterGapKey=gk;const g=RC.shooterGap(r.all,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;}}
+  {const gk=frameKey(frameMatrix())+'|'+E.reg+'|'+kind();if(E.shooterGapKey!==gk){E.shooterGapKey=gk;/* a turret's shooter is on the turret: search only its own parts and the hoods riding on it (over the whole robot, 1706's
+      intake rollers at the front were taken for the shooter: 0.42 m out, 0.27 m up) */
+    const tu=kind()==='turret'?E.mechs.find(m=>m.type==='turret'):null,ti=tu?E.mechs.indexOf(tu):-1,
+      recs=ti>=0?r.mech[ti].concat(...E.mechs.map((m,i)=>m.parent===tu.id?r.mech[i]:[])):r.all;
+    const g=!recs.length?null:tu?turretGap(recs,tu.pivot):RC.shooterGap(recs,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;}}
   syncAutoValues();view3d();}
 // Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
 function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
@@ -378,11 +382,24 @@ function shooterExit(T){const M=E.src&&frameMatrix(),key=M&&frameKey(M),box=[Inf
 // the hub-range settings are measured from the hub's side to the bumpers; the shooter tables use robot centre to hub
 // centre, so this is added (hub half-width 0.597 m + the robot's half-length). From the centre, small values put the
 // shooter exit inside the hub and the import failed
+// A turret's shooter, from its own parts. The roller fit needs axles across the robot, and a stowed turret can face
+// sideways (1706): it is also tried turned a quarter turn about the turret axis. The result is in the turret's frame:
+// offset = from the turret axis to the fuel at release along the shot, z = its height.
+function turretGap(recs,pivot){let last=null;
+  for(const q of [0,1]){const R=q?recs.map(r=>{const V=new Float32Array(r.V.length);for(let i=0;i<V.length;i+=3){V[i]=r.V[i+2];V[i+1]=r.V[i+1];V[i+2]=-r.V[i];}return {...r,V};}):recs;
+    for(const dir of [1,-1]){const g=RC.shooterGap(R,{direction:dir});last=g;if(!g||!g.method)continue;const px=q?pivot[2]:pivot[0];
+      return {...g,offset:(g.x-px)*(Math.abs(g.dirX)>0.2?Math.sign(g.dirX):1),turned:!!q,method:'turret roller gap'};}}
+  return last;}
+// a turret's muzzle offset: from the turret axis to the fuel at release, along the shot (negative: behind the axis)
+function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.offset;
+  // no rollers found on the turret: the fuel is fed up through the turret and leaves over its axis (1706: owner-measured
+  // -0.020 m; the hood's front edge gave 0.143)
+  if(exit.method==='hood opening estimate')return 0;const d=exit.x-turret.pivot[0],s=Number.isFinite(exit.dirX)&&Math.abs(exit.dirX)>0.2?Math.sign(exit.dirX):1;return d*s;}
 const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8:!!T.noNet,
-    exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?Math.abs(exit.x-primary.pivot[0]):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
+    exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?turretOffset(exit,primary):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
   return {hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
@@ -396,11 +413,11 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
 function laneWidth(L){if(!L||!L.length)return 0.3;const sp=L.length>1?(L[L.length-1]-L[0])/(L.length-1):0.15;return L[L.length-1]-L[0]+sp;}
 function lanesFor(w,cy){const n=Math.max(1,Math.floor((w+0.02)/0.15)),sp=w/n;return Array.from({length:n},(_,i)=>r4((cy||0)+(i+0.5-n/2)*sp));}
 const VALS=[
-  ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers'],['moi','Rotational inertia','kg·m²',2,12,0.1,'Estimated from the bumper box; use your PathPlanner robotMOI if you have it'],['cgH','Centre of mass height','m',0.08,0.5,0.005]]],
+  ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers']]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
-  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['belt','Belt / roller speed','m/s',0.5,8,0.1],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
-  ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate],['agitSpeed','Movement speed','×',0.25,3,0.05,'',()=>E.vals.agitate],['agitStroke','Retraction stroke','%',0,100,1,'',()=>E.vals.agitate],['agitPause','Pause between strokes','s',0,1,0.01,'',()=>E.vals.agitate]]],
-  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['fwAccel','Flywheel spin-up','rpm/s',1000,20000,500],['idle','Flywheel idle','rpm',0,4000,50],['hoodRate','Hood speed','°/s',10,200,5],['hubMin','Closest hub shot','m',0,4,0.05,'From the side of the hub to your bumpers (0 = touching the hub); automatic tuning targets scoring from here'],['hubMax','Farthest hub shot','m',1,11,0.1,'From the side of the hub to your bumpers; automatic tuning targets scoring up to here (hood limits still apply)'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
+  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>!E.vals.closed],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>!E.vals.closed],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>!E.vals.closed]]],
+  ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate]]],
+  ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['hubMin','Closest hub shot','m',0,4,0.05,'From the side of the hub to your bumpers (0 = touching the hub); automatic tuning targets scoring from here'],['hubMax','Farthest hub shot','m',1,11,0.1,'From the side of the hub to your bumpers; automatic tuning targets scoring up to here (hood limits still apply)'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
 function go(i){i=clamp(i,0,STEPS.length-1);if(i>0&&!E.src&&!E.draft){status('Pick your CAD first.',true);i=0;}
   if(E.draft&&!E.src&&i>0&&i<3)i=3;E.step=i;render();}
