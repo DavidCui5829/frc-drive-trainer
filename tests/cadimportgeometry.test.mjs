@@ -32,4 +32,13 @@ const pose=[{q:yaw,t:[0,0,0]},{q:qmul(yaw,pitch),t:[0,0,0]}];
 for(const order of [[0,1],[1,0]]){const r=RC.diffMotions(order.map(i=>[body,largeHood][i]),order.map(i=>pose[i]),{minTris:1,minShare:0}),parent=r.groups.find(g=>g.parent<0),child=r.groups.find(g=>g.parent>=0);
   assert.equal(r.groups.length,2);assert.ok(Math.abs(parent.motion.axis[1])>.999,'yaw-only turret stays the parent regardless of CAD ordering');
   assert.ok(child&&Math.abs(child.motion.axis[2])>.999,'hood motion is measured after removing its turret yaw');}
-console.log('PASS generic indexed CAD bounds, shooter-free cargo region, roller-gap exit and roller interior contacts');
+// any robot, no hood mechanism needed: a drum made of two half-shell meshes and two hood rollers facing it (2910's layout,
+// from its CAD) give the exit at the last gap along the ball's path, the shared width and the fuel fired side by side;
+// a lone roller (the intake's) is not a shooter
+{const cyl=(cx,cy,r,z0,z1,a0,a1)=>{const V=[],ix=[],n=24;for(let k=0;k<=n;k++){const a=a0+(a1-a0)*k/n;V.push(cx+r*Math.cos(a),cy+r*Math.sin(a),z0,cx+r*Math.cos(a),cy+r*Math.sin(a),z1);}for(let k=0;k<n;k++){const i=2*k;ix.push(i,i+1,i+2,i+1,i+3,i+2);}return {V:Float32Array.from(V),ix:Uint32Array.from(ix)};};
+  const drum=[cyl(-.2826,.4763,.052,-.25,.25,0,Math.PI),cyl(-.2826,.4763,.052,-.25,.25,Math.PI,2*Math.PI)],hood=[cyl(-.081,.467,.0195,-.33,.30,0,2*Math.PI),cyl(-.0844,.5148,.0195,-.33,.30,0,2*Math.PI)];
+  const g=RC.shooterGap([...drum,...hood,cyl(.27,.48,.067,-.35,.35,0,2*Math.PI),floor],{direction:-1});
+  assert.equal(g.method,'roller gap');assert.ok(Math.abs(g.x+.160)<.012&&Math.abs(g.z-.505)<.012,'2910 exit within 12 mm of its tuned (-0.160, 0.505): '+g.x+', '+g.z);
+  assert.ok(Math.abs(g.width-.5)<.01&&g.lanes===3,'0.5 m across the drum fires 3 fuel side by side');
+  assert.equal(RC.shooterGap([cyl(.27,.48,.067,-.35,.35,0,2*Math.PI),floor]).method,undefined,'one roller alone is not a shooter');}
+console.log('PASS generic indexed CAD bounds, shooter-free cargo region, roller-gap exit (with and without a hood), shooter width and lanes, and roller interior contacts');
