@@ -1038,7 +1038,7 @@ function buildSDF(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),l
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
-function bodyHeight(){if(RP.flopper)return Math.max(RP.height,flopperTop());return RP._base?RP._base.height:RP.height;}
+function bodyHeight(){if(RP.flopper)return RP.height;return RP._base?RP._base.height:RP.height;}   // a flopper folds: the robot fits under the trench full, and the bar shoves the fuel above the opening off (hopper crush, below)
 /* a 'hopper flopper' (a Lexan sheet resting on the fuel, 9128): over a part-full hopper a trench bar pushes it and the fuel
    down; once the pile under it stands above the trench opening it cannot go down, so the robot is as tall as the pile,
    less the few cm the sheet and the foam give, and does not fit under */
@@ -1053,7 +1053,7 @@ function flopperStep(dt,alx,aly){const F=RS.flop||(RS.flop={dx:0,dy:0,vx:0,vy:0,
   F.vx+=(wf*wf*(tx-F.dx)-2*zf*wf*F.vx)*dt;F.vy+=(wf*wf*(ty-F.dy)-2*zf*wf*F.vy)*dt;F.dx+=F.vx*dt;F.dy+=F.vy*dt;
   const G=RP._flopGeo;let ct=1;if(G&&RS.nearBar){const P=player,c=Math.cos(P.th),s=Math.sin(P.th);let oh=9;
     for(const [lx,ly] of [[G.x0,G.z0],[G.x1,G.z0],[G.x0,G.z1],[G.x1,G.z1],[(G.x0+G.x1)/2,(G.z0+G.z1)/2]]){const wx=P.x+lx*c-ly*s,wy=P.y+lx*s+ly*c,h=overheadAt(wx,wy);if(h>0.3&&h<oh)oh=h;}
-    if(oh<9){const top=oh-(P.tz||0)-0.005,low=Math.max(G.y0+0.02,(RS.fuelTop||0)+0.005);ct=clamp((top-G.y0)/(G.y1-G.y0),clamp((low-G.y0)/(G.y1-G.y0),0.05,1),1);}}
+    if(oh<9){const top=oh-(P.tz||0)-0.005,low=G.y0+0.02;ct=clamp((top-G.y0)/(G.y1-G.y0),clamp((low-G.y0)/(G.y1-G.y0),0.05,1),1);}}
   F.vc+=(wc*wc*(ct-F.c)-2*zc*wc*F.vc)*dt;F.c=clamp(F.c+F.vc*dt,0.05,1);}
 function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own height decides (a deep hopper holds a lot below the trench line)   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
@@ -1804,7 +1804,7 @@ function stepHopper(dt){
   if(RS.nearBar){const out=[],D=2*BALL_R;for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
       for(const q of RS.hb){if(q===o||q.hz>o.hz)continue;const d=Math.hypot(o.hx-q.hx,o.hy-q.hy,o.hz-q.hz);if(D-d>crush)crush=D-d;}
       if(crush>0.02)out.push([crush,o]);}
-    if(!RP.flopper){out.sort((p,q)=>q[0]-p[0]);for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}}   // a flopper does not stretch: its fuel stays in
+    out.sort((p,q)=>q[0]-p[0]);if(RP.flopper){for(const [,o] of out.slice(0,2))netSqueezeOut(o);}else for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}   // a flopper does not stretch: the bar shoves the fuel it cannot press down off the robot
   netBagStep(dt);
 }
 // The net stretches: fuel the bar squeezes off the top is pushed over the nearer side wall and hangs in the net just
@@ -1850,6 +1850,9 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
     // a net (or flopper) over the hopper holds the fuel heaped above the rim: it does not roll out over the side walls
     /* a net holds the fuel heaped above the rim; a flopper's cage holds it under the flopper from the robot's own height
        up (its bars are too thin for the CAD field), and the open part of a flopper hopper lets a heap roll out over the side */
+    /* below the hopper's measured top (its side structure) its inner sides hold the fuel: the CAD panels have cut-outs and bars
+       (9128's cage) that a 15 cm foam ball cannot pass but the contact field let it bulge through. Fuel leaves over the top */
+    {const wt=H.top-R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}
     const fz=flopZone(),z=fz?(o.hx>fz.x0?fz:null):netZone();if(z&&o.hz>(fz?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
