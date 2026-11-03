@@ -1751,10 +1751,13 @@ function stepHopper(dt){
   netBagStep(dt);
 }
 // The net stretches: fuel the bar squeezes off the top is pushed over the nearer side wall and hangs in the net just
-// outside it, below the rim (it stays carried); once nothing low is overhead for 0.3 s the net's pull brings it back over
-// the rim into the hopper. It used to be thrown out of the net onto the floor.
+// outside it, below the rim, in packs of a few (it stays carried; the net is drawn stretched over them); once nothing
+// low is overhead for 0.3 s the net's pull brings it back over the rim into the hopper. It used to be thrown out of the
+// net onto the floor.
 function netBag(o){const H=RP.hop,R=BALL_R,sd=o.hy>=(H.y0+H.y1)/2?1:-1,z=netZone();if(!z)return netSqueezeOut(o);
-  o.bag=sd;o.bagT=0;o.hy=sd>0?H.y1+R+0.012:H.y0-R-0.012;o.hz=Math.max(H.floor+R,z.rim-0.06);o.hvx=o.hvy=o.hvz=0;}
+  // it goes over in a pack with the fuel already hanging on that side (the net bulges out in one place, not one fuel each)
+  const near=RS.hb.filter(q=>q.bag===sd);let x=o.hx;if(near.length){const c=near.reduce((a,q)=>a+q.hx,0)/near.length;x=clamp(c+(o.hx>c?1:-1)*2*R*Math.ceil(near.length/2),z.x0+R,z.x1-R);}
+  o.bag=sd;o.bagT=0;o.hx=x;o.hy=sd>0?H.y1+R+0.012:H.y0-R-0.012;o.hz=Math.max(H.floor+R,z.rim-0.06-(near.length%2)*0.1);o.hvx=o.hvy=o.hvz=0;}
 function netBagStep(dt){const H=RP.hop,R=BALL_R,z=netZone();for(const o of RS.hb){if(!o.bag)continue;
   if(!z){o.bag=0;continue;}
   // held by the stretched net outside the wall: from the wall out to 7 cm, and at most 25 cm below the rim
@@ -2002,7 +2005,10 @@ function stepMech(dt){
     // sweep in at full speed, so a big pile barely slowed it (2910: in from full out to a third in 3.5 s with 30 against it)
     RS.armLoadS=e<0?Math.max(load,(RS.armLoadS||0)-20*dt):0;load=RS.armLoadS;
     RS.armLoadRear=e<0&&(RS.armTouch||0)>0?rearHit:RS.armLoadRear;   // fuel that can still slide away is light to push; a pile backed against the rear has to compress
-    RS.armLoad=load;const slow=e<0?(packed?0:clamp(1-load/(RS.armLoadRear?25:80),0,1)):1;
+    RS.armLoad=load;
+    // while shooting the pile drains toward the shooter, so the arm comes in behind it at half speed or more (it is what
+    // packs the fuel into the shooter); it only stalls against a pile that has nowhere to go (5829 sat 93 % out at 3 s)
+    const slow=e<0?(RS.feeding?clamp(1-load/60,0.5,1):packed?0:clamp(1-load/(RS.armLoadRear?25:80),0,1)):1;
     if(!stall&&slow>0)RS.deploy=clamp(RS.deploy+clamp(e,-RS.slapRate*slow*dt,RS.slapRate*dt),0,1);RS.armW=-(window.__slapA||RP.intake.angle||1.92)*(RS.deploy-d0)/Math.max(dt,1e-4);
     // the intake rollers spin with LT and while the slapdown agitates (RT), so fuel on the slapdown is fed back over it
     // into the hopper (an auto runs them only when it runs the robot code's intake command);
@@ -4098,16 +4104,27 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
   {const t=N.m.material.map;t.repeat.set(Math.max(0.5,(z.x1-z.x0)/0.24),Math.max(0.5,(z.y1-z.y0)/0.24));}  // ~6 cm diamonds
   const key=z.x0.toFixed(3)+z.x1.toFixed(3)+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
   for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
-    let h=z.rim;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
+    let h=z.rim;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
     const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e),-y);}
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
-function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z)netShape(N,z);netPouches(N,z);}
-// the stretched net over fuel hanging beside the hopper: a pouch of the same netting around each one, hung from the rim
-function netPouches(N,z){const L=N.pouch||(N.pouch=[]);let n=0;
-  if(z)for(const o of RS.hb){if(!o.bag)continue;let m=L[n];if(!m){m=new THREE.Mesh(new THREE.SphereGeometry(BALL_R+0.006,14,10),N.m.material);N.g.add(m);L[n]=m;}
-    m.visible=true;m.position.set(o.hx,o.hz,-o.hy);m.scale.set(1,1+Math.max(0,z.rim-o.hz)*1.2,1);n++;}
-  for(let i=n;i<L.length;i++)L[i].visible=false;}
+function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z){netShape(N,z);netSkirts(N,z);}}
+// The net pulled out over a side wall: one sheet per side, hung from the net's own rim edge (so it stays attached) and
+// wrapped around the fuel hanging in it there - over the top, down the outer side and under it, stretched across
+// between neighbouring fuel. Hidden while nothing hangs on that side.
+function netSkirts(N,z){const R=BALL_R,SX=18,SA=12;N.sk=N.sk||{};
+  for(const sd of [1,-1]){const bag=RS.hb.filter(o=>o.bag===sd);let S=N.sk[sd];
+    if(!bag.length){if(S)S.m.visible=false;continue;}
+    if(!S){const geo=new THREE.PlaneGeometry(1,1,SX,SA),m=new THREE.Mesh(geo,N.m.material.clone());m.material.map=N.m.material.map.clone();m.material.map.needsUpdate=true;m.frustumCulled=false;N.g.add(m);S=N.sk[sd]={m,geo};}
+    S.m.visible=true;const P=S.geo.attributes.position,edge=sd>0?z.y1:z.y0,x0=Math.max(z.x0,Math.min(...bag.map(o=>o.hx))-1.6*R),x1=Math.min(z.x1,Math.max(...bag.map(o=>o.hx))+1.6*R);
+    S.m.material.map.repeat.set(Math.max(0.5,(x1-x0)/0.24),1.2);
+    for(let j=0;j<=SA;j++)for(let i=0;i<=SX;i++){const k=j*(SX+1)+i,x=x0+(x1-x0)*i/SX,t=j/SA;let W=0,py=0,pz=0;
+      for(const o of bag){const dx=Math.abs(x-o.hx);if(dx>2.2*R)continue;const w=Math.pow(1-dx/(2.2*R),2),ey=(edge-o.hy)*sd,ez=z.rim-o.hz,a0=Math.atan2(ez,ey),d0=Math.hypot(ey,ez),a=a0+(-1.9-a0)*t,rr=d0+(R+0.006-d0)*Math.min(1,t/0.3);
+        py+=w*(o.hy+sd*rr*Math.cos(a));pz+=w*(o.hz+rr*Math.sin(a));W+=w;}
+      const f=Math.min(1,W*1.6);if(W>1e-6){py/=W;pz/=W;}else{py=edge;pz=z.rim;}
+      // the ends of the sheet (past the last fuel) close up to the rim edge
+      P.setXYZ(k,x,z.rim+(pz-z.rim)*f,-(edge+(py-edge)*f));}
+    P.needsUpdate=true;S.geo.computeVertexNormals();}}
 function animateComps(mesh){updateNet(mesh);animateMechanisms(mesh);}
 function animateMechanisms(mesh){if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
