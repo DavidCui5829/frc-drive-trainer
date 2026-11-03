@@ -52,9 +52,27 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   robot half-length); saved profiles still store centre distances.
 - **Preload skips the stowed slapdown** (`slapClear` in `preloadFuel`).
 
+## Done 2026-11-03 (later still)
+
+- Preload fills the shooter's ball path first (2910: 8/8 stationed), then clear hopper spots; all robots 8/8 fired.
+- AUTO choices: only "I drive" and PathPlanner. Settings: expert drivetrain tuning, vectors, net stats, defender speed
+  removed (pinned to defaults on load). Import editor: MOI, CG, belt, flywheel spin-up/idle, hood speed, agitation
+  fine-tuning removed.
+- Online: host's pause menu (Esc / View) has End match: ends it for everyone and returns the room to the room screen; R,
+  the HUD match button and the room's restart are off mid-match.
+- Chase view 180-degree flip also flips field-oriented driving; V on the keyboard.
+- 1706 shooter exit (turret-only search, signed offset); preview profile set to the owner's -0.020 / 0.475.
+- Hopper fuel collides with every solid CAD part (9128 report: fuel through solid sides). Needs the 9128 CAD to confirm.
+- Driver stations: sponsor panel (official FIRST / FRC logos from FIRST's logo library) over the grey band above the
+  shelf rail; tread-plate texture with normal and roughness maps. Elastic field widget: the owner's field image.
+- Auto builder on the Autos screen (New auto / Edit / Download for PathPlanner): legs drawn on the map, intake while
+  driving, shoot or wait after; generic named commands Intake and Shoot (autos in folder "Drive Trainer"); zip laid out
+  as deploy/pathplanner. Tested on 5829 and 2910: drives out intaking (33 held) and shoots 33 in AUTO.
+
 ## Open items (owner requests, in order)
 
-1. **`tests/robotedit.mjs` fails** (also on `492e2eb`, before the work above): the draft test robot leaves 1 fuel
+1. **`tests/robotedit.mjs` fails** (owner: don't worry about it; the draft fixture robot's folded intake fills most of
+   its hopper and 16 preloaded fuel overfill it) (also on `492e2eb`, before the work above): the draft test robot leaves 1 fuel
    (4 at worst) after 6 s of shooting. Cause found: a packed pile pushes a fuel up onto the top of the stowed slapdown
    (z 0.546, x 0.064 where `storageRear` is also 0.064), above `hopPickLane`'s pickup height, and nothing moves it.
    Removing the slapdown field lets it fall. A "creep off the arm while feeding" rule was tried and did not move it

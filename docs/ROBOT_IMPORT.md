@@ -92,12 +92,15 @@ below is specific to one team.
 | Hopper box, closed top or net | `hopperRegion` (roof coverage by real triangles) | closed top (binder: closed-top hopper) |
 | Shooter exit point | `shooterGap`: rollers found by circle fits about the lateral axis; the last flywheel/roller gap 0.6-1.1 fuel wide on the ball path | (-0.164, 0.499) vs owner-tuned (-0.160, 0.505) |
 | Shooter width and fuel side by side | shared width of that roller pair / 0.15 m (2 cm squeeze) | 0.596 m, 4 (binder: 4-wide) |
+| Turret shooter exit | the same gap search on the turret's own parts and the hoods riding on it (also turned a quarter turn, for a turret stowed sideways); none found: over the turret axis at the hood's mid-height. The offset is signed along the shot | 1706: owner-measured -0.020 m, 0.475 m (the whole-robot search took its intake rollers) |
+| Named exit | a CAD part named `muzzle`, `shooter exit` or `fuel outlet` is used exactly, before any estimate | |
 
 **Measured from the CAD in the sim** (per robot load, `src/sim_src.html`; needs the model's CAD contact fields)
 
 | What | How |
 |---|---|
-| Real hopper shape: walls, panels, crossbars, the shooter tower | hopper fuel collides with the chassis and hopper-part CAD (`hopperCADContact`) |
+| Real hopper shape: walls, panels, crossbars, the shooter tower | hopper fuel collides with every solid CAD part of the robot (frame, panels, sliding hopper, a stowed intake; shooter parts and a slapdown with its own field excepted) (`hopperCADContact`). Before, only the chassis counted, and 1706's fuel sat up to 6.7 cm inside its other parts (now 2.3, foam squeeze) |
+| Ball path hopper to shooter (chassis-aimed) | `ballPaths()`: per lane, the free channel (1 cm grid, 4 cm squeeze allowed) from the exit back to the hopper; fuel is stationed in slots one fuel apart along it and fires first; preload fills it first | 2910: 3 slots per lane, 12 stationed, 55/55 fired at ~30/s |
 | Floor profile (inclined feeder floor, floor rollers) | `cadFloorAt` (median of 5 points across); where there is no floor, the side panels' lower edge |
 | Floor under a fuel | the highest floor under its footprint (`hopFloorNear`), so fuel on rollers reaches the feed |
 
@@ -120,6 +123,8 @@ below is specific to one team.
 - Agitation: the intake coming in pushes only the chain of fuel pressed against it; a chain backed against the rear
   resists (stalls at ~25), loose fuel barely slows it; it stops where the fuel behind it would not fit.
 
-**Still the owner's to set** (no CAD source): robot mass and MOI (PathPlanner), intake rate, capacity setting (the sim
-also stops at what physically fits), agitation timing, flywheel spin-up and idle, hood speed, hub range. Built-in
+**Still the owner's to set** (no CAD source): robot mass, intake rate, capacity setting (the sim also stops at what
+physically fits), agitation delay, hub range (measured from the hub's side to the bumpers). Rotational inertia (from
+the bumper box), CG height (CAD), belt speed, flywheel spin-up and idle, hood speed and the agitation stroke, speed and
+pause are no longer in the editor: they use working defaults (too many settings confused people). Built-in
 robots (5829, 9995) keep their hand-tuned team-code values.
