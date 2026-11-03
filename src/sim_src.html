@@ -1031,8 +1031,13 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
 /* robots meet the field perimeter as one flat face: the alliance walls' posts, brackets and outpost bars stood up to 2 cm
    in and out of the wall line every 20 cm, and a robot sliding along the wall rode over them as bumps. Everything at or
    behind the wall's front face (x 0.03 / 16.51 m, y 0.015 / 8.055 m) is solid for robots; fuel keeps the detailed wall */
-function flatPerimeter(occ){if(FM!=='rebuilt')return;const {NX,NY,RES}=FMAP;for(let j=0;j<NY;j++){const y=8.235-(j+.5)*RES,yo=y<0.015||y>8.055;
-  for(let i=0;i<NX;i++){const x=16.67-(i+.5)*RES;if(yo||x<0.03||x>16.51)occ[j*NX+i]=1;}}}
+function flatPerimeter(occ){if(FM!=='rebuilt')return;const {NX,NY,RES}=FMAP,Z=FMAP.minz,at=(x,y)=>{const i=Math.floor((16.67-x)/RES),j=Math.floor((8.235-y)/RES);return i<0||j<0||i>=NX||j>=NY?0:Z[j*NX+i];};
+  for(let j=0;j<NY;j++){const y=8.235-(j+.5)*RES,yo=y<0.015||y>8.055;
+    for(let i=0;i<NX;i++){const x=16.67-(i+.5)*RES,k=j*NX+i;if(yo||x<0.03||x>16.51){occ[k]=1;continue;}
+      /* brackets on top of the guardrail stand 2-4 cm into the field at 0.51 m (x 2.25, 3.3, 13.25, 14.3): robot parts above
+         that caught on them. Something raised within 6 cm of the wall that does not reach 10 cm further in is the wall face */
+      if(!occ[k]||Z[k]<300)continue;const dy=y<0.075?0.1:y>7.995?-0.1:0,dx=x<0.09?0.1:x>16.45?-0.1:0;if(!dx&&!dy)continue;
+      if(at(x+dx,y+dy)>=Z[k]+150)occ[k]=0;}}}
 function buildSDF(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel)flatPerimeter(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
@@ -1296,7 +1301,12 @@ function applyRequest(b){
       vx=fx*Math.cos(h)+fy*Math.sin(h);vy=-fx*Math.sin(h)+fy*Math.cos(h);
     }
   }
-  if(r.type==='field'&&b.isPlayer){const a=towerLane(b,vx,vy,w);if(a)[vx,vy,w]=a;}   // tower lane assist
+  /* heading hold (what most teams run with the CTRE field-centric request): with no rotate input the robot keeps the
+     heading it had when the driver let go, so driving at an angle to the robot's front, or an intake swinging down, no
+     longer turns it by itself (5 degrees in 0.7 s before). A hard knock of more than 30 degrees becomes the new heading */
+  let lane=null;if(r.type==='field'&&b.isPlayer){lane=towerLane(b,vx,vy,w);if(lane){[vx,vy,w]=lane;b.holdTh=null;}}   // tower lane assist first (it squares and centres the robot itself), with the driver's own rotate input
+  if(r.type==='field'&&b.isPlayer&&!lane){if(Math.abs(w)>1e-6||b.holdTh==null){b.holdTh=Math.abs(w)>1e-6?null:(Math.abs(b.w||0)<0.4?b.th:null);}
+    else{const e=wrapPi(b.holdTh-b.th);if(Math.abs(e)>0.52)b.holdTh=b.th;else if(Math.hypot(vx,vy)>0.05||Math.hypot(b.vx,b.vy)>0.1?Math.abs(e)>0.002:Math.abs(e)>0.01)w=clamp(e*7,-2.5,2.5);}}   // also while it rolls to a stop
   // ChassisSpeeds.discretize over the update period
   const dt=S.pro?0.004:0.01, dth=w*dt;
   if(Math.abs(dth)>1e-9){const hd=dth/2,cm1=Math.cos(dth)-1;const k=Math.abs(cm1)<1e-9?1-dth*dth/12:-(hd*Math.sin(dth))/cm1;const sc=Math.hypot(k,hd);const c=Math.cos(-hd),s=Math.sin(-hd);const tx=(vx*c-vy*s)*sc,ty=(vx*s+vy*c)*sc;vx=tx;vy=ty;}
