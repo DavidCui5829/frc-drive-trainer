@@ -195,9 +195,11 @@ function shooterGap(records, opts = {}) {
 function hopperRegion(meshes, M, options = {}) {
   if (!M || !(M.frameHX > 0.1) || !(M.frameHY > 0.1)) return null;
   const x0 = -M.frameHX + 0.01, x1 = M.frameHX - 0.01, y0 = -M.frameHY + 0.01, y1 = M.frameHY - 0.01;
-  const nx = 24, ny = 24, dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, cover = new Uint8Array(nx * ny), heights = new Map(), roof = M.heightCAD - 0.06;
-  for (const m of meshes) for (let t = 0; t < triCount(m); t++) {
+  const nx = 24, ny = 24, dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, cover = new Uint8Array(nx * ny), solid = new Uint8Array(nx * ny), heights = new Map(), roof = M.heightCAD - 0.06, isClear = options.isClear || (() => false);
+  let solidTop = 0;   // the highest part that is not clear plastic (a Lexan 'hopper flopper' over the top flexes down under a trench)
+  for (const m of meshes) { const clear = isClear(m); for (let t = 0; t < triCount(m); t++) {
     const V = m.V, a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
+    if (!clear) solidTop = Math.max(solidTop, V[a + 1], V[b + 1], V[c + 1]);
     const ax = V[a], az = -V[a + 2], bx = V[b], bz = -V[b + 2], cx = V[c], cz = -V[c + 2];
     const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(den) < 1e-10) continue;
     const ar = area(V, a, b, c), projected = Math.abs(den) / 2;
@@ -211,9 +213,9 @@ function hopperRegion(meshes, M, options = {}) {
     const j0 = Math.max(0, Math.floor((Math.min(az, bz, cz) - y0) / dy)), j1 = Math.min(ny - 1, Math.floor((Math.max(az, bz, cz) - y0) / dy));
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const x = x0 + (i + 0.5) * dx, y = y0 + (j + 0.5) * dy, u = ((bz - cz) * (x - cx) + (cx - bx) * (y - cz)) / den, v = ((cz - az) * (x - cx) + (ax - cx) * (y - cz)) / den;
-      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) cover[i * ny + j] = 1;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) { cover[i * ny + j] = 1; if (!clear) solid[i * ny + j] = 1; }
     }
-  }
+  } }
   let floor = 0.18, best = 0; for (const [h, a] of heights) if (a > best) { best = a; floor = h / 100 + 0.005; }
   // Moving shooter assemblies are occupied volumes, including their supporting towers. Use their indexed CAD
   // footprint instead of allowing storage in the entire frame. Keep the largest clear receiving compartment.
@@ -234,7 +236,8 @@ function hopperRegion(meshes, M, options = {}) {
     for (let a = 0; a < ny; a++) { let width = nx; for (let b = a; b < ny; b++) { width = Math.min(width, rows[b]); const area = width * (b - a + 1); if (area > areaMax) { areaMax = area; opening = { x0: x0 + (i + 1 - width) * dx, x1: x0 + (i + 1) * dx, y0: y0 + a * dy, y1: y0 + (b + 1) * dy }; } } }
   }
   const valid=storage&&storage.x1-storage.x0>=.16&&storage.y1-storage.y0>=.16;
-  return { ...(valid?storage:{x0,x1,y0,y1}), floor, top, cover: covered / cover.length, opening, floorDetected: best > 0.02,
+  let solidN = 0; for (const v of solid) solidN += v;
+  return { ...(valid?storage:{x0,x1,y0,y1}), floor, top, cover: covered / cover.length, solidCover: solidN / solid.length, solidTop, opening, floorDetected: best > 0.02,
     storageDetected:!!valid&&blocked.some(Boolean),netHeight:Math.max(.05,Math.min(.6,top-floor-.15)) };
 
 }

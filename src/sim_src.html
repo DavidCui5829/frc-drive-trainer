@@ -1029,7 +1029,11 @@ function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Ma
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
-function bodyHeight(){return RP._base?RP._base.height:RP.height;}   // 9995: 22.2 in, under the 22.25 in trench
+function bodyHeight(){if(RP.flopper)return Math.max(RP.height,flopperTop());return RP._base?RP._base.height:RP.height;}
+/* a 'hopper flopper' (a Lexan sheet resting on the fuel, 9128): over a part-full hopper a trench bar pushes it and the fuel
+   down; once the hopper is (nearly) full the pile cannot go down, so the robot is as tall as the pile under the sheet,
+   less the few cm the sheet and the foam give, and does not fit under */
+function flopperTop(){return RS.held>=0.85*(RP.cap||1)&&RS.fuelTop?RS.fuelTop-0.03:0;}   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
@@ -1776,7 +1780,7 @@ function stepHopper(dt){
   if(RS.nearBar){const out=[],D=2*BALL_R;for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
       for(const q of RS.hb){if(q===o||q.hz>o.hz)continue;const d=Math.hypot(o.hx-q.hx,o.hy-q.hy,o.hz-q.hz);if(D-d>crush)crush=D-d;}
       if(crush>0.02)out.push([crush,o]);}
-    out.sort((p,q)=>q[0]-p[0]);for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}
+    if(!RP.flopper){out.sort((p,q)=>q[0]-p[0]);for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}}   // a flopper does not stretch: its fuel stays in
   netBagStep(dt);
 }
 // The net stretches: fuel the bar squeezes off the top is pushed over the nearer side wall and hangs in the net just
