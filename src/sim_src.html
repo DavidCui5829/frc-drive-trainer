@@ -1843,7 +1843,12 @@ function hopperCADContact(o){const C=RS.cadHopper;if(!C||!C.length||o.bag)return
   // in the shooter's ball path the CAD still collides (rollers, ramps, plates are solid) but fuel squeezes 2 cm, so it
   // fits through the gaps the feeder's rollers leave for it, as foam fuel does; it used to pass through them freely
   const R=inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.02:BALL_R-.002;for(const c of C){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
-  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
+  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;let pen=R-d;
+    /* a side plate is a few mm thick: a fuel the pile has pushed past its middle was pushed on out through it (the distance
+       to the nearest face points outward). Next to the hopper's sides, a contact pointing out of the hopper sends the fuel
+       back in to the inner face instead (fuel showed through 9128's side plates) */
+    {const H=RP.hop,cy=(H.y0+H.y1)/2,sd=o.hy>cy?1:-1,edge=sd>0?H.y1-o.hy:o.hy-H.y0;if(edge<R+0.05&&ny*sd>0.5){nx=0;ny=-sd;nz=0;pen=R+d+0.004;}}
+    o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
 // the hopper floor along its length, from the same CAD (2 cm steps; the median of five points across, so a bar or a
 // roller gap does not count): where it is higher than the configured floor (an inclined feeder), that is the floor
 function cadFloorAt(x){const C=RS.cadHopper;if(!C||!C.length)return null;const H=RP.hop,key=RS.cadKey+'|'+H.floor+'|'+H.x0+'|'+hopFront();let P=RS.cadFloor;
@@ -1885,7 +1890,8 @@ function ballPaths(){if(!RP._interior||RP.kind!=='dumper'||!RP.dump||!RP.shot||!
     // the channel from the hopper end back to the exit, then slots one fuel apart from the exit end (inside the robot's
     // feeder, not in the hopper itself)
     const pts=[];for(let c=end;;c=prev[c]){pts.push([x0+(c%NX)*G,z0+((c/NX)|0)*G]);if(c===s)break;}pts.reverse();
-    const slots=[];let acc=2*R;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=l;if(acc>=2*R&&b[0]<rear-0.02){slots.push([b[0],lane,b[1]]);acc=0;}}
+    const slots=[];let acc=0;for(let i=1;i<pts.length;i++)   // the first slot one fuel back from the exit: a fuel at the exit point itself sat on top of the shooter
+    {const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=l;if(acc>=2*R&&b[0]<rear-0.02){slots.push([b[0],lane,b[1]]);acc=0;}}
     paths.push({lane,slots,len:pts.length*G});why.push('ok');}
   RP._bp={key,paths,why};return paths;}
 // station fuel along the detected paths while not shooting: the deepest empty slot of a lane takes the next fuel at that
