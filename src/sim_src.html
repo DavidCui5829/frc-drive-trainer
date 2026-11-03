@@ -1036,6 +1036,16 @@ function bodyHeight(){if(RP.flopper)return Math.max(RP.height,flopperTop());retu
 /* a flopper robot's moving parts (9128: the cage rides on the hopper that slides out with the intake) fold under the
    trench like the rest of the flopper: nothing counts above the robot's own height (which grows with the pile) */
 function flopperClip(b,pts){if(!b.isPlayer||!RP.flopper)return pts;const h=bodyHeight();return pts.map(p=>p[3]>h?[p[0],p[1],p[2],Math.max(p[2],h),...p.slice(4)]:p);}
+/* the flopper as a floppy sheet/cage on springs (9128): its top lags the robot's acceleration, about three times more
+   front to back than side to side (it is hinged and braced at the sides), rings down after a stop, and under a trench
+   bar it is pressed down to the bar, never below the fuel under it */
+function flopperStep(dt,alx,aly){const F=RS.flop||(RS.flop={dx:0,dy:0,vx:0,vy:0,c:1,vc:0}),wf=2*Math.PI*2.2,zf=0.18,wc=2*Math.PI*6,zc=0.7;
+  const tx=clamp(-alx*0.006,-0.07,0.07),ty=clamp(-aly*0.002,-0.025,0.025);
+  F.vx+=(wf*wf*(tx-F.dx)-2*zf*wf*F.vx)*dt;F.vy+=(wf*wf*(ty-F.dy)-2*zf*wf*F.vy)*dt;F.dx+=F.vx*dt;F.dy+=F.vy*dt;
+  const G=RP._flopGeo;let ct=1;if(G&&RS.nearBar){const P=player,c=Math.cos(P.th),s=Math.sin(P.th);let oh=9;
+    for(const [lx,ly] of [[G.x0,G.z0],[G.x1,G.z0],[G.x0,G.z1],[G.x1,G.z1],[(G.x0+G.x1)/2,(G.z0+G.z1)/2]]){const wx=P.x+lx*c-ly*s,wy=P.y+lx*s+ly*c,h=overheadAt(wx,wy);if(h>0.3&&h<oh)oh=h;}
+    if(oh<9){const top=oh-(P.tz||0)-0.005,low=Math.max(G.y0+0.02,(RS.fuelTop||0)+0.005);ct=clamp((top-G.y0)/(G.y1-G.y0),clamp((low-G.y0)/(G.y1-G.y0),0.05,1),1);}}
+  F.vc+=(wc*wc*(ct-F.c)-2*zc*wc*F.vc)*dt;F.c=clamp(F.c+F.vc*dt,0.05,1);}
 function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own height decides (a deep hopper holds a lot below the trench line)   // 9995: 22.2 in, under the 22.25 in trench
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
@@ -1746,6 +1756,7 @@ function stepHopper(dt){
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
+  if(RP.flopper)flopperStep(dt,alx,aly);
   const sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
   const front=hopFront(),belt=H.belt||1.6,dmp=Math.exp(-2.2*dt);   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
   for(const o of RS.hb){
@@ -1835,6 +1846,10 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(o.hvz>0)o.hvz=0;o.hvx*=0.9;o.hvy*=0.9;o._nc=(o._nc||0)+1;}}}
 // Imported mechanism bounds follow the rendered CAD for compound robot collisions and the deployed intake outline.
 // Fields are shared; transforms belong to each driver and use the same rest -> current pose as rendering.
+// surface points of a CAD field (its zero-distance cells), at most ~4000, cached on the field
+function intakeSurface(F){if(F._surf!==undefined)return F._surf;if(!F.d||!F.size){F._surf=null;return null;}const [NX,NY,NZ]=F.size,d=F.d;let n=0;for(let i=0;i<d.length;i++)if(d[i]===0)n++;
+  const step=Math.max(1,Math.ceil(n/4000)),out=[];let k=0;for(let z=0;z<NZ;z++)for(let y=0;y<NY;y++)for(let x=0;x<NX;x++){if(d[(z*NY+y)*NX+x]!==0||(k++)%step)continue;out.push(F.origin[0]+(x+.5)*F.VS,F.origin[1]+(y+.5)*F.VS,F.origin[2]+(z+.5)*F.VS);}
+  return F._surf=out.length?out:null;}
 function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);if(!fields||!playerMesh)return;RP._interior=fields;
   const key=[RS.deploy,RS.slide,RS.hoodDeg,RS.turret,...(RS.tur||[]).flatMap(t=>[t.turret,t.hoodDeg])].join('|');
   if(RS.cadContacts&&RS.cadMesh===playerMesh&&RS.cadKey===key)return;
@@ -1848,8 +1863,13 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     RS.cadHopper=RS.cadContacts.filter(c=>!RS.cadShooters.includes(c)&&!(c.F.name==='comp_1'&&slapField()));RS.cadFloor=null;}
   animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
   RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
-    if(c.F.name==='comp_1'&&c.F.bounds){const B=c.F.bounds,e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity};
-      for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]]){const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}RS.cadIntake=A;}
+    /* the deployed intake's outline from its real surface (sampled once from the CAD field), not its box turned with it:
+       the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
+       Only what reaches past the bumper counts */
+    if(c.F.name==='comp_1'&&c.F.bounds){const e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity},P=intakeSurface(c.F),fx=(player.hx||RP.hx||0.4)-0.03;
+      const pts=P||(()=>{const B=c.F.bounds,o=[];for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]])o.push(x,y,z);return o;})();
+      for(let i=0;i<pts.length;i+=3){const x=pts[i],y=pts[i+1],z=pts[i+2],px=e[0]*x+e[4]*y+e[8]*z+e[12];if(P&&px<fx)continue;const py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}
+      RS.cadIntake=Number.isFinite(A.x1)?A:null;}
   }RS.cadKey=key;}
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
@@ -4316,7 +4336,12 @@ function buildRealRobot(bot,colorMat,label){
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
   if(netOn()&&RP.hop&&RP._base&&!RP.flopper)grp.userData.net=buildNet(grp);   // a flopper is the robot's own Lexan, no net drawn
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
+  {const fl=R.getObjectByName('flopper');if(fl&&RP.flopper){grp.userData.flopper=fl;grp.updateMatrixWorld(true);const b3=new THREE.Box3().setFromObject(fl),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();b3.applyMatrix4(inv);
+    RP._flopGeo={x0:b3.min.x,x1:b3.max.x,y0:Math.max(0.3,Math.min(b3.min.y,0.565)),y1:b3.max.y,z0:-b3.max.z,z1:-b3.min.z};}}
   grp.userData.mods=modGroups;return grp;}
+// the flopper node's shape: its top shifted by the spring state, squeezed down under a bar (about its base)
+function flopperPose(mesh){const N=mesh.userData.flopper;if(!N||!RP.flopper)return;const G=RP._flopGeo,F=RS.flop;if(!G||!F)return;const h=Math.max(0.05,G.y1-G.y0),kx=F.dx/h,kz=-F.dy/h,sc=F.c,y0=G.y0;
+  N.matrixAutoUpdate=false;N.matrix.set(1,kx,0,-kx*y0, 0,sc,0,y0-sc*y0, 0,kz,1,-kz*y0, 0,0,0,1);N.matrixWorldNeedsUpdate=true;}
 /* hopper slots (robot-local) for showing held fuel */
 function hopperSlots(){if(!RP.hopper)return [];if(RP._slots)return RP._slots;const H=RP.hopper,d=0.142,out=[];
   for(let z=H.z0+0.075;z<H.z1+0.12;z+=d*0.85)for(let x=H.x0+0.075;x<H.x1-0.05;x+=d)for(let y=H.y0+0.075;y<H.y1-0.05;y+=d)out.push([x,z,-y]);
@@ -4357,7 +4382,7 @@ function netSkirts(N,z){const R=BALL_R,SX=18,SA=12;N.sk=N.sk||{};
       P.setXYZ(k,x,z.rim+(pz-z.rim)*f,-(edge+(py-edge)*f));}
     P.needsUpdate=true;S.geo.computeVertexNormals();}}
 function animateComps(mesh){updateNet(mesh);animateMechanisms(mesh);}
-function animateMechanisms(mesh){if(window.riAnimate)riAnimate(mesh);const C=mesh.userData.comps;if(!C)return;
+function animateMechanisms(mesh){if(window.riAnimate)riAnimate(mesh);flopperPose(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1)C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;}
   if(RP.kind==='dumper'){const sl=RS.slide||0;
     // the slapdown is drawn at the same angle the hopper fuel collides with (hopSlap)
