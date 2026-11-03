@@ -49,10 +49,9 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    waiting in the intake. Either measure capacity from the CAD in the import editor (pack a lattice of fuel into the
    CAD free space) and default the setting to it, or find the missing volume (e.g. fuel squeeze: foam fuel packs denser
    than rigid spheres).
-3. **1706 inconsistent fire rate (bps).** Owner wants the fire rate found/streamlined automatically. Not investigated
-   yet. Look at the feed: `RP.dump.lanes` / `hopPickLane`, `RS.laneT` timers and `SH.rate` (`stepShooter`, ~line 2040),
-   and whether lanes starve because fuel cannot reach the lane mouths (CAD contacts, `storageRear`). Measure shots per
-   0.25 s over a full hopper; the 2910 binder says 30+ bps sustained (34 max) for comparison.
+3. **Fire rate: done** (`7c18cdc`). 1706 fires 68/70 at 14.8/s (setting 14); 5829 15.5/s (16). Chassis-aimed
+   imports default to 8.5/s per measured lane (2910: 34). 2910 reaches ~22/s in the sim: fuel reaching its 4 lanes
+   (`hopPickLane`, `feedDepth`, belt speed) is the limit; its binder says 30-34.
 4. **Import streamlining.** Owner wants every spec found from CAD automatically and checked against the 2910 tech binder
    (`2910 Tech Binder 2026 Reblitz` PDF the owner uploaded): shooter 4" drum + 1.5" hood rollers (matches), 4 fuel
    wide (matches), intake 4 fuel at once, feeder 15 degree incline (matches the CAD floor), hopper 50+ fuel (sim ~45).
