@@ -15,7 +15,9 @@ export async function optimizeRobot(input, options, progress=()=>{}) {
   /* only the bumper's own fabric colour becomes the bumper (recoloured per alliance in the sim); lettering and anything
      else in the bumper band keeps its own colour, so the team's numbers and their style stay as in the CAD */
   const bk=sorted.bumperColor?sorted.bumperColor.map(v=>v.toFixed(3)).join(','):null,isFab=c=>!bk||(c||[.5,.5,.5]).slice(0,3).map(v=>(+v).toFixed(3)).join(',')===bk;
-  fixed.forEach((r,i)=>{add('chassis',ck(r.color),r.color,r.V,sorted.parts[i].keep,r.twoSided);if(isFab(r.color))add('chassis','bumper',[...(sorted.bumperColor||[.1,.1,.1]),1],r.V,sorted.parts[i].bumper,r.twoSided);else add('chassis','letter_'+ck(r.color),r.color,r.V,sorted.parts[i].bumper,r.twoSided);});   // lettering: its own group, never reduced past recognition (9128's digits are flat decals on the fabric)
+  fixed.forEach((r,i)=>{add('chassis',ck(r.color),r.color,r.V,sorted.parts[i].keep,r.twoSided);if(isFab(r.color))add('chassis','bumper',[...(sorted.bumperColor||[.1,.1,.1]),1],r.V,sorted.parts[i].bumper,r.twoSided);else{const B=meas.bumper,V=r.V,ix=sorted.parts[i].bumper,lt=[],ot=[];   // lettering: on the bumper's outer face (9128's digits are flat decals on it); never reduced past recognition
+    for(let t=0;t<ix.length;t+=3){let x=0,z=0;for(let k=0;k<3;k++){x+=V[ix[t+k]*3];z+=V[ix[t+k]*3+2];}x/=3;z/=3;const face=B&&(x<B.x0+0.012||x>B.x1-0.012||z<B.z0+0.012||z>B.z1-0.012);(face?lt:ot).push(ix[t],ix[t+1],ix[t+2]);}
+    add('chassis','letter_'+ck(r.color),r.color,V,Uint32Array.from(lt),r.twoSided);add('chassis',ck(r.color),r.color,V,Uint32Array.from(ot),r.twoSided);}});
   mech.forEach((list,i)=>list.forEach(r=>add('m'+i,ck(r.color),r.color,r.V,r.ix,r.twoSided)));
   const welded=[];let done=0;
   for(const b of buckets.values()){
