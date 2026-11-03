@@ -1747,7 +1747,7 @@ function stepHopper(dt){
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
   const sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
-  const front=hopFront(),belt=H.belt||1.6,dmp=1-0.6*dt;
+  const front=hopFront(),belt=H.belt||1.6,dmp=Math.exp(-2.2*dt);   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
   for(const o of RS.hb){
     // Intake fuel already integrated this entire interval. Preserve its position and velocity at handoff.
     if(o.justIntaked){delete o.justIntaked;continue;}
@@ -1775,7 +1775,7 @@ function stepHopper(dt){
   // a packed pile comes to rest: slow fuel pressed by two or more others loses its small motions to friction (foam on
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
-  {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<0.0625){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}
+  {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<0.16){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}   // packed fuel (pressed by two or more) loses motion under 0.4 m/s to friction (0.25 before)
   for(let i=RS.hb.length-1;i>=0;i--)if(RS.hb[i]._spill)hopSpill(RS.hb[i]);
   stationPaths();
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is pushed over the side wall
