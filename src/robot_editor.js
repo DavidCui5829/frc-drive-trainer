@@ -232,12 +232,12 @@ function place(recenter){if(recenter)setShift([0,0,0]);
   E.M=r.m;E.lastFrame=frameMatrix().clone();
   const shooters=E.mechs.map((m,i)=>m.type==='turret'?r.mech[i]:null).filter(Boolean),hm=hopperMech(),hi=E.mechs.indexOf(hm);
   E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[]});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
-  const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);E._hoodB=hood&&RC.meshBounds(hood);E._hoodPivot=hd&&hd.pivot;
+  const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
   {const gk=frameKey(frameMatrix())+'|'+E.reg+'|'+kind();if(E.shooterGapKey!==gk){E.shooterGapKey=gk;/* a turret's shooter is on the turret: search only its own parts and the hoods riding on it (over the whole robot, 1706's
       intake rollers at the front were taken for the shooter: 0.42 m out, 0.27 m up) */
     const tu=kind()==='turret'?E.mechs.find(m=>m.type==='turret'):null,ti=tu?E.mechs.indexOf(tu):-1,
       recs=ti>=0?r.mech[ti].concat(...E.mechs.map((m,i)=>m.parent===tu.id?r.mech[i]:[])):r.all;
-    const g=!recs.length?null:tu?turretGap(recs,tu.pivot):RC.shooterGap(recs,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;E._gapDebug=g&&(g.dbg||g);}}
+    const g=!recs.length?null:tu?turretGap(recs,tu.pivot):RC.shooterGap(recs,{direction:kind()==='dumper'?-1:1});E.shooterGap=g&&g.method?g:null;}}
   syncAutoValues();view3d();}
 // Actual triangle coverage keeps roof openings open; triangle bounding boxes filled them accidentally.
 function topCover(fixed,M){const r=RC.hopperRegion(fixed,M);return r?r.cover:0;}
@@ -389,12 +389,12 @@ function turretGap(recs,pivot){let last=null;
   for(const q of [0,1]){const R=q?recs.map(r=>{const V=new Float32Array(r.V.length);for(let i=0;i<V.length;i+=3){V[i]=r.V[i+2];V[i+1]=r.V[i+1];V[i+2]=-r.V[i];}return {...r,V};}):recs;
     for(const dir of [1,-1]){const g=RC.shooterGap(R,{direction:dir});last=g;if(!g||!g.method)continue;const px=q?pivot[2]:pivot[0];
       return {...g,offset:(g.x-px)*(Math.abs(g.dirX)>0.2?Math.sign(g.dirX):1),turned:!!q,method:'turret roller gap'};}}
-  {const dbg={n:recs.length,rot:[]};for(const q of [0,1]){const R=q?recs.map(r=>{const V=new Float32Array(r.V.length);for(let i=0;i<V.length;i+=3){V[i]=r.V[i+2];V[i+1]=r.V[i+1];V[i+2]=-r.V[i];}return {...r,V};}):recs;
-    dbg.rot.push(R.map(r=>RC.circleOf(r.V,r.ix)).filter(c=>c&&c.y>0.15).map(c=>[+c.x.toFixed(3),+c.y.toFixed(3),+c.r.toFixed(3),+(c.z1-c.z0).toFixed(3),+((c.z0+c.z1)/2).toFixed(3)]).sort((a,b)=>b[2]-a[2]).slice(0,25));}
-    if(last)last.dbg=dbg;else last={dbg};}
   return last;}
 // a turret's muzzle offset: from the turret axis to the fuel at release, along the shot (negative: behind the axis)
-function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.offset;const d=exit.x-turret.pivot[0],s=Number.isFinite(exit.dirX)&&Math.abs(exit.dirX)>0.2?Math.sign(exit.dirX):1;return d*s;}
+function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.offset;
+  // no rollers found on the turret: the fuel is fed up through the turret and leaves over its axis (1706: owner-measured
+  // -0.020 m; the hood's front edge gave 0.143)
+  if(exit.method==='hood opening estimate')return 0;const d=exit.x-turret.pivot[0],s=Number.isFinite(exit.dirX)&&Math.abs(exit.dirX)>0.2?Math.sign(exit.dirX):1;return d*s;}
 const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,

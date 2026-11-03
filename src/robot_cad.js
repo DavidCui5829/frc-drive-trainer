@@ -184,10 +184,9 @@ function shooterGap(records, opts = {}) {
     const rank = a.r * 4 + last.ov + a.y * 0.5;
     if (!best || rank > best.rank) best = { rank, flywheel: a, gap: last, gaps };
   }
-  const cand = rollers.map(q => ({ x: +q.x.toFixed(4), z: +q.y.toFixed(4), r: +q.r.toFixed(4), len: +(q.z1 - q.z0).toFixed(3), y: +(-(q.z0 + q.z1) / 2).toFixed(3), n: q.n }));
-  if (!best) return { rollers: wide.length, cand };
+  if (!best) return { rollers: wide.length };
   const g = best.gap, width = g.z1 - g.z0, lanes = Math.max(1, Math.floor((width + 0.02) / 0.15));
-  return { x: g.x, z: g.y, y: -(g.z0 + g.z1) / 2, width, lanes, method: 'roller gap', dirX: g.tx, dirZ: g.ty, flywheel: { x: best.flywheel.x, y: best.flywheel.y, r: best.flywheel.r }, rollers: wide.length, cand };
+  return { x: g.x, z: g.y, y: -(g.z0 + g.z1) / 2, width, lanes, method: 'roller gap', dirX: g.tx, dirZ: g.ty, flywheel: { x: best.flywheel.x, y: best.flywheel.y, r: best.flywheel.r }, rollers: wide.length };
 }
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
 // point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
