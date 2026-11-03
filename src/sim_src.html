@@ -1024,7 +1024,12 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
   for(let y=0;y<NY;y++)pass(q=>f[y*NX+q],(q,val)=>{f[y*NX+q]=val;},NX);
   for(let x=0;x<NX;x++)pass(q=>f[q*NX+x],(q,val)=>{f[q*NX+x]=val;},NY);
   return f;}
-function buildSDF(H){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;
+/* robots meet the field perimeter as one flat face: the alliance walls' posts, brackets and outpost bars stood up to 2 cm
+   in and out of the wall line every 20 cm, and a robot sliding along the wall rode over them as bumps. Everything at or
+   behind the wall's front face (x 0.03 / 16.51 m, y 0.015 / 8.055 m) is solid for robots; fuel keeps the detailed wall */
+function flatPerimeter(occ){if(FM!=='rebuilt')return;const {NX,NY,RES}=FMAP;for(let j=0;j<NY;j++){const y=8.235-(j+.5)*RES,yo=y<0.015||y>8.055;
+  for(let i=0;i<NX;i++){const x=16.67-(i+.5)*RES;if(yo||x<0.03||x>16.51)occ[j*NX+i]=1;}}}
+function buildSDF(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel)flatPerimeter(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
@@ -1059,7 +1064,7 @@ function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custo
 function buildTrenchSDF(){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);if(!FMAP.top||!FMAP.minz)return null;
   for(let k=0;k<N;k++){const top=FMAP.top[k]/100,low=FMAP.minz[k]/1000;if(top>0&&low>=0.45&&low<=0.70)occ[k]=1;}
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
-function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);if(FM==='rebuilt')FMAP.sdfTr=buildTrenchSDF();FMAP.sdfT=buildSDF(0.80);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16);}
+function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);if(FM==='rebuilt')FMAP.sdfTr=buildTrenchSDF();FMAP.sdfT=buildSDF(0.80);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16,true);}
 // grid sampling in field coords (grid i grows with CAD x = 8.27 - x, j with CAD y = 4.035 - y)
 function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
   if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
