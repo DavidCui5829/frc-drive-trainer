@@ -40,5 +40,6 @@ for(const order of [[0,1],[1,0]]){const r=RC.diffMotions(order.map(i=>[body,larg
   const g=RC.shooterGap([...drum,...hood,cyl(.27,.48,.067,-.35,.35,0,2*Math.PI),floor],{direction:-1});
   assert.equal(g.method,'roller gap');assert.ok(Math.abs(g.x+.160)<.012&&Math.abs(g.z-.505)<.012,'2910 exit within 12 mm of its tuned (-0.160, 0.505): '+g.x+', '+g.z);
   assert.ok(Math.abs(g.width-.5)<.01&&g.lanes===3,'0.5 m across the drum fires 3 fuel side by side');
+  {const w=RC.shooterGap([cyl(-.2826,.4763,.052,-.31,.29,0,2*Math.PI),...hood],{direction:-1});assert.equal(w.lanes,4,'2910: 0.596 m wide fires 4 fuel side by side (it does)');}
   assert.equal(RC.shooterGap([cyl(.27,.48,.067,-.35,.35,0,2*Math.PI),floor]).method,undefined,'one roller alone is not a shooter');}
 console.log('PASS generic indexed CAD bounds, shooter-free cargo region, roller-gap exit (with and without a hood), shooter width and lanes, and roller interior contacts');

@@ -142,7 +142,8 @@ function shooterExit(parts, hood, direction = -1) {
 // axis is a roller (a circle fitted to its vertices, so half-shell meshes, grip tape, hubs and separate wheels on one
 // shaft all land on the same axis and merge). A flywheel (radius >= 3.5 cm) with another roller 0.6-1.1 fuel diameters
 // away is a shooter gap; the fuel leaves at the last gap along its path (perpendicular to the line between the rollers,
-// upward). The width the two share is the shooter width, which sets how many fuel it fires side by side (one per 15.5 cm).
+// upward). The width the two share is the shooter width, which sets how many fuel it fires side by side (one per 15 cm
+// fuel diameter, with 2 cm of squeeze: 2910's 0.596 m drum fires 4).
 // 2910: drum (-0.283, 0.476) and the upper hood roller give (-0.164, 0.499); its tuned exit is (-0.160, 0.505).
 function circleOf(V, ix) { // Kasa fit of the (x,y) cross-section of a lateral-axis part
   const n = ix ? ix.length : V.length / 3, step = Math.max(1, Math.floor(n / 240)); let sx=0,sy=0,sxx=0,syy=0,sxy=0,sxz=0,syz=0,sz=0,m=0,z0=Infinity,z1=-Infinity,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -184,7 +185,7 @@ function shooterGap(records, opts = {}) {
     if (!best || rank > best.rank) best = { rank, flywheel: a, gap: last, gaps };
   }
   if (!best) return { rollers: wide.length };
-  const g = best.gap, width = g.z1 - g.z0, lanes = Math.max(1, Math.floor((width + 0.005) / 0.155));
+  const g = best.gap, width = g.z1 - g.z0, lanes = Math.max(1, Math.floor((width + 0.02) / 0.15));
   return { x: g.x, z: g.y, y: -(g.z0 + g.z1) / 2, width, lanes, method: 'roller gap', dirX: g.tx, dirZ: g.ty, flywheel: { x: best.flywheel.x, y: best.flywheel.y, r: best.flywheel.r }, rollers: wide.length };
 }
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
