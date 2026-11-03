@@ -970,7 +970,9 @@ function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
 const netOn=P=>S.net!==false&&!(P||RP).noNet;
-function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
+/* the net spans the roof's opening; a flopper (9128) lies over the whole pile, so it holds fuel over the whole hopper.
+   Its zone was the opening (the part the flopper does not cover) and a hard spin threw 13 of 49 out from under it */
+function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.flopper?{}:RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
