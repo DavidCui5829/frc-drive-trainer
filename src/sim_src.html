@@ -1815,7 +1815,10 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     // the hopper's own CAD (frame, inclined feeder floor, panels and, on a chassis-aimed robot, the sliding hopper part):
     // fuel in the hopper collides with it, so a hopper that is not a box (2910: 15 degree feeder floor, side panels that
     // start above it, a front section without its own floor) holds fuel where the real one does
-    RS.cadHopper=RS.cadContacts.filter(c=>c.F.name==='chassis'||RP.kind==='dumper'&&c.F.name==='comp_2');RS.cadFloor=null;}
+    // every solid part of the robot counts (frame, panels, a sliding hopper, a stowed intake, whatever the import named
+    // them): only the chassis and 'comp_2' did before, and 1706's fuel sat up to 6.7 cm inside its other mechanism parts.
+    // Shooter parts have their own contact; the slapdown its own field (hopSlap) where it has one
+    RS.cadHopper=RS.cadContacts.filter(c=>!RS.cadShooters.includes(c)&&!(c.F.name==='comp_1'&&slapField()));RS.cadFloor=null;}
   animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
   RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
     if(c.F.name==='comp_1'&&c.F.bounds){const B=c.F.bounds,e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity};
