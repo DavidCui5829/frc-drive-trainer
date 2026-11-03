@@ -3349,7 +3349,7 @@ function ppGeneric(){const A=AM;return {
   'Shoot':CMD.run('Shoot',['shooter'],()=>{A.shoot=true;A.aim=true;})};}
 var PB={on:false,name:'',legs:[],sel:0,drag:null};
 const pbLeg=()=>PB.legs[PB.sel];
-function pbNew(){const s0=[2.0+player.hx,4.03];PB.on=true;PB.name=pbFree('My auto');PB.legs=[{pts:[s0,[5.0,4.03]],h0:0,h1:0,intake:false,after:'shoot',t:3}];PB.sel=0;pbUi();}
+function pbNew(){const s0=[2.0+player.hx,4.03];PB.on=true;PB.name=pbFree('My auto');PB.legs=[{pts:[s0],h0:0,h1:0,intake:false,after:'shoot',t:3}];PB.sel=0;pbUi();}
 function pbFree(b){let n=b,i=2;while(PPA.lib.autos[n])n=b+' '+(i++);return n;}
 function pbEdit(){const j=PPA.lib.autos[PPA.sel];if(!j||!j.trainer){toast('Only autos made here can be edited here (open others in PathPlanner)',true);return;}
   PB.on=true;PB.name=PPA.sel;PB.legs=JSON.parse(JSON.stringify(j.trainer.legs));PB.sel=0;pbUi();}
@@ -3403,7 +3403,7 @@ $('ppMap').addEventListener('pointermove',e=>{if(!PB.on||PB.drag==null)return;pb
 $('ppMap').addEventListener('pointerup',()=>{if(PB.drag!=null){PB.drag=null;pbUi();}});
 $('ppMap').addEventListener('dblclick',e=>{if(!PB.on)return;const L=pbLeg(),h=pbHit(pbAt(e));if(h<0||L.pts.length<=2||h===0&&PB.sel>0)return;L.pts.splice(h,1);pbChain();pbUi();});
 $('ppNew').onclick=pbNew;$('ppEdit').onclick=pbEdit;
-$('pbAdd').onclick=()=>{const L=pbLeg(),e=L.pts[L.pts.length-1];PB.legs.splice(PB.sel+1,0,{pts:[e.slice(),[clamp(e[0]+1.5,0.3,16.24),e[1]]],h0:L.h1,h1:L.h1,intake:false,after:'none',t:2});PB.sel++;pbChain();pbUi();};
+$('pbAdd').onclick=()=>{const L=pbLeg(),e=L.pts[L.pts.length-1];if(L.pts.length<2){toast('Add a point to this leg first');return;}PB.legs.splice(PB.sel+1,0,{pts:[e.slice()],h0:L.h1,h1:L.h1,intake:false,after:'none',t:2});PB.sel++;pbChain();pbUi();};
 $('pbDel').onclick=()=>{if(PB.legs.length<2)return;PB.legs.splice(PB.sel,1);PB.sel=Math.max(0,PB.sel-1);pbChain();pbUi();};
 $('pbCancel').onclick=()=>{PB.on=false;pbUi();};$('pbSave').onclick=pbSave;
 /* download: a zip laid out like src/main/deploy/pathplanner (stored, not compressed: a few kB of JSON) */
