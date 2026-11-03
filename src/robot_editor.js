@@ -231,7 +231,12 @@ function place(recenter){if(recenter)setShift([0,0,0]);
     for(const m of E.mechs)if(!m.pivotSet)m.pivot=defaultPivot(m);}
   E.M=r.m;E.lastFrame=frameMatrix().clone();
   const shooters=E.mechs.map((m,i)=>m.type==='turret'?r.mech[i]:null).filter(Boolean),hm=hopperMech(),hi=E.mechs.indexOf(hm);
-  E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[]});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
+  const clearKeys=new Set((E.vals&&E.vals.clear)||cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k));
+  E.hopperRegion=RC.hopperRegion(r.all,r.m,{shooters,hopper:shooters.length&&hi>=0?r.mech[hi]:[],isClear:rec=>!!rec.color&&clearKeys.has(colorKey(rec.color))});E.topCover=E.hopperRegion?E.hopperRegion.cover:0;
+  /* a hopper covered over the top mostly by clear plastic has a 'hopper flopper' (9128): a thin Lexan sheet resting on the
+     fuel. It acts like a net (a trench bar pushes it down over a part-full hopper; a full one does not fit under), so it is
+     not a closed roof, and the robot's own height for the trench is that of its solid parts */
+  E.flopper=!!E.hopperRegion&&E.topCover>0.8&&E.hopperRegion.solidCover<0.5;
   const hd=primaryHood(),hood=hd&&r.mech[E.mechs.indexOf(hd)];E.shooterEstimate=hood&&RC.shooterExit(r.all,hood,kind()==='dumper'?-1:1);
   {const gk=frameKey(frameMatrix())+'|'+E.reg+'|'+kind();if(E.shooterGapKey!==gk){E.shooterGapKey=gk;/* a turret's shooter is on the turret: search only its own parts and the hoods riding on it (over the whole robot, 1706's
       intake rollers at the front were taken for the shooter: 0.42 m out, 0.27 m up) */
@@ -398,7 +403,7 @@ function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.o
 const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
-    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8:!!T.noNet,
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8&&!E.flopper:!!T.noNet,
     exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?turretOffset(exit,primary):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
@@ -408,7 +413,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
     agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,
-    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?C.netHeight:T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
+    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?(E.flopper?0.05:C.netHeight):T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
 // fuel side by side across a shooter of width w (one per 15 cm fuel diameter, 2 cm of squeeze allowed), and their centres
 function laneWidth(L){if(!L||!L.length)return 0.3;const sp=L.length>1?(L[L.length-1]-L[0])/(L.length-1):0.15;return L[L.length-1]-L[0]+sp;}
 function lanesFor(w,cy){const n=Math.max(1,Math.floor((w+0.02)/0.15)),sp=w/n;return Array.from({length:n},(_,i)=>r4((cy||0)+(i+0.5-n/2)*sp));}
@@ -738,6 +743,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   if(v.finish)P.finish='real';else delete P.finish;
   // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
   if(v.closed)P.noNet=true;else delete P.noNet;
+  if(E.flopper&&E.hopperRegion.solidTop>0.2&&!v.closed){P.flopper=true;P.height=P.heightCAD=+Math.min(P.height,E.hopperRegion.solidTop).toFixed(4);}else delete P.flopper;
   if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.hop&&P.netZone){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
