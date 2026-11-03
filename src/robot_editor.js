@@ -157,7 +157,7 @@ async function readFiles(files){
       const o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(nm(f))&&!rs.test(nm(f)))||o.find(f=>!rs.test(nm(f))&&o.some(g=>g!==f&&rs.test(nm(g))))||o[1],f=o.find(x=>rs.test(nm(x)))||o.find(x=>x!==movedF);
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=o.filter(x=>x!==f);}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
-    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,poseFiles:[],poseFile:null,built:null});
+    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,poseFiles:[],poseFile:null,built:null,kindUser:false,kindAuto:null});
     registry();suggest();place(true);
     /* up axis: the box-shape guess fails for a robot about as tall as it is long (9128 came in upside down). If the wheels
        are not on the floor (4 contact groups), try the other axis and keep it when it puts them there */
@@ -346,12 +346,18 @@ async function addPose(file,again){if(E.busy||!E.src)return;busy(true,'Comparing
       if(type!=='turret'){m.travel=+(Math.abs(amount)).toFixed(t.move==='rot'?1:3);m.flip=Math.sign(amount||1)!==(t.sign||1);}
       if(parent)m.parent=parent.id;
       made[gi]=m;added.push(m);assign(plan.parts,E.mechs.length-1);m.ver++;}
-    E.act=E.mechs.some(m=>m.id===active)?active:E.mechs[0]?.id||null;place(false);
+    E.act=E.mechs.some(m=>m.id===active)?active:E.mechs[0]?.id||null;autoKind();place(false);
     const n=added.length,ms=Math.round(performance.now()-t0);E.poseFile=file;const files=E.poseFiles||(E.poseFiles=[]);if(!files.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))files.push(file);
     E.pose={say:`Added ${n} mechanism${n===1?'':'s'}${n?': '+added.map(m=>mechName(m)).join(', '):''}. Kept ${kept} existing. ${E.mechs.length} total from ${files.length} comparison${files.length===1?'':'s'}.`};
     status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byParts?' Read from each part\'s placement in the two files.':r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.notes&&r.notes.length&&r.byParts?' '+h(r.notes.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
   catch(e){if(e.name!=='AbortError')console.warn(e);status(e.name==='AbortError'?h(e.message):'Could not read that file: '+h(e.message||e),e.name!=='AbortError');}finally{busy(false);render();}
 }
+/* the robot type from the moved exports: a part that turned about the vertical axis is a turret (kind() follows it);
+   none, and no part named for one, is a chassis-aimed shooter. Until the user picks a type themselves */
+function turretNamed(){for(const e of E.meshes||[]){if(e.kind==='file')continue;for(let n=e.mesh;n&&n!==e.root;n=n.parent)if(/turret/i.test(n.name||''))return true;}return false;}
+function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),named=!t&&turretNamed(),k=t||named?'turret':'dumper';
+  E.kindAuto=t?'a part turned about the vertical axis in the moved export':named?'the CAD has a part named turret (turn it in a moved export to find it)':'nothing turned about the vertical axis in the moved export';
+  if(E.kindSet!==k){E.kindSet=k;E.vals=null;}}
 // a point moved by a detected motion ({q, t})
 function moveP(T,p){const [w,x,y,z]=T.q,tx=2*(y*p[2]-z*p[1]),ty=2*(z*p[0]-x*p[2]),tz=2*(x*p[1]-y*p[0]);return [p[0]+w*tx+(y*tz-z*ty)+T.t[0],p[1]+w*ty+(z*tx-x*tz)+T.t[1],p[2]+w*tz+(x*ty-y*tx)+T.t[2]];}
 function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
@@ -467,7 +473,7 @@ function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing meas
     ${M.notes.map(n=>`<div class="ri-warn">${h(n)}</div>`).join('')}${((E.vals?E.vals.top==='flopper':E.flopper)&&E.flopSolid!=null?E.flopSolid:val('heightCAD'))>0.5652?`<div class="ri-warn">Taller than the trench opening (0.565 m): it will not drive under the trench.</div>`:''}`;}
 function step2(){const k=kind(),hasT=E.mechs.some(m=>m.type==='turret'&&!m.auto);   // an AdvantageScope folder's automatic turret can still be switched
   return `<div class="mlab">Robot type</div><div class="mseg2" id="riKind">${TYPES.map(([x,l])=>`<button data-kind="${x}" aria-pressed="${k===x}" ${hasT&&x!=='turret'?'disabled':''}>${l}</button>`).join('')}</div>
-    <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):''}</div>
+    <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):E.kindAuto?' · found automatically: '+h(E.kindAuto)+'. Pick the other if that is wrong.':''}</div>
     ${E.src&&E.src.type==='glb'?`<div class="mlab">Find moving parts automatically</div><div class="mhint">Keep the first CAD as the rest pose. Add one or more exports from the same assembly with different mechanisms moved. Each comparison adds newly found subsystems and keeps your earlier mechanisms, parts and settings. Move a hood separately to find it inside a turret; review each new hinge and travel with its slider.${E.pose?` <b>${h(E.pose.say)}</b>`:''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="mbtn" id="riPickPose">${E.poseFiles?.length?'Add more poses…':'Add moved exports…'}</button></div>`:''}
     <div class="mlab">Mechanisms</div><div class="mhint">Pick a mechanism, then click its parts in the view. <b>Bigger</b> / <b>Smaller</b> change how much of the CAD tree one click takes; click a coloured part again (or turn on <b>Take out</b>) to take it out, and <b>Undo</b> steps back; <b>Box</b> (or drag with the right mouse button, or Ctrl + drag) takes every part mostly inside the box, lit up as you drag; <b>Hinge</b> is the point it turns about. Or add a separately exported part file (export it from the full robot assembly with everything else hidden).</div>
@@ -515,7 +521,7 @@ function wire(P){
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
   q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;E.orient.userYaw=true;reframe();});
   q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
-  q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
+  q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.kindUser=true;E.kindAuto=null;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
   q('[data-add]',b=>b.onclick=()=>{addMech(b.dataset.add);E.pick.mode='select';render();});
   q('[data-act]',b=>b.onclick=()=>{E.act=b.dataset.act;E.pick.mode='select';E.pick.out=false;render();});
   q('[data-tp]',b=>b.onclick=()=>{const m=mOf(b.dataset.m),i=MT_ORDER.indexOf(m.type);setType(m,MT_ORDER[(i+(+b.dataset.tp)+MT_ORDER.length)%MT_ORDER.length]);m.edited=true;E.vals=null;place(false);render();});
