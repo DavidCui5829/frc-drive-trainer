@@ -1699,8 +1699,14 @@ function hopRemove(o){const i=RS.hb.indexOf(o);if(i>=0)RS.hb.splice(i,1);heldSyn
 function hopClear(){for(const o of RS.intakeQ)intakeRelease(o);RS.intakeQ.length=0;RS.hb.length=0;if(RS.feedQ)for(let i=RS.feedQ.length-1;i>=0;i--)if(RS.feedQ[i].staged)RS.feedQ.splice(i,1);RS.held=0;}
 // match preload: up to 8 fuel already in the robot (extra fuel, not taken from the field)
 function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP.hop;hopClear();
+  // the shooter's ball path (found in the CAD) fills first, nearest the exit first, as a team loads a robot: that fuel is
+  // stationed there and fires first; the rest goes into the hopper
+  let loaded=0;const BP=RP.kind==='dumper'?ballPaths():null;
+  if(BP)for(let si=0;loaded<n;si++){let any=false;for(const p of BP){if(!p||si>=p.slots.length||loaded>=n)continue;any=true;const S=p.slots[si];
+    const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'feed',hx:S[0],hy:S[1],hz:S[2],hvx:0,hvy:0,hvz:0,pre:true,own:RS,staged:true,slot:si,lane:p.lane,ft:0.25,fd:0.25,f0:[S[0],S[1],S[2]],f1:[S[0],S[1],S[2]]};
+    balls.push(o);RS.feedQ.push(o);loaded++;}if(!any)break;}
   const nx=Math.max(1,Math.floor((hopFront()-H.x0-0.01)/0.155)),ny=Math.max(1,Math.floor((H.y1-H.y0-0.01)/0.155));
-  for(let i=0,loaded=0;loaded<n;i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));if(H.floor+BALL_R+0.005+iz*0.15>H.top-BALL_R)break;
+  for(let i=0;loaded<n;i++){const ix=i%nx,iy=Math.floor(i/nx)%ny,iz=Math.floor(i/(nx*ny));if(H.floor+BALL_R+0.005+iz*0.15>H.top-BALL_R)break;
     const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:H.x0+BALL_R+0.01+ix*0.155,hy:H.y0+BALL_R+0.01+iy*0.155,hz:H.floor+BALL_R+0.005+iz*0.15,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
     if(RP.kind==='dumper'&&RP._interior&&o.hx<storageRear(o.hy,o.hz)||!shooterFuelClear(o.hx,o.hy,o.hz)||!slapClear(o.hx,o.hy,o.hz))continue;balls.push(o);RS.hb.push(o);loaded++;}
   heldSync();rebuildBallMesh();}
@@ -1849,22 +1855,22 @@ function shooterPath(){if(!RP._interior||RP.kind!=='dumper'||!RP.dump||!RP.shot)
 // is stationed along it in slots one fuel apart (2910: under the shooter tower and up to the drum). Null where none.
 function ballPaths(){if(!RP._interior||RP.kind!=='dumper'||!RP.dump||!RP.shot||!RS.cadHopper?.length)return null;
   const SH=RP.shot,H=RP.hop,key=RP.dump.lanes.join(',')+'|'+SH.x+'|'+SH.z+'|'+RS.cadKey;if(RP._bp&&RP._bp.key===key)return RP._bp.paths;
-  const R=BALL_R,G=0.01,C=RS.cadHopper,free=(x,y,z)=>{for(const c of C)if(shooterFuelDistance(c,x,y,z)<R-0.04)return false;return true;},paths=[];
+  const why=[],R=BALL_R,G=0.01,C=RS.cadHopper,free=(x,y,z)=>{for(const c of C)if(shooterFuelDistance(c,x,y,z)<R-0.04)return false;return true;},paths=[];
   for(const lane of RP.dump.lanes){const rear=storageRearCAD(lane,H.floor+R),x0=SH.x-0.06,x1=rear+0.12,z0=H.floor+R-0.04,z1=SH.z+0.06,NX=Math.ceil((x1-x0)/G)+1,NZ=Math.ceil((z1-z0)/G)+1;
-    if(NX<3||NZ<3||NX*NZ>12000){paths.push(null);continue;}
+    if(NX<3||NZ<3||NX*NZ>12000){paths.push(null);why.push('grid '+NX+'x'+NZ);continue;}
     const ok=new Uint8Array(NX*NZ),prev=new Int32Array(NX*NZ).fill(-1);for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++)ok[k*NX+i]=free(x0+i*G,lane,z0+k*G)?1:0;
     // start at the free cell nearest the exit, end at any free cell inside the hopper (in front of its rear, low)
     let s=-1,bd=1e9;for(let i=0;i<NX;i++)for(let k=0;k<NZ;k++){if(!ok[k*NX+i])continue;const d=Math.hypot(x0+i*G-SH.x,z0+k*G-SH.z);if(d<bd){bd=d;s=k*NX+i;}}
-    if(s<0||bd>0.06){paths.push(null);continue;}
+    if(s<0||bd>0.06){paths.push(null);why.push('no free cell at the exit ('+(s<0?'none':bd.toFixed(3)+' m')+')');continue;}
     const q=[s];prev[s]=s;let end=-1;for(let h=0;h<q.length&&end<0;h++){const c=q[h],ci=c%NX,ck=(c/NX)|0;for(const [di,dk] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const i=ci+di,k=ck+dk;if(i<0||k<0||i>=NX||k>=NZ)continue;const n=k*NX+i;if(!ok[n]||prev[n]>=0)continue;prev[n]=c;q.push(n);
       if(x0+i*G>=rear+0.04&&z0+k*G<=H.floor+R+0.12){end=n;break;}}}
-    if(end<0){paths.push(null);continue;}
+    if(end<0){paths.push(null);why.push('no channel back to the hopper');continue;}
     // the channel from the hopper end back to the exit, then slots one fuel apart from the exit end (inside the robot's
     // feeder, not in the hopper itself)
     const pts=[];for(let c=end;;c=prev[c]){pts.push([x0+(c%NX)*G,z0+((c/NX)|0)*G]);if(c===s)break;}pts.reverse();
     const slots=[];let acc=2*R;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);acc+=l;if(acc>=2*R&&b[0]<rear-0.02){slots.push([b[0],lane,b[1]]);acc=0;}}
-    paths.push({lane,slots,len:pts.length*G});}
-  RP._bp={key,paths};return paths;}
+    paths.push({lane,slots,len:pts.length*G});why.push('ok');}
+  RP._bp={key,paths,why};return paths;}
 // station fuel along the detected paths while not shooting: the deepest empty slot of a lane takes the next fuel at that
 // lane's mouth, which slides along the path into it; stationed fuel counts as carried and fires first
 function stationPaths(){if(RS.feeding||!RS.hb.length)return;const P=ballPaths();if(!P)return;
