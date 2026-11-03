@@ -1121,7 +1121,9 @@ function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return nu
 function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
-  for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,bz+x*sp+y*sr+z1*cz);
+  /* wall heights level and from the robot's base, as its body is: braking tips the robot a fraction of a degree, and the tilt lifted 9128's slid-out
+     hopper walls (cut to the trench height) a few mm into the trench bar, which then shoved the robot back out from under it */
+  for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,z1);   // from the robot's own base, as its body height is (a 5 mm floor plate in the trench lifted 9128's walls over 0.565 and the bar threw it back and forth)
   const wallSd=wallPts.length?(wallTop<=bodyHeight()+.001?sd:wallTop<=.62?FMAP.sdfH||sd:FMAP.sdfT||FMAP.sdfH||sd):null;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,hsd=hp&&hp.length?FMAP.sdfTr:null;  // a raised hood: checked against the trench roof too
   if(sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
@@ -1130,7 +1132,7 @@ function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&F
   for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<0)pen.push([d,lx,ly,sd]);}
   // A hopper wall is a thin, elevated solid. Keep its open interior empty, and allow it over lower obstacles and
   // under higher bars. The field's min/top maps provide the vertical overlap; the SDF provides a stable normal.
-  if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lx*sp+ly*sr+lo*cz,z1=bz+lx*sp+ly*sr+hi*cz;
+  if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
     if(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0))continue;
     const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
@@ -1761,13 +1763,13 @@ function stepHopper(dt){
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
     RS.netPts=netField(RP.flopper?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
-  if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;RS.armJam=0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
-  if(RP.flopper)flopperStep(dt,alx,aly);
+  if(RP.flopper)flopperStep(dt,alx,aly);   // also with an empty hopper: it stayed squashed after the robot shot everything and left the trench
+  if(!n){RS.armJam=0;return;}
   const sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
-  const front=hopFront(),belt=H.belt||1.6,dmp=Math.exp(-2.2*dt);   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
+  const flowing=RS.rollersOn||RS.feeding,front=hopFront(),belt=H.belt||1.6,dmp=flowing?1-0.6*dt:Math.exp(-2.2*dt);   // the rollers keep the pile moving while intaking (it packs to capacity: 9995 stopped at 49/54); otherwise it settles   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
   for(const o of RS.hb){
     // Intake fuel already integrated this entire interval. Preserve its position and velocity at handoff.
     if(o.justIntaked){delete o.justIntaked;continue;}
@@ -1795,7 +1797,7 @@ function stepHopper(dt){
   // a packed pile comes to rest: slow fuel pressed by two or more others loses its small motions to friction (foam on
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
-  {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<0.16){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}   // packed fuel (pressed by two or more) loses motion under 0.4 m/s to friction (0.25 before)
+  {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<(flowing?0.0625:0.16)){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}   // packed fuel (pressed by two or more) loses motion under 0.4 m/s to friction (0.25 before)
   for(let i=RS.hb.length-1;i>=0;i--)if(RS.hb[i]._spill)hopSpill(RS.hb[i]);
   stationPaths();
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is pushed over the side wall
@@ -1835,10 +1837,10 @@ const cadWalls=()=>!!RP._interior&&!!RS.cadHopper&&RS.cadHopper.length>0;   // i
 // a hopper fuel that has left the robot (over an open top, out of a gap): loose on the field, moving as it was
 function hopSpill(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),w=b.w||0,rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;hopRemove(o);delete o._spill;
   o.st='air';o.x=b.x+rx;o.y=b.y+ry;o.z=(b.tz||0)+o.hz;o.vx=b.vx+(o.hvx*c-o.hvy*s)-w*ry;o.vy=b.vy+(o.hvx*s+o.hvy*c)+w*rx;o.vz=o.hvz;RS.spilled=(RS.spilled||0)+1;}
-/* Coulomb friction where fuel presses on a wall (foam on plate, mu 0.5): what pushes it into the wall (the robot turning
-   or braking, and the bounce) grips it, so a pile thrown outward in a hard spin no longer slides up the wall and over the
+/* Coulomb friction where fuel presses on a wall (foam on plate, mu 0.5): what presses it into the wall (the robot turning
+   or braking) grips it; a bounce does not, so fuel dropping in along a wall still falls and packs, so a pile thrown outward in a hard spin no longer slides up the wall and over the
    top (9128 lost 12 of 49 in a 3 s spin). Walls only: on floors and ramps fuel rolls. n points out of the wall, into the hopper */
-function wallGrip(o,nx,ny,nz,vn0){if(Math.abs(nz)>0.6)return;const mu=0.5,F=-((o._fx||0)*nx+(o._fy||0)*ny+(o._fz||0)*nz),dv=Math.max(0,-vn0)+Math.max(0,F)*(RS._hdt||0);if(dv<=0)return;
+function wallGrip(o,nx,ny,nz,vn0){if(Math.abs(nz)>0.6)return;const mu=0.5,F=-((o._fx||0)*nx+(o._fy||0)*ny+(o._fz||0)*nz),dv=Math.max(0,F)*(RS._hdt||0);if(dv<=0)return;
   const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz,tx=o.hvx-vn*nx,ty=o.hvy-vn*ny,tz=o.hvz-vn*nz,t=Math.hypot(tx,ty,tz);if(t<1e-9)return;const k=Math.max(0,1-mu*dv/t);
   o.hvx=vn*nx+tx*k;o.hvy=vn*ny+ty*k;o.hvz=vn*nz+tz*k;}
 function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
@@ -2392,7 +2394,7 @@ function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
-    const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=I.halfW;}ins.push(it);}
+    const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=Math.max(I.halfW,P.app&&RP._interior&&P.app.hw?P.app.hw-0.02:0);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   if(SPLIT)useCtx(SPLIT.c[0]);
@@ -2424,7 +2426,7 @@ function stepBallsRebuilt(dt0,full){
     // the walls win over a robot's push: fuel pinned against the wall or into a corner by a robot or an intake used to be
     // left past it (up to 3 cm through the side walls, out of the field in the corners). Pinned there, the fuel is a solid
     // block for the robot: it squeezes 1.5 cm (foam) and then holds the robot off, instead of sinking into the bumper
-    if(floorWalls(o,cor,sd)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.015)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.015,0.1,0.3);}}
+    if(floorWalls(o,cor,sd)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.03)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.03,0.1,0.03);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
     GL.push(o);
   }
   if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}

@@ -355,7 +355,7 @@ async function addPose(file,again){if(E.busy||!E.src)return;busy(true,'Comparing
 /* the robot type from the moved exports: a part that turned about the vertical axis is a turret (kind() follows it);
    none, and no part named for one, is a chassis-aimed shooter. Until the user picks a type themselves */
 function turretNamed(){for(const e of E.meshes||[]){if(e.kind==='file')continue;for(let n=e.mesh;n&&n!==e.root;n=n.parent)if(/turret/i.test(n.name||''))return true;}return false;}
-function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),named=!t&&turretNamed(),k=t||named?'turret':'dumper';
+function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),named=false,k=t?'turret':'dumper';   // not by name: 2910 (chassis-aimed) has a part called turret
   E.kindAuto=t?'a part turned about the vertical axis in the moved export':named?'the CAD has a part named turret (turn it in a moved export to find it)':'nothing turned about the vertical axis in the moved export';
   if(E.kindSet!==k){E.kindSet=k;E.vals=null;}}
 // a point moved by a detected motion ({q, t})
