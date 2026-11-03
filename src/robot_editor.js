@@ -865,7 +865,18 @@ async function startTest(){if(E.busy)return;if(typeof netLive==='function'&&netL
   status(`<span class="netwait"><span class="spin"></span>Loading ${h(d.info.name)}…</span>`);
   return new Promise(resolve=>swapRobot(d.key,()=>{E.testing=true;startFromMenu('free');if(typeof preloadFuel==='function')preloadFuel(Math.min(RP.cap||8,40));$('riBarName').textContent=d.info.num+' · '+d.info.name;$('riBar').hidden=false;resolve();}));}
 // back from a test drive to the editor (the draft stays the robot until you leave the editor)
-function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){lastScr='test';openMenu();nav('rimport');go(E.draft?4:E.step);}}
+function endTest(toEditor){E.testing=false;$('riBar').hidden=true;if(toEditor){if(E.review&&E.draft&&E.draft.key===E.review.id){reviewToDraft();return;}lastScr='test';openMenu();nav('rimport');go(E.draft?4:E.step);}}
+/* a review link opened on any computer: its robot becomes a draft in this browser (the model and every value, from the
+   server), opened in the editor to change, test and submit as a new submission. The original submission is untouched */
+async function reviewToDraft(){const R=E.review;lastScr='test';openMenu();nav('rimport');busy(true,'Copying the robot into the editor…');
+  try{const r=await fetch(netApi('robots?model='+R.id+'&t='+encodeURIComponent(R.t)));if(!r.ok)throw new Error('model: HTTP '+r.status);const glb=await r.arrayBuffer();
+    const j=R.j,kind=['turret','dumper','none'].includes(j.kind)?j.kind:'dumper',key='d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36);
+    const profile=Object.assign(sane(j.profile,0)||{},{team:clean(j.team,5),name:clean(j.name),kind}),base=BASE[kind]||BASE.dumper,
+      info={num:clean(j.team,5),name:clean(j.name),loc:'Draft · not published',tags:((j.info&&j.info.tags)||['Imported']).map(t=>clean(t,24))};
+    const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris:+j.tris||0,size:glb.byteLength,at:Date.now(),sub:null,vals:null,kind,fromReview:R.id};
+    await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:null,vals:null,kind,tris:d.tris,size:d.size};saveIndex(ix);
+    E.review=null;busy(false);await openDraft(key);status(`Copied <b>${h(info.name)}</b> into a draft in this browser. Change it, test it, then submit it.`);}
+  catch(e){console.warn(e);busy(false);status('Could not copy the robot: '+h(e.message||e),true);}}
 // leaving the editor puts the robot you had back (a draft is only driven while testing it)
 function restore(){if(E.testing)return;if(RP&&RP._draft&&E.prev&&ROBOTS[E.prev]){const k=E.prev;E.prev=null;swapRobot(k);}}
 
@@ -944,7 +955,7 @@ buildScreen();
 {const q=new URLSearchParams(location.search),id=q.get('robotReview'),t=q.get('t');
   if(id&&/^c[0-9a-f]{8}$/.test(id)&&t){window.RI_REVIEW={id,t};(async()=>{try{const r=await fetch(netApi('robots?review='+id+'&t='+encodeURIComponent(t)));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
     buildScreen();await register(id,null,{profile:Object.assign(sane(j.profile,0),{team:clean(j.team,5),name:clean(j.name),kind:j.kind}),info:Object.assign({num:j.team,name:j.name},sane(j.info||{},0),{loc:'Review · '+(j.status||'')})});
-    loadRobotGLB('comm:'+id,g=>{PV.models['comm:'+id]=prepRobotModel(g.scene,'comm:'+id);E.draft={key:id,info:{num:clean(j.team,5),name:clean(j.name)}};startTest();});}catch(e){console.warn('robot review',e);}})();}}
+    loadRobotGLB('comm:'+id,g=>{PV.models['comm:'+id]=prepRobotModel(g.scene,'comm:'+id);E.draft={key:id,info:{num:clean(j.team,5),name:clean(j.name)}};E.review={id,t,j};startTest();});}catch(e){console.warn('robot review',e);}})();}}
 /* ---------------- moving the extra turrets and the other mechanisms in the sim (animateComps calls this) ---------------- */
 // RP.turrets[i>0]: tur_i turns with that turret, tur_i_hood tilts with its hood (state in RS.tur, see stepShooters);
 // RP.mechs: mech_N turns or slides with the intake deploy, the shooting hood, or not at all

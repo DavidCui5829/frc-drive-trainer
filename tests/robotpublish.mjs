@@ -60,6 +60,17 @@ try {
   const B = await newCtx(seed), b = await open(B, U + '/?robotReview=' + R.sub.id + '&t=' + encodeURIComponent(row.t), 'review');
   await b.waitForFunction(id => RP && RP.key === id && RI_EDITOR.testing, R.sub.id, { timeout: 120000 });
   R.review = await drive(b);
+  // that other computer goes back to the editor from the review link: the robot becomes a draft there (model and values from
+  // the server), a value is changed, saved and submitted as a new submission
+  await b.evaluate(() => $('riBarEdit').click());
+  await b.waitForFunction(id => RI_EDITOR.draft && RI_EDITOR.draft.fromReview === id && !RI_EDITOR.busy && RI_EDITOR.vals, R.sub.id, { timeout: 120000 });
+  R.copy = await b.evaluate(async () => { const E = RI_EDITOR, before = { cap: E.vals.cap, team: E.vals.team, name: E.vals.name, kind: E.draft.kind, step: E.step };
+    E.vals.cap = 37; const saved = await __ri.saveDraft(); __ri.go(4); const by = document.querySelector('#riBy'); if (by) by.value = 'Reviewer'; else S.driverName = 'Reviewer';
+    await new Promise(r => { const t = setInterval(() => { if (!E.busy) { clearInterval(t); r(); } }, 100); $('riSubmit').click(); setTimeout(() => { clearInterval(t); r(); }, 60000); });
+    for (let i = 0; i < 300 && !(E.draft.sub && E.draft.sub.status === 'pending'); i++) await new Promise(r => setTimeout(r, 200));
+    return { before, saved, sub: E.draft.sub, cap: E.draft.profile.cap, status: $('riStatus').textContent }; });
+  { const pend2 = await owner('/api/robots?pending=1'); const row2 = R.copy.sub && (pend2.robots || []).find(r => r.id === R.copy.sub.id); R.copyRow = row2 ? { status: row2.status, by: row2.by, team: row2.team } : null; }
+  console.log('COPY', JSON.stringify({ copy: R.copy, row: R.copyRow }));
   // only three pages' worth of CPU on a software-rendering test machine: the reviewer is done, and the driver's page waits
   // (paused, not drawing) until step 4, so the fresh browser below loads in time
   await B.close(); await a.evaluate(() => { window.__noDraw = 1; paused = true; });
@@ -93,6 +104,6 @@ try {
 console.log(JSON.stringify(R));
 const id = R.sub && R.sub.id, ok = R.api === '/api/robots' && R.roles.join() === 'slide,turret' && R.draftDrive.moved > 0.3 && R.draftDrive.shot > 0 && R.draftDrive.turretTurned && R.draftDrive.comps.includes('comp_0') &&
   R.sub.status === 'pending' && /^c[0-9a-f]{8}$/.test(id) && R.pending && R.pending.status === 'pending' && R.pending.team === '9999' && R.pending.by === 'Builder' && R.pending.tris > 0 && R.publicBefore === 0 &&
-  R.review.key === id && R.review.moved > 0.3 && R.approve === 'approved' && R.tile.tile && R.community.key === id && R.community.moved > 0.3 && R.community.shot > 0 && /not ranked/.test(R.community.lb) &&
+  R.review.key === id && R.review.moved > 0.3 && !!(R.copy && R.copy.saved && R.copy.cap === 37 && R.copy.sub && R.copy.sub.id !== id && R.copyRow && R.copyRow.status === 'pending') && R.approve === 'approved' && R.tile.tile && R.community.key === id && R.community.moved > 0.3 && R.community.shot > 0 && /not ranked/.test(R.community.lb) &&
   R.bootRobot === id && R.driverSees === 'approved' && R.driverRoster.published && !R.driverRoster.draft && R.draftPreview && R.driverRoster.orphans === 0 && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await stop(ok ? 0 : 1);   // run_all.sh looks for a line that is just FAIL
