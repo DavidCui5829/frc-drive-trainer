@@ -69,33 +69,12 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   driving, shoot or wait after; generic named commands Intake and Shoot (autos in folder "Drive Trainer"); zip laid out
   as deploy/pathplanner. Tested on 5829 and 2910: drives out intaking (33 held) and shoots 33 in AUTO.
 
-## Open items (owner requests, in order)
+## Open items
 
-1. **`tests/robotedit.mjs` fails** (owner: don't worry about it; the draft fixture robot's folded intake fills most of
-   its hopper and 16 preloaded fuel overfill it) (also on `492e2eb`, before the work above): the draft test robot leaves 1 fuel
-   (4 at worst) after 6 s of shooting. Cause found: a packed pile pushes a fuel up onto the top of the stowed slapdown
-   (z 0.546, x 0.064 where `storageRear` is also 0.064), above `hopPickLane`'s pickup height, and nothing moves it.
-   Removing the slapdown field lets it fall. A "creep off the arm while feeding" rule was tried and did not move it
-   (removed again, not committed). Next idea from the owner: **preload into the shooter tunnel** (fill
-   `ballPaths()` slots first in `preloadFuel`, then the hopper), plus find what holds x at 0.064 (`hopWalls`).
-2. **1706 shooter exit detection is off.** Owner's correct values: exit X / turret offset **-0.020 m**, exit height
-   **0.475 m**. Fix and speed up `RobotCAD.shooterGap` (`src/robot_cad.js`) for turret robots; keep 2910
-   (-0.160, 0.505).
-3. **Import editor: fewer options.** Take settings like flywheel idle out of the import process and use working
-   defaults; too many options is confusing.
-4. **AUTO / settings / online:** remove "Robot auto", "Hold still" and "Skip AUTO" (keep "I drive" and PathPlanner);
-   remove unneeded settings and make the rest intuitive; make online navigation easier; in a match, Esc / Xbox View
-   menu gets **End match** (back to the room), the only way to end a match early; in chase view the 180-degree flip
-   also flips field-oriented driving; bind the flip to **V** on the keyboard.
-5. **Driver stations:** field-facing white sponsor strip on every station (FIRST, Honeywell, Emerson|NI, molex,
-   optimum, FIRST Robotics Competition) and realistic diamond-plate aluminium lower panels (owner's photos).
-6. **Elastic dashboard field image:** owner sent a new top-down 2026 field image (red/blue hubs, trenches, centre
-   fuel grid, outposts) to use as the field image on the Elastic board; ask them for the file if it is not in the
-   repo.
-7. **Auto builder (proposed, owner asked if possible):** draw paths/autos on the website and download a PathPlanner
-   project (`.path`/`.auto` JSON, the sim already parses them with `PPL.pathFromJson`), plus generic named commands
-   (Intake, Shoot) so autos work on imported robots (today named commands exist only for 5829 and 9995;
-   `ppaRobot()` maps every other robot to `mk5n` with none).
-8. **Deploy** everything: review site, merge to `main` without `robots/p*`, Vercel prod and the version.json check.
-9. Hood glitch slamming into the trench with the hood up: deferred by the owner.
-10. Pre-existing test failures listed above.
+1. `tests/robotedit.mjs` fails on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
+   overfilled by the test's 16 preloaded fuel). The owner said not to worry about it.
+2. 9128 (fuel showing through solid sides): fixed generically (hopper fuel collides with every CAD part); needs the
+   9128 CAD (stowed + moved GLB) to confirm on that robot.
+3. Hood glitch slamming into the trench with the hood up: deferred by the owner.
+4. Pre-existing test failures listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable,
+   robot2910 capacity).
