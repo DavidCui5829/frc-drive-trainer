@@ -138,6 +138,55 @@ function shooterExit(parts, hood, direction = -1) {
   return best||{x:direction<0?H[0]:H[3],z:(H[1]+H[4])/2,y:-(H[2]+H[5])/2,method:'hood opening estimate'};
 }
 
+// Shooter exit for any robot, with or without a moving hood: every part whose cross-section is a circle about a lateral
+// axis is a roller (a circle fitted to its vertices, so half-shell meshes, grip tape, hubs and separate wheels on one
+// shaft all land on the same axis and merge). A flywheel (radius >= 3.5 cm) with another roller 0.6-1.1 fuel diameters
+// away is a shooter gap; the fuel leaves at the last gap along its path (perpendicular to the line between the rollers,
+// upward). The width the two share is the shooter width, which sets how many fuel it fires side by side (one per 15.5 cm).
+// 2910: drum (-0.283, 0.476) and the upper hood roller give (-0.164, 0.499); its tuned exit is (-0.160, 0.505).
+function circleOf(V, ix) { // Kasa fit of the (x,y) cross-section of a lateral-axis part
+  const n = ix ? ix.length : V.length / 3, step = Math.max(1, Math.floor(n / 240)); let sx=0,sy=0,sxx=0,syy=0,sxy=0,sxz=0,syz=0,sz=0,m=0,z0=Infinity,z1=-Infinity,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  const P = [];
+  for (let j = 0; j < n; j += step) { const i = (ix ? ix[j] : j) * 3, x = V[i], y = V[i+1], z = V[i+2]; P.push(x, y); const q = x*x + y*y;
+    sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;sxz+=x*q;syz+=y*q;sz+=q;m++; }
+  for (let j = 0; j < n; j++) { const i = (ix ? ix[j] : j) * 3; const x=V[i],y=V[i+1],z=V[i+2]; if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z; }
+  if (m < 8 || x1-x0 > 0.26 || y1-y0 > 0.26 || x1-x0 < 0.012 || y1-y0 < 0.012) return null;
+  // solve [sxx sxy sx; sxy syy sy; sx sy m] [D E F] = -[sxz syz sz]
+  const A = [[sxx,sxy,sx,-sxz],[sxy,syy,sy,-syz],[sx,sy,m,-sz]];
+  for (let c = 0; c < 3; c++) { let p = c; for (let r = c+1; r < 3; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r; [A[c],A[p]] = [A[p],A[c]]; if (Math.abs(A[c][c]) < 1e-12) return null;
+    for (let r = 0; r < 3; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k < 4; k++) A[r][k] -= f * A[c][k]; } }
+  const D = A[0][3]/A[0][0], E = A[1][3]/A[1][1], F = A[2][3]/A[2][2], cx = -D/2, cy = -E/2, r = Math.sqrt(Math.max(0, cx*cx + cy*cy - F));
+  if (!(r > 0.012 && r < 0.12)) return null; let err = 0; const bins = new Set();
+  for (let k = 0; k < P.length; k += 2) { const dx = P[k]-cx, dy = P[k+1]-cy; err += (Math.hypot(dx,dy) - r) ** 2; bins.add(Math.floor((Math.atan2(dy,dx)+Math.PI)/(Math.PI/6))); }
+  if (Math.sqrt(err / m) > 0.06 * r || bins.size < 5) return null;
+  return { x: cx, y: cy, r, z0, z1 };
+}
+function shooterGap(records, opts = {}) {
+  const D = 0.150, dir = opts.direction || -1, floor = opts.floor ?? 0.15, raw = [];
+  for (const rec of records) { const c = circleOf(rec.V, rec.ix); if (c && c.y > floor) raw.push(c); }
+  // one roller per axis: half-shells, tape, hubs and separate wheels on one shaft share a centre and radius (within 6 mm)
+  const rollers = [];
+  for (const c of raw.sort((a,b)=>b.r-a.r)) { const q = rollers.find(q => Math.hypot(q.x-c.x, q.y-c.y) < 0.006 && Math.abs(q.r-c.r) < 0.006);
+    if (q) { q.z0 = Math.min(q.z0, c.z0); q.z1 = Math.max(q.z1, c.z1); q.n++; } else rollers.push({ ...c, n: 1 }); }
+  const wide = rollers.filter(q => q.z1 - q.z0 >= 0.12);
+  let best = null;
+  for (const a of wide) { if (a.r < 0.035) continue; // the flywheel
+    let gaps = [];
+    for (const b of wide) { if (b === a) continue; const dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy), gap = d - a.r - b.r, ov = Math.min(a.z1,b.z1) - Math.max(a.z0,b.z0);
+      if (gap < 0.6*D || gap > 1.1*D || ov < 0.12) continue;
+      const s = a.r + gap/2, mx = a.x + dx/d*s, my = a.y + dy/d*s;
+      let tx = -dy/d, ty = dx/d; if (ty + 0.3*dir*tx < 0) { tx = -tx; ty = -ty; } // the ball leaves upward (and out the shooting side)
+      gaps.push({ b, gap, ov, x: mx, y: my, tx, ty, z0: Math.max(a.z0,b.z0), z1: Math.min(a.z1,b.z1) }); }
+    if (!gaps.length) continue;
+    // the ball passes every gap along its path; it leaves at the last one
+    const t = gaps[0], last = gaps.reduce((p, g) => (g.x*t.tx + g.y*t.ty) > (p.x*t.tx + p.y*t.ty) ? g : p);
+    const rank = a.r * 4 + last.ov + a.y * 0.5;
+    if (!best || rank > best.rank) best = { rank, flywheel: a, gap: last, gaps };
+  }
+  if (!best) return { rollers: wide.length };
+  const g = best.gap, width = g.z1 - g.z0, lanes = Math.max(1, Math.floor((width + 0.005) / 0.155));
+  return { x: g.x, z: g.y, y: -(g.z0 + g.z1) / 2, width, lanes, method: 'roller gap', dirX: g.tx, dirZ: g.ty, flywheel: { x: best.flywheel.x, y: best.flywheel.y, r: best.flywheel.r }, rollers: wide.length };
+}
 // An editable hopper estimate from the CAD's inner frame and horizontal floor/roof surfaces. Roof coverage uses
 // point-in-triangle tests, so a diagonal edge or an actual roof opening is not filled by a triangle's bounding box.
 function hopperRegion(meshes, M, options = {}) {
@@ -623,5 +672,5 @@ function poseAddition(group,existing,owners){const hits=new Map(),parts=[];let t
     if(same&&n>=total*.8)return {reuse:index,parts};}
   return {parts};
 }
-G.RobotCAD = { cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, meshBounds, shooterExit, poseAddition };
+G.RobotCAD = { shooterGap, circleOf, cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, meshBounds, shooterExit, poseAddition };
 })(typeof window !== 'undefined' ? window : globalThis);
