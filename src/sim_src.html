@@ -1142,6 +1142,7 @@ function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&F
     const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
+  if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[4]!=null?'wall':'edge']);   // test hook
   if(!pen.length)return;b.fieldT=simTime;pen.sort((a,b2)=>a[0]-b2[0]);const done=[];
   for(const [d0,lx,ly,sdx,r0,z0,z1] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
     if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;
@@ -1798,7 +1799,7 @@ function stepHopper(dt){
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         if(it===iters-1){a._nc=(a._nc||0)+1;q._nc=(q._nc||0)+1;}
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-(vn>-0.3?1:1.15)*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;RS.armHit=[];}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;RS.armHit=[];}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(cadWalls()&&!o.bag)sideHold(o);if(F)hopSlap(o,F,th,aw,last);}}
   // a packed pile comes to rest: slow fuel pressed by two or more others loses its small motions to friction (foam on
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
@@ -1859,7 +1860,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
        up (its bars are too thin for the CAD field), and the open part of a flopper hopper lets a heap roll out over the side */
     /* below the hopper's measured top (its side structure) its inner sides hold the fuel: the CAD panels have cut-outs and bars
        (9128's cage) that a 15 cm foam ball cannot pass but the contact field let it bulge through. Fuel leaves over the top */
-    {const wt=H.top-R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}
+    {const wt=H.top-R,m=cadWalls()?R+0.01:R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+m){const v=o.hvy;o.hy=H.y0+m;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-m){const v=-o.hvy;o.hy=H.y1-m;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}   // imports: 1 cm inside the measured sides (side plates and cage bars are not paper-thin)
     const fz=flopZone(),z=fz?(o.hx>fz.x0?fz:null):netZone();if(z&&o.hz>(fz?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
@@ -1904,10 +1905,27 @@ function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.
 function shooterFuelClear(x,y,z){if(!RS.cadShooters?.length)return true;for(const c of RS.cadShooters)if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
 function shooterFuelContact(o){if(!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
+/* every import: the inner faces of the hopper's solid side plates, mapped from its CAD (every 2 cm along the hopper and up it),
+   from 12 cm inside the measured sides outward. Fuel is held inside them, so a plate that stands in from the measured
+   hopper (9128's, 6-7 cm in at the front) never shows fuel through it; a cut-out or a cage opening has no face there and
+   the CAD contact alone decides. Rebuilt when a mechanism moves the plates (cadKey) */
+function sideFaces(){const C=RS.cadHopper,H=RP.hop;if(!C||!C.length||!H)return null;const key=RS.cadKey+'|'+(RS.slide||0).toFixed(2);if(RS._sf&&(RS._sf.key===key||RS._sf.rp===RP&&(simTime-RS._sf.t<0.5||(RS.slide>0.001&&RS.slide<0.999)||(RS.deploy>0.001&&RS.deploy<0.999))))return RS._sf;   // not while a mechanism is moving, at most twice a second
+  const x0=H.x0,x1=H.x1+(H.ext?H.ext.len*(RS.slide||0):0),z0=H.floor,z1=H.top,st=0.02,nx=Math.max(1,Math.ceil((x1-x0)/st)),nz=Math.max(1,Math.ceil((z1-z0)/st)),lo=new Float32Array(nx*nz).fill(-9),hi=new Float32Array(nx*nz).fill(9);
+  const solid=(x,y,z)=>{for(const c of C)if(shooterFuelDistance(c,x,y,z)<0.006)return true;return false;};
+  for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){const x=x0+(i+.5)*st,z=z0+(k+.5)*st;
+    for(let y=H.y1-0.12;y<=H.y1+0.005;y+=0.005)if(solid(x,y,z)){hi[i*nz+k]=y;break;}
+    for(let y=H.y0+0.12;y>=H.y0-0.005;y-=0.005)if(solid(x,y,z)){lo[i*nz+k]=y;break;}}
+  return RS._sf={key,x0,z0,st,nx,nz,lo,hi,t:simTime,rp:RP};}
+function sideHold(o){if(inShooterPath(o.hy,o.hz))return;const F=sideFaces();if(!F)return;const R=BALL_R+0.003,e=0.25;let lo=-9,hi=9;
+  // the tightest face anywhere the ball reaches (its width along the hopper, most of its height)
+  const i0=Math.floor((o.hx-R*0.7-F.x0)/F.st),i1=Math.floor((o.hx+R*0.7-F.x0)/F.st),k0=Math.floor((o.hz-R*0.7-F.z0)/F.st),k1=Math.floor((o.hz+R*0.7-F.z0)/F.st);
+  for(let i=Math.max(0,i0);i<=Math.min(F.nx-1,i1);i++)for(let k=Math.max(0,k0);k<=Math.min(F.nz-1,k1);k++){const j=i*F.nz+k;if(F.lo[j]>lo)lo=F.lo[j];if(F.hi[j]<hi)hi=F.hi[j];}
+  if(o.hy>hi-R&&hi<9){const v=-o.hvy;o.hy=hi-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}
+  if(o.hy<lo+R&&lo>-9){const v=o.hvy;o.hy=lo+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}}
 function hopperCADContact(o){const C=RS.cadHopper;if(!C||!C.length||o.bag)return;
   // in the shooter's ball path the CAD still collides (rollers, ramps, plates are solid) but fuel squeezes 2 cm, so it
   // fits through the gaps the feeder's rollers leave for it, as foam fuel does; it used to pass through them freely
-  const R=inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.02:BALL_R-.002;for(const c of C){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
+  const R=inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.01:BALL_R+0.004;/* fuel keeps 4 mm off the CAD (it overlapped 2 mm and showed through 9128's cage), squeezes 1 cm in the shooter's rollers (2 cm before) */for(const c of C){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;let pen=R-d;
     /* a side plate is a few mm thick: a fuel the pile has pushed past its middle was pushed on out through it (the distance
        to the nearest face points outward). Next to the hopper's sides, a contact pointing out of the hopper sends the fuel
