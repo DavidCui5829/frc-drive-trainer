@@ -157,7 +157,7 @@ async function readFiles(files){
       const o=glbs.slice().sort((a,b)=>a.name.localeCompare(b.name)),movedF=o.find(f=>mv.test(nm(f))&&!rs.test(nm(f)))||o.find(f=>!rs.test(nm(f))&&o.some(g=>g!==f&&rs.test(nm(g))))||o[1],f=o.find(x=>rs.test(nm(x)))||o.find(x=>x!==movedF);
       src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};poseF=o.filter(x=>x!==f);}
     else{const f=glbs.sort((a,b)=>b.size-a.size)[0];src={type:'glb',name:clean(f.name.replace(/\.glb$/i,'')),base:await parseGLB(f),comps:[],files:[],bytes:f.size};}
-    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,poseFiles:[],poseFile:null,built:null});
+    Object.assign(E,{src,orient:{up:src.type==='glb'?upGuess(src.base):'y',yaw:0},over:{},mechs:[],act:null,pick:{mode:'select',last:null},key:null,draft:null,vals:null,pose:null,poseFiles:[],poseFile:null,built:null,kindUser:false,kindAuto:null});
     registry();suggest();place(true);
     /* up axis: the box-shape guess fails for a robot about as tall as it is long (9128 came in upside down). If the wheels
        are not on the floor (4 contact groups), try the other axis and keep it when it puts them there */
@@ -346,12 +346,18 @@ async function addPose(file,again){if(E.busy||!E.src)return;busy(true,'Comparing
       if(type!=='turret'){m.travel=+(Math.abs(amount)).toFixed(t.move==='rot'?1:3);m.flip=Math.sign(amount||1)!==(t.sign||1);}
       if(parent)m.parent=parent.id;
       made[gi]=m;added.push(m);assign(plan.parts,E.mechs.length-1);m.ver++;}
-    E.act=E.mechs.some(m=>m.id===active)?active:E.mechs[0]?.id||null;place(false);
+    E.act=E.mechs.some(m=>m.id===active)?active:E.mechs[0]?.id||null;autoKind();place(false);
     const n=added.length,ms=Math.round(performance.now()-t0);E.poseFile=file;const files=E.poseFiles||(E.poseFiles=[]);if(!files.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))files.push(file);
     E.pose={say:`Added ${n} mechanism${n===1?'':'s'}${n?': '+added.map(m=>mechName(m)).join(', '):''}. Kept ${kept} existing. ${E.mechs.length} total from ${files.length} comparison${files.length===1?'':'s'}.`};
     status(E.pose.say+` Check each one with its slider (${ms} ms).`+(warn.length?' '+h(warn.join('; '))+'.':'')+(r.byParts?' Read from each part\'s placement in the two files.':r.byShape?' The two files were not exported point for point alike, so parts were matched by shape.':'')+(r.notes&&r.notes.length&&r.byParts?' '+h(r.notes.join('; '))+'.':'')+(r.bent?` ${fmtTris(r.bent)} triangles had no match in the moved file and stay with the robot.`:''),!!warn.length);}
   catch(e){if(e.name!=='AbortError')console.warn(e);status(e.name==='AbortError'?h(e.message):'Could not read that file: '+h(e.message||e),e.name!=='AbortError');}finally{busy(false);render();}
 }
+/* the robot type from the moved exports: a part that turned about the vertical axis is a turret (kind() follows it);
+   none, and no part named for one, is a chassis-aimed shooter. Until the user picks a type themselves */
+function turretNamed(){for(const e of E.meshes||[]){if(e.kind==='file')continue;for(let n=e.mesh;n&&n!==e.root;n=n.parent)if(/turret/i.test(n.name||''))return true;}return false;}
+function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),named=!t&&turretNamed(),k=t||named?'turret':'dumper';
+  E.kindAuto=t?'a part turned about the vertical axis in the moved export':named?'the CAD has a part named turret (turn it in a moved export to find it)':'nothing turned about the vertical axis in the moved export';
+  if(E.kindSet!==k){E.kindSet=k;E.vals=null;}}
 // a point moved by a detected motion ({q, t})
 function moveP(T,p){const [w,x,y,z]=T.q,tx=2*(y*p[2]-z*p[1]),ty=2*(z*p[0]-x*p[2]),tz=2*(x*p[1]-y*p[0]);return [p[0]+w*tx+(y*tz-z*ty)+T.t[0],p[1]+w*ty+(z*tx-x*tz)+T.t[1],p[2]+w*tz+(x*ty-y*tx)+T.t[2]];}
 function dedupe(i){const M=frameMatrix(),key=frameKey(M),fb=[];let n=0;
@@ -438,7 +444,7 @@ function lanesFor(w,cy){const n=Math.max(1,Math.floor((w+0.02)/0.15)),sp=w/n;ret
 const VALS=[
   ['Robot',[['mass','Mass','kg',20,80,0.5,'With battery and bumpers']]],
   ['Intake',[['intakeRate','Intake rate','fuel/s',5,60,1]]],
-  ['Hopper',[['cap','Capacity','fuel',8,80,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>E.vals.top==='net'||E.vals.top==='flopper'],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>E.vals.top==='net'||E.vals.top==='flopper'],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>E.vals.top==='net'||E.vals.top==='flopper']]],
+  ['Hopper',[['cap','Capacity','fuel',8,120,1],['hopLength','Interior length','m',0.16,1.4,0.005,'Estimated from the CAD; check the usable space'],['hopWidth','Interior width','m',0.16,1.4,0.005],['hopFloor','Interior floor','m',0.05,()=>Math.max(0.05,(E.vals.hopTop||0.5)-0.16),0.005],['hopTop','Roof / rim height','m',0.22,()=>Math.max(0.22,(E.M&&E.M.heightCAD)||(E.draft&&E.draft.profile.height)||1.2),0.005],['hopCX','Interior centre X','m',-0.4,0.4,0.005],['hopCY','Interior centre Y','m',-0.4,0.4,0.005],['netLength','Net length','m',0.1,()=>netLimits().length,0.01,'Across the hopper opening',k=>E.vals.top==='net'||E.vals.top==='flopper'],['netWidth','Net width','m',0.1,()=>netLimits().width,0.01,'Across the hopper opening',k=>E.vals.top==='net'||E.vals.top==='flopper'],['netHeight','Net height','m',0.05,0.6,0.01,'Maximum net bulge above the rim',k=>E.vals.top==='net'||E.vals.top==='flopper']]],
   ['Agitation',[['agitDelay','Delay after shooting starts','s',0,5,0.05,'',()=>E.vals.agitate]]],
   ['Shooter',[['fireRate','Fire rate','fuel/s',1,60,0.5,'Chassis-aimed imports start at 8.5 fuel/s per lane measured across the shooter (2910: 4 lanes, 34; its binder: 30-34 sustained)'],['hubMin','Closest hub shot','m',0,4,0.05,'From the side of the hub to your bumpers (0 = touching the hub); automatic tuning targets scoring from here'],['hubMax','Farthest hub shot','m',1,11,0.1,'From the side of the hub to your bumpers; automatic tuning targets scoring up to here (hood limits still apply)'],['shotX','Shooter exit X / turret offset','m',-0.6,0.6,0.005,'Cyan marker = fuel centre at release; arrow = shot direction'],['shotZ','Shooter exit height','m',0.1,1.2,0.005,'Estimated from CAD exit geometry or the mechanism height; check the actual muzzle'],['shotWidth','Shooter width','m',0.15,1.0,0.005,'Measured across the flywheel and the rollers facing it; it fires one fuel side by side per 15 cm (fuel diameter)',k=>k==='dumper'],['turretRate','Turret speed','°/s',60,1200,10,'',k=>k==='turret']]]];
 /* ---------------- step panels ---------------- */
@@ -467,7 +473,7 @@ function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing meas
     ${M.notes.map(n=>`<div class="ri-warn">${h(n)}</div>`).join('')}${((E.vals?E.vals.top==='flopper':E.flopper)&&E.flopSolid!=null?E.flopSolid:val('heightCAD'))>0.5652?`<div class="ri-warn">Taller than the trench opening (0.565 m): it will not drive under the trench.</div>`:''}`;}
 function step2(){const k=kind(),hasT=E.mechs.some(m=>m.type==='turret'&&!m.auto);   // an AdvantageScope folder's automatic turret can still be switched
   return `<div class="mlab">Robot type</div><div class="mseg2" id="riKind">${TYPES.map(([x,l])=>`<button data-kind="${x}" aria-pressed="${k===x}" ${hasT&&x!=='turret'?'disabled':''}>${l}</button>`).join('')}</div>
-    <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):''}</div>
+    <div class="mhint">${h(TYPES.find(t=>t[0]===k)[2])}${hasT?' · set by its turret'+(E.mechs.filter(m=>m.type==='turret').length>1?'s':''):E.kindAuto?' · found automatically: '+h(E.kindAuto)+'. Pick the other if that is wrong.':''}</div>
     ${E.src&&E.src.type==='glb'?`<div class="mlab">Find moving parts automatically</div><div class="mhint">Keep the first CAD as the rest pose. Add one or more exports from the same assembly with different mechanisms moved. Each comparison adds newly found subsystems and keeps your earlier mechanisms, parts and settings. Move a hood separately to find it inside a turret; review each new hinge and travel with its slider.${E.pose?` <b>${h(E.pose.say)}</b>`:''}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"><button class="mbtn" id="riPickPose">${E.poseFiles?.length?'Add more poses…':'Add moved exports…'}</button></div>`:''}
     <div class="mlab">Mechanisms</div><div class="mhint">Pick a mechanism, then click its parts in the view. <b>Bigger</b> / <b>Smaller</b> change how much of the CAD tree one click takes; click a coloured part again (or turn on <b>Take out</b>) to take it out, and <b>Undo</b> steps back; <b>Box</b> (or drag with the right mouse button, or Ctrl + drag) takes every part mostly inside the box, lit up as you drag; <b>Hinge</b> is the point it turns about. Or add a separately exported part file (export it from the full robot assembly with everything else hidden).</div>
@@ -515,7 +521,7 @@ function wire(P){
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
   q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;E.orient.userYaw=true;reframe();});
   q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
-  q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
+  q('[data-kind]',b=>b.onclick=()=>{if(E.kindSet===b.dataset.kind&&kind()===b.dataset.kind)return;E.kindSet=b.dataset.kind;E.kindUser=true;E.kindAuto=null;E.vals=null;if(E.src.type==='as')autoAS();place(false);render();});
   q('[data-add]',b=>b.onclick=()=>{addMech(b.dataset.add);E.pick.mode='select';render();});
   q('[data-act]',b=>b.onclick=()=>{E.act=b.dataset.act;E.pick.mode='select';E.pick.out=false;render();});
   q('[data-tp]',b=>b.onclick=()=>{const m=mOf(b.dataset.m),i=MT_ORDER.indexOf(m.type);setType(m,MT_ORDER[(i+(+b.dataset.tp)+MT_ORDER.length)%MT_ORDER.length]);m.edited=true;E.vals=null;place(false);render();});
