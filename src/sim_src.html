@@ -295,6 +295,7 @@ body.replay #tele,body.replay #hint,body.replay #tools,body.replay #drill,body.r
 .pprow{all:unset;cursor:pointer;box-sizing:border-box;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 14px;border:1px solid var(--stroke);border-radius:var(--r-2);background:var(--s-1)}
 .pprow b{font-weight:700}.pprow span{color:var(--fg-2);font-size:13px}.pprow:hover,.pprow[aria-pressed=true]{border-color:var(--accent);background:var(--s-2)}
 #ppMap{display:block;width:100%;border-radius:6px;background:#141619}
+#ppMap.build{cursor:crosshair}.pbrow{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;margin:8px 0}.pbrow input[type=number]{width:80px}
 .pph{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:12px 0 6px}.pph b{font:var(--t-h)}.pph span{color:var(--fg-2);font-size:14px}
 .pptab{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0}.pptab th,.pptab td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--stroke)}.pptab th{color:var(--fg-2);font-weight:600}
 .ppprob{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
@@ -745,11 +746,19 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="ppimp"><button class="mbtn" id="ppFolder">Import pathplanner folder</button><button class="mbtn" id="ppFiles">Add files</button><button class="mlink" id="ppClear">Clear</button>
           <input type="file" id="ppFolderIn" webkitdirectory multiple hidden><input type="file" id="ppFilesIn" multiple accept=".auto,.path,.json" hidden></div>
         <div class="mhint" id="ppLib"></div>
-        <div class="mlab">Autos</div>
+        <div class="ppimp"><button class="mbtn" id="ppNew">New auto</button><button class="mbtn" id="ppEdit">Edit</button><button class="mbtn" id="ppZip">Download for PathPlanner</button></div>
+        <div id="ppBuild" hidden>
+          <div class="mlab">Auto name</div><input class="mtext" id="pbName" maxlength="40">
+          <div class="mlab">Legs</div><div class="pplist" id="pbLegs"></div>
+          <div id="pbLeg"></div>
+          <div class="ppimp"><button class="mbtn" id="pbAdd">Add leg</button><button class="mbtn" id="pbDel">Delete leg</button><span class="sp"></span><button class="mlink" id="pbCancel">Cancel</button><button class="mbtn go" id="pbSave">Save auto</button></div>
+          <div class="mhint">Click the field to add points to the selected leg, drag a point to move it, double-click a point to delete it. Each leg starts where the last one ended. Blue alliance view: the sim and PathPlanner mirror it for red.</div>
+        </div>
+        <div id="ppPick"><div class="mlab">Autos</div>
         <div class="pplist" id="ppList"></div>
         <div class="mhint" id="ppRobot"></div>
-        <div class="mhint">Runs as the robot code does: PathPlannerLib 2026.1.2 trajectories, the robots' controller gains (translation P 10, rotation P 8), your named commands and event markers, in a 20 s AUTO.</div>
-      </div>
+        <div class="mhint">Runs as the robot code does: PathPlannerLib 2026.1.2 trajectories, the robots' controller gains (translation P 10, rotation P 8), your named commands and event markers, in a 20 s AUTO. Autos made here use two named commands, <b>Intake</b> and <b>Shoot</b>: register those in your RobotContainer and the downloaded files run on your robot.</div>
+      </div></div>
       <div>
         <canvas id="ppMap" aria-label="The selected auto's paths on the field"></canvas>
         <div id="ppInfo"></div>
@@ -3178,7 +3187,7 @@ function ppaPathNames(c,out=[]){if(!c)return out;const d=c.data||{};if(c.type===
 /* Build an auto exactly as PathPlannerAuto/CommandUtil does. Returns {cmd, start, paths, problems}; problems that would
    stop the robot code from building the auto at all (it throws) are marked fatal. */
 function ppaBuild(name,cfg,log){const j=PPA.lib.autos[name];if(!j)throw new Error('no auto "'+name+'"');
-  const robot=ppaRobot(),reg=ppNamed(robot,log),cache={},problems=[],paths=[];
+  const robot=ppaRobot(),reg=j.folder===PB_FOLDER?ppGeneric():ppNamed(robot,log),cache={},problems=[],paths=[];
   const getPath=n=>{if(cache[n])return cache[n];const pj=PPA.lib.paths[n];if(!pj){problems.push({fatal:true,msg:'Missing path file "'+n+'.path" (the robot code throws FileNotFoundException and runs nothing)'});return null;}
     const P=PPL.pathFromJson(pj,n);for(const m of P.ev)m.inst=m.cmd?fromJson(m.cmd,'marker "'+m.name+'" on '+n):null;cache[n]=P;return P;};
   const named=(n,where)=>{const c=reg[n];if(!c){problems.push({msg:'Named command "'+n+'" is not registered in '+robot+"'s RobotContainer: PathPlanner warns and runs nothing"});return CMD.none();}
@@ -3300,7 +3309,7 @@ function ppaDetail(){const name=PPA.sel,box=$('ppInfo');if(!name){box.innerHTML=
     (rows?`<table class="pptab"><tr><th>Path</th><th>Planned</th><th>Markers</th></tr>${rows}</table>`:'')+`<ul class="ppprob">${pr||'<li class="ok">No problems found before running.</li>'}</ul>`;
   $('ppRun').disabled=C.problems.some(p=>p.fatal);ppaDraw(C);}
 const PP_COLS=['#f2c94c','#56ccf2','#bb6bd9','#6fcf97','#f2994a','#eb5757','#2d9cdb','#ecebe7'];
-function ppaDraw(C){const cv=$('ppMap');if(!cv)return;const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
+function ppaDraw(C){if(typeof PB!=='undefined'&&PB&&PB.on){pbDraw();return;}const cv=$('ppMap');if(!cv)return;const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
   if(cv.width!==Math.round(cw*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px';}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const Pt0=fieldPlan(g,cw,ch),red=S.alliance==='red',Pt=(x,y)=>red?Pt0(PPL.FX-x,PPL.FY-y):Pt0(x,y);
   if(!C||!C.paths)return;
@@ -3328,6 +3337,91 @@ function ppaLines(){if(PPA.lines){scene.remove(PPA.lines);PPA.lines.traverse(o=>
   box.name='target';box.visible=false;grp.add(box);PPA.lines=grp;scene.add(grp);}
 function ppaFrame(){const g=PPA.lines;if(!g)return;const t=g.getObjectByName('target'),R=PPA.run;if(!t)return;if(!R||!R.target){t.visible=false;return;}
   const s=R.target;t.position.copy(fp(s.x,s.y,0.03));t.rotation.set(0,s.rot,0);t.visible=true;}
+
+/* ---- auto builder: draw an auto on the field map, run it here, download it for PathPlanner ----
+   An auto is a list of legs (one PathPlanner path each, smooth through the clicked points), each optionally intaking while
+   it drives and followed by a shot or a wait. Saved into the same library as imported autos (so Run works), and
+   downloaded as a zip laid out like src/main/deploy/pathplanner (autos/, paths/). Its two named commands, Intake and Shoot,
+   work on every robot in the sim; teams register the same two names in their robot code. */
+var PB_FOLDER='Drive Trainer';
+function ppGeneric(){const A=AM;return {
+  'Intake':CMD.fin(CMD.run('Intake',['intake'],()=>{A.roll=true;if(RP.push)A.push='ext';else{A.slapT=1;A.slapRate=1/0.28;}}),()=>{A.roll=false;}),
+  'Shoot':CMD.run('Shoot',['shooter'],()=>{A.shoot=true;A.aim=true;})};}
+var PB={on:false,name:'',legs:[],sel:0,drag:null};
+const pbLeg=()=>PB.legs[PB.sel];
+function pbNew(){const s0=[2.0+player.hx,4.03];PB.on=true;PB.name=pbFree('My auto');PB.legs=[{pts:[s0,[5.0,4.03]],h0:0,h1:0,intake:false,after:'shoot',t:3}];PB.sel=0;pbUi();}
+function pbFree(b){let n=b,i=2;while(PPA.lib.autos[n])n=b+' '+(i++);return n;}
+function pbEdit(){const j=PPA.lib.autos[PPA.sel];if(!j||!j.trainer){toast('Only autos made here can be edited here (open others in PathPlanner)',true);return;}
+  PB.on=true;PB.name=PPA.sel;PB.legs=JSON.parse(JSON.stringify(j.trainer.legs));PB.sel=0;pbUi();}
+// a leg as a PathPlanner path: control points along the local direction, a third of the way to each neighbour
+function pbPath(L){const P=L.pts,n=P.length,wp=[];
+  for(let i=0;i<n;i++){const a=P[i],pr=P[i-1],nx=P[i+1];let tx=(nx||a)[0]-(pr||a)[0],ty=(nx||a)[1]-(pr||a)[1];const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;
+    const c=(q,sg)=>{const d=Math.hypot(q[0]-a[0],q[1]-a[1])/3;return {x:+(a[0]+sg*tx*d).toFixed(3),y:+(a[1]+sg*ty*d).toFixed(3)};};
+    wp.push({anchor:{x:+a[0].toFixed(3),y:+a[1].toFixed(3)},prevControl:pr?c(pr,-1):null,nextControl:nx?c(nx,1):null,isLocked:false,linkedName:null});}
+  return {version:'2025.0',waypoints:wp,rotationTargets:[],constraintZones:[],pointTowardsZones:[],eventMarkers:[],
+    globalConstraints:{maxVelocity:3.0,maxAcceleration:3.0,maxAngularVelocity:540,maxAngularAcceleration:720,nominalVoltage:12.0,unlimited:false},
+    goalEndState:{velocity:0,rotation:+L.h1},reversed:false,folder:PB_FOLDER,idealStartingState:{velocity:0,rotation:+L.h0},useDefaultConstraints:true};}
+function pbAuto(name){const cmds=[];PB.legs.forEach((L,i)=>{const pn=name+' '+(i+1),path={type:'path',data:{pathName:pn}};
+    cmds.push(L.intake?{type:'deadline',data:{commands:[path,{type:'named',data:{name:'Intake'}}]}}:path);
+    if(L.after==='shoot')cmds.push({type:'deadline',data:{commands:[{type:'wait',data:{waitTime:+L.t}},{type:'named',data:{name:'Shoot'}}]}});
+    else if(L.after==='wait')cmds.push({type:'wait',data:{waitTime:+L.t}});});
+  return {version:'2025.0',command:{type:'sequential',data:{commands:cmds}},resetOdom:true,folder:PB_FOLDER,choreoAuto:false,trainer:{legs:PB.legs}};}
+function pbSave(){const name=($('pbName').value||'').trim().replace(/[\\/:*?"<>|]/g,'')||'My auto';if(PB.legs.some(L=>L.pts.length<2)){toast('Every leg needs at least two points',true);return;}
+  const old=PPA.lib.autos[PB.name];if(old&&old.trainer)for(const k of Object.keys(PPA.lib.paths))if(k.startsWith(PB.name+' ')&&PPA.lib.paths[k].folder===PB_FOLDER)delete PPA.lib.paths[k];
+  if(name!==PB.name&&PPA.lib.autos[name]&&!confirm('Replace the auto "'+name+'"?'))return;if(name!==PB.name&&old&&old.trainer)delete PPA.lib.autos[PB.name];
+  PB.legs.forEach((L,i)=>{PPA.lib.paths[name+' '+(i+1)]=pbPath(L);});PPA.lib.autos[name]=pbAuto(name);PPA.sel=name;S.ppAuto=name;saveS();ppaSave();PB.on=false;pbUi();toast('Saved "'+name+'"');}
+function pbUi(){$('ppBuild').hidden=!PB.on;$('ppPick').hidden=PB.on;$('ppMap').classList.toggle('build',PB.on);
+  if(!PB.on){ppaUi();return;}$('pbName').value=PB.name;
+  $('pbLegs').innerHTML=PB.legs.map((L,i)=>`<button class="pprow" data-l="${i}" aria-pressed="${i===PB.sel}"><b>Leg ${i+1}</b><span>${L.pts.length} points${L.intake?' · intake':''}${L.after==='shoot'?' · then shoot '+L.t+' s':L.after==='wait'?' · then wait '+L.t+' s':''}</span></button>`).join('');
+  $('pbLegs').querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{PB.sel=+b.dataset.l;pbUi();});
+  const L=pbLeg();$('pbLeg').innerHTML=`<div class="pbrow"><span>Start heading</span><span><input type="number" id="pbH0" value="${L.h0}" step="15"> °</span>
+    <span>End heading</span><span><input type="number" id="pbH1" value="${L.h1}" step="15"> ° <small class="mhint">0 = facing the red wall</small></span>
+    <span>Intake</span><label><input type="checkbox" id="pbIn" ${L.intake?'checked':''}> while driving this leg</label>
+    <span>Then</span><span><select id="pbAf"><option value="none">keep going</option><option value="shoot">shoot</option><option value="wait">wait</option></select> <input type="number" id="pbT" value="${L.t}" min="0" max="15" step="0.5"> s</span></div>`;
+  $('pbAf').value=L.after;$('pbT').disabled=L.after==='none';
+  $('pbH0').oninput=e=>{L.h0=+e.target.value||0;pbDraw();};$('pbH1').oninput=e=>{L.h1=+e.target.value||0;pbDraw();};
+  $('pbIn').onchange=e=>{L.intake=e.target.checked;pbUi();};$('pbAf').onchange=e=>{L.after=e.target.value;pbUi();};$('pbT').oninput=e=>{L.t=Math.max(0,+e.target.value||0);};
+  $('pbName').oninput=e=>{PB.nameEdit=e.target.value;};$('pbDel').disabled=PB.legs.length<2;$('ppRun').disabled=true;$('ppInfo').innerHTML='';pbDraw();}
+function pbDraw(){const cv=$('ppMap'),cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
+  if(cv.width!==Math.round(cw*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px';}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const Pt=fieldPlan(g,cw,ch),k=cw/16.54;
+  PB.legs.forEach((L,i)=>{const sel=i===PB.sel;let pts=null;try{pts=L.pts.length>1?PPL.pathFromJson(pbPath(L),'leg').pts:null;}catch(e){}
+    g.strokeStyle=PP_COLS[i%PP_COLS.length];g.globalAlpha=sel?1:0.55;g.lineWidth=sel?3:2;
+    if(pts){g.beginPath();pts.forEach((q,j)=>{const [a,b]=Pt(q.p[0],q.p[1]);j?g.lineTo(a,b):g.moveTo(a,b);});g.stroke();}
+    L.pts.forEach((q,j)=>{const [a,b]=Pt(q[0],q[1]);g.fillStyle=j===0&&i>0?'#7d828a':PP_COLS[i%PP_COLS.length];g.beginPath();g.arc(a,b,sel?6:4,0,TAU);g.fill();g.strokeStyle='#141619';g.lineWidth=1.5;g.stroke();});
+    // headings: the robot outline at the start and the end of the leg
+    for(const [q,h] of [[L.pts[0],L.h0],[L.pts[L.pts.length-1],L.h1]]){if(!q||!sel)continue;const [a,b]=Pt(q[0],q[1]),hx=player.hx*k,hy=player.hy*k;g.save();g.translate(a,b);g.rotate(-h*Math.PI/180);g.strokeStyle='#ecebe7';g.lineWidth=1.3;g.strokeRect(-hx,-hy,2*hx,2*hy);g.beginPath();g.moveTo(hx,0);g.lineTo(hx+9,0);g.stroke();g.restore();}
+    g.globalAlpha=1;});}
+// map editing (blue-origin field metres)
+function pbAt(e){const cv=$('ppMap'),r=cv.getBoundingClientRect(),k=r.width/16.54;return [clamp((e.clientX-r.left)/k,0.3,16.24),clamp(8.07-(e.clientY-r.top)/k,0.3,7.77)];}
+function pbHit(p){const L=pbLeg();let best=-1,bd=0.3;L.pts.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;best=i;}});return best;}
+function pbChain(){for(let i=1;i<PB.legs.length;i++){const a=PB.legs[i-1],b=PB.legs[i];b.pts[0]=a.pts[a.pts.length-1].slice();}}
+$('ppMap').addEventListener('pointerdown',e=>{if(!PB.on)return;const p=pbAt(e),h=pbHit(p),L=pbLeg();
+  if(h>=0){if(h===0&&PB.sel>0){toast('A leg starts where the last one ends: move that point on the leg before');return;}PB.drag=h;$('ppMap').setPointerCapture(e.pointerId);return;}
+  L.pts.push(p);pbChain();pbUi();});
+$('ppMap').addEventListener('pointermove',e=>{if(!PB.on||PB.drag==null)return;pbLeg().pts[PB.drag]=pbAt(e);pbChain();pbDraw();});
+$('ppMap').addEventListener('pointerup',()=>{if(PB.drag!=null){PB.drag=null;pbUi();}});
+$('ppMap').addEventListener('dblclick',e=>{if(!PB.on)return;const L=pbLeg(),h=pbHit(pbAt(e));if(h<0||L.pts.length<=2||h===0&&PB.sel>0)return;L.pts.splice(h,1);pbChain();pbUi();});
+$('ppNew').onclick=pbNew;$('ppEdit').onclick=pbEdit;
+$('pbAdd').onclick=()=>{const L=pbLeg(),e=L.pts[L.pts.length-1];PB.legs.splice(PB.sel+1,0,{pts:[e.slice(),[clamp(e[0]+1.5,0.3,16.24),e[1]]],h0:L.h1,h1:L.h1,intake:false,after:'none',t:2});PB.sel++;pbChain();pbUi();};
+$('pbDel').onclick=()=>{if(PB.legs.length<2)return;PB.legs.splice(PB.sel,1);PB.sel=Math.max(0,PB.sel-1);pbChain();pbUi();};
+$('pbCancel').onclick=()=>{PB.on=false;pbUi();};$('pbSave').onclick=pbSave;
+/* download: a zip laid out like src/main/deploy/pathplanner (stored, not compressed: a few kB of JSON) */
+function zipStore(files){const enc=new TextEncoder(),crcT=zipStore.T||(zipStore.T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})());
+  const crc=b=>{let c=0xFFFFFFFF;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;},parts=[],cen=[];let off=0;
+  const u16=(v,a)=>{a.push(v&255,(v>>8)&255);},u32=(v,a)=>{a.push(v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255);};
+  for(const [name,text] of files){const nb=enc.encode(name),db=enc.encode(text),c=crc(db),h=[];u32(0x04034b50,h);u16(20,h);u16(0x0800,h);u16(0,h);u16(0,h);u16(0x21,h);u32(c,h);u32(db.length,h);u32(db.length,h);u16(nb.length,h);u16(0,h);
+    parts.push(new Uint8Array(h),nb,db);const d=[];u32(0x02014b50,d);u16(20,d);u16(20,d);u16(0x0800,d);u16(0,d);u16(0,d);u16(0x21,d);u32(c,d);u32(db.length,d);u32(db.length,d);u16(nb.length,d);u16(0,d);u16(0,d);u16(0,d);u16(0,d);u32(0,d);u32(off,d);
+    cen.push(new Uint8Array(d),nb);off+=h.length+nb.length+db.length;}
+  const cs=cen.reduce((a,b)=>a+b.length,0),e=[];u32(0x06054b50,e);u16(0,e);u16(0,e);u16(files.length,e);u16(files.length,e);u32(cs,e);u32(off,e);u16(0,e);
+  return new Blob([...parts,...cen,new Uint8Array(e)],{type:'application/zip'});}
+function ppZip(){const name=PPA.sel;if(!name){toast('Pick or make an auto first',true);return;}const j=PPA.lib.autos[name],files=[],seen=new Set();
+  const strip=o=>{const c=JSON.parse(JSON.stringify(o));delete c.trainer;return c;};files.push(['pathplanner/autos/'+name+'.auto',JSON.stringify(strip(j),null,2)]);
+  for(const pn of ppaPathNames(j.command)){if(seen.has(pn)||!PPA.lib.paths[pn])continue;seen.add(pn);files.push(['pathplanner/paths/'+pn+'.path',JSON.stringify(PPA.lib.paths[pn],null,2)]);}
+  if(PPA.lib.settings)files.push(['pathplanner/settings.json',JSON.stringify(PPA.lib.settings,null,2)]);
+  files.push(['pathplanner/README.txt','Unzip into src/main/deploy/ of your robot project (it holds pathplanner/autos and pathplanner/paths).\r\n'+(j.folder===PB_FOLDER?'This auto uses two named commands: register "Intake" and "Shoot" with NamedCommands.registerCommand in RobotContainer.\r\n':'')]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(zipStore(files));a.download=name.replace(/[^\w\- ]+/g,'_')+' (PathPlanner).zip';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);toast('Downloaded '+(files.length-1)+' PathPlanner files');}
+$('ppZip').onclick=ppZip;
 $('ppFolder').onclick=()=>$('ppFolderIn').click();$('ppFiles').onclick=()=>$('ppFilesIn').click();
 $('ppFolderIn').onchange=e=>{ppaImport([...e.target.files],true);e.target.value='';};
 $('ppFilesIn').onchange=e=>{ppaImport([...e.target.files],false);e.target.value='';};
