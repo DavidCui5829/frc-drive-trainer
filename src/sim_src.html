@@ -970,14 +970,16 @@ function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
 const netOn=P=>S.net!==false&&!(P||RP).noNet;
-/* the net spans the roof's opening; a flopper (9128) lies over the whole pile, so it holds fuel over the whole hopper.
-   Its zone was the opening (the part the flopper does not cover) and a hard spin threw 13 of 49 out from under it */
-function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.flopper?{}:RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
+/* a flopper (9128) covers part of the top: the roof's opening (netZone) stays open, and the flopper lies over the rest,
+   from the opening's front edge to the hopper's front, riding with the sliding hopper */
+function flopZone(){if(!RP.flopper||!RP.hop)return null;const H=RP.hop,z=netZone(),sl=RS.slide||0,x1=H.x1+(H.ext?H.ext.len*sl:0),x0=z?Math.min(z.x1,x1-0.1):H.x0;
+  return {x0,x1,y0:H.y0,y1:H.y1};}
+function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,top=RP.openTop?9:H.top-R,z=netZone();let cz=top;hopCeil.oh=false;   // an open top (no net, no cover): nothing above the pile but a bar overhead
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,fz=flopZone(),top=RP.openTop||fz&&x<=fz.x0?9:H.top-R,z=fz?null:netZone();let cz=top;hopCeil.oh=false;   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
@@ -1757,8 +1759,8 @@ function stepHopper(dt){
   if(RS.slide!==oldSlide)updateApp();
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
-  RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone();let mt=0;if(z)for(const o of RS.hb)if(o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;
-    RS.netPts=netField(z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
+  RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
+    RS.netPts=netField(RP.flopper?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
   if(!n){RS.pvx=b.vx;RS.pvy=b.vy;RS.pw=b.w||0;RS.armJam=0;return;}
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
@@ -1846,8 +1848,9 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
      leaves through real gaps and a heaped open top spills over the side; out past the frame it is loose on the field */
   if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;
     // a net (or flopper) over the hopper holds the fuel heaped above the rim: it does not roll out over the side walls
-    // a flopper's cage comes down to the robot's own height (its bars are too thin for the CAD field): it holds from there
-    const z=netZone();if(z&&o.hz>(RP.flopper?Math.min(z.rim,RP.height):z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
+    /* a net holds the fuel heaped above the rim; a flopper's cage holds it under the flopper from the robot's own height
+       up (its bars are too thin for the CAD field), and the open part of a flopper hopper lets a heap roll out over the side */
+    const fz=flopZone(),z=fz?(o.hx>fz.x0?fz:null):netZone();if(z&&o.hz>(fz?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
   if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
