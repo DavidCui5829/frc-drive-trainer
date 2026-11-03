@@ -1,6 +1,6 @@
 // Referee signals online: the host calls a foul on the joiner's robot and pins with it; the joiner's page shows the flag
 // (alliance colour, rule, MINOR/MAJOR) and the pin count over that robot, and over the host's robot when it is the host's.
-// Two browsers through the real connection server.                                      node tests/refsync.mjs <dist>
+// Each page also shows the other driver's name tag. Two browsers through the real connection server.                                      node tests/refsync.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -40,5 +40,10 @@ await J.page.waitForFunction(k=>REFUI.flags.some(f=>f.k===k)&&!REFUI.pins.length
 got=await J.page.evaluate(k=>{refUiFrame();const f=REFUI.flags.find(x=>x.k===k),m=refMesh(k);return {flag:[f.k,f.al,f.kind,f.rule].join(':'),hostMesh:!!m&&m!==SPLIT.c[0].mesh,shown:REFUI.items.get(k).flag.visible};},sent.host);
 console.log(JSON.stringify(got));
 ok(got.flag===sent.host+':blue:minor:G418'&&got.hostMesh&&got.shown,"host's blue MINOR flag over the host's robot; pin count gone");
+// name tags: each page shows the other driver's name over the other robot, in its alliance colour, and not its own
+const tag=async(pg)=>pg.evaluate(()=>{refUiFrame();const c=SPLIT.c[1],sp=REFUI.names&&REFUI.names.get(c.netId),m=c.mesh;return {name:c.name,shown:!!(sp&&sp.visible),over:sp&&m?+(sp.position.y-m.position.y).toFixed(2):null,own:!!(REFUI.names&&REFUI.names.get(SPLIT.c[0].netId)?.visible),tex:sp?.material.map?.image?.width||0};});
+const tj=await tag(J.page),th=await tag(H.page);console.log(JSON.stringify({tj,th}));
+ok(tj.name==='Host'&&tj.shown&&tj.over>0.3&&!tj.own&&tj.tex===512,"joiner sees 'Host' over the host's robot (and no tag over its own)");
+ok(th.name==='Joiner'&&th.shown&&th.over>0.3&&!th.own,"host sees 'Joiner' over the joiner's robot");
 await H.b.close();await J.b.close();
 console.log('ERRORS',JSON.stringify(errs));console.log(ck.length||errs.length?'FAIL '+ck.join('; '):'ALL OK');process.exit(ck.length||errs.length?1:0);

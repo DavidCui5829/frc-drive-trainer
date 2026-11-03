@@ -848,7 +848,7 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
@@ -2648,15 +2648,25 @@ function refSprite(cx){const s=new THREE.Sprite(new THREE.SpriteMaterial({depthT
 // the robot's height from its profile (the model's own bounds include far-away helper parts)
 function refTop(k){const P=k==='me'?(SPLIT?null:RP):k==='def'?null:(k[0]==='n'?SPLIT.c.find(x=>x.netId===+k.slice(1)):SPLIT.c[+k.slice(1)])?.RP;return P&&(P.heightCAD||P.height)||0.62;}
 function refUiFrame(){if(!REFUI.g){if(typeof scene==='undefined')return;REFUI.g=new THREE.Group();REFUI.g.name='refereeSignals';scene.add(REFUI.g);}
-  const now=performance.now(),on=S.foulToast!==false&&!menuOpen;REFUI.flags=REFUI.flags.filter(f=>f.until>now);
+  const named=nameUiFrame(),now=performance.now(),on=S.foulToast!==false&&!menuOpen;REFUI.flags=REFUI.flags.filter(f=>f.until>now);
   const want=new Map();if(on){for(const [k,n,al] of REFUI.pins)(want.get(k)||want.set(k,{}).get(k)).pin=[n,al];for(const f of REFUI.flags)(want.get(f.k)||want.set(f.k,{}).get(f.k)).flag=f;}
   for(const [k,it] of REFUI.items)if(!want.has(k)){it.pin.visible=it.flag.visible=false;}
   for(const [k,w] of want){const m=refMesh(k);let it=REFUI.items.get(k);if(!it){it={pin:refSprite(1.02),flag:refSprite(-0.02)};REFUI.items.set(k,it);}
-    if(!m||!m.visible){it.pin.visible=it.flag.visible=false;continue;}const y=m.position.y+refTop(k)+0.3;
+    if(!m||!m.visible){it.pin.visible=it.flag.visible=false;continue;}const nm=k[0]==='n'&&named.has(+k.slice(1)),cy=nm?-0.6:0,y=m.position.y+refTop(k)+(nm?0.12:0.3);   // over a name tag: stacked on it by screen size (both keep their size on screen)
     for(const sp of [it.pin,it.flag])sp.position.set(m.position.x,y,m.position.z);
-    it.pin.visible=!!w.pin;if(w.pin){const t=refPinTex(w.pin[0],w.pin[1]);if(it.pin.material.map!==t){it.pin.material.map=t;it.pin.material.needsUpdate=true;}it.pin.scale.set(.11,.11,1);it.pin.center.set(w.flag?1.02:0.5,0);}
+    it.pin.visible=!!w.pin;if(w.pin){const t=refPinTex(w.pin[0],w.pin[1]);if(it.pin.material.map!==t){it.pin.material.map=t;it.pin.material.needsUpdate=true;}it.pin.scale.set(.11,.11,1);it.pin.center.set(w.flag?1.02:0.5,cy);}
     it.flag.visible=!!w.flag;if(w.flag){const f=w.flag,t=refFlagTex(f.al,f.kind,f.rule);if(it.flag.material.map!==t){it.flag.material.map=t;it.flag.material.needsUpdate=true;}
-      const wave=1+0.06*Math.sin(now/90);it.flag.scale.set(.15*wave,.15,1);if(!w.pin)it.flag.center.set(0.5,0);else it.flag.center.set(-0.02,0);}}}
+      const wave=1+0.06*Math.sin(now/90);it.flag.scale.set(.15*wave,.15,1);if(!w.pin)it.flag.center.set(0.5,cy*.73);else it.flag.center.set(-0.02,cy*.73);}}}
+// online: every other driver's name over their robot, on a pill in their alliance colour (the pin count and foul flag sit
+// above it); Settings > Display > Name tags turns them off
+function nameTex(name,al){return refSigTex('n'+al+name,g=>{const c=g.canvas;c.width=512;c.height=112;g.font='700 54px system-ui,sans-serif';const w=Math.min(500,g.measureText(name).width+56),x=(512-w)/2;
+  g.fillStyle=REF_COL[al];g.globalAlpha=.88;g.beginPath();g.roundRect?g.roundRect(x,10,w,92,46):g.rect(x,10,w,92);g.fill();g.globalAlpha=1;g.lineWidth=5;g.strokeStyle='rgba(255,255,255,.85)';g.stroke();
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(name,256,58,470);});}
+function nameUiFrame(){const on=SPLIT&&netLive()&&S.nameTags!==false&&!menuOpen,list=on?SPLIT.c.slice(1):[];REFUI.names=REFUI.names||new Map();const seen=new Set();
+  for(const c of list){const m=c.mesh,k=c.netId;if(!m||!m.visible||!c.name)continue;seen.add(k);let sp=REFUI.names.get(k);if(!sp){sp=refSprite(0.5);REFUI.names.set(k,sp);}
+    const al=c.S.alliance==='red'?'red':'blue',t=nameTex(c.name,al);if(sp.material.map!==t){sp.material.map=t;sp.material.needsUpdate=true;}
+    sp.scale.set(.22,.048,1);sp.position.set(m.position.x,m.position.y+(c.RP&&(c.RP.heightCAD||c.RP.height)||0.62)+0.12,m.position.z);sp.visible=true;}
+  for(const [k,sp] of REFUI.names)if(!seen.has(k))sp.visible=false;return seen;}
 function refUiReset(){REFUI.pins=[];REFUI.pinKey='';REFUI.flags=[];}
 
 /* ---------------- input ---------------- */
@@ -4845,6 +4855,7 @@ const SCHEMA=[
   {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
   {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
+  {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {k:'vectors',l:'Show module vectors',t:'check'},
   {g:'Robot',tab:'robot'},
