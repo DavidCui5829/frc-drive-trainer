@@ -87,6 +87,11 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 
 - Automatic for any import (see docs/ROBOT_IMPORT.md "Robot types the import has to handle"): up axis from the
   wheels, face-split CAD joined per part, drum circle fallback, flywheel + fixed plate shooter exit (`plateGap`),
+- Flopper motion (9128): the importer splits the parts above 0.565 m over the hopper into a 'flopper' node; the sim
+  sways it on a spring against the robot's acceleration (about 3x more front/back than side to side) and squeezes it
+  down to a trench bar, never below the fuel (flopperStep / flopperPose). Robots imported before this have no node:
+  re-import them to see it move. Hopper fuel: rolling resistance 2.2/s, packed-fuel friction up to 0.4 m/s.
+- Intake collision: the deployed intake's outline comes from its real CAD surface (intakeSurface), not its rotated box.
   flopper by position, reduction that never refuses a robot (and never reduces the bumper lettering), native bumpers.
 - 9128 from the two files in `assets/` (owner's smaller export): Z-up, front from the intake, exit -0.203/0.532
   (owner -0.205/0.515), width 0.610, flopper (trench height 0.565), 301 k triangles, its own navy bumpers and lettering.
