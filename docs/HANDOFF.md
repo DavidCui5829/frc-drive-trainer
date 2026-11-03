@@ -15,7 +15,7 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 
 ### Deploying to the main sites (not done yet)
 
-1. Finish the open item "hopper churn vs fill speed" below (uncommitted in the work tree when this was written).
+1. (Hopper churn is done.)
 2. `bash tests/run_all.sh` on the work branch. The last partial run (18 tests) had no failures. Known failures that
    predate this work: `hood.mjs` (9995 raised hood stops 7 cm into the trench bar, limit 3.5), `trench9995.mjs`,
    `onlineauto.mjs` (5829 hopper pushes it off the hub at match start), `netstable.mjs` (unreliable here),
@@ -43,14 +43,8 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 
 ## Open items
 
-1. **Hopper churn vs fill speed (in progress).** Owner: "fuels are bouncing around in the hopper when holding intake;
-   the force should only be applied at the entrance". Changes made (in `src/sim_src.html`, `src/robot_intake.js`):
-   hand-in speed capped at 2 m/s, intake fuel meets the hopper pile with a heavy/damped contact (`fuelContact(..,pile)`),
-   floor belt while intaking only within 0.22 m of the entrance. Result: mean hopper fuel speed while intaking
-   0.27-0.46 -> 0.15-0.26 m/s, p95 max 2.7-7.5 -> 1.6-1.9 m/s; **but** fill in 3 s dropped (1706 65 -> 46, 5829
-   61 -> 55, 2910 42 -> 36) because fuel backs up at the entrance. Next: let the entrance push the pile back (a gentle
-   push on the hopper fuel touching the entrance region, not the whole floor), then re-run `intakeflow`,
-   `intakerelease`, `intakecapture` and the churn probe until fill is back and churn stays low.
+1. **Hopper churn: done** (`a75a2d1`). A full pile now sits still with the intake held (1706 11-16 -> 0.1 cm/s);
+   fill unchanged. Measured with a probe like the one described in that commit message.
 2. **2910 capacity.** Its setting is 55 (binder: holds 50+), the sim's CAD hopper fits ~44-45 plus up to two rows
    waiting in the intake. Either measure capacity from the CAD in the import editor (pack a lattice of fuel into the
    CAD free space) and default the setting to it, or find the missing volume (e.g. fuel squeeze: foam fuel packs denser
