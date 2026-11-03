@@ -1612,7 +1612,7 @@ function intakeThroat(){const H=RP.hop,I=RP.intake;if(!H||!I)return null;const f
   if(T&&T.ax===ax&&T.az===az&&T.bx===x&&T.bz===z&&T.y0===y0&&T.y1===y1)return T;
   return RS.throat=RobotIntake.channel({ax,az,bx:x,bz:z,y0,y1});
 }
-function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H||!T||RS.held+Q.length>=RP.cap)return false;
+function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H||!T||RS.held+Q.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3)return false;
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,x=dx*c+dy*s,y=-dx*s+dy*c,z=o.z-(b.tz||0);
   if(!RobotIntake.atInlet({hx:x,hy:y,hz:z},T))return false;
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-y,q.hz-z)<2*BALL_R)return false;
@@ -1628,7 +1628,13 @@ function intakeLooseContact(o){if(!RS.intakeQ.length)return;const b=player,c=Mat
 function intakeStorageClear(o){const F=slapField();if(!F)return true;const th=slapAngle(),c=Math.cos(th),s=Math.sin(th),rx=o.hx-F.px,rz=o.hz-F.pz;return slapDist(F,rx*c+rz*s,o.hy,-rx*s+rz*c)>=BALL_R;}
 function intakeWithinHopper(o){const H=RP.hop,R=BALL_R;return o.hx>=storageRear(o.hy,o.hz)&&o.hx<=hopFront()-R&&o.hy>=H.y0+R&&o.hy<=H.y1-R&&o.hz>=hopFloor(o.hx)+R&&o.hz<=hopCeil(o.hx,o.hy);}
 function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(dt>.002001){stepIntake(dt/2,false);stepIntake(dt/2,handoff);return;}const R=BALL_R,T=intakeThroat();
-  for(let i=0;i<Q.length;i++){const o=Q[i];if(!RS.rollersOn||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){intakeRelease(o);Q.splice(i--,1);continue;}
+  for(let i=0;i<Q.length;i++){const o=Q[i];
+    // fuel lodged against a full hopper (stuck 0.25 s) stays wedged between the rollers when they stop, as it does on a
+    // real robot: it feeds in once there is room (after shooting) and leaves only on an outtake or when the intake comes
+    // in. Letting it all fall out made fuel drop out of the intake every time the driver let go
+    const lodged=(o.stuckT||0)>0.25&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);
+    if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){intakeRelease(o);Q.splice(i--,1);continue;}
+    if(!RS.rollersOn){o.hvx=o.hvy=o.hvz=0;continue;}
     o.hvz-=GRAV*dt;o.hvx-=((RS.ax||0)*Math.cos(player.th)+(RS.ay||0)*Math.sin(player.th))*dt;
     o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;
     RobotIntake.contact(o,T,dt,true,intakeSurfaceSpeed());
@@ -1645,6 +1651,12 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     // Ownership can change as soon as the fuel is physically inside the hopper. Waiting for one fixed endpoint
     // stranded balls that the growing pile had already lifted into usable storage space.
     if(handoff&&canIn){o.st='held';o.justIntaked=true;RS.hb.push(o);RS.held=RS.hb.length;RS.capTok--;Q.splice(i--,1);onIntake();continue;}
+    // stuck in the channel (not moving on for 0.25 s): the rollers shove it into a free spot in the hopper if the pile
+    // has one; if not, the hopper is physically full and the intake stops taking fuel (RS.chanFull), it pushes the rest
+    // along the floor. Before, the channel counted toward the capacity number, so with the hopper physically full at 49
+    // of 55 (2910) the intake held six more fuel and dropped them all when it stopped
+    {const pr=RobotIntake.progress(o,T);if(pr>(o.prBest??-9)+0.002){o.prBest=pr;o.stuckT=0;}else o.stuckT=(o.stuckT||0)+dt;
+      if(o.stuckT>0.25){if(handoff&&RS.capTok>=1&&hopAdd(o,o.hy)){o.stuckT=0;o.justIntaked=true;RS.capTok--;Q.splice(i--,1);onIntake();continue;}RS.chanFull=simTime;}}
     if(!RobotIntake.near(o,T)&&!inside&&(o.hz<R+.01||Math.hypot(o.hx-T.ax,o.hz-T.az)>T.length+.4)){intakeRelease(o);Q.splice(i--,1);}
   }
 }
@@ -1880,6 +1892,10 @@ function stepMech(dt){
     // agitating moves faster (120 rot/s, 320 rot/s^2: about 0.66 s in and out) than deploying and retracting
     const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120*agSpeed:80)*PUSH_M_PER_ROT,amax=(ag?320*agSpeed:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
     let nv=RS.pushV+clamp(vt-RS.pushV,-amax*dt,amax*dt);if(nv<0&&RS.jam>0.004)nv=0; // compliant: stalls against packed fuel
+    // the hopper's front wall moves with it: it stops where the fuel already inside would no longer fit (room in
+    // proportion to the hopper's length). The wall only ever pushed balls a little at a time, so the check above never
+    // tripped: a full hopper was crushed shut and the fuel piled up over the walls and spilled out of the back
+    if(nv<0&&RP.hop&&RP.hop.ext){const H=RP.hop,L0=H.x1-H.x0,Le=H.ext.len,nx=clamp(RS.push+nv*dt,0,P.ext)/P.ext;if(RS.held+0.5>RP.cap*(L0+Le*nx)/(L0+Le))nv=0;}
     RS.pushV=nv;RS.push=clamp(RS.push+nv*dt,0,P.ext);if(Math.abs(err)<0.002&&Math.abs(nv)<0.05){RS.push=RS.pushT;RS.pushV=0;}
     RS.deploy=RS.push/P.ext;RS.slide=RS.deploy;RS.rollersOn=(AM.on?AM.roll:RS.want||RS.shoot)&&RS.push>0.2;}
   else{ // 5829 slapdown: LT puts it down and it stays down; LB retracts; shooting > 3 s slow-retracts it
@@ -2140,7 +2156,7 @@ const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
-  const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held+RS.intakeQ.length<RP.cap;
+  const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,cap=hasMech()&&RS.rollersOn&&RS.deploy>0.85&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
     const it={c,P,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(cap){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=I.halfW;}ins.push(it);}
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
@@ -2167,7 +2183,7 @@ function stepBallsRebuilt(dt0,full){
     let inMouth=null,got=false;
     for(const it of ins){if(!it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){inMouth=it;if(it.c)useCtx(it.c);intakeLooseContact(o);
-        if(intakeCapture(o,ly))got=true;else RS.full=RS.held+RS.intakeQ.length>=RP.cap;
+        if(intakeCapture(o,ly))got=true;else RS.full=RS.held+RS.intakeQ.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3;
         if(SPLIT)useCtx(SPLIT.c[0]);break;}}
     if(got)continue;
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
