@@ -1398,9 +1398,13 @@ function polyContainsDepth(pts,px,py){ // pts CCW; returns {d,nx,ny} if inside e
 }
 function ensureCCW(pts){let a=0;for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length];a+=p[0]*q[1]-q[0]*p[1];}return a<0?pts.slice().reverse():pts;}
 function hit(b,j){if(b.isPlayer&&j>3){b.contact=simTime;if(mode==='gates'&&gateState.running&&simTime-b.lastHit>0.45){b.lastHit=simTime;gateState.penalty+=0.5;toast('+0.5 s contact',true);}playClack(Math.min(1,j/40));}}
+// fuel held against a wall by a robot (from the last fuel step): a solid post for the robots every physics step, since fuel
+// on the floor moves only every few steps and a robot driving into it sank several cm into it in between
+const PINNED=[];
+function collidePinned(b){for(const o of PINNED){if(o.st!=='floor')continue;const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.015)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.015,0.1,0.3);}}
 function collideBot(b){
   const co=Math.cos(b.th),si=Math.sin(b.th),cs=RobotContacts.outlinePoints(b).map(([x,y])=>[b.x+x*co-y*si,b.y+x*si+y*co]);
-  if(FM==='rebuilt'){for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}collideBotSDF(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
+  if(FM==='rebuilt'){for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}collideBotSDF(b);collidePinned(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
   // walls
   for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}
   const c=Math.cos(b.th),s=Math.sin(b.th);
@@ -2253,10 +2257,10 @@ function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-r
   o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
 const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32Array(GW*GH+1),GACTIVE=[],GBITS=new Int32Array(Math.ceil((GW*GH+1)/32));let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
-function floorWalls(o,cor,sd){
-  if(!cor){if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;}}
-  if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.45;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.45;}
-  if(sd&&!cor){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(BALL_R-d);o.y+=ny*(BALL_R-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}}
+function floorWalls(o,cor,sd){let held=false;
+  if(!cor){if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;held=true;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;held=true;}}
+  if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.45;held=true;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.45;held=true;}
+  if(sd&&!cor){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){held=true;const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(BALL_R-d);o.y+=ny*(BALL_R-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}return held;}
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
@@ -2265,7 +2269,7 @@ function stepBallsRebuilt(dt0,full){
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   if(SPLIT)useCtx(SPLIT.c[0]);
-  if(full){GL.length=0;stepHP(dt);}
+  if(full){GL.length=0;PINNED.length=0;stepHP(dt);}
   for(const o of balls){
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.6)airVsBots(o,pz,bots,tops,ins,dt0);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
@@ -2291,8 +2295,9 @@ function stepBallsRebuilt(dt0,full){
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
     for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}}
     // the walls win over a robot's push: fuel pinned against the wall or into a corner by a robot or an intake used to be
-    // left past it (up to 3 cm through the side walls, out of the field in the corners)
-    floorWalls(o,cor,sd);
+    // left past it (up to 3 cm through the side walls, out of the field in the corners). Pinned there, the fuel is a solid
+    // block for the robot: it squeezes 1.5 cm (foam) and then holds the robot off, instead of sinking into the bumper
+    if(floorWalls(o,cor,sd)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.015)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.015,0.1,0.3);}}
     GL.push(o);
   }
   if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}
@@ -2306,6 +2311,10 @@ function stepBallsRebuilt(dt0,full){
       for(let f=0;f<5;f++){const nk=k+GOFF[f],b1=GEND[nk];if(!b1)continue;const b0=GSTART[nk];
         for(let p=a0;p<a1;p++){const a=GL[GORD[p]];for(let q=(f===0?p+1:b0);q<b1;q++){const c=GL[GORD[q]];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
           if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
+  // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
+  // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
+  if(full)for(const o of GL){if(Math.min(o.x,L-o.x,o.y,W-o.y)>0.35&&(!sd||sdfAt(sd,o.x,o.y)>0.35))continue;   // only near a wall or obstacle: a pile in the open gives way
+    for(const b of bots){if(Math.abs(o.x-b.x)>1.2||Math.abs(o.y-b.y)>1.2)continue;const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.02){if(!PINNED.includes(o))PINNED.push(o);impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.015,0.1,0.3);}}}
 }
 
 function spawnBalls(){
