@@ -111,11 +111,12 @@ below is specific to one team.
 
 **Same physics for every imported robot**
 
-- Intake: takes fuel across the full roller width; fuel stuck against a full hopper stays in the intake (no drop),
-  at most two rows back up; hand-in at 5 m/s at most.
-- Hopper: while intaking only the entrance carries fuel (1.5 m/s at most); the whole floor runs only while feeding;
+- Intake: takes fuel across the full roller width; fuel stuck against a really full hopper (90 %) is rolled back out of
+  the mouth; hand-in at 5 m/s at most.
+- Hopper: while intaking the floor carries fuel back gently (1 m/s, 1.5 at the entrance); feeder speed only while feeding;
   a packed pile settles (no bouncing, net/roof friction); foam squeeze 8 mm per contact.
-- Chassis-aimed shooter: one fuel per lane staged in the tower while not shooting (counts as carried, fires first).
+- Chassis-aimed shooter: the ball path into the shooter (hopper back to the measured exit gap, across the lanes, up
+  to the exit height) is open to fuel, so the feeder tower fills as on the real robot (2910 reaches its 55).
 - Agitation: the intake coming in pushes only the chain of fuel pressed against it; a chain backed against the rear
   resists (stalls at ~25), loose fuel barely slows it; it stops where the fuel behind it would not fit.
 
