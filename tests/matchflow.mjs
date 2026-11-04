@@ -1,4 +1,4 @@
-// full match: audio events in order and once each, 5829 hopper stays out while shooting, driver can take over in auto,
+// full match: audio events in order and once each, 5829 hopper in at the start and out with the intake, stays out while shooting, driver can take over in auto,
 // Start (full reset) restarts everything
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -18,6 +18,9 @@ const r=await page.evaluate(()=>{const run=s=>{for(let i=0;i<Math.round(s*4000);
   // driver takes over in auto: drive backwards
   window.__ap=()=>({lx:0,ly:0.6,rx:0,a:false});const x0=player.x;run(1.5);out.autoMoved=+(x0-player.x).toFixed(2);out.taken=!!RS.autoTaken;window.__ap=null;
   run(19);out.phaseAfterAuto=match.phase;
+  // the hopper slides out the first time the intake goes down (not at the match start)
+  for(let k=0;k<60&&match.phase!=='teleop';k++)run(0.1);   // robots are disabled in the pause between AUTO and teleop
+  window.__ap=()=>{RS.want=true;return {lx:0,ly:0,rx:0,a:false};};run(1.0);out.slideAfterIntake=+RS.slide.toFixed(2);window.__ap=null;RS.want=false;
   // teleop: hold RT for 6 s; hopper must stay out while the slapdown packs
   window.__forceShoot=true;let minSlide=1;for(let k=0;k<60;k++){run(0.1);minSlide=Math.min(minSlide,RS.slide);}window.__forceShoot=false;out.minSlideRT=+minSlide.toFixed(2);out.deployAfterRT=+RS.deploy.toFixed(2);
   run(140);out.over=match.over;out.log=window.__msLog.map(x=>x[1]);
@@ -27,7 +30,7 @@ const r=await page.evaluate(()=>{const run=s=>{for(let i=0;i<Math.round(s*4000);
 console.log(JSON.stringify(r));
 const exp=['a_start','a_end+a_resume','a_shift','a_shift','a_shift','a_shift','a_warning','a_end','a_result'];
 ok(JSON.stringify(r.log)===JSON.stringify(exp),'audio sequence '+r.log.join(' > '));
-ok(r.startHop&&r.slide1>0.9,'5829 hopper out at match start');ok(r.minSlideRT>0.99,'hopper stays out while shooting');
+ok(!r.startHop&&r.slide1<0.05,'5829 hopper stays in at match start');ok(r.slideAfterIntake>0.9,'hopper slides out with the intake');ok(r.minSlideRT>0.99,'hopper stays out while shooting');
 ok(r.autoMoved>0.3&&r.taken,'driver can move in auto');ok(r.over,'match ends');
 ok(r.afterReset.on&&r.afterReset.phase==='auto'&&r.afterReset.score.blue===0,'Start restarts the match');
 for(const c of chk)console.log(c);console.log('ERRORS',JSON.stringify(errs));await browser.close();

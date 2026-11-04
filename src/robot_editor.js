@@ -436,7 +436,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
-    agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,agitHopper:!!A.hopper,
+    agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,agitHopper:!!A.hopper,flopNet:!!T.flopperNet,
     netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?(E.flopper?0.05:C.netHeight):T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
 // fuel side by side across a shooter of width w (one per 15 cm fuel diameter, 2 cm of squeeze allowed), and their centres
 function laneWidth(L){if(!L||!L.length)return 0.3;const sp=L.length>1?(L[L.length-1]-L[0])/(L.length-1):0.15;return L[L.length-1]-L[0]+sp;}
@@ -500,6 +500,7 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
     ${E.src?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riAutoHopper">Detect hopper from CAD</button><button class="mbtn" id="riAutoExit">Detect shooter exit</button></div><p class="mhint">Cyan marker: shooter exit (${h(v.exitMethod||'adjusted')})${kind()==='dumper'&&v.shotWidth?`, ${lanesFor(+v.shotWidth,0).length} fuel side by side across ${(+v.shotWidth).toFixed(2)} m`:''}. Green outline: storage. Gold outline: net with the hopper fully extended.</p>`:''}
     <div class="mseg2 small"><span class="lb">Hopper top</span><button data-top="open" aria-pressed="${v.top==='open'}" title="Nothing over the fuel: a heaped pile can spill">Open</button><button data-top="net" aria-pressed="${v.top==='net'}" title="A net (or a flexible cover, like a Lexan flopper) over the hopper">Net</button><button data-top="flopper" aria-pressed="${v.top==='flopper'}" title="A cover or cage over the hopper that folds down under the trench bar (9128): the robot fits under the trench unless the fuel under it is piled higher">Flopper</button><button data-top="closed" aria-pressed="${v.top==='closed'}">Closed</button></div>
     <div class="mhint">${v.top==='flopper'?(E.flopSolid!=null?`Flopper: the parts over the hopper above the trench opening (0.565 m) fold down; the robot is ${E.flopSolid.toFixed(3)} m tall without them${E.flopSolid>0.5652?' (still taller than the trench: something else sticks up)':''}. ${E.flopper?'Found in the CAD.':''}`:'Flopper: nothing stands above the trench opening over the hopper, so it never has to fold.'):v.top==='net'?'Net: fuel can pile above the rim into a net.':v.top==='open'?'Open: nothing over the fuel; a heaped pile can spill.':'Closed: a solid roof over the hopper.'}</div>
+    ${v.top==='flopper'?`<div class="mseg2 small"><span class="lb">Net over the open part</span><button data-flopnet="0" aria-pressed="${!v.flopNet}">No</button><button data-flopnet="1" aria-pressed="${!!v.flopNet}" title="A net across the part of the top the flopper leaves open (9128: from the flopper back to the back plate)">Yes</button></div>`:''}
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
@@ -546,6 +547,7 @@ function wire(P){
   q('[data-t]',i=>i.oninput=()=>{E.vals[i.dataset.t]=i.dataset.t==='team'?i.value.replace(/\D/g,'').slice(0,5):clean(i.value);});
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('[data-top]',b=>b.onclick=()=>{E.vals.top=b.dataset.top;E.vals.closed=E.vals.top==='closed';render();});
+  q('[data-flopnet]',b=>b.onclick=()=>{E.vals.flopNet=b.dataset.flopnet==='1';render();});
   q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
   q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
   q('[data-agit-hopper]',b=>b.onclick=()=>{E.vals.agitHopper=b.dataset.agitHopper==='1';render();});
@@ -771,6 +773,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   // a closed hopper has no net (it would add height and capacity it does not have); the fuel inside stays under the robot's top
   if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;   // open: no net, nothing above the pile; a flopper holds fuel like a net
   if(v.top==='flopper'){const h=E.flopSolid!=null?E.flopSolid:E.flopTop!=null?E.flopTop:E.flopper&&E.hopperRegion?E.hopperRegion.solidTop:null;P.flopper=true;if(h>0.2)P.height=P.heightCAD=+Math.min(P.height,h).toFixed(4);}else delete P.flopper;
+  if(v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;   // a net over the part the flopper leaves open (9128)
   if(P.hop&&m.heightCAD)P.hop.top=Math.min(P.hop.top,+(m.heightCAD-0.02).toFixed(3));
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.hop&&P.netZone){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
@@ -830,7 +833,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
-  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;if(P.flopper&&v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;

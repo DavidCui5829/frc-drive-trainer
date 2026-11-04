@@ -87,6 +87,7 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 #pad i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
 #pad.on i{background:var(--ok)}
 /* toast */
+#cdown{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font:800 min(22vw,180px) var(--f-display);color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);pointer-events:none;z-index:40;font-variant-numeric:tabular-nums}
 #toast{top:calc(84px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 22px var(--f-display);letter-spacing:.05em;text-transform:uppercase;padding:6px 16px;opacity:0;transition:opacity .25s}
 #toast.show{opacity:1}
 /* settings: full-screen, tabbed (General / Display / Robot / Keyboard / Controller); every change saves at once */
@@ -132,6 +133,7 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 .sx-bar{width:100%;box-sizing:border-box;display:flex;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-4) max(16px,4vw) calc(var(--sp-4) + env(safe-area-inset-bottom,0px));border-top:1px solid var(--stroke);background:rgba(5,9,6,.92)}
 .sx-big{min-width:min(220px,42vw);height:var(--h-big);padding:0 var(--sp-5);border:1px solid var(--stroke);border-radius:var(--r-2);background:var(--s-2);color:var(--fg);font:700 19px var(--f-display);letter-spacing:.05em;text-transform:uppercase;cursor:pointer;transition:border-color .12s,background .12s}.sx-big:disabled{opacity:.55;cursor:default}@media (max-width:640px){.sx-bar .sx-big{min-width:0;flex:1 1 0;padding:0 10px;font-size:15px}}
 .sx-big:hover{border-color:var(--stroke-2);background:var(--s-3)}
+#lbFix:disabled{cursor:default;opacity:1;background:transparent;color:#8fd19e;border-color:rgba(110,190,130,.4)}#lbFix:disabled:hover{background:transparent;border-color:rgba(110,190,130,.4)}
 @media (max-width:720px){.sx-row{flex-wrap:wrap;padding:12px 14px}.sx-ctl{flex:1 1 100%}.sx-box{width:100%}.sx-tabs{overflow-x:auto;scrollbar-width:none}.sx-tabs::-webkit-scrollbar{display:none}.sx-tabs button{flex:0 0 auto;padding:9px 12px;font-size:13px;letter-spacing:.02em}.sx-note{flex-direction:column;gap:4px}}
 /* help */
 #help{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.62);padding:16px}
@@ -547,6 +549,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 </div>
 
 <div id="toast" class="hud panel"></div>
+<div id="cdown" hidden></div>
 <button id="uiShow" class="panel pe" title="Show the on-screen panels (U or Y)">Show UI</button>
 <div id="pinTag" class="hud panel" hidden role="status"></div>
 <div id="ppRep" class="panel" hidden><div class="pprh"><b>Auto report</b><button class="mbtn" id="ppRepX">Close</button></div><div id="ppRepBody"></div></div>
@@ -992,7 +995,7 @@ function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,fz=flopZone(),top=RP.openTop||fz&&x<=fz.x0?9:H.top-R,z=fz?null:netZone();let cz=top;hopCeil.oh=false;   // an open top (no net, no cover): nothing above the pile but a bar overhead
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,fz=flopZone(),fn=fz&&RP.flopperNet,top=RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=fz?(fn&&x<=fz.x0?netZone():null):netZone();let cz=top;hopCeil.oh=false;   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
@@ -1801,7 +1804,7 @@ function slideBlocked(b,H,n){const sd=FMAP.sdfP;if(!sd)return false;const fx=H.x
   for(let k=0;k<=4;k++){const ly=H.y0+(H.y1-H.y0)*k/4,px=b.x+fx*c-ly*s,py=b.y+fx*s+ly*c;if(sdfAt(sd,px,py)<0.004)return true;}return false;}
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
-  // 5829: the black hopper slides out at match start (or the first time the intake goes down) and stays out; only the
+  // 5829: the black hopper slides out the first time the intake goes down and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
   const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const AGh=RP.agitation||{};
     // the option "sliding hopper agitates with the intake": while it agitates (shooting, not intaking) the hopper follows the
@@ -1812,7 +1815,7 @@ function stepHopper(dt){
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
-    RS.netPts=netField(RP.flopper?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
+    RS.netPts=netField(RP.flopper&&!RP.flopperNet?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -1905,7 +1908,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
     /* below the hopper's measured top (its side structure) its inner sides hold the fuel: the CAD panels have cut-outs and bars
        (9128's cage) that a 15 cm foam ball cannot pass but the contact field let it bulge through. Fuel leaves over the top */
     {const wt=H.top-R,m=cadWalls()?R+0.01:R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+m){const v=o.hvy;o.hy=H.y0+m;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-m){const v=-o.hvy;o.hy=H.y1-m;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}   // imports: 1 cm inside the measured sides (side plates and cage bars are not paper-thin)
-    const fz=flopZone(),z=fz?(o.hx>fz.x0?fz:null):netZone();if(z&&o.hz>(fz?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
+    const fz=flopZone(),inF=fz&&o.hx>fz.x0,z=fz?(inF?fz:(RP.flopperNet?netZone():null)):netZone();if(z&&o.hz>(inF?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
   if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
@@ -2075,7 +2078,7 @@ function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
-function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
+function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;match.t-=dt;
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
   if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(Math.random()<0.5?'red':'blue');
@@ -2087,7 +2090,13 @@ function matchTick(dt){if(!match.on||match.over)return;match.t-=dt;
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
 function disableIfOff(){if(robotsEnabled())return;RS.want=RS.shoot=RS.eject=RS.retract=false;player.req={type:'field',vx:0,vy:0,w:0};}
-function robotsEnabled(){return !(match.on&&(match.over||match.phase==='delay'||match.phase==='post'));}
+/* a 3 s countdown before the first run after the menu (Singleplayer, a drill, a match): the robot waits for it and so does
+   the match clock. Not after a reset, and not online (the room starts its matches together) */
+const CDOWN={t:0};
+function cdownStart(){if(SPLIT&&SPLIT.online)return;CDOWN.t=3;cdownDraw();}
+function cdownStep(dt){if(CDOWN.t<=0){if(CDOWN.goAt&&simTime>CDOWN.goAt){CDOWN.goAt=0;cdownDraw();}return;}CDOWN.t=Math.max(0,CDOWN.t-dt);cdownDraw();}
+function cdownDraw(){const el=$('cdown');if(!el)return;const t=CDOWN.t;el.hidden=t<=0&&!(CDOWN.goAt>simTime);if(t>0){el.textContent=String(Math.ceil(t));CDOWN.goAt=simTime+0.6;}else if(CDOWN.goAt>simTime)el.textContent='GO';}
+function robotsEnabled(){return CDOWN.t<=0&&!(match.on&&(match.over||match.phase==='delay'||match.phase==='post'));}
 function hubPhase(){const both={blue:true,red:true};if(!(match.on&&FM==='rebuilt'))return {idx:0,left:0,active:both,label:'',code:''};
   if(match.phase==='auto')return {idx:0,left:match.t,active:both,label:'Auto',code:'A'};
   if(match.phase==='delay')return {idx:0,left:0,active:both,label:'Auto scoring',code:'A'};
@@ -2454,10 +2463,21 @@ function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-r
   o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
 const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32Array(GW*GH+1),GACTIVE=[],GBITS=new Int32Array(Math.ceil((GW*GH+1)/32));let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
-function floorWalls(o,cor,sd){let held=false;
-  if(!cor){if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.45;held=true;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.45;held=true;}}
-  if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.45;held=true;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.45;held=true;}
-  if(sd&&!cor){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){held=true;const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(BALL_R-d);o.y+=ny*(BALL_R-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}return held;}
+const FUEL_WALL_GIVE=0.03;   // a robot can push fuel 3 cm into the perimeter wall (it gets as close to the wall with fuel there every time)
+function floorWalls(o,cor,sd,give){let held=false;const r=BALL_R-(give||0);
+  if(!cor){if(o.x<r){o.x=r;o.vx=Math.abs(o.vx)*0.45;held=true;}if(o.x>L-r){o.x=L-r;o.vx=-Math.abs(o.vx)*0.45;held=true;}}
+  if(o.y<r){o.y=r;o.vy=Math.abs(o.vy)*0.45;held=true;}if(o.y>W-r){o.y=W-r;o.vy=-Math.abs(o.vy)*0.45;held=true;}
+  if(sd&&!cor){const d=sdfAt(sd,o.x,o.y),rs=give&&fuelAtPerimeter(o)?r:BALL_R;if(d<rs){held=true;const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(rs-d);o.y+=ny*(rs-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}return held;}
+// fuel a robot pushed into the wall eases back out to the wall face (0.15 m/s) once nothing holds it there
+// (the give is for the perimeter only: within 20 cm of the field's edge; the hub, trench and tower stay hard)
+function fuelAtPerimeter(o){return Math.min(o.x,L-o.x,o.y,W-o.y)<0.2;}
+function fuelInWall(o,sd){return o.x<BALL_R||o.x>L-BALL_R||o.y<BALL_R||o.y>W-BALL_R||!!sd&&fuelAtPerimeter(o)&&sdfAt(sd,o.x,o.y)<BALL_R-1e-4;}
+function fuelWallRelax(o,dt,sd){const m=0.15*dt;
+  if(o.x<BALL_R)o.x=Math.min(BALL_R,o.x+m);else if(o.x>L-BALL_R)o.x=Math.max(L-BALL_R,o.x-m);
+  if(o.y<BALL_R)o.y=Math.min(BALL_R,o.y+m);else if(o.y>W-BALL_R)o.y=Math.max(W-BALL_R,o.y-m);
+  let inn=o.x<BALL_R||o.x>L-BALL_R||o.y<BALL_R||o.y>W-BALL_R;
+  if(sd&&fuelAtPerimeter(o)){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1,k=Math.min(BALL_R-d,m)/gl;o.x+=g[0]*k;o.y+=g[1]*k;if(BALL_R-d>m)inn=true;}}
+  if(!inn)o.wg=0;}
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
@@ -2481,7 +2501,7 @@ function stepBallsRebuilt(dt0,full){
     const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;o.z=hz+BALL_R;
     const cor=FM==='rebuilt'&&corralStep(o);
-    floorWalls(o,cor,sd);
+    floorWalls(o,cor,sd,o.wg?FUEL_WALL_GIVE:0);if(o.wg&&!cor)fuelWallRelax(o,dt,sd);   // only fuel a robot pushed into the wall stays in it (fuel rolling into the wall bounces off the face)
     // intake: fuel in the mouth is grabbed by the spinning rollers and pulled in, not bumped away by the intake frame
     let inMouth=null,got=false;
     for(const it of ins){if(!it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
@@ -2491,10 +2511,11 @@ function stepBallsRebuilt(dt0,full){
     if(got)continue;
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
     for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}}
-    // the walls win over a robot's push: fuel pinned against the wall or into a corner by a robot or an intake used to be
-    // left past it (up to 3 cm through the side walls, out of the field in the corners). Pinned there, the fuel is a solid
-    // block for the robot: it squeezes 1.5 cm (foam) and then holds the robot off, instead of sinking into the bumper
-    if(floorWalls(o,cor,sd)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.03)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.03,0.1,0.03);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
+    // the walls win over a robot's push, after a little give: a robot or an intake can press fuel up to 3 cm into the
+    // perimeter (FUEL_WALL_GIVE, never further and never out of the field), and it eases back out once let go. Pressed that
+    // far, the fuel is a solid block for the robot: it squeezes 3 cm (foam) and then holds the robot off
+    if(!cor&&!o.wg&&fuelInWall(o,sd))o.wg=1;
+    if(floorWalls(o,cor,sd,FUEL_WALL_GIVE)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>0.03)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-0.03,0.1,0.03);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
     GL.push(o);
   }
   if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}
@@ -3603,7 +3624,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -4424,7 +4445,7 @@ function buildRealRobot(bot,colorMat,label){
     const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
     const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
-  if(netOn()&&RP.hop&&RP._base&&!RP.flopper)grp.userData.net=buildNet(grp);   // a flopper is the robot's own Lexan, no net drawn
+  if(netOn()&&RP.hop&&RP._base&&(!RP.flopper||RP.flopperNet))grp.userData.net=buildNet(grp);   // a flopper is the robot's own cover; its open part has a net only when the import says so (9128)
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
   {const fls=[];R.traverse(o=>{if(/^flopper(_\d+)?$/.test(o.name))fls.push(o);});if(fls.length&&RP.flopper){grp.userData.flopper=fls;grp.updateMatrixWorld(true);const b3=new THREE.Box3(),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();for(const fl of fls)b3.union(new THREE.Box3().setFromObject(fl));b3.applyMatrix4(inv);
     RP._flopGeo={x0:b3.min.x,x1:b3.max.x,y0:Math.max(0.3,Math.min(b3.min.y,0.565)),y1:b3.max.y,z0:-b3.max.z,z1:-b3.min.z};}}
@@ -5044,7 +5065,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);if(RP.hop&&RP.hop.ext&&RP.hop.ext.map!=='deploy')RS.hopOut=true;};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();
@@ -5103,7 +5124,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   drawStart();}
 function openMenu(){menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
-function startFromMenu(m){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();}
+function startFromMenu(m){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
 function mMove(dx,dy){const L=mFocusables();if(!L.length)return;let cur=L.find(b=>b.classList.contains('gpf'))||document.activeElement;
@@ -5256,9 +5277,10 @@ function closeHelp(){helpOpen=false;$('help').hidden=true;lastT=performance.now(
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
-function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Your settings count for the leaderboard.';}
-$('lbFix').onclick=()=>{const why=lbWhyNot();if(!why)return;const was={fuel:S.fuelCount,pieces:piecesOn};for(const [k] of LB_LOCK)S[k]=lbDefault(k);if(S.autoMode==='pp')S.autoMode=DEFAULTS.autoMode;saveS();
-  applyNet();rebuildRobots();rebuildSDFs();buildGhost();if(was.fuel!==S.fuelCount&&piecesOn)spawnBalls(),rebuildBallMesh();syncToggles();buildSettings();toast('Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
+function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
+$('lbFix').onclick=()=>{const why=lbWhyNot();if(!why){toast('Your settings already count for the leaderboard');lbFixState();return;}
+  if(RP&&RP._draft){toast('A draft robot is not ranked: pick a team robot or publish this one');return;}const was={fuel:S.fuelCount,pieces:piecesOn};for(const [k] of LB_LOCK)S[k]=lbDefault(k);if(S.autoMode==='pp')S.autoMode=DEFAULTS.autoMode;saveS();
+  applyNet();rebuildRobots();rebuildSDFs();buildGhost();if(was.fuel!==S.fuelCount&&piecesOn)spawnBalls(),rebuildBallMesh();syncToggles();buildSettings();const left=lbWhyNot();lbFixState();toast(left?'Still not ranked: '+left.replace(/^Settings changed from the real robot: /,''):'Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
 
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
