@@ -3,6 +3,8 @@
   "date": "2026-11-04",
   "title": "Intakes, hoppers and walls",
   "items": [
+   "Stronger intakes (every robot): the rollers grab fuel resting against the front roller and pull it in faster, so far less fuel gets shoved along in front. 9128 driving through a patch of 40 fuel at normal speed: 40 picked up (was 28).",
+   "Robot import: Agitation cycle (Retract once / Repeat) is shown for every robot type, turret robots included.",
    "Flopper nets move with the flopper when it sways, and hang slack when the hopper is empty (fuel pushes them back up).",
    "A full robot's intake rolls extra fuel back out of the front instead of leaving it stuck under the intake (9128).",
    "Driving or intaking along a wall: a side lying flat on the wall is pushed at its middle, so the robot no longer rocks or hops along the wall.",

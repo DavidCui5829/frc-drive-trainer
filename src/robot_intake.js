@@ -1,11 +1,14 @@
 /* Universal intake channel in robot x-forward / z-up coordinates. No CAD-specific wheel matching is required. */
 (function(G){
 'use strict';
-const R=.075,SQUEEZE=.012,PULL_ACCEL=80; // finite traction: at most 17.2 N per 215 g fuel, including under pile load
+const R=.075,SQUEEZE=.012,PULL_ACCEL=150; // finite traction: at most 32 N per 215 g fuel (compressed compliant wheels), including under pile load (80: the fuel at the rollers cleared the inlet too slowly and the next one was shoved along)
 function channel(p){const dx=p.bx-p.ax,dz=p.bz-p.az,length=Math.hypot(dx,dz);if(![...Object.values(p),length].every(Number.isFinite)||length<.05||dx>=0||p.y1<=p.y0)return null;return {...p,length,ux:dx/length,uz:dz/length,nx:dz/length,nz:-dx/length};}
 const progress=(o,T)=>(o.hx-T.ax)*T.ux+(o.hz-T.az)*T.uz;
 const height=(o,T)=>(o.hx-T.ax)*T.nx+(o.hz-T.az)*T.nz;
-function atInlet(o,T){const p=progress(o,T),h=height(o,T);return p>-.08&&p<.10&&h>-.025&&h<.03&&o.hy>=T.y0&&o.hy<=T.y1;}
+// fuel the rollers can grab: at the inlet, or resting against the front roller in front of it (on the floor just ahead
+// of the inlet a fuel sits 4-6 cm above the channel line: it was refused there and the robot shoved it along, 5-12 of
+// 40 fuel in a patch)
+function atInlet(o,T){const p=progress(o,T),h=height(o,T);return p>-.10&&p<.10&&h>-.025&&h<(p<0?.07:.03)&&o.hy>=T.y0&&o.hy<=T.y1;}
 function near(o,T){const p=progress(o,T),h=height(o,T);return p>-.10&&p<T.length+.025&&h>-.032&&h<R+.05&&o.hy>T.y0-R&&o.hy<T.y1+R;}
 function contact(o,T,dt,active,surfaceSpeed){const p=progress(o,T),h=height(o,T);
   if(o.hy<T.y0){o.hy=T.y0;if(o.hvy<0)o.hvy*=-.15;}if(o.hy>T.y1){o.hy=T.y1;if(o.hvy>0)o.hvy*=-.15;}

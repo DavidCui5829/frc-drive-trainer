@@ -14,7 +14,7 @@ const a={hx:0,hy:0,hz:0,hvx:1,hvy:0,hvz:0},b={hx:.14,hy:0,hz:0,hvx:0,hvy:0,hvz:0
 // Roller traction converges to surface speed, with finite acceleration; it must also brake fuel faster than the roller.
 for(const drive of [4,5.3,6.5])for(const initial of [0,2*drive+3]){
  const T=I.channel({ax:1,az:.075,bx:0,bz:.075,y0:-.24,y1:.24}),o={hx:.9,hy:0,hz:.075,hvx:-initial,hvy:0,hvz:0};
- for(let i=0;i<200;i++){const before=o.hvx;I.contact(o,T,.002,true,2*drive);assert.ok(Math.abs(o.hvx-before)<=80*.002+1e-9,'roller traction remains finite');}
+ for(let i=0;i<200;i++){const before=o.hvx;I.contact(o,T,.002,true,2*drive);assert.ok(Math.abs(o.hvx-before)<=150*.002+1e-9,'roller traction remains finite (150 m/s^2)');}
  assert.ok(Math.abs(-o.hvx-2*drive)<1e-9,'roller reaches twice the configured drivetrain maximum');
  const v=o.hvx;I.contact(o,T,.002,false,2*drive);assert.equal(o.hvx,v,'unpowered rollers do not drive fuel');
 }

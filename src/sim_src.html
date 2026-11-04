@@ -2192,7 +2192,7 @@ function stepMech(dt){
     if(AG.enabled!==false&&(AM.on?AM.agit:RS.shoot&&!RS.want&&RS.shootT>=(AG.delay??0))){
       if(RS.agit===0)RS.agit=1;const inside=AG.stroke==null?(P.agitIn??P.flush):P.ext*(1-clamp(AG.stroke,0,1)),tgt=RS.agit===1?inside:P.ext;RS.pushT=tgt;
       const there=Math.abs(RS.push-tgt)<0.004,stalled=!there&&Math.abs(RS.pushV)<0.01;RS.agitStall=stalled?(RS.agitStall||0)+dt:0;
-      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>agPause||RS.agitStall>0.15){RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}
+      if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>agPause||RS.agitStall>0.15){if(!(AG.once&&RS.agit===1))RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}   // AG.once (import: Retract once): pushes in once and stays there
     else if(RS.agit){RS.agit=0;RS.pushT=P.ext;}
     // agitating moves faster (120 rot/s, 320 rot/s^2: about 0.66 s in and out) than deploying and retracting
     const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120*agSpeed:80)*PUSH_M_PER_ROT,amax=(ag?320*agSpeed:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
