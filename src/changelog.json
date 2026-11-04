@@ -3,6 +3,10 @@
   "date": "2026-11-04",
   "title": "Intakes, hoppers and walls",
   "items": [
+   "Flopper nets move with the flopper when it sways, and hang slack when the hopper is empty (fuel pushes them back up).",
+   "A full robot's intake rolls extra fuel back out of the front instead of leaving it stuck under the intake (9128).",
+   "Driving or intaking along a wall: a side lying flat on the wall is pushed at its middle, so the robot no longer rocks or hops along the wall.",
+   "Robot import: the Sliding hopper agitation choice (Stays out / Agitates with the intake) shows again when you reopen a robot to edit it.",
    "Leaderboard settings button: when nothing needs fixing it now shows a green ✓ Leaderboard ready instead of looking like a button that does nothing, and every click tells you what it did.",
    "Fuel can be pushed a few centimetres into the field wall again, so you get just as close to the wall with fuel there every time. It rolls back out once you leave.",
    "Robot import: flopper robots get a new option, Nets from the flopper to the plates (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that side, slanted where needed, stretching as the hopper slides out. No net on the shooter side.",
