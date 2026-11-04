@@ -5,7 +5,7 @@
   "items": [
    "Leaderboard settings button: when nothing needs fixing it now shows a green ✓ Leaderboard ready instead of looking like a button that does nothing, and every click tells you what it did.",
    "Fuel can be pushed a few centimetres into the field wall again, so you get just as close to the wall with fuel there every time. It rolls back out once you leave.",
-   "Robot import: flopper robots get a new option, Net over the open part (9128 has a net across the flopper gap).",
+   "Robot import: flopper robots get a new option, Nets from the flopper to the plates (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that side, slanted where needed, stretching as the hopper slides out. No net on the shooter side.",
    "The sliding hopper no longer slides out by itself when a match starts.",
    "3-second countdown (3, 2, 1, GO) before your first run from the menu.",
    "New leaderboards: 2v0 and 3v0. Play an online practice match with 2 or 3 drivers all on one alliance (nobody on the other); the host posts the alliance's score for the whole team. Every driver needs a driver name.",

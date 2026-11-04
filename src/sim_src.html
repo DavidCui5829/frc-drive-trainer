@@ -994,8 +994,23 @@ function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
+/* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
+   side (slanted where the plate is lower or further out, nearly upright where the plate is right under the flopper's edge),
+   like a tent over the hopper with the flopper as its roof. The flopper's real place comes from its CAD node (_flopGeo),
+   the plate heights from the model (_tentH, measured when the robot is built); the front net stretches with a sliding hopper */
+function tentGeo(){const G=RP._flopGeo,T=RP._tentH,H=RP.hop;if(!RP.flopperNet||!G||!T||!H)return null;const sl=RS.slide||0,C=RP._tentC;if(C&&C.sl===sl&&C.G===G&&C.T===T)return C.t;   // called for every fuel every hopper step: kept per slide position
+  const ox0=H.x0,ox1=H.x1+(H.ext?H.ext.len*sl:0),oy0=H.y0,oy1=H.y1;
+  return (RP._tentC={sl,G,T,t:{ox0,ox1,oy0,oy1,ix0:clamp(G.x0,ox0,ox1),ix1:clamp(G.x1,ox0,ox1),iy0:clamp(G.z0,oy0,oy1),iy1:clamp(G.z1,oy0,oy1),hB:T.b,hF:T.f,hL:T.l,hR:T.r,top:G.y1,skip:tentSkip(G)}}).t;}
+// no net on the shooter's side: the fuel has to get to it (9128: the shooter is behind the flopper, so nets front, left and right)
+function tentSkip(G){const S=RP.dump||RP.shot,x=S&&S.x;return {b:x!=null&&x<G.x0,f:x!=null&&x>G.x1};}
+// the tent's height at (x,y) in the robot frame, for a flopper top at hI: the lowest of the four nets there
+function tentAt(t,x,y,hI){const f=(d,D,h)=>D<0.02?(d>0?hI:h):h+(hI-h)*clamp(d/D,0,1);
+  return Math.min(t.skip.b?9:f(x-t.ox0,t.ix0-t.ox0,t.hB),t.skip.f?9:f(t.ox1-x,t.ox1-t.ix1,t.hF),f(y-t.oy0,t.iy0-t.oy0,t.hL),f(t.oy1-y,t.oy1-t.iy1,t.hR));}
+// which net a point is under (0 back, 1 front, 2 left, 3 right, -1 none: under the flopper, or on the side left open)
+function tentFace(t,x,y){if(t.skip.b&&x<t.ix0||t.skip.f&&x>t.ix1)return -1;const g=[t.skip.b?9:(x-t.ox0)/Math.max(1e-3,t.ix0-t.ox0),t.skip.f?9:(t.ox1-x)/Math.max(1e-3,t.ox1-t.ix1),(y-t.oy0)/Math.max(1e-3,t.iy0-t.oy0),(t.oy1-y)/Math.max(1e-3,t.oy1-t.iy1)];
+  let k=-1,m=1;for(let i=0;i<4;i++)if(g[i]<m){m=g[i];k=i;}return k;}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,fz=flopZone(),fn=fz&&RP.flopperNet,top=RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=fz?(fn&&x<=fz.x0?netZone():null):netZone();let cz=top;hopCeil.oh=false;   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netZone();let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
@@ -1772,7 +1787,7 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
 function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.hp=null;const E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
-  const zs=[E.z,zt];if(netZone()||RP.openTop)zs.push(zt+0.08,zt+0.16,zt+0.24);   // an open top heaps too (and the heap can spill)
+  const zs=[E.z,zt];if(tentGeo())zs.push(zt+0.02,zt+0.04,zt+0.06);else if(netZone()||RP.openTop)zs.push(zt+0.08,zt+0.16,zt+0.24);   // under a flopper's nets: up to the flopper itself   // an open top heaps too (and the heap can spill)
   outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
   if(!spot)return false;
   o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);heldSync();return true;}
@@ -1815,7 +1830,7 @@ function stepHopper(dt){
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
-    RS.netPts=netField(RP.flopper&&!RP.flopperNet?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
+    RS.netPts=netField(RP.flopper&&(!RP.flopperNet||RP._flopGeo&&RP._tentH)?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -1908,7 +1923,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
     /* below the hopper's measured top (its side structure) its inner sides hold the fuel: the CAD panels have cut-outs and bars
        (9128's cage) that a 15 cm foam ball cannot pass but the contact field let it bulge through. Fuel leaves over the top */
     {const wt=H.top-R,m=cadWalls()?R+0.01:R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+m){const v=o.hvy;o.hy=H.y0+m;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-m){const v=-o.hvy;o.hy=H.y1-m;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}   // imports: 1 cm inside the measured sides (side plates and cage bars are not paper-thin)
-    const fz=flopZone(),inF=fz&&o.hx>fz.x0,z=fz?(inF?fz:(RP.flopperNet?netZone():null)):netZone();if(z&&o.hz>(inF?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
+    const tg=tentGeo(),fz=tg?null:flopZone(),inF=fz&&o.hx>fz.x0,z=tg?netZone():fz?(inF?fz:(RP.flopperNet?netZone():null)):netZone();if(z&&o.hz>(inF?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
     if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
   if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
@@ -4445,10 +4460,11 @@ function buildRealRobot(bot,colorMat,label){
     const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
     const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
-  if(netOn()&&RP.hop&&RP._base&&(!RP.flopper||RP.flopperNet))grp.userData.net=buildNet(grp);   // a flopper is the robot's own cover; its open part has a net only when the import says so (9128)
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
   {const fls=[];R.traverse(o=>{if(/^flopper(_\d+)?$/.test(o.name))fls.push(o);});if(fls.length&&RP.flopper){grp.userData.flopper=fls;grp.updateMatrixWorld(true);const b3=new THREE.Box3(),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();for(const fl of fls)b3.union(new THREE.Box3().setFromObject(fl));b3.applyMatrix4(inv);
-    RP._flopGeo={x0:b3.min.x,x1:b3.max.x,y0:Math.max(0.3,Math.min(b3.min.y,0.565)),y1:b3.max.y,z0:-b3.max.z,z1:-b3.min.z};}}
+    RP._flopGeo={x0:b3.min.x,x1:b3.max.x,y0:Math.max(0.3,Math.min(b3.min.y,0.565)),y1:b3.max.y,z0:-b3.max.z,z1:-b3.min.z};
+    if(RP.flopperNet&&RP.hop&&!RP._tentH)RP._tentH=tentHeights(grp,R,fls);}}
+  if(netOn()&&RP.hop&&RP._base&&(!RP.flopper||RP.flopperNet))grp.userData.net=RP.flopperNet&&RP._flopGeo&&RP._tentH?buildTent(grp):buildNet(grp);   // a flopper is the robot's own cover; its open part has nets only when the import says so (9128)
   grp.userData.mods=modGroups;return grp;}
 // the flopper node's shape: its top shifted by the spring state, squeezed down under a bar (about its base)
 function flopperPose(mesh){const L=mesh.userData.flopper;if(!L||!RP.flopper)return;for(const N of (Array.isArray(L)?L:[L]))flopperPoseOne(N);}
@@ -4463,6 +4479,45 @@ function netTex(){if(NETTEX)return NETTEX;const c=document.createElement('canvas
   for(let k=-128;k<=256;k+=32){g.beginPath();g.moveTo(k,0);g.lineTo(k+128,128);g.stroke();g.beginPath();g.moveTo(k,128);g.lineTo(k+128,0);g.stroke();}
   NETTEX=new THREE.CanvasTexture(c);NETTEX.wrapS=NETTEX.wrapT=THREE.RepeatWrapping;NETTEX.anisotropy=4;return NETTEX;}
 // the net: a grid pinned at the hopper rim; each frame its points rise over the fuel pushing up into it
+// the top of each hopper plate under a flopper's nets: the highest part of the robot (the flopper itself left out) along each
+// edge of the hopper, with the hopper slid in (a sliding hopper's front plate rides out with the front edge)
+function tentHeights(grp,R,fls){const H=RP.hop,skip=new Set(fls),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert(),T=[],v=new THREE.Vector3(),m4=new THREE.Matrix4();
+  // triangles (robot frame: x, y, height) within 2 cm of the hopper's outline; read from the meshes, not ray-cast (some of
+  // an import's moving parts did not answer the raycaster)
+  const near=(x0,x1,y0,y1)=>x1>H.x0-0.02&&x0<H.x1+0.02&&y1>H.y0-0.02&&y0<H.y1+0.02&&!(x0>H.x0+0.03&&x1<H.x1-0.03&&y0>H.y0+0.03&&y1<H.y1-0.03);
+  R.traverse(o=>{if(!o.isMesh||!o.geometry.attributes.position)return;for(let n=o;n&&n!==R;n=n.parent)if(skip.has(n))return;m4.multiplyMatrices(inv,o.matrixWorld);
+    const P=o.geometry.attributes.position,I=o.geometry.index,nt=I?I.count:P.count,q=new Float32Array(9);
+    for(let t=0;t<nt;t+=3){for(let k=0;k<3;k++){v.fromBufferAttribute(P,I?I.getX(t+k):t+k).applyMatrix4(m4);q[k*3]=v.x;q[k*3+1]=-v.z;q[k*3+2]=v.y;}
+      const x0=Math.min(q[0],q[3],q[6]),x1=Math.max(q[0],q[3],q[6]),y0=Math.min(q[1],q[4],q[7]),y1=Math.max(q[1],q[4],q[7]);if(near(x0,x1,y0,y1))T.push(q.slice());}});
+  // the highest triangle over a strip from 6 mm outside the edge to 1.5 cm inside it: the top of the plate there
+  const top=(x,y,dx,dy)=>{let h=0;for(const q of T){const x0=Math.min(q[0],q[3],q[6]),x1=Math.max(q[0],q[3],q[6]),y0=Math.min(q[1],q[4],q[7]),y1=Math.max(q[1],q[4],q[7]),zt=Math.max(q[2],q[5],q[8]);if(zt<=h)continue;
+      for(let k=0;k<=0.021;k+=0.003){const px=x+dx*k,py=y+dy*k;if(px<x0-0.002||px>x1+0.002||py<y0-0.002||py>y1+0.002)continue;h=Math.max(h,zt);break;}}return h;};
+  const lo=H.floor+2*BALL_R,edge=pts=>{const vv=pts.map(([x,y,dx,dy])=>top(x,y,dx,dy)).sort((a,b)=>a-b);return Math.max(lo,vv[vv.length>>1]);};
+  const N=12,ys=[...Array(N+1)].map((_,i)=>H.y0+0.03+(H.y1-H.y0-0.06)*i/N),xs=[...Array(N+1)].map((_,i)=>H.x0+0.03+(H.x1-H.x0-0.06)*i/N);
+  return {b:edge(ys.map(y=>[H.x0-0.006,y,1,0])),f:edge(ys.map(y=>[H.x1+0.006,y,-1,0])),l:edge(xs.map(x=>[x,H.y0-0.006,0,1])),r:edge(xs.map(x=>[x,H.y1+0.006,0,-1]))};}
+function buildTent(grp){const g=new THREE.Group(),NX=40,NY=26,geo=new THREE.PlaneGeometry(1,1,NX,NY);
+  const t=netTex().clone();t.needsUpdate=true;
+  const mat=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x15171a});
+  const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:'',tent:true,idx:''};}
+// the nets' shape: the tent from the flopper (squashed under a bar) to the plates, pushed out a little where fuel presses
+// on them; the part right under the flopper is left out (the flopper is the roof there)
+function tentShape(N){const t=tentGeo();N.g.visible=!!t;if(!t)return;const G=RP._flopGeo,F=RS.flop,hI=G.y0+(G.y1-G.y0)*(F?F.c:1),R=BALL_R,P=N.geo.attributes.position;
+  const up=[];for(const o of RS.hb)if(o.hz+R>Math.min(t.hB,t.hF,t.hL,t.hR)-0.02)up.push(o);
+  const key=[t.ox1,hI].map(v=>v.toFixed(3)).join()+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
+  // grid lines on the flopper's edges, so a net only a few mm wide (an upright strip beside the flopper) still has its own cells
+  const cuts=(a0,a1,b0,b1,n)=>{const L=a1-a0,g0=Math.max(0,b0-a0),g1=Math.max(0,a1-b1),n0=g0>0.02?Math.max(2,Math.round(n*g0/L)):1,n1=g1>0.02?Math.max(2,Math.round(n*g1/L)):1,nm=n-n0-n1,o=[];
+    for(let i=0;i<n0;i++)o.push(a0+g0*i/n0);for(let i=0;i<nm;i++)o.push(b0+(b1-b0)*i/nm);for(let i=0;i<=n1;i++)o.push(b1+g1*i/n1);return o;};
+  const XS=cuts(t.ox0,t.ox1,t.ix0,t.ix1,N.NX),YS=cuts(t.oy0,t.oy1,t.iy0,t.iy1,N.NY),X=i=>XS[i],Y=j=>YS[N.NY-j],UV=N.geo.attributes.uv;
+  for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const x=X(i),y=Y(j),k=j*(N.NX+1)+i;let h=tentAt(t,x,y,hI);const h0=h;
+    for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy);if(r<R){const tp=o.hz+Math.sqrt(R*R-r*r)+0.004;if(tp>h)h=Math.min(tp,h0+0.03);}}
+    P.setXYZ(k,x,Math.min(h,hI),-y);
+    // texture along the net's slope (an upright strip got its whole height squeezed into one grid cell): ~6 cm diamonds
+    const fc=tentFace(t,x,y),dh=hI-Math.min(h,hI);UV.setXY(k,(x+(fc===0?-dh:fc===1?dh:0))/0.24,(y+(fc===2?-dh:fc===3?dh:0))/0.24);}
+  P.needsUpdate=true;UV.needsUpdate=true;
+  // cells right under the flopper are not drawn (rebuilt only when the hopper slides)
+  const ik=t.ox1.toFixed(3);if(ik!==N.idx){N.idx=ik;const ix=[];for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(tentFace(t,(X(i)+X(i+1))/2,(Y(j)+Y(j+1))/2)<0)continue;
+      const a=j*(N.NX+1)+i,b=a+1,c=a+N.NX+1,d=c+1;ix.push(a,c,b,b,c,d);}N.geo.setIndex(ix);N.m.material.map.repeat.set(1,1);}
+  N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 function buildNet(grp){const g=new THREE.Group(),NX=24,NY=20,geo=new THREE.PlaneGeometry(1,1,NX,NY);geo.rotateX(-Math.PI/2);
   const t=netTex().clone();t.needsUpdate=true;t.repeat.set(2,2);
   // soft alpha (no hard alpha test): far away the cords blend into a dark veil instead of vanishing
@@ -4475,8 +4530,8 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
     let h=z.rim;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
     const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e),-y);}
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
-function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
-function updateNet(mesh){const N=mesh.userData.net;if(!N)return;const z=netZone();N.g.visible=!!z;if(z){netShape(N,z);netSkirts(N,z);}}
+function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;if(N.tent){const hb=RS.hb,sl=RS.slide;RS.hb=[];RS.slide=0;N.key='';tentShape(N);RS.hb=hb;RS.slide=sl;return;}const z=netZone(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);RS.hb=hb;}}
+function updateNet(mesh){const N=mesh.userData.net;if(!N)return;if(N.tent){tentShape(N);return;}const z=netZone();N.g.visible=!!z;if(z){netShape(N,z);netSkirts(N,z);}}
 // The net pulled out over a side wall: one sheet per side, hung from the net's own rim edge (so it stays attached) and
 // wrapped around the fuel hanging in it there - over the top, down the outer side and under it, stretched across
 // between neighbouring fuel. Hidden while nothing hangs on that side.
