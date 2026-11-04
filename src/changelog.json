@@ -3,11 +3,12 @@
   "date": "2026-11-04",
   "title": "Intakes, hoppers and walls",
   "items": [
+   "Robot import: the agitation settings are back (movement speed, retraction stroke, pause between strokes). Change them on an existing robot without re-importing.",
+   "Online over a relay (school Wi-Fi): stick changes are sent at once and the host plays them back at a steady delay, so your robot is pulled back far less.",
    "Fuel can only get into a sliding hopper through the intake: the slid-out hopper is solid above the intake now (9128, and every robot with a sliding hopper).",
    "The intake rollers run the whole time the robot is shooting.",
    "Robot import: new Agitation option, Sliding hopper: Stays out / Agitates with the intake (moves in and out with the intake while shooting).",
-   "Sliding along a wall is steadier: a side flat on the wall no longer twitches between its corner and the middle.",
-   "Online: the host replays each joiner's controls at a steady delay, so a bursty (relay) connection pulls your robot back much less."
+   "Sliding along a wall is steadier: a side flat on the wall no longer twitches between its corner and the middle."
   ]
  },
  {

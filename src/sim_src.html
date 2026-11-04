@@ -5491,6 +5491,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();
     if(tick%40===0)terrainSolve(P);
     if(tick%80===0){if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
+    else if(tick%40===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=performance.now())netApplyIn(c);   // a joiner's due controls every 10 ms (20 ms left the host up to 20 ms behind them)
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
@@ -5749,8 +5750,11 @@ function netInQueue(c,d){const now=performance.now();if(d.q!=null&&c.inQ!=null&&
   if(d.ct==null||!isFinite(+d.ct)){netInApply(c,d);return;}
   const lat=now-(+d.ct),L=c.latH||(c.latH=[]);L.push([now,lat]);while(L.length&&now-L[0][0]>4000)L.shift();
   let lo=Infinity;for(const x of L)if(x[1]<lo)lo=x[1];const sp=L.map(x=>x[1]-lo).sort((a,b)=>a-b),jit=Math.min(150,sp[Math.min(sp.length-1,Math.floor(sp.length*0.9))]||0);
-  const at=(+d.ct)+lo+jit,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();netInFlush(c);}
-function netInApply(c,d){c.inQ=d.q;c.inQAt=simTime;c.netIn=d;c.inAt=performance.now();}
+  /* held steady: a change of the delay shifts the joiner's controls on the host's timeline, so it rises at once when packets
+     come later and falls back only 2 ms a second */
+  const tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.max(tgt,c.inD-0.002*Math.max(0,now-(c.inDAt||now)));c.inDAt=now;
+  const at=(+d.ct)+c.inD,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();netInFlush(c);}
+function netInApply(c,d){c.inQ=d.q;c.inQAt=simTime;c.netIn=d;c.inAt=performance.now();if(window.__inDbg&&d.ct!=null)window.__inDbg.push([d.q,Math.round(performance.now()-d.ct),simTime]);}   // test hook
 function netInFlush(c){const B=c.inBuf;if(!B||!B.length)return;const now=performance.now();while(B.length&&B[0].at<=now)netInApply(c,B.shift().d);}
 function netApplyIn(c){netInFlush(c);const d=performance.now()-c.inAt<1000?c.netIn:{};stick.lx=clamp(+d.lx||0,-1,1);stick.ly=clamp(+d.ly||0,-1,1);stick.rx=clamp(+d.rx||0,-1,1);stick.a=!!d.a;stick.b=!!d.b;RS.want=!!d.w;RS.shoot=!!d.s;RS.eject=!!d.e;RS.retract=!!d.r;}
 /* the state every page shows, as the host sends it to joiners and as replays record it: fuel (world cm, or in a robot's
@@ -5868,7 +5872,11 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
-  if(ONL.host&&ONL.host.open&&now-ONL.lastIn>33){ONL.lastIn=now;const z=menuOpen&&!window.__ap;   // menus never drive the robot
+  /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
+     once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
+     13 cm off and the robot was pulled back (rubber-banding). Small stick movements keep the 33 ms rhythm */
+  const jump=(()=>{const z0=menuOpen&&!window.__ap,L=ONL.inLast;if(z0||!L)return false;return Math.abs(stick.lx-L[0])>0.05||Math.abs(stick.ly-L[1])>0.05||Math.abs(stick.rx-L[2])>0.05||(+!!stick.a)!==L[3]||(+!!stick.b)!==L[4]||(+!!RS.want)!==L[5]||(+!!RS.shoot)!==L[6]||(+!!RS.eject)!==L[7]||(+!!RS.retract)!==L[8];})();
+  if(ONL.host&&ONL.host.open&&(now-ONL.lastIn>33||jump)){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
     // rounded to 0.001 and sent when they change, else every 100 ms to keep the host's copy fresh
     const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0,cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
     // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
@@ -5910,7 +5918,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       const qT=own[31]&&ONL.inT?ONL.inT.get(own[31]):null,H=ONL.ph,tS=qT!=null?qT+(own[32]||0)*1000/(ONL.rate||1):L0.s.st*1000+(ONL.off||0)-(ONL.rtt||0);let m=null;
       if(H&&H.length>1&&ONL.off!=null&&tS>=H[0].t&&tS<=H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<tS)j++;const p=H[j-1],q=H[j],f=(tS-p.t)/Math.max(1e-6,q.t-p.t);
         m={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
-      if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(window.__corrDbg)window.__corrDbg.push([+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2)]);   // test hook
+      if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2)]);   // test hook
         if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x+=ex;P.y+=ey;P.th+=eth;NETSTAT.snaps++;for(const h of H){h.x+=ex;h.y+=ey;h.th+=eth;}}
         else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k;P.x+=dx;P.y+=dy;P.th+=dth;NETSTAT.corr+=Math.hypot(dx,dy);for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;}
           P.vx+=(vx-m.vx)*k*0.5;P.vy+=(vy-m.vy)*k*0.5;P.w+=(w-m.w)*k*0.5;}}
