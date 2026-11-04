@@ -1,3 +1,5 @@
+> Historical acceptance before the calm-motion/flat-panel refinement. REFINE-GATES.md is the latest authority for motion, panel transforms and loading.
+
 # Settings-family panels and pre-match layouts
 
 - [x] C1: Replays follows Settings typography, opaque surfaces, controls and footer; one dedicated screen agent

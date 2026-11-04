@@ -72,3 +72,5 @@ All26current acceptance gates are met across CONSISTENCY-GATES.md and SHOWCASE-G
 ## Calm-motion checkpoint
 
 Build4a31a2fc2c62. Latest user steering: remove spin, calm entry/exit, improve loading, flatten all workspaces. Scoped source changes complete and build/scope/credential checks pass; REFINE-GATES.md browser verification is in progress. The five-hour account tool reported14% remaining, triggering the authorized GitHub branch checkpoint. No deployment.
+
+Final refinement verified: all7REFINE-GATES met; browser suite passed40fit cases and44 screenshots withzero runtimeerrors. Robot angle remains0 during its8-secondhold; no spin/pitch/roll. Entry/exit2.8seconds, stationaryrender suppression counter 7. All workspace/update panels areflat. Newloadingdesktop/mobile captures reviewed. Build4a31a2fc2c62, scope and redacted credential scan pass. Checkpoint0905379 pushed to codex/ui-redesign (withoutdeployment); finalverificationfollowup follows.

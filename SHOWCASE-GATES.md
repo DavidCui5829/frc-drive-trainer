@@ -1,3 +1,5 @@
+> Historical acceptance before the calm-motion/flat-panel refinement. REFINE-GATES.md is the latest authority for motion, panel transforms and loading.
+
 # Final solid card and real 3D showcase
 
 - [x] S1: primary and secondary home menus share an opaque charcoal card, gray highlighted buttons and white selection marker

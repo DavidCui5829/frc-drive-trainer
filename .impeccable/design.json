@@ -74,13 +74,13 @@
     "motion": [
       {
         "name": "3d-showcase",
-        "value": "1300ms enter,12s turn,1300ms exit",
-        "purpose": "Actual live3D model/field withdepth, atmost30fps; reducedmotionstill."
+        "value": "2.8s enter,8s stationary,2.8s exit",
+        "purpose": "Fixed heading without spin,pitch,roll or bounce. Real3D depth; stationaryholdskipsGPUredraws; reducedmotionstill."
       },
       {
-        "name": "panel-perspective",
-        "value": "perspective(1800px) rotateY(-5deg) rotateZ(1.2deg)",
-        "purpose": "Staticdesktopworkspaceangle, flatcompact/reducedmotion."
+        "name": "panel-layout",
+        "value": "none",
+        "purpose": "All Settings-family workspaces and update dialogs remain flat."
       }
     ],
     "breakpoints": [
@@ -164,7 +164,7 @@
   ],
   "narrative": {
     "northStar": "The simulator is the backdrop.",
-    "overview": "Compact opaque MoSim-style navigation card, Settings-family tilted workspaces, Elastic pre-match sections and a real3D alliance-zone robot closeup. Models enter upper right, turn once and exit lower right. No robot sprite images.",
+    "overview": "Opaque compact home navigation and flat Settings-family workspaces. Real3D robot enters calmly from upper right, remains still for eight seconds, and exits lower right. No spin or robot sprite. Loading uses a compact neutral composition with actual progress.",
     "keyCharacteristics": [
       "Concentric14/8/6px opaque menu card",
       "Real3D alliance-zone closeup",

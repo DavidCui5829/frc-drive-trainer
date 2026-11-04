@@ -36,7 +36,7 @@ typography:
 The user-approved reference is a MoSim-style field view with a compact opaque navigation card and Settings-family popup workspaces. Earlier Monopo, transparent-menu, neutral-zone and 2D robot-sprite directions are superseded.
 
 ## Home and showcase
-Use the original metre-scale robot and field in a separate live WebGL scene. Camera framing provides an alliance-zone closeup; never enlarge the robot relative to the field. Render the field and robot together so normal depth occlusion works. The robot enters from upper right, completes one12-second360-degree rotation, and exits lower right before the next complete model. Entry/exit each last1.3seconds. Movement is presentation-only; any bump pitch is analytic and never invokes simulator collision/physics. Reduced motion shows a still robot. Skip the bare practice chassis in the home cycle but keep it in gameplay.
+Use the original metre-scale robot and field in a separate live WebGL scene. Camera framing provides an alliance-zone closeup; never enlarge the robot relative to the field. Render the field and robot together so normal depth occlusion works. The robot enters calmly from upper right, holds a fixed heading for eight seconds, and exits lower right before the next complete model. Entry/exit each last2.8seconds. There is no spin, pitch, roll or bounce. Movement is presentation-only; any bump pitch is analytic and never invokes simulator collision/physics. Reduced motion shows a still robot. Skip the bare practice chassis in the home cycle but keep it in gameplay.
 
 Use at most30presentation frames per second and pixel ratio1, with resolution capped at1600px width. Reuse prepared models/materials, stop hidden presentation draws and skip gameplay GPU draws only when a ready opaque full-screen menu covers them. Keep loader warmup, physics/input updates and in-match rendering unchanged. These are implementation limits, not measured gameplay FPS guarantees.
 
@@ -50,7 +50,7 @@ Singleplayer/Multiplayer/Robot transform the same home list in place. The catego
 ## Popup workspaces
 Settings is canonical: opaque #191a1d shell, #24262a grouped body surfaces, neutral border #4d5056, left-aligned DM Sans34px heading, consistent44px controls and6px action radii, anchored footer. Replays, Leaderboard, Autos, Import robot and update notification share this vocabulary. Keep their original data, handlers and inputs; do not fabricate scores or replay content.
 
-Desktop panels use perspective(1800px) rotateY(-5deg) rotateZ(1.2deg), with generous viewport margins. Flatten on narrow/short screens and reduced motion. Content-heavy workspaces scroll internally while header/footer remain visible; Settings and import retain their real forms.
+All panels remain flat to the screen at every viewport size, with generous desktop margins. Content-heavy workspaces scroll internally while header/footer remain visible; Settings and import retain their real forms.
 
 ## Pre-match workspaces
 Elastic remains a deliberate exception: Inter, blue widget headers, charcoal content and white selected controls. Fit Singleplayer, Splitscreen and Online without page scrolling. Smaller/shorter screens switch explicit sections rather than shrinking controls or hiding actions. Singleplayer: Robot & match / Field & position. Splitscreen: Players / Field & position / Inputs. Online: Room & robot / Field / Rooms / Network. Room lists paginate three per page.
