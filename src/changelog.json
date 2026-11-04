@@ -3,6 +3,7 @@
   "date": "2026-11-04",
   "title": "Intakes, hoppers and walls",
   "items": [
+   "Intake no longer stops working after you shoot a full hopper: a fuel wedged at the end of the intake made it think the hopper was still full. Wedged fuel now goes into the hopper when there is room, and rolls back out when there is not.",
    "Stronger intakes (every robot): the rollers grab fuel resting against the front roller and pull it in faster, so far less fuel gets shoved along in front. 9128 driving through a patch of 40 fuel at normal speed: 40 picked up (was 28).",
    "Robot import: Agitation cycle (Retract once / Repeat) is shown for every robot type, turret robots included.",
    "Flopper nets move with the flopper when it sways, and hang slack when the hopper is empty (fuel pushes them back up).",
