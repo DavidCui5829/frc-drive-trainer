@@ -14,6 +14,9 @@ const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90, J
 // Future single-player matches post the own-alliance score, including human-player points. Older scoring pages are refused.
 const BOARDS = {
   match:   { hi: true, min: 0, max: 3000 },
+  // online practice matches with 2 or 3 drivers on one alliance and nobody on the other: one entry per team of drivers
+  match2v0: { hi: true, min: 0, max: 4000, team: 2 },
+  match3v0: { hi: true, min: 0, max: 5000, team: 3 },
   targets: { min: 0.3, max: 60 },
   gates:   { min: 3,   max: 300 },
   aim:     { min: 1,   max: 300 },
@@ -156,7 +159,8 @@ async function ranked(env, board) {
   const hi = !!BOARDS[board].hi;
   const { results } = await env.DB.prepare(`SELECT robot, name, value, ts FROM scores WHERE board = ? ORDER BY value ${hi ? 'DESC' : 'ASC'}, ts ASC`).bind(board).all();
   const per = {}, top = new Set();
-  for (const r of results) { per[r.robot] = (per[r.robot] || 0) + 1; r.rank = per[r.robot]; if (r.rank <= TOP) top.add(repId(r.robot, r.name, r.ts)); }
+  const team = !!BOARDS[board].team;   // team boards rank every team together, not per robot
+  for (const r of results) { const k = team ? '*' : r.robot; per[k] = (per[k] || 0) + 1; r.rank = per[k]; if (r.rank <= TOP) top.add(repId(r.robot, r.name, r.ts)); }
   return { all: results, top };
 }
 // recordings whose run left its robot's top 10 (or was beaten by the same driver) are deleted
@@ -203,7 +207,7 @@ async function leaderboard(req, env, url) {
     }
     const { all, top } = await ranked(env, board), rb = String(q.get('robot') || 'all');
     const { results: reps } = await env.DB.prepare('SELECT id FROM reps WHERE board = ?').bind(board).all(), have = new Set(reps.map(r => r.id));
-    const entries = all.filter(e => rb === 'all' || e.robot === rb).slice(0, 50).map(e => {
+    const entries = all.filter(e => B.team || rb === 'all' || e.robot === rb).slice(0, 50).map(e => {
       const id = repId(e.robot, e.name, e.ts), o = { value: e.value, robot: e.robot, name: e.name, ts: e.ts };
       return have.has(id) && top.has(id) ? { ...o, rep: id } : o;
     });
@@ -231,15 +235,21 @@ async function leaderboard(req, env, url) {
     const raw = await readBody(req, JSON_MAX);
     if (!raw) return json({ error: 'too large' }, 413);
     const body = parseJson(raw) || {};
-    const board = String(body.board || ''), B = BOARDS[board], name = cleanName(body.name), v = Number(body.value);
-    const robot = await boardRobot(env, body.robot);
+    const board = String(body.board || ''), B = BOARDS[board], v = Number(body.value);
+    let name = cleanName(body.name), robot = null;
+    if (B && B.team) {   // a team: every driver's name and robot, sorted by name ("Alice + Bob", "5829+9995")
+      const names = Array.isArray(body.names) ? body.names.map(cleanName) : [], robs = Array.isArray(body.robots) ? await Promise.all(body.robots.map(r => boardRobot(env, r))) : [];
+      const pairs = names.map((n, i) => [n, robs[i]]).sort((a, b) => a[0].toLowerCase() < b[0].toLowerCase() ? -1 : 1);
+      const ok = names.length === B.team && robs.length === B.team && pairs.every(p => p[0] && p[1]) && new Set(names.map(n => n.toLowerCase())).size === B.team;
+      name = ok ? pairs.map(p => p[0]).join(' + ') : ''; robot = ok ? pairs.map(p => p[1]).join('+') : null;
+    } else robot = await boardRobot(env, body.robot);
     const ev = { board, robot: robot || String(body.robot || '').slice(0, 12), name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
     const refuse = async (code, why) => { await logEv(env, { k: 'score refused', ...ev, why }); return json({ error: why }, code); };
     if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
     if (!robot) return refuse(400, 'unknown robot');   // not built in, not a published community robot
     // ranked runs are driven in driver-station view the whole way, and a practice match must come from a page that can
     // post its recording (an old open tab is told to reload)
-    if (body.view !== 'ds') return refuse(400, 'driver station view only');
+    if (!B.team && body.view !== 'ds') return refuse(400, 'driver station view only');   // a team's drivers each pick their own view
     if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
     const ts = Date.now();
@@ -256,7 +266,7 @@ async function leaderboard(req, env, url) {
     const { all, top } = await ranked(env, board), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name && e.value === value), rank = me ? me.rank : 0;
     if (mine) await pruneReps(env, board, top);
     await logEv(env, { k: 'new best', ...ev, value, ts, rank, was: mine ? mine.value : null });
-    return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
+    return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP && !B.team ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
   }
   return json({ error: 'method' }, 405);
 }
