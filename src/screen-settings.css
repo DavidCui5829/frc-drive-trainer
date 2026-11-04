@@ -1,0 +1,92 @@
+/* Canonical Settings window. Geometry and tilt belong to panels.css. */
+#drawer .settings-window{
+  --s-0:#1b1c20;--s-1:#24262a;--s-2:#303237;--s-3:#3b3d42;
+  --stroke:#4d5056;--stroke-2:#878a92;--gold:#eeeeef;--gold-2:#fff;
+  --fg:#f5f5f2;--fg-2:#bdc7d6;--dim:#bdc7d6;--text:#f5f5f2;
+  color:var(--fg);font-family:"DM Sans","Segoe UI",sans-serif;
+}
+#drawer .settings-window>.settings-heading{
+  box-sizing:border-box;min-height:80px;padding:20px 22px;gap:16px;
+  border-bottom:1px solid var(--stroke);background:#191a1d;
+}
+#drawer .settings-window .settings-heading .sx-title{
+  min-width:0;font:500 34px/1.2 "DM Sans","Segoe UI",sans-serif;
+  letter-spacing:-.03em;text-transform:none;
+}
+#drawer .settings-window .settings-heading>.sx-act{
+  height:44px;padding:0 16px;border:1px solid #737780;border-radius:6px;
+  background:#303237;color:#f5f5f2;font:600 13px "DM Sans","Segoe UI",sans-serif;
+}
+#drawer .settings-window>.sx-tabs{
+  flex:none;box-sizing:border-box;min-height:56px;padding:6px 16px;gap:4px;
+  background:#191a1d;border:0;border-bottom:1px solid var(--stroke);border-radius:0;
+}
+#drawer .settings-window .sx-tabs button{
+  box-sizing:border-box;min-height:44px;padding:9px 12px;border-radius:6px;
+  color:#bdc7d6;font:600 13px/1.2 "DM Sans","Segoe UI",sans-serif;
+  letter-spacing:0;text-transform:none;
+}
+#drawer .settings-window .sx-tabs button[aria-selected=true]{background:#eeeeef;color:#191a1d}
+#drawer .settings-window>.sx-body{
+  box-sizing:border-box;padding:0 20px 20px;border:0;background:#191a1d;
+  overflow-x:hidden;overflow-y:auto;scrollbar-color:#6d717a #191a1d;scrollbar-width:thin;
+  scroll-padding:18px 0;
+}
+#drawer .settings-window .sx-gh{
+  margin:22px 2px 8px;font:600 11px/1.4 "DM Sans","Segoe UI",sans-serif;
+  letter-spacing:.06em;color:#bdc7d6;
+}
+#drawer .settings-window .sx-gh .st{font-size:12px;color:#bdc7d6}
+#drawer .settings-window .sx-card{background:#24262a;border:1px solid #4d5056;border-radius:10px}
+#drawer .settings-window .sx-row{
+  box-sizing:border-box;min-height:68px;padding:12px 18px;gap:16px;
+}
+#drawer .settings-window .sx-row+.sx-row{border-top-color:#4d5056}
+#drawer .settings-window .sx-lab{font-size:15px;line-height:1.4;color:#f5f5f2}
+#drawer .settings-window .sx-lab small{font-size:12px;line-height:1.5;color:#bdc7d6;max-width:500px}
+#drawer .settings-window .sx-ctl{min-width:0;max-width:100%}
+#drawer .settings-window :is(.sx-box,.sx-txt,.sx-key,.sx-tog){box-sizing:border-box;border-color:#4d5056;border-radius:6px;background:#1b1c20}
+#drawer .settings-window .sx-box{width:min(490px,46vw);height:44px;max-width:100%;min-width:0;padding:0 14px;gap:12px}
+#drawer .settings-window .sx-box output{font-size:14px;min-width:54px;color:#f5f5f2}
+#drawer .settings-window .sx-cyc{padding:0 3px;gap:4px}
+#drawer .settings-window .sx-cyc button{height:42px;width:42px;min-width:42px;border-radius:5px;color:#bdc7d6}
+#drawer .settings-window .sx-cyc span{font-size:14px;color:#f5f5f2}
+#drawer .settings-window .sx-tog{min-height:44px;padding:3px}
+#drawer .settings-window .sx-tog button{min-height:36px;padding:7px 14px;border-radius:4px;font-size:13px;color:#bdc7d6}
+#drawer .settings-window .sx-tog button[aria-pressed=true]{background:#eeeeef;color:#191a1d}
+#drawer .settings-window :is(.sx-txt,.sx-key,.sx-act){height:44px;font-family:"DM Sans","Segoe UI",sans-serif;font-size:14px;letter-spacing:0}
+#drawer .settings-window .sx-key.wait{border-color:#fff;color:#fff}
+#drawer .settings-window .sx-box input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,#eeeeef var(--p),#4a4d54 var(--p))}
+#drawer .settings-window .sx-box input[type=range]::-moz-range-track{background:linear-gradient(90deg,#eeeeef var(--p),#4a4d54 var(--p))}
+#drawer .settings-window .sx-box input[type=range]::-webkit-slider-thumb{background:#f5f5f2}
+#drawer .settings-window .sx-box input[type=range]::-moz-range-thumb{background:#f5f5f2}
+#drawer .settings-window .sx-map{gap:2px 24px;padding:14px 18px}
+#drawer .settings-window .sx-map div{border-bottom-color:#41444b;font-size:13px}
+#drawer .settings-window .sx-map b{color:#f5f5f2}
+#drawer .settings-window .sx-note{font-size:12px;line-height:1.5;color:#bdc7d6}
+#drawer .settings-window>.sx-bar{box-sizing:border-box;min-height:77px;padding:16px 20px;gap:12px;background:#191a1d;border-top:1px solid #4d5056}
+#drawer .settings-window .sx-bar .sx-big{
+  box-sizing:border-box;height:44px;min-width:0;flex:1 1 0;max-width:240px;padding:0 16px;
+  background:#303237;border:1px solid #4d5056;border-radius:6px;color:#f5f5f2;
+  font:600 13px/1.3 "DM Sans","Segoe UI",sans-serif;text-transform:none;letter-spacing:0;
+}
+#drawer .settings-window .sx-bar .sx-big:hover:not(:disabled){background:#3b3d42;border-color:#878a92}
+#drawer .settings-window #defaults{background:#25262a;border-color:#81514e;color:#ffb5ae}
+#drawer .settings-window #lbFix:disabled{background:transparent;border-color:#3d6a49;color:#9bd7aa;opacity:1}
+#drawer .settings-window :is(button,input,select):focus-visible,#drawer .settings-window button.gpf{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:720px){
+  #drawer .settings-window>.settings-heading{min-height:72px;padding:16px;gap:12px}
+  #drawer .settings-window .settings-heading .sx-title{font-size:28px}
+  #drawer .settings-window .settings-heading>.sx-act{font-size:12px;padding:0 12px}
+  #drawer .settings-window>.sx-tabs{padding:6px 10px;overflow-x:auto}
+  #drawer .settings-window .sx-tabs button{flex:0 0 auto;padding:9px 14px}
+  #drawer .settings-window>.sx-body{padding:0 12px 16px}
+  #drawer .settings-window .sx-row{padding:12px 14px;gap:10px}
+  #drawer .settings-window .sx-ctl{flex:1 1 100%;width:100%}
+  #drawer .settings-window .sx-box{width:100%}
+  #drawer .settings-window .sx-gh{margin-top:18px}
+  #drawer .settings-window .sx-lab{font-size:14px}
+  #drawer .settings-window>.sx-bar{padding:12px;min-height:69px;gap:8px}
+  #drawer .settings-window .sx-bar .sx-big{padding:0 8px;font-size:12px;white-space:normal}
+  #drawer .settings-window .sx-map{grid-template-columns:1fr;padding:12px 14px}
+}

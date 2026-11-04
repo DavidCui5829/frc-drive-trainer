@@ -1,0 +1,101 @@
+/* Splitscreen keeps launch actions fixed; smaller displays select a setup section. */
+#menu #scr-multi .pcard{min-width:0;box-sizing:border-box}
+#menu #scr-multi .mpgrid .mseg2{flex-wrap:wrap}
+#menu #scr-multi .mpgrid .mall button{flex:1;min-width:0}
+#menu #scr-multi #startPicker{margin-bottom:0}
+#menu #scr-multi #startPicker .placement-tools{min-width:0}
+#menu #scr-multi #startPicker .placement-tools :is(p,.mlab){font-size:12px}
+#menu #scr-multi #startPicker .widget-body>.mhint{font-size:12px;line-height:1.4}
+#menu #scr-multi .keyt{width:100%;font-size:12px;line-height:1.3}
+#menu #scr-multi .keyt th{font-size:12px}
+#menu #scr-multi .keyt td:first-child{width:24%}
+#menu #scr-multi .mpctl p{font-size:12px;line-height:1.4;margin:8px 0}
+#menu #scr-multi>.mfoot2{min-height:44px}
+@media(min-width:1100px) and (min-height:780px){
+  #menu #scr-multi.elastic-screen{
+    display:grid;
+    grid-template-columns:minmax(420px,.95fr) minmax(0,1.3fr);
+    grid-template-rows:18px auto auto minmax(0,1fr) auto auto;
+    column-gap:14px;
+    row-gap:0;
+    align-items:stretch;
+  }
+  #menu #scr-multi>.mbar{grid-column:1/-1;grid-row:1}
+  #menu #scr-multi>.mh{grid-column:1/-1;grid-row:2}
+  #menu #scr-multi>.elastic-tabs{grid-column:1/-1;grid-row:3}
+  #menu #scr-multi>.fit-tabs{display:none}
+  #menu #scr-multi>.mpgrid{
+    grid-column:1;grid-row:4;
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:auto minmax(0,1fr);
+    align-content:stretch;
+    gap:10px;
+    min-height:0;
+    margin:0;
+    overflow:hidden;
+  }
+  #menu #scr-multi .mpgrid .mpctl{grid-column:1/-1;min-height:0}
+  #menu #scr-multi .mpgrid .rprev{height:78px}
+  #menu #scr-multi .mpgrid .pcard{padding-left:12px;padding-right:12px;padding-bottom:10px}
+  #menu #scr-multi .mpgrid .mplh,#menu #scr-multi .mpgrid .pcard>h3{margin-left:-12px;margin-right:-12px;padding:7px 12px;margin-bottom:7px}
+  #menu #scr-multi .mpgrid .mall{margin-bottom:6px;gap:5px}
+  #menu #scr-multi .mpgrid .mseg2{gap:5px;margin-bottom:7px}
+  #menu #scr-multi .mpgrid .mseg2 button{min-height:34px;padding:6px 9px;font-size:12px}
+  #menu #scr-multi .mpgrid .mall button{min-height:34px;padding:6px 8px;font-size:12px}
+  #menu #scr-multi .mpgrid .mlab{font-size:11px;margin-bottom:5px}
+  #menu #scr-multi .mpctl #spInput{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  #menu #scr-multi .mpctl #spInput button{min-height:34px;white-space:normal}
+  #menu #scr-multi .mpctl .keyt td{padding:3px}
+  #menu #scr-multi .mpctl .keyt tr:last-child td{font-size:11px}
+  #menu #scr-multi #mpStartSlot{grid-column:2;grid-row:4;min-height:0;display:flex;flex-direction:column}
+  #menu #scr-multi #mpStartSlot>#startPicker{flex:1;min-height:0}
+  #menu #scr-multi #startPicker .widget-body{display:block;padding:10px 12px}
+  #menu #scr-multi #startMap{width:100%;max-height:31vh}
+  #menu #scr-multi #startPicker .placement-tools{padding-top:8px;gap:6px}
+  #menu #scr-multi #startPicker .placement-tools p{line-height:1.4}
+  #menu #scr-multi #startPicker .widget-body>.mhint{margin-top:8px}
+  #menu #scr-multi>.mfoot2{grid-column:1/-1;grid-row:5;margin-top:10px}
+  #menu #scr-multi>.elastic-status{grid-column:1/-1;grid-row:6}
+}
+@media(max-width:1099px),(max-height:779px){
+  #menu #scr-multi>.mpgrid{overflow:hidden;align-items:start;align-content:start}
+  #menu #scr-multi .mpgrid .pcard{margin-bottom:0}
+  #menu #scr-multi #mpStartSlot{overflow:hidden}
+  #menu #scr-multi #startPicker .widget-body{display:block}
+  #menu #scr-multi #startMap{max-height:27vh}
+  #menu #scr-multi[data-fit="2"] .mpctl{max-width:900px;margin:0 auto}
+  #menu #scr-multi[data-fit="2"] #spInput{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #menu #scr-multi[data-fit="2"] #spInput button{white-space:normal;min-height:40px;font-size:12px}
+  #menu #scr-multi[data-fit="2"] .keyt td{padding:5px 3px}
+}
+@media(max-width:700px){
+  #menu #scr-multi .mpgrid .mplh{min-height:40px;align-content:center}
+  #menu #scr-multi .mpgrid .mplh b{font-size:13px}
+  #menu #scr-multi .mpgrid .mpin{width:100%;font-size:11px;line-height:1.3}
+  #menu #scr-multi .mpgrid .rprev{height:78px}
+  #menu #scr-multi .mpgrid .mlab{font-size:11px}
+  #menu #scr-multi .mpgrid .mseg2 button{font-size:12px;padding:5px 6px;min-height:32px}
+  #menu #scr-multi .mpgrid .mall button{font-size:12px;padding:5px 6px;min-height:34px}
+  #menu #scr-multi .mpgrid .mall button::after{display:none}
+  #menu #scr-multi #mpStartSlot>#startPicker>.widget-title{padding:6px 10px}
+  #menu #scr-multi #startPicker .widget-body{padding:8px 10px}
+  #menu #scr-multi #startPicker .mlabrow{margin-bottom:5px;min-height:24px}
+  #menu #scr-multi #startMap{max-height:15vh}
+  #menu #scr-multi #startPicker .placement-tools{padding-top:6px;gap:5px}
+  #menu #scr-multi #startPicker .placement-tools .mbtn{min-height:32px;font-size:12px;padding:5px 7px}
+  #menu #scr-multi #startPicker .placement-tools p{font-size:12px;line-height:1.35;margin:0}
+  #menu #scr-multi #startPicker .placement-modes{gap:5px}
+  #menu #scr-multi #startPicker #popcornTools{margin-top:6px;padding-top:8px;border-top:1px solid #4d5056}
+  #menu #scr-multi #popcornTools>.mlab{flex-basis:100%;font-size:11px}
+  #menu #scr-multi #popcornTools .mbtn{flex:1 1 calc(50% - 5px)}
+  #menu #scr-multi #startPicker .widget-body>.mhint{font-size:0;line-height:0;margin-top:6px}
+  #menu #scr-multi #startRule{font-size:12px;line-height:1.35;margin:0}
+  #menu #scr-multi #startRule .chip{font-size:10px;padding:2px 4px}
+  #menu #scr-multi[data-fit="2"] .mpctl{padding:0 10px 10px}
+  #menu #scr-multi[data-fit="2"] .mpctl h3{margin-left:-10px;margin-right:-10px}
+  #menu #scr-multi[data-fit="2"] .mpctl .keyt td{font-size:12px;padding:5px 2px}
+  #menu #scr-multi[data-fit="2"] .mpctl .keyt kbd{padding:1px 3px;font-size:10px}
+  #menu #scr-multi>.mfoot2 .mbig2{font-size:12px;padding:0 10px;min-height:40px}
+  #menu #scr-multi>.mfoot2 .go{flex-basis:100%}
+}

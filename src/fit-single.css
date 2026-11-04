@@ -1,0 +1,84 @@
+/* Singleplayer pre-match: fit the active section, rather than scrolling the page. */
+#menu #scr-single{overflow:hidden;scroll-padding:0}
+#menu #scr-single>.msingle>div{min-width:0;min-height:0}
+#menu #scr-single .elastic-widget{box-sizing:border-box;margin-bottom:8px}
+#menu #scr-single .widget-body{padding:10px 12px}
+#menu #scr-single .widget-body>.mlab{font-size:12px;line-height:1.3;margin-bottom:5px}
+#menu #scr-single .widget-body .mseg2{flex-wrap:wrap;gap:5px;margin-bottom:7px}
+#menu #scr-single .widget-body .mseg2 button{font-size:12px;line-height:1.25;min-height:32px}
+#menu #scr-single .mhint{font-size:12px;line-height:1.4;margin-top:6px}
+#menu #scr-single #spStartSlot{display:flex;flex-direction:column;gap:8px}
+#menu #scr-single #startPicker{min-height:0;margin-bottom:0}
+#menu #scr-single #startPicker .mlabrow{margin:0 0 6px}
+#menu #scr-single #startMap{max-height:31vh;min-height:0;object-fit:contain}
+#menu #scr-single #spStartSlot .auto-widget{flex:none;margin:0}
+#menu #scr-single .auto-widget .widget-body{gap:7px 14px}
+#menu #scr-single .auto-widget .mlab{font-size:12px}
+#menu #scr-single .placement-tools{gap:5px;padding-top:7px}
+#menu #scr-single .placement-tools p{font-size:12px;line-height:1.35;margin:0}
+#menu #scr-single .placement-tools .mbtn{min-height:32px;font-size:12px;line-height:1.25;padding:5px 9px}
+#menu #scr-single .placement-modes{gap:5px}
+#menu #scr-single #startRule{font-size:12px;line-height:1.35;margin-top:5px}
+#menu #scr-single>.mfoot2{box-sizing:border-box;min-height:0;flex:none;gap:8px}
+#menu #scr-single>.mfoot2 .mbig2{min-height:40px;height:40px;font-size:13px;line-height:1.2}
+
+@media(max-width:1099px),(max-height:779px){
+  #menu #scr-single>.msingle>div:first-child{align-content:start;grid-template-columns:minmax(240px,.85fr) minmax(0,1.15fr);gap:8px}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{margin:0}
+  #menu #scr-single>.msingle>div:first-child>.elastic-widget:not(.robot-widget){margin:0}
+  #menu #scr-single .rprev{height:130px}
+  #menu #scr-single .rcard{padding:12px}
+  #menu #scr-single .mall{gap:6px;margin-bottom:8px}
+  #menu #scr-single .mall button{min-height:34px;padding:7px 10px;font-size:12px}
+  #menu #scr-single .mseg2 .lb{font-size:12px}
+  #menu #scr-single[data-fit="1"] #spStartSlot{display:flex;height:100%}
+  #menu #scr-single[data-fit="1"] #startMap{max-height:31vh}
+  #menu #scr-single[data-fit="1"] .auto-widget .widget-title{display:none}
+  #menu #scr-single[data-fit="1"] .auto-widget .widget-body{padding:8px 12px}
+}
+
+@media(max-width:700px){
+  #menu #scr-single{padding-left:12px;padding-right:12px}
+  #menu #scr-single>.mbar{font-size:12px;min-height:16px}
+  #menu #scr-single>.mh{font-size:21px;margin:5px 0 7px}
+  #menu #scr-single>.elastic-tabs{margin-bottom:7px}
+  #menu #scr-single>.fit-tabs{margin-bottom:7px}
+  #menu #scr-single>.msingle>div:first-child{display:grid;grid-template-columns:1fr;gap:7px}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{grid-row:auto;display:grid;grid-template-columns:minmax(0,1fr) 100px}
+  #menu #scr-single .robot-widget>.widget-title{grid-column:1/-1}
+  #menu #scr-single .robot-widget>.rcard{padding:8px 10px;min-width:0}
+  #menu #scr-single .robot-widget>.rprev{width:100px;height:90px;align-self:center}
+  #menu #scr-single .robot-widget .rnum{font-size:24px}
+  #menu #scr-single .robot-widget .rname{font-size:13px}
+  #menu #scr-single .robot-widget .rloc{font-size:12px;line-height:1.3;max-width:180px}
+  #menu #scr-single .robot-widget .rcard>.mbtn{min-width:0;padding:5px 8px;font-size:12px}
+  #menu #scr-single .widget-title{font-size:12px;min-height:16px;padding:6px 10px}
+  #menu #scr-single .widget-body{padding:8px 10px}
+  #menu #scr-single .widget-body>.mlab{margin-bottom:4px}
+  #menu #scr-single .widget-body .mseg2{margin-bottom:5px;gap:4px}
+  #menu #scr-single .widget-body .mseg2 button{padding:5px 8px;min-height:32px}
+  #menu #scr-single .mall{gap:5px;margin-bottom:6px}
+  #menu #scr-single .mall button{padding:6px 8px;min-height:32px}
+  #menu #scr-single .mall [aria-pressed=true]::after{font-size:10px}
+  #menu #scr-single #spView{display:grid;grid-template-columns:auto 1fr 1fr 1fr;align-items:center}
+  #menu #scr-single #spView button{padding:5px 4px;white-space:normal}
+  #menu #scr-single #spView .lb{padding:0 3px 0 0}
+  #menu #scr-single #spMode{display:flex;flex-wrap:nowrap}
+  #menu #scr-single #spMode button{min-width:0;white-space:normal}
+  #menu #scr-single .mhint{margin-top:5px}
+  #menu #scr-single[data-fit="1"] #spStartSlot{gap:6px}
+  #menu #scr-single[data-fit="1"] #startMap{max-height:21vh!important;height:auto!important;aspect-ratio:2.05}
+  #menu #scr-single .placement-tools{gap:5px;padding-top:6px}
+  #menu #scr-single .placement-modes{gap:4px}
+  #menu #scr-single .placement-tools .mbtn{font-size:12px;min-height:32px;padding:5px 7px}
+  #menu #scr-single .placement-tools p{line-height:1.3}
+  #menu #scr-single #startRule{font-size:12px;line-height:1.3}
+  #menu #scr-single #startRule .chip{font-size:10px;letter-spacing:.02em;padding:2px 4px}
+  #menu #scr-single[data-fit="1"] .auto-widget .widget-body{gap:6px;padding:7px 10px}
+  #menu #scr-single>.mfoot2{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:6px;padding:8px 12px;gap:6px}
+  #menu #scr-single>.mfoot2 .sp{display:none}
+  #menu #scr-single>.mfoot2 .mbig2{min-width:0;height:36px;min-height:36px;padding:4px 8px;font-size:12px}
+  #menu #scr-single>.mfoot2 .go{grid-column:1/-1}
+  #menu #scr-single>.elastic-status{font-size:12px;line-height:1.25;padding:4px 0}
+  #menu #scr-single>.elastic-status>span:last-child{display:none}
+}

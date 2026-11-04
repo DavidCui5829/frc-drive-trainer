@@ -7,3 +7,13 @@ dist/*.png
 .vercel/
 .DS_Store
 .wrangler/
+/.impeccable/questions/
+/.unlazy/
+/.unlazy-hook-state.json
+
+# Private local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key

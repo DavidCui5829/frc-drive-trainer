@@ -1,0 +1,23 @@
+# Menu and setup surfaces
+
+Home: Experience. Setup: Operate.
+
+Latest direction supersedes the Monopo reference: MoSim-style vertical white menu, full-screen 3D environment with the actual available robot models. Fixed isometric view for eight seconds, then drive out/in to advance. No arrows, pause button, or control hints on home. Reduced motion presents a still robot.
+
+Use neutral charcoal/white across menus, loading, Settings, Help and the driver-name prompt. Preserve the authentic AwtyBots logo and physical robot/field colors. Elastic setup keeps blue widget headers and solid charcoal content widgets.
+
+Desktop: compact identity header, left title/menu, robot at right, team/model caption below, small credit/version footer. Compact: identity/title, robot/caption, stacked menu, credit footer. Keep text readable over the 3D scene.
+
+The showcase clones the existing preview models into an isolated presentation scene and never selects a gameplay robot. Stop rendering when home is hidden, obscured, or the tab is hidden. Do not change physics, scoring, gameplay controls, or in-match HUD.
+
+Name prompt: first entry to Singleplayer or Multiplayer only; Skip and Continue persist dismissal. Explicit name editing stays available.
+
+Pre-match placement: show mouse/keyboard/controller instructions inside the field widget. Position robot enables D-pad/left-stick movement, bumpers/right-stick rotation, and A/B completion; keyboard arrows/J/L/Enter/Esc are equivalent. Reuse existing setStart and match legality behavior. Splitscreen includes popcorn presets for left/right trench and swapped roles, with a secondary robot preview. Exact free-drive spacing uses existing launch/spawn functions. Practice matches keep their original starting-line rules. No autonomous fuel feeding is added. Pause overlay styling follows the neutral menu palette with unchanged actions.
+
+Menu sections share the same scene: Singleplayer opens Practice / Drills / Training plan; Multiplayer opens Splitscreen / Online; Robot opens Import robot / Autos. Leaderboard, Replays and Settings use readable foreground panels with the arena still visible around them. Elastic remains the detailed pre-match workspace.
+
+Latest interaction: Singleplayer / Multiplayer / Robot transform the existing bottom-left home list in place. The selected category moves to the first row, its options follow, and Back restores the primary list. Header, field and robot remain visible. Reduced motion skips the short menu transitions.
+
+## Current final direction (supersedes earlier motion/style notes)
+
+Opaque narrow home card:260–304px,14px outer radius,8px inset,6px highlights. Real3D alliance-zone closeup; incoming robot from upper right,12-second turn, outgoing lower right. No2Drobot sprite. Settings-family opaque tilted panels across Replays, Leaderboard, Autos, Import and update dialog; compact/reduced-motion panels flatten. Pre-match layouts use sections at smaller sizes and room pagination to avoid page scrolling. Field cleanup/carpet is isolated from gameplay assets. See DESIGN.md for authoritative current tokens and behavior.

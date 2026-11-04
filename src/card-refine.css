@@ -1,0 +1,40 @@
+/* One compact card for both home menu levels. The 8px inset makes 14/6px radii concentric. */
+#menu .home-menu{
+  width:clamp(260px,21vw,304px);
+  max-width:calc(100% - 80px);
+  border-radius:14px;
+}
+#menu .home-menu::before{border-radius:14px}
+#menu :is(#homeList,#homeSubmenu){
+  gap:4px;
+  padding:8px;
+  border-radius:14px;
+  background:#242528;
+}
+#menu :is(#homeList,#homeSubmenu) .mitem{
+  min-width:0;
+  padding:7px 12px;
+  border-radius:6px;
+  font-size:clamp(26px,2.25vw,32px);
+  line-height:1.15;
+  white-space:nowrap;
+}
+#menu :is(#homeList,#homeSubmenu) button.mitem:is(.sel,:hover,:active,:focus-visible,.gpf){
+  border-radius:6px;
+  background:#393b3f;
+  color:#fff;
+  outline:none;
+  box-shadow:none;
+}
+@media(max-width:700px){
+  #menu .home-menu{width:min(304px,100%);max-width:100%;border-radius:14px}
+  #menu .home-menu::before{border-radius:14px}
+  #menu :is(#homeList,#homeSubmenu){gap:3px;padding:8px;border-radius:14px}
+  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:46px;padding:7px 12px;font-size:26px;border-radius:6px}
+}
+@media(max-height:650px) and (min-width:701px){
+  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:44px;padding:5px 12px;font-size:26px}
+}
+@media(forced-colors:active){
+  #menu :is(#homeList,#homeSubmenu) button.mitem:is(:focus-visible,.gpf){outline:2px solid Highlight;outline-offset:-2px}
+}

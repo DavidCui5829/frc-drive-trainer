@@ -43,6 +43,8 @@ FILES = {
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
     FILES['logo'] = ('logo.png', 'image/png')
+FILES['menu_font'] = ('dmsans.ttf', 'font/ttf')
+FILES['setup_font'] = ('inter.ttf', 'font/ttf')
 # optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
 if os.path.exists(os.path.join(A, 'faces.jpg')):
     FILES['faces'] = ('faces.jpg', 'image/jpeg')
@@ -65,6 +67,21 @@ for d in sorted(os.listdir(RD)) if os.path.isdir(RD) else []:
 src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 
 src = open(SRC, encoding='utf-8').read()
+menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
+src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
+# Bundle the menu-only presentation separately; simulation scripts remain untouched.
+menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-carpet.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-field.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-net-holders.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-tag-caps.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'showcase-roster.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-showcase.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'prematch-ui.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'panel-ui.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-import.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'prematch-fit.js'), encoding='utf-8').read()
+src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
 # syntax check every inline script (node --check) before building anything: a broken edit (e.g. a // comment that cuts
@@ -89,6 +106,7 @@ for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.pat
 # uses its globals: src/robot_cad.js (CAD maths, shared with pipeline/import/measure.mjs) + src/robot_editor.js
 _end = src.rindex('</script>') + len('</script>')
 EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js', 'robot_room_browser.js'))
+EDITOR_JS = EDITOR_JS.replace('trench bar (9128):', 'trench bar:')  # presentation-only tooltip redaction
 src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))

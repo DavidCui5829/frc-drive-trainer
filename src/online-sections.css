@@ -1,0 +1,10 @@
+#menu #scr-online>.fit-tabs{display:flex;flex:none;gap:6px;margin:0 0 10px}
+#menu #scr-online .fit-tabs button{min-height:40px;flex:1;background:#272b32;border:1px solid #4d5056;border-radius:6px;color:#c7cbd2;font:500 13px Inter,Segoe UI,sans-serif;cursor:pointer}
+#menu #scr-online .fit-tabs button[aria-pressed=true]{background:#eee;color:#191a1d}
+#scr-online .online-extra-pane{display:none!important}
+#scr-online:is([data-fit="2"],[data-fit="3"])>.msingle>div{display:none!important}
+#menu #scr-online[data-fit="2"] #onRoomsPane,#menu #scr-online[data-fit="3"] #onNetworkPane{display:block!important;grid-column:1/-1}
+#menu #scr-online .online-extra-pane>.netrooms{background:#23262d;border:1px solid #484b52;border-radius:10px;padding:16px;margin:0}
+#menu #scr-online .rooms-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px}
+#menu #scr-online .online-extra-pane .netrooms-l{max-height:none;overflow:visible}
+@media(max-width:700px){#menu #scr-online .fit-tabs button{font-size:12px;min-height:38px;padding:5px}.online-extra-pane{font-size:12px}}

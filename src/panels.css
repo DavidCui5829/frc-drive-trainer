@@ -1,0 +1,17 @@
+/* Settings is the common panel vocabulary. The field remains a separate static scene. */
+:root{--window-bg:#191a1d;--window-card:#24262a;--window-control:#303237;--window-border:#4d5056;--window-fg:#f5f5f2;--window-secondary:#bdc7d6;--window-tilt:none}
+#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:min(1120px,calc(100% - 140px));height:calc(100dvh - 100px);min-height:0;max-height:calc(100dvh - 100px);margin:50px auto;padding:0;display:flex;flex-direction:column;overflow:hidden;background:var(--window-bg);border:1px solid var(--window-border);border-radius:10px;transform:var(--window-tilt);transform-origin:50% 50%;box-shadow:0 18px 50px rgba(0,0,0,.28)}
+#menu .scene-panel>.mbar{display:none}
+#menu .scene-panel>.mh{flex:none;font:500 34px/1.2 "DM Sans","Segoe UI",sans-serif!important;letter-spacing:-.03em;margin:0!important;padding:20px 22px;border-bottom:1px solid var(--window-border);text-align:left}
+.panel-body{box-sizing:border-box;flex:1;min-height:0;padding:18px 20px;overflow:auto;scrollbar-width:thin}
+#menu .scene-panel>.mfoot2{flex:none;margin:0;border-top:1px solid var(--window-border);padding:16px 20px;background:var(--window-bg)}
+#menu .scene-panel :is(.mbig2,.mbtn){border-radius:6px!important;text-transform:none;font-family:"DM Sans","Segoe UI",sans-serif;letter-spacing:0}
+#drawer{display:grid;place-items:center;padding:0;background:rgba(12,13,15,.35)}
+.settings-window{box-sizing:border-box;width:min(980px,calc(100% - 140px));height:calc(100dvh - 100px);display:flex;flex-direction:column;align-items:stretch;background:var(--window-bg);border:1px solid var(--window-border);border-radius:10px;overflow:hidden;transform:var(--window-tilt);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+#drawer .settings-window>:is(.settings-heading,.sx-w,.sx-bar){width:100%;margin:0;border-left:0;border-right:0}
+#drawer .settings-window>.sx-bar{border-bottom:0;border-radius:0;flex:none}
+#drawer .settings-window>.settings-heading{border-top:0;border-radius:0;flex:none}
+#drawer .settings-window>.sx-body{flex:1;min-height:0}
+@media(max-width:900px),(max-height:650px){#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:calc(100% - 32px);height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);margin:16px auto;transform:none}.settings-window{width:calc(100% - 32px);height:calc(100dvh - 32px);transform:none}}
+@media(max-width:700px){#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:calc(100% - 20px);height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);margin:10px auto}.settings-window{width:calc(100% - 20px);height:calc(100dvh - 20px)}.panel-body{padding:14px 16px}#menu .scene-panel>.mh{font-size:28px!important;padding:16px}#menu .scene-panel>.mfoot2{padding:12px 16px}}
+@media(prefers-reduced-motion:reduce){#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen),.settings-window{transform:none}}

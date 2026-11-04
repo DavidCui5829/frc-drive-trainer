@@ -15,9 +15,9 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
   defender bot, an FRC-broadcast score bar and a hanging arena screen.
 - **Two drivers on one screen:** local splitscreen (two controllers, or controller + keyboard, or both on the keyboard).
 - **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
-  screen so the game opens fully rendered, and the AwtyBots green-and-gold theme.
+  screen so the game opens fully rendered. Menus use neutral charcoal/white controls, an on-field 3D showcase and Elastic-style pre-match setup; the driving HUD retains its broadcast styling.
 
-Live copy: <https://drive-trainer-5829.vercel.app> (pages on Vercel, data on Cloudflare), also
+Upstream hosted copy (this local redesign has not been deployed): <https://drive-trainer-5829.vercel.app> (pages on Vercel, data on Cloudflare), also
 <https://5829-sim.pages.dev> and <https://frc-drive-trainer.davidcuizhh1.workers.dev> (all the same data).
 
 Everything is one HTML file plus a handful of compressed models. No server and no install: open `dist/index.html`.
@@ -43,25 +43,47 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 ## 1. Quick start
 
 ```bash
-python3 build.py            # writes dist/index.html (self-contained, ~6.7 MB)
-open dist/index.html        # or double-click it; Chrome or Edge recommended (gamepad + rumble)
+npm ci
+node tools/local-build.mjs  # writes self-contained and hosted outputs in dist/
+node tools/preview.mjs      # keep running while reviewing the UI
 ```
 
-The page shows a loading screen (REBUILT fills in gold while the field, robots, collision maps and shaders load), then
-the **main menu**: Singleplayer · Multiplayer · Drills · Training plan · Settings · Controls. *Singleplayer* has the robot
-card (with *Change* → the roster, which swaps the robot in place without reloading), alliance, station, mode, view
-and a full-field map to drag your starting spot along the starting line (hold `J`/`L` or scroll to turn it). The
-on/off options (hopper net, game pieces, defender, sound, realistic graphics) live in Settings. `Esc` brings the menu back at any time (the sim pauses
-while it is open).
+Open [http://127.0.0.1:5829](http://127.0.0.1:5829) on this PC. The portable build wrapper uses the bundled Python
+runtime when available; otherwise set `PYTHON` to a Python 3 executable or put `python3` on PATH. With Python already
+configured, `python3 build.py` remains supported. For the standalone build, open `dist/index.html` in Chrome or Edge.
+The page still needs its external libraries on first load.
 
-Plug in an Xbox-style controller and press any button so the browser can see it. Keyboard works too.
+The real loading screen tracks field, robot, collision-map and shader readiness. The bottom-left home card contains
+**Singleplayer**, **Multiplayer**, **Robot**, **Leaderboard**, **Replays** and **Settings**. Singleplayer opens Practice,
+Drills and Training plan in the same card; Multiplayer opens Splitscreen and Online; Robot opens Import robot and
+Autos. Controls reference is in Settings. The first entry to Singleplayer or Multiplayer asks for a driver name;
+Continue and Skip both remember dismissal in this browser.
+
+**Practice setup** has robot selection, alliance, station, match/free-drive mode, view and a field map. Drag to place,
+then use `J`/`L` or the mouse wheel to turn. **Position robot** enables D-pad/left-stick movement, bumper/right-stick
+rotation and A/B completion; its instructions appear beside the field. Starting-line and free-drive placement retain
+the existing legality rules. The Splitscreen popcorn presets configure two starting positions only; they do not add
+fuel-feeding or autonomous behavior. Exact spacing applies in Free drive; practice matches keep their starting-line
+rules. Hopper net, game pieces, defender, sound and graphics options remain in Settings.
+
+Plug in an Xbox-style controller and press a button so the browser can see it. D-pad or stick moves UI focus; A selects,
+B returns, LB/RB changes sections/tabs, X opens Settings and Y opens Controls. Start launches the applicable pre-match
+mode or resumes an existing run. Gameplay mappings below remain unchanged. `Esc` opens the pause menu while driving;
+local play pauses, while an online match continues for the other drivers.
+
+The preview server listens on `0.0.0.0:5829`, so a second computer on the same network uses this PC's LAN IP with
+`http://<LAN-IP>:5829`, not its own `localhost`. Windows Firewall or network isolation may block access. No firewall
+change was made during this work; cross-PC reachability is unverified. The preview serves `dist/vercel` and returns
+an explicit unavailable response for `/api/*`; online rooms, leaderboard storage and submissions require the original
+hosted services. See [LOCAL-UI.md](LOCAL-UI.md) for local-preview details and [CLAUDE.md](CLAUDE.md) for the current
+implementation handoff and collaboration rules.
 
 Requirements for working on it (not for playing it):
 
 | Tool | Used for |
 |---|---|
 | Python 3 | `build.py`; numpy + Pillow for `pipeline/make_fieldmap.py`; numpy for the calibration scripts |
-| Node 20+ and `npm install` | the CAD → model pipeline and the Playwright tests |
+| Node 20+ and `npm ci` | the CAD → model pipeline and the Playwright tests |
 | Chromium (`npx playwright install chromium`, or set `CHROME_PATH`) | headless tests |
 | Vercel CLI (`npx vercel`) | deploying the hosted copy |
 
@@ -179,7 +201,7 @@ is the bold strip inside the timer box, in the colour of the alliance whose hub 
 
 ### Settings
 
-Full-screen, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, game pieces, defender robot,
+A neutral charcoal panel over the shared field scene, tabbed like the FRC sims: **General** (robot, field, team, driver name, net, game pieces, defender robot,
 match and practice options, **Sound**: robot sounds, FRC field audio and one *Volume* slider for all of it),
 **Display** (graphics, driver-station view, on-screen panels), **Robot** (mass, grip, TunerConstants drivetrain values,
 fresh battery), **Keyboard** (rebinding), **Controller**. Off/On toggles, sliders with live values and ‹ › selectors;
@@ -187,8 +209,8 @@ every change saves at once. *Reset* resets only the open tab (*Reset controls* o
 
 ### Leaderboard and driver name
 
-On the first visit the page asks for a driver name (Skip is fine; change it later in Settings → General or on the
-Leaderboard screen). Your best **practice match** score (single player) and your best **drill** times post
+The first entry to Singleplayer or Multiplayer asks for a driver name (Skip is fine; dismissal persists in this
+browser, and the name can be changed later in Settings → General or on the Leaderboard screen). Your best **practice match** score (single player) and your best **drill** times post
 automatically, per robot, and only with stock drivetrain settings (no higher `kSpeedAt12`, grip, current limits, custom
 rotation rate or speed limit). Menu → Leaderboard shows the top 50 per board, filterable by robot.
 
@@ -248,7 +270,7 @@ Every match played on the page (single player, splitscreen, or hosting a room) i
 snapshots the host sends its joiners (`snapBuild`): 20 per second of match time, each robot's pose and mechanisms, the
 fuel (only what moved, with a full copy every 5 s), the clock and the score. About 0.04 ms per snapshot and roughly
 100 KB per match once compressed. Menu → **Replays** lists the last 25 (IndexedDB in this browser; leaderboard runs are
-never dropped) in the FRS Simulator layout: mode, time, teams, score, and **Watch replay**, **Video** (plays it once and
+never dropped) in a Settings-family panel: mode, time, teams, score, and **Watch replay**, **Video** (plays it once and
 saves a .webm with a scoreboard), **File** (a gzip .dtreplay); **Open replay file** loads one. Watching plays the
 snapshots through the joiner's drawing code (`netDraw`) with no robot of your own: play/pause (Space), seek (slider,
 ←/→ 5 s), speed 0.5-4×, Overhead / Driver station / Chase (C), the robot to follow (V), Esc back to the list.
@@ -258,7 +280,17 @@ snapshots through the joiner's drawing code (`netDraw`) with no robot of your ow
 ## 3. Repository layout
 
 ```
-src/sim_src.html          THE simulator: HTML + CSS + JS in one file (~2,400 lines). Edit this.
+src/sim_src.html          Core simulator: original HTML + CSS + JS; preserve gameplay during UI-only work.
+src/menu-ui.js / menu.css Menu presentation and keyboard/controller navigation.
+src/home-showcase.js      Isolated real-3D home scene; does not select the gameplay robot.
+src/menu-field.js / menu-carpet.js  Presentation-only field cleanup and carpet.
+src/panel-ui.js / panels.css       Shared Settings-family panel shell.
+src/screen-*.css / .js    Screen-specific presentation modules (bundled when integrated).
+src/prematch-ui.js        Existing starting-position handlers exposed through menu controls.
+src/card-refine.css       Narrow opaque home card with concentric corner radii.
+CLAUDE.md / AGENTS.md     Assistant context, delegation, checkpoint and secret-handling policy.
+tools/local-build.mjs     Local build wrapper resolving an available Python runtime.
+tools/preview.mjs         Local/LAN preview server on port 5829.
 assets/                   Build-ready models the page loads (output of pipeline/)
   field_m.glb / .json     field visuals; json = fuel positions + AprilTag poses pulled from the CAD
   fieldmap.png            2 cm collision + terrain grid (see 4.3)
@@ -287,8 +319,9 @@ tools/calibration/        WPILOG reader and the fits that produced the drive/ste
 
 ## 4. How the simulator is put together
 
-`src/sim_src.html` is plain JavaScript on three.js r128 (loaded from cdnjs/jsdelivr) with no build step. The build only
-injects the assets. Search for these section banners in the file:
+`src/sim_src.html` uses plain JavaScript and three.js r128 (loaded from cdnjs/jsdelivr). `build.py` injects the assets
+and bundles the separate menu presentation modules into the generated HTML. UI-only work belongs in those scoped
+modules where possible; simulation logic, gameplay inputs, scoring and the in-match HUD remain protected. Search for these section banners in the file:
 
 | Section (comment banner) | What lives there |
 |---|---|
@@ -503,7 +536,7 @@ they need a referee's read of intent or damage: G404, G416/G417 (damage, tipping
 
 ### 4.9 PathPlanner autos
 
-**Autos** on the home menu runs your team's PathPlanner autos the way the robot code does, so the people who write the
+**Robot → Autos** runs your team's PathPlanner autos the way the robot code does, so the people who write the
 autos can see whether one works before it goes on the robot.
 
 - **Import** the robot project's `src/main/deploy/pathplanner` folder (autos, paths, `settings.json`, `navgrid.json`),
@@ -759,7 +792,7 @@ Anyone can bring their own robot into the sim without the repo or any tools. Des
 
 **For a team**
 
-1. **Import robot** on the home menu (also on the Robots screen). Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
+1. **Robot → Import robot** (also available on the Robots screen). Pick an AdvantageScope folder (`config.json` + `model.glb` + `model_N.glb`) or one `.glb`
    of the whole robot. In Onshape: right-click the top-level assembly → Export → GLB, tick "Export models oriented Y
    axis up". From other CAD, export STEP and convert it to GLB first (CAD Assistant or Mayo).
    **Shrink it first** with [OptimizeGLB](https://optimizeglb.com/dashboard) (free, runs in the browser, nothing is
@@ -824,6 +857,15 @@ start with the built-in robot of their type. A
 browser's Robots screen within a minute; their models are kept in each browser after the first load.
 
 ## 7. Testing
+
+For the current local UI work, use `node tools/local-build.mjs`, `node tests/ui-scope.mjs`,
+`node tests/menu-field.mjs` and `node tests/redesign.mjs dist` with the preview server running. The scope check protects
+the original simulation and HUD, permitting the requested UI-only startup-name timer removal. The geometry check
+examines the isolated presentation clone. UI acceptance ledgers record their actual status; pending integration or
+newer requests can require updating the UI oracle before it passes. Do not treat this command list as a claim that
+the latest work has been verified. Run browser suites **one at a time** because software WebGL runs are expensive.
+
+The broader gameplay/API suite remains available:
 
 ```bash
 python3 build.py
@@ -918,6 +960,18 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
 
 ## 8. Deploying
 
+This section documents the upstream hosting arrangement and manual release commands; it is **not authorization** to
+run them. Current work stays local on `codex/ui-redesign`: do not commit, push or deploy without explicit user
+instructions, except for the user-authorized usage checkpoint described in [CLAUDE.md](CLAUDE.md). Future authorized
+pushes must use a `codex/` branch in the original `DavidCui5829/frc-drive-trainer` repository. Do not push to `main`;
+its hosting integration may deploy automatically. Deployment requires separate authorization.
+
+Private credentials belong in server-side environment variables or platform secret bindings. Never put private API
+tokens, signing keys or relay credentials in source, client bundles, generated `dist/`, Git, screenshots or logs.
+Local `.env` files must stay ignored; examples must contain placeholders. Public service URLs and explicitly public
+client configuration are not secret credentials. Audit findings must be redacted; an unaudited build is not proven
+secret-free.
+
 - **Cloudflare (free plan; replaces Vercel, whose free Blob store allows only 2,000 writes/listings a month):**
   `cf/worker.js` is one Worker that serves the site (`dist/cf`, written by `build.py`) and the APIs: `/api/lb`
   (leaderboard and top-10 recordings), `/api/rooms`, `/api/turn` and the owner page `/admin`. Scores, rooms, replay
@@ -956,7 +1010,7 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
 - **Vercel (for school networks that block `workers.dev`):** `dist/vercel-cf/` (written by `build.py`) is the same page
   as static files, and its `vercel.json` (from `deploy/vercel-cf.json`) forwards `/api/*` and `/admin` to the Worker with
   Vercel's caching off, so the browser only talks to `vercel.app` and Vercel stores nothing (no functions, no Blob).
-  Deploy it to the `drive-trainer-5829` project after each change: `python3 build.py && cd dist/vercel-cf && npx vercel
+  For a separately authorized release, deploy to the `drive-trainer-5829` project: `python3 build.py && cd dist/vercel-cf && npx vercel
   deploy --prod`. The Worker counts limits and owner-key lockouts per player from Vercel's `X-Vercel-Forwarded-For`
   (and per connection with a higher cap). `deploy/redirect/` is the plain redirect used before this. The full
   Vercel version is still buildable: `python3 build.py && cd dist/vercel && npx vercel deploy --prod`. The first time,
@@ -1008,7 +1062,7 @@ and the whole pipeline carry over. The field elements, game piece, scoring and r
    (copy the structure: read the team's `RobotContainer` bindings, setpoints and lookup tables, and mirror them).
    Map its moving components in the render code (`C.comp_0…`).
 8. **Controls:** match the new `RobotContainer` bindings in `pollInput` and the controls card / README table.
-9. **Test and deploy:** `python3 build.py && bash tests/run_all.sh`, extend the tests for the new mechanisms, deploy.
+9. **Test and release:** `python3 build.py && bash tests/run_all.sh`, extend the tests for the new mechanisms, then deploy only with explicit authorization.
 
 Tips learned this year: measure from CAD instead of guessing (intake reach, hopper sides, slapdown angle, footprint);
 the AdvantageScope export is the easiest source because it already separates moving parts; check hood/angle
@@ -1048,3 +1102,17 @@ header comment in `sim_src.html`.
 - **Settings look stuck:** they persist in localStorage (`drivetrainer5829`). Settings → *Reset to TunerConstants*.
 - The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
   squish except in the hopper squeeze). The defender is one robot (no alliance partners), so G419 (two robots shutting down play) never applies.
+
+## Current local UI work
+
+This checkout is local development on `codex/ui-redesign`; it has not been pushed or deployed. Current assistant instructions and the unfinished-work handoff are in [CLAUDE.md](CLAUDE.md).
+
+Build with `node tools/local-build.mjs` (uses bundled Python when available, or set `PYTHON`). Run `node tools/preview.mjs` and open http://127.0.0.1:5829. The listener also accepts connections on this PC's LAN address; Windows Firewall and network isolation can affect other computers. No firewall change was made. Local API routes return an explicit unavailable response; hosted rooms and leaderboard storage require the original services.
+
+Singleplayer includes Practice, Drills and Training plan; Multiplayer includes Splitscreen and Online; Robot includes Import robot and Autos. Controls is in Settings. D-pad, stick, bumpers and face buttons navigate the UI; pre-match positioning has visible instructions. Original driving mappings remain unchanged.
+
+Latest requested direction: opaque Settings-family panels, a narrow charcoal home card with concentric corners, and a real 3D robot completing a 360° turn in an alliance-zone closeup before the next complete robot is shown. The showcase uses an isolated scene at the original metre scale, with camera framing providing the closeup. Robots enter from the upper right, turn once, and exit to the lower right as real 3D models; they do not use 2D robot sprites or simulator collision/physics. Reduced motion presents a still view. The Settings-family workspaces, preview field cleanup and pre-match section layouts are integrated; consult the current handoff and acceptance ledgers for verification and limits.
+
+Checks: `node tests/ui-scope.mjs`, `node tests/menu-field.mjs`, `node tests/redesign.mjs dist`. The browser suite covers the current showcase, menu/controller flows, popup styles and pre-match viewport fit. Physical controllers and live multiplayer peers are unverified.
+
+Latest UI refinement removes the robot spin and panel tilt: calm entry/exit surrounds an eight-second stationary hold, and the loading screen has a clearer compact composition. See REFINE-GATES.md for the latest verification. A15% usage checkpoint was triggered by the account tool and authorizes a source push to the codex branch only, not deployment.
