@@ -3,6 +3,7 @@
   "date": "2026-11-04",
   "title": "Intakes, hoppers and walls",
   "items": [
+   "Imported robots' bumpers: the CAD bumper colour is kept only when it is blue or red and matches your alliance; any other colour (green, black, grey ...) becomes your alliance blue or red. The CAD's own bumper numbers stay as drawn (the team's font and placement); a bumper with no numbers gets the team number in the sim's style, centred on each side.",
    "Intake no longer stops working after you shoot a full hopper: a fuel wedged at the end of the intake made it think the hopper was still full. Wedged fuel now goes into the hopper when there is room, and rolls back out when there is not.",
    "Stronger intakes (every robot): the rollers grab fuel resting against the front roller and pull it in faster, so far less fuel gets shoved along in front. 9128 driving through a patch of 40 fuel at normal speed: 40 picked up (was 28).",
    "Robot import: Agitation cycle (Retract once / Repeat) is shown for every robot type, turret robots included.",

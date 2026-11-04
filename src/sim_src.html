@@ -4456,17 +4456,39 @@ function bumperShell(root){if(root.userData.shell)return root.userData.shell;con
   // split the CAD bumper into the part the new pads replace (hidden on the robot) and the rest (openings, ramps), kept
   if(out.length)for(const o of BM){const part=splitMesh(root,o,(x,y,z)=>{const p=[x,y,z];return cov.some(c=>c.sg*p[c.a]>c.O-0.12&&p[c.u]>=c.lo&&p[c.u]<=c.hi);});if(part)part.userData.bumperCovered=true;}
   return out;}
+// a bumper colour as an alliance colour: 'blue', 'red', or 'other' (a dull, dark or other-hued fabric)
+function bumperHue(c){const {r,g,b}=c,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(mx<0.04||d/mx<0.35)return 'other';
+  let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;return h>=330||h<=20?'red':h>=195&&h<=265?'blue':'other';}
+// an imported bumper's layout: where its sides are, and whether it carries lettering. Lettering is the import's 'letter_'
+// parts, or (older imports, where the digits were merged into a plain part: 9128's white numbers) anything that is not
+// fabric lying flat on a bumper side, within the fabric's height, spread over more than 12 cm of that side
+function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(R.matrixWorld).invert(),v=new THREE.Vector3(),P=[],Q=[];let tagged=0;
+  R.traverse(o=>{if(!o.isMesh||!o.visible||!o.material||!o.geometry.attributes.position)return;const nm=o.material.name||'',fab=nm==='bumper',m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),A=o.geometry.attributes.position,out=fab?P:Q;
+    if(/^letter_/.test(nm)){const g=o.geometry;tagged+=g.index?g.index.count:A.count;}
+    for(let i=0;i<A.count;i+=Math.max(1,Math.floor(A.count/(fab?6000:20000)))){v.fromBufferAttribute(A,i).applyMatrix4(m);out.push(v.x,-v.z,v.y);}});   // robot x, robot y, height
+  const res={spots:[],letters:tagged>=9};if(P.length<12)return res;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<P.length;i+=3){x0=Math.min(x0,P[i]);x1=Math.max(x1,P[i]);y0=Math.min(y0,P[i+1]);y1=Math.max(y1,P[i+1]);}
+  for(const [ax,sg,face,len] of [[0,1,x1,y1-y0],[0,-1,x0,y1-y0],[1,1,y1,x1-x0],[1,-1,y0,x1-x0]]){let n=0,zl=1e9,zh=-1e9;const mid=ax?(x0+x1)/2:(y0+y1)/2;
+    for(let i=0;i<P.length;i+=3){const o=P[i+ax],l=P[i+1-ax];if(sg*(o-face)>-0.03&&Math.abs(l-mid)<0.15){n++;zl=Math.min(zl,P[i+2]);zh=Math.max(zh,P[i+2]);}}
+    if(n<4||zh-zl<0.04)continue;
+    if(!res.letters){let a=1e9,b=-1e9,k=0;for(let i=0;i<Q.length;i+=3){const o=Q[i+ax],l=Q[i+1-ax],h=Q[i+2];if(Math.abs(o-face)<0.012&&h>zl+0.005&&h<zh-0.005){k++;a=Math.min(a,l);b=Math.max(b,l);}}if(k>=20&&b-a>0.12)res.letters=true;}
+    const w=Math.min(0.5,0.75*len,(zh-zl)*0.85*4),z=(zl+zh)/2,d=face+sg*0.004;
+    res.spots.push(ax?{x:mid,y:z,z:-d,r:sg>0?Math.PI:0,w}:{x:d,y:z,z:-mid,r:sg>0?Math.PI/2:-Math.PI/2,w});}
+  return res;}
 function buildRealRobot(bot,colorMat,label){
   const native=!!RP.nativeBumpers;
   if(!native)bumperShell(ROBOT3D);  // first, so the clone carries the split CAD bumper
   const grp=new THREE.Group();const R=ROBOT3D.clone(true);grp.add(R);
   const bmat=colorMat.clone();bmat.map=fabricTex;bmat.roughness=0.82;bmat.flatShading=true;const bmatF=bmat;
-  /* an imported robot keeps its own bumpers and lettering: on the alliance of its CAD bumper colour the fabric keeps that
-     colour, on the other one only the fabric takes the alliance colour (owner) */
-  const blueish=c=>c.b>c.r,allyBlue=blueish(colorMat.color);
+  /* an imported robot's bumper fabric keeps its CAD colour only when that is a blue or a red and matches the alliance;
+     any other colour (green, black, grey ...) and the other alliance get the alliance blue or red (owner) */
+  const allyBlue=colorMat.color.b>colorMat.color.r,numSpots=native?(L=>L.letters?[]:L.spots)(bumperLayout(R)):[];   // measured before the fabric is swapped
   R.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='bumper')return;
-    if(native){const m=blueish(o.material.color)===allyBlue?o.material.clone():bmat.clone();m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
+    if(native){const k=bumperHue(o.material.color),m=k===(allyBlue?'blue':'red')?o.material.clone():bmat.clone();m.name='bumper';m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
     o.material=o.geometry.attributes.normal?bmat:bmatF;});
+  // its number: the CAD's own lettering on the bumper (the team's font, size and place) stays as it is; a bumper without
+  // lettering gets the team number in the sim's style, centred on each side that has bumper fabric
+  for(const p of numSpots){const tex=numberTex(label),nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(p.w,p.w*0.25),nm);m.position.set(p.x,p.y,p.z);m.rotation.y=p.r;grp.add(m);}
   if(!native){   // the sim's own bumper pads and number (built-in robots; imports keep the CAD's)
   {const sh=bumperShell(ROBOT3D);if(sh.length){R.traverse(o=>{if(o.isMesh&&o.userData.bumperCovered)o.visible=false;});for(const g of sh){const sm=new THREE.Mesh(g,bmat);sm.castShadow=sm.receiveShadow=true;grp.add(sm);}}}
   // fabric backing just inside each bumper face: seals hairline seams left where the CAD lettering was
