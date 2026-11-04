@@ -436,7 +436,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
-    agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,
+    agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:!!A.repeat,agitHopper:!!A.hopper,
     netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?(E.flopper?0.05:C.netHeight):T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
 // fuel side by side across a shooter of width w (one per 15 cm fuel diameter, 2 cm of squeeze allowed), and their centres
 function laneWidth(L){if(!L||!L.length)return 0.3;const sp=L.length>1?(L[L.length-1]-L[0])/(L.length-1):0.15;return L[L.length-1]-L[0]+sp;}
@@ -503,6 +503,7 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (k==='dumper'&&v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
+    (k==='dumper'&&v.agitate&&hopperMech()?`<div class="mseg2 small"><span class="lb">Sliding hopper</span><button data-agit-hopper="0" aria-pressed="${!v.agitHopper}">Stays out</button><button data-agit-hopper="1" aria-pressed="${!!v.agitHopper}">Agitates with the intake</button></div>`:'')+
     VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&(v.top==='net'||v.top==='flopper')?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
     `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
@@ -547,6 +548,7 @@ function wire(P){
   q('[data-top]',b=>b.onclick=()=>{E.vals.top=b.dataset.top;E.vals.closed=E.vals.top==='closed';render();});
   q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
   q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
+  q('[data-agit-hopper]',b=>b.onclick=()=>{E.vals.agitHopper=b.dataset.agitHopper==='1';render();});
   q('[data-clear]',b=>b.onclick=()=>{const L=E.vals.clear||(E.vals.clear=[]),k=b.dataset.clear,i=L.indexOf(k);if(i>=0)L.splice(i,1);else L.push(k);render();});
   q('#riTest',b=>b.onclick=()=>startTest());q('#riSubmit',b=>b.onclick=()=>submit());q('#riWithdraw',b=>b.onclick=()=>withdraw());}
 // a new orientation moves everything: measure again, and hinges not typed in follow their parts
@@ -720,7 +722,7 @@ function orbit(cv){let d=null,frame=null;const draw=()=>{if(frame!==null)return;
   cv.addEventListener('wheel',e=>{e.preventDefault();E.view.zoom=clamp(E.view.zoom*(e.deltaY<0?1.1:1/1.1),0.4,4);draw();},{passive:false});}
 
 /* ---------------- processing: robot-frame triangles -> sim model (GLB) + profile ---------------- */
-function agitationProfile(v){return {enabled:v.agitate!==false,delay:v.agitDelay??(kind()==='turret'?0:1.5),speed:v.agitSpeed??1,stroke:clamp((v.agitStroke??100)/100,0,1),pause:v.agitPause??0.05,repeat:!!v.agitRepeat};}
+function agitationProfile(v){return {enabled:v.agitate!==false,delay:v.agitDelay??(kind()==='turret'?0:1.5),speed:v.agitSpeed??1,stroke:clamp((v.agitStroke??100)/100,0,1),pause:v.agitPause??0.05,repeat:!!v.agitRepeat,hopper:!!v.agitHopper};}
 function applyInterior(P,v){const H=P.hop;if(!H||![v.hopLength,v.hopWidth,v.hopFloor,v.hopTop].every(Number.isFinite))return;
   const old={...H},cx=v.hopCX||0,cy=v.hopCY||0,l=clamp(v.hopLength,0.16,1.4),w=clamp(v.hopWidth,0.16,1.4),floor=clamp(v.hopFloor,0.05,1.2),top=Math.max(floor+0.15,v.hopTop);
   H.x0=r4(cx-l/2);H.x1=r4(cx+l/2);H.y0=r4(cy-w/2);H.y1=r4(cy+w/2);H.floor=r4(floor);H.top=r4(top);

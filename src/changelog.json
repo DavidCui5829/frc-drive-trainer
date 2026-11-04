@@ -1,5 +1,16 @@
 [
  {
+  "date": "2026-11-04",
+  "title": "Intakes, hoppers and walls",
+  "items": [
+   "Fuel can only get into a sliding hopper through the intake: the slid-out hopper is solid above the intake now (9128, and every robot with a sliding hopper).",
+   "The intake rollers run the whole time the robot is shooting.",
+   "Robot import: new Agitation option, Sliding hopper: Stays out / Agitates with the intake (moves in and out with the intake while shooting).",
+   "Sliding along a wall is steadier: a side flat on the wall no longer twitches between its corner and the middle.",
+   "Online: the host replays each joiner's controls at a steady delay, so a bursty (relay) connection pulls your robot back much less."
+  ]
+ },
+ {
   "date": "2026-11-03",
   "title": "Robot import, 9128 and the field",
   "items": [
