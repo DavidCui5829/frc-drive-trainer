@@ -3,6 +3,7 @@
   "date": "2026-11-05",
   "title": "Smoother online interactions and server rooms",
   "items": [
+   "Fuel waiting in the feeder stays held when you release shoot, so a trench or aiming hold cannot discharge an off-target shot afterward.",
    "Aiming after braking accounts for the steering motors’ response while keeping realistic current limits.",
    "An approved community robot refreshes the submitter’s robot list promptly.",
    "Expanded gameplay checks cover driving, intake and hopper motion, shooting, collisions, matches and online synchronization.",

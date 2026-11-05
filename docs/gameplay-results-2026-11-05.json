@@ -1,0 +1,2022 @@
+{
+  "date": "2026-11-05",
+  "baselineCommit": "5e40dcdf7cc2a033489f6bfe883f867fe024d606",
+  "note": "All attempts retained. Deliberately rejected aiming candidates, obsolete fixtures, interrupted/superseded visual diagnostics and inconclusive hopper probes are not release verification passes. Raw logs are workspace artifacts; no production credentials or private payloads are included here.",
+  "counts": {
+    "baseline": {
+      "invocations": 146,
+      "passed": 115,
+      "failed": 31
+    },
+    "supplemental": {
+      "invocations": 22,
+      "passed": 12,
+      "failed": 10
+    },
+    "fixture_repairs": {
+      "invocations": 17,
+      "passed": 10,
+      "failed": 7
+    },
+    "aiming_experiments": {
+      "invocations": 5,
+      "passed": 4,
+      "failed": 1
+    },
+    "aim_cache_integration": {
+      "invocations": 29,
+      "passed": 27,
+      "failed": 2
+    },
+    "queued_release_integration": {
+      "invocations": 11,
+      "passed": 10,
+      "failed": 1
+    },
+    "visual_and_auto_reruns": {
+      "invocations": 5,
+      "passed": 4,
+      "failed": 1
+    },
+    "unvalidated_hopper_probes": {
+      "invocations": 5,
+      "passed": 0,
+      "failed": 5
+    },
+    "controlled_final_proof": {
+      "invocations": 6,
+      "passed": 6,
+      "failed": 0
+    }
+  },
+  "attempts": [
+    {
+      "sequence": 1,
+      "phase": "baseline",
+      "command": "tests/runner.test.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/001-runner.test.mjs.log"
+    },
+    {
+      "sequence": 2,
+      "phase": "baseline",
+      "command": "tests/robotsubmit.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/002-robotsubmit.test.mjs.log"
+    },
+    {
+      "sequence": 3,
+      "phase": "baseline",
+      "command": "tests/cfedge.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/003-cfedge.test.mjs.log"
+    },
+    {
+      "sequence": 4,
+      "phase": "baseline",
+      "command": "tests/cadquality.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/004-cadquality.mjs.log"
+    },
+    {
+      "sequence": 5,
+      "phase": "baseline",
+      "command": "tests/cadimportgeometry.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/005-cadimportgeometry.test.mjs.log"
+    },
+    {
+      "sequence": 6,
+      "phase": "baseline",
+      "command": "tests/fuelview.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/006-fuelview.test.mjs.log"
+    },
+    {
+      "sequence": 7,
+      "phase": "baseline",
+      "command": "tests/fuelgrid.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/007-fuelgrid.test.mjs.log"
+    },
+    {
+      "sequence": 8,
+      "phase": "baseline",
+      "command": "tests/fuelphysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/008-fuelphysics.test.mjs.log"
+    },
+    {
+      "sequence": 9,
+      "phase": "baseline",
+      "command": "tests/intakechannel.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/009-intakechannel.test.mjs.log"
+    },
+    {
+      "sequence": 10,
+      "phase": "baseline",
+      "command": "tests/intakephysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/010-intakephysics.test.mjs.log"
+    },
+    {
+      "sequence": 11,
+      "phase": "baseline",
+      "command": "tests/hopperphysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/011-hopperphysics.test.mjs.log"
+    },
+    {
+      "sequence": 12,
+      "phase": "baseline",
+      "command": "tests/drivephysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/012-drivephysics.test.mjs.log"
+    },
+    {
+      "sequence": 13,
+      "phase": "baseline",
+      "command": "tests/interior.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/013-interior.test.mjs.log"
+    },
+    {
+      "sequence": 14,
+      "phase": "baseline",
+      "command": "tests/shotcalibration.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/014-shotcalibration.test.mjs.log"
+    },
+    {
+      "sequence": 15,
+      "phase": "baseline",
+      "command": "tests/poseaddition.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/015-poseaddition.test.mjs.log"
+    },
+    {
+      "sequence": 16,
+      "phase": "baseline",
+      "command": "tests/robotroom.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/016-robotroom.test.mjs.log"
+    },
+    {
+      "sequence": 17,
+      "phase": "baseline",
+      "command": "tests/robotcontacts.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/017-robotcontacts.test.mjs.log"
+    },
+    {
+      "sequence": 18,
+      "phase": "baseline",
+      "command": "tests/contactcache.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/018-contactcache.test.mjs.log"
+    },
+    {
+      "sequence": 19,
+      "phase": "baseline",
+      "command": "tests/snapshotphysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/019-snapshotphysics.test.mjs.log"
+    },
+    {
+      "sequence": 20,
+      "phase": "baseline",
+      "command": "tests/netinterpolation.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/020-netinterpolation.test.mjs.log"
+    },
+    {
+      "sequence": 21,
+      "phase": "baseline",
+      "command": "tests/netinteractions.mjs <dist>",
+      "result": "fail",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/021-netinteractions.mjs.log"
+    },
+    {
+      "sequence": 22,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> 5829 rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/022-full.mjs.log"
+    },
+    {
+      "sequence": 23,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> 5829 practice",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/023-full.mjs.log"
+    },
+    {
+      "sequence": 24,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> 9995 rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/024-full.mjs.log"
+    },
+    {
+      "sequence": 25,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> 9995 practice",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/025-full.mjs.log"
+    },
+    {
+      "sequence": 26,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> mk5n rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/026-full.mjs.log"
+    },
+    {
+      "sequence": 27,
+      "phase": "baseline",
+      "command": "tests/full.mjs <dist> mk5n practice",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/027-full.mjs.log"
+    },
+    {
+      "sequence": 28,
+      "phase": "baseline",
+      "command": "tests/intk.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/028-intk.mjs.log"
+    },
+    {
+      "sequence": 29,
+      "phase": "baseline",
+      "command": "tests/intk.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/029-intk.mjs.log"
+    },
+    {
+      "sequence": 30,
+      "phase": "baseline",
+      "command": "tests/shoot.mjs <dist> 5829 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":6.5,\"y\":2.0,\"th\":0,\"n\":20}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/030-shoot.mjs.log"
+    },
+    {
+      "sequence": 31,
+      "phase": "baseline",
+      "command": "tests/shoot.mjs <dist> 9995 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":3.0,\"y\":5.6,\"th\":0,\"n\":24,\"strafe\":0.15}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/031-shoot.mjs.log"
+    },
+    {
+      "sequence": 32,
+      "phase": "baseline",
+      "command": "tests/hopret.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/032-hopret.mjs.log"
+    },
+    {
+      "sequence": 33,
+      "phase": "baseline",
+      "command": "tests/hopshoot.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/033-hopshoot.mjs.log"
+    },
+    {
+      "sequence": 34,
+      "phase": "baseline",
+      "command": "tests/appcol.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/034-appcol.mjs.log"
+    },
+    {
+      "sequence": 35,
+      "phase": "baseline",
+      "command": "tests/wt.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/035-wt.mjs.log"
+    },
+    {
+      "sequence": 36,
+      "phase": "baseline",
+      "command": "tests/wt.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/036-wt.mjs.log"
+    },
+    {
+      "sequence": 37,
+      "phase": "baseline",
+      "command": "tests/defender.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/037-defender.mjs.log"
+    },
+    {
+      "sequence": 38,
+      "phase": "baseline",
+      "command": "tests/defender.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/038-defender.mjs.log"
+    },
+    {
+      "sequence": 39,
+      "phase": "baseline",
+      "command": "tests/menu.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/039-menu.mjs.log"
+    },
+    {
+      "sequence": 40,
+      "phase": "baseline",
+      "command": "tests/loader.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/040-loader.mjs.log"
+    },
+    {
+      "sequence": 41,
+      "phase": "baseline",
+      "command": "tests/split.mjs <dist> 9995 blue",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/041-split.mjs.log"
+    },
+    {
+      "sequence": 42,
+      "phase": "baseline",
+      "command": "tests/netfill.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/042-netfill.mjs.log"
+    },
+    {
+      "sequence": 43,
+      "phase": "baseline",
+      "command": "tests/netbar.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/043-netbar.mjs.log"
+    },
+    {
+      "sequence": 44,
+      "phase": "baseline",
+      "command": "tests/airfuel.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/044-airfuel.mjs.log"
+    },
+    {
+      "sequence": 45,
+      "phase": "baseline",
+      "command": "tests/corral.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/045-corral.mjs.log"
+    },
+    {
+      "sequence": 46,
+      "phase": "baseline",
+      "command": "tests/outpost.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/046-outpost.mjs.log"
+    },
+    {
+      "sequence": 47,
+      "phase": "baseline",
+      "command": "tests/pause.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/047-pause.mjs.log"
+    },
+    {
+      "sequence": 48,
+      "phase": "baseline",
+      "command": "tests/riding.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/048-riding.mjs.log"
+    },
+    {
+      "sequence": 49,
+      "phase": "baseline",
+      "command": "tests/tower.mjs <dist> 5829 net",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/049-tower.mjs.log"
+    },
+    {
+      "sequence": 50,
+      "phase": "baseline",
+      "command": "tests/tower.mjs <dist> 9995 net",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/050-tower.mjs.log"
+    },
+    {
+      "sequence": 51,
+      "phase": "baseline",
+      "command": "tests/match.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/051-match.mjs.log"
+    },
+    {
+      "sequence": 52,
+      "phase": "baseline",
+      "command": "tests/ui.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/052-ui.mjs.log"
+    },
+    {
+      "sequence": 53,
+      "phase": "baseline",
+      "command": "tests/matchflow.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/053-matchflow.mjs.log"
+    },
+    {
+      "sequence": 54,
+      "phase": "baseline",
+      "command": "tests/results.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/054-results.mjs.log"
+    },
+    {
+      "sequence": 55,
+      "phase": "baseline",
+      "command": "tests/rtdrift.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/055-rtdrift.mjs.log"
+    },
+    {
+      "sequence": 56,
+      "phase": "baseline",
+      "command": "tests/shoot.mjs <dist> 5829 [{\"x\":3.52,\"y\":0.66,\"th\":0,\"n\":16},{\"x\":5.75,\"y\":0.66,\"th\":3.14,\"n\":16}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/056-shoot.mjs.log"
+    },
+    {
+      "sequence": 57,
+      "phase": "baseline",
+      "command": "tests/shoot.mjs <dist> 9995 [{\"x\":3.52,\"y\":0.66,\"th\":0,\"n\":16},{\"x\":5.75,\"y\":0.66,\"th\":3.14,\"n\":16}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/057-shoot.mjs.log"
+    },
+    {
+      "sequence": 58,
+      "phase": "baseline",
+      "command": "tests/start.mjs <dist> blue",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/058-start.mjs.log"
+    },
+    {
+      "sequence": 59,
+      "phase": "baseline",
+      "command": "tests/start.mjs <dist> red",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/059-start.mjs.log"
+    },
+    {
+      "sequence": 60,
+      "phase": "baseline",
+      "command": "tests/settings.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/060-settings.mjs.log"
+    },
+    {
+      "sequence": 61,
+      "phase": "baseline",
+      "command": "tests/shots.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/061-shots.mjs.log"
+    },
+    {
+      "sequence": 62,
+      "phase": "baseline",
+      "command": "tests/trenchstop.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/062-trenchstop.mjs.log"
+    },
+    {
+      "sequence": 63,
+      "phase": "baseline",
+      "command": "tests/stopshoot.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/063-stopshoot.mjs.log"
+    },
+    {
+      "sequence": 64,
+      "phase": "baseline",
+      "command": "tests/straightcoast.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/064-straightcoast.mjs.log"
+    },
+    {
+      "sequence": 65,
+      "phase": "baseline",
+      "command": "tests/hubwall.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/065-hubwall.mjs.log"
+    },
+    {
+      "sequence": 66,
+      "phase": "baseline",
+      "command": "tests/hubwall.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/066-hubwall.mjs.log"
+    },
+    {
+      "sequence": 67,
+      "phase": "baseline",
+      "command": "tests/online.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/067-online.mjs.log"
+    },
+    {
+      "sequence": 68,
+      "phase": "baseline",
+      "command": "tests/online_tabs.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/068-online_tabs.mjs.log"
+    },
+    {
+      "sequence": 69,
+      "phase": "baseline",
+      "command": "tests/lobby.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/069-lobby.mjs.log"
+    },
+    {
+      "sequence": 70,
+      "phase": "baseline",
+      "command": "tests/rooms.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/070-rooms.mjs.log"
+    },
+    {
+      "sequence": 71,
+      "phase": "baseline",
+      "command": "tests/netice.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/071-netice.mjs.log"
+    },
+    {
+      "sequence": 72,
+      "phase": "baseline",
+      "command": "tests/netcheck.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/072-netcheck.mjs.log"
+    },
+    {
+      "sequence": 73,
+      "phase": "baseline",
+      "command": "tests/onlineauto.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/073-onlineauto.mjs.log"
+    },
+    {
+      "sequence": 74,
+      "phase": "baseline",
+      "command": "tests/onlineend.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/074-onlineend.mjs.log"
+    },
+    {
+      "sequence": 75,
+      "phase": "baseline",
+      "command": "tests/autopick.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/075-autopick.mjs.log"
+    },
+    {
+      "sequence": 76,
+      "phase": "baseline",
+      "command": "tests/netjitter.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/076-netjitter.mjs.log"
+    },
+    {
+      "sequence": 77,
+      "phase": "baseline",
+      "command": "tests/netloss.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/077-netloss.mjs.log"
+    },
+    {
+      "sequence": 78,
+      "phase": "baseline",
+      "command": "tests/netstable.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/078-netstable.mjs.log"
+    },
+    {
+      "sequence": 79,
+      "phase": "baseline",
+      "command": "tests/custommulti.mjs <dist> --slow-join",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/079-custommulti.mjs.log"
+    },
+    {
+      "sequence": 80,
+      "phase": "baseline",
+      "command": "tests/custommulti.mjs <dist> --fallback",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/080-custommulti.mjs.log"
+    },
+    {
+      "sequence": 81,
+      "phase": "baseline",
+      "command": "tests/replay.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/081-replay.mjs.log"
+    },
+    {
+      "sequence": 82,
+      "phase": "baseline",
+      "command": "tests/lbreplay.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/082-lbreplay.mjs.log"
+    },
+    {
+      "sequence": 83,
+      "phase": "baseline",
+      "command": "tests/lbsettings.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/083-lbsettings.mjs.log"
+    },
+    {
+      "sequence": 84,
+      "phase": "baseline",
+      "command": "tests/update.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/084-update.mjs.log"
+    },
+    {
+      "sequence": 85,
+      "phase": "baseline",
+      "command": "tests/cfsite.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/085-cfsite.mjs.log"
+    },
+    {
+      "sequence": 86,
+      "phase": "baseline",
+      "command": "tests/admin.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/086-admin.mjs.log"
+    },
+    {
+      "sequence": 87,
+      "phase": "baseline",
+      "command": "tests/battery.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/087-battery.mjs.log"
+    },
+    {
+      "sequence": 88,
+      "phase": "baseline",
+      "command": "tests/robotswap.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/088-robotswap.mjs.log"
+    },
+    {
+      "sequence": 89,
+      "phase": "baseline",
+      "command": "tests/robotedit.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/089-robotedit.mjs.log"
+    },
+    {
+      "sequence": 90,
+      "phase": "baseline",
+      "command": "tests/importimprovements.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/090-importimprovements.mjs.log"
+    },
+    {
+      "sequence": 91,
+      "phase": "baseline",
+      "command": "tests/fueltransfer.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/091-fueltransfer.mjs.log"
+    },
+    {
+      "sequence": 92,
+      "phase": "baseline",
+      "command": "tests/intakemotion.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/092-intakemotion.mjs.log"
+    },
+    {
+      "sequence": 93,
+      "phase": "baseline",
+      "command": "tests/intakeflow.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/093-intakeflow.mjs.log"
+    },
+    {
+      "sequence": 94,
+      "phase": "baseline",
+      "command": "tests/intakerelease.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/094-intakerelease.mjs.log"
+    },
+    {
+      "sequence": 95,
+      "phase": "baseline",
+      "command": "tests/intakecapture.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/095-intakecapture.mjs.log"
+    },
+    {
+      "sequence": 96,
+      "phase": "baseline",
+      "command": "tests/intakebounce.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/096-intakebounce.mjs.log"
+    },
+    {
+      "sequence": 97,
+      "phase": "baseline",
+      "command": "tests/intakespeed.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/097-intakespeed.mjs.log"
+    },
+    {
+      "sequence": 98,
+      "phase": "baseline",
+      "command": "tests/importinterior.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/098-importinterior.mjs.log"
+    },
+    {
+      "sequence": 99,
+      "phase": "baseline",
+      "command": "tests/snapshotfuel.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/099-snapshotfuel.mjs.log"
+    },
+    {
+      "sequence": 100,
+      "phase": "baseline",
+      "command": "tests/robotsubmit.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/100-robotsubmit.mjs.log"
+    },
+    {
+      "sequence": 101,
+      "phase": "baseline",
+      "command": "tests/robotglb.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/101-robotglb.mjs.log"
+    },
+    {
+      "sequence": 102,
+      "phase": "baseline",
+      "command": "tests/robotmulti.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/102-robotmulti.mjs.log"
+    },
+    {
+      "sequence": 103,
+      "phase": "baseline",
+      "command": "tests/robotshootkey.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/103-robotshootkey.mjs.log"
+    },
+    {
+      "sequence": 104,
+      "phase": "baseline",
+      "command": "tests/robotoptimized.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/104-robotoptimized.mjs.log"
+    },
+    {
+      "sequence": 105,
+      "phase": "baseline",
+      "command": "tests/robot2910.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/105-robot2910.mjs.log"
+    },
+    {
+      "sequence": 106,
+      "phase": "baseline",
+      "command": "tests/fuelhit.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/106-fuelhit.mjs.log"
+    },
+    {
+      "sequence": 107,
+      "phase": "baseline",
+      "command": "tests/trenchrt.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/107-trenchrt.mjs.log"
+    },
+    {
+      "sequence": 108,
+      "phase": "baseline",
+      "command": "tests/lbview.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/108-lbview.mjs.log"
+    },
+    {
+      "sequence": 109,
+      "phase": "baseline",
+      "command": "tests/onlinealign.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/109-onlinealign.mjs.log"
+    },
+    {
+      "sequence": 110,
+      "phase": "baseline",
+      "command": "tests/autostart.mjs <dist> 5829",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/110-autostart.mjs.log"
+    },
+    {
+      "sequence": 111,
+      "phase": "baseline",
+      "command": "tests/autostart.mjs <dist> 9995",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/111-autostart.mjs.log"
+    },
+    {
+      "sequence": 112,
+      "phase": "baseline",
+      "command": "tests/hopagit.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/112-hopagit.mjs.log"
+    },
+    {
+      "sequence": 113,
+      "phase": "baseline",
+      "command": "tests/feed9995.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/113-feed9995.mjs.log"
+    },
+    {
+      "sequence": 114,
+      "phase": "baseline",
+      "command": "tests/jam9995.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/114-jam9995.mjs.log"
+    },
+    {
+      "sequence": 115,
+      "phase": "baseline",
+      "command": "tests/turretwrap.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/115-turretwrap.mjs.log"
+    },
+    {
+      "sequence": 116,
+      "phase": "baseline",
+      "command": "tests/under9995.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/116-under9995.mjs.log"
+    },
+    {
+      "sequence": 117,
+      "phase": "baseline",
+      "command": "tests/trench9995.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/117-trench9995.mjs.log"
+    },
+    {
+      "sequence": 118,
+      "phase": "baseline",
+      "command": "tests/chasecam.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/118-chasecam.mjs.log"
+    },
+    {
+      "sequence": 119,
+      "phase": "baseline",
+      "command": "tests/aimhold.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/119-aimhold.mjs.log"
+    },
+    {
+      "sequence": 120,
+      "phase": "baseline",
+      "command": "tests/aimstep.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/120-aimstep.mjs.log"
+    },
+    {
+      "sequence": 121,
+      "phase": "baseline",
+      "command": "tests/pin.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/121-pin.mjs.log"
+    },
+    {
+      "sequence": 122,
+      "phase": "baseline",
+      "command": "tests/fouls.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/122-fouls.mjs.log"
+    },
+    {
+      "sequence": 123,
+      "phase": "baseline",
+      "command": "tests/refsync.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/123-refsync.mjs.log"
+    },
+    {
+      "sequence": 124,
+      "phase": "baseline",
+      "command": "tests/stressroom.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/124-stressroom.mjs.log"
+    },
+    {
+      "sequence": 125,
+      "phase": "baseline",
+      "command": "tests/pplib.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/125-pplib.mjs.log"
+    },
+    {
+      "sequence": 126,
+      "phase": "baseline",
+      "command": "tests/api/rooms.test.cjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/126-rooms.test.cjs.log"
+    },
+    {
+      "sequence": 127,
+      "phase": "baseline",
+      "command": "tests/api/turn.test.cjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/127-turn.test.cjs.log"
+    },
+    {
+      "sequence": 128,
+      "phase": "baseline",
+      "command": "tests/cf.test.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/128-cf.test.mjs.log"
+    },
+    {
+      "sequence": 129,
+      "phase": "baseline",
+      "command": "tests/cfrobots.test.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/129-cfrobots.test.mjs.log"
+    },
+    {
+      "sequence": 130,
+      "phase": "baseline",
+      "command": "tests/robotpublish.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/130-robotpublish.mjs.log"
+    },
+    {
+      "sequence": 131,
+      "phase": "baseline",
+      "command": "tests/robotpose.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/131-robotpose.mjs.log"
+    },
+    {
+      "sequence": 132,
+      "phase": "baseline",
+      "command": "tests/robotposemulti.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/132-robotposemulti.mjs.log"
+    },
+    {
+      "sequence": 133,
+      "phase": "baseline",
+      "command": "tests/robotmirage.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/133-robotmirage.mjs.log"
+    },
+    {
+      "sequence": 134,
+      "phase": "baseline",
+      "command": "tests/posediff.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/134-posediff.mjs.log"
+    },
+    {
+      "sequence": 135,
+      "phase": "baseline",
+      "command": "tests/cfturn.test.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/135-cfturn.test.mjs.log"
+    },
+    {
+      "sequence": 136,
+      "phase": "baseline",
+      "command": "tests/api/lb.test.cjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/136-lb.test.cjs.log"
+    },
+    {
+      "sequence": 137,
+      "phase": "baseline",
+      "command": "tests/api/admin.test.cjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/137-admin.test.cjs.log"
+    },
+    {
+      "sequence": 138,
+      "phase": "baseline",
+      "command": "tests/ppauto.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/138-ppauto.mjs.log"
+    },
+    {
+      "sequence": 139,
+      "phase": "baseline",
+      "command": "tests/shotmode.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/139-shotmode.mjs.log"
+    },
+    {
+      "sequence": 140,
+      "phase": "baseline",
+      "command": "tests/shotmode.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/140-shotmode.mjs.log"
+    },
+    {
+      "sequence": 141,
+      "phase": "baseline",
+      "command": "tests/import.mjs /tmp/tmp.ibp5s9UiYH/robots",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/141-import.mjs.log"
+    },
+    {
+      "sequence": 142,
+      "phase": "baseline",
+      "command": "tests/imported.mjs <imported-dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/142-imported.mjs.log"
+    },
+    {
+      "sequence": 143,
+      "phase": "baseline",
+      "command": "tests/full.mjs <imported-dist> i9995 rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/143-full.mjs.log"
+    },
+    {
+      "sequence": 144,
+      "phase": "baseline",
+      "command": "tests/full.mjs <imported-dist> i5829 rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/144-full.mjs.log"
+    },
+    {
+      "sequence": 145,
+      "phase": "baseline",
+      "command": "tests/shoot.mjs <imported-dist> i9995 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":3.0,\"y\":5.6,\"th\":0,\"n\":24,\"strafe\":0.15}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/145-shoot.mjs.log"
+    },
+    {
+      "sequence": 146,
+      "phase": "baseline",
+      "command": "tests/intk.mjs <imported-dist> i5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/146-intk.mjs.log"
+    },
+    {
+      "sequence": 201,
+      "phase": "supplemental",
+      "command": "tests/runner.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/201-runner.test.mjs.log"
+    },
+    {
+      "sequence": 202,
+      "phase": "supplemental",
+      "command": "tests/netsetup.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/202-netsetup.test.mjs.log"
+    },
+    {
+      "sequence": 203,
+      "phase": "supplemental",
+      "command": "tests/netinteractions.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/203-netinteractions.mjs.log"
+    },
+    {
+      "sequence": 204,
+      "phase": "supplemental",
+      "command": "tests/autopick.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/204-autopick.mjs.log"
+    },
+    {
+      "sequence": 205,
+      "phase": "supplemental",
+      "command": "tests/importimprovements.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/205-importimprovements.mjs.log"
+    },
+    {
+      "sequence": 206,
+      "phase": "supplemental",
+      "command": "tests/robotglb.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/206-robotglb.mjs.log"
+    },
+    {
+      "sequence": 207,
+      "phase": "supplemental",
+      "command": "work/gameplay-full-2026-11-05/robotmulti-trace.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/207-robotmulti-trace.mjs.log"
+    },
+    {
+      "sequence": 208,
+      "phase": "supplemental",
+      "command": "tests/cfsite.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/208-cfsite.mjs.log"
+    },
+    {
+      "sequence": 209,
+      "phase": "supplemental",
+      "command": "tests/autostart.mjs <dist> 5829",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/209-autostart.mjs.log"
+    },
+    {
+      "sequence": 210,
+      "phase": "supplemental",
+      "command": "tests/autostart.mjs <dist> 9995",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/210-autostart.mjs.log"
+    },
+    {
+      "sequence": 211,
+      "phase": "supplemental",
+      "command": "work/gameplay-full-2026-11-05/feed9995-trace.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/211-feed9995-trace.mjs.log"
+    },
+    {
+      "sequence": 212,
+      "phase": "supplemental",
+      "command": "work/gameplay-full-2026-11-05/jam9995-trace.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/212-jam9995-trace.mjs.log"
+    },
+    {
+      "sequence": 213,
+      "phase": "supplemental",
+      "command": "tests/trench9995.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/213-trench9995.mjs.log"
+    },
+    {
+      "sequence": 214,
+      "phase": "supplemental",
+      "command": "tests/outlinecache.test.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/214-outlinecache.test.mjs.log"
+    },
+    {
+      "sequence": 215,
+      "phase": "supplemental",
+      "command": "tests/contactflow.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/215-contactflow.mjs.log"
+    },
+    {
+      "sequence": 216,
+      "phase": "supplemental",
+      "command": "tests/fuelrubberband.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/216-fuelrubberband.mjs.log"
+    },
+    {
+      "sequence": 217,
+      "phase": "supplemental",
+      "command": "tests/lbscore.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/217-lbscore.mjs.log"
+    },
+    {
+      "sequence": 218,
+      "phase": "supplemental",
+      "command": "tests/hood.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/218-hood.mjs.log"
+    },
+    {
+      "sequence": 219,
+      "phase": "supplemental",
+      "command": "tests/serverroom.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/219-serverroom.mjs.log"
+    },
+    {
+      "sequence": 220,
+      "phase": "supplemental",
+      "command": "work/mp-2026-11-05/server-local.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/220-server-local.mjs.log"
+    },
+    {
+      "sequence": 221,
+      "phase": "supplemental",
+      "command": "tests/shotmode.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/221-shotmode.mjs.log"
+    },
+    {
+      "sequence": 222,
+      "phase": "supplemental",
+      "command": "tests/shotmode.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/222-shotmode.mjs.log"
+    },
+    {
+      "sequence": 301,
+      "phase": "fixture_repairs",
+      "command": "tests/outlinecache.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/301-outlinecache.test.mjs.log"
+    },
+    {
+      "sequence": 302,
+      "phase": "fixture_repairs",
+      "command": "tests/autopick.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/302-autopick.mjs.log"
+    },
+    {
+      "sequence": 303,
+      "phase": "fixture_repairs",
+      "command": "tests/autostart.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/303-autostart.mjs.log"
+    },
+    {
+      "sequence": 304,
+      "phase": "fixture_repairs",
+      "command": "tests/autostart.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/304-autostart.mjs.log"
+    },
+    {
+      "sequence": 305,
+      "phase": "fixture_repairs",
+      "command": "tests/robotmulti.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/305-robotmulti.mjs.log"
+    },
+    {
+      "sequence": 306,
+      "phase": "fixture_repairs",
+      "command": "tests/aimstep.mjs <dist>/before-drivebase",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/306-aimstep.mjs.log"
+    },
+    {
+      "sequence": 307,
+      "phase": "fixture_repairs",
+      "command": "tests/hood.mjs <dist>/before-drivebase",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/307-hood.mjs.log"
+    },
+    {
+      "sequence": 308,
+      "phase": "fixture_repairs",
+      "command": "tests/aimstep.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/308-aimstep.mjs.log"
+    },
+    {
+      "sequence": 309,
+      "phase": "fixture_repairs",
+      "command": "tests/cf.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/309-cf.test.mjs.log"
+    },
+    {
+      "sequence": 310,
+      "phase": "fixture_repairs",
+      "command": "tests/cfrobots.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/310-cfrobots.test.mjs.log"
+    },
+    {
+      "sequence": 311,
+      "phase": "fixture_repairs",
+      "command": "tests/robotpublish.mjs",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/311-robotpublish.mjs.log"
+    },
+    {
+      "sequence": 312,
+      "phase": "fixture_repairs",
+      "command": "tests/cfturn.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/312-cfturn.test.mjs.log"
+    },
+    {
+      "sequence": 313,
+      "phase": "fixture_repairs",
+      "command": "tests/robotcheck.mjs <dist> 5829",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/313-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 314,
+      "phase": "fixture_repairs",
+      "command": "tests/robotcheck.mjs <dist> 9995",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/314-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 315,
+      "phase": "fixture_repairs",
+      "command": "tests/robotcheck.mjs <dist> mk5n",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/315-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 316,
+      "phase": "fixture_repairs",
+      "command": "tests/robotview.mjs <dist> mk5n",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/316-robotview.mjs.log"
+    },
+    {
+      "sequence": 317,
+      "phase": "fixture_repairs",
+      "command": "tests/studio.mjs <dist> mk5n",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/317-studio.mjs.log"
+    },
+    {
+      "sequence": 401,
+      "phase": "aiming_experiments",
+      "command": "tests/autopick.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/401-autopick.mjs.log"
+    },
+    {
+      "sequence": 402,
+      "phase": "aiming_experiments",
+      "command": "work/gameplay-full-2026-11-05/aim-config.mjs <dist> {\"a\":8,\"l\":0.1}",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/402-aim-config.mjs.log"
+    },
+    {
+      "sequence": 403,
+      "phase": "aiming_experiments",
+      "command": "work/gameplay-full-2026-11-05/aim-config.mjs <dist> {\"a\":8,\"l\":0.08}",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/403-aim-config.mjs.log"
+    },
+    {
+      "sequence": 404,
+      "phase": "aiming_experiments",
+      "command": "work/gameplay-full-2026-11-05/hood-fixed-pose.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/404-hood-fixed-pose.mjs.log"
+    },
+    {
+      "sequence": 405,
+      "phase": "aiming_experiments",
+      "command": "work/gameplay-full-2026-11-05/feed-seeded.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/405-feed-seeded.mjs.log"
+    },
+    {
+      "sequence": 501,
+      "phase": "aim_cache_integration",
+      "command": "tests/drivephysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/501-drivephysics.test.mjs.log"
+    },
+    {
+      "sequence": 502,
+      "phase": "aim_cache_integration",
+      "command": "tests/intakephysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/502-intakephysics.test.mjs.log"
+    },
+    {
+      "sequence": 503,
+      "phase": "aim_cache_integration",
+      "command": "tests/hopperphysics.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/503-hopperphysics.test.mjs.log"
+    },
+    {
+      "sequence": 504,
+      "phase": "aim_cache_integration",
+      "command": "tests/outlinecache.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/504-outlinecache.test.mjs.log"
+    },
+    {
+      "sequence": 505,
+      "phase": "aim_cache_integration",
+      "command": "tests/netsetup.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/505-netsetup.test.mjs.log"
+    },
+    {
+      "sequence": 506,
+      "phase": "aim_cache_integration",
+      "command": "tests/aimstep.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/506-aimstep.mjs.log"
+    },
+    {
+      "sequence": 507,
+      "phase": "aim_cache_integration",
+      "command": "tests/stopshoot.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/507-stopshoot.mjs.log"
+    },
+    {
+      "sequence": 508,
+      "phase": "aim_cache_integration",
+      "command": "tests/aimhold.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/508-aimhold.mjs.log"
+    },
+    {
+      "sequence": 509,
+      "phase": "aim_cache_integration",
+      "command": "tests/straightcoast.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/509-straightcoast.mjs.log"
+    },
+    {
+      "sequence": 510,
+      "phase": "aim_cache_integration",
+      "command": "tests/hood.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/510-hood.mjs.log"
+    },
+    {
+      "sequence": 511,
+      "phase": "aim_cache_integration",
+      "command": "tests/netbar.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/511-netbar.mjs.log"
+    },
+    {
+      "sequence": 512,
+      "phase": "aim_cache_integration",
+      "command": "tests/netbar.mjs <dist> 1706",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/512-netbar.mjs.log"
+    },
+    {
+      "sequence": 513,
+      "phase": "aim_cache_integration",
+      "command": "tests/netbar.mjs <dist> 604",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/513-netbar.mjs.log"
+    },
+    {
+      "sequence": 514,
+      "phase": "aim_cache_integration",
+      "command": "work/gameplay-full-2026-11-05/trench-clean.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/514-trench-clean.mjs.log"
+    },
+    {
+      "sequence": 515,
+      "phase": "aim_cache_integration",
+      "command": "work/gameplay-full-2026-11-05/jam-readiness.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/515-jam-readiness.mjs.log"
+    },
+    {
+      "sequence": 516,
+      "phase": "aim_cache_integration",
+      "command": "tests/feed9995.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/516-feed9995.mjs.log"
+    },
+    {
+      "sequence": 517,
+      "phase": "aim_cache_integration",
+      "command": "tests/robotpublish.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/517-robotpublish.mjs.log"
+    },
+    {
+      "sequence": 518,
+      "phase": "aim_cache_integration",
+      "command": "tests/importinterior.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/518-importinterior.mjs.log"
+    },
+    {
+      "sequence": 519,
+      "phase": "aim_cache_integration",
+      "command": "tests/netinteractions.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/519-netinteractions.mjs.log"
+    },
+    {
+      "sequence": 520,
+      "phase": "aim_cache_integration",
+      "command": "tests/netstable.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/520-netstable.mjs.log"
+    },
+    {
+      "sequence": 521,
+      "phase": "aim_cache_integration",
+      "command": "tests/custommulti.mjs <dist> --fallback",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/521-custommulti.mjs.log"
+    },
+    {
+      "sequence": 522,
+      "phase": "aim_cache_integration",
+      "command": "tests/serverroom.mjs <dist> --ws-only",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/522-serverroom.mjs.log"
+    },
+    {
+      "sequence": 523,
+      "phase": "aim_cache_integration",
+      "command": "tests/shoot.mjs <dist> 5829 [{\"x\":2.6,\"y\":4,\"th\":0,\"n\":24},{\"x\":6.5,\"y\":2,\"th\":0,\"n\":20}]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/523-shoot.mjs.log"
+    },
+    {
+      "sequence": 524,
+      "phase": "aim_cache_integration",
+      "command": "tests/full.mjs <dist> mk5n rebuilt",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/524-full.mjs.log"
+    },
+    {
+      "sequence": 525,
+      "phase": "aim_cache_integration",
+      "command": "tests/perf.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/525-perf.mjs.log"
+    },
+    {
+      "sequence": 526,
+      "phase": "aim_cache_integration",
+      "command": "tests/robotcheck.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/526-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 527,
+      "phase": "aim_cache_integration",
+      "command": "tests/robotcheck.mjs <dist> 9995",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/527-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 528,
+      "phase": "aim_cache_integration",
+      "command": "tests/robotcheck.mjs <dist> mk5n",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/528-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 529,
+      "phase": "aim_cache_integration",
+      "command": "tests/uxshots.mjs <dist> [[1280,720],[390,844]]",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/529-uxshots.mjs.log"
+    },
+    {
+      "sequence": 601,
+      "phase": "queued_release_integration",
+      "command": "tests/feederrelease.test.mjs",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/601-feederrelease.test.mjs.log"
+    },
+    {
+      "sequence": 602,
+      "phase": "queued_release_integration",
+      "command": "tests/trench9995.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/602-trench9995.mjs.log"
+    },
+    {
+      "sequence": 603,
+      "phase": "queued_release_integration",
+      "command": "tests/stopshoot.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/603-stopshoot.mjs.log"
+    },
+    {
+      "sequence": 604,
+      "phase": "queued_release_integration",
+      "command": "tests/trenchrt.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/604-trenchrt.mjs.log"
+    },
+    {
+      "sequence": 605,
+      "phase": "queued_release_integration",
+      "command": "tests/hopshoot.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/605-hopshoot.mjs.log"
+    },
+    {
+      "sequence": 606,
+      "phase": "queued_release_integration",
+      "command": "tests/fueltransfer.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/606-fueltransfer.mjs.log"
+    },
+    {
+      "sequence": 607,
+      "phase": "queued_release_integration",
+      "command": "tests/snapshotfuel.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/607-snapshotfuel.mjs.log"
+    },
+    {
+      "sequence": 608,
+      "phase": "queued_release_integration",
+      "command": "tests/intakeflow.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/608-intakeflow.mjs.log"
+    },
+    {
+      "sequence": 609,
+      "phase": "queued_release_integration",
+      "command": "tests/feed9995.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/609-feed9995.mjs.log"
+    },
+    {
+      "sequence": 610,
+      "phase": "queued_release_integration",
+      "command": "tests/feed9995.mjs <dist> 1706",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/610-feed9995.mjs.log"
+    },
+    {
+      "sequence": 611,
+      "phase": "queued_release_integration",
+      "command": "tests/feed9995.mjs <dist> 604",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/611-feed9995.mjs.log"
+    },
+    {
+      "sequence": 701,
+      "phase": "visual_and_auto_reruns",
+      "command": "tests/jam9995.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/701-jam9995.mjs.log"
+    },
+    {
+      "sequence": 702,
+      "phase": "visual_and_auto_reruns",
+      "command": "tests/ppauto.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/702-ppauto.mjs.log"
+    },
+    {
+      "sequence": 703,
+      "phase": "visual_and_auto_reruns",
+      "command": "tests/robotglb.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/703-robotglb.mjs.log"
+    },
+    {
+      "sequence": 704,
+      "phase": "visual_and_auto_reruns",
+      "command": "tests/robotcheck.mjs <dist> 5829",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/704-robotcheck.mjs.log"
+    },
+    {
+      "sequence": 705,
+      "phase": "visual_and_auto_reruns",
+      "command": "tests/uxshots.mjs <dist> [[1280,720],[390,844]]",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/705-uxshots.mjs.log"
+    },
+    {
+      "sequence": 801,
+      "phase": "unvalidated_hopper_probes",
+      "command": "work/gameplay-full-2026-11-05/roller-rescue.mjs <dist> 604",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/801-roller-rescue.mjs.log"
+    },
+    {
+      "sequence": 811,
+      "phase": "unvalidated_hopper_probes",
+      "command": "work/gameplay-full-2026-11-05/corner-snapshot-probe.mjs <dist>",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/811-corner-snapshot-probe.mjs.log"
+    },
+    {
+      "sequence": 821,
+      "phase": "unvalidated_hopper_probes",
+      "command": "work/gameplay-full-2026-11-05/roller-state-probe.mjs <dist> 604",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/821-roller-state-probe.mjs.log"
+    },
+    {
+      "sequence": 822,
+      "phase": "unvalidated_hopper_probes",
+      "command": "work/gameplay-full-2026-11-05/roller-state-probe.mjs <dist> 1706",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/822-roller-state-probe.mjs.log"
+    },
+    {
+      "sequence": 823,
+      "phase": "unvalidated_hopper_probes",
+      "command": "work/gameplay-full-2026-11-05/roller-state-probe.mjs <dist> 5829",
+      "result": "fail",
+      "exitCode": 1,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/823-roller-state-probe.mjs.log"
+    },
+    {
+      "sequence": 901,
+      "phase": "controlled_final_proof",
+      "command": "tests/feed9995.mjs <dist> 604 0",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/901-feed9995.mjs.log"
+    },
+    {
+      "sequence": 902,
+      "phase": "controlled_final_proof",
+      "command": "tests/feed9995.mjs <dist> 1706 0",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/902-feed9995.mjs.log"
+    },
+    {
+      "sequence": 903,
+      "phase": "controlled_final_proof",
+      "command": "tests/feed9995.mjs <dist> 5829 0",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/903-feed9995.mjs.log"
+    },
+    {
+      "sequence": 904,
+      "phase": "controlled_final_proof",
+      "command": "tests/feed9995.mjs <dist> 604 40",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/904-feed9995.mjs.log"
+    },
+    {
+      "sequence": 905,
+      "phase": "controlled_final_proof",
+      "command": "tests/feed9995.mjs <dist> 604 79",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/905-feed9995.mjs.log"
+    },
+    {
+      "sequence": 906,
+      "phase": "controlled_final_proof",
+      "command": "tests/uxshots.mjs <dist> [[1280,720],[390,844]]",
+      "result": "pass",
+      "exitCode": 0,
+      "rawLog": "work/gameplay-full-2026-11-05/logs/906-uxshots.mjs.log"
+    }
+  ]
+}

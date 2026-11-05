@@ -1,7 +1,10 @@
-> **Current task: full gameplay regression (Nov 5):** main `5e40dcd` / app 1.318 is deployed. The owner now
-> requested tests across every gameplay subsystem. Read [GAMEPLAY_REGRESSION.md](GAMEPLAY_REGRESSION.md) for the
-> running serial suite (session 82092), logs, harness fixes, coverage gaps and next steps. Current work branch:
-> `codex/gameplay-regression`. Preserve original thresholds and distinguish environment failures from regressions.
+> **Latest gameplay regression (Nov5):** full146-invocation baseline and supplemental/targeted checks completed.
+> Read [GAMEPLAY_REGRESSION.md](GAMEPLAY_REGRESSION.md) and its results ledger for exact outcomes, repaired fixtures,
+> three verified game fixes and the unresolved early-run hopper observation. Final controlled30 full loads pass;
+> native online routes remain environment-blocked. Source checkpoint: codex/gameplay-regression, based onmain5e40dcd.
+> Authorized release is direct production (no preview), fast-forward main after final build checks. Check canonical
+> version/provider statuses and work/gameplay-full-2026-11-05/production-release-state.json for the release receipt.
+> Experimental roller-flow code under work/ was not validated or applied; do not treat it as a finished fix.
 
 > **Nov 5 drivebase follow-up:** see [DRIVEBASE_REVIEW.md](DRIVEBASE_REVIEW.md), current branch
 > `codex/drivebase-review`. It includes the completed intake/hopper work. Tire-load conservation and steering
