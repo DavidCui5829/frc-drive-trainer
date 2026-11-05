@@ -35,13 +35,29 @@ from airborne wheels, belly-supported weight, drive/steer current budgets, steer
 power and disabled rest. Old source fails both weight and braking cases; the updated source passes.
 The regression is in run_all.sh. Existing robot-contact, intake and hopper numerical regressions also pass.
 
-## Application checks in progress
+## Completed application and performance checks
 
-Baselines pass: straightcoast, stopshoot and weight-transfer diagnostic.
-Completed after checks: straightcoast (both robots/three headings), stopshoot (both robots, all 8-fuel shots score),
-contactflow, netinteractions and under9995. Remaining serial tests include fill/shoot/refill, moving intake,
-fuel impact, weight transfer, simultaneous rotation/translation, performance and the real 2910 import check.
-Logs: `work/drivebase-2026-11-05/`.
+All serial after-checks pass: straightcoast, stopshoot, contactflow, netinteractions, under9995, intakeflow,
+intakemotion, fuelhit, weight-transfer diagnostic, simultaneous rotation/translation diagnostic and perf.
+The final real 2910 CAD import/interior/flight check also passes on the combined intake and drivebase source.
+- Both team robots settle below 1.1e-16 m/s in the coasting checks. Maximum lateral excursion over the tested
+  acceleration/coasting sequences is 2.786 cm / 2.986 cm, within the original 3 cm assertion.
+- All six move-stop shooting cases score 8/8; current aim/release gates remain enforced.
+- Both team robots fill, shoot and refill to 61/61 and 54/54 with conserved fuel. All moving-intake cases pass.
+- 2910: 55 stored, zero shooter overlaps; 8/8 at 1.2 m and 47/47 at each of 1.2, 2.5 and 4.8 m centre distances.
+- 5829 weight-transfer diagnostic: 3 m/s in 0.44 s (before 0.43), stop below 0.1 m/s in 0.60 s (before 0.60),
+  maximum pushing penetration 2 mm (unchanged). This is a diagnostic, not hardware calibration.
+- Allocation-free steady-drive microbenchmark, Node V8: 100000 real physBot ticks, median of seven, 38.88 ->
+  34.62 ms (~11% less CPU). Zero final pose/velocity/rotor difference for this unchanged straight-drive workload.
+  It does not compare paths whose physics intentionally changed. Samples in bench.json.
+- Whole-sim software-Chromium diagnostic with 456 fuel: 407 ms CPU per simulated second single, 302 ms split,
+  HUD 0.22 ms/frame; earlier sample 251/283 ms shows workload/JIT variance. No whole-game speedup or GPU FPS
+  claim. Rendering remains 94 calls / 319983 triangles; graphics and functionality have not been reduced.
+- All numerical regressions (drive, intake, hopper, fuel, snapshots, network interpolation and robot contacts) pass.
+  No original physical thresholds were lowered.
+
+Logs and benchmark sources: `work/drivebase-2026-11-05/`. All changes are saved in Git. The final release includes
+both this drivebase review and the completed intake/hopper review, directly to production on main.
 
 ## Scope and handoff
 

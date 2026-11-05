@@ -1,6 +1,7 @@
 > **Nov 5 drivebase follow-up:** see [DRIVEBASE_REVIEW.md](DRIVEBASE_REVIEW.md), current branch
 > `codex/drivebase-review`. It includes the completed intake/hopper work. Tire-load conservation and steering
-> braking/current accounting fixes pass numerical checks; the final serial application checks are in progress.
+> braking/current accounting fixes pass numerical and serial application checks, including final 2910 CAD scoring.
+> Both reviews are ready for the combined production release; see the review docs and work/ release receipt.
 
 > **Nov 5 intake/hopper follow-up:** see [INTAKE_HOPPER_REVIEW.md](INTAKE_HOPPER_REVIEW.md), on
 > `codex/intake-hopper-review`, based on main `4c37450`. Missing intake frame forces and a stalled-ball teleport
