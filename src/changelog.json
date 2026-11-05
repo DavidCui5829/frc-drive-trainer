@@ -3,6 +3,9 @@
   "date": "2026-11-05",
   "title": "Smoother online interactions and server rooms",
   "items": [
+   "Online pushing no longer adds extra bounce or spin from delayed robot updates; collisions still follow the server’s physics.",
+   "Server-room joins try alternate site connections when the direct connection fails. Room lookups recover from stale lists and stop cleanly when cancelled.",
+   "A slow first network packet no longer leaves later driving and shooting controls stuck behind a long delay.",
    "Fuel waiting in the feeder stays held when you release shoot, so a trench or aiming hold cannot discharge an off-target shot afterward.",
    "Aiming after braking accounts for the steering motors’ response while keeping realistic current limits.",
    "An approved community robot refreshes the submitter’s robot list promptly.",

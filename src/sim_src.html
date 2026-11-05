@@ -5909,9 +5909,11 @@ function netInQueue(c,d){const now=performance.now();if(d.q!=null&&c.inQ!=null&&
   if(d.ct==null||!isFinite(+d.ct)){netInApply(c,d);return;}
   const lat=now-(+d.ct),L=c.latH||(c.latH=[]);L.push([now,lat]);while(L.length&&now-L[0][0]>4000)L.shift();
   let lo=Infinity;for(const x of L)if(x[1]<lo)lo=x[1];const sp=L.map(x=>x[1]-lo).sort((a,b)=>a-b),jit=Math.min(150,sp[Math.min(sp.length-1,Math.floor(sp.length*0.9))]||0);
-  /* held steady: a change of the delay shifts the joiner's controls on the host's timeline, so it rises at once when packets
-     come later and falls back only 2 ms a second */
-  const tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.max(tgt,c.inD-0.002*Math.max(0,now-(c.inDAt||now)));c.inDAt=now;
+  /* Keep ordinary jitter changes steady, but a slow startup packet must not lock a faster connection to seconds of
+     extra delay. lo includes the two pages' clock offset: bound only the additional margin, not the raw timestamp. */
+  const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+150,Math.max(tgt,c.inD-0.002*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;
+  // Retiming just new arrivals leaves an older future entry blocking all of them at the front of the ordered queue.
+  if(prev!==c.inD&&c.inBuf)for(const q of c.inBuf)q.at=(+q.d.ct)+c.inD;
   const at=(+d.ct)+c.inD,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();netInFlush(c);}
 function netInApply(c,d){c.inQ=d.q;c.inQAt=simTime;c.netIn=d;c.inAt=performance.now();if(window.__inDbg&&d.ct!=null)window.__inDbg.push([d.q,Math.round(performance.now()-d.ct),simTime]);}   // test hook
 function netInFlush(c){const B=c.inBuf;if(!B||!B.length)return;const now=performance.now();while(B.length&&B[0].at<=now)netInApply(c,B.shift().d);}

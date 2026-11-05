@@ -35,6 +35,7 @@ unit tests/serverjoin.test.mjs || fail=1
 unit tests/serverlink.test.mjs || fail=1
 unit tests/cfroomlink.test.mjs || fail=1
 unit tests/netcontacts.test.mjs || fail=1
+unit tests/netinputbuffer.test.mjs || fail=1
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/contactflow.mjs "$D"

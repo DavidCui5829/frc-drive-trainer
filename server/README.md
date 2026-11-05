@@ -2,7 +2,8 @@
 
 This program turns a computer into a 24/7 host for the trainer's online rooms. Players see its rooms in the trainer's
 Online room list (marked "server") and join with one click, like any other room. The computer runs the matches; players
-connect to it through a free Cloudflare tunnel, a normal https address that school networks don't block.
+connect to it through a free Cloudflare tunnel. If the direct connection cannot open, the trainer automatically tries
+the site's existing backend and Cloudflare Pages address.
 
 - No router or port settings, no account, no domain, no cost.
 - It keeps one empty room waiting at all times, opens more as rooms fill (up to what the computer can handle) and closes
@@ -78,5 +79,11 @@ Status page (on this computer only): http://localhost:8790/status
 
 - Only the trainer's game traffic goes through the tunnel; nothing else on this computer or network is reachable.
 - The tunnel address changes every time the server restarts. That's fine: rooms are listed with the current address.
+- If a join does not open, the trainer tries each connection for up to six seconds before moving to the next. A failed
+  connection can mean an unavailable tunnel or a blocked route; it does not prove the room closed. Refresh the trainer
+  and its room list before retrying. The current tunnel's `/status` URL shows whether the room is ready.
+- The site fallback uses the existing free-plan Worker to forward a native WebSocket upgrade. It resolves a live room
+  from the registry and permits only its validated tunnel; it is not a general proxy. No server installation change is
+  needed for this fallback. Network access still needs to permit at least one route.
 - If cloudflared isn't installed the server stops with a message saying so.
 - Players can still host their own rooms in their browser as before; server rooms are extra, always-open rooms.
