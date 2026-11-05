@@ -1,0 +1,266 @@
+{
+  "date": "2026-11-05",
+  "releaseTarget": "1.346",
+  "distinctChecks": 26,
+  "invocations": 36,
+  "passed": 36,
+  "rows": [
+    {
+      "batch": "final-units",
+      "command": "tests/fuelsurface.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/001-fuelsurface.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/fuelstorage.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/002-fuelstorage.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/fuelcadcontact.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/003-fuelcadcontact.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/cadsides.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/004-cadsides.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/intakemotionlimit.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/005-intakemotionlimit.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/fuelphysics.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/006-fuelphysics.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/intakephysics.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/007-intakephysics.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/hopperphysics.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/008-hopperphysics.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/drivephysics.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/009-drivephysics.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/robotcontacts.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/010-robotcontacts.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/contactcache.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/011-contactcache.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/snapshotphysics.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/012-snapshotphysics.test.mjs.log"
+    },
+    {
+      "batch": "final-units",
+      "command": "tests/netcontacts.test.mjs",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-units/013-netcontacts.test.mjs.log"
+    },
+    {
+      "batch": "final-intake",
+      "command": "tests/intakegeneric.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-intake/001-intakegeneric.mjs.log"
+    },
+    {
+      "batch": "final-intake",
+      "command": "tests/fuelstorage.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-intake/002-fuelstorage.mjs.log"
+    },
+    {
+      "batch": "final-intake",
+      "command": "tests/importinterior.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-intake/003-importinterior.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/intakeobstacles.mjs dist 5829",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/001-intakeobstacles.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/intakeobstacles.mjs dist 9995",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/002-intakeobstacles.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/intakeflow.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/003-intakeflow.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/intakerelease.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/004-intakerelease.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/hopagit.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/005-hopagit.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/fuelsupport.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/006-fuelsupport.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/netinteractions.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/007-netinteractions.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/fuelrubberband.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/008-fuelrubberband.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/netstable.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/009-netstable.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/serverroom.mjs dist --ws-only",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/010-serverroom.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/perf.mjs /tmp/frc-fuel-baseline/dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/011-perf.mjs.log"
+    },
+    {
+      "batch": "final-browser",
+      "command": "tests/perf.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-browser/012-perf.mjs.log"
+    },
+    {
+      "batch": "final-refinements",
+      "command": "tests/intakegeneric.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-refinements/001-intakegeneric.mjs.log"
+    },
+    {
+      "batch": "final-refinements",
+      "command": "tests/fuelsupport.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-refinements/002-fuelsupport.mjs.log"
+    },
+    {
+      "batch": "final-refinements",
+      "command": "tests/intakeobstacles.mjs dist 5829",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-refinements/003-intakeobstacles.mjs.log"
+    },
+    {
+      "batch": "final-refinements",
+      "command": "tests/intakeflow.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-refinements/004-intakeflow.mjs.log"
+    },
+    {
+      "batch": "final-profile",
+      "command": "tests/perf.mjs /tmp/frc-fuel-baseline/dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-profile/001-perf.mjs.log"
+    },
+    {
+      "batch": "final-profile",
+      "command": "tests/perf.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-profile/002-perf.mjs.log"
+    },
+    {
+      "batch": "final-profile",
+      "command": "tests/fuelstorage.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-profile/003-fuelstorage.mjs.log"
+    },
+    {
+      "batch": "final-profile",
+      "command": "tests/fuelsupport.mjs dist",
+      "passed": true,
+      "exit": 0,
+      "log": "work/fuel-surfaces-2026-11-05/final-profile/004-fuelsupport.mjs.log"
+    }
+  ],
+  "limits": [
+    "Scoped physics/gameplay regression, not a rerun of the previous146-check full suite",
+    "Native PeerJS/STUN/TURN and school-managed browser were not verified",
+    "CPU samples are not hardware FPS measurements; render counts unchanged"
+  ]
+}

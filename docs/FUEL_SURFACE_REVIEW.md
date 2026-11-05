@@ -1,3 +1,74 @@
+# Fuel contacts and physics-aware intake motion — November 5, 2026
+
+Implementation and scoped acceptance are complete. **Release target v1.346**, direct main Vercel + Cloudflare Worker
+and Pages, preserving main's991484f network-stats update. No paid services, graphics reductions or feature removals.
+Use `work/fuel-surfaces-2026-11-05/production-release-state.json` for provider verification; if work/ is unavailable,
+check Vercel's canonical version.json and the exact main commit's Cloudflare checks. Do not infer deployment from a build.
+
+## Result and root causes
+
+- Deployment, retraction, linear pushout, sliding hopper and agitation share a swept collision limiter for driver and
+ autonomous commands. Real CAD node transforms cover extra intake-driven mechanisms, arbitrary axes, reversed/mirrored
+ parents and nested pivots. Material travel is sampled at1cm with contact refinement. Mechanisms stop at obstacles,
+ preserve the requested target and resume when clear, without moving the chassis just because a command was issued.
+ Disabled/browned-out powered motion stops. Existing motor load/stall behavior and roller speed remain intact.
+- Loose, queued and stored fuel use current moving solid contacts. Hopper-only movement also pushes floor fuel; lifted
+ fuel switches to3D contact handling. Unpowered wedged fuel retains passive grip and inertial motion rather than being
+ frozen. Imported arms use their complete CAD fields instead of a cropped built-in grid.
+- The low-side bug exempted an entire shooter lane from side contact, even far from the feeder. Clearance is now local
+ to the actual feeder. Immutable CAD side envelopes are cached once and transformed with the moving panels; horizontal
+ floors are excluded. Spills are decided after the final contact pass and use the supported hopper/frame extent.
+- Shot selection used the configured floor rather than the actual local CAD support height, stranding fuel on raised
+ bars/rollers. It now uses that support height. Loose fuel physically inside clear storage can rejoin without relocation;
+ fuel outside a wall and outgoing shots cannot be caught through it. Real bumper support replaces the phantom tall roof.
+- Robot tops removed30% of translation every2ms, and field tops removed15%, without converting slip to spin. Shared
+ normal/Coulomb slip contact now adds the corresponding sphere spin, with small hard-surface rolling resistance.
+ Tilted roofs and moving surfaces use their actual normals/velocities. Level stationary fuel receives no artificial kick.
+
+## Acceptance and performance
+
+[Saved results ledger](fuel-surface-results-2026-11-05.json): **26 distinct checks,36 passing invocations** including four
+CPU benchmark runs. Browser checks were serial in system Chromium using tests/support/browser-runtime.mjs. Builds and
+JS/module syntax validation pass. Final review diff passes git diff --check.
+
+- Real9128 source CAD with the actual published profile (community cbef0544f):88 fuel from preload plus continuous
+ intake; spin, lateral driving and agitation each retained88, with zero low-side spills.32 real low-panel guards passed.
+ Its real shooter fired all88; none remained held or queued. Final repeat passed after the last contact optimization.
+- Real2910 import: original hopper dimensions retained,47 held, zero fixed-shooter overlaps, continuous inlet travel.
+ Actual projectile scoring:8/8 near empty and47/47 at1.2,2.5,4.8m. Background calibration stayed responsive.
+- Built-in5829/9995 filled/shoot/refilled61/54, release and full/half-load agitation passed. Field/other-robot obstruction,
+ autonomous commands, disable/re-enable and obstacle release passed without command-induced chassis motion or creep.
+- Additional imported arm: a clear endpoint beyond an obstructed arc is refused at deployment0.526882; removing the
+ obstacle reaches1. A separate floor sweep stops at0.778786 with compliant tip height−0.00723m. Rendered angle follows
+ accepted pose. Hopper-only loose-fuel contact produces vx0.3372m/s without changing fuel ownership.
+- Robot/bumper/trench rolling, gravity, momentum/energy, packing, intake frame forces, drivetrain load/current limits,
+ CAD caches, authoritative snapshots, online collision timing, fuel corrections and loss/jitter pass. Two real local
+ WebSocket clients drive, recover alternate room links, hand off leadership and return an empty room to the list.
+ Main's restored network-stats panel is covered by the server-room check.
+- CPU samples before the last per-ball optimization: baseline single592/split333ms per simulated second; updated682/341.
+ Repeat after grouping moving mechanisms once per physics update: baseline454/280; updated344/342. This variation does
+ **not** establish a hardware FPS gain or a stable comparative speedup. Both repeats retained456 field fuel. Render
+ counts were identical:94 draws,319983 triangles,547 meshes,800 geometries,51 textures. No rendering options were cut.
+ Shared geometry/side maps and joint matrices are cached; stopped mechanisms avoid repeated per-fuel motion checks.
+
+## Files, reproducibility and limits
+
+Runtime: src/sim_src.html, src/robot_intake.js, src/robot_interior.js. Regression tests are listed in the ledger; new
+self-contained checks are included in tests/run_all.sh. Changelog and docs/HANDOFF.md are updated. Checkpoints were
+committed and pushed on codex/fuel-surfaces; preserve the main network/room changes.
+
+For the asset-heavy9128 acceptance, run tests/robot9128.mjs to export a model/profile, then provide
+9128-published.json from the public community API and run tests/fuelstorage.mjs dist <fixture-dir>. Source CAD assets
+and generated work/ fixtures are not added to the release. The fixture uses the source model with the published profile,
+not a byte-for-byte download of the published binary.2910 uses tests/importinterior.mjs with its source CAD assets.
+
+Collision accuracy is bounded by imported geometry,1cm contact voxels and material sampling. Actuators use the existing
+finite-load solver plus collision limits, not a full multibody joint/motor dynamics engine. Actual school-managed browser
+policies and native PeerJS/STUN/TURN remain unverified here; production HTTP is checked through provider connectors and
+real WebSocket gameplay locally. This task is a scoped regression, not a rerun of the previous146-invocation full suite.
+
+## Checkpoint history (superseded by the results above)
+
 # Fuel surfaces, hopper containment and intake motion — active November 5, 2026
 
 Work in progress on `codex/fuel-surfaces`, based on production `19e6378` / v1.339. No deployment yet. Preserve all online
