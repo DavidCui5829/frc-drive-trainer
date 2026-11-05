@@ -5,7 +5,7 @@ try{
  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
  await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off'}));});await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  const R=await page.evaluate(()=>{paused=true;closeMenu();CDOWN.t=0;const result={},flat={x:8,y:4,th:0,vx:0,vy:0,w:0,hx:.4,hy:.4,m:58,I:7,parts:[]};
-  const roll=(pitch)=>{const b={...flat,pitch},o={x:8,y:4,z:.5/Math.cos(pitch)+BALL_R/Math.cos(pitch),vx:pitch?0:.8,vy:0,vz:0,rvx:pitch?0:.8,rvy:0};
+  const roll=(pitch)=>{const b={...flat,pitch},o={x:8,y:4,m:BALL_M,w:0,st:'air',z:.5/Math.cos(pitch)+BALL_R/Math.cos(pitch),vx:pitch?0:.8,vy:0,vz:0,rvx:pitch?0:.8,rvy:0};
     for(let i=0;i<1000;i++){const pz=o.z;o.vz-=GRAV*.002;o.x+=o.vx*.002;o.y+=o.vy*.002;o.z+=o.vz*.002;airVsBots(o,pz,[b],[.5],[],.002);}return {x:o.x,vx:o.vx,z:o.z};};result.flat=roll(0);result.slope=roll(.12);
   const bumper={...flat,hx:.44,frameHX:.3,frameHY:.3,bumperBottom:.03},o={x:8.38,y:4,z:.29,vx:0,vy:0,vz:0};for(let i=0;i<300;i++){const pz=o.z;o.vz-=GRAV*.002;o.z+=o.vz*.002;airVsBots(o,pz,[bumper],[.6],[],.002);}result.bumper={x:o.x,z:o.z};
   // Find a real low elevated trench surface with an edge, rather than inventing a level that is not in the field.

@@ -19,6 +19,11 @@ unit tests/fuelphysics.test.mjs || fail=1
 unit tests/intakechannel.test.mjs || fail=1
 unit tests/intakephysics.test.mjs || fail=1
 unit tests/hopperphysics.test.mjs || fail=1
+unit tests/fuelsurface.test.mjs || fail=1
+unit tests/fuelstorage.test.mjs || fail=1
+unit tests/fuelcadcontact.test.mjs || fail=1
+unit tests/cadsides.test.mjs || fail=1
+unit tests/intakemotionlimit.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
 unit tests/interior.test.mjs || fail=1
 unit tests/shotcalibration.test.mjs || fail=1
@@ -108,6 +113,10 @@ run tests/robotedit.mjs "$D"
 run tests/importimprovements.mjs "$D"
 run tests/fueltransfer.mjs "$D"
 run tests/intakemotion.mjs "$D"
+run tests/intakeobstacles.mjs "$D" 5829
+run tests/intakeobstacles.mjs "$D" 9995
+run tests/intakegeneric.mjs "$D"
+run tests/fuelsupport.mjs "$D"
 run tests/intakeflow.mjs "$D"
 run tests/intakerelease.mjs "$D"
 run tests/intakecapture.mjs "$D"

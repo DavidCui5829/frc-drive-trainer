@@ -73,3 +73,27 @@ surface-checks; tests/fuelstorage.mjs is still a47-preload diagnostic and needs 
 New tests fuelsurface/fuelcadcontact/fuelstorage/cadsides/intakemotionlimit are numeric and pass. All new source changes
 since the first checkpoint remain pending full acceptance. Root task is not complete until regressions, performance,
 final diff review and direct production deployment/verification are done.
+
+## Generic CAD motion checkpoint (November 5, 2026)
+
+- The latest imported-arm integration test passes: `tests/intakegeneric.mjs` creates an additional intake-driven
+  mechanism with a different pivot and negative Z rotation. Its endpoint clears an elevated obstacle but the swept
+  path hits it. Actual accepted deployment stops at0.526882, holds without creeping, and reaches1 after removing the
+  obstacle; rendered angle follows the accepted pose and chassis position does not change.
+- Intake sweep candidates now use the real imported node hierarchy, including extra `mech_N` mechanisms and mirrored
+  parents. Contact velocities use the same joint axes/pivots (angular Jacobian or linear travel). Existing primary
+  arm/push/hopper paths remain supported. Imported powered roller direction follows the actual arm pose.
+- Reset clears actuator velocity/load and acceleration histories. Numerical fuelcadcontact/fuelsurface/intakephysics
+  checks pass after this change. Browser checks for actual9128 and2910 are running; do not infer their results yet.
+- Before this final CAD generalization, real9128 acceptance passed with86 fuel (preload plus continuous intake):
+  spinning, lateral driving and agitation each retained86 with zero low-side spills.32 low-side guards exercised
+  actual CAD panels within shooter lanes. Its real shooter fired all86 with none left/queued. Log:
+  `work/fuel-surfaces-2026-11-05/cad-checks/003-fuelstorage.mjs.log`. This fixture uses the source CAD model with the
+  actual published profile; it is not a byte-for-byte download of the published model.
+- `fuelsupport` and `intakeobstacles` (9995) also passed. The latter initially missed bumper-height contact because
+  fallback samples existed only at the top/bottom; dense vertical sampling fixes that. The surface fixture needed
+  mass/state fields so contact impulses were finite. Keep initial failure logs in surface-checks for provenance.
+- Main advanced to991484f (network-stats settings fix) during this task. Preserve it when merging/releasing.
+- New self-contained numerical/browser tests are included in run_all. The9128 asset-heavy acceptance remains an
+  explicit fixture test: generate using robot9128, supply `9128-published.json` from the community API, then run
+  `tests/fuelstorage.mjs dist <fixture-dir>`. Do not silently treat missing local fixtures as a pass.
