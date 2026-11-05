@@ -84,7 +84,7 @@ function fromPage(room, msg) {
 let browser = null, tunnelUrl = '', siteVersion = '';
 const letters = () => Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 async function startBrowser() {
-  browser = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   browser.on('disconnected', () => { log('the hidden browser closed; restarting it'); browser = null; for (const r of [...rooms.values()]) closeRoom(r, 'browser closed'); setTimeout(() => startBrowser().catch(e => log('browser:', e.message)), 3000); });
 }
 async function openRoom() {

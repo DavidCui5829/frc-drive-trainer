@@ -31,10 +31,23 @@ try{
       P.x=2.5;P.y=4;P.th=RP.kind==='dumper'?Math.PI:0;P.vx=P.vy=P.w=0;const fired=GAME.shotsFired;
       window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};
       for(let i=0;i<4000*12;i++)__sim.step();window.__ap=null;
-      result.shot=GAME.shotsFired-fired;result.left=RS.held;result.feeding=RS.feedQ.length;return result;
+      result.shot=GAME.shotsFired-fired;result.left=RS.held;result.feeding=RS.feedQ.length;
+      // Fill again after the natural shooting cycle: old backpressure/recovery flags must not leave the inlet jammed.
+      RS.want=true;RS.shoot=false;RS.retract=false;
+      for(let i=0;i<500;i++){simTime+=.004;if(i%5===0)stepMech(.02);stepHopper(.004);}
+      const count0=balls.length;let refillCaptured=0;
+      for(let i=0;i<6000;i++){
+        simTime+=.004;if(i%5===0)stepMech(.02);
+        if(i%12===0&&RS.held+RS.intakeQ.length<RP.cap){const T=intakeThroat(),c=Math.cos(P.th),s=Math.sin(P.th),x=T.ax-.003,y=[0,.18,-.18,.08,-.08][refillCaptured%5];
+          const o={x:P.x+x*c-y*s,y:P.y+x*s+y*c,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,st:'floor'};
+          if(intakeCapture(o,y)){balls.push(o);refillCaptured++;}}
+        stepHopper(.004);
+      }
+      result.refill={held:RS.held,pending:RS.intakeQ.length,captured:refillCaptured,conserved:balls.length===count0+refillCaptured&&new Set(balls).size===balls.length&&RS.held+RS.intakeQ.length<=RP.cap};
+      return result;
     });
   }
   console.log(JSON.stringify(results));assert.deepEqual(errors,[]);
-  for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.004*r.surfaceSpeed,'intake displacement stays below the surface-speed distance per step');assert.ok(r.shot>=r.held&&r.left===0&&r.feeding===0,key+' must fire its naturally collected fuel: '+JSON.stringify(r));}
+  for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.004*r.surfaceSpeed,'intake displacement stays below the surface-speed distance per step');assert.ok(r.shot>=r.held&&r.left===0&&r.feeding===0,key+' must fire its naturally collected fuel: '+JSON.stringify(r));assert.ok(r.refill.held>=r.capacity*.75&&r.refill.conserved,key+' must refill after shooting without a stale jam: '+JSON.stringify(r.refill));}
   console.log('PASS sustained intake, usable capacity, conservation and complete shooting cycle ERRORS []');
 }finally{await browser.close();}

@@ -12,12 +12,21 @@ node cfedge.test.mjs || fail=1
 node cadquality.mjs || fail=1
 node cadimportgeometry.test.mjs || fail=1
 node fuelview.test.mjs || fail=1
+node fuelgrid.test.mjs || fail=1
+node fuelphysics.test.mjs || fail=1
 node intakechannel.test.mjs || fail=1
+node intakephysics.test.mjs || fail=1
+node hopperphysics.test.mjs || fail=1
+node drivephysics.test.mjs || fail=1
 node interior.test.mjs || fail=1
 node shotcalibration.test.mjs || fail=1
 node poseaddition.test.mjs || fail=1
 node robotroom.test.mjs || fail=1
 node robotcontacts.test.mjs || fail=1
+node contactcache.test.mjs || fail=1
+node snapshotphysics.test.mjs || fail=1
+node netinterpolation.test.mjs || fail=1
+run netinteractions.mjs "$D"
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run full.mjs "$D" $r $f; done; done
 run intk.mjs "$D" 5829
 run intk.mjs "$D" 9995
@@ -83,6 +92,7 @@ run robotswap.mjs "$D"
 run robotedit.mjs "$D"
 run importimprovements.mjs "$D"
 run fueltransfer.mjs "$D"
+run intakemotion.mjs "$D"
 run intakeflow.mjs "$D"
 run intakerelease.mjs "$D"
 run intakecapture.mjs "$D"

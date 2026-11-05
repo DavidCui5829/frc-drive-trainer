@@ -35,6 +35,9 @@ try{
  await B.evaluate(()=>{window.__received=[];const orig=netClientData;window.netClientData=(d,at)=>{orig(d,at);const q=ONL.snaps.at(-1);if(d.t==='s'&&q?.s.k===d.k){__received.push({k:d.k,B:Array.from(q.B)});if(__received.length>600)__received.shift();}};
   window.__ap=()=>{const t=performance.now()/1000;RS.want=true;return {lx:.2*Math.sin(t*1.9),ly:.2*Math.cos(t*1.9),rx:0};};closeMenu();paused=false;
  });
+ // The fixture deliberately teleports the host before driving. Start smoothness timing after that placement
+ // reaches the displayed remote; a fixed sleep alone sometimes measured the intentional 3.8 m placement jump.
+ await B.waitForFunction(()=>{const c=SPLIT.c.find(c=>c.netId===0);return c&&c.player.x>6;},null,{timeout:30000});
  await B.waitForTimeout(3000);
  const movement=await B.evaluate(async()=>{const c=SPLIT.c.find(c=>c.netId===0),steps=[];let before=null;await new Promise(ok=>{const start=performance.now();function frame(){const p=c.player;if(before)steps.push(Math.hypot(p.x-before[0],p.y-before[1]));before=[p.x,p.y];if(performance.now()-start<7000)requestAnimationFrame(frame);else ok();}frame();});const mean=steps.reduce((a,b)=>a+b,0)/steps.length;return {frames:steps.length,frozen:steps.filter(d=>d<mean*.1).length/steps.length,max:Math.max(...steps),mean,delay:ONL.delay,rtt:ONL.rtt,stats:__wire,ks:NETSTAT.ks.length,state:__rtc.connectionState};});
  const snapshots=await B.evaluate(()=>__received),fuel=await A.evaluate(snapshots=>{let same=0,different=0,missing=0;for(const s of snapshots){const h=__hostB.get(s.k);if(!h){missing++;continue;}h.length===s.B.length&&h.every((v,i)=>v===s.B[i])?same++:different++;}return {same,different,missing};},snapshots);

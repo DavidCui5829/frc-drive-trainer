@@ -1,3 +1,25 @@
+> **Nov 5 drivebase follow-up:** see [DRIVEBASE_REVIEW.md](DRIVEBASE_REVIEW.md), current branch
+> `codex/drivebase-review`. It includes the completed intake/hopper work. Tire-load conservation and steering
+> braking/current accounting fixes pass numerical and serial application checks, including final 2910 CAD scoring.
+> Both reviews are ready for the combined production release; see the review docs and work/ release receipt.
+
+> **Nov 5 intake/hopper follow-up:** see [INTAKE_HOPPER_REVIEW.md](INTAKE_HOPPER_REVIEW.md), on
+> `codex/intake-hopper-review`, based on main `4c37450`. Missing intake frame forces and a stalled-ball teleport
+> are fixed, with new numerical regressions. Serial checks including fill/shoot/refill and real 2910 CAD pass.
+> The owner next requested a drivebase physics review; complete that before the final combined production release.
+
+> **Nov 5 physics review:** the multiplayer update is deployed to production (`e43f5a8`, build `b94178f37e77`),
+> Vercel deployment `dpl_8DUyFNmjqRtydpKLipBwa9hsFVUg`; Cloudflare Worker and Pages checks both succeeded.
+> The subsequent physics review and release checkpoint is on `codex/physics-review`; see [PHYSICS_REVIEW.md](PHYSICS_REVIEW.md).
+> This is the current checkpoint; the older Nov 3 deployment/review instructions below are historical.
+
+> **Current deployment policy (owner, Nov 5):** test, commit and deploy directly to production on Vercel and
+> Cloudflare. No more preview deployments or preview approval. This supersedes historical review gates below.
+
+> **Nov 5 multiplayer follow-up:** current work starts from main `7908182`, on
+> `codex/multiplayer-interactions`. See [MULTIPLAYER_INTERACTIONS_CHECKPOINT.md](MULTIPLAYER_INTERACTIONS_CHECKPOINT.md)
+> for current implementation, validation and preview status. The older deployment statements below describe Nov 3.
+
 # Handoff: open work on the drive trainer (updated 2026-11-03)
 
 For whoever picks this up next (person or AI). Read `CLAUDE.md` and `docs/DEVELOPMENT_STANDARDS.md` first. All of the

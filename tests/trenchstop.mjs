@@ -11,7 +11,7 @@ const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue'}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
-await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&LD.done,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player,out={};const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%200===0)f();}};
   let barX=null;for(let x=3.9;x<5.4&&barX===null;x+=0.005)if(fieldTop(x,0.66)>0&&fieldLow(x,0.66)>=0.45&&fieldLow(x,0.66)<=0.7)barX=x;out.barX=+barX.toFixed(3);
@@ -21,7 +21,7 @@ const R=await page.evaluate(()=>{const P=player,out={};const run=(sec,f)=>{for(l
   const go=(shoot,push)=>{let ap={lx:0,ly:-0.7,rx:0},t=0;window.__ap=()=>{RS.want=false;RS.shoot=shoot;t+=0.02;return t<push?ap:{lx:0,ly:0,rx:0};};
     spawnBalls();rebuildBallMesh();P.x=3.2;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;RS.deploy=0;run(0.2);preloadFuel(16);const s0=GAME.shotsFired;
     let xmax=0,hf=-9,modes=new Set();run(5,()=>{xmax=Math.max(xmax,P.x);hf=Math.max(hf,hoodFront());if(shoot)modes.add(RS.shot.mode);});window.__ap=null;
-    return {xmax:+xmax.toFixed(3),gap:+(barX-hf).toFixed(3),modes:[...modes],shots:GAME.shotsFired-s0,hood:+RS.hood.toFixed(2)};};
+    return {xmax:+xmax.toFixed(3),gap:+(barX-hf).toFixed(3),modes:[...modes],shots:GAME.shotsFired-s0,hood:+RS.hoodDeg.toFixed(2)};};
   out.shooting=go(true,0.9);out.pushOn=go(true,5);out.driving=go(false,5);
   // shoved by the defender (driving into it at full power) toward the trench while aiming: the hood holds at the bar
   {const D=defender,brain=window.defenderBrain;window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};spawnBalls();rebuildBallMesh();P.x=3.7;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;run(0.3);preloadFuel(8);
