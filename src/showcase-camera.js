@@ -1,42 +1,18 @@
-/* Fixed field camera. Robot dimensions affect diagnostics, never framing. */
-const stableShowcaseCameraFrames=new WeakMap();
-function frameStableShowcaseCamera({camera,width,height,compact,position,box,heading=.45}){
+/* Static, elevated whole-field menu view. Framing never depends on robot models. */
+function frameStableShowcaseCamera({camera,width,height}){
   if(!camera||!width||!height)return null;
-  const key=[width,height,compact,position.x,position.y,position.z].join('|');
-  let frame=stableShowcaseCameraFrames.get(camera);
-  if(frame?.key!==key){
-    // Metre dimensions of the approved 5829 closeup. A fixed reference keeps the
-    // field stationary when switching to a taller or wider imported robot.
-    const reference=new THREE.Box3(new THREE.Vector3(-.823/2,0,-.95/2),new THREE.Vector3(.823/2,.570,.95/2));
-    const center=position.clone().add(new THREE.Vector3(0,.570/2,0));
-    const offset=new THREE.Vector3(8,6.5,8);
-    camera.position.copy(center).add(offset);camera.lookAt(center);camera.updateMatrixWorld(true);
-    const corner=new THREE.Vector3(),rotation=new THREE.Matrix4();
-    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-    // Retain the approved closeup's original envelope, calculated only on resize.
-    for(let i=0;i<16;i++){
-      rotation.makeRotationY(i*Math.PI/8);
-      for(const x of [reference.min.x,reference.max.x])for(const y of [reference.min.y,reference.max.y])for(const z of [reference.min.z,reference.max.z]){
-        corner.set(x,y,z).applyMatrix4(rotation).add(position).applyMatrix4(camera.matrixWorldInverse);
-        minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);
-      }
-    }
-    const aspect=width/height;
-    const halfWidth=Math.max((maxX-minX)/(2*(compact?.6:.33)),(maxY-minY)*aspect/(2*(compact?.46:.48)),1);
-    const halfHeight=halfWidth/aspect;
-    camera.left=-halfWidth;camera.right=halfWidth;camera.top=halfHeight;camera.bottom=-halfHeight;
-    const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0),up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
-    const target=center.clone().addScaledVector(right,-(compact?0:.35)*halfWidth).addScaledVector(up,-(compact?.12:-.04)*halfHeight);
-    camera.position.copy(target).add(offset);camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-    frame={key,halfWidth,halfHeight};stableShowcaseCameraFrames.set(camera,frame);
+  const center=new THREE.Vector3(0,.65,0),direction=new THREE.Vector3(-12,10,-16).normalize();
+  camera.aspect=width/height;camera.fov=50;camera.near=.1;camera.far=150;
+  camera.position.copy(center).add(direction);camera.lookAt(center);camera.updateMatrixWorld(true);
+  const rotation=new THREE.Matrix4().extractRotation(camera.matrixWorldInverse);
+  const tan=Math.tan(THREE.MathUtils.degToRad(camera.fov/2)),corner=new THREE.Vector3();
+  let distance=0;
+  // Include the complete perimeter and hub tops, with room around every edge.
+  for(const x of [-L/2-.35,L/2+.35])for(const y of [0,3.2])for(const z of [-W/2-.35,W/2+.35]){
+    corner.set(x,y,z).sub(center).applyMatrix4(rotation);
+    distance=Math.max(distance,Math.abs(corner.x)/(tan*camera.aspect)+corner.z,Math.abs(corner.y)/tan+corner.z);
   }
-  if(!box||box.isEmpty())return null;
-  // Measure the actual model at its held heading without changing camera or scale.
-  const corner=new THREE.Vector3(),rotation=new THREE.Matrix4().makeRotationY(heading);
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
-  for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])for(const z of [box.min.z,box.max.z]){
-    corner.set(x,y,z).applyMatrix4(rotation).add(position).applyMatrix4(camera.matrixWorldInverse);
-    minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);
-  }
-  return {width:(maxX-minX)/(frame.halfWidth*2),height:(maxY-minY)/(frame.halfHeight*2)};
+  camera.position.copy(center).addScaledVector(direction,distance*1.08);
+  camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  return {width:1,height:1,distance:distance*1.08};
 }

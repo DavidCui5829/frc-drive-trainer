@@ -1,11 +1,11 @@
 /* Online pre-match fits the active room/field section; original networking controls stay intact. */
 #menu #scr-online{overflow:hidden;scroll-padding:0}
-#menu #scr-online>.msingle{grid-template-columns:minmax(370px,1fr) minmax(0,1.25fr);align-items:start;gap:12px}
+#menu #scr-online>.msingle{grid-template-columns:minmax(320px,380px) minmax(0,1fr);align-items:start;gap:16px}
 #menu #scr-online>.msingle>div{min-width:0;min-height:0}
 #menu #scr-online #onSetup{min-width:0;gap:0}
 #menu #scr-online #netCard{padding:0 12px 10px;margin-bottom:8px!important}
-#menu #scr-online #netCard>h3{padding:8px 12px;margin:0 -12px 8px;font-size:13px}
-#menu #scr-online #netCard>p{font-size:12px;line-height:1.4;margin:0 0 8px}
+#menu #scr-online #netCard>h3{padding:7px 12px;margin:0 -12px 8px;font:600 13px/1.4 Inter,"Segoe UI",sans-serif}
+#menu #scr-online #netCard>p{font-size:12px;line-height:1.5;max-width:65ch;margin:0 0 12px;color:#bdc7d6}
 #menu #scr-online .netrow{gap:7px;margin:5px 0;font-size:12px;min-width:0}
 #menu #scr-online .netrow .mlab{font-size:12px}
 #menu #scr-online #netIdle{display:flex;flex-wrap:nowrap;gap:6px;margin:6px 0}
@@ -27,9 +27,16 @@
 #menu #scr-online #netWait{font-size:12px;line-height:1.4;flex-wrap:wrap;gap:6px}
 #menu #scr-online #onSetup>.mlab{font-size:12px;margin-bottom:4px}
 #menu #scr-online #onSetup>.mseg2{gap:5px;margin-bottom:7px}
-#menu #scr-online #onSetup>.mseg2 button{font-size:12px;min-height:32px;padding:5px 9px}
-#menu #scr-online #onPrev{height:85px;margin-bottom:7px!important}
-#menu #scr-online #onAll{gap:6px;margin-bottom:7px}
+#menu #scr-online #onSetup>.mseg2 button{font-size:12px;min-height:34px;padding:6px 10px}
+#menu #scr-online :is(#onRob,#lbyRobs) button:not([aria-pressed=true]){background:transparent;border-color:transparent;color:#c6cfdd}
+#menu #scr-online :is(#onRob,#lbyRobs) button:not([aria-pressed=true]):hover{background:#303640;border-color:#606874;color:#fff}
+/* The controls already name their robot/alliance and announce pressed state. */
+#menu #scr-online #onSetup>.mlab,
+#menu #scr-online #netCard>.netrow>.mlab,
+#menu #scr-online .lby-mei>.netrow>.mlab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#menu #scr-online #onAll button[aria-pressed=true]::after{content:none}
+#menu #scr-online #onPrev{height:110px;margin-bottom:10px!important}
+#menu #scr-online #onAll{gap:6px;margin-bottom:10px}
 #menu #scr-online #onAll button{min-height:34px;font-size:12px;padding:6px 10px}
 #menu #scr-online #onSt .lb{font-size:12px}
 #menu #scr-online #onStartSlot #startMap{max-height:31vh}
@@ -61,8 +68,18 @@
 #menu #scr-online .lby-rob span{font-size:12px}
 #menu #scr-online .lby-mei .mseg2{margin:6px 0;gap:4px}
 #menu #scr-online .lby-mei .mseg2 button{font-size:12px;min-height:32px;padding:5px 8px}
-#menu #scr-online>.mfoot2{box-sizing:border-box;gap:7px;min-height:0;flex-wrap:wrap}
-#menu #scr-online>.mfoot2 .mbig2{height:38px;min-height:38px;min-width:0;padding:5px 13px;font-size:12px;line-height:1.2;white-space:normal}
+#menu #scr-online>.mfoot2{box-sizing:border-box;gap:8px;min-height:44px;flex-wrap:wrap}
+#menu #scr-online>.mfoot2 .mbig2{height:auto;min-height:40px;min-width:104px;padding:8px 16px;font:600 13px/1.4 Inter,"Segoe UI",sans-serif;white-space:normal}
+
+@media(min-width:1100px) and (min-height:780px){
+  /* Idle setup stays compact; the field receives the useful remaining width. */
+  #menu #scr-online #onPrev{height:160px;margin-bottom:12px!important}
+  #menu #scr-online #netCard{margin-bottom:12px!important}
+  #menu #scr-online #onStartSlot #startMap{max-height:calc(100dvh - 300px);height:auto;aspect-ratio:2.05}
+  #menu #scr-online #onStartSlot .elastic-widget{margin-bottom:0}
+  /* Six occupied seats need more reading space than the idle room form. */
+  #menu #scr-online>.msingle:has(#onLobby:not([hidden])){grid-template-columns:minmax(500px,.9fr) minmax(0,1.2fr)}
+}
 
 @media(max-width:1099px),(max-height:779px){
   #menu #scr-online #onSetup{display:grid;grid-template-columns:minmax(350px,1.25fr) minmax(220px,1fr);column-gap:14px;align-content:start;align-items:start}
@@ -85,8 +102,8 @@
   #menu #scr-online #netCard>p{display:none}
   #menu #scr-online #netCard .netrow{margin:3px 0}
   #menu #scr-online #netIdle{margin:4px 0;gap:5px}
-  #menu #scr-online #netIdle button{padding:5px 8px;min-height:32px}
-  #menu #scr-online #netCodeIn{min-height:32px;width:72px;flex:1;max-width:90px}
+  #menu #scr-online #netIdle button{padding:7px 10px;min-height:40px}
+  #menu #scr-online #netCodeIn{min-height:40px;width:72px;flex:1;max-width:90px}
   #menu #scr-online :is(#netRoomsBox,#netChkBox){margin-top:6px}
   #menu #scr-online #netRooms{max-height:80px}
   #menu #scr-online #netChk>.nc-d{display:none}
@@ -119,7 +136,8 @@
   #menu #scr-online .lby-mei .mseg2{margin:5px 0}
   #menu #scr-online .lby-mei .netrow{margin:3px 0}
   #menu #scr-online>.mfoot2{gap:5px;padding:8px 12px;margin-top:6px}
-  #menu #scr-online>.mfoot2 .mbig2{height:34px;min-height:34px;flex:1 1 calc(33.333% - 5px);padding:4px 7px;font-size:12px}
+  #menu #scr-online>.mfoot2 .mbig2{height:auto;min-height:44px;min-width:0;flex:1 1 calc(33.333% - 5px);padding:8px 10px;font-size:13px}
+  #menu #scr-online #onFootIdle .mbig2{flex:0 0 auto;min-width:104px}
   #menu #scr-online>.mfoot2 .go{flex-basis:calc(50% - 5px)}
   #menu #scr-online>.mfoot2 .sp{display:none}
   #menu #scr-online>.elastic-status{font-size:12px;line-height:1.25;padding:4px 0}

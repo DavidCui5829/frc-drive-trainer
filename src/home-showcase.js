@@ -1,142 +1,100 @@
-/* Real 3D menu presentation. Gameplay robot, physics and input state are never changed. */
+/* Static presentation field only. No gameplay robot, physics or field material is changed. */
 const showcaseCanvas=document.getElementById('homeShowcase');
 document.getElementById('showcaseRobot')?.remove();
+document.querySelector('.showcase-info')?.remove();
 document.body.appendChild(showcaseCanvas);
 const menuForcedColors=matchMedia('(forced-colors: active)');
-const showcase={renderer:null,scene:null,camera:null,field:null,robot:null,key:null,ready:false,width:0,height:0,dirty:true,lastRender:0,lastClock:0,elapsed:0,angle:0,phase:'loading',raf:0,modelCache:new Map(),location:{x:2.1,y:2.4,height:0},stats:{renders:0,fieldRenders:0,robotRenders:0,completedTurns:0,completedCycles:0,holdingRendersSkipped:0,coveredMainRendersSkipped:0,modelMeshCount:0}};
-const menuHoldDuration=8000,menuDriveDuration=4500,menuFrameInterval=1000/30,menuStartAngle=.45;
+const showcase={renderer:null,scene:null,camera:null,field:null,ready:false,width:0,height:0,dirty:true,raf:0,phase:'field',stats:{renders:0,fieldRenders:0,robotRenders:0,coveredMainRendersSkipped:0}};
 const showcaseScreens=['home','solo','multiplayer','robot','leader','replays','drills','autos','rimport','news','rules','robots'];
 function sceneWanted(){return (menuOpen&&showcaseScreens.includes(mScreen))||settingsOpen();}
 function showcaseVisible(){return sceneWanted()&&!document.hidden&&!helpOpen&&!planOpen&&!menuForcedColors.matches&&document.getElementById('nameDlg').hidden;}
-function mergeShowcaseStats(result){const values=result?.stats||result;if(values&&typeof values==='object')for(const [key,value] of Object.entries(values))if(typeof value==='number'&&Number.isFinite(value))showcase.stats[key]=value;}
 function initShowcase(){
-  if(showcase.renderer)return;
-  const view=new THREE.WebGLRenderer({canvas:showcaseCanvas,antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
-  view.outputEncoding=THREE.sRGBEncoding;view.toneMapping=THREE.ACESFilmicToneMapping;view.toneMappingExposure=1.1;
-  const world=new THREE.Scene();world.background=new THREE.Color(0x24272c);
-  world.add(new THREE.HemisphereLight(0xffffff,0x45484d,.9));
-  const key=new THREE.DirectionalLight(0xffffff,1.4);key.position.set(3,7,5);world.add(key);
-  const rim=new THREE.DirectionalLight(0xd9e0ed,1.1);rim.position.set(-5,4,-3);world.add(rim);
-  const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x272a2f,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;world.add(floor);
-  const contact=new THREE.Mesh(new THREE.CircleGeometry(.48,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.18,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.position.copy(fp(showcase.location.x,showcase.location.y,.001));world.add(contact);
-  Object.assign(showcase,{renderer:view,scene:world,contact,camera:new THREE.OrthographicCamera(-1,1,1,-1,.1,100)});
+ if(showcase.renderer)return;
+ const view=new THREE.WebGLRenderer({canvas:showcaseCanvas,antialias:true,alpha:false,powerPreference:'low-power',preserveDrawingBuffer:true});
+ view.outputEncoding=THREE.sRGBEncoding;view.toneMapping=THREE.ACESFilmicToneMapping;view.toneMappingExposure=.85;
+ const world=new THREE.Scene();world.background=new THREE.Color(0x17191e).convertSRGBToLinear();
+ world.add(new THREE.HemisphereLight(0xffffff,0x202532,.38));
+ const light=new THREE.DirectionalLight(0xffffff,.9);light.position.set(-3,12,-6);world.add(light);
+ const fill=new THREE.DirectionalLight(0xd9e0ed,.22);fill.position.set(6,5,4);world.add(fill);
+ // The surrounding floor is a neutral backdrop, not another brightly lit field surface.
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshBasicMaterial({color:new THREE.Color(0x17191e).convertSRGBToLinear(),toneMapped:false}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;world.add(floor);
+ Object.assign(showcase,{renderer:view,scene:world,camera:new THREE.PerspectiveCamera(40,1,.1,150)});
+}
+function addMenuHubLights(){
+ let count=0;
+ for(const hub of HUBLIGHTS){
+  const color=hub.al==='blue'?0x287bff:0xff3939;
+  const material=new THREE.MeshBasicMaterial({color:new THREE.Color(color).convertSRGBToLinear(),toneMapped:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+  for(const panel of hub.panels){
+   // Reuse immutable CAD diffuser geometry; material and transform belong to this scene.
+   panel.updateWorldMatrix(true,false);
+   const copy=new THREE.Mesh(panel.geometry,material);panel.matrixWorld.decompose(copy.position,copy.quaternion,copy.scale);
+   copy.name='Menu '+hub.al+' hub light';copy.renderOrder=1;showcase.scene.add(copy);count++;
+  }
+  const light=new THREE.PointLight(color,.9,3.8,2);light.position.copy(fp(hub.h.x,hub.h.y,1.5));showcase.scene.add(light);
+ }
+ showcase.stats.hubLightPanels=count;
 }
 function addShowcaseField(){
-  if(showcase.field||!FIELD3D)return;
-  const result=makeMenuField(FIELD3D),field=result.field;mergeShowcaseStats(result);
-  if(typeof repairMenuNetHolders==='function')mergeShowcaseStats(repairMenuNetHolders(field));
-  if(typeof fillMenuTagHolders==='function')mergeShowcaseStats(fillMenuTagHolders(field));
-  showcase.scene.add(field);showcase.scene.add(createMenuCarpet());showcase.field=field;showcase.dirty=true;
-}
-function showcaseKeys(){const keys=typeof getMenuShowcaseRoster==='function'?getMenuShowcaseRoster():ROSTER.filter(key=>ROBOTS[key]?.kind!=='none');return [...new Set(keys)].filter(key=>typeof key==='string'&&ROBOTS[key]&&RINFO[key]);}
-function visibleModelBounds(root){
-  const box=new THREE.Box3(),scratch=new THREE.Vector3();let meshes=0;root.updateMatrixWorld(true);
-  const visit=node=>{if(!node.visible)return;const geometry=node.isMesh&&node.geometry,position=geometry?.attributes?.position;
-    if(position?.count){meshes++;if(geometry.boundingBox)box.union(geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));else{const array=position.array,q=position.normalized?({Int16Array:32767,Uint16Array:65535,Int8Array:127,Uint8Array:255})[array.constructor.name]||1:1;for(let i=0;i<position.count;i++)box.expandByPoint(scratch.set(position.getX(i)/q,position.getY(i)/q,position.getZ(i)/q).applyMatrix4(node.matrixWorld));}}
-    for(const child of node.children)visit(child);
-  };visit(root);return {box,meshes};
-}
-function prepareShowcaseRobot(key){
-  const original=pvObj(key);if(!original)return null;const prior=showcase.modelCache.get(key);if(prior?.source===original)return prior;
-  const model=original.clone(true);
-  // PV hides nonselected roots. Inheriting that flag produced an empty preview/shadow.
-  model.visible=true;model.position.set(0,0,0);model.rotation.set(0,0,0);
-  const bounds=visibleModelBounds(model),size=bounds.box.getSize(new THREE.Vector3());
-  if(!bounds.meshes||bounds.box.isEmpty()||![size.x,size.y,size.z].every(Number.isFinite)||Math.max(size.x,size.y,size.z)<.1)return null;
-  const center=bounds.box.getCenter(new THREE.Vector3()),group=new THREE.Group();
-  // Preserve original metre scale. Only center the existing model and put its base on carpet.
-  model.position.set(-center.x,-bounds.box.min.y,-center.z);group.add(model);
-  const localBox=bounds.box.clone().translate(new THREE.Vector3(-center.x,-bounds.box.min.y,-center.z));
-  const prepared={source:original,group,box:localBox,size,meshes:bounds.meshes};if(prior?.group===showcase.robot)showcase.scene.remove(prior.group);showcase.modelCache.set(key,prepared);return prepared;
-}
-function showRobot(key){
-  const prepared=prepareShowcaseRobot(key);if(!prepared)return false;
-  if(showcase.robot!==prepared.group){if(showcase.robot)showcase.scene.remove(showcase.robot);showcase.scene.add(prepared.group);}
-  showcase.robot=prepared.group;showcase.robot.visible=true;showcase.robot.position.copy(fp(showcase.location.x,showcase.location.y,showcase.location.height));
-  showcase.robot.rotation.set(0,menuStartAngle,0);showcase.key=key;showcase.elapsed=0;showcase.angle=0;showcase.lastClock=0;showcase.dirty=true;showcase.phase=reducedMotion.matches?'idle':'entering';
-  showcase.stats.modelMeshCount=prepared.meshes;showcase.stats.modelBounds={width:prepared.size.x,height:prepared.size.y,depth:prepared.size.z};
-  const info=RINFO[key];document.getElementById('showcaseNumber').textContent=info.num;document.getElementById('showcaseName').textContent=info.name;document.getElementById('showcaseLocation').textContent=info.loc;document.getElementById('showcaseLoading').hidden=true;
-  frameShowcaseCamera(prepared);applyShowcaseDrive();return true;
-}
-function frameShowcaseCamera(prepared=showcase.modelCache.get(showcase.key)){
-  if(!prepared||!showcase.width||!showcase.height)return;
-  showcase.stats.modelScreenFraction=frameStableShowcaseCamera({camera:showcase.camera,width:showcase.width,height:showcase.height,compact:innerWidth<701,position:fp(showcase.location.x,showcase.location.y,showcase.location.height),box:prepared.box,heading:menuStartAngle});
+ if(showcase.field||!FIELD3D)return;
+ const field=FIELD3D.clone(true),materialClones=new Map();
+ const cloneMaterial=material=>{
+  if(!materialClones.has(material)){const copy=material.clone();copy.onBeforeCompile=()=>{};copy.customProgramCacheKey=()=> 'menu-snapshot';materialClones.set(material,copy);}
+  return materialClones.get(material);
+ };
+ const prepare=root=>{root.visible=true;root.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=Array.isArray(mesh.material)?mesh.material.map(cloneMaterial):cloneMaterial(mesh.material);mesh.castShadow=false;mesh.receiveShadow=false;});return root;};
+ prepare(field);
+ // Retain alliance color under the menu's lighting instead of washing the CAD plastics out.
+ const coloredMaterials=new Set();
+ field.traverse(mesh=>{if(!mesh.isMesh)return;for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+  if(!material||coloredMaterials.has(material))continue;
+  const color=material.name==='c_0_0_100'?0x194fcb:material.name==='c_100_0_0'?0xd12b3a:null;
+  if(color!==null){material.color.set(color).convertSRGBToLinear();material.roughness=.85;material.metalness=0;coloredMaterials.add(material);}
+ }});
+ showcase.scene.add(field);
+ if(window.CARPET)showcase.scene.add(prepare(window.CARPET.clone(true)));
+ // Reuse the actual simulator venue, with its existing drapes, crowd and trusses.
+ showcase.scene.add(prepare(arena.clone(true)));
+ showcase.field=field;
+ addMenuHubLights();showcase.dirty=true;
 }
 function resizeShowcase(){
-  const compact=innerWidth<701,w=innerWidth,h=compact&&!settingsOpen()&&['home','solo','multiplayer','robot'].includes(mScreen)?400:innerHeight;if(w===showcase.width&&h===showcase.height)return false;
-  showcase.width=w;showcase.height=h;showcase.renderer.setPixelRatio(Math.min(1,1600/w));showcase.renderer.setSize(w,h,false);showcaseCanvas.style.height=h+'px';showcase.dirty=true;frameShowcaseCamera();return true;
-}
-function showcaseDriveRoute(origin,phase,progress){
-  const t=Math.max(0,Math.min(1,progress));
-  if(phase==='entering')return {x:origin.x,y:6.7+(origin.y-6.7)*t,height:origin.height};
-  if(phase!=='leaving')return {...origin};
-  // Actual REBUILT front trench: x4.03–5.22, y0–1.285. First move
-  // along the clear alliance carpet, round the corner, then cross at its centre.
-  // The short quarter-circle joins both straights tangentially without overshoot.
-  const laneY=1.285/2,radius=.4,cornerY=laneY+radius,cornerX=origin.x+radius;
-  const first=origin.y-cornerY,arc=Math.PI*radius/2,last=6.5-cornerX;
-  const distance=t*(first+arc+last);
-  if(distance<=first)return {x:origin.x,y:origin.y-distance,height:origin.height};
-  if(distance<first+arc){
-    const angle=Math.PI+(distance-first)/radius;
-    return {x:cornerX+radius*Math.cos(angle),y:cornerY+radius*Math.sin(angle),height:origin.height};
-  }
-  return {x:cornerX+distance-first-arc,y:laneY,height:origin.height};
-}
-function applyShowcaseDrive(){
-  const origin=showcase.location,time=reducedMotion.matches?1:Math.min(1,showcase.elapsed/menuDriveDuration);
-  // A short motor-like start/stop, then steady travel. Avoid the long ease-in/out
-  // that makes a swerve robot appear to float; 84% of travel time is constant speed.
-  const ramp=.08,t=time<ramp?time*time/(2*ramp*(1-ramp)):time>1-ramp?1-(1-time)*(1-time)/(2*ramp*(1-ramp)):(time-ramp/2)/(1-ramp);
-  const {x,y,height}=showcaseDriveRoute(origin,reducedMotion.matches?'idle':showcase.phase,t);
-  showcase.robot.position.copy(fp(x,y,height));showcase.robot.rotation.set(0,menuStartAngle,0);
-  if(showcase.contact)showcase.contact.position.copy(fp(x,y,.001));
-  showcase.drivePosition={x,y,height};
-}
-function advanceShowcaseTurn(now){
-  if(reducedMotion.matches){showcase.lastClock=0;showcase.phase='idle';showcase.robot.rotation.set(0,menuStartAngle,0);applyShowcaseDrive();return;}
-  if(showcase.phase==='idle'){showcase.phase='holding';showcase.elapsed=0;}
-  if(!showcase.lastClock){showcase.lastClock=now;applyShowcaseDrive();return;}
-  showcase.elapsed+=Math.max(0,now-showcase.lastClock);showcase.lastClock=now;
-  if(showcase.phase==='entering'&&showcase.elapsed>=menuDriveDuration){showcase.phase='holding';showcase.elapsed=0;}
-  if(showcase.phase==='holding'){
-    if(showcase.elapsed>=menuHoldDuration){showcase.stats.completedCycles++;showcase.phase='leaving';showcase.elapsed=0;}
-  }else if(showcase.phase==='leaving'&&showcase.elapsed>=menuDriveDuration){
-    const keys=showcaseKeys(),current=keys.indexOf(showcase.key);let replaced=false;
-    for(let i=1;i<=keys.length;i++)if(showRobot(keys[(current+i+keys.length)%keys.length])){replaced=true;break;}
-    if(!replaced)showcase.elapsed=menuDriveDuration;
-  }
-  applyShowcaseDrive();
+ const w=innerWidth,h=innerHeight;if(w===showcase.width&&h===showcase.height)return;
+ showcase.width=w;showcase.height=h;showcase.renderer.setPixelRatio(Math.min(1,1600/w));showcase.renderer.setSize(w,h,false);showcaseCanvas.style.height=h+'px';
+ frameStableShowcaseCamera({camera:showcase.camera,width:w,height:h});showcase.dirty=true;
 }
 function drawShowcase(now=performance.now(),force=false){
-  if(!showcaseVisible()||!LD.done)return;
-  try{
-    initShowcase();pvLoadAll();addShowcaseField();if(!showcase.field)return;resizeShowcase();const keys=showcaseKeys();if(!keys.length)return;
-    if(!showcase.robot||!keys.includes(showcase.key))for(const key of keys)if(showRobot(key))break;if(!showcase.robot)return;
-    if(!force&&!showcase.dirty&&now-showcase.lastRender<menuFrameInterval)return;if(reducedMotion.matches&&!force&&!showcase.dirty&&showcase.ready)return;
-    const previousPhase=showcase.phase;
-    if(showcase.ready)advanceShowcaseTurn(now);
-    // Holding has no visual changes: advance the clock without redrawing the scene.
-    if(!force&&!showcase.dirty&&previousPhase==='holding'&&showcase.phase==='holding'){showcase.lastRender=now;showcase.stats.holdingRendersSkipped++;return;}
-    showcase.renderer.render(showcase.scene,showcase.camera);showcase.lastRender=now;showcase.dirty=false;showcase.ready=true;showcase.stats.renders++;showcase.stats.fieldRenders++;showcase.stats.robotRenders++;
-    if(!showcase.lastClock&&!reducedMotion.matches)showcase.lastClock=now;
-  }catch(error){document.getElementById('showcaseLoading').textContent='Robot preview unavailable';if(!showcase.errorReported){console.warn('Menu showcase:',error.message);showcase.errorReported=true;}}
+ if(!showcaseVisible()||!LD.done)return;
+ try{
+  initShowcase();addShowcaseField();if(!showcase.field)return;resizeShowcase();
+  if(!force&&!showcase.dirty&&showcase.ready)return;
+  showcase.renderer.render(showcase.scene,showcase.camera);showcase.dirty=false;showcase.ready=true;showcase.stats.renders++;showcase.stats.fieldRenders++;
+ }catch(error){if(!showcase.errorReported){console.warn('Menu field:',error.message);showcase.errorReported=true;}}
 }
-function stopShowcase(){if(showcase.raf)cancelAnimationFrame(showcase.raf);showcase.raf=0;showcase.lastClock=0;if(!showcase.ready)showcase.phase='loading';}
-function showcaseFrame(now){showcase.raf=0;if(!showcaseVisible()){showcase.lastClock=0;return;}drawShowcase(now);if(showcaseVisible()&&(!reducedMotion.matches||!showcase.ready))showcase.raf=requestAnimationFrame(showcaseFrame);}
+function stopShowcase(){if(showcase.raf)cancelAnimationFrame(showcase.raf);showcase.raf=0;}
+function showcaseFrame(now){showcase.raf=0;if(!showcaseVisible())return;drawShowcase(now);if(!showcase.ready)showcase.raf=requestAnimationFrame(showcaseFrame);}
 function syncShowcase(){
-  const wanted=sceneWanted();showcaseCanvas.hidden=!wanted;document.body.classList.toggle('showcase-active',wanted);document.body.classList.toggle('showcase-settings',settingsOpen());if(!showcaseVisible()){stopShowcase();return;}
-  drawShowcase(performance.now(),true);if(!showcase.raf&&(!reducedMotion.matches||!showcase.ready))showcase.raf=requestAnimationFrame(showcaseFrame);
+ const wanted=sceneWanted();showcaseCanvas.hidden=!wanted;document.body.classList.toggle('showcase-active',wanted);document.body.classList.toggle('showcase-settings',settingsOpen());
+ if(!showcaseVisible()){stopShowcase();return;}
+ drawShowcase(performance.now(),true);if(!showcase.ready&&!showcase.raf)showcase.raf=requestAnimationFrame(showcaseFrame);
 }
 const baseShowcaseNav=nav;nav=function(screen,push){baseShowcaseNav(screen,push);syncShowcase();};window.nav=nav;
-const baseShowcaseFrame=menuFrame;menuFrame=function(now,dt){baseShowcaseFrame(now,dt);if(showcaseVisible()&&!window.__noDraw)drawShowcase(now);};
+const baseShowcaseFrame=menuFrame;menuFrame=function(now,dt){baseShowcaseFrame(now,dt);if(showcaseVisible()&&!window.__noDraw&&(!showcase.ready||showcase.dirty))drawShowcase(now);};
 const observer=new MutationObserver(syncShowcase);observer.observe(menuRoot,{attributes:true,attributeFilter:['hidden']});for(const [id,attribute] of [['drawer','class'],['help','hidden'],['nameDlg','hidden'],['plan','hidden']])observer.observe(document.getElementById(id),{attributes:true,attributeFilter:[attribute]});
-document.addEventListener('visibilitychange',syncShowcase);reducedMotion.addEventListener('change',()=>{showcase.lastClock=0;showcase.dirty=true;syncShowcase();});menuForcedColors.addEventListener('change',syncShowcase);
+document.addEventListener('visibilitychange',syncShowcase);menuForcedColors.addEventListener('change',syncShowcase);
 let showcaseResize;addEventListener('resize',()=>{clearTimeout(showcaseResize);showcaseResize=setTimeout(()=>{showcase.dirty=true;syncShowcase();},120);});
-window.__menuPresentation={mode:'webgl',location:'blue-alliance',get active(){return showcaseVisible()&&showcase.ready&&!reducedMotion.matches;},get ready(){return showcase.ready;},get robot(){return showcase.key;},get phase(){return showcase.phase;},get angle(){return showcase.angle;},get pitch(){return showcase.robot?.rotation.z||0;},get heading(){return showcase.robot?.rotation.y??menuStartAngle;},get completedTurns(){return showcase.stats.completedTurns;},get completedCycles(){return showcase.stats.completedCycles;},get fieldPosition(){return {...showcase.location};},get drivePosition(){return {...showcase.drivePosition};},get stats(){return {...showcase.stats};}};
+window.__menuPresentation={mode:'webgl',location:'whole-field',get active(){return false;},get ready(){return showcase.ready;},get robot(){return null;},get phase(){return 'field';},get angle(){return 0;},get pitch(){return 0;},get heading(){return 0;},get completedTurns(){return 0;},get completedCycles(){return 0;},get stats(){return {...showcase.stats};}};
 Object.defineProperty(window.__menuPresentation,'cameraFrame',{get(){return showcase.camera?{projection:[...showcase.camera.projectionMatrix.elements],world:[...showcase.camera.matrixWorld.elements]}:null;}});
-// Suppress only the gameplay GPU draws completely covered by the opaque menu scene.
-// Loader warmup, physics/input updates, compact views and all in-match draws are unchanged.
+// Authoring capture only: returns a PNG of the actual simulator field and venue, without UI or robots.
+window.__exportMenuField=function(width=1920,height=1080){
+ if(!showcase.ready)throw new Error('Wait for the field scene to be ready');
+ showcase.renderer.setPixelRatio(1);showcase.renderer.setSize(width,height,false);
+ frameStableShowcaseCamera({camera:showcase.camera,width,height});
+ showcase.renderer.render(showcase.scene,showcase.camera);
+ const png=showcaseCanvas.toDataURL('image/png');
+ showcase.width=0;showcase.height=0;showcase.dirty=true;
+ return png;
+};
 const originalCoveredRender=renderer.render;
 renderer.render=function(...args){if(menuOpen&&LD.done&&showcaseVisible()&&!showcaseCanvas.hidden&&showcase.ready&&showcase.stats.renders>0&&showcase.width===innerWidth&&showcase.height===innerHeight){showcase.stats.coveredMainRendersSkipped++;return;}return originalCoveredRender.apply(this,args);};
 syncShowcase();

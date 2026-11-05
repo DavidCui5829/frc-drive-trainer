@@ -74,3 +74,17 @@ Build: node tools/local-build.mjs. Browser: node tests/redesign.mjs dist. Geomet
 ## Latest refinement
 
 No spin: robots hold still for8seconds between restrained4.5-second entry/exit. Fixed heading, no pitch/roll/bounce. Stationary holds skip WebGL redraws. All panels remain flat to the screen; earlier perspective descriptions are superseded. Loading uses a compact640px composition,64–96px medium-weight heading, real5px progress bar and quieter neutral captions.
+
+## Current cleanup — whole-field home and focused setup
+
+The latest user direction supersedes the earlier robot-carousel description: home presents a 1920×1080 still image rendered from the actual simulator field, carpet and venue, without robots or robot captions, and with both alliance hubs lit. The lower elevated angle follows the MoSim reference. Production uses an image element with no menu WebGL renderer or animation. Capture scene code remains available for regenerating the asset.
+
+Home navigation displays one input-owned highlight. Pointer hover clears on leave; keyboard/controller movement takes over the highlight. Setup sibling tabs replace their route instead of adding history. Back from a setup workspace returns home once; detail pages retain their normal return path. Short interruptible transitions respect reduced motion.
+
+Pre-match screens retain Elastic blue widget headers and Inter, but omit driving-control tables, input-type displays, repeated status strips and selected-state suffixes. Practice, Drills and Training plan share one tab family; Splitscreen and Online share another. Compact Splitscreen has Players / Field, without an Inputs section. Online uses a bounded room/robot column and the remaining width for the field, with more room for active six-seat lobbies.
+
+The field exposes direct dragging plus one small J/L turning hint. Starting-position preset buttons, duplicate placement prose and visible legality paragraphs are removed; original legality feedback remains available to assistive technology. Keyboard/controller users can focus the field itself to position. Free drive permits direct free placement; practice launch still enforces the existing starting-line rules. No simulation, scoring or in-match HUD source is changed.
+
+What's new uses an internally scrolling, inset reading column with unchanged release text, a stable header and footer, and clearer entry/date spacing.
+
+Robot Builder starts with four requirements: team number, robot name, stowed GLB and fully extended GLB. The initial intake fits without scrolling at the verified desktop, short-desktop and compact sizes; its window and card follow the content height. Export instructions and saved drafts have separate accessible dialogs. Next and later steps stay disabled until identity is valid and the two exports parse and compare. Replacing the source invalidates the previous comparison. Later detailed editing steps preserve their original controls and bounded internal scrolling.

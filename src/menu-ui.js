@@ -102,7 +102,7 @@ document.addEventListener('keydown',event=>{
 },true);
 
 // Controller sections follow the same visible groups as pointer navigation.
-const visibleControls=root=>[...root.querySelectorAll('button,input,select')].filter(el=>!el.disabled&&el.offsetParent!==null&&!el.hidden);
+const visibleControls=root=>[...root.querySelectorAll('button,input,select,canvas[data-placement]')].filter(el=>!el.disabled&&el.offsetParent!==null&&!el.hidden);
 document.addEventListener('keydown',event=>{
   if(event.key!=='Tab'||(!menuOpen&&!settingsOpen()&&!helpOpen&&!planOpen))return;
   const root=helpOpen?document.getElementById('help'):settingsOpen()?document.getElementById('drawer'):planOpen?document.getElementById('plan'):!document.getElementById('nameDlg').hidden?document.getElementById('nameDlg'):activeMenuSurface();

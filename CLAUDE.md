@@ -83,3 +83,29 @@ Quota tool confirms86% used /14% remaining in the300-minute window. Owner then e
 ## Current push authorization
 
 The owner has now explicitly requested pushing this verified follow-up. The earlier local-only and temporary push-hold statements above describe prior checkpoints and are superseded for this update. Target: original `DavidCui5829/frc-drive-trainer`, branch `codex/ui-redesign`. Build/browser/GLB/controller/scope checks are recorded above; final pre-push heuristic credential scan found0candidates across389text files. No deployment, main-branch push or simulation-source changes are authorized by this request.
+
+## UI cleanup and required CAD intake — 2026-11-04
+
+Latest user direction supersedes the earlier live robot-showcase and placement-toolbar notes above.
+
+- Home uses `assets/menu-field.png`: a 1920×1080 still rendered from the simulator's actual field, carpet and venue, with no robots and both alliance hubs lit. The lower elevated view follows the supplied MoSim reference. `src/static-home.*` displays it; production creates no menu WebGL renderer or background animation. `MENU_FIELD_CAPTURE=1` builds the authoring scene for `tools/capture-menu-field.mjs`; return to a normal build after regenerating the image.
+- `src/home-input.*` gives the home card one highlight owned by pointer, keyboard or controller. Pointer leave clears its highlight. Keyboard/controller focus remains visible when that input method takes over.
+- `src/workspace-ui.*` unifies setup headers, tabs and actions. Practice, Drills and Training plan are sibling destinations; Splitscreen and Online are siblings. Switching tabs replaces the workspace history, and one Back returns home. Detail pages keep their return route. Short, interruptible home/workspace transitions respect reduced motion.
+- Pre-match screens omit driving-control tables, input-type displays and redundant footer/status text. Splitscreen focuses on two player cards plus the field. Online uses a bounded room/robot column with the remaining width for the field; active lobbies retain wider seat layouts. Compact Splitscreen has Players / Field only.
+- `src/prematch-ui.js` presents direct field dragging and one small J/L turning hint. The starting-position preset toolbar and duplicate visible placement/legal paragraphs are removed. Focusing the field enables arrow/controller placement; Enter/Esc or A/B completes it. Existing match starting-line and launch rules remain. Saved two-robot starting configurations still launch through the existing placement path.
+- `src/screen-news.*` gives What's new proper insets, a readable column and clear entry/date spacing, with stable header/footer and keyboard-accessible internal scrolling. Release text and dates are preserved.
+- Robot Builder requires team number, robot name, a parsed stowed GLB and a successfully compared fully extended GLB at the first step. `src/robot-builder-gate.*` reuses the original parser, measurement/pose worker and metadata fields. Source replacement invalidates the comparison; invalid identity or files keep Next and later steps locked. CAD exports must genuinely represent the requested poses; comparison detects motion rather than verifying physical travel limits.
+- `src/builder-layout.*` initializes after the dynamically injected editor, gives the initial intake a natural-height layout, removes duplicate legacy upload buttons and moves detailed export guidance / saved drafts into accessible dialogs. Later editing steps retain their real controls and internal scrolling where needed.
+
+User explicitly authorized updating this file and pushing the completed changes to `codex/ui-redesign` in the original repository. Deployment requires separate authorization.
+
+Validation for this update:
+
+- `python build.py` passed, including assembled inline JavaScript syntax checks.
+- `node tests/workspace-review.mjs` passed 15 screen/viewport cases and nine field keyboard/drag cases, sibling-tab Back navigation, and zero page errors. Measured synchronous navigation averaged 4.6 ms and peaked at 13.5 ms in the local headless run; these are CPU handler timings, not gameplay FPS claims.
+- `node tests/menu-cleanup-review.mjs` passed static-image readiness, pointer/keyboard/controller highlight exclusivity, news reading/scrolling, and initial Builder no-scroll checks at 1440×900, 1366×768 and 390×844. It exercised real generated GLBs through the original loader/comparison, invalid GLB rejection, required identity, metadata persistence, and source-replacement invalidation. Final intake scrollHeight equals clientHeight at all three sizes.
+- `node tests/showcase-camera.mjs` passed seven viewports / 56 perimeter-envelope corners and camera independence from robot bounds; capture geometry remains useful for image regeneration.
+- `node tests/secrets.mjs` found zero credential candidates. This heuristic does not certify Git history or external deployment settings.
+- Protected simulation, robot and core editor files match the branch's starting HEAD. The older `tests/ui-scope.mjs` compares against `origin/main` and fails because this branch already contains upstream simulation differences; the direct branch-HEAD comparison passed. The historical full redesign suite still contains superseded robot-carousel expectations and was not used as acceptance for the new static background.
+
+Limits: physical controllers, live remote multiplayer peers and every possible CAD export are not certified by these browser fixtures. The initial Builder intake is verified without scrolling at the three sizes above; later detailed editing forms preserve internal scrolling and all original fields. Actual fully extended travel remains the exporter’s responsibility.

@@ -63,24 +63,24 @@ The current local UI uses Poppins for menus and neutral panels, Inter for Elasti
 plan, and monochrome team marks. Training plan presents one level at a time; LB/RB changes levels while its original
 goals and launch settings remain intact. The Robot submenu's import workflow is labeled **Robot Builder**. ITKAN's
 FRC9128 contribution is credited in the footer. Update notices wait until an active match ends before requiring
-a reload. The showcase uses restrained4.5-second entry/exit with an8-second stationary hold.
+a reload. The home background shows a static elevated view of the whole field, with both hubs lit and no robots.
 
-Robot Builder starts with the whole robot's fully retracted GLB. Under Mechanisms, upload the same assembly fully
-extended; editing stays locked until that GLB parses and the existing pose comparison succeeds. The retracted model
-remains the base. Export every mechanism fully extended yourself: the comparison detects movement, not physical limits.
+Robot Builder starts with team number, robot name, the whole robot's stowed GLB and the same assembly fully extended.
+Next stays locked until the details are valid and both GLBs parse and compare successfully. The stowed model remains
+the base. Export every mechanism fully extended yourself: the comparison detects movement, not physical limits.
 ITKAN's monochrome logo sits beside AwtyBots in the header; both teams have matching plain footer credits.
 
-The home camera stays fixed when robots switch. Outgoing previews take the front trench lane on a grounded path;
-the menu showcase does not run collision physics. Submenu cards shrink to fit their options and expand on Back,
+The home background is a still image of the actual simulator field and venue. It runs no live menu scene.
+Submenu cards shrink to fit their options and expand on Back,
 with reversed navigation motion; reduced motion changes the layout immediately. Footer numbers use brighter text
 and a small dark shadow for readability over the field.
 
 **Practice setup** has robot selection, alliance, station, match/free-drive mode, view and a field map. Drag to place,
-then use `J`/`L` or the mouse wheel to turn. **Position robot** enables D-pad/left-stick movement, bumper/right-stick
-rotation and A/B completion; its instructions appear beside the field. Starting-line and free-drive placement retain
-the existing legality rules. The Splitscreen popcorn presets configure two starting positions only; they do not add
-fuel-feeding or autonomous behavior. Exact spacing applies in Free drive; practice matches keep their starting-line
-rules. Hopper net, game pieces, defender, sound and graphics options remain in Settings.
+then use `J`/`L` or the mouse wheel to turn. Focus the field to position with arrow keys or a controller;
+Enter/Esc or A/B finishes positioning. The field has no preset toolbar or repeated instructions.
+Practice matches keep their starting-line rules. Tab changes replace the current setup workspace, so Back returns
+home once. Pre-match screens omit driving-control tables and input-type displays. Hopper net, game pieces,
+defender, sound and graphics options remain in Settings.
 
 Plug in an Xbox-style controller and press a button so the browser can see it. D-pad or stick moves UI focus; A selects,
 B returns, LB/RB changes sections/tabs, X opens Settings and Y opens Controls. Start launches the applicable pre-match

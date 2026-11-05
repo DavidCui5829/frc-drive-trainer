@@ -5,7 +5,7 @@ if(chaseLabel){chaseLabel.title=chaseLabel.textContent;chaseLabel.textContent='C
 for(const key of fitScreens){
   const screen=document.getElementById('scr-'+key),tabs=document.createElement('nav');
   tabs.className='fit-tabs';tabs.setAttribute('aria-label','Setup sections');
-  const names=key==='single'?['Robot & match','Field & position']:key==='multi'?['Players','Field & position','Inputs']:['Room & robot','Field','Rooms','Network'];
+  const names=key==='single'?['Robot & match','Field']:key==='multi'?['Players','Field']:['Room & robot','Field','Rooms','Network'];
   names.forEach((name,index)=>{const b=document.createElement('button');b.textContent=name;b.type='button';b.dataset.fit=String(index);b.setAttribute('aria-pressed',String(index===0));b.onclick=()=>setFitSection(key,index);tabs.appendChild(b);});
   screen.querySelector('.elastic-tabs').after(tabs);screen.dataset.fit='0';
 }

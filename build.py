@@ -52,6 +52,7 @@ FILES['menu_font_bold'] = ('poppins-bold.ttf', 'font/ttf')
 FILES['menu_font_license'] = ('poppins-OFL.txt', 'text/plain')
 FILES['setup_font'] = ('inter.ttf', 'font/ttf')
 FILES['itkan_logo'] = ('itkan.svg', 'image/svg+xml')
+FILES['menu_field'] = ('menu-field.png', 'image/png')
 # optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
 if os.path.exists(os.path.join(A, 'faces.jpg')):
     FILES['faces'] = ('faces.jpg', 'image/jpeg')
@@ -75,7 +76,7 @@ src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 
 src = open(SRC, encoding='utf-8').read()
 menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
-menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css']
+menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css', 'workspace-ui.css', 'screen-news.css', 'home-input.css', 'builder-layout.css', 'static-home.css']
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
@@ -83,9 +84,9 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-carpet.js'), encoding='ut
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-field.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-net-holders.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-tag-caps.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'showcase-roster.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'showcase-camera.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-showcase.js'), encoding='utf-8').read()
+home_module = 'home-showcase.js' if os.environ.get('MENU_FIELD_CAPTURE') == '1' else 'static-home.js'
+menu_js += '\n' + open(os.path.join(ROOT, 'src', home_module), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'prematch-ui.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'panel-ui.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-import.js'), encoding='utf-8').read()
@@ -94,6 +95,10 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-drills.js'), encoding='
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-plan.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'update-defer.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'itkan-brand.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'workspace-ui.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-news.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-input.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'builder-layout.js'), encoding='utf-8').read()
 src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 

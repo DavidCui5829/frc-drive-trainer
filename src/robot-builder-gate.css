@@ -1,9 +1,15 @@
-#scr-rimport .builder-pose-gate{padding:14px;margin-bottom:16px;border:1px solid #4d5056;border-radius:8px;background:#24262a;color:#f5f5f2}
-#scr-rimport .builder-pose-gate h3{margin:0 0 8px;font:600 16px/1.35 Inter,"Segoe UI",sans-serif}
-#scr-rimport .builder-pose-gate p{margin:0 0 12px;font:400 13px/1.5 Inter,"Segoe UI",sans-serif;color:#bdc7d6;max-width:70ch}
-#scr-rimport #builderExtendedStatus{margin:10px 0 0;font-size:12px}
-#scr-rimport .builder-pose-gate[data-state=ready] #builderExtendedStatus{color:#a4d6af}
+#scr-rimport .builder-intake{display:flex;flex-direction:column;gap:14px;min-width:0}
+#scr-rimport .builder-identity-fields,#scr-rimport .builder-cad-files{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+#scr-rimport .builder-identity-fields label{display:flex;flex-direction:column;gap:7px;font:500 13px/1.5 Poppins,"Segoe UI",sans-serif;color:#f5f5f2}
+#scr-rimport .builder-identity-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #666a72;border-radius:6px;padding:10px 12px;background:#191a1d;color:#f5f5f2;font:400 14px/1.5 Poppins,"Segoe UI",sans-serif;text-align:left}
+#scr-rimport .builder-pose-gate{padding:14px;border:1px solid #4d5056;border-radius:8px;background:#24262a;color:#f5f5f2;min-width:0}
+#scr-rimport .builder-pose-gate h3{margin:0 0 12px;font:600 15px/1.35 Poppins,"Segoe UI",sans-serif}
+#scr-rimport .builder-pose-gate p{margin:10px 0 0;font:400 12px/1.5 Poppins,"Segoe UI",sans-serif;color:#bdc7d6;overflow-wrap:anywhere}
+#scr-rimport .builder-pose-gate button{min-height:44px}
+#scr-rimport .builder-pose-gate[data-state=ready] p{color:#a4d6af}
+#scr-rimport #builderIntakeStatus,#scr-rimport #builderIntake>.mhint{margin:0;font-size:12px;line-height:1.5;color:#bdc7d6}
 #scr-rimport .builder-mechanism-fields{margin:0;padding:0;min-width:0;border:0}
 #scr-rimport .builder-mechanism-fields:disabled{opacity:.48;user-select:none}
 #scr-rimport.builder-mechanisms-locked #riCv{cursor:not-allowed}
-#scr-rimport .builder-pose-gate button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#scr-rimport .builder-intake :is(button,input):focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:550px){#scr-rimport .builder-identity-fields,#scr-rimport .builder-cad-files{grid-template-columns:minmax(0,1fr);gap:12px}#scr-rimport .builder-intake{gap:12px}}

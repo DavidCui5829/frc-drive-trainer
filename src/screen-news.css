@@ -1,0 +1,80 @@
+/* Release notes share the Settings shell, with a dedicated reading column. */
+#menu #scr-news #newsList{
+  box-sizing:border-box;
+  flex:1 1 auto;
+  min-height:0;
+  width:100%;
+  max-width:none;
+  display:block;
+  margin:0;
+  padding:28px clamp(22px,4vw,56px) 36px;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#777b84 #191a1d;
+  scrollbar-gutter:stable;
+  color:#c7cbd2;
+  font:400 14px/1.7 "Poppins","Segoe UI",sans-serif;
+  overflow-wrap:anywhere;
+}
+#menu #scr-news #newsList article{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  column-gap:24px;
+  width:100%;
+  max-width:74ch;
+  margin:0 auto;
+  padding:0 0 30px;
+}
+#menu #scr-news #newsList article+article{
+  border-top:1px solid #484a50;
+  padding-top:30px;
+}
+#menu #scr-news #newsList article:last-child{padding-bottom:0}
+#menu #scr-news #newsList h3{
+  margin:0;
+  color:#f5f5f2;
+  font:600 20px/1.4 "Poppins","Segoe UI",sans-serif;
+  letter-spacing:-.015em;
+  text-transform:none;
+  text-wrap:balance;
+}
+#menu #scr-news #newsList time{
+  align-self:start;
+  margin:3px 0 0;
+  color:#bdc7d6;
+  font:400 13px/1.7 "Poppins","Segoe UI",sans-serif;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#menu #scr-news #newsList ul{
+  grid-column:1/-1;
+  margin:20px 0 0;
+  padding:0 0 0 20px;
+  color:inherit;
+  line-height:inherit;
+  list-style:disc;
+}
+#menu #scr-news #newsList li{margin:0;padding-left:6px}
+#menu #scr-news #newsList li+li{margin-top:14px}
+#menu #scr-news #newsList li::marker{color:#bdc7d6;font-size:.8em}
+#menu #scr-news #newsList>p{max-width:74ch;margin:0 auto}
+#menu #scr-news #newsList:focus-visible{outline:2px solid #eeeeef;outline-offset:-4px}
+#menu #scr-news>.mfoot2{align-items:center;gap:16px}
+#menu #scr-news>.mfoot2 .mbig2{min-height:44px;min-width:104px}
+@media(max-width:700px){
+  #menu #scr-news #newsList{padding:20px 18px 28px;font-size:14px;line-height:1.65}
+  #menu #scr-news #newsList article{grid-template-columns:minmax(0,1fr);padding-bottom:24px}
+  #menu #scr-news #newsList article+article{padding-top:24px}
+  #menu #scr-news #newsList h3{font-size:18px}
+  #menu #scr-news #newsList time{margin-top:6px}
+  #menu #scr-news #newsList ul{margin-top:16px;padding-left:18px}
+  #menu #scr-news #newsList li{padding-left:3px}
+  #menu #scr-news #newsList li+li{margin-top:12px}
+  #menu #scr-news .news-contributor-credit{max-width:50%;text-align:right}
+}
+@media(forced-colors:active){
+  #menu #scr-news #newsList,#menu #scr-news #newsList :is(h3,time){color:CanvasText}
+  #menu #scr-news #newsList article+article{border-color:CanvasText}
+  #menu #scr-news #newsList:focus-visible{outline-color:Highlight}
+}
