@@ -163,3 +163,31 @@ rerun it if the old continuous-render version times out. This is test-process CP
 Queued pass exec86748 waits for22892 completion, then builds source including queued-release fix and runs sequence601+:
 feeder unit, trench9995, stopshoot, trenchrt, hopshoot, fueltransfer, snapshotfuel, intakeflow and feed seeds5829/1706/604.
 Feed test now prints a repeatable seed and per-load readiness/remaining-fuel diagnostics so rare failures are recoverable.
+
+## Latest active checkpoint (UTC14:26)
+
+Integrated22892 ended; queued-release pass86748 ended. Trench9995 now passes original identity-based scoring and
+no-tucked-shot thresholds after the source hold fix; move-stop tests remain8/8, both robots fill/shoot/refill completely.
+Feed5829 and1706 seeds passed, but604 reproduced a real stationary jam: second load fired2,52 remained, ready=true.
+All52 positions are saved in tests/fixtures/hopper/9995-corner-jam.json. This is still an OPEN gameplay issue.
+
+Seed alone was insufficient because the test seeded in a separate browser evaluation and did not reset its controller
+tick phase. Feed fixture now seeds inside the synchronous physics run, resets tick/simTime/drivetrain and waits LD.done.
+Do not dismiss the observed jam because a later asynchronous run passed. Need direct same-pile evidence.
+
+Active **exec36128**, corner-snapshot-probe.log / corner-snapshot-probe-exit-code.txt, sequence811. It recreates the
+52-ball snapshot with original flow, checks whether it remains jammed for two6s intervals, then changes only the
+stepHopper force-direction function to a candidate continuous traction transition. It checks that positions did not
+change at the function swap and that the same fuel then drains. Candidate source/function are work/sim-roller-candidate.html
+and roller-candidate-function.js. **Candidate has NOT been applied to src or deployed.** Previous seed-only rescue
+probe801 did not reproduce the jam (rescue=null), so it does not validate the candidate.
+
+Visual pass11308 finished. Original jam timer counted empty-hopper time before later field-fuel pickups as a jam;
+fix resets its >=5-fuel availability interval without weakening2.5s or emptying thresholds. Seed5829 ten-motion cases
+pass; PathPlanner and raw-CAD picking pass. UX continuous-render tests were stopped/superseded, not called passes.
+UX helper now keeps the ordinary RAF renderer off for the static audit and explicitly renders each requested full-quality
+main/split/menu frame. Rerun correct ONLY labels: home,game_free_ds,game_match_auto,game_match_shift,split_free,split_match
+at1280x720 and390x844, then inspect captures. No production graphics options changed.
+
+Current pushed checkpoint df2198f plus source queue fix3f0428c; working fixture updates need saving. Production is
+still5e40dcd. Do not deploy until the hopper investigation and final targeted checks have an honest result/report.

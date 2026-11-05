@@ -11,11 +11,10 @@ const page = await browser.newPage({ viewport: { width: 640, height: 400 } });co
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'9995',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off'}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
-await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
+await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&LD.done,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const seed=Number(process.argv[3]||Date.now()>>>0);
-await page.evaluate(seed=>{let s=seed;Math.random=()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296;},seed);
-const R=await page.evaluate(()=>{const P=player,H=RP.hop,Rp=H.ramp;window.__noDraw=1;piecesOn=true;spawnBalls();rebuildBallMesh();
+const R=await page.evaluate(seed=>{closeMenu();paused=true;tick=0;simTime=0;CDOWN.t=0;spawnPlayer();let random=seed;Math.random=()=>((random=Math.imul(random,1664525)+1013904223|0)>>>0)/4294967296;const P=player,H=RP.hop,Rp=H.ramp;window.__noDraw=1;piecesOn=true;spawnBalls();rebuildBallMesh();
   const run=(sec,fn)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(fn&&i%40===0)fn(i);}};
   // depth of a fuel inside the plate solid (below its plane and beyond its diagonal edge), independent of hopRamp
   const inPlate=o=>{const d1=(o.hz-(Rp.z0+Rp.k*(o.hx-Rp.x0)))/Math.hypot(1,Rp.k),d2=(o.hx+Rp.c-o.hy)/Math.SQRT2;return d1<0&&d2<0?Math.min(-d1,-d2)+BALL_R:Math.max(0,BALL_R-Math.max(d1,d2,Math.hypot(Math.max(d1,0),Math.max(d2,0))));};
@@ -31,7 +30,7 @@ const R=await page.evaluate(()=>{const P=player,H=RP.hop,Rp=H.ramp;window.__noDr
   const n=rates.reduce((a,r)=>a+r[0],0),T=rates.reduce((a,r)=>a+r[1],0);
   return {cases,loaded,shot:shotAll,bps:+(n/T).toFixed(2),each:rates.map(r=>+(r[0]/r[1]).toFixed(2)),plateCm:+(worst*100).toFixed(1),
     fedX:[Math.min(...fed.map(f=>f[0])),Math.max(...fed.map(f=>f[0]))].map(v=>+v.toFixed(3)),fedY:[Math.min(...fed.map(f=>f[1])),Math.max(...fed.map(f=>f[1]))].map(v=>+v.toFixed(3)),
-    fedOffPath:fed.filter(f=>f[0]>H.x0+BALL_R+0.035||f[1]>f[0]+Rp.c-BALL_R*Math.SQRT2+0.01).length,backWall:H.x0+BALL_R};});
+    fedOffPath:fed.filter(f=>f[0]>H.x0+BALL_R+0.035||f[1]>f[0]+Rp.c-BALL_R*Math.SQRT2+0.01).length,backWall:H.x0+BALL_R};},seed);
 console.log(JSON.stringify({seed,...R}));
 // every fuel shot (none lost), none sinks more than 1.5 cm into the plate, all fed from the back-wall corner, 12 per second
 const ok=R.shot===R.loaded&&R.plateCm<=1.5&&R.fedOffPath===0&&R.loaded===6*54&&R.bps>=11.4&&R.bps<=13.0&&!errs.length;
