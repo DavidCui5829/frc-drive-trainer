@@ -77,6 +77,8 @@ src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 src = open(SRC, encoding='utf-8').read()
 menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
 menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css', 'workspace-ui.css', 'screen-news.css', 'home-input.css', 'builder-layout.css', 'static-home.css']
+menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', 'lan-card.css']
+menu_styles += ['broadcast-hud.css']
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
@@ -99,6 +101,13 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'workspace-ui.js'), encoding='u
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'screen-news.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-input.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'builder-layout.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'multiplayer-menu.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'room-browser.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'online-card.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'lan-card.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-hud.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
 src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
@@ -125,7 +134,8 @@ for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.pat
 _end = src.rindex('</script>') + len('</script>')
 EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js', 'robot_room_browser.js'))
 BUILDER_GATE_JS = open(os.path.join(ROOT, 'src', 'robot-builder-gate.js'), encoding='utf-8').read()
-src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>\n<script>\n(()=>{\n' + BUILDER_GATE_JS + '\n})();\n</script>' + src[_end:]
+ROOM_ACCESS_JS = open(os.path.join(ROOT, 'src', 'room-access.js'), encoding='utf-8').read()
+src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>\n<script>\n(()=>{\n' + ROOM_ACCESS_JS + '\n})();\n</script>\n<script>\n(()=>{\n' + BUILDER_GATE_JS + '\n})();\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]

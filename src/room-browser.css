@@ -1,0 +1,50 @@
+/* Home-card extensions use the field backdrop and Poppins; detailed setup stays Elastic. */
+#menu .compact-room-card{box-sizing:border-box;position:absolute;top:auto;left:40px;bottom:64px;width:min(440px,calc(100% - 80px));height:auto;min-height:0;max-height:min(70dvh,640px,calc(100dvh - 164px));margin:0;padding:8px;border:0;border-radius:14px;background:#242528;color:#f5f5f2;overflow:hidden;display:flex;flex-direction:column;font:400 13px/1.45 Poppins,"Segoe UI",sans-serif;scrollbar-width:thin;scrollbar-color:#878a92 #242528;transform:none}
+#menu .compact-room-card[hidden]{display:none}
+#menu .compact-room-card button{min-height:40px;border:0;border-radius:6px;background:#303135;padding:8px 12px;color:#f5f5f2;font:500 12px/1.35 Poppins,"Segoe UI",sans-serif;cursor:pointer}
+#menu .compact-room-card button:hover:not(:disabled){background:#393b3f}
+#menu .compact-room-card button:disabled{opacity:.45;cursor:default}
+#menu .compact-room-card button:is(:focus-visible,.gpf){outline:2px solid #f5f5f2;outline-offset:1px;background:#393b3f}
+#menu .room-card-heading{display:flex;flex:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 10px 14px}
+#menu .room-card-heading h2{margin:0;font:600 23px/1.25 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em;color:#f5f5f2}
+#menu .room-card-heading p{width:100%;margin:0;font-size:12px;line-height:1.5;color:#bdc7d6}
+#menu .room-browser-group h3{font:600 12px/1.4 Poppins,"Segoe UI",sans-serif;color:#bdc7d6;margin:8px 2px}
+#roomBrowserStatus{flex:none;padding:0 10px;color:#bdc7d6;font-size:12px}
+#roomBrowserStatus:not(:empty){padding-bottom:10px}
+#menu .room-card-list{flex:0 1 auto;min-height:0;padding:0 8px;overflow:auto;scrollbar-width:thin;scrollbar-color:#878a92 #242528}
+#menu .room-browser-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 2px;border-top:1px solid #484a50}
+#menu .room-browser-row>div:first-child{min-width:0}
+#menu .room-browser-row b{display:block;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#menu .room-browser-row small{display:block;font-size:12px;line-height:1.6;color:#bdc7d6;margin-top:4px}
+#menu .room-browser-row>button{flex:none;min-width:90px}
+#menu .room-request-actions{display:flex;gap:6px;flex:none}
+#menu .room-card-footer{display:flex;flex:none;gap:6px;align-items:center;padding:12px 8px 6px;border-top:1px solid #484a50}
+#menu .room-card-footer>span{margin-left:auto;color:#bdc7d6;font-size:12px;white-space:nowrap}
+#menu .room-empty{margin:8px 2px 18px;color:#bdc7d6;font-size:12px;line-height:1.6;max-width:45ch}
+#roomAccessControls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0 12px;font:500 12px/1.4 Inter,"Segoe UI",sans-serif}
+#roomAccessControls[hidden]{display:none}
+#roomAccessControls select,#roomAccessControls button{min-height:34px;border:1px solid #484a50;border-radius:6px;padding:6px 9px;background:#303135;color:#f5f5f2;font:500 12px Inter,"Segoe UI",sans-serif}
+#roomRequestNotice{position:fixed;right:24px;top:72px;z-index:15;min-height:44px;padding:8px 14px;border:1px solid #878a92;border-radius:6px;background:#242528;color:#f5f5f2;font:500 13px Poppins,"Segoe UI",sans-serif;cursor:pointer}
+#roomRequestNotice[hidden]{display:none}
+@media(max-width:700px){#menu .compact-room-card{left:20px;bottom:62px;width:min(440px,calc(100% - 40px));max-height:min(70dvh,640px,calc(100dvh - 150px))}#menu .compact-room-card button{min-height:44px;padding:7px 9px}#menu .room-card-heading{padding:8px 8px 12px}#menu .room-card-heading h2{font-size:21px}#menu .room-browser-row{gap:8px}#menu .room-browser-row>button{min-width:82px}#menu .room-request-actions{flex-direction:column}#menu .room-card-footer{gap:4px;padding-left:2px;padding-right:2px}#menu .room-card-footer button{font-size:12px}#roomRequestNotice{right:20px;top:72px}}
+
+/* The directory belongs to Online's existing menu card, above its connection actions. */
+#menu .inline-room-directory{flex:0 1 auto;min-height:0;margin:0 6px 8px;overflow:hidden;color:#f5f5f2}
+#menu .room-directory-heading{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 4px}
+#menu .room-directory-heading h3{margin:0;font:500 15px/1.4 Poppins,"Segoe UI",sans-serif;color:#bdc7d6}
+#menu .inline-room-directory .room-card-list{max-height:220px;padding:0 2px;overflow:auto;scrollbar-width:thin;scrollbar-color:#878a92 #242528}
+#menu .inline-room-directory .room-browser-row{padding:8px 0}
+#menu .inline-room-directory #roomBrowserStatus{font-size:12px;padding-left:2px;padding-right:2px}
+#menu .room-directory-pages{display:flex;align-items:center;gap:6px;padding-top:6px}
+#menu .room-directory-pages[hidden]{display:none}
+#menu .room-directory-pages>span{margin-right:auto;color:#bdc7d6;font-size:12px}
+#menu .inline-room-directory .room-empty{margin-bottom:10px}
+@media(max-height:850px),(max-width:700px){
+ #menu #scr-online-menu .inline-room-directory{margin-bottom:6px}
+ #menu #scr-online-menu .room-directory-heading{margin-bottom:2px}
+ #menu #scr-online-menu .inline-room-directory #roomBrowserStatus:not(:empty){padding-bottom:6px}
+ #menu #scr-online-menu .inline-room-directory .room-browser-group h3{margin:4px 2px}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row{padding:6px 0}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:2px;line-height:1.4}
+ #menu #scr-online-menu .room-directory-pages{padding-top:4px}
+}

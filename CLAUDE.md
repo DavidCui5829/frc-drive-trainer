@@ -3,6 +3,56 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Current authority — 2026-11-05
+
+This section overrides the historical handoffs below. The checkout was fast-forwarded from the original repository
+to `6bd83c9` before this update. The owner has now explicitly requested committing and pushing the verified changes
+to `codex/ui-redesign` in the original repository. This authorizes this update only; no deployment or main-branch push.
+The earlier push request, including `f558f00`, was already completed; the current request provides new authorization.
+The separately documented usage-checkpoint rule still requires a real quota reading and yields to an explicit push hold.
+
+- Home uses a static, field-only `assets/menu-field.png`, with carpet and both alliance hubs lit. No live robot cycle,
+  venue, spectators, stands, rigging or officials belong in the production menu background. Capture works on a cloned
+  presentation scene; original field assets, collision maps and simulation source remain protected.
+- Latest field correction restores the original metal net frames and mounting brackets while removing black net cloth.
+  Capture and all three geometry checks passed: 1,720 metal triangles retained, including 745 upper blue / 715 upper red,
+  247 black net triangles removed, 0 holder removals and unchanged source-geometry hash. The normal static build was
+  restored after capture. Final normal build: `dfb55857ce5b`.
+- Multiplayer opens Splitscreen, Online or LAN. Multiplayer setup has no sibling/section tab strips. Original robot,
+  alliance, station, input assignment, field, lobby and launch controls remain available.
+- Online and LAN are opaque home-card extensions: Poppins, charcoal, 14px outer radius, 8px inset and 6px highlights,
+  maximum width 440px, natural content height bounded by 70dvh/640px and the home-header clearance. Driver name is an
+  inline sanitized 20-character textbox. LAN explains the existing internet-signaling and explicit microphone-permission
+  requirements; permission opens/closes audio without recording.
+- Online automatically shows the real room directory above connection actions in the same card. Public/private groups
+  show one room each per page; pagination appears only when needed. Private rows omit visible codes and say host approval
+  is required. `nav('rooms')` is a compatibility alias to this Online entry, not a second room page.
+- Private admission is real: bounded pending peer connections get no seat, snapshots or robot transfers until the host
+  approves. Denial, 90-second expiry, disconnect, match-in-progress and capacity/session checks are enforced. Listing access
+  metadata exists in both room APIs; legacy listings default public. Existing game/robot protocol runs after admission.
+  Each approved hello is bound to its host peer/code in a WeakMap and rechecked before every original `netSeat` retry,
+  including after asynchronous robot loading. Records are cleaned on admission, connection close and leave.
+- `tools/preview.mjs` serves `/api/rooms` through the actual Cloudflare rooms handler backed by memory-only SQLite.
+  Listings reset when the preview server restarts. Other local APIs return 503. This is not a deployed or persistent service.
+- `broadcast-hud.*` restyles existing broadcast data nodes. Teleop phase 1 displays Transition, 2–5 their numbered shifts,
+  and 6 Endgame; AUTO has no shift strip. Labels and layout do not change phase timing, scoring or simulation state.
+- `singleplayer-labels.js` changes visible Practice match terminology to Singleplayer, including the arena overlay.
+  Internal `match`/leaderboard/network IDs, saved scores and user-authored names/inputs stay unchanged. The Settings hint
+  refers to the first alternating shift instead of confusing that official rule reference with the UI's Transition phase.
+- Current modules: `multiplayer-menu.*`, `online-card.*`, `lan-card.*`, `room-browser.*`, `room-access.js`,
+  `home-overlay-fix.js`, `broadcast-hud.*` and `singleplayer-labels.js`. Admission initializes after the original robot-room
+  editor bridge; the final home-overlay guard loads last. See `build.py` for the actual integration order.
+- Final verification passed: normal build `dfb55857ce5b`; core/API, protected-source, home-overlay, local-rooms,
+  Multiplayer review and broadcast review checks. `tests/rooms-ui.mjs` passed all three viewports with complete rows,
+  focus retention, actual host admission and capacity/deny/expiry/disconnect/queue/leave guards. Delayed robot loading
+  followed by match start or peer/code change creates no driver context or welcome and closes with a clear reason.
+  The heuristic credential scan passed across 431 text / 32 generated files with 0 candidates; it does not certify Git history or
+  external deployment settings. Browser suites were run sequentially. No requested implementation work remains pending.
+- Physical controllers, live remote PeerJS peers and cross-PC reachability are not certified. Local directory storage does
+  not eliminate PeerJS signaling/connection requirements. No firewall or network-permission settings were changed.
+
+The remaining dated sections document earlier decisions and results, not the current visual or push authority.
+
 Project specifics:
 
 - Core simulation is in `src/sim_src.html`; scoped menu, panel and showcase modules live beside it. Prefer those
@@ -17,7 +67,7 @@ Project specifics:
   except for the authorized usage checkpoint below. Never push this work to `main`. Future authorized pushes go to
   a `codex/` branch in the original `DavidCui5829/frc-drive-trainer` repository; deployment is separately authorized.
 - Usage checkpoint: when the user or an available quota tool confirms remaining five-hour usage is at or below 15%, update this file and the handoff with completed work, unfinished tasks, tests and limitations, then commit and push a checkpoint to a `codex/` branch. The user authorizes that checkpoint push; it does not authorize deployment. Never invent the remaining percentage. If quota information is unavailable, state that limitation and ask the user to report the threshold. Read `mcp__codex_app__get_usage_limits` when available: the primary window with `windowDurationMins: 300` is the five-hour limit; remaining percentage is `100 - usedPercent`. Discover this tool before claiming quota is unavailable. An agent usage-limit error is evidence of unavailable agent capacity, not a measured percentage.
-- The owner subsequently authorized pushing the current verified UI changes ("alr push it to github"). This supersedes the temporary "do not push yet" hold for this update. Commit and push to `codex/ui-redesign` in the original repository; no deployment is authorized.
+- Earlier explicit push authorizations were fulfilled. They do not authorize committing, pushing or deploying the current November 5 local work.
 - Include a relevant performance/responsiveness check with every change; optimize affected hot paths and avoid
   blocking gameplay with import/calibration work. Report measured results and distinguish them from FPS claims.
 - Optimization must add no hosting/service costs and must preserve the game's existing features, controls, graphics
@@ -38,7 +88,7 @@ For requests containing multiple independent actionable tasks, use a subagent fo
 
 Never hardcode private credentials, API secrets, access tokens or signing keys in application source, client bundles, generated dist files or Git. Use server environment/secret bindings for private credentials. Keep local `.env` files ignored and example values as placeholders. Do not print secret values in logs, tool output or documentation. Public service URLs and explicitly public client configuration are not private credentials. Audit before a checkpoint push; report redacted findings and never claim a scan passed without evidence.
 
-## Current handoff — 2026-11-04
+## Historical handoff — 2026-11-04
 
 - Original repository fetched into the project root; branch `codex/ui-redesign`. The five-hour usage tool reported86% used (14% remaining), triggering the authorized checkpoint to this branch. No deployment is authorized. Consult the actual tool for future usage checkpoints.
 - UI only: simulation physics, robot behavior, scoring, match timing, driving mappings and original in-match HUD source remain protected. The sole original-inline-script exception removes the startup name-prompt timer.
@@ -51,13 +101,13 @@ Never hardcode private credentials, API secrets, access tokens or signing keys i
 - Physical controllers and live remote multiplayer peers are not certified. Browser gamepad routing, actual launch/pause flows, six-seat layout fixtures and representative viewport fit are checked.
 - Preview: `node tools/preview.mjs`, http://127.0.0.1:5829; LAN listener port5829. No firewall change was made. Cross-PC reachability remains dependent on the user's network/firewall; automatic review rejected the persistent all-profile inbound rule.
 
-## Current refinement checkpoint
+## Historical refinement checkpoint
 
 The latest user request supersedes the spin and perspective notes above: no robot spin; fixed heading through2.8-second entry and exit, with an8-second stationary hold. Holding skips WebGL redraws. All workspaces and update dialogs are flat to the screen. `src/loading.css` replaces the oversized split-fill title with a compact, readable neutral loading composition while preserving real loader progress.
 
 Build4a31a2fc2c62 and protected-source/secret checks passed. The prior full browser suite passed40layout cases. REFINE-GATES.md is complete: all7gatesmet, including the full browser/controller/layout suite. Current screenshots are in dist/ui-review. Earlier CONSISTENCY/SHOWCASE visual notes are historical where they mention rotation or perspective. Quota-triggered source checkpoint0905379 was pushed to codex/ui-redesign. The final verification follow-up is also on that branch; never deploy from this instruction.
 
-## Local follow-up — current authority
+## Historical local follow-up — superseded
 
 - Drills and Training plan now use Elastic-style Inter, blue widget headers and compact task groups. Plan shows one of five levels, keeps all original goals and handlers, and offers the full Session guide. Starting a task dismisses the covering menu. New modules: `screen-drills.*`, `screen-plan.*`.
 - Menu and neutral panel typography is now self-hosted Poppins (400/500/600/700); main card text is24–29px. Elastic retains Inter. The AwtyBots logo asset uses an SVG grayscale wrapper everywhere, including the favicon. ITKAN monochrome logo and FRC9128 credit are restored; original9128 tooltip attribution is no longer redacted. The import page/menu now says Robot Builder; workflow is unchanged.
@@ -80,11 +130,11 @@ Quota tool confirms86% used /14% remaining in the300-minute window. Owner then e
 - Footer team numbers are white, weight500, with a restrained dark text shadow; no card or scene overlay.
 - Build, focused camera/route/menu tests, protected-source and heuristic credential checks passed. Full `redesign.mjs` passed with camera-matrix, trench-route and no-blank-card-height assertions, no browser errors, controller/settings/launch/pause and compact layout coverage. Final local build30aa1fd1e528. Nothing committed or pushed after the owner revoked push permission. The actual trench crossing is near the cropped lower-right edge in the approved closeup.
 
-## Current push authorization
+## Historical push authorization — fulfilled
 
-The owner has now explicitly requested pushing this verified follow-up. The earlier local-only and temporary push-hold statements above describe prior checkpoints and are superseded for this update. Target: original `DavidCui5829/frc-drive-trainer`, branch `codex/ui-redesign`. Build/browser/GLB/controller/scope checks are recorded above; final pre-push heuristic credential scan found0candidates across389text files. No deployment, main-branch push or simulation-source changes are authorized by this request.
+The owner explicitly requested pushing that verified follow-up to `DavidCui5829/frc-drive-trainer`, branch `codex/ui-redesign`; that request was completed. Its pre-push heuristic credential scan found0candidates across389text files. This historical authorization does not cover the current local changes or any deployment.
 
-## UI cleanup and required CAD intake — 2026-11-04
+## Historical UI cleanup and required CAD intake — 2026-11-04
 
 Latest user direction supersedes the earlier live robot-showcase and placement-toolbar notes above.
 
@@ -97,7 +147,7 @@ Latest user direction supersedes the earlier live robot-showcase and placement-t
 - Robot Builder requires team number, robot name, a parsed stowed GLB and a successfully compared fully extended GLB at the first step. `src/robot-builder-gate.*` reuses the original parser, measurement/pose worker and metadata fields. Source replacement invalidates the comparison; invalid identity or files keep Next and later steps locked. CAD exports must genuinely represent the requested poses; comparison detects motion rather than verifying physical travel limits.
 - `src/builder-layout.*` initializes after the dynamically injected editor, gives the initial intake a natural-height layout, removes duplicate legacy upload buttons and moves detailed export guidance / saved drafts into accessible dialogs. Later editing steps retain their real controls and internal scrolling where needed.
 
-User explicitly authorized updating this file and pushing the completed changes to `codex/ui-redesign` in the original repository. Deployment requires separate authorization.
+The owner authorized that earlier documentation/push update; it was completed before the latest pull. The current November 5 work remains local. Deployment requires separate authorization.
 
 Validation for this update:
 

@@ -27,8 +27,13 @@ homeInputCard.addEventListener('focusin',event=>{
 window.addEventListener('keydown',event=>{
   if(!menuOpen||home.hidden||event.altKey||event.ctrlKey||event.metaKey)return;
   if(!['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Enter',' '].includes(event.key))return;
+  const pointerEnter=event.key==='Enter'&&homeInputCard.dataset.homeInput==='pointer';
+  const pointerRow=pointerEnter?homeInputRows().find(row=>row.classList.contains('home-input-active')):null;
   useHomeNavigation();
-  highlightHomeInput(homeInputRow(document.activeElement));
+  if(pointerEnter){
+    if(pointerRow)focusControl(pointerRow);
+    highlightHomeInput(pointerRow);
+  }else highlightHomeInput(homeInputRow(document.activeElement));
 },true);
 const homeInputFocusControl=focusControl;
 focusControl=function(control){

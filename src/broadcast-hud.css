@@ -1,0 +1,70 @@
+/* Wide broadcast typography and geometry; no gameplay state or HUD data is replaced. */
+#bcast.broadcast-scoreboard{--broadcast-core:clamp(500px,66vw,920px);--f-body:Inter,"Segoe UI",sans-serif;--f-display:Inter,"Segoe UI",sans-serif;width:min(1500px,calc(100vw - 32px));top:calc(10px + env(safe-area-inset-top,0px));filter:drop-shadow(0 5px 10px #0006);font-family:Inter,"Segoe UI",sans-serif;font-stretch:normal}
+body.bc-on #bcast.broadcast-scoreboard,body.split.bc-on #bcast.broadcast-scoreboard{transform:translateX(-50%);transform-origin:50% 0}
+#bcast.broadcast-scoreboard .bc-top{display:grid;grid-template-columns:152px minmax(0,1fr) 134px;align-items:stretch;width:var(--broadcast-core);height:34px;max-width:100%;gap:0}
+#bcast.broadcast-scoreboard .bc-tab{display:flex;min-width:0;padding:4px 10px;background:#fff;color:#111318;border-radius:5px 5px 0 0;line-height:1;justify-content:center;overflow:hidden}
+#bcast.broadcast-scoreboard .bc-tab small{font:700 8px/1 Inter,"Segoe UI",sans-serif;letter-spacing:.08em;color:#333b46;margin-bottom:3px}
+#bcast.broadcast-scoreboard .bc-tab b{font:800 14px/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.025em;color:#101217;white-space:nowrap}
+#bcast.broadcast-scoreboard .bc-tab.r b{font:800 20px/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.03em;color:#101217}
+#bcast.broadcast-scoreboard .bc-title{min-width:0;background:#24262c;font:700 17px/1.25 Inter,"Segoe UI",sans-serif;letter-spacing:0;padding:0 14px;color:#fff;text-align:center}
+#bcast.broadcast-scoreboard .bc-main{display:grid;grid-template-columns:minmax(0,1fr) var(--broadcast-core) minmax(0,1fr);column-gap:clamp(12px,2vw,30px);align-items:center;width:100%}
+#bcast.broadcast-scoreboard .bc-core{display:grid;grid-template-columns:minmax(0,1fr) clamp(58px,7.5vw,105px) clamp(100px,11vw,154px) clamp(58px,7.5vw,105px) minmax(0,1fr);min-width:0;height:82px;align-items:stretch}
+#bcast.broadcast-scoreboard .bc-al{display:flex;min-width:0;flex-direction:column}
+#bcast.broadcast-scoreboard .bc-al.b{background:#1355c4}
+#bcast.broadcast-scoreboard .bc-al.r{background:#c62235}
+#bcast.broadcast-scoreboard .bc-al .nm{flex:1;min-height:45px;font:800 clamp(25px,2.7vw,39px)/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.025em;display:flex;align-items:center;justify-content:center;color:#fff}
+#bcast.broadcast-scoreboard .bc-al .tm{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;min-height:27px;height:auto;padding:2px 8px;gap:0 6px;color:#fff;background:#0002;font:700 clamp(13px,1.35vw,19px)/1.25 Inter,"Segoe UI",sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums}
+#bcast.broadcast-scoreboard .bc-al .tm span{flex:1 1 28px;min-width:0;white-space:nowrap;text-align:center;color:#fff}
+#bcast.broadcast-scoreboard .bc-sc{min-width:0;display:flex;align-items:center;justify-content:center;font:800 clamp(36px,4.1vw,60px)/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.04em;color:#fff;font-variant-numeric:tabular-nums}
+#bcast.broadcast-scoreboard .bc-sc.b{background:#2169e8}
+#bcast.broadcast-scoreboard .bc-sc.r{background:#e42d40}
+#bcast.broadcast-scoreboard .bc-sc[data-digits="3"]{font-size:clamp(30px,3.6vw,50px)}
+#bcast.broadcast-scoreboard .bc-sc[data-digits="4"]{font-size:clamp(24px,3.1vw,42px)}
+#bcast.broadcast-scoreboard .bc-sc[data-digits="5"]{font-size:clamp(20px,2.3vw,32px)}
+#bcast.broadcast-scoreboard .bc-clock{position:relative;min-width:0;padding:0 6px;background:#fff;color:#111318;display:flex;align-items:center;justify-content:center}
+#bcast.broadcast-scoreboard .bc-clock>b{font:800 clamp(32px,3.4vw,48px)/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#bcast.broadcast-scoreboard .bc-clock>small{box-sizing:border-box;position:absolute;left:0;top:100%;width:100%;height:26px;margin:0;padding:6px 3px;border-radius:0;display:flex;align-items:center;justify-content:center;background:#2b2e35;color:#fff;font:700 clamp(11px,1.1vw,14px)/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.01em;text-transform:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+#bcast.broadcast-scoreboard .bc-clock>small.b{background:#174ba8}
+#bcast.broadcast-scoreboard .bc-clock>small.r{background:#b71d30}
+#bcast.broadcast-scoreboard .bc-clock>small.e{background:#3c424c}
+#bcast.broadcast-scoreboard.broadcast-teleop{padding-bottom:26px}
+#bcast.broadcast-scoreboard .bc-side{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,1.1vw,16px);margin:0;min-width:0}
+#bcast.broadcast-scoreboard .bc-side:last-child{justify-content:flex-start}
+#bcast.broadcast-scoreboard .bc-hub{display:flex;align-items:center;height:42px;min-width:0;width:clamp(74px,7.5vw,110px)}
+#bcast.broadcast-scoreboard .bc-hub.b{background:#2169e8}
+#bcast.broadcast-scoreboard .bc-hub.r{background:#e42d40}
+#bcast.broadcast-scoreboard .bc-hub .ic{flex:none;width:34px;height:42px;background:#fff}
+#bcast.broadcast-scoreboard .bc-hub .ic svg{width:24px;height:24px}
+#bcast.broadcast-scoreboard .bc-hub b{font:800 clamp(19px,2vw,28px)/1 Inter,"Segoe UI",sans-serif;letter-spacing:-.025em;color:#fff;font-variant-numeric:tabular-nums}
+#bcast.broadcast-scoreboard .bc-arr{flex:none;width:clamp(30px,3vw,44px);height:42px;background:#ffe21c;color:#121318;display:flex;align-items:center;justify-content:center}
+#bcast.broadcast-scoreboard .bc-arr svg{display:block;width:29px;height:29px}
+@media(max-width:860px){
+ #bcast.broadcast-scoreboard{width:calc(100vw - 16px);--broadcast-core:100%;top:calc(6px + env(safe-area-inset-top,0px))}
+ #bcast.broadcast-scoreboard .bc-top{grid-template-columns:112px minmax(0,1fr) 91px;width:100%;height:29px}
+ #bcast.broadcast-scoreboard .bc-tab{padding:3px 6px}
+ #bcast.broadcast-scoreboard .bc-tab small{font-size:6px;margin-bottom:2px}
+ #bcast.broadcast-scoreboard .bc-tab b{font-size:10px}
+ #bcast.broadcast-scoreboard .bc-tab.r b{font-size:15px}
+ #bcast.broadcast-scoreboard .bc-title{font-size:12px;padding:0 5px}
+ #bcast.broadcast-scoreboard .bc-main{grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:7px 0}
+ #bcast.broadcast-scoreboard .bc-core{grid-column:1/-1;grid-row:1;grid-template-columns:minmax(0,1fr) clamp(40px,13vw,64px) clamp(72px,22vw,110px) clamp(40px,13vw,64px) minmax(0,1fr);height:auto;min-height:66px}
+ #bcast.broadcast-scoreboard .bc-al .nm{min-height:40px;font-size:clamp(19px,5.4vw,29px)}
+ #bcast.broadcast-scoreboard .bc-al .tm{display:flex;min-height:22px;font-size:clamp(10px,2.8vw,13px);gap:0 3px;padding:2px 3px}
+ #bcast.broadcast-scoreboard .bc-sc{font-size:clamp(30px,8.7vw,42px)}
+ #bcast.broadcast-scoreboard .bc-sc[data-digits="3"]{font-size:clamp(20px,5.8vw,28px)}
+ #bcast.broadcast-scoreboard .bc-sc[data-digits="4"]{font-size:clamp(16px,4.6vw,22px)}
+ #bcast.broadcast-scoreboard .bc-sc[data-digits="5"]{font-size:12px}
+ #bcast.broadcast-scoreboard .bc-clock>b{font-size:clamp(27px,7.8vw,36px)}
+ #bcast.broadcast-scoreboard .bc-clock>small{top:calc(100% + 7px);left:-20px;width:calc(100% + 40px);height:28px;font-size:11px;padding:4px 2px}
+ #bcast.broadcast-scoreboard .bc-side{grid-column:1;grid-row:2;display:flex;justify-content:flex-start;gap:7px}
+ #bcast.broadcast-scoreboard .bc-side:last-child{grid-column:2;grid-row:2;justify-content:flex-end}
+ #bcast.broadcast-scoreboard .bc-hub{display:flex;height:28px;width:71px}
+ #bcast.broadcast-scoreboard .bc-hub .ic{width:25px;height:28px}
+ #bcast.broadcast-scoreboard .bc-hub .ic svg{width:20px;height:20px}
+ #bcast.broadcast-scoreboard .bc-hub b{font-size:19px}
+ #bcast.broadcast-scoreboard .bc-hub b:is([data-digits="4"],[data-digits="5"]){font-size:14px}
+ #bcast.broadcast-scoreboard .bc-arr{width:27px;height:28px}
+ #bcast.broadcast-scoreboard .bc-arr svg{width:23px;height:23px}
+ #bcast.broadcast-scoreboard.broadcast-teleop{padding-bottom:0}
+}
+@media(prefers-reduced-motion:reduce){#bcast.broadcast-scoreboard .bc-arr.warn,#bcast.broadcast-scoreboard #bcPhase.warn{animation:none}}

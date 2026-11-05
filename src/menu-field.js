@@ -38,7 +38,9 @@ function makeMenuField(source){
       const hub=Math.abs(Math.abs(cx)-3.645)<1.3&&Math.abs(cz)<1.25;
       let removed=false;
       if(cy>.35&&cy<1.35&&inTag(points)){stats.aprilTagTrianglesRemoved++;removed=true;}
-      else if(hub&&cy>1.58){stats.netTrianglesRemoved++;removed=true;}
+      // Net cloth is a separate black CAD material. Keep the real metal frame
+      // and its mounting brackets instead of slicing every upper-hub material.
+      else if(hub&&cy>1.58&&name==='c_0_0_0'){stats.netTrianglesRemoved++;removed=true;}
       else if(hub&&cy>1.36&&/^poly_(92|65)_/.test(name)){stats.hubProtrusionTrianglesRemoved++;removed=true;}
       else if(colored&&points.every(p=>Math.abs(p.x)>3.025&&Math.abs(p.x)<4.26&&p.y>=-.01&&p.y<.535)&&Math.max(A.y,B.y,C.y)>.02&&panelPlanes.some(z=>points.every(p=>Math.abs(p.z-z)<.022))){stats.trenchTrianglesReplaced++;removed=true;}
       else if((name==='c_40_40_40'||name==='c_19_19_19')&&points.every(p=>Math.abs(p.x)<8.28&&Math.abs(p.z)<4.04&&p.y<.011)&&Math.max(A.y,B.y,C.y)-Math.min(A.y,B.y,C.y)<.001){

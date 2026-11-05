@@ -1,4 +1,4 @@
-/* The home backdrop is a pre-rendered image of the simulator's actual field and venue. */
+/* The home backdrop is a pre-rendered image of the actual field without the venue. */
 const originalHomeCanvas=document.getElementById('homeShowcase');
 const homeFieldImage=document.createElement('img');
 homeFieldImage.id='homeShowcase';homeFieldImage.className='home-field-image';
