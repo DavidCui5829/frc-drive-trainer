@@ -5957,14 +5957,18 @@ function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server=
       return;}
     const id=new DataView(e.data).getUint32(0),conn=conns.get(id);if(!conn)return;let d;try{d=wsUnpack(e.data.slice(4));}catch(x){return;}conn.emit('data',d);};}
 // Host a room: while a server is up, take its empty waiting room (no relay: the server runs the match; the first driver
-// in is its leader) and fall back to hosting here when there is none, the list can't be read in 2.5 s or the server room
+// in is its leader) and fall back to hosting here when there is none, the list can't be read in 6 s or the server room
 // doesn't answer. A room kept out of the public list (the checkbox) is always hosted here: server rooms are listed.
 function netHostAuto(){if(ONL.pend||netLive())return;if(!roomsPubOn()){netHost();return;}
+  const free=list=>(list||[]).find(x=>x.ws&&!x.drivers&&!x.match);
+  const use=r=>{ONL.autoHost=true;netJoinWs(r.code,r.ws);};
+  // the Online screen's list, if read in the last 20 s, answers at once; else read it (up to 6 s: a slow network or a
+  // busy page can take 2-3 s, and giving up early hosts here while a server room is free)
+  const c=ROOMS.at&&Date.now()-ROOMS.at<20000?free(ROOMS.list):null;if(c){use(c);return;}
   netSay('');netStage('lib','Looking for a server room…');ONL.pend='host';netUi();let done=false;
-  const go=list=>{if(done)return;done=true;ONL.pend=null;const r=(list||[]).find(x=>x.ws&&!x.drivers&&!x.match);
-    if(r){ONL.autoHost=true;netJoinWs(r.code,r.ws);}else netHost();};
-  setTimeout(()=>go(null),2500);
-  fetch(ROOMS_URL,{cache:'no-store'}).then(x=>x.ok?x.json():null).then(d=>{const L=d&&Array.isArray(d.rooms)?d.rooms:null;if(L){ROOMS.list=L;ROOMS.err=false;roomsUi();}go(L);}).catch(()=>go(null));}
+  const go=list=>{if(done)return;done=true;ONL.pend=null;const r=free(list);if(r)use(r);else netHost();};
+  setTimeout(()=>go(null),6000);
+  fetch(ROOMS_URL,{cache:'no-store'}).then(x=>x.ok?x.json():null).then(d=>{const L=d&&Array.isArray(d.rooms)?d.rooms:null;if(L){ROOMS.list=L;ROOMS.at=Date.now();ROOMS.err=false;roomsUi();}go(L);}).catch(()=>go(null));}
 // ---- joining a server room ----
 function netServerFor(code){const r=(typeof ROOMS!=='undefined'&&ROOMS.list||[]).find(x=>x.code===code&&x.ws);return r?r.ws:(ONL.srvMap||{})[code]||'';}
 function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const auto=!!ONL.autoHost;if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);
@@ -6443,10 +6447,10 @@ function lbOpenReplay(board,id,back){toast('Loading the replay…');fetch(LB_URL
    whenever the roster changes; closing the room removes it, and a room the server has not heard from for 60 s drops off.
    The Online screen shows the list and refreshes it every 5 s while it is open. */
 const ROOMS_URL=API_BASE+'/api/rooms';
-const ROOMS={list:null,err:false,seq:0,pubT:0,key:null,listed:false,sig:''};
+const ROOMS={list:null,at:0,err:false,seq:0,pubT:0,key:null,listed:false,sig:''};
 function roomsPubOn(){try{return localStorage.getItem('drivetrainer5829room')!=='0';}catch(e){return true;}}
 function roomsKey(){if(!ROOMS.key){const a=new Uint8Array(16);crypto.getRandomValues(a);ROOMS.key=[...a].map(v=>v.toString(16).padStart(2,'0')).join('');}return ROOMS.key;}
-function roomsFetch(){const q=++ROOMS.seq;fetch(ROOMS_URL).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==ROOMS.seq)return;ROOMS.list=Array.isArray(d.rooms)?d.rooms:[];ROOMS.err=false;roomsUi();})
+function roomsFetch(){const q=++ROOMS.seq;fetch(ROOMS_URL).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{if(q!==ROOMS.seq)return;ROOMS.list=Array.isArray(d.rooms)?d.rooms:[];ROOMS.at=Date.now();ROOMS.err=false;roomsUi();})
   .catch(()=>{if(q!==ROOMS.seq)return;ROOMS.err=true;roomsUi();});}
 function roomsUi(){const el=$('netRooms');if(!el)return;const L=ROOMS.list;
   if(!L){el.innerHTML=`<div class="mhint">${ROOMS.err?'Could not load the room list. You can still join with a code.':'Looking for rooms…'}</div>`;return;}
