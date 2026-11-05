@@ -2303,6 +2303,7 @@ function intakeMotionPoints(F){if(!F)return null;if(F._motionPoints)return F._mo
 }
 // The commanded actuator pose is accepted only along a clear swept path. This never translates the chassis or
 // injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
+const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it would otherwise have to cross (0.3 m/s)
 function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.slide||0;
   if(d0===d1&&p0===p1&&s0===s1)return 1;const b=player,H=RP.hop,F=RP.intake.type==='slide'||d0===d1?null:slapField(),samples=F?intakeMotionPoints(F):null,angle=window.__slapA||RP.intake.angle||1.92;
   const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),reach=Math.max(b.contactReach||0,F?(F._motionRadius||.8)+Math.hypot(F.px,F.pz):0,1.3);
@@ -2319,7 +2320,7 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
     for(const q of others){const c=Math.cos(q.th),s=Math.sin(q.th),dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
       for(const p of q.parts||[{x0:-q.hx,x1:q.hx,y0:-q.hy,y1:q.hy,z0:0,z1:.5}])if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
     return depth;};
-  const depthAt=(u,limit)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
+  const depthAt=(u,limit,noFuel)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
     if(exact){const oldD=RS.deploy,oldP=RS.push,oldS=RS.slide;RS.deploy=deploy;RS.push=push;RS.slide=slide;animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);rootInv.copy(playerMesh.matrixWorld).invert();
       for(const d of driven){d.pose.copy(rootInv).multiply(d.c.node.matrixWorld).multiply(d.inverse);d.query.copy(d.pose).invert();}RS.deploy=oldD;RS.push=oldP;RS.slide=oldS;
       for(const d of driven){const points=intakeSurface(d.c.F),e=d.pose.elements;if(!points)continue;for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(d.c.F.name==='comp_2'&&RP.flopper&&pz>RP.height)continue;
@@ -2330,6 +2331,7 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
       for(let y=-w;y<=w;y+=.02)for(let z=.03;z<=APP_TOP;z+=.02){depth=Math.max(depth,pointDepth(x,y,z,limit));if(depth>limit)return depth;}}
     if(!exact&&H?.ext&&s0!==s1){if(hopper){const points=intakeSurface(hopper.F),e=hopper.pose.elements,dx=H.ext.len*(slide-(RS.cadSlide||0));if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(RP.flopper&&pz>RP.height)continue;depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}
       else{const front=H.x1+H.ext.len*slide;for(let y=H.y0;y<=H.y1;y+=.02)for(let z=H.ext.floor??H.floor;z<=Math.min(H.top,RP.height);z+=.02){depth=Math.max(depth,pointDepth(front,y,z,limit));if(depth>limit)return depth;}}}
+    if(noFuel)return depth;
     // Finite foam compression: an arm can push free fuel, but cannot cross a trapped pile in one control tick.
     if(exact){for(const d of driven){const e=d.query.elements;for(const list of fuelSets)for(const o of list){const x=e[0]*o.hx+e[4]*o.hz-e[8]*o.hy+e[12],y=e[1]*o.hx+e[5]*o.hz-e[9]*o.hy+e[13],z=e[2]*o.hx+e[6]*o.hz-e[10]*o.hy+e[14];depth=Math.max(depth,BALL_R-.008-RobotInterior.distance(d.c.F,x,y,z));if(depth>limit)return depth;}}}
     else if(F){for(const list of fuelSets)for(const o of list){const x=o.hx-F.px,z=o.hz-F.pz;depth=Math.max(depth,BALL_R-.008-slapDist(F,x*c+z*s,o.hy,-x*s+z*c));if(depth>limit)return depth;}}
@@ -2337,7 +2339,11 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
     return depth;};
   let travel=Math.max(Math.abs(d1-d0)*angle*(F?._motionRadius||.8),Math.abs(p1-p0),Math.abs(s1-s0)*(H?.ext?.len||0));
   if(exact){const du=RP.kind==='turret'?Math.abs(s1-s0):Math.abs(d1-d0);for(const d of driven)for(const j of d.c.intakeJoints||[])if(!j.m.rate){let radius=1;if(j.m.move==='rot'){radius=.1;const B=d.c.F.bounds,e=d.c.pose.elements;if(B)for(let k=0;k<8;k++){const x=B[k&1?3:0],y=B[k&2?4:1],z=B[k&4?5:2];radius=Math.max(radius,Math.hypot(e[0]*x+e[4]*y+e[8]*z+e[12]-j.px,e[1]*x+e[5]*y+e[9]*z+e[13]-j.py,e[2]*x+e[6]*y+e[10]*z+e[14]-j.pz));}}travel+=du*Math.abs(j.m.travel)*radius;}}
-  const u=RobotIntake.limitMotion(travel,depthAt);
+  let u=RobotIntake.limitMotion(travel,depthAt);
+  /* Fuel only slows the actuator. Stopping it outright left an intake that could never deploy past a ball pinned in the
+     hopper (nothing else moved that ball). Field, terrain and robots still stop it; past fuel it creeps FUEL_CREEP per
+     tick and the fuel solver pushes the balls aside, so a pile is still never crossed in one tick. */
+  if(u<1&&travel>0){const hard=RobotIntake.limitMotion(travel,(v,l)=>depthAt(v,l,true));if(hard>u)u=Math.max(u,Math.min(hard,FUEL_CREEP/travel));}
   RS.motionBlocked=u<.9999;if(u<1){RS.deploy=d0+(d1-d0)*u;RS.push=p0+(p1-p0)*u;RS.slide=s0+(s1-s0)*u;if(RP.intake.type==='slide')RS.pushV=(RS.push-p0)/Math.max(dt,1e-6);else RS.armW=-angle*(RS.deploy-d0)/Math.max(dt,1e-6);}if(exact){animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);}return u;
 }
 /* intake / outpost / shooting control, 50 Hz */
