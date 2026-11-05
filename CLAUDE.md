@@ -5,6 +5,16 @@ results, end each task with the five-point report).
 
 ## Current authority — 2026-11-05
 
+Latest follow-up starts after the completed push `1711763`: connection-card actions/code slots/highlights, main-card-to-panel transitions, shade-based neutral panels and aligned loader team credits. Acceptance: `MENU-POLISH-PLAN.md`. The real quota tool now reports 88% used / 12% remaining in the 300-minute window, triggering the owner's authorized branch checkpoint. Push this checkpoint to `codex/ui-redesign`; no deployment is authorized.
+
+### Current usage checkpoint — menu polish
+
+- Implementation is integrated in normal static build `25a48817cc36`: bottom Online/LAN action groups, original native code fields rendered as four slots, exact main-menu highlight ownership, icon refresh, panel expansion/return, 8px spacing (compact 4px), matching loader credits and Motion Craft rules/audit.
+- Motion uses 280ms entry / 224ms exit, 240ms peer movement, bounded 30ms row stagger, immediate press feedback and instant reduced-motion navigation. Utility reveals/success feedback preserve original handlers. No frame loop, polling or simulation edits were added.
+- Passed: local build; native connection-control browser fixture; panel-motion and utility-motion VM fixtures; protected-source check; heuristic secret scan across 445 text / 32 generated files with 0 candidates.
+- Final `tests/menu-polish.mjs` passed six connection-card layouts, three initialized-loader layout fixtures, native editing/prefill/Enter join, exact pointer/keyboard highlight, shade-only Settings, actual forward/reverse/interrupted/reduced-motion transitions and unique IDs. Three navigation calls averaged 6.43ms CPU; this is not an FPS claim. `tests/rooms-ui.mjs` and `tests/multiplayer-review.mjs` are still running sequentially; do not claim those final regressions passed until their output is observed.
+- Preview remains on port 5829. Physical controller hardware, live remote peers and cross-PC reachability remain unverified. This checkpoint is not a deployment.
+
 This section overrides the historical handoffs below. The checkout was fast-forwarded from the original repository
 to `6bd83c9` before this update. The owner has now explicitly requested committing and pushing the verified changes
 to `codex/ui-redesign` in the original repository. This authorizes this update only; no deployment or main-branch push.
@@ -78,11 +88,19 @@ Project specifics:
 
 @README.md
 
+@MOTION.md
+
 Read [README.md](README.md) and [docs/DEVELOPMENT_STANDARDS.md](docs/DEVELOPMENT_STANDARDS.md) before changes. README describes architecture and commands; this file governs collaboration.
+
+For UI animation, follow [MOTION.md](MOTION.md) and the motion-craft skill. Keep motion tied to actual state changes, with shorter exits, visible trigger origins, interruption handling and reduced-motion support. These rules never authorize simulation changes or decorative background animation.
 
 ## Delegation
 
 For requests containing multiple independent actionable tasks, use a subagent for each coherent task. Assign exclusive file ownership, run bounded waves within available capacity, and integrate and verify every result in the main agent. Run browser suites sequentially. If subagents fail due to account limits, report it and continue safe independent integration; do not claim delegated work was completed.
+
+## UI spacing
+
+Use an 8px spacing scale for UI padding, margins, gaps and layout insets: 8, 16, 24, 32, 40, 48, 56, 64px and higher multiples of 8. Use 4px only where the layout must be compact. This rule concerns spacing, not font sizes, border widths, icon strokes or the established concentric corner radii. Apply it to each affected UI surface; preserve simulation dimensions and field coordinates.
 
 ## Secrets
 

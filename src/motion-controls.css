@@ -1,0 +1,6 @@
+/* Hints exist only during one bounded utility animation; no permanent promotion. */
+:is(#help .card,#nameDlg form,dialog.builder-export-help)[data-utility-motion]{will-change:transform,opacity}
+#toast[data-utility-motion=success]{will-change:scale}
+@media(prefers-reduced-motion:reduce){
+  :is(#help .card,#nameDlg form,dialog.builder-export-help)[data-utility-motion],#toast[data-utility-motion=success]{will-change:auto;animation:none;transition:none}
+}

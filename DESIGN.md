@@ -44,6 +44,10 @@ typography:
 
 ## Current authority — 2026-11-05
 
+UI spacing follows an 8px grid: 8, 16, 24, 32, 40, 48, 56, 64px and higher multiples. Reserve 4px for compact layouts. Apply this to padding, margins, gaps and layout insets; type sizes, icon strokes and concentric corner radii are separate visual metrics.
+
+UI motion follows [MOTION.md](MOTION.md): calm trigger-based entrances and returns, exits 20% shorter, overlapping state changes, immediate input feedback and instant reduced-motion navigation. The static field remains still.
+
 The MoSim reference supplies the field/menu arrangement. Use the existing neutral Poppins/Inter system; do not copy
 FRS fonts, colors or seasonal artwork. Earlier robot-carousels, transparent navigation, left-side scrims and tilted
 workspaces are historical directions, not current requirements.

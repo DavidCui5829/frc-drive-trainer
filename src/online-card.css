@@ -1,35 +1,56 @@
 #menu #scr-online-menu.online-home-card{top:auto;left:40px;bottom:64px;width:min(440px,calc(100% - 80px));height:auto;min-height:0;max-height:min(70dvh,640px,calc(100dvh - var(--online-clear-top,96px) - 64px));padding:8px;margin:0;border:0;border-radius:14px;background:#242528;box-shadow:none;overflow:hidden}
-#menu #scr-online-menu.online-home-card>.mh{flex:none;border:0;padding:6px 14px 10px;margin:0!important;color:#bfc2c8;font:500 23px/1.3 Poppins,"Segoe UI",sans-serif!important;letter-spacing:-.025em}
+#menu #scr-online-menu.online-home-card>.mh{flex:none;border:0;padding:8px 16px;margin:0!important;color:#bfc2c8;font:500 23px/1.3 Poppins,"Segoe UI",sans-serif!important;letter-spacing:-.025em}
 #menu #scr-online-menu .multiplayer-entry-body{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:0}
 #menu #scr-online-menu .multiplayer-entry-body>:not(.inline-room-directory){flex:none}
 #menu #scr-online-menu .netrow[hidden]{display:none!important}
-#menu #scr-online-menu .multiplayer-entry-footer{flex:none;border:0;padding:2px 0 0}
-#menu #scr-online-menu :is(.multiplayer-host-actions>button,.multiplayer-entry-footer>button){display:block;box-sizing:border-box;width:100%;min-height:44px;border:0;border-radius:6px;background:transparent;color:#bfc2c8;padding:6px 14px;text-align:left;font:600 23px/1.35 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em}
-#menu #scr-online-menu :is(.multiplayer-host-actions>button,.multiplayer-entry-footer>button):is(:hover,:focus-visible,.gpf){color:#f5f5f2;background:#393b3f;outline:none;box-shadow:inset 3px 0 #f5f5f2}
-#menu #scr-online-menu .multiplayer-host-actions{display:flex;flex-direction:column;gap:2px;margin:0}
-#menu #scr-online-menu #netIdle{margin:0}
-#menu #scr-online-menu .online-driver-name{display:flex;align-items:center;gap:12px;padding:4px 14px 8px;color:#bdc7d6;font:400 12px/1.4 Poppins,"Segoe UI",sans-serif}
+#menu #scr-online-menu .multiplayer-entry-footer{display:flex;flex-direction:column;flex:none;border:0;padding:8px 0 0;gap:8px}
+#menu #scr-online-menu :is(.multiplayer-host-actions>button,.multiplayer-entry-footer>button){display:block;box-sizing:border-box;width:100%;min-height:44px;border:0;border-radius:6px;background:transparent;color:#bfc2c8;padding:8px 16px;text-align:left;font:600 23px/1.35 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em}
+#menu #scr-online-menu .multiplayer-host-actions{display:flex;flex-direction:column;gap:8px;margin:0}
+#menu #scr-online-menu #netIdle{display:none!important;margin:0}
+#menu #scr-online-menu .online-driver-name{display:flex;align-items:center;gap:16px;padding:8px 16px;color:#bdc7d6;font:400 12px/1.4 Poppins,"Segoe UI",sans-serif}
 #menu #scr-online-menu .online-driver-name>span{flex:none}
-#menu #scr-online-menu .online-driver-name input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;border:1px solid #565961;border-radius:6px;background:#303135;color:#f5f5f2;padding:7px 10px;font:400 13px/1.4 Poppins,"Segoe UI",sans-serif}
-#menu #scr-online-menu .multiplayer-code-row{display:flex;gap:8px;padding:8px 14px;margin:0}
+#menu #scr-online-menu .online-driver-name input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;border:1px solid #565961;border-radius:6px;background:#303135;color:#f5f5f2;padding:8px 16px;font:400 13px/1.4 Poppins,"Segoe UI",sans-serif}
+#menu #scr-online-menu .multiplayer-code-row{display:flex;gap:8px;padding:8px 16px;margin:0}
 #menu #scr-online-menu .multiplayer-code-row input{min-width:0;flex:1;min-height:40px;background:#303135;border:1px solid #565961}
 #menu #scr-online-menu .multiplayer-code-row button{flex:none;min-height:40px;border:0;background:#393b3f}
-#menu #scr-online-menu .multiplayer-entry-note{margin:0;padding:0 14px;font-size:12px}
+#menu #scr-online-menu .multiplayer-entry-note{margin:0;padding:0 16px;font-size:12px}
 #menu #scr-online-menu .multiplayer-entry-note:empty{display:none}
 #menu #scr-online-menu .inline-room-directory{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
 #menu #scr-online-menu .room-card-list{flex:0 1 auto}
 #menu #scr-online-menu .room-directory-heading,#menu #scr-online-menu .room-directory-pages,#menu #scr-online-menu #roomBrowserStatus{flex:none}
-#menu #scr-online-menu .inline-room-directory button{box-sizing:border-box;min-height:36px;padding:6px 9px;border:0;border-radius:6px;background:#303135;color:#f5f5f2;font:500 12px/1.35 Poppins,"Segoe UI",sans-serif}
+#menu #scr-online-menu .inline-room-directory button{box-sizing:border-box;min-height:36px;padding:8px;border:0;border-radius:6px;background:#303135;color:#f5f5f2;font:500 12px/1.35 Poppins,"Segoe UI",sans-serif}
 #menu #scr-online-menu .inline-room-directory button:hover:not(:disabled){background:#393b3f}
 #menu #scr-online-menu .inline-room-directory button:disabled{opacity:.45}
 #menu #scr-online-menu .inline-room-directory button:is(:focus-visible,.gpf){outline:2px solid #f5f5f2;outline-offset:1px}
+#menu #scr-online-menu #roomBrowserRefresh{display:flex;flex:none;align-items:center;justify-content:center;width:44px;min-width:44px;height:44px;min-height:44px;padding:8px;border-radius:6px}
+#menu #scr-online-menu #roomBrowserRefresh svg{display:block;flex:none;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:700px){#menu #scr-online-menu.online-home-card{left:20px;width:min(440px,calc(100% - 40px))}#menu #scr-online-menu.online-home-card>.mh{font-size:21px!important}#menu #scr-online-menu :is(.multiplayer-host-actions>button,.multiplayer-entry-footer>button){font-size:21px;min-height:44px}#menu #scr-online-menu .inline-room-directory button{min-height:44px}#menu #scr-online-menu .online-driver-name{gap:8px;padding-left:8px;padding-right:8px}#menu #scr-online-menu .online-driver-name input{min-height:44px}#menu #scr-online-menu .multiplayer-code-row{padding-left:8px;padding-right:8px}#menu #scr-online-menu .multiplayer-code-row :is(input,button){min-height:44px}}
 /* Keep both complete room rows above the pager when the height budget is tight.
    Host choices share a row rather than taking space from real directory actions. */
 @media(max-height:850px),(max-width:700px){
  #menu #scr-online-menu .multiplayer-host-actions{flex-direction:row;gap:4px}
- #menu #scr-online-menu .multiplayer-host-actions>button{flex:1;min-width:0;width:auto;font-size:21px;padding:6px 10px;white-space:nowrap}
- #menu #scr-online-menu.online-home-card>.mh{padding-top:4px;padding-bottom:6px}
- #menu #scr-online-menu .online-driver-name{padding-top:2px;padding-bottom:6px}
- #menu #scr-online-menu .multiplayer-code-row{padding-top:6px;padding-bottom:6px}
+ #menu #scr-online-menu .multiplayer-host-actions>button{flex:1;min-width:0;width:auto;font-size:21px;padding:8px;white-space:nowrap}
+ #menu #scr-online-menu.online-home-card>.mh{padding-top:4px;padding-bottom:4px}
+ #menu #scr-online-menu .online-driver-name{padding-top:4px;padding-bottom:4px}
+ #menu #scr-online-menu .multiplayer-code-row{padding-top:4px;padding-bottom:4px}
+ #menu #scr-online-menu .multiplayer-entry-footer{padding-top:4px;gap:4px}
+}
+@media(max-width:719px){#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{font-size:21px;padding:8px}}
+@media(max-width:359px){#menu #scr-online-menu .multiplayer-host-actions{flex-direction:column}}
+/* Title and real directory status share one header band beside the refresh icon. */
+#menu #scr-online-menu .room-directory-heading{gap:8px;margin:0 0 8px}
+#menu #scr-online-menu .room-directory-title{min-width:0}
+#menu #scr-online-menu .room-directory-title #roomBrowserStatus{padding:0;margin:0}
+#menu #scr-online-menu .inline-room-directory{margin:0 8px 8px}
+#menu #scr-online-menu .inline-room-directory .room-card-list{padding:0}
+#menu #scr-online-menu .room-browser-group h3{margin:8px 0}
+#menu #scr-online-menu .room-directory-pages{gap:8px;padding-top:8px}
+@media(max-height:850px),(max-width:700px){
+ #menu #scr-online-menu .room-directory-heading{margin-bottom:4px;gap:4px}
+ #menu #scr-online-menu .inline-room-directory{margin:0 4px 4px}
+ #menu #scr-online-menu .room-browser-group h3{margin:4px 0}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row{padding:4px 0;gap:8px}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:4px}
+ #menu #scr-online-menu .room-directory-pages{gap:4px;padding-top:4px}
+ #menu #scr-online-menu .room-directory-title #roomBrowserStatus{padding:0}
 }

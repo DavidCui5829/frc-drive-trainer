@@ -3,7 +3,7 @@
   box-sizing:border-box;
   align-items:center;
   justify-content:center;
-  padding:140px 48px;
+  padding:144px 48px;
   background:#191a1d;
   color:#f5f5f2;
   font-family:"Poppins","Segoe UI",sans-serif;
@@ -15,12 +15,12 @@
   gap:24px;
   align-items:center;
 }
-#loader .loader-header .team-lockup{gap:14px}
+#loader .loader-header .team-lockup{gap:16px}
 #loader .loader-header .team-lockup img{width:48px;height:48px;object-fit:contain}
 #loader .loader-header .brand-divider{display:none}
 #loader .loader-header .product-name{margin:0;font-size:14px;line-height:1.25;font-weight:600;color:#f5f5f2}
 #loader .loader-header>span{font-size:12px;line-height:1.4;letter-spacing:.02em;color:#bfc2c8}
-#loader .ld-in{width:min(640px,100%);max-width:100%;display:flex;flex-direction:column;transform:translateY(-12px)}
+#loader .ld-in{width:min(640px,100%);max-width:100%;display:flex;flex-direction:column;transform:translateY(-16px)}
 #loader .ld-word{
   width:max-content;
   max-width:100%;
@@ -38,48 +38,52 @@
   align-items:baseline;
   justify-content:space-between;
   flex-wrap:wrap;
-  gap:12px 24px;
-  margin-top:36px;
+  gap:16px 24px;
+  margin-top:40px;
   padding-top:24px;
   border-top:1px solid #45484e;
 }
 #loader .ld-txt{margin:0;font:500 16px/1.5 "Poppins","Segoe UI",sans-serif;color:#f5f5f2}
 #loader .loader-progress>span{font:400 13px/1.5 "Poppins","Segoe UI",sans-serif;color:#bfc2c8}
-#loader .ld-bar{height:5px;margin-top:18px;border-radius:3px;background:#3b3e44;box-shadow:none;overflow:hidden}
+#loader .ld-bar{height:5px;margin-top:16px;border-radius:3px;background:#3b3e44;box-shadow:none;overflow:hidden}
 #loader .ld-bar i{height:100%;width:var(--p);border-radius:inherit;background:#f0f0f1;box-shadow:none}
 #loader .loader-footer{
-  left:40px;
-  right:40px;
-  bottom:24px;
-  align-items:center;
+  left:var(--team-footer-inline,40px);
+  right:var(--team-footer-inline,40px);
+  bottom:var(--team-footer-bottom,16px);
+  flex-direction:row;
+  justify-content:space-between;
+  align-items:baseline;
   gap:16px;
-  padding-top:18px;
-  border-top:1px solid #3b3e44;
-  font:400 12px/1.5 "Poppins","Segoe UI",sans-serif;
-  color:#bfc2c8;
+  margin:0;
+  padding:0;
+  border:0;
+  font:600 var(--team-footer-font-size,12px)/1.5 "Poppins","Segoe UI",sans-serif;
+  color:#fff;
 }
+#loader .loader-footer .loader-product-credit{flex:none;font:400 var(--team-footer-font-size,12px)/1.5 "Poppins","Segoe UI",sans-serif;color:#bfc2c8}
 @media(max-width:700px){
-  #loader{padding:130px 24px}
+  #loader{padding:128px 24px}
   #loader .loader-header{top:24px;left:24px;right:24px;gap:16px}
-  #loader .loader-header .team-lockup{gap:10px}
+  #loader .loader-header .team-lockup{gap:8px}
   #loader .loader-header .team-lockup img{width:40px;height:40px}
   #loader .loader-header .product-name{font-size:13px}
   #loader .loader-header>span{font-size:11px}
   #loader .ld-in{transform:none}
   #loader .ld-word{font-size:clamp(48px,13.5vw,72px);letter-spacing:-.035em}
-  #loader .loader-progress{margin-top:28px;padding-top:20px;gap:7px;flex-direction:column;align-items:flex-start}
+  #loader .loader-progress{margin-top:32px;padding-top:24px;gap:8px;flex-direction:column;align-items:flex-start}
   #loader .ld-txt{font-size:15px}
   #loader .loader-progress>span{font-size:12px}
   #loader .ld-bar{margin-top:16px;height:5px}
-  #loader .loader-footer{left:24px;right:24px;bottom:22px;padding-top:14px;align-items:flex-start;font-size:11px;gap:10px}
-  #loader .loader-footer>span:last-child{text-align:right}
+  #loader .loader-footer{flex-direction:column-reverse;align-items:flex-start;gap:8px}
+  #loader .loader-footer .loader-product-credit{align-self:flex-end}
 }
 @media(max-height:500px){
-  #loader{padding-top:95px;padding-bottom:95px}
+  #loader{padding-top:96px;padding-bottom:96px}
   #loader .loader-header{top:16px}
-  #loader .loader-footer{bottom:12px;padding-top:10px}
+  #loader .loader-footer{bottom:var(--team-footer-bottom,16px);padding:0}
   #loader .ld-word{font-size:56px}
-  #loader .loader-progress{margin-top:16px;padding-top:14px}
+  #loader .loader-progress{margin-top:16px;padding-top:16px}
 }
 @media(prefers-reduced-motion:reduce){#loader,#loader *{animation:none!important;transition:none!important}}
 @media(forced-colors:active){#loader{background:Canvas;color:CanvasText}#loader .ld-word :is(.o,.f),#loader .ld-txt,#loader .loader-progress>span,#loader .loader-footer,#loader .loader-header>span,#loader .loader-header .product-name{color:CanvasText}#loader .ld-bar{border:1px solid CanvasText;background:Canvas}#loader .ld-bar i{background:Highlight}}

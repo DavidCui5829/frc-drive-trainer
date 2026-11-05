@@ -91,6 +91,13 @@ local play pauses, while an online match continues for the other drivers. Home d
 H/Y or empty-focus Enter; the explicit Controls reference remains available in Settings.
 
 Online and LAN open compact home-style cards, at most 440px wide. Both have an inline driver-name textbox. Online
+uses an icon refresh control and both cards show four code slots above their bottom action group. The original
+four-letter room codes support native paste, correction and programmatic prefill; code entry does not auto-join.
+Their highlight behavior and Poppins styling match the main menu. Neutral utility panels expand from that card and
+contract on return, with shade-based controls and immediate reduced-motion navigation. Loader team credits align
+with the home footer. Use the 8px UI spacing scale (4px only in compact areas) and [UI motion rules](MOTION.md).
+
+Online
 automatically lists public and private rooms above its host/join actions, one of each per page, with real loading,
 empty and unavailable states. Private rooms require host approval before creating a driver or sharing room robots;
 the host can approve or deny pending requests. Private requests expire after 90 seconds and cannot bypass a full room

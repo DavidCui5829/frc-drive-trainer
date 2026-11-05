@@ -27,6 +27,12 @@ const itkanName=document.createElement('b');itkanName.textContent='ITKAN';
 const itkanTeam=document.createElement('span');itkanTeam.textContent='FRC 9128';
 itkanTeamCredit.append(itkanName,itkanTeam);
 homeTeamCredits.append(awtyTeamCredit,itkanTeamCredit);
+// One credit component supplies both surfaces, so their team text and metrics cannot drift.
+const loaderTeamCredits=homeTeamCredits.cloneNode(true);loaderTeamCredits.classList.add('loader-team-credits');
+for(const node of loaderTeamCredits.querySelectorAll('[id]'))node.removeAttribute('id');
+const loaderTeamFooter=document.querySelector('#loader .loader-footer');
+loaderTeamFooter.firstElementChild.replaceWith(loaderTeamCredits);
+loaderTeamFooter.lastElementChild.classList.add('loader-product-credit');
 const newsCredit=document.createElement('div');
 newsCredit.className='itkan-credit news-contributor-credit';
 newsCredit.textContent='ITKAN · FRC 9128';

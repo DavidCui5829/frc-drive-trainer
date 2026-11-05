@@ -1,26 +1,29 @@
 /* Neutral team marks sit together, with no duplicate footer logo. */
+:root{--team-footer-inline:40px;--team-footer-bottom:16px;--team-footer-gap:24px;--team-footer-font-size:12px}
+#menu .home-footer{left:var(--team-footer-inline);right:var(--team-footer-inline);bottom:var(--team-footer-bottom);gap:var(--team-footer-gap);margin:0;padding:0}
 #menu .home-header .team-lockup .itkan-header-logo,
 #loader .loader-header .team-lockup img.itkan-header-logo{
   display:block;width:36px;height:36px;object-fit:contain;filter:invert(1);flex:none;
 }
 #menu .home-header .team-lockup,
-#loader .loader-header .team-lockup{gap:12px}
-#nameDlg .welcome-team-logos{display:flex;align-items:center;justify-content:center;gap:20px}
+#loader .loader-header .team-lockup{gap:16px}
+#nameDlg .welcome-team-logos{display:flex;align-items:center;justify-content:center;gap:24px}
 #nameDlg p{font:400 13px/1.6 var(--f-body);color:#bfc2c8;letter-spacing:0}
 #nameDlg .welcome-itkan-logo{display:block;width:80px;height:80px;object-fit:contain;filter:invert(1)}
-.home-team-credits{display:flex;align-items:baseline;gap:22px;min-width:0}
-.home-team-credits .home-credits{min-width:0;white-space:nowrap}
+.home-team-credits{display:flex;align-items:baseline;gap:var(--team-footer-gap);min-width:0}
+.home-team-credits .home-credits{min-width:0;white-space:nowrap;font:600 var(--team-footer-font-size)/1.5 Poppins,"Segoe UI",sans-serif}
+.home-team-credits .home-credits b{font-weight:600}
 .home-team-credits .home-credits,
 .home-team-credits .home-credits span{
   color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95);
 }
-.home-team-credits .home-credits span{font-weight:500}
+.home-team-credits .home-credits span{margin-left:8px;font-weight:500}
 .itkan-credit{color:#bdc7d6;font:500 11px/1.4 Inter,"Segoe UI",sans-serif}
 #menu #scr-news .news-contributor-credit{margin-left:auto}
 @media(max-width:700px){
+  :root{--team-footer-inline:24px;--team-footer-gap:16px}
   #menu .home-header .team-lockup .itkan-header-logo,
   #loader .loader-header .team-lockup img.itkan-header-logo{width:28px;height:28px}
   #menu .home-header .team-lockup,
   #loader .loader-header .team-lockup{gap:8px}
-  .home-team-credits{gap:14px}
 }

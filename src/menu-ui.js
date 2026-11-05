@@ -3,6 +3,7 @@ const menuRoot = document.getElementById('menu');
 const home = document.getElementById('scr-home');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
+const navigationMotionTokens=Object.freeze({entryDuration:280,exitDuration:224,peerDuration:240,enterEase:'cubic-bezier(.16,1,.3,1)',exitEase:'cubic-bezier(.7,0,.84,0)',peerEase:'cubic-bezier(.45,0,.55,1)'});
 const homeList=document.getElementById('homeList'),homeSubmenu=document.createElement('nav');
 homeSubmenu.id='homeSubmenu';homeSubmenu.className='mlist';homeSubmenu.hidden=true;homeSubmenu.setAttribute('aria-label','Section options');homeList.after(homeSubmenu);
 const homeHubScreens=['solo','multiplayer','robot'];
@@ -25,23 +26,25 @@ function animateHomeMenu(previous,list,sharedKey){
   const padding=parseFloat(style.paddingTop)+parseFloat(style.paddingBottom);
   const targetHeight=card.getBoundingClientRect().height-padding;
   const startHeight=previous.height-padding;
-  const timing={duration:240,easing:'cubic-bezier(.16,1,.3,1)'};
+  const reversing=homeHubScreens.includes(previous.screen)&&mScreen==='home';
+  const peer=homeHubScreens.includes(previous.screen)&&homeHubScreens.includes(mScreen);
+  const timing={duration:reversing?navigationMotionTokens.exitDuration:peer?navigationMotionTokens.peerDuration:navigationMotionTokens.entryDuration,easing:reversing?navigationMotionTokens.exitEase:peer?navigationMotionTokens.peerEase:navigationMotionTokens.enterEase};
   if(startHeight>0&&Math.abs(startHeight-targetHeight)>.5){
     card.dataset.transitioning='true';
     const resize=card.animate([{height:startHeight+'px'},{height:targetHeight+'px'}],timing);
     resize.onfinish=()=>{if(homeMenuAnimations.includes(resize))delete card.dataset.transitioning;};
     homeMenuAnimations.push(resize);
   }
-  const reversing=homeHubScreens.includes(previous.screen)&&mScreen==='home';
+  let enteringRow=0;
   for(const row of list.children){
     if(!row.offsetParent)continue;
     const key=row.classList.contains('menu-parent')?mScreen:row.dataset.nav;
     const shared=key===sharedKey&&previous.rows[sharedKey]!=null;
-    const offset=shared?previous.rows[sharedKey]-row.getBoundingClientRect().top:reversing?-12:12;
+    const offset=shared?previous.rows[sharedKey]-row.getBoundingClientRect().top:reversing?-16:16;
     homeMenuAnimations.push(row.animate([
       {opacity:shared?1:0,transform:`translateY(${offset}px)`},
       {opacity:1,transform:'translateY(0)'}
-    ],timing));
+    ],{...timing,delay:reversing||peer||shared?0:Math.min(enteringRow++,2)*30,fill:'backwards'}));
   }
 }
 function syncHomeSubmenu(previous){

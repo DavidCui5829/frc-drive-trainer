@@ -25,11 +25,18 @@ const lanCardJoin=document.getElementById('lanCode').parentElement;
 const lanCardStatus=lanCardBody.querySelector(':scope > [role="status"]');lanCardStatus.id='lanEntryStatus';
 const lanReadPanel=document.createElement('div');lanReadPanel.className='lan-read-panel';lanReadPanel.hidden=true;
 const lanPermissionPanel=document.createElement('section');lanPermissionPanel.className='lan-permission-panel';lanPermissionPanel.hidden=true;
-lanPermissionPanel.innerHTML='<h3>Allow local connections</h3><p>Your browser asks for microphone permission to make local network addresses available. The microphone opens and closes immediately; no audio is recorded.</p><div><button type="button" id="lanPermissionContinue">Continue</button><button type="button" id="lanPermissionCancel">Cancel</button></div>';
+lanPermissionPanel.innerHTML='<h3>Allow local connections</h3><p>Microphone access shows local addresses. Audio opens and closes immediately; nothing is recorded.</p><div><button type="button" id="lanPermissionContinue">Continue</button><button type="button" id="lanPermissionCancel">Cancel</button></div>';
 const lanDiagnostics=document.getElementById('netChkBox');lanDiagnostics.classList.add('lan-diagnostics');lanDiagnostics.hidden=true;
 lanDiagnostics.querySelector('.netrooms-h').remove();
 lanReadPanel.append(lanPermissionPanel,lanDiagnostics);
-lanCardBody.replaceChildren(lanDriverRow,lanCardDescription,lanCardHost,lanCardJoin,lanCardAllow,lanCardCheck,lanCardStatus,lanReadPanel);
+// Readable content and the original code/join row precede one bottom action group.
+// Moving the actual nodes preserves their network, permission and controller handlers.
+lanCardBody.replaceChildren(lanDriverRow,lanCardDescription,lanCardStatus,lanReadPanel,lanCardJoin);
+const lanCardActions=lanCard.querySelector('.multiplayer-entry-footer');
+lanCardActions.classList.add('connection-action-group');
+lanCardActions.setAttribute('role','group');lanCardActions.setAttribute('aria-label','LAN actions');
+lanCardActions.prepend(lanCardHost,lanCardAllow,lanCardCheck);
+for(const button of lanCardActions.querySelectorAll(':scope > button'))button.classList.add('connection-main-action');
 // Read the explanation before the existing permission function is allowed to run.
 const grantLanPermission=lanCardAllow.onclick;
 lanCardAllow.onclick=()=>{lanReadPanel.hidden=false;lanPermissionPanel.hidden=false;lanDiagnostics.hidden=true;focusControl(document.getElementById('lanPermissionContinue'));};
@@ -40,4 +47,10 @@ document.getElementById('lanPermissionContinue').onclick=()=>{
 };
 lanCardCheck.addEventListener('click',()=>{lanReadPanel.hidden=false;lanPermissionPanel.hidden=true;lanDiagnostics.hidden=false;});
 const previousLanCardNav=nav;
-nav=function(screen,push){previousLanCardNav(screen,push);if(mScreen==='lan'&&document.activeElement!==lanDriverInput)lanDriverInput.value=S.driverName||'';};window.nav=nav;
+function syncLanCard(){
+  if(document.activeElement!==lanDriverInput)lanDriverInput.value=S.driverName||'';
+  const header=document.querySelector('.home-header');
+  if(header)lanCard.style.setProperty('--lan-clear-top',Math.max(0,header.getBoundingClientRect().bottom+16)+'px');
+}
+nav=function(screen,push){previousLanCardNav(screen,push);if(mScreen==='lan')syncLanCard();};window.nav=nav;
+addEventListener('resize',syncLanCard);syncLanCard();

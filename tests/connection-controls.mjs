@@ -1,0 +1,92 @@
+// Isolated native-control fixture; no simulator, network, clipboard API or WebGL.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const implementation=fs.readFileSync('src/connection-controls.js','utf8');
+const normalizeSource=implementation.match(/function normalizeConnectionCode\(value\)\{[^\n]+\}/)?.[0];
+const unit=vm.createContext({});vm.runInContext(normalizeSource,unit);
+for(const [value,expected] of [['ab-cd9','ABCD'],[' 12az-z !q','AZZQ'],['abcdef','ABCD'],['',''],[null,'']])assert.equal(unit.normalizeConnectionCode(value),expected);
+if(process.argv.includes('--unit')){console.log('CONNECTION CODE NORMALIZATION VERIFIED');process.exit(0);}
+const {chromium}=await import('playwright');
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:960}});
+ const css=['menu.css','card-refine.css','home-input.css','online-card.css','lan-card.css','connection-controls.css'].map(file=>fs.readFileSync('src/'+file,'utf8')).join('\n');
+ const font=fs.readFileSync('assets/poppins-semibold.ttf').toString('base64');
+ await page.setContent(`<style>@font-face{font-family:Poppins;src:url(data:font/ttf;base64,${font});font-weight:600}[hidden]{display:none!important}${css}
+ body{margin:16px;background:#17191e}#menu #scr-home{position:relative;min-height:0;padding:0;background:none}#menu .home-menu{position:relative;left:auto;bottom:auto;padding-top:0;width:304px;margin:0 0 16px}
+ #menu :is(#scr-online-menu,#scr-lan){position:relative!important;top:auto!important;left:auto!important;bottom:auto!important;max-height:none!important;height:auto!important;width:min(440px,calc(100vw - 32px))!important}
+ </style><div id="menu"><section id="scr-home"><nav class="home-menu"><nav id="homeList"><button class="mitem" id="homeReference">Singleplayer</button></nav></nav></section>
+ <section class="mscr multiplayer-entry online-home-card" id="scr-online-menu"><div class="multiplayer-entry-body"><section class="inline-room-directory"><button id="roomBrowserRefresh">Refresh</button><button id="roomBrowserNext" disabled>Next</button></section><div class="multiplayer-code-row"><input id="netCodeIn" maxlength="4"><button id="netJoin">Join</button></div></div><footer class="multiplayer-entry-footer"><div class="multiplayer-host-actions"><button id="netHost" class="connection-main-action">Host public</button><button id="onlineHostPrivate" class="connection-main-action">Host private</button></div><button id="onlineBack" class="connection-main-action">Back</button></footer></section>
+ <section class="mscr multiplayer-entry" id="scr-lan" hidden><div class="multiplayer-entry-body"><div class="multiplayer-code-row"><input id="lanCode" maxlength="4"><button id="lanJoin">Join</button></div></div><footer class="multiplayer-entry-footer"><button id="lanHost" class="connection-main-action">Host LAN</button><button id="lanAllowLinks" class="connection-main-action">Allow LAN links</button><button id="lanBack" class="connection-main-action">Back</button></footer></section></div>`);
+ await page.evaluate(()=>{
+  Object.assign(window,{menuOpen:true,mScreen:'online-menu',pad:{gp:null},joined:[],sourceInputValues:[],actions:[]});
+  window.home=document.getElementById('scr-home');
+  window.focusControl=control=>{document.querySelectorAll('.gpf').forEach(element=>element.classList.remove('gpf'));if(control){control.classList.add('gpf');control.focus({preventScroll:true});}};
+  window.nav=screen=>{mScreen=screen;for(const id of ['online-menu','lan'])document.getElementById('scr-'+id).hidden=id!==screen;};
+  window.mMove=(x,y)=>{const buttons=[...document.querySelectorAll('#scr-'+mScreen+' button')].filter(button=>!button.disabled&&button.offsetParent!==null),index=buttons.indexOf(document.activeElement);focusControl(buttons[(index+(y||x)+buttons.length)%buttons.length]);};
+  window.menuPad=edge=>{if(edge(13))mMove(0,1);else if(edge(12))mMove(0,-1);else if(edge(0))document.activeElement.click();};
+  for(const id of ['netCodeIn','lanCode']){
+   const input=document.getElementById(id);
+   input.addEventListener('input',()=>sourceInputValues.push(input.value));
+   input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopPropagation();joined.push({id,value:input.value});}});
+  }
+  document.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>actions.push(button.id)));
+  window.addEventListener('keydown',event=>{
+   if(event.target.matches('input'))return;
+   if(event.key==='ArrowDown'){event.preventDefault();mMove(0,1);}
+   if(event.key==='Enter'){event.preventDefault();document.activeElement.click();}
+  });
+ });
+ await page.addScriptTag({content:fs.readFileSync('src/home-input.js','utf8')+'\n'+implementation});
+ await page.evaluate(()=>document.fonts.ready);
+ assert.equal(await page.locator('.connection-code-widget').count(),2);
+ assert.equal(await page.locator('.connection-code-slots[aria-hidden=true] .connection-code-cell').count(),8);
+ assert.equal(await page.locator('.connection-code-widget input').count(),2,'Only one original input is accessible per widget');
+ await page.evaluate(()=>{focusControl(document.getElementById('netHost'));document.getElementById('homeReference').classList.add('home-input-active');});
+ const style=selector=>page.locator(selector).evaluate(button=>{const s=getComputedStyle(button),bar=getComputedStyle(button,'::before');return {background:s.backgroundColor,color:s.color,family:s.fontFamily,weight:s.fontWeight,radius:s.borderRadius,outline:s.outlineStyle,shadow:s.boxShadow,bar:{width:bar.width,top:bar.top,height:bar.height,left:bar.left,color:bar.backgroundColor}};});
+ const reference=await style('#homeReference'),connected=await style('#netHost');
+ for(const property of ['background','color','family','weight','radius','outline','shadow'])assert.equal(connected[property],reference[property],property+' matches the actual home menu');
+ for(const property of ['width','left','color'])assert.equal(connected.bar[property],reference.bar[property],'Marker '+property+' matches home');
+ await page.locator('#onlineHostPrivate').hover();
+ assert.equal(await page.locator('#scr-online-menu .connection-input-active').count(),1);
+ assert.ok(await page.locator('#onlineHostPrivate').evaluate(button=>button.classList.contains('connection-input-active')));
+ await page.evaluate(()=>focusControl(document.getElementById('netHost')));
+ assert.equal(await page.locator('#scr-online-menu .connection-input-active').count(),1,'Keyboard focus replaces a stationary pointer highlight');
+ assert.equal((await style('#onlineHostPrivate')).background,'rgba(0, 0, 0, 0)','Inactive hover cannot retain another highlight');
+ await page.locator('#onlineHostPrivate').dispatchEvent('pointermove');await page.keyboard.press('Enter');
+ assert.equal(await page.evaluate(()=>actions.at(-1)),'onlineHostPrivate','Enter activates the visibly pointer-owned action');
+ await page.locator('#scr-online-menu').dispatchEvent('pointerleave');
+ await page.locator('#onlineHostPrivate').dispatchEvent('pointermove');await page.locator('#scr-online-menu').dispatchEvent('pointerleave');
+ assert.equal(await page.locator('#scr-online-menu .connection-input-active').count(),0,'Pointer leave clears the highlight');
+ await page.evaluate(()=>{focusControl(document.getElementById('netHost'));menuPad(index=>index===13);});
+ assert.equal(await page.locator('#scr-online-menu .connection-input-active').count(),1,'D-pad routing has one highlight');
+ for(const id of ['netCodeIn','lanCode']){
+  await page.evaluate(id=>nav(id==='lanCode'?'lan':'online-menu'),id);
+  const input=page.locator('#'+id),slots=page.locator('#'+id+' + .connection-code-slots .connection-code-cell');
+  await input.fill('');await input.focus();await page.keyboard.insertText('ab-c d9');
+  assert.equal(await input.inputValue(),'ABCD','Whole native paste-like insertion is normalized before four-letter limit');
+  assert.deepEqual(await slots.allTextContents(),['A','B','C','D']);
+  assert.equal(await page.evaluate(()=>sourceInputValues.at(-1)),'ABCD','Original listeners receive the normalized value');
+  assert.equal(await page.evaluate(()=>joined.length),id==='netCodeIn'?0:1,'Four letters never auto-join');
+  await input.evaluate(element=>{element.value='ABCD';element.focus();element.setSelectionRange(1,3);});await page.keyboard.insertText('xy');
+  assert.equal(await input.inputValue(),'AXYD');assert.equal(await input.evaluate(element=>element.selectionStart),3,'Selection replacement retains its native caret');
+  await page.keyboard.press('Backspace');assert.equal(await input.inputValue(),'AXD');
+  await page.keyboard.press('Home');assert.equal(await input.evaluate(element=>element.selectionStart),0);
+  await page.keyboard.press('Shift+End');assert.deepEqual(await input.evaluate(element=>[element.selectionStart,element.selectionEnd]),[0,3]);
+  assert.equal(await page.locator('#'+id+' + .connection-code-slots .is-selected').count(),3,'Visual slots reflect native selection');
+  await page.keyboard.press('Backspace');assert.equal(await input.inputValue(),'');
+  await input.evaluate(element=>{element.value='xy-z9';});assert.equal(await input.inputValue(),'XYZ','Programmatic prefill is normalized without polling');assert.deepEqual(await slots.allTextContents(),['X','Y','Z','']);
+  await input.evaluate(element=>{element.value='abcd';});await page.keyboard.press('End');await page.keyboard.press('ArrowLeft');
+  assert.equal(await input.evaluate(element=>element.selectionStart),3);assert.equal(await page.locator('#'+id+' + .connection-code-slots .is-caret').count(),1,'Native caret is visible in one slot');
+  await page.keyboard.press('Enter');assert.deepEqual(await page.evaluate(()=>joined.at(-1)),{id,value:'ABCD'},'Original Enter handler and ID remain the join path');
+ }
+ await page.setViewportSize({width:390,height:844});
+ for(const route of ['online-menu','lan']){
+  await page.evaluate(route=>nav(route),route);
+  const card=await page.locator('#scr-'+route).boundingBox(),widget=await page.locator('#scr-'+route+' .connection-code-widget').boundingBox(),join=await page.locator('#scr-'+route+' .multiplayer-code-row>button').boundingBox();
+  assert.ok(widget.height>=44&&join.height>=44);assert.ok(widget.x>=card.x&&join.x+join.width<=card.x+card.width+1,'Four cells and Join fit the phone card');
+ }
+ fs.mkdirSync('dist/ui-review',{recursive:true});await page.screenshot({path:'dist/ui-review/connection-controls-fixture.png'});
+ console.log('CONNECTION CONTROLS VERIFIED: exact home highlight, one owner, original native input IDs/Enter, complete paste/edit/selection and compact fit.');
+}finally{await browser.close();}

@@ -54,7 +54,7 @@ try{
  await click('#homeSubmenu [data-nav=online-menu]');
  const expansion=await page.locator('#scr-online-menu').evaluate(el=>el.getAnimations().flatMap(animation=>animation.effect.getKeyframes()).filter(frame=>frame.width).map(frame=>parseFloat(frame.width)));
  assert.ok(expansion.length>=2&&expansion[0]<expansion.at(-1),'Online card expands from the original menu width');await page.waitForTimeout(280);
- await click('#scr-online-menu .multiplayer-entry-footer button');
+ await click('#scr-online-menu .multiplayer-entry-footer>button:last-child');
  const collapse=await page.locator('#homeSubmenu').evaluate(el=>el.getAnimations().flatMap(animation=>animation.effect.getKeyframes()).filter(frame=>frame.width).map(frame=>parseFloat(frame.width)));
  assert.ok(collapse.length>=2&&collapse[0]>collapse.at(-1),'Back reverses the card width transition');await page.waitForTimeout(280);
  await page.evaluate(()=>{nav('rooms');nav('back');nav('lan');nav('back');});await page.waitForTimeout(280);assert.equal(await page.evaluate(()=>mScreen),'multiplayer');

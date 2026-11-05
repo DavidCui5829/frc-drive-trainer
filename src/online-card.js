@@ -11,6 +11,15 @@ const compactOnlineName=document.createElement('input');compactOnlineName.id='on
 compactOnlineNameRow.append(compactOnlineNameLabel,compactOnlineName);
 document.getElementById('netIdle').before(compactOnlineNameRow);
 window.RoomBrowser.mount(compactOnlineBody);
+// Connection details precede the action stack, as in the primary home menu.
+// Move the original controls so their existing host/join handlers remain intact.
+const compactOnlineCode=compactOnline.querySelector('.multiplayer-code-row');
+compactOnlineNameRow.after(compactOnlineCode);
+const compactOnlineFooter=compactOnline.querySelector('.multiplayer-entry-footer');
+const compactOnlineHosts=compactOnline.querySelector('.multiplayer-host-actions');
+compactOnlineFooter.prepend(compactOnlineHosts);
+for(const button of compactOnlineFooter.querySelectorAll('button'))button.classList.add('connection-main-action');
+document.getElementById('netIdle').hidden=true;
 function setMultiplayerDriverName(value){
  const name=String(value||'').replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,20);
  const changed=S.driverName!==name;S.driverName=name;S.askedName=true;saveS();

@@ -1,14 +1,16 @@
 /* Multiplayer navigation and layout only. Existing PeerJS and simulation paths stay intact. */
 const multiplayerEntryRoutes=['online-menu','lan','rooms','room-requests'];
 let multiplayerConnectionMode='online',multiplayerCardAnimation;
-function animateMultiplayerCard(fromRect,surface){
+function animateMultiplayerCard(fromRect,surface,direction='peer'){
   multiplayerCardAnimation?.cancel();
   if(!fromRect||!surface||reducedMotion.matches)return;
   const target=surface.getBoundingClientRect();if(!target.width||!target.height)return;
+  surface.dataset.layoutId='navigation-surface';
+  const timing=direction==='exit'?{duration:navigationMotionTokens.exitDuration,easing:navigationMotionTokens.exitEase}:direction==='enter'?{duration:navigationMotionTokens.entryDuration,easing:navigationMotionTokens.enterEase}:{duration:navigationMotionTokens.peerDuration,easing:navigationMotionTokens.peerEase};
   multiplayerCardAnimation=surface.animate([
     {width:fromRect.width+'px',height:fromRect.height+'px',overflow:'hidden',transform:`translate(${fromRect.left-target.left}px,${fromRect.bottom-target.bottom}px)`},
     {width:target.width+'px',height:target.height+'px',overflow:'hidden',transform:'translate(0,0)'}
-  ],{duration:240,easing:'cubic-bezier(.16,1,.3,1)'});
+  ],timing);
 }
 function makeMultiplayerEntry(id,title){
   const screen=document.createElement('section');screen.id='scr-'+id;screen.className='mscr multiplayer-entry';screen.hidden=true;
@@ -120,10 +122,10 @@ nav=function(screen,push){
     if(mScreen==='online-menu'){multiplayerConnectionMode='online';document.getElementById('netName').textContent=S.driverName||'No driver name';}
     if(mScreen==='lan')multiplayerConnectionMode='lan';
     const surface=document.getElementById('scr-'+mScreen);
-    if(surface&&from!==mScreen)animateMultiplayerCard(previousRect,surface);
+    if(surface&&from!==mScreen)animateMultiplayerCard(previousRect,surface,multiplayerEntryRoutes.includes(from)?'peer':'enter');
     if(surface&&document.getElementById('nameDlg').hidden&&homeInputCard.dataset.homeInput==='navigation')focusControl(visibleControls(surface)[0]);
   }
-  else if(multiplayerEntryRoutes.includes(from)&&!home.hidden)animateMultiplayerCard(previousRect,homeSubmenu.hidden?homeList:homeSubmenu);
+  else if(multiplayerEntryRoutes.includes(from)&&!home.hidden)animateMultiplayerCard(previousRect,homeSubmenu.hidden?homeList:homeSubmenu,'exit');
   document.body.classList.toggle('multiplayer-home-extension',extension);
   if(typeof syncHomeField==='function')syncHomeField();else if(typeof syncShowcase==='function')syncShowcase();
 };window.nav=nav;
