@@ -1,6 +1,7 @@
 > **Nov 5 intake/hopper follow-up:** see [INTAKE_HOPPER_REVIEW.md](INTAKE_HOPPER_REVIEW.md), on
 > `codex/intake-hopper-review`, based on main `4c37450`. Missing intake frame forces and a stalled-ball teleport
-> are fixed, with new numerical regressions; serial application checks and release are in progress.
+> are fixed, with new numerical regressions. Serial checks including fill/shoot/refill and real 2910 CAD pass.
+> The owner next requested a drivebase physics review; complete that before the final combined production release.
 
 > **Nov 5 physics review:** the multiplayer update is deployed to production (`e43f5a8`, build `b94178f37e77`),
 > Vercel deployment `dpl_8DUyFNmjqRtydpKLipBwa9hsFVUg`; Cloudflare Worker and Pages checks both succeeded.

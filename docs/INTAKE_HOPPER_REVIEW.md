@@ -40,13 +40,26 @@ All four baselines pass: intakerelease, intakebounce, intakecapture and hopagit.
 - A separate dense-flow baseline with a new fuel every 48 ms reaches 61/61 and 54/54, and fires all of it.
   No recovery shortcut was used in those normal flows; it is an edge-case bug rather than a necessary capacity path.
 
-## Validation in progress
+## Completed application and responsiveness checks
 
-Focused after-checks run serially. Completed so far: fueltransfer, intakeflow, intakespeed, intakerelease,
-intakebounce. Current normal flow remains 61/61 and 54/54, conserved counts and complete shooting cycle,
-with the same maximum 4 ms intake displacements (4.15 cm / 3.75 cm) as before. The 2x speed settings/context
-checks pass. Finish pickup, agitation, real CAD import, turning/release and responsiveness checks before release.
-Logs: `work/intake-hopper-2026-11-05/`. No work/ fixtures belong in main.
+All focused scripts pass serially: fueltransfer, intakeflow, intakespeed, intakerelease, intakebounce,
+intakecapture, hopagit and importinterior.
+- Team robots fill to 61/61 and 54/54, shoot everything, then refill to 61/61 and 54/54 with conserved counts.
+- Maximum 4 ms inlet travel remains 4.15 cm / 3.75 cm; the configured 2x roller target is unchanged.
+- Both robots take 42/42 single-ball approaches across speed, angle and roller width.
+- No fuel flies out above the intake/net in the dense-pile check; agitation empties both full/half loads without
+  visible slapdown overlap.
+- Real 2910 CAD holds 55, zero stored shooter overlaps, and retains all first-shot scores at its requested test
+  ranges (8/8 at 1.2 m; 47/47 at 1.2, 2.5 and 4.8 m centre distances), with no hopper/shooter geometry change.
+- New `intakemotion.mjs` passes 12 strafe/yaw-acceleration cases over both profiles/two headings. Each captured
+  ball reaches the hopper in 68–76 ms with continuous travel, remains held after two seconds of motion, and its
+  previous recovery flags are cleared. This check is included in run_all.sh.
+- 456-fuel responsiveness diagnostic: 251 ms CPU/simulated second single player, 283 ms split, HUD 0.11 ms/frame.
+  One software-Chromium sample; no speedup or GPU FPS claim. Rendering remains 94 calls / 319983 triangles.
+- All new numerical checks and existing intakechannel/interior units pass. No original physical thresholds lowered.
+
+Logs: `work/intake-hopper-2026-11-05/`. Final deployment follows the owner-authorized drivebase review requested
+next; include both validated updates in the production release. Do not include work/ fixtures or make previews.
 
 ## Scope
 
