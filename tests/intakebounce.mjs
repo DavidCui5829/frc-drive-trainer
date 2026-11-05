@@ -3,8 +3,9 @@
 // end stop: fuel released from the channel at the rollers' speed went up 6.5 m/s over a full 5829's net and 3 m/s in
 // front of 9995's intake.                                                        node tests/intakebounce.mjs <dist>
 import { chromium } from 'playwright';
-const VENDOR=new URL('./vendor',import.meta.url).pathname,dir=(await import('node:path')).resolve(process.argv[2]||'dist');const R={};for(const robot of ['5829','9995']){
+const VENDOR=new URL('./vendor',import.meta.url).pathname,dir=(await import('node:path')).resolve(process.argv[2]||'dist');const R={},errs=[];for(const robot of ['5829','9995']){
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:600,height:400}});
+p.on('pageerror',e=>errs.push(robot+': '+e.message));
 const LIBS=['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'];
 await p.route('**/*',r=>{const u=r.request().url();for(const f of LIBS)if(u.endsWith('/'+f))return r.fulfill({path:VENDOR+'/'+f,contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});if(/^(file|data|blob):/.test(u))return r.continue();return r.abort();});
 await p.addInitScript(r=>localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low'})),robot);
@@ -20,4 +21,5 @@ R[robot]=(await p.evaluate(()=>{window.__noDraw=1;const P=player;
   return {held:RS.held,cap:RP.cap,top:+top.toFixed(2),...ev,maxZ:+ev.maxZ.toFixed(2),maxVz:+ev.maxVz.toFixed(1),speed:+Math.hypot(P.vx,P.vy).toFixed(1)};}));
 await b.close();}
 console.log(JSON.stringify(R));const bad=Object.entries(R).filter(([k,x])=>x.flyUp>0||x.aboveNet>0||x.held<x.cap-10).map(([k,x])=>k+': '+x.flyUp+' flying up, '+x.aboveNet+' above the net, '+x.held+'/'+x.cap+' held');
+console.log('ERRORS',JSON.stringify(errs));if(errs.length)bad.push('uncaught browser errors');
 console.log(bad.length?'FAIL '+bad.join('; '):'PASS');process.exit(bad.length?1:0);
