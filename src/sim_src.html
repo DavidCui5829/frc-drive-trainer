@@ -6065,6 +6065,12 @@ function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEn
   if(tick%40===0)terrainSolve(P);if(tick%80===0){robotPeriodic();disableIfOff();}
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
   if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0){collideBot(P);netPredictContacts();}}
+// Two clean snapshots suffice on a steady link; packet loss needs room for the observed missing-snapshot gap too.
+// Recompute only on new snapshots and reuse the small sample array, rather than sorting on every render frame.
+function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.spanSnapshot!==last){state.spanSnapshot=last;const spans=state.spanSamples||(state.spanSamples=[]);spans.length=0;
+  for(let i=1;i<Q.length;i++){const gap=(Q[i].s.st-Q[i-1].s.st)*1000;if(gap>0)spans.push(clamp(gap,33,200));}
+  spans.sort((a,b)=>a-b);state.spanMs=spans.length?spans[Math.min(spans.length-1,Math.floor(spans.length*.9))]:33;}
+  return clamp(33+(state.spanMs||33)+(late||0),60,350);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
@@ -6083,7 +6089,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */
-  const want=clamp(60+(ONL.lateMax||0),60,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
+  const want=netInterpolationDelay(ONL.snaps,ONL.lateMax,ONL);ONL.delay=ONL.delay?ONL.delay+clamp((want-ONL.delay)*Math.min(1,dt*2),-Infinity,dt*750):want;
   const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
   // Remote robots and loose fuel share one buffered host timeline. Leading robots alone predicted them through
   // fuel/walls and made a later contact snapshot pull them back. Local drivetrain prediction remains immediate.
@@ -6105,7 +6111,10 @@ function netFuelWorld(x,y,z,holder,byId,out){if(!holder){out.x=x;out.y=y;out.z=z
   out.x=p.x+rx*co+rz*si;out.y=p.y+rx*si-rz*co;out.z=(p.tz||0)+x*sp+ry*cp;return true;}
 function netFuelPose(o,x,y,z,owner,speed,dt,t){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
   const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.075)*(1-clamp((speed-0.8)/1.2,0,1));
-  o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;o.nOwner=owner;o.nT=t;
+  o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;
+  // Keep centimetre noise filtering, but never let it trail a slowly pushed ball into a robot or wall.
+  if(k<1){const dx=o.nX-x,dy=o.nY-y,dz=o.nZ-z,d=Math.hypot(dx,dy,dz);if(d>.01){const f=.01/d;o.nX=x+dx*f;o.nY=y+dy*f;o.nZ=z+dz*f;}}
+  o.nOwner=owner;o.nT=t;
   if(owner){o.hx=o.nX;o.hy=o.nY;o.hz=o.nZ;}else{o.x=o.nX;o.y=o.nY;o.z=o.nZ;}}
 function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
   for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
@@ -6124,20 +6133,29 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(H&&H.length>1&&ONL.off!=null&&tS>=H[0].t&&tS<=H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<tS)j++;const p=H[j-1],q=H[j],f=(tS-p.t)/Math.max(1e-6,q.t-p.t);
         m={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
       if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2)]);   // test hook
-        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x+=ex;P.y+=ey;P.th+=eth;NETSTAT.snaps++;for(const h of H){h.x+=ex;h.y+=ey;h.th+=eth;}}
+        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x=own[4]+vx*age;P.y=own[5]+vy*age;P.th=own[6]+w*age;P.vx=vx;P.vy=vy;P.w=w;NETSTAT.snaps++;
+          // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
+          // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
+          H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
         else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k;P.x+=dx;P.y+=dy;P.th+=dth;NETSTAT.corr+=Math.hypot(dx,dy);for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;}
           P.vx+=(vx-m.vx)*k*0.5;P.vy+=(vy-m.vy)*k*0.5;P.w+=(w-m.w)*k*0.5;}}
       else{   // no history yet (just joined) or a menu is open: follow the host's state carried forward, as before
         const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
-        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
+        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
       if(own[27])battery.V=own[27];
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
-    else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st);
-      netCurve(rA[4],rB[4],rA[24]||0,rB[24]||0,u,span,pose,'x','vx');
-      netCurve(rA[5],rB[5],rA[25]||0,rB[25]||0,u,span,pose,'y','vy');
-      netCurve(rA[6],rA[6]+wrapPi(rB[6]-rA[6]),rA[26]||0,rB[26]||0,u,span,pose,'th','w');
+    else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st),turn=wrapPi(rB[6]-rA[6]),speed=Math.max(Math.hypot(rA[24]||0,rA[25]||0),Math.hypot(rB[24]||0,rB[25]||0));
+      const reset=Math.hypot(rB[4]-rA[4],rB[5]-rA[5])>Math.max(.5,2*speed*span+.15)||Math.abs(turn)>Math.max(1,2*Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0))*span+.2);
+      // A respawn is a discontinuity, not a robot sweeping across the field at hundreds of metres per second.
+      if(reset){const r=u<1-1e-9?rA:rB;pose.x=r[4];pose.y=r[5];pose.th=r[6];pose.vx=pose.vy=pose.w=0;}
+      else{netCurve(rA[4],rB[4],rA[24]||0,rB[24]||0,u,span,pose,'x','vx');
+        netCurve(rA[5],rB[5],rA[25]||0,rB[25]||0,u,span,pose,'y','vy');
+        netCurve(rA[6],rA[6]+turn,rA[26]||0,rB[26]||0,u,span,pose,'th','w');}
       P.x=pose.x;P.y=pose.y;P.th=pose.th;P.vx=P.vy=0;P.netVx=a===b?0:pose.vx;P.netVy=a===b?0:pose.vy;P.netW=a===b?0:pose.w;
+      // Interpolated position corrections carry no extra kinetic energy into a predicted local contact.
+      const contactSpeed=Math.hypot(P.netVx,P.netVy);if(contactSpeed>speed){const f=speed/contactSpeed;P.netVx*=f;P.netVy*=f;}
+      const spin=Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0));P.netW=clamp(P.netW,-spin,spin);
       P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();

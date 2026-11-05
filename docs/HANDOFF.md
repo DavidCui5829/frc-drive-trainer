@@ -1,3 +1,7 @@
+> **Nov 5 multiplayer follow-up:** current work starts from main `7908182`, on
+> `codex/multiplayer-interactions`. See [MULTIPLAYER_INTERACTIONS_CHECKPOINT.md](MULTIPLAYER_INTERACTIONS_CHECKPOINT.md)
+> for current implementation, validation and preview status. The older deployment statements below describe Nov 3.
+
 # Handoff: open work on the drive trainer (updated 2026-11-03)
 
 For whoever picks this up next (person or AI). Read `CLAUDE.md` and `docs/DEVELOPMENT_STANDARDS.md` first. All of the

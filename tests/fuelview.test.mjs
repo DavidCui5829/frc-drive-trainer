@@ -19,6 +19,7 @@ for (let frame = 0; frame < 240; frame++) {
   pose(o, Math.round(x * 100) / 100, 2, 0.08, 0, 0.3, 1 / 120, t);
   assert.ok(Math.abs(o.x - x) < 0.02, 'slow fuel must keep moving without accumulating lag');
 }
+for (const owner of [0,2]) { const p={};for(let frame=0;frame<240;frame++){const t=10+frame/120,x=.4*frame/120;pose(p,x,0,.08,owner,.4,1/120,t);assert.ok(Math.abs((owner?p.hx:p.x)-x)<=.01000001,'slow pushed or held fuel cannot lag more than a centimetre');}}
 pose(o, 0.1, 0.2, 0.4, 2, 0, 1 / 120, 5);
 assert.equal(o.hx, 0.1, 'a catch resets to the robot coordinate frame');
 pose(o, 1.5, 2.5, 1, 0, 8, 1 / 120, 5.01);

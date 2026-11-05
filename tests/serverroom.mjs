@@ -36,6 +36,7 @@ const B=await player('Bob','9995');
 await B.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);
 await B.waitForFunction(()=>ONL.role==='client'&&ONL.roster&&ONL.roster.length>=2,null,{timeout:60000});
 await B.evaluate(()=>{window.__noDraw=1;});R.bob=await B.evaluate(()=>({roster:netRosterNow().map(r=>[r.name,r.al,r.st,!!r.lead]),lead:netAmLead(),startBtn:!$('netMatch').hidden}));
+await B.waitForFunction(id=>SPLIT&&SPLIT.c.some(c=>c.netId===id&&c.mesh),R.alice.me,{timeout:60000});
 // Alice drives forward for 2 s: her robot moves on the server and in Bob's view
 const aBefore=await A.evaluate(()=>[player.x,player.y,NETSTAT.outM||0,ONL.inQ||0,menuOpen,ONL.role]);
 const before=await B.evaluate(()=>{const c=SPLIT.c.find(x=>x.name==='Alice');return c?[c.player.x,c.player.y]:null;});

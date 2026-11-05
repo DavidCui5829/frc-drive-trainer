@@ -18,6 +18,29 @@ and keep handoff notes. Do not resume the stale Nov 2 CAD release over newer wor
   changes sent immediately and host jitter buffering, full CAD hopper contacts, flopper nets, stronger intake,
   cooperative team leaderboards and community replay boards, owner-requested removal of heading hold.
 
+## Release validation (latest summary)
+
+- All targeted interaction/codec units pass. Serial browser checks pass for contacts, fuel/owner transitions,
+  snapshot jitter, replay seeking/file roundtrip/video/splitscreen, custom draft/community model transfer under
+  slow join, continuous intake/conservation, local real WebSocket server rooms, and deterministic loss/jitter.
+- Latest completed stress batch: 421 movement frames, **zero frozen frames**, largest step **1.33 cm**,
+  **47 dropped fast packets**, all **215 checked fuel snapshots identical to the host**; neutral controls and
+  reconnect/cleanup pass. Transport is emulated; this is not native school Wi-Fi/TURN verification.
+- Final Chromium collision microbenchmark: **26.7 ms -> 23.5 ms** median (~12% reduction), six compound robots,
+  15 pairs, 1200 steps, seven repetitions; maximum pose/velocity difference **8.9e-16**. Warm-up/sample variation
+  is in `browser-contact-bench-final.json`. These are collision CPU measurements, not overall game FPS.
+- Local WebSocket server check: two drivers, 456 fuel, other client sees 2.07 m movement, match leadership and
+  transfer correct, host rate **0.998**. The real WebSocket path and framing are exercised with `TUNNEL=0`.
+- Native `refsync.mjs` timed out during page initialization in this environment's proxied browser setup. Its
+  end-to-end referee/WebRTC behavior remains unverified here. The native PeerJS fallback in `serverroom.mjs`
+  remains asserted in the original test, and is excluded only in the explicitly scoped local-server diagnostic.
+- Final edge coverage also checks tilted robot/world handoffs, stale acknowledgment after a hard correction,
+  and respawns. Discontinuous remote poses switch at the snapshot boundary with zero kinematic velocity; they
+  cannot sweep a collider across the field. Interpolated contact speeds are bounded by the host's reported speed,
+  so a position correction cannot launch a touching driver. These edge cases are under a final focused rerun.
+- `origin/main` re-fetched and still `7908182`; no newer work overwritten. Production has not been changed.
+- Source checkpoint already pushed: `4878dd4`; final source/docs/changelog commit and preview deployment pending.
+
 ## Findings and intended targeted changes (not yet implemented)
 
 - `netClientTick` extrapolates remote robots up to 250 ms ahead of their buffered pose. `netDraw` keeps loose fuel on
@@ -72,3 +95,28 @@ Remaining: local WebSocket server integration; repeat protocol/buffer checks; re
 regressions; browser CPU measurements; changelog and final docs; build/diff check, commit/push and verified preview.
 Production unchanged. Prior conversation requested preview/manual testing before physics release; do not force
 push or overwrite main with old fixture branches. Root branch must continue to include all of `7908182`.
+
+## Follow-up implementation / diagnosis
+
+- Added packet-gap-aware buffer sizing, cached until a new snapshot arrives. Buffer growth is capped so it cannot
+  move the render clock backward. Own input prediction still runs immediately.
+- Bounded slow-fuel smoothing lag to 1 cm while retaining the existing idle-noise filter.
+- Found a real reconciliation bug: a fallback position correction left history in its old coordinate frame;
+  a later valid input acknowledgment could apply the same multi-metre correction again. Both hard-correction paths
+  now restart prediction history. `netinteractions` reproduces the stale-ack case and verifies no second jump.
+- The ~3.79 m *remote* jump in the stress test was its intentional setup placement arriving after a fixed sleep.
+  The test now waits for that placement to reach the displayed remote before timing continuous motion. Movement
+  thresholds remain unchanged. Further diagnostic run: 421 frames, zero interpolation-edge frames or frozen frames,
+  max step 1.94 cm; 203 authoritative fuel snapshots identical, 45 fast packets dropped. Other timing-sensitive
+  runs failed the frozen-frame threshold; keep those logs and do not claim universal network stability.
+- Actual local WebSocket server test passed: two players, 456 fuel, movement seen by the other player (2.06 m),
+  leader-only match start, leadership transfer, host simulation rate 0.999. Native PeerJS fallback was explicitly
+  excluded from this diagnostic because of managed ICE policy. The original serverroom test remains intact apart
+  from waiting for the remote context before measuring; its native fallback assertion is not weakened.
+- Chromium contact microbenchmark before the last manifold-allocation optimization: median 31.4 -> 23.0 ms for
+  1200 steps of 6 compound robots/all 15 pairs; final pose/velocity difference 8.9e-16. Use the final rerun in
+  `browser-contact-bench-final.json` for the release numbers. This measures collision CPU, not overall FPS.
+- Full relevant serial regression batch is running via `work/mp-2026-11-05/run-regressions.py`. It records every
+  exit code in `regressions.json` and continues independent checks after a failure. No thresholds are weakened.
+- Current implementation also reuses collision manifolds internally; public contact calls still return independent
+  results. All momentum/energy/terrain/geometry-edit unit checks pass.

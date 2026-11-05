@@ -18,6 +18,10 @@ node shotcalibration.test.mjs || fail=1
 node poseaddition.test.mjs || fail=1
 node robotroom.test.mjs || fail=1
 node robotcontacts.test.mjs || fail=1
+node contactcache.test.mjs || fail=1
+node snapshotphysics.test.mjs || fail=1
+node netinterpolation.test.mjs || fail=1
+run netinteractions.mjs "$D"
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run full.mjs "$D" $r $f; done; done
 run intk.mjs "$D" 5829
 run intk.mjs "$D" 9995

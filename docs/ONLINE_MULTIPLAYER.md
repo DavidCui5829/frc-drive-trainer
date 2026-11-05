@@ -1,6 +1,6 @@
 # Online multiplayer
 
-**Status: built (option A below).** Menu → Online. One driver clicks *Host a room*; teammates type its 4-letter code
+**Status: browser-hosted and dedicated server rooms are available.** Menu → Online. One driver clicks *Host a room*; teammates type its 4-letter code
 and click *Join*, or open the invite link (`?room=CODE`, from *Copy link*). Up to six drivers, three per alliance.
 
 **Joining** goes through named steps, each with a time limit, and the status line says which one it is on:
@@ -23,27 +23,34 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
 
 - **Transport:** WebRTC data channels via [PeerJS](https://peerjs.com) 1.5.4 (cdnjs, jsdelivr as fallback), its free
   public signalling server, Google and Cloudflare STUN and the PeerJS TURN relays. Room code `ABCD` = peer id
-  `awtybots5829-rebuilt-abcd`. Nothing to run or pay for. Protocol version 3: a page of another version is refused
+  `awtybots5829-rebuilt-abcd`. Nothing to run or pay for. Protocol version 7: a page of another version is refused
   with a message instead of half-working.
 - **Host authoritative:** the host's page runs the match. Each joiner is one more driver context on the host (the same
-  machinery as splitscreen), fed by the joiner's controls (sticks after deadband, buttons), ~30 messages a second; if
+  machinery as splitscreen), fed by the joiner's controls (sticks after deadband, buttons), control changes immediately, repeated at up to 30 messages a second; if
   none arrive for a second the robot gets neutral controls. Robot-vs-robot contacts are checked for every pair.
 - **Hidden host tab:** a browser gives a hidden or covered tab no animation frames, which would freeze the room. While
   hosting, a worker timer runs the simulation and the snapshots (without drawing) whenever frames stop; each joiner's
   controls arriving do the same if the worker is not allowed. Tested with the host in a background tab
   (`tests/online_tabs.mjs`).
-- **Snapshots:** 20 a second: every robot's pose, velocity, module angles, mechanism state, battery; the clock, phase,
-  shift order and score; fuel as 16-bit cm positions, only the pieces that changed, with a full refresh every 2 s and
+- **Snapshots:** 30 a second: every robot's pose, velocity, module angles, mechanism state, battery; the clock, phase,
+  shift order and score; fuel as 16-bit cm positions, only the pieces that changed, with a full refresh every second and
   for each new joiner. Fuel held or feeding in a robot is sent in that robot's frame with the holder's id, so every
   page draws it inside the robot where that page shows the robot (and the hopper net shapes around it). Match
   sounds, the results screen, seat changes and "match started" are sent as events; the roster (names, seats, robots,
   ping) once a second.
-- **Joiners:** other robots and the fuel are drawn 100 ms in the past, interpolated between snapshots. The joiner's own
-  robot is **predicted**: the page runs the same drivetrain physics for it locally, so it answers the sticks at once,
-  and each snapshot pulls it toward the host's state extrapolated by half the measured round trip (eased over
-  ~120 ms; snapped if more than 1 m or 1 rad off). Prediction runs at the host's measured sim speed, so a slow host
-  computer doesn't make joiners run ahead. If the link drops, the joiner reconnects on its own for 30 s (2 minutes
-  while the host is reloading for a robot change).
+- **Joiners:** other robots and loose fuel share a buffered host timestamp (normally about 66 ms behind the
+  estimated host timeline, rising with jitter and missing snapshots, capped at 350 ms). Robot interpolation uses
+  velocity without overshooting collision endpoints; there is no separate robot-only latency lead. Fuel ownership
+  transitions blend in world coordinates before attaching to the new owner. Slow-fuel noise filtering cannot trail
+  its sample by more than 1 cm. These are visual operations; the host still owns physical contacts and scoring.
+- **Your own robot:** the same drivetrain and field contacts run locally so the controls answer immediately.
+  Reconciliation compares the host's last acknowledged input with the matching prediction history. Large corrections
+  reset that history, preventing the same correction from being applied twice. Remote robots are kinematic contacts
+  locally; only the host changes their authoritative state. Growing the interpolation buffer does not delay local inputs.
+- **Server rooms:** `server/dedicated.mjs` runs the same authoritative browser simulation without a driver in slot 0.
+  Players use its WebSocket relay over a free Cloudflare tunnel. Snapshot framing and model-transfer behavior remain
+  shared with browser rooms. Hidden/server hosts publish fuel directly from simulation state and skip invisible mesh
+  transforms. See `server/README.md` for setup and `TUNNEL=0` local testing.
 - **Tests:** `tests/online.mjs` (two browsers: join, drive, held fuel drawn inside both robots, match, leave),
   `tests/online_tabs.mjs` (host in a background tab), `tests/lobby.mjs` (wrong code, invite link, seats, start spot,
   rename, start/end match, robot changes by a joiner and by the host, older page refused, host closing the room).
@@ -54,12 +61,11 @@ not the bottleneck; that model sends more (robots 50/s and fuel 25/s, relayed th
 brings its own known problems (fuel stuck in or dropping through robots when ownership changes, pushes that disagree).
 
 Limits: the host's computer does all the physics for everyone; fuel pickups and collisions with other robots are
-host-only, so a joiner sees them corrected a moment later; no TURN of our own (PeerJS's shared TURN covers most school
-and home networks, but not all).
+host-only, so a joiner sees them corrected a moment later; WebRTC reachability still depends on the configured TURN/STUN route. Server rooms offer the existing WebSocket route.
 
 ---
 
-## Original options and recommendation (kept for reference)
+## Original options and recommendation (historical reference)
 
 # Online multiplayer: options and recommendation
 
