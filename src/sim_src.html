@@ -1386,18 +1386,30 @@ function steerControl(b,md,dt){
   md.vsteer=clamp(V,-battery.V,battery.V);
 }
 
+// makeBot orders its rectangular supports (+,+), (+,-), (-,+), (-,-). Transfer load without creating weight.
+function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
+  if(!b.N){const A=clamp(b.m*cgH*b.alx/(4*b.mods[0].px),-N0,N0),B=clamp(b.m*cgH*b.aly/(4*b.mods[0].py),-N0,N0);
+    // The diagonal correction preserves total force AND both load moments when one corner unloads.
+    // Beyond the support edge this quasi-static model holds the limiting load distribution (not a tumbling model).
+    const q=clamp(0,Math.abs(A+B)-N0,N0-Math.abs(A-B));
+    out[0]=Math.max(0,N0-A-B+q);out[1]=Math.max(0,N0-A+B-q);out[2]=Math.max(0,N0+A-B-q);out[3]=Math.max(0,N0+A+B+q);return;}
+  let sx2=0,sy2=0,total=0,sum=0;for(const m of b.mods){sx2+=m.px*m.px;sy2+=m.py*m.py;}
+  const tx=b.m*cgH*b.alx/Math.max(1e-6,sx2),ty=b.m*cgH*b.aly/Math.max(1e-6,sy2);
+  for(let i=0;i<4;i++){const base=b.N[i]||0,m=b.mods[i];total+=base;out[i]=base>0?Math.max(0,base-tx*m.px-ty*m.py):0;sum+=out[i];}
+  // Terrain support already assigns the belly's share. Airborne wheels cannot gain traction from load transfer.
+  if(sum>1e-9){const k=total/sum;for(let i=0;i<4;i++)out[i]*=k;}else for(let i=0;i<4;i++)out[i]=b.N[i]||0;
+}
 /* one physics tick for a robot (4 kHz) */
 function physBot(b,dt,Vbus,enabled){
   const c=Math.cos(b.th),s=Math.sin(b.th);
-  const N0=b.m*GRAV/4, mu=S.mu*(b.isPlayer?1:1);
+  const mu=S.mu;
   // weight transfer: the CG sits cgH above the carpet, so accelerating, braking and turning move load between the wheels
   if(b._pvx===undefined){b._pvx=b.vx;b._pvy=b.vy;b.alx=0;b.aly=0;b.Nw=[0,0,0,0];}
   {const awx=(b.vx-b._pvx)/dt,awy=(b.vy-b._pvy)/dt,kf=Math.min(1,dt/0.02);b._pvx=b.vx;b._pvy=b.vy;
    b.alx+=(clamp(awx*c+awy*s,-16,16)-b.alx)*kf;b.aly+=(clamp(-awx*s+awy*c,-16,16)-b.aly)*kf;}
-  const cgH=b.isPlayer?(RP.cgH||0.2):0.2;let sx2=0,sy2=0;for(const md of b.mods){sx2+=md.px*md.px;sy2+=md.py*md.py;}
-  const tX=b.m*cgH*b.alx/sx2,tY=b.m*cgH*b.aly/sy2;
+  const cgH=b.isPlayer?(RP.cgH||0.2):0.2;wheelLoads(b,cgH);
   let Fx=0,Fy=0,Tz=0,isum=0;
-  for(let mi=0;mi<4;mi++){const md=b.mods[mi];const N=Math.max(0,(b.N?b.N[mi]:N0)-tX*md.px-tY*md.py);b.Nw[mi]=N;
+  for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi];
     // steer physics: Kraken X44 through 287:11, voltage-driven with back-EMF and current limits
     const rfx=md.px*c-md.py*s, rfy=md.px*s+md.py*c;
     const vcx=b.vx-b.w*rfy, vcy=b.vy+b.w*rfx;
@@ -1408,13 +1420,15 @@ function physBot(b,dt,Vbus,enabled){
     const bemf=K.steerKVm*wRot, sd=Vs>=0?1:-1;
     const vlimS=bemf+sd*60*K.steerR, ebd=bemf*sd, vlimP=sd*(ebd+Math.sqrt(Math.max(0,ebd*ebd+4*35*K.steerR*Math.max(Vbus,1))))/2;
     Vs=sd>0?Math.min(Vs,vlimS,vlimP):Math.max(Vs,vlimS,vlimP);
+    // A zero/forward voltage can still brake a faster motor. Limit torque in both current directions, then use
+    // that same limited current for the effective voltage, acceleration and battery power accounting.
+    const sI=clamp((Vs-bemf)/K.steerR,-60,60);Vs=bemf+sI*K.steerR;
     let drive=Vs-bemf;
     if(Math.abs(wRot)>0.01)drive-=sgn(wRot)*fricV;
     else if(Math.abs(drive)<fricV){drive=0;md.azv=0;}
     else drive-=sgn(drive)*fricV;
     md.azv+=drive/K.steerKAm*TAU*dt;md.az+=md.azv*dt;
-    const sI=clamp((Vs-bemf)/K.steerR,-60,60);
-    md.sI=sI;md.sIsup=Math.abs(sI*Vs/Math.max(Vbus,1));
+    md.sI=sI;md.sIsup=Math.max(0,sI*Vs/Math.max(Vbus,1));
     // VoltageOut with Talon current limiting: stator and supply limits both act by lowering the applied voltage
     let Vapp=enabled?clamp(md.vcmd,-Vbus,Vbus):0;
     const emf=K.ke*md.wr, dir=Vapp>=0?1:-1;

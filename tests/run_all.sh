@@ -17,6 +17,7 @@ node fuelphysics.test.mjs || fail=1
 node intakechannel.test.mjs || fail=1
 node intakephysics.test.mjs || fail=1
 node hopperphysics.test.mjs || fail=1
+node drivephysics.test.mjs || fail=1
 node interior.test.mjs || fail=1
 node shotcalibration.test.mjs || fail=1
 node poseaddition.test.mjs || fail=1
