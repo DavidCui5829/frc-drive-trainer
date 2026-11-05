@@ -1,3 +1,7 @@
+> **Active fuel/actuation follow-up:** read [FUEL_SURFACE_REVIEW.md](FUEL_SURFACE_REVIEW.md). Work in progress on
+> `codex/fuel-surfaces`; partial fixes only, not deployed. Includes the owner's added request for all intake movements
+> to obey physics. Preserve the completed v1.339 networking release below.
+
 > **Latest Nov 5 online collision/server connection review:** scoped code and all 19 targeted acceptance checks are
 > complete. Read [COLLISION_REVIEW.md](COLLISION_REVIEW.md) and its results ledger before further physics changes.
 > Source: `codex/collision-stability`, based on production `a0af77f`; release target v1.339, direct main Vercel + Cloudflare.

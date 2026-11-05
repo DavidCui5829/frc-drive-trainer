@@ -1526,15 +1526,30 @@ function collideBot(b){
    like fuel on the floor does, and a deployed intake below its roller height (APP_TOP); coming down onto the top it lands
    there and bounces (it rolls off as the robot moves) */
 const APP_TOP=0.30;
+// Solid-sphere contact on hard robot/field surfaces. Friction removes contact slip and adds the corresponding spin;
+// rolling resistance is small on plate. A per-tick velocity multiplier instead stopped a rolling ball in centimetres.
+function fuelSurface(o,nx,ny,nz,sx,sy,sz,dt,e){
+  let wx=-(o.rvy||0),wy=o.rvx||0,wz=o.rvz||0,vx=o.vx-sx,vy=o.vy-sy,vz=o.vz-sz;
+  const vn=vx*nx+vy*ny+vz*nz,j=vn<0?-(Math.abs(vn)<.15?1:1+(e??.3))*vn:0;
+  if(j){o.vx+=j*nx;o.vy+=j*ny;o.vz+=j*nz;vx+=j*nx;vy+=j*ny;vz+=j*nz;}
+  const normal=vx*nx+vy*ny+vz*nz,tx=vx-normal*nx,ty=vy-normal*ny,tz=vz-normal*nz;
+  const ux=tx-(wy*nz-wz*ny),uy=ty-(wz*nx-wx*nz),uz=tz-(wx*ny-wy*nx),sl=Math.hypot(ux,uy,uz);
+  if(sl>1e-9){const dv=Math.min(.35*j,sl/3.5),x=ux/sl*dv,y=uy/sl*dv,z=uz/sl*dv;o.vx-=x;o.vy-=y;o.vz-=z;wx+=2.5*(ny*z-nz*y);wy+=2.5*(nz*x-nx*z);wz+=2.5*(nx*y-ny*x);}
+  const rx=o.vx-sx,ry=o.vy-sy,rz=o.vz-sz,n=rx*nx+ry*ny+rz*nz,ax=rx-n*nx,ay=ry-n*ny,az=rz-n*nz,sp=Math.hypot(ax,ay,az);
+  const slipLeft=Math.max(0,sl-3.5*Math.min(.35*j,sl/3.5));
+  if(sp>1e-9&&nz>0&&slipLeft<1e-8){const dv=Math.min(sp,5/7*.015*GRAV*nz*dt),x=ax/sp*dv,y=ay/sp*dv,z=az/sp*dv;
+    o.vx-=x;o.vy-=y;o.vz-=z;wx-=ny*z-nz*y;wy-=nz*x-nx*z;wz-=nx*y-ny*x;}
+  o.rvx=wy;o.rvy=-wx;o.rvz=wz;
+}
 function airVsBots(o,pz,bots,tops,ins,dt){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
   bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
     // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
     // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
-    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;if(o.vz<0)o.vz=-o.vz*0.3;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);o.vx+=(sx-o.vx)*0.3;o.vy+=(sy-o.vy)*0.3;o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);fuelSurface(o,0,0,1,sx,sy,0,dt,.3);o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
   for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
-    if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;if(o.vz<0)o.vz=-o.vz*0.3;}
+    if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;fuelSurface(o,0,0,1,P.vx-P.w*(o.y-P.y),P.vy+P.w*(o.x-P.x),0,dt,.3);}
     else impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
   // a slid-out hopper is solid from its floor to its rim: fuel above the intake met nothing there and got into the hopper
   // through the gap over the intake instead of only through the intake (9128; any robot with a sliding hopper)
@@ -2028,7 +2043,7 @@ function sideFaces(){const C=RS.cadHopper,H=RP.hop;if(!C||!C.length||!H)return n
     for(let y=H.y1-0.12;y<=H.y1+0.005;y+=0.005)if(solid(x,y,z)){hi[i*nz+k]=y;break;}
     for(let y=H.y0+0.12;y>=H.y0-0.005;y-=0.005)if(solid(x,y,z)){lo[i*nz+k]=y;break;}}
   return RS._sf={key,x0,z0,st,nx,nz,lo,hi,t:simTime,rp:RP};}
-function sideHold(o){if(inShooterPath(o.hy,o.hz))return;const F=sideFaces();if(!F)return;const R=BALL_R+0.003,e=0.25;let lo=-9,hi=9;
+function sideHold(o){if(inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R)return;const F=sideFaces();if(!F)return;const R=BALL_R+0.003,e=0.25;let lo=-9,hi=9;
   // the tightest face anywhere the ball reaches (its width along the hopper, most of its height)
   const i0=Math.floor((o.hx-R*0.7-F.x0)/F.st),i1=Math.floor((o.hx+R*0.7-F.x0)/F.st),k0=Math.floor((o.hz-R*0.7-F.z0)/F.st),k1=Math.floor((o.hz+R*0.7-F.z0)/F.st);
   for(let i=Math.max(0,i0);i<=Math.min(F.nx-1,i1);i++)for(let k=Math.max(0,k0);k<=Math.min(F.nz-1,k1);k++){const j=i*F.nz+k;if(F.lo[j]>lo)lo=F.lo[j];if(F.hi[j]<hi)hi=F.hi[j];}
@@ -2122,7 +2137,7 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return shooterFeed(H.feed);let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return shooterFeed(best);}
 function hopPickFeed(){const H=RP.hop,F=shooterFeed(H.feed);let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloorNear(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
 function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){const inFeeder=RP._interior&&inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz);   // already in the shooter's feeder path: any height
-    if(!inFeeder&&(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>H.floor+BALL_R+0.08))continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
+    if(!inFeeder&&(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>hopFloorNear(o.hx)+BALL_R+0.08))continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
 /* outtake: the intake rollers run backwards and spit fuel out of the intake mouth across its whole width. The front
    row of stored fuel (as many as fit side by side across the intake, within one fuel of the front-most) goes at once, each from its own place across the
    intake (clamped to the intake's width), low at the roller, with the roller's surface speed plus the robot's own
@@ -2486,7 +2501,7 @@ function stepAir(o,dt){
   if(FMAP.top){const sp2=Math.hypot(o.vx,o.vy)||1,lx=o.x+o.vx/sp2*BALL_R*0.7,ly=o.y+o.vy/sp2*BALL_R*0.7;
     if(airBlocked(lx,ly,o.z)){const T=fieldTop(lx,ly);
       o.hubF=false;
-      if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;if(o.vz<0)o.vz=-o.vz*0.35;o.vx*=0.85;o.vy*=0.85;}
+      if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;fuelSurface(o,0,0,1,0,0,0,dt,.35);}
       else{const bx=airBlocked(lx,py0,o.z),by=airBlocked(px0,ly,o.z);if(bx||!by)o.vx=-o.vx*0.4;if(by||!bx)o.vy=-o.vy*0.4;o.x=px0;o.y=py0;}
       o.lift=0;o.kd=0;}}
   for(const h of RB.hubs){const dx=o.x-h.x,dy=o.y-h.y;
