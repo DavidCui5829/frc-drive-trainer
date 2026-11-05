@@ -43,7 +43,8 @@ unit tests/netcontacts.test.mjs || fail=1
 unit tests/netinputbuffer.test.mjs || fail=1
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
-run tests/intakefuelblock.mjs "$D" 5829 9995 2910
+run tests/intakefuelblock.mjs "$D" 5829 9995 c4b17c446
+run tests/trenchjam9128.mjs "$D"
 run tests/contactflow.mjs "$D"
 run tests/fuelrubberband.mjs "$D"
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run tests/full.mjs "$D" $r $f; done; done

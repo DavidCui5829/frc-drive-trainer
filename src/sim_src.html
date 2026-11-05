@@ -1165,7 +1165,8 @@ function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&F
   for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,z1);   // from the robot's own base, as its body height is (a 5 mm floor plate in the trench lifted 9128's walls over 0.565 and the bar threw it back and forth)
   const wallSd=wallPts.length?(wallTop<=bodyHeight()+.001?sd:wallTop<=.62?FMAP.sdfH||sd:FMAP.sdfT||FMAP.sdfH||sd):null;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,hsd=hp&&hp.length?FMAP.sdfTr:null;  // a raised hood: checked against the trench roof too
-  if(sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
+  const jam=b.barJam&&b.barJam.size&&FMAP.sdfH?b.barJam:null;   // an enclosed pile jammed against a bar (barJamAdd)
+  if(!jam&&sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
   const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
   // outline points within a 3 mm skin of the field count for where a flat side's push lands (not for how deep it is): a side a
@@ -1176,6 +1177,7 @@ function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&F
   if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
     if(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0))continue;
     const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
+  if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c,d=sdfAt(FMAP.sdfH,px,py)-e.r;if(d<0)pen.push([d,o.hx,o.hy,FMAP.sdfH]);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
   if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[4]!=null?'wall':'edge']);   // test hook
@@ -1976,9 +1978,20 @@ function stepHopper(dt){
   if(RS.nearBar){const out=[],D=2*BALL_R;for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
       for(const q of RS.hb){if(q===o||q.hz>o.hz)continue;const d=Math.hypot(o.hx-q.hx,o.hy-q.hy,o.hz-q.hz);if(D-d>crush)crush=D-d;}
       if(crush>0.02)out.push([crush,o]);}
-    out.sort((p,q)=>q[0]-p[0]);if(RP.flopper){for(const [,o] of out.slice(0,2))netSqueezeOut(o);}else for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}   // a flopper does not stretch: the bar shoves the fuel it cannot press down off the robot
+    out.sort((p,q)=>q[0]-p[0]);if(pileEnclosed()){for(const [,o] of out)barJamAdd(o);}else if(RP.flopper){for(const [,o] of out.slice(0,2))netSqueezeOut(o);}else for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}
+  barJamStep();   // a flopper does not stretch: the bar shoves the fuel it cannot press down off the robot
   netBagStep(dt);
 }
+/* An enclosed pile (a flopper with nets from it down to the plates, 9128) has no way out: fuel the bar presses into the
+   packed pile past the foam's give (crush, above) stays in, and the pile pushes back on the bar. Each such fuel becomes a
+   contact between the robot and the bar, held where the jam happened (r: how far the fuel's centre was from the bar's
+   footprint then), so the robot stops partly under the trench and can still back out (the contact only resists going
+   further in). It lets go once the fuel is clear of the bar or gone (shot). */
+function pileEnclosed(){return !!(RP.flopper&&tentGeo());}
+function barJamAdd(o){const P=player,J=P.barJam||(P.barJam=new Map());if(J.has(o)||!FMAP.sdfH)return;const c=Math.cos(P.th),s=Math.sin(P.th),wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c;
+  J.set(o,{r:Math.max(0,sdfAt(FMAP.sdfH,wx,wy))+0.002});}
+function barJamStep(){const P=player,J=P.barJam;if(!J||!J.size)return;if(!RS.nearBar||!FMAP.sdfH||!pileEnclosed()){J.clear();return;}const c=Math.cos(P.th),s=Math.sin(P.th);
+  for(const [o,e] of J){if(o.own!==RS||!RS.hb.includes(o)){J.delete(o);continue;}const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c;if(sdfAt(FMAP.sdfH,wx,wy)>BALL_R+0.04)J.delete(o);}}
 // The net stretches: fuel the bar squeezes off the top is pushed over the nearer side wall and hangs in the net just
 // outside it, below the rim, in packs of a few (it stays carried; the net is drawn stretched over them); once nothing
 // low is overhead for 0.3 s the net's pull brings it back over the rim into the hopper. It used to be thrown out of the
@@ -2257,7 +2270,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
+function resetMech(){if(player.barJam)player.barJam.clear();RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
