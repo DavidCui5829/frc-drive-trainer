@@ -3,6 +3,7 @@
   "date": "2026-11-05",
   "title": "Server rooms and robot list fixes",
   "items": [
+   "Community robots stay ranked like 5829 and 9995: their own leaderboards, with replays of the top runs.",
    "Server rooms: rooms hosted 24/7 by a computer running the new server program (the server folder on GitHub). They show in the Online room list marked 'server' and you join with one click; they run over a normal web connection that school networks let through. The first driver in a room is its leader and starts, restarts and ends matches.",
    "A robot you submitted and that got approved is listed once: if you were using the draft, the trainer switches you to the published robot (the draft stays in the editor).",
    "Leaderboard: runs on a community robot are no longer marked 'mass, rotational inertia changed' when nothing was changed (the robot list refreshing mid-match did it)."

@@ -108,6 +108,6 @@ try {
 console.log(JSON.stringify(R));
 const id = R.sub && R.sub.id, ok = R.api === '/api/robots' && R.roles.join() === 'slide,turret' && R.draftDrive.moved > 0.3 && R.draftDrive.shot > 0 && R.draftDrive.turretTurned && R.draftDrive.comps.includes('comp_0') &&
   R.sub.status === 'pending' && /^c[0-9a-f]{8}$/.test(id) && R.pending && R.pending.status === 'pending' && R.pending.team === '9999' && R.pending.by === 'Builder' && R.pending.tris > 0 && R.publicBefore === 0 &&
-  R.review.key === id && R.review.moved > 0.3 && !!(R.copy && R.copy.saved && R.copy.cap === 37 && R.copy.sub && R.copy.sub.id !== id && R.copyRow && R.copyRow.status === 'pending') && R.approve === 'approved' && R.tile.tile && R.community.key === id && R.community.moved > 0.3 && R.community.shot > 0 && /not ranked/.test(R.community.lb) &&
+  R.review.key === id && R.review.moved > 0.3 && !!(R.copy && R.copy.saved && R.copy.cap === 37 && R.copy.sub && R.copy.sub.id !== id && R.copyRow && R.copyRow.status === 'pending') && R.approve === 'approved' && R.tile.tile && R.community.key === id && R.community.moved > 0.3 && R.community.shot > 0 && R.community.lb === '' &&
   R.bootRobot === id && R.driverSees === 'approved' && R.driverRoster.published && !R.driverRoster.draft && R.draftInUse === R.driverDraftKey && R.switchedTo === id && R.draftPreview && R.driverRoster.orphans === 0 && !errs.length;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await stop(ok ? 0 : 1);   // run_all.sh looks for a line that is just FAIL

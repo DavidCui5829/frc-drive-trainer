@@ -862,7 +862,8 @@ async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draf
 // a robot's preview leaves the shared preview scene too (a preview only dropped from PV.objs stayed in the scene, always
 // visible, and was drawn into every robot tile)
 function pvDrop(k){const o=PV.objs[k];if(o){if(o.parent)o.parent.remove(o);}delete PV.objs[k];}
-function unregister(key){delete ROBOTS[key];delete RINFO[key];const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
+function unregister(key){delete ROBOTS[key];delete RINFO[key];if(typeof robSel!=='undefined'&&robSel===key)robSel=rkey();   // the Robots screen's selected tile: not a robot that is gone
+  const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
 
 /* ---------------- test drive ---------------- */
 async function startTest(){if(E.busy)return;if(typeof netLive==='function'&&netLive()){status('Leave the online room to test a robot.',true);return;}
