@@ -1,3 +1,9 @@
+> **Latest Nov5 fuel/intake release:** implementation and26 distinct checks are complete; release target **v1.346**.
+> Read [FUEL_SURFACE_REVIEW.md](FUEL_SURFACE_REVIEW.md) and its results ledger. Deployment/retraction/pushout/hopper/
+> agitation use swept physical contacts;9128 retains and fires88 fuel,2910 range scoring passes. No costs/features cuts.
+> Check work/fuel-surfaces-2026-11-05/production-release-state.json or live provider/version state for release verification.
+> Preserve main991484f's network-stats fix and the earlier online collision/server release below.
+
 > **Latest Nov 5 online collision/server connection review:** scoped code and all 19 targeted acceptance checks are
 > complete. Read [COLLISION_REVIEW.md](COLLISION_REVIEW.md) and its results ledger before further physics changes.
 > Source: `codex/collision-stability`, based on production `a0af77f`; release target v1.339, direct main Vercel + Cloudflare.

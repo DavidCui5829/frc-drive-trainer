@@ -1,10 +1,14 @@
 [
  {
   "date": "2026-11-05",
-  "title": "Smoother online interactions and server rooms",
+  "title": "Physics-aware intakes and smoother online rooms",
   "items": [
    "Joining a room by its code, a room link or the room list works again (it could get stuck on 'Looking up room').",
    "Server rooms work on school-managed Chrome: when the school blocks the server's direct connection, the trainer joins the server room through the same relay normal rooms use (and remembers that on this computer for a week). Host still falls back to a room on your computer if neither works.",
+   "Intakes and sliding hoppers stop at physical obstructions during deployment, retraction and agitation, including extra mechanisms on imported robots. They resume when clear.",
+   "Fuel stays behind the low hopper sides on 9128 and follows moving CAD panels. Fuel on raised feeder rollers remains reachable when shooting.",
+   "Fuel rolls off robot tops, bumpers and trench bars with realistic slip and spin instead of being stuck by repeated slowing. Moving intakes also push loose fuel.",
+   "Imported intake arms use their complete collision geometry, with contacts following their actual pivots and directions.",
    "Settings > Display: Network stats (online) is back. It shows a small panel at the bottom left in online rooms: your ping, jitter, lost updates, the kind of link (direct, relay or server room) and data per second.",
    "Online pushing no longer adds extra bounce or spin from delayed robot updates; collisions still follow the server’s physics.",
    "Server-room joins try alternate site connections when the direct connection fails. Room lookups recover from stale lists and stop cleanly when cancelled.",

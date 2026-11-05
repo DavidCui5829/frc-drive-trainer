@@ -12,7 +12,7 @@ function setup(rows,imported=false){
   hasMech:()=>true,stepIntake:()=>{},netZone:()=>null,flopZone:()=>null,netField:()=>[],tentGeo:()=>null,
   hopFront:()=>H.x1,hopFloor:()=>H.floor,hopCeil:()=>H.top-.075,storageRear:()=>H.x0+.075,cadWalls:()=>false,
   slapField:()=>null,slapAngle:()=>0,shooterFuelContact:()=>{},hopperCADContact:()=>{},stationPaths:()=>{},netBagStep:()=>{}});
- vm.runInContext(section('function stepHopper(dt)','// The net stretches:')+section('function wallGrip(','// Imported mechanism bounds'),ctx);
+ vm.runInContext(section('function hopperOutside(','function hopSpill(')+section('function stepHopper(dt)','// The net stretches:')+section('function wallGrip(','// Imported mechanism bounds'),ctx);
  return {rows,RS,player,H,step:ctx.stepHopper,walls:ctx.hopWalls,grip:ctx.wallGrip};
 }
 const fuel=(x,vx=0)=>({hx:x,hy:0,hz:1,hvx:vx,hvy:0,hvz:0});

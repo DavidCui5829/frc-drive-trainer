@@ -14,6 +14,8 @@ function contact(o,T,dt,active,surfaceSpeed){const p=progress(o,T),h=height(o,T)
   if(o.hy<T.y0){o.hy=T.y0;if(o.hvy<0)o.hvy*=-.15;}if(o.hy>T.y1){o.hy=T.y1;if(o.hvy>0)o.hvy*=-.15;}
   if(p<-.035||p>T.length+.025)return false;
   if(h<=.003){const vn=o.hvx*T.nx+o.hvz*T.nz,a=Math.max(0,Math.min(120,-h*6000-vn*65));o.hvx+=T.nx*a*dt;o.hvz+=T.nz*a*dt;
+    // An unpowered roller can hold a wedged ball by static grip, but cannot freeze its inertial motion in midair.
+    if(!active){const vt=o.hvx*T.ux+o.hvz*T.uz,dv=Math.max(-.8*a*dt,Math.min(.8*a*dt,vt));o.hvx-=T.ux*dv;o.hvz-=T.uz*dv;}
     if(h<-SQUEEZE){o.hx+=T.nx*(-h-SQUEEZE);o.hz+=T.nz*(-h-SQUEEZE);}}
   // The shared model represents both lower and upper intake rollers: fuel raised off the lower surface by another
   // ball stays gripped within the one-fuel-wide opening. Modelling only the lower belt stranded it below the hopper.
@@ -31,5 +33,10 @@ function fuelContact(a,b,grounded=false,pile=false){const dx=a.hx-b.hx,dy=a.hy-b
   if(vn<0){const j=-(pile?1:1.12)*vn/m;a.hvx+=j*nx*wa;a.hvy+=j*ny*wa;if(!grounded)a.hvz+=j*nz*wa;b.hvx=(b.hvx||0)-j*nx*wb;b.hvy=(b.hvy||0)-j*ny*wb;b.hvz=(b.hvz||0)-j*nz*wb;}
   return true;
 }
-G.RobotIntake={channel,progress,height,atInlet,near,contact,fuelContact,R,SQUEEZE};
+// Advance an actuator along its swept path. Resolve the first obstruction rather than checking only its endpoint;
+// existing overlap may be left, but may not be made deeper. depthAt never moves the robot or adds an impulse.
+function limitMotion(travel,depthAt){const base=depthAt(0,Infinity),limit=Math.max(base,.001),steps=Math.max(1,Math.ceil(Math.abs(travel)/.01));let safe=0;
+  for(let i=1;i<=steps;i++){const u=i/steps;if(depthAt(u,limit)<=limit){safe=u;continue;}let lo=safe,hi=u;for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(depthAt(mid,limit)<=limit)lo=mid;else hi=mid;}return lo;}return 1;
+}
+G.RobotIntake={channel,progress,height,atInlet,near,contact,fuelContact,limitMotion,R,SQUEEZE};
 })(globalThis);
