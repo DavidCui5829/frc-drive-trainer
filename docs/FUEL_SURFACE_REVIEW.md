@@ -97,3 +97,16 @@ final diff review and direct production deployment/verification are done.
 - New self-contained numerical/browser tests are included in run_all. The9128 asset-heavy acceptance remains an
   explicit fixture test: generate using robot9128, supply `9128-published.json` from the community API, then run
   `tests/fuelstorage.mjs dist <fixture-dir>`. Do not silently treat missing local fixtures as a pass.
+
+## Later validation and review fixes
+
+- Latest full9128 test passed with88 fuel, zero low-side spills across spin/agitation/lateral motion,32 CAD guards and
+ 88/88 fired, none held or queued.2910 CAD import also passed:47 held, zero shooter overlap, 47/47 scored at1.2,2.5
+ and4.8m, plus8/8 near empty; background tuning stayed responsive. See final-intake logs/results.tsv.
+- All13 final numerical tests passed (fuel/rolling/storage/CAD/intake/hopper/drivetrain/robot contacts/caches/snapshots).
+- Built-in5829/9995 full intake, shoot and refill, release, agitation and obstacle/disable checks passed. Network
+ collision timing, fuel correction and loss/jitter tests passed so far; local WebSocket and CPU profiling still running.
+- Review added hopper-only (`slideV`) loose-fuel contact and avoids an extra floor-only bumper impulse after lifting fuel.
+ A new actual stepBallsRebuilt fixture checks the hopper-only case. Generic swept-step bounds now use each actual joint
+ pivot instead of a child node's origin. Terrain is always checked through a sweep, even when the arm starts elevated.
+ These final review refinements still need their focused reruns; do not mark the task deployed yet.
