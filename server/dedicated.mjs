@@ -29,6 +29,7 @@ const BENCH_FILE = path.join(HERE, 'bench.json');
 const savedMax = (() => { try { return JSON.parse(fs.readFileSync(BENCH_FILE, 'utf8')).maxRooms | 0; } catch { return 0; } })();
 const MAX_ROOMS = Math.max(1, +process.env.MAX_ROOMS || savedMax || 2);
 const IDLE_CLOSE_MS = 5 * 60 * 1000;   // an extra empty room closes after 5 minutes (one empty room always waits)
+const PEERJS_RE = /^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/peerjs\/|cdn\.jsdelivr\.net\/npm\/peerjs@|[0-9a-z-]+\.peerjs\.com\/)/;
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
 // ---------- the relay: players (WebSocket /ws?room=CODE) <-> the room's page ----------
@@ -98,7 +99,7 @@ async function openRoom() {
     if (process.env.TEST_VENDOR) await ctx.route('**/*', r => {   // tests only: local copies of the 3D libraries, nothing else leaves the computer
       const u = r.request().url();
       for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith(f)) return r.fulfill({ path: path.join(process.env.TEST_VENDOR, f), contentType: 'application/javascript' });
-      return u.startsWith(SITE) || /^(data|blob):/.test(u) ? r.continue() : r.abort();
+      return u.startsWith(SITE) || /^(data|blob):/.test(u) || PEERJS_RE.test(u) ? r.continue() : r.abort();   // PeerJS: the route for networks that block the WebSocket
     });
     const page = await ctx.newPage();
     room.page = page; room.ctx = ctx;

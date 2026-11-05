@@ -19,8 +19,8 @@ const b=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-sw
 const R={};const errs=[];
 let roomList=[];const wsOnly=process.argv.includes('--ws-only');
 console.log('COVERAGE',wsOnly?'real local WebSocket only; native PeerJS fallback excluded':'real local WebSocket and native PeerJS fallback');
-async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
-  await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\/rooms/.test(u)&&r.request().method()==='GET')return r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({rooms:roomList})});for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});return u.startsWith(SITE)||u.startsWith(RELAY.replace('http','ws'))||/^(data|blob):/.test(u)?r.continue():r.abort();});
+async function player(name,robot,setup){const ctx=await b.newContext({viewport:{width:640,height:400}});if(setup)await setup(ctx);
+  await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\/rooms/.test(u)&&r.request().method()==='GET')return r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({rooms:roomList})});for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});return u.startsWith(SITE)||u.startsWith(RELAY.replace('http','ws'))||/^(data|blob):/.test(u)||/^https:\/\/(cdnjs\.cloudflare\.com\/ajax\/libs\/peerjs\/|cdn\.jsdelivr\.net\/npm\/peerjs@|[0-9a-z-]+\.peerjs\.com\/)/.test(u)?r.continue():r.abort();});
   await ctx.addInitScript(([n,rb])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb}));},[name,robot]);
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
@@ -60,7 +60,22 @@ await B.evaluate(()=>netLeave());{let r0=null;for(let k=0;k<20;k++){await B.wait
 if(!wsOnly){roomList=[];const C=await player('Carl','5829');await C.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await C.waitForTimeout(3500);
 R.fallback=await C.evaluate(()=>({pend:ONL.pend,role:ONL.role,ws:!!(ONL.host&&ONL.host.ws)}));}
 else R.fallback={scope:'Native PeerJS fallback excluded by --ws-only'};
+// Dana's network blocks every WebSocket route to the server (school-managed Chrome): Host still gets her the server room,
+// over PeerJS (the route normal rooms use), and her next Host goes straight there
+roomList=[{code,host:'Test server',drivers:0,max:6,robot:'5829',match:false,age:1,ws:RELAY}];
+if(!wsOnly){let wsTries=0;const D=await player('Dana','5829',async ctx=>{await ctx.routeWebSocket(u=>{const x=String(u);return /\/ws\?room=|room-link/.test(x);},ws=>{wsTries++;ws.close();});});
+ await D.evaluate(()=>{window.__L=[];const L=m=>__L.push(Math.round(performance.now())+' '+m);for(const f of ['netJoinWs','netJoin','netHost','netFail','netHostAuto']){const o=window[f];window[f]=(...a)=>{L(f+' '+JSON.stringify(a).slice(0,80)+' pend='+ONL.pend);return o(...a);};}nav('online');});await D.waitForFunction(()=>ROOMS.at&&(ROOMS.list||[]).length===1,null,{timeout:60000});await D.evaluate(()=>document.getElementById('netHost').click());
+ await D.waitForFunction(()=>ONL.role==='client'&&ONL.roster&&ONL.roster.length>=1,null,{timeout:90000}).catch(()=>{});
+ R.dana=await D.evaluate(()=>({role:ONL.role,code:ONL.code,ws:!!(ONL.host&&ONL.host.ws),lead:netAmLead(),host:ONL.hostName,remembered:srvP2PRecent(),pend:ONL.pend,stage:ONL.stage,say:$('netStatus').textContent.slice(0,160),list:(ROOMS.list||[]).length,log:__L}));R.danaWsTries=wsTries;
+ await D.evaluate(()=>netLeave());await D.waitForTimeout(3000);const t0=wsTries;
+ await D.evaluate(()=>{document.getElementById('netHost').click();});
+ await D.waitForFunction(()=>ONL.role==='client',null,{timeout:90000}).catch(()=>{});
+ R.dana2=await D.evaluate(()=>({role:ONL.role,code:ONL.code,pend:ONL.pend,stage:ONL.stage,say:$('netStatus').textContent.slice(0,160)}));R.dana2.wsTriesAgain=wsTries-t0;}
 console.log(JSON.stringify(R));await b.close();
-const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.stats.inSet&&R.stats.server&&R.stats.ping&&R.stats.up&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&!errs.length;
+// Dana: the PeerJS route (first Host), remembered so the second skips the blocked WebSockets. The public PeerJS server
+// sometimes refuses this machine for a moment; then the first Host hosts here (the right fallback) and only the second counts.
+const danaOk=()=>{const d=R.dana,d2=R.dana2;const first=d.role==='client'&&d.code===code&&!d.ws&&d.lead&&d.remembered&&R.danaWsTries>0;
+  return first?d2.role==='client'&&d2.code===code&&d2.wsTriesAgain===0:(d.role==='host'&&d2.role==='client'&&d2.code===code&&!d2.ws);};
+const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.stats.inSet&&R.stats.server&&R.stats.ping&&R.stats.up&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&(wsOnly||danaOk())&&!errs.length;
 
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);

@@ -5830,11 +5830,12 @@ function netWatch(){if(!ONL.pend)return;const t=performance.now()-ONL.stageT;
 setInterval(netWatch,500);
 // a failed step: while reconnecting keep retrying until the deadline, otherwise say why and offer Try again
 function netFail(msg){const code=ONL.retryCode,re=ONL.pend==='join'&&code&&Date.now()<ONL.retryUntil;
+  if(ONL.autoHost&&ONL.pend==='join'&&!re){ONL.autoHost=false;srvP2PSet(false);netHost();return;}   // Host: the server room didn't answer on any route, so host here
   if(re){netLeave(true);ONL.pend='join';netStage('retry','Reconnecting to '+code+'…');netUi();setTimeout(()=>{if(ONL.pend==='join'&&ONL.stage==='retry')netJoin(code,true);},2000);return;}
   const host=ONL.pend==='host';ONL.retryUntil=0;ONL.rehostUntil=0;netLeave(true);ONL.t0=0;netSay(msg);$('netRetryRow').hidden=!ONL.try;$('netRetry').textContent=host?'Try hosting again':'Try again';netUi();}
 // the online session is a splitscreen-style set of driver contexts drawn from one camera (driver 0 = this page)
 function netBegin(role){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
-  const A={i:0,netId:0,name:S.driverName||'Driver',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:role==='client'};CUR=A;ctxSave(A);ONL.role=role;ONL.pend=null;ONL.stage='';ONL.t0=0;}
+  const A={i:0,netId:0,name:S.driverName||'Driver',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:role==='client'};CUR=A;ctxSave(A);ONL.role=role;ONL.pend=null;if(role==='client')ONL.autoHost=false;ONL.stage='';ONL.t0=0;}
 function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCtx(p||SPLIT.c[0]);}}
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
@@ -5990,7 +5991,7 @@ function netLeadDo(a){if(ONL.role!=='host')return;if(a==='start'){if(match.on)$(
 function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;
   try{sock=new WebSocket(relay);}catch(e){console.error('server relay',e);return;}sock.binaryType='arraybuffer';const conns=new Map();ONL.serverSock=sock;
   sock.onopen=()=>{netBegin('host');const A=SPLIT.c[0];A.ghost=true;A.name=S.driverName||'Server';ONL.code=code;spawnPlayer();ctxSave(A);netBgClock(true);closeMenu();netRoster();
-    sock.send(JSON.stringify({t:'ready',code}));
+    sock.send(JSON.stringify({t:'ready',code}));netServerPeer(code);
     let t0=simTime,w0=performance.now();setInterval(()=>{const w=performance.now(),rate=(simTime-t0)/Math.max(0.001,(w-w0)/1000);t0=simTime;w0=w;   // rate: simulated seconds per real second (1 = keeping up)
       const n=netRosterNow().length;if(!n&&match.on){$('b-match').click();splitReset();netUi();}   // everyone left mid-match: back to waiting, so the room is free again
       if(sock.readyState===1)sock.send(JSON.stringify({t:'status',drivers:n,match:!!match.on,rate:+rate.toFixed(3)}));},2000);};
@@ -6001,12 +6002,24 @@ function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server=
       else if(m.t==='close'){const conn=conns.get(m.id);if(conn){conn.shut=null;conn.close();}}
       return;}
     const id=new DataView(e.data).getUint32(0),conn=conns.get(id);if(!conn)return;let d;try{d=wsUnpack(e.data.slice(4));}catch(x){return;}conn.emit('data',d);};}
+/* A server room also answers on PeerJS under its code, like a room hosted in a browser. School-managed Chrome blocks the
+   tunnel, pages.dev and workers.dev (tested 2026-11-05) and Vercel can't carry the WebSocket, but its drivers reach normal
+   rooms through the TURN relay: they join a server room the same way (netJoinWs falls back to it). Best effort: a code
+   already taken on PeerJS, or no PeerJS, only leaves the WebSocket routes. */
+function netServerPeer(code){netLoad(()=>netIce(ice=>{if(!ONL.server||ONL.code!==code)return;let peer;try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){console.error('server peer',e);return;}ONL.peer=peer;
+  peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
+  peer.on('error',e=>{if(ONL.peer!==peer)return;if(e.type==='unavailable-id'){console.error('server peer: code taken');try{peer.destroy();}catch(x){}ONL.peer=null;}});
+  peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
+// this browser's network blocked every WebSocket route to a server room lately: go straight to the PeerJS route
+const SRV_P2P_KEY='drivetrainer5829srvp2p';
+function srvP2PRecent(){try{return Date.now()-(+localStorage.getItem(SRV_P2P_KEY)||0)<7*864e5;}catch(e){return false;}}
+function srvP2PSet(on){try{if(on)localStorage.setItem(SRV_P2P_KEY,String(Date.now()));else localStorage.removeItem(SRV_P2P_KEY);}catch(e){}}
 // Host a room: while a server is up, take its empty waiting room (no relay: the server runs the match; the first driver
 // in is its leader) and fall back to hosting here when there is none, the list can't be read in 6 s or the server room
 // doesn't answer. A room kept out of the public list (the checkbox) is always hosted here: server rooms are listed.
 function netHostAuto(){if(ONL.pend||netLive())return;if(!roomsPubOn()){netHost();return;}
   const free=list=>(list||[]).find(x=>x.ws&&!x.drivers&&!x.match);
-  const use=r=>{ONL.autoHost=true;netJoinWs(r.code,r.ws);};
+  const use=r=>{(ONL.srvMap||(ONL.srvMap={}))[r.code]=r.ws;if(srvP2PRecent()){ONL.autoHost=true;netJoin(r.code,false,true);return;}ONL.autoHost=true;netJoinWs(r.code,r.ws);};   // PeerJS route where WebSockets to servers were blocked
   // the Online screen's list, if read in the last 20 s, answers at once; else read it (up to 6 s: a slow network or a
   // busy page can take 2-3 s, and giving up early hosts here while a server room is free)
   const c=ROOMS.at&&Date.now()-ROOMS.at<20000?free(ROOMS.list):null;if(c){use(c);return;}
@@ -6025,8 +6038,8 @@ function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const au
   conn.shut=()=>{clearTimeout(timer);try{if(ws)ws.close();}catch(e){}};
   const connect=i=>{if(ONL.host!==conn||conn.closed)return;let opened=false;netStage('route',(i?'Trying another server connection for ':re?'Reconnecting to ':'Connecting to server room ')+code+'…');
     const failed=()=>{if(ONL.host!==conn||conn.closed)return;clearTimeout(timer);const old=ws;ws=null;try{if(old)old.close();}catch(e){}
-      if(i+1<links.length){connect(i+1);return;}if(ONL.autoHost){ONL.autoHost=false;netHost();return;}
-      netFail('Could not open a connection to server room '+code+'. The server may be unavailable or this network may block its connection. Refresh the room list and try again.');};
+      if(i+1<links.length){connect(i+1);return;}
+      srvP2PSet(true);(ONL.srvP2P||(ONL.srvP2P={}))[code]=true;netJoin(code,re,true);};   // every WebSocket route blocked: the PeerJS route
     try{ws=new WebSocket(links[i]);}catch(e){failed();return;}const socket=ws;ws.binaryType='arraybuffer';
     timer=setTimeout(()=>{if(ws===socket&&!opened)failed();},6000);
     ws.onopen=()=>{if(ONL.host!==conn||ws!==socket)return;clearTimeout(timer);opened=true;conn.open=true;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}};
@@ -6038,8 +6051,8 @@ function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const au
   if(sc.length===4&&/^wss?:\/\//.test(relay)){window.__noDraw=true;window.__serverPage=true;const go=()=>{if(!(window.__robotLoaded&&FMAP.ready&&LD.done)){setTimeout(go,300);return;}netHostServer(sc,relay,q.get('ws')||'');};setTimeout(go,0);}}
 // ---- joiner ----
 function netJoin(code,re,lookedUp){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
-  if(!re)ONL.autoHost=false;   // a code typed or picked from the list: never falls back to hosting
-  {const srv=netServerFor(code);if(srv){netJoinWs(code,srv,re);return;}}   // a server room (server/dedicated.mjs)
+  if(!re&&!lookedUp)ONL.autoHost=false;   // a code typed or picked from the list: never falls back to hosting (lookedUp: a step of a join already under way)
+  {const srv=netServerFor(code);if(srv&&!(ONL.srvP2P&&ONL.srvP2P[code])&&!srvP2PRecent()){netJoinWs(code,srv,re);return;}}   // a server room (server/dedicated.mjs); over PeerJS where WebSockets to it are blocked
   // An unknown code can be a server opened since this page last read the list. Look it up once, with a deadline;
   // a failed request must not recursively restart discovery or complete after Cancel/another join.
   if(!re&&!lookedUp&&typeof ROOMS!=='undefined'){netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);ONL.t0=performance.now();netSay('');$('netRetryRow').hidden=true;netStage('discovery','Looking up room '+code+'…');netUi();

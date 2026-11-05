@@ -40,7 +40,7 @@ const drop0=G.netHostDrop;G.netHostDrop=function(conn){channels.get(conn)?.close
 const start0=G.startSplit;G.startSplit=async function(mode){try{await model(rkey());await model(ROBOTS[S.p2?.robot]?S.p2.robot:'9995');await prepare(rkey());if(S.p2?.robot)await prepare(S.p2.robot);S._riMultiplayer=true;saveS();return start0(mode);}catch(e){say(e);}};
 const host0=G.netHost,join0=G.netJoin;
 function loading(role,k,go){const serial=++begin;if(custom(ROBOTS[k])){S._riMultiplayer=true;saveS();}ONL.pend=role;netStage('hello','Loading the selected robot…');netUi();return model(k).then(()=>prepare(k)).then(()=>{if(serial===begin)return go();}).catch(e=>{if(serial===begin)netFail(e.message);});}
-G.netHost=code=>loading('host',rkey(),()=>host0(code));G.netJoin=(code,re)=>String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4).length===4?loading('join',rkey(),()=>join0(code,re)):join0(code,re);
+G.netHost=code=>loading('host',rkey(),()=>host0(code));G.netJoin=(code,...rest)=>String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4).length===4?loading('join',rkey(),()=>join0(code,...rest)):join0(code,...rest);   // every argument: netJoin's third (lookedUp) stops the room lookup repeating
 const info0=G.netInfo;G.netInfo=function(){const r=info0();r.robot=netWireRobot(r.robot);return r;};
 const hello0=G.netHello;G.netHello=async function(conn,d){if(ONL.conns.has(conn)||conn._roomAdding)return;
   if(d.v!==NET_V||SPLIT.c.length>=NET_MAX)return hello0(conn,d);conn._roomAdding=true;conn._roomAuthorized=true;const peer=ONL.peer;
