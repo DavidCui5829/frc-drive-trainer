@@ -878,7 +878,7 @@ if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the 
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
 if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
 // expert tuning taken out of Settings (it confused drivers): these stay at the tested values; moi follows the robot
-for(const k of ['bumperIn','mu','battR','supplyLimit','slipCurrent','steerKP','steerKD','pro','vectors','netStats','defSpeed'])if(k in DEFAULTS)S[k]=DEFAULTS[k];   // Robot auto, Hold still and Skip AUTO are gone: you drive AUTO, or your PathPlanner auto does
+for(const k of ['bumperIn','mu','battR','supplyLimit','slipCurrent','steerKP','steerKD','pro','vectors','defSpeed'])if(k in DEFAULTS)S[k]=DEFAULTS[k];   // Robot auto, Hold still and Skip AUTO are gone: you drive AUTO, or your PathPlanner auto does
 if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
@@ -5054,6 +5054,7 @@ function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&
   const ks=N.ks.splice(0);let lost=null;if(ks.length>1){const lo=Math.min(...ks),hi=Math.max(...ks);lost=Math.max(0,(hi-lo+1)-new Set(ks).size);lost=Math.round(100*lost/(hi-lo+1));}
   const f=x=>x==null?'–':x.toFixed?x.toFixed(1):x,L=[];
   L.push((ONL.role==='host'?'HOST':'JOINER')+' · room '+ONL.code+' · '+Math.round(N.fr/sec)+' fps · frame work '+f(N.work/Math.max(1,N.fr))+' ms (max '+f(N.workMax)+')');
+  if(ONL.host&&ONL.host.ws)L.push('server room '+(ONL.hostName||'')+' · WebSocket through its tunnel (no direct link or relay)');
   for(const [k,v] of Object.entries(N.pc))L.push(k+': '+(v.rtt!=null?v.rtt+' ms':'– ms')+' · '+v.route+' · '+v.state+' · up '+f(v.txs)+' / down '+f(v.rxs)+' KB/s');
   L.push('fast lane: '+Math.round(N.outM/sec)+' out / '+Math.round(N.inM/sec)+' in msg/s · '+f(N.outB/sec/1024)+' / '+f(N.inB/sec/1024)+' KB/s'+(N.drop?' · '+N.drop+' held back':''));
   if(ONL.role==='client')L.push('ping (game) '+Math.round(ONL.rtt)+' ms · jitter p90 '+Math.round(ONL.lateMax||0)+' ms · buffer '+Math.round(ONL.delay||0)+' ms · lost '+(lost==null?'–':lost+'%')+' · host speed '+f((ONL.rate||1)*100)+'%');
@@ -5466,6 +5467,7 @@ const SCHEMA=[
   {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
   {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
   {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
+  {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel at the bottom left in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
@@ -5979,7 +5981,7 @@ function wsUnpack(buf){if(new Uint8Array(buf,4,1)[0]===123)return netUnpack(buf)
 // a link that behaves like a PeerJS DataConnection for the online code
 function wsConn(sendRaw){const L={},c={open:false,ws:true,closed:false,
     on(ev,fn){(L[ev]||(L[ev]=[])).push(fn);return c;},emit(ev,a){for(const f of L[ev]||[])try{f(a);}catch(e){console.error(e);}},
-    send(m,drop){if(c.open)sendRaw(wsPack(m),!!drop);},close(){if(c.closed)return;c.closed=true;c.open=false;if(c.shut)c.shut();c.emit('close');}};return c;}
+    send(m,drop){if(!c.open)return;const b=wsPack(m);sendRaw(b,!!drop);NETSTAT.outM++;NETSTAT.outB+=b.byteLength||b.length||0;},close(){if(c.closed)return;c.closed=true;c.open=false;if(c.shut)c.shut();c.emit('close');}};return c;}
 // the room's leader (server rooms): the driver who has been in it longest
 function netLeader(){if(!ONL.server||!SPLIT)return null;let b=null;for(const c of SPLIT.c)if(!c.ghost&&(!b||c.netId<b.netId))b=c;return b;}
 function netAmLead(){if(ONL.role!=='client')return false;const me=netRosterNow().find(r=>r.me);return !!(me&&me.lead);}

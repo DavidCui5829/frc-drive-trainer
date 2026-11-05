@@ -33,6 +33,8 @@ const A=await player('Alice','5829');
 await A.evaluate(()=>{nav('online');document.getElementById('netHost').click();});
 await A.waitForFunction(()=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=1,null,{timeout:60000});
 R.alice=await A.evaluate(()=>({role:ONL.role,me:ONL.me,host:ONL.hostName,roster:netRosterNow().map(r=>[r.name,r.al,r.st,!!r.lead,!!r.host]),lead:netAmLead(),startBtn:!$('netMatch').hidden}));
+// Settings has Network stats again; on, the panel names the server room and shows the game ping
+R.stats=await A.evaluate(async()=>{const inSet=SCHEMA.some(f=>f.k==='netStats');S.netStats=true;saveS();await new Promise(r=>setTimeout(r,2600));const t=NETSTAT.el?NETSTAT.el.textContent:'';return {inSet,server:/server room/.test(t),ping:/ping \(game\) \d+ ms/.test(t),up:/fast lane: [1-9]\d* out/.test(t)};});
 const B=await player('Bob','9995');
 await B.evaluate(([c,u])=>{const original=netServerLinks;window.__serverFallback={attempts:0};window.netServerLinks=(code,url)=>['ws://127.0.0.1:1/ws?room='+code,...original(code,url)];const WS=window.WebSocket;window.WebSocket=class extends WS{constructor(...args){super(...args);__serverFallback.attempts++;}};netJoinWs(c,u);},[code,RELAY]);
 await B.waitForFunction(()=>ONL.role==='client'&&ONL.roster&&ONL.roster.length>=2,null,{timeout:60000});
@@ -59,6 +61,6 @@ if(!wsOnly){roomList=[];const C=await player('Carl','5829');await C.evaluate(()=
 R.fallback=await C.evaluate(()=>({pend:ONL.pend,role:ONL.role,ws:!!(ONL.host&&ONL.host.ws)}));}
 else R.fallback={scope:'Native PeerJS fallback excluded by --ws-only'};
 console.log(JSON.stringify(R));await b.close();
-const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&!errs.length;
+const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.stats.inSet&&R.stats.server&&R.stats.ping&&R.stats.up&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&!errs.length;
 
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);

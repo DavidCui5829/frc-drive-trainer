@@ -3,6 +3,7 @@
   "date": "2026-11-05",
   "title": "Smoother online interactions and server rooms",
   "items": [
+   "Settings > Display: Network stats (online) is back. It shows a small panel at the bottom left in online rooms: your ping, jitter, lost updates, the kind of link (direct, relay or server room) and data per second.",
    "Online pushing no longer adds extra bounce or spin from delayed robot updates; collisions still follow the server’s physics.",
    "Server-room joins try alternate site connections when the direct connection fails. Room lookups recover from stale lists and stop cleanly when cancelled.",
    "A slow first network packet no longer leaves later driving and shooting controls stuck behind a long delay.",
