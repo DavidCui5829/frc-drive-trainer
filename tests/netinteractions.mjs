@@ -1,0 +1,36 @@
+// Collision poses, fuel and ownership transitions must share the same host timestamp on a joiner's display.
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {chromium} from 'playwright';
+const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor');
+const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:640,height:400}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
+ await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off',p2:{robot:'9995',alliance:'blue',station:3}}));});
+ await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
+ await page.evaluate(()=>startSplit('free'));await page.waitForFunction(()=>SPLIT?.c.length===2&&SPLIT.c[1].mesh,null,{timeout:120000});
+ const result=await page.evaluate(()=>{paused=true;closeMenu();const A=SPLIT.c[0],B=SPLIT.c[1];A.netId=99;B.netId=1;
+   for(const [c,x,y]of [[A,2,6],[B,7.8,4]])netInCtx(c,()=>{Object.assign(player,{x,y,th:0,vx:0,vy:0,w:0,tz:0,pitch:0,roll:0});resetMech();updateApp();});
+   const one=snapBuild().base,two=JSON.parse(JSON.stringify(one));one.n=two.n=5;one.st=1;two.st=1+1/30;
+   one.rb.find(r=>r[0]===1)[24]=4;const row=two.rb.find(r=>r[0]===1);row[4]+=4/30;row[24]=4;
+   const x0=7.8+B.player.hx+BALL_R,x1=row[4]+B.player.hx+BALL_R;
+   const BA=Int16Array.from([Math.round(x0*100),400,8,850,400,8,10,-10,50,0,0,-32768,820,400,200]);
+   const BB=Int16Array.from([Math.round(x1*100),400,8,55,0,20,880,410,70,500,500,70,0,0,-32768]),HA=Uint16Array.from([0,0,2,0,0]),HB=Uint16Array.from([0,2,0,0,0]);
+   const before=[...BA,...BB,...HA,...HB],now=performance.now(),a={at:now-33,s:one,B:BA,H:HA},b={at:now,s:two,B:BB,H:HB};
+   SPLIT.client=true;ONL.role='client';ONL.me=99;ONL.off=now-two.st*1000;ONL.rtt=200;ONL.ph=[];
+   netDraw(a,b,.5,.2,99,now,.016,[a,b]);const mid={robot:B.player.x,fuel:balls[0].x,gap:balls[0].x-B.player.x-B.player.hx-BALL_R,
+     caught:balls[1].st,catchOwner:balls[1].own===B.RS,release:balls[2].x,spawn:balls[3].st,scored:balls[4].st};
+   netDraw(a,b,1,.2,99,now+16,.016,[a,b]);const end={caught:balls[1].st,owner:balls[1].own===B.RS,spawn:balls[3].st,scored:balls[4].st};
+   const unchanged=before.every((v,i)=>v===[...BA,...BB,...HA,...HB][i]);
+   const pose={};let low=Infinity,high=-Infinity;for(let i=0;i<=100;i++){netCurve(0,.1,5,-5,i/100,1/30,pose,'x','v');low=Math.min(low,pose.x);high=Math.max(high,pose.x);}
+   ONL.role=null;SPLIT.client=false;endSplit();return {mid,end,unchanged,curve:{low,high}};
+ });
+ console.log(JSON.stringify(result));assert.ok(Math.abs(result.mid.gap)<.015,'robot and touching fuel cannot be drawn hundreds of milliseconds apart');
+ assert.equal(result.mid.caught,'air');assert.equal(result.mid.catchOwner,false,'a future snapshot cannot capture fuel early');
+ assert.ok(result.mid.release>7.8&&result.mid.release<8.8,'release interpolates world positions, never local metres with world metres');
+ assert.equal(result.mid.spawn,'hub');assert.equal(result.mid.scored,'air','future scoring cannot hide fuel early');
+ assert.deepEqual(result.end,{caught:'held',owner:true,spawn:'air',scored:'hub'});assert.ok(result.unchanged);
+ assert.ok(result.curve.low>=0&&result.curve.high<=.1,'interpolation cannot overshoot collision endpoints');assert.deepEqual(errors,[]);
+ console.log('PASS shared collision/fuel timeline, catches, releases, spawn/scoring visibility and bounded stop curves');
+}finally{await browser.close();}

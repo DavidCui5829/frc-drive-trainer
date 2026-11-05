@@ -72,6 +72,7 @@ Status page (on this computer only): http://localhost:8790/status
 | `MAX_ROOMS` | from `npm run bench` (else 2) | most rooms open at once |
 | `PORT` | 8790 | the local port the tunnel points at (change it if something else uses 8790) |
 | `SITE` | the trainer's Cloudflare site | the trainer site the rooms run |
+| `CHROME_PATH` | Playwright's installed Chromium | optional path to an existing Chrome/Chromium executable |
 
 ## Good to know
 

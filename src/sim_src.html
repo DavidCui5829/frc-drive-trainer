@@ -5036,6 +5036,8 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
   if(menuOpen&&mScreen==='rimport'&&!ONL.role&&!REP.on){loaderTick(dt);if(LD.done)menuFrame(now,dt);requestAnimationFrame(frame);return;}
+  // Hidden/server hosts publish simulation state directly; purely visual transforms are unnecessary there.
+  if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
@@ -5046,6 +5048,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
+  }
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();
   if(bg)return;  // background tick while hosting: simulate and send, no drawing
@@ -5890,11 +5893,11 @@ const snapId=c=>c.netId??c.i??0;   // online robots have a network id; splitscre
 function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   // fuel: world cm, except fuel held or feeding in a robot, which goes out in that robot's frame with the holder's id
   // (H = netId + 1), so every page draws it inside the robot where that page shows the robot
-  const n=ballMesh?balls.length:0,B=new Int16Array(n*3),H=new Uint16Array(n),im=ballMesh?ballMesh.instanceMatrix.array:null,hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
+  const n=balls.length,B=new Int16Array(n*3),H=new Uint16Array(n),hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
   for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed'||ob.st==='intake')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
-    const o=i*16;if(im[o]===0&&im[o+1]===0&&im[o+2]===0){B[i*3+2]=-32768;continue;}B[i*3]=Math.round((im[o+12]+L/2)*100);B[i*3+1]=Math.round((W/2-im[o+14])*100);B[i*3+2]=Math.round(im[o+13]*100);}
+    const st=ob.st||'floor';if(st==='hub'||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'?ob.z:(ob.z||BALL_R))*100);}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
@@ -6082,16 +6085,24 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
      instead of a freeze and a jump */
   const want=clamp(60+(ONL.lateMax||0),60,350);ONL.delay=ONL.delay?ONL.delay+(want-ONL.delay)*Math.min(1,dt*2):want;
   const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
-  // others are interpolated ONL.delay in the past (smooth), then carried forward along their own motion by that delay (less
-  // one snapshot) and by the trip from the host (half the ping), so they show about where they are now instead of a buffer
-  // and a network trip behind (past the newest snapshot: carry on at its velocity; all of it at most 0.25 s)
-  const ext=clamp((a===b?(rt-b.at)/1000:0)+(Math.max(0,ONL.delay-33)+(ONL.rtt||0)/2)/1000,0,0.25)*ONL.rate;
+  // Remote robots and loose fuel share one buffered host timeline. Leading robots alone predicted them through
+  // fuel/walls and made a later contact snapshot pull them back. Local drivetrain prediction remains immediate.
+  const ext=0;
   netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.me,now,dt,Q);}
 /* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
    they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
    -1 for a replay, where every robot is drawn from the snapshots. */
 // Centimetre snapshot rounding is visible on resting fuel, including inside a moving robot. Filter that slow motion
 // in its own coordinate frame. Shots remain unfiltered; catches, releases and replay seeks start at the new pose.
+// Monotone cubic interpolation uses host velocity for smooth turns, but cannot overshoot a stop/contact endpoint.
+// Reuse the caller's output object: three axes per remote robot, without per-frame curve allocations.
+function netCurve(a,b,va,vb,u,span,out,key,vkey){const d=b-a;let m0=0,m1=0;
+  if(span>0&&Math.abs(d)>1e-8){m0=clamp(va*span/d,0,3);m1=clamp(vb*span/d,0,3);const n=Math.hypot(m0,m1);if(n>3){m0*=3/n;m1*=3/n;}}
+  const t2=u*u,t3=t2*u;out[key]=a+d*((-2*t3+3*t2)+(t3-2*t2+u)*m0+(t3-t2)*m1);
+  out[vkey]=span>0?d*((-6*t2+6*u)+(3*t2-4*u+1)*m0+(3*t2-2*u)*m1)/span:0;}
+// Convert a held sample into the displayed owner's frame only when interpolating a catch/release between frames.
+function netFuelWorld(x,y,z,holder,byId,out){if(!holder){out.x=x;out.y=y;out.z=z;return true;}const c=byId.get(holder-1);if(!c)return false;const p=c.player,cr=Math.cos(p.roll||0),sr=Math.sin(p.roll||0),cp=Math.cos(p.pitch||0),sp=Math.sin(p.pitch||0),co=Math.cos(p.th),si=Math.sin(p.th),ry=z*cr+y*sr,rz=z*sr-y*cr,rx=x*cp-ry*sp;
+  out.x=p.x+rx*co+rz*si;out.y=p.y+rx*si-rz*co;out.z=(p.tz||0)+x*sp+ry*cp;return true;}
 function netFuelPose(o,x,y,z,owner,speed,dt,t){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
   const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.075)*(1-clamp((speed-0.8)/1.2,0,1));
   o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;o.nOwner=owner;o.nT=t;
@@ -6122,19 +6133,12 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(own[27])battery.V=own[27];
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
-    else{// carried forward along a velocity blended between the two snapshots like the position (the newer snapshot's own
-      // velocity changed in steps 30 times a second, and times the lead that made the drawn path jump a little each time)
-      const vxi=Lr(rA[24]||0,rB[24]||0),vyi=Lr(rA[25]||0,rB[25]||0),wi=Lr(rA[26]||0,rB[26]||0);
-      const tx=Lr(rA[4],rB[4])+vxi*ext,ty=Lr(rA[5],rB[5])+vyi*ext,tth=La(rA[6],rB[6])+wi*ext;
-      // the lead above overshoots when a robot stops or bounces (a wall, another robot) and the next snapshot pulled it
-      // back in one frame (up to ~0.5 m at full speed). A correction beyond normal motion is kept as an offset that fades
-      // in 0.1 s instead, so the robot eases onto the new path; a respawn or a jump over 1.5 m is drawn at once
-      {const D=c.netDisp;let ox=0,oy=0,oth=0;
-        if(D&&dt>0&&dt<0.25){const jx=tx-(D.tx+D.vx*dt),jy=ty-(D.ty+D.vy*dt),jth=wrapPi(tth-(D.tth+D.w*dt));ox=D.ox;oy=D.oy;oth=D.oth;
-          if(Math.hypot(jx,jy)>0.01){ox-=jx;oy-=jy;}if(Math.abs(jth)>0.02)oth-=jth;const f=Math.exp(-dt/0.1);ox*=f;oy*=f;oth*=f;
-          if(Math.hypot(ox,oy)>1.5){ox=oy=oth=0;}}
-        c.netDisp={tx,ty,tth,vx:vxi,vy:vyi,w:wi,ox,oy,oth};P.x=tx+ox;P.y=ty+oy;P.th=tth+oth;}
-      P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);P.vx=P.vy=0;P.netVx=vxi;P.netVy=vyi;P.netW=wi;
+    else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st);
+      netCurve(rA[4],rB[4],rA[24]||0,rB[24]||0,u,span,pose,'x','vx');
+      netCurve(rA[5],rB[5],rA[25]||0,rB[25]||0,u,span,pose,'y','vy');
+      netCurve(rA[6],rA[6]+wrapPi(rB[6]-rA[6]),rA[26]||0,rB[26]||0,u,span,pose,'th','w');
+      P.x=pose.x;P.y=pose.y;P.th=pose.th;P.vx=P.vy=0;P.netVx=a===b?0:pose.vx;P.netVy=a===b?0:pose.vy;P.netW=a===b?0:pose.w;
+      P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
     if(RP.turrets&&rB.length>34)RS.tur=RP.turrets.slice(1).map((t,i)=>({turret:La(rA[34+i*2]??rB[34+i*2],rB[34+i*2]),hoodDeg:Lr(rA[35+i*2]??rB[35+i*2],rB[35+i*2])}));
@@ -6143,10 +6147,20 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   if(me>=0&&ONL.role==='client'){netPredictContacts();const H=ONL.ph,p=H&&H[H.length-1];if(p&&Math.abs(now-p.t)<100){p.x=player.x;p.y=player.y;p.vx=player.vx;p.vy=player.vy;p.w=player.w;}}
 
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
-  const sameN=a.B.length===b.B.length,BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
+  const sameN=a.B.length===b.B.length,early=sameN&&a!==b&&u<1-1e-9,worldA={},worldB={},BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
   const fspan=sameN&&b!==a?Math.max(0,b.s.st-a.s.st):0,ft=Lr(a.s.st,b.s.st);   // fuel stays on the buffered host timeline
-  for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2];if(z1===-32768){o.st='hub';o.nOwner=-1;continue;}const z0=BA[k*3+2],hb=HB[k];
+  for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2],z0=BA[k*3+2],hb=HB[k],ha=HA[k];
+    if(early&&(z0===-32768||z1===-32768)){if(z0===-32768){o.st='hub';o.nOwner=-1;continue;}
+      // A score/despawn belongs to the newer timestamp. Keep the previous visible sample until then.
+      if(ha){const c=byId.get(ha-1);if(!c){o.st='hub';continue;}o.st='held';o.own=c.RS;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,0,dt,ft);c.RS.hb.push(o);}
+      else{o.st='air';o.own=null;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,0,2,dt,ft);}continue;}
+    if(z1===-32768){o.st='hub';o.nOwner=-1;continue;}
+    if(early&&ha!==hb&&netFuelWorld(BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,byId,worldA)&&netFuelWorld(BB[k*3]/100,BB[k*3+1]/100,z1/100,hb,byId,worldB)){
+      // Snapshots straddle a catch/shot or transfer: never interpolate metres in one frame with another robot's local
+      // coordinates. Blend in world space, then attach to the new owner at the boundary. Host state stays untouched.
+      o.st='air';o.own=ha?byId.get(ha-1)?.RS:null;netFuelPose(o,Lr(worldA.x,worldB.x),Lr(worldA.y,worldB.y),Lr(worldA.z,worldB.z),0,2,dt,ft);continue;}
+
     const speed=fspan>0?Math.hypot(BB[k*3]-BA[k*3],BB[k*3+1]-BA[k*3+1],z1-z0)/100/fspan:0;
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
       o.st='held';o.own=c.RS;netFuelPose(o,(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100,(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100,(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100,hb,speed,dt,ft);c.RS.hb.push(o);continue;}
