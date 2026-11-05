@@ -59,6 +59,22 @@ Drills and Training plan in the same card; Multiplayer opens Splitscreen and Onl
 Autos. Controls reference is in Settings. The first entry to Singleplayer or Multiplayer asks for a driver name;
 Continue and Skip both remember dismissal in this browser.
 
+The current local UI uses Poppins for menus and neutral panels, Inter for Elastic-style setup, Drills and Training
+plan, and monochrome team marks. Training plan presents one level at a time; LB/RB changes levels while its original
+goals and launch settings remain intact. The Robot submenu's import workflow is labeled **Robot Builder**. ITKAN's
+FRC9128 contribution is credited in the footer. Update notices wait until an active match ends before requiring
+a reload. The showcase uses restrained4.5-second entry/exit with an8-second stationary hold.
+
+Robot Builder starts with the whole robot's fully retracted GLB. Under Mechanisms, upload the same assembly fully
+extended; editing stays locked until that GLB parses and the existing pose comparison succeeds. The retracted model
+remains the base. Export every mechanism fully extended yourself: the comparison detects movement, not physical limits.
+ITKAN's monochrome logo sits beside AwtyBots in the header; both teams have matching plain footer credits.
+
+The home camera stays fixed when robots switch. Outgoing previews take the front trench lane on a grounded path;
+the menu showcase does not run collision physics. Submenu cards shrink to fit their options and expand on Back,
+with reversed navigation motion; reduced motion changes the layout immediately. Footer numbers use brighter text
+and a small dark shadow for readability over the field.
+
 **Practice setup** has robot selection, alliance, station, match/free-drive mode, view and a field map. Drag to place,
 then use `J`/`L` or the mouse wheel to turn. **Position robot** enables D-pad/left-stick movement, bumper/right-stick
 rotation and A/B completion; its instructions appear beside the field. Starting-line and free-drive placement retain

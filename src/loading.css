@@ -6,7 +6,7 @@
   padding:140px 48px;
   background:#191a1d;
   color:#f5f5f2;
-  font-family:"DM Sans","Segoe UI",sans-serif;
+  font-family:"Poppins","Segoe UI",sans-serif;
 }
 #loader .loader-header{
   top:32px;
@@ -25,7 +25,7 @@
   width:max-content;
   max-width:100%;
   margin:0;
-  font:600 clamp(64px,7.8vw,96px)/1.05 "DM Sans","Segoe UI",sans-serif;
+  font:600 clamp(64px,7.8vw,96px)/1.05 "Poppins","Segoe UI",sans-serif;
   letter-spacing:-.035em;
   text-align:left;
   text-transform:uppercase;
@@ -43,8 +43,8 @@
   padding-top:24px;
   border-top:1px solid #45484e;
 }
-#loader .ld-txt{margin:0;font:500 16px/1.5 "DM Sans","Segoe UI",sans-serif;color:#f5f5f2}
-#loader .loader-progress>span{font:400 13px/1.5 "DM Sans","Segoe UI",sans-serif;color:#bfc2c8}
+#loader .ld-txt{margin:0;font:500 16px/1.5 "Poppins","Segoe UI",sans-serif;color:#f5f5f2}
+#loader .loader-progress>span{font:400 13px/1.5 "Poppins","Segoe UI",sans-serif;color:#bfc2c8}
 #loader .ld-bar{height:5px;margin-top:18px;border-radius:3px;background:#3b3e44;box-shadow:none;overflow:hidden}
 #loader .ld-bar i{height:100%;width:var(--p);border-radius:inherit;background:#f0f0f1;box-shadow:none}
 #loader .loader-footer{
@@ -55,7 +55,7 @@
   gap:16px;
   padding-top:18px;
   border-top:1px solid #3b3e44;
-  font:400 12px/1.5 "DM Sans","Segoe UI",sans-serif;
+  font:400 12px/1.5 "Poppins","Segoe UI",sans-serif;
   color:#bfc2c8;
 }
 @media(max-width:700px){

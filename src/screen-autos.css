@@ -1,16 +1,16 @@
 /* PathPlanner workspace: the same solid controls and grouped surfaces as Settings. */
 #menu #scr-autos{--s-0:#1b1c20;--s-1:#24262a;--s-2:#303237;--s-3:#3b3d42;--stroke:#484b52;--fg:#f5f5f2;--fg-2:#bdc1c8}
-#menu #scr-autos>.mbar{font:500 12px/1.5 "DM Sans","Segoe UI",sans-serif;color:#c2c5cc;padding-bottom:12px;border-bottom:1px solid #484b52}
-#menu #scr-autos>.mh{font:500 34px/1.2 "DM Sans","Segoe UI",sans-serif;letter-spacing:-.03em;text-align:left;text-transform:none;margin:18px 0 22px;color:#f5f5f2}
+#menu #scr-autos>.mbar{font:500 12px/1.5 "Poppins","Segoe UI",sans-serif;color:#c2c5cc;padding-bottom:12px;border-bottom:1px solid #484b52}
+#menu #scr-autos>.mh{font:500 34px/1.2 "Poppins","Segoe UI",sans-serif;letter-spacing:-.03em;text-align:left;text-transform:none;margin:18px 0 22px;color:#f5f5f2}
 #menu #scr-autos>.panel-body>.msingle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;flex:1;min-height:0;align-items:start;overflow:visible;margin:0;padding:0;scrollbar-width:thin;scrollbar-color:#72767e #191a1d}
 #menu #scr-autos>.panel-body>.msingle>div{box-sizing:border-box;min-width:0;padding:18px;background:#24262a;border:1px solid #484b52;border-radius:10px;overflow:hidden}
-#menu #scr-autos .mlab{font:600 12px/1.4 "DM Sans","Segoe UI",sans-serif;letter-spacing:.035em;color:#c7cbd2;margin:0 0 10px;text-transform:uppercase}
-#menu #scr-autos .mhint,#menu #scr-autos #ppInfo,#menu #scr-autos #ppLast{font:400 13px/1.6 "DM Sans","Segoe UI",sans-serif;color:#bdc1c8;overflow-wrap:anywhere}
+#menu #scr-autos .mlab{font:600 12px/1.4 "Poppins","Segoe UI",sans-serif;letter-spacing:.035em;color:#c7cbd2;margin:0 0 10px;text-transform:uppercase}
+#menu #scr-autos .mhint,#menu #scr-autos #ppInfo,#menu #scr-autos #ppLast{font:400 13px/1.6 "Poppins","Segoe UI",sans-serif;color:#bdc1c8;overflow-wrap:anywhere}
 #menu #scr-autos #ppLib{margin:10px 0 18px}
 #menu #scr-autos #ppRobot{margin:12px 0}
 #menu #scr-autos #ppPick,#menu #scr-autos #ppBuild{margin-top:18px;padding-top:18px;border-top:1px solid #484b52}
 #menu #scr-autos .ppimp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
-#menu #scr-autos :is(.mbtn,.mlink,.pprow){box-sizing:border-box;min-height:44px;max-width:100%;padding:9px 12px;border:1px solid #686c75;border-radius:6px;background:#303237;color:#f5f5f2;font:500 13px/1.35 "DM Sans","Segoe UI",sans-serif;text-transform:none;letter-spacing:0;white-space:normal;cursor:pointer}
+#menu #scr-autos :is(.mbtn,.mlink,.pprow){box-sizing:border-box;min-height:44px;max-width:100%;padding:9px 12px;border:1px solid #686c75;border-radius:6px;background:#303237;color:#f5f5f2;font:500 13px/1.35 "Poppins","Segoe UI",sans-serif;text-transform:none;letter-spacing:0;white-space:normal;cursor:pointer}
 #menu #scr-autos :is(.mbtn,.mlink,.pprow):hover:not(:disabled){background:#41444a;border-color:#8d929c}
 #menu #scr-autos :is(.mbtn,.mlink,.pprow):disabled{opacity:.45;cursor:default}
 #menu #scr-autos :is(.mbtn,.pprow)[aria-pressed=true],#menu #scr-autos .mbtn.go{background:#eeeeef;border-color:#eeeeef;color:#191a1d}
@@ -19,7 +19,7 @@
 #menu #scr-autos .pplist{gap:6px;max-height:26vh;overflow:auto;margin:0 0 14px;scrollbar-width:thin;scrollbar-color:#72767e #1b1c20}
 #menu #scr-autos .pprow{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;flex-shrink:0}
 #menu #scr-autos .pprow span{min-width:0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-#menu #scr-autos :is(input.mtext,input[type=number],select){box-sizing:border-box;min-height:44px;max-width:100%;border:1px solid #686c75;border-radius:6px;background:#1b1c20;color:#f5f5f2;padding:8px 10px;font:500 14px/1.4 "DM Sans","Segoe UI",sans-serif}
+#menu #scr-autos :is(input.mtext,input[type=number],select){box-sizing:border-box;min-height:44px;max-width:100%;border:1px solid #686c75;border-radius:6px;background:#1b1c20;color:#f5f5f2;padding:8px 10px;font:500 14px/1.4 "Poppins","Segoe UI",sans-serif}
 #menu #scr-autos #pbName{width:100%;margin-bottom:16px}
 #menu #scr-autos .pbrow{grid-template-columns:minmax(100px,.8fr) minmax(0,1fr);gap:10px 14px;margin:12px 0;font-size:13px}
 #menu #scr-autos .pbrow>span{min-width:0}
@@ -29,7 +29,7 @@
 #menu #scr-autos #ppInfo{margin:0 0 18px}
 #menu #scr-autos #ppLast{margin:0}
 #menu #scr-autos>.mfoot2{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none;border-top:1px solid #484b52;background:#191a1d;margin:0;padding:14px 0 16px}
-#menu #scr-autos>.mfoot2 .mbig2{box-sizing:border-box;min-height:44px;height:auto;min-width:104px;padding:10px 18px;border:1px solid #686c75;border-radius:6px;background:#303237;color:#f5f5f2;font:500 13px/1.4 "DM Sans","Segoe UI",sans-serif;letter-spacing:0;text-transform:none;white-space:normal}
+#menu #scr-autos>.mfoot2 .mbig2{box-sizing:border-box;min-height:44px;height:auto;min-width:104px;padding:10px 18px;border:1px solid #686c75;border-radius:6px;background:#303237;color:#f5f5f2;font:500 13px/1.4 "Poppins","Segoe UI",sans-serif;letter-spacing:0;text-transform:none;white-space:normal}
 #menu #scr-autos>.mfoot2 .mbig2.go{background:#eeeeef;border-color:#eeeeef;color:#191a1d}
 #menu #scr-autos>.mfoot2 .mbig2:disabled{opacity:.45;cursor:default}
 #menu #scr-autos>.mfoot2 .mbig2:hover:not(:disabled){border-color:#afb4bf;filter:brightness(1.08)}

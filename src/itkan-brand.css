@@ -1,0 +1,23 @@
+/* Neutral team marks sit together, with no duplicate footer logo. */
+#menu .home-header .team-lockup .itkan-header-logo,
+#loader .loader-header .team-lockup img.itkan-header-logo{
+  display:block;width:36px;height:36px;object-fit:contain;filter:invert(1);flex:none;
+}
+#menu .home-header .team-lockup,
+#loader .loader-header .team-lockup{gap:12px}
+.home-team-credits{display:flex;align-items:baseline;gap:22px;min-width:0}
+.home-team-credits .home-credits{min-width:0;white-space:nowrap}
+.home-team-credits .home-credits,
+.home-team-credits .home-credits span{
+  color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95);
+}
+.home-team-credits .home-credits span{font-weight:500}
+.itkan-credit{color:#bdc7d6;font:500 11px/1.4 Inter,"Segoe UI",sans-serif}
+#menu #scr-news .news-contributor-credit{margin-left:auto}
+@media(max-width:700px){
+  #menu .home-header .team-lockup .itkan-header-logo,
+  #loader .loader-header .team-lockup img.itkan-header-logo{width:28px;height:28px}
+  #menu .home-header .team-lockup,
+  #loader .loader-header .team-lockup{gap:8px}
+  .home-team-credits{gap:14px}
+}

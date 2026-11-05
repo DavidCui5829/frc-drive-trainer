@@ -5,6 +5,7 @@
   border-radius:14px;
 }
 #menu .home-menu::before{border-radius:14px}
+#menu .home-menu[data-transitioning]{overflow:hidden}
 #menu :is(#homeList,#homeSubmenu){
   gap:4px;
   padding:8px;
@@ -15,7 +16,7 @@
   min-width:0;
   padding:7px 12px;
   border-radius:6px;
-  font-size:clamp(26px,2.25vw,32px);
+  font-size:clamp(24px,2.05vw,29px);
   line-height:1.15;
   white-space:nowrap;
 }
@@ -30,10 +31,10 @@
   #menu .home-menu{width:min(304px,100%);max-width:100%;border-radius:14px}
   #menu .home-menu::before{border-radius:14px}
   #menu :is(#homeList,#homeSubmenu){gap:3px;padding:8px;border-radius:14px}
-  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:46px;padding:7px 12px;font-size:26px;border-radius:6px}
+  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:46px;padding:7px 12px;font-size:24px;border-radius:6px}
 }
 @media(max-height:650px) and (min-width:701px){
-  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:44px;padding:5px 12px;font-size:26px}
+  #menu :is(#homeList,#homeSubmenu) .mitem{min-height:44px;padding:5px 12px;font-size:24px}
 }
 @media(forced-colors:active){
   #menu :is(#homeList,#homeSubmenu) button.mitem:is(:focus-visible,.gpf){outline:2px solid Highlight;outline-offset:-2px}

@@ -48,22 +48,29 @@ try{
   assert.equal(await page.evaluate(()=>window.__menuPresentation.mode),'webgl','Actual WebGL robot scene');
   assert.equal(await page.locator('#showcaseRobot').count(),0,'No 2D robot sprite');
   const cycles=await page.evaluate(()=>window.__menuPresentation.completedCycles);
+  const fixedCamera=await page.evaluate(()=>window.__menuPresentation.cameraFrame);
   await page.emulateMedia({reducedMotion:'no-preference'});
   const motion=await page.evaluate(()=>{
     const now=performance.now();menuFrame(now+100,0);menuFrame(now+4200,0);
     const holding={phase:window.__menuPresentation.phase,angle:window.__menuPresentation.angle,heading:window.__menuPresentation.heading};
     menuFrame(now+7300,0);const held={phase:window.__menuPresentation.phase,angle:window.__menuPresentation.angle,heading:window.__menuPresentation.heading};
     menuFrame(now+8500,0);const leaving={phase:window.__menuPresentation.phase,position:window.__menuPresentation.drivePosition};
-    menuFrame(now+9900,0);const exit=window.__menuPresentation.drivePosition;
-    menuFrame(now+11400,0);const entering={phase:window.__menuPresentation.phase,position:window.__menuPresentation.drivePosition};
-    menuFrame(now+12800,0);const entry=window.__menuPresentation.drivePosition;
-    menuFrame(now+14300,0);return {holding,held,leaving,exit,entering,entry};
+    menuFrame(now+11000,0);const exit=window.__menuPresentation.drivePosition;
+    menuFrame(now+11525,0);const trench=window.__menuPresentation.drivePosition;
+    window.__trenchPreview=document.getElementById('homeShowcase').toDataURL();
+    menuFrame(now+13200,0);const entering={phase:window.__menuPresentation.phase,position:window.__menuPresentation.drivePosition};
+    menuFrame(now+15500,0);const entry=window.__menuPresentation.drivePosition;
+    menuFrame(now+17700,0);return {holding,held,leaving,exit,trench,entering,entry};
   });
   assert.ok(await page.evaluate(cycles=>window.__menuPresentation.completedCycles>cycles,cycles),'Stationary hold completes a cycle');
   assert.deepEqual(motion.holding,motion.held,'Robot remains still throughout hold');assert.equal(motion.held.angle,0,'No spin');
   assert.equal(motion.leaving.phase,'leaving');assert.ok(motion.exit.x>2.1&&motion.exit.x<6.5,'Exit follows lower-right field route');
   assert.equal(motion.entering.phase,'entering');assert.ok(motion.entry.y>2.4&&motion.entry.y<6.7,'Incoming follows upper-right route');
   assert.notEqual(await page.evaluate(()=>window.__menuPresentation.robot),firstPreview,'Next complete robot after stationary hold');
+  assert.deepEqual(await page.evaluate(()=>window.__menuPresentation.cameraFrame),fixedCamera,'Robot switch keeps camera and field framing fixed');
+  assert.ok(motion.trench.x>4.03&&motion.trench.x<5.22,'Exit crosses actual trench');
+  assert.equal(motion.trench.y,.6425,'Exit stays in trench lane');assert.equal(motion.trench.height,0,'No bump lift');
+  fs.writeFileSync(path.join(out,'home-trench-preview.png'),Buffer.from((await page.evaluate(()=>window.__trenchPreview)).split(',')[1],'base64'));
   assert.equal(await page.evaluate(()=>S.robot),selectedRobot,'Showcase never selects driving robot');
   assert.equal(await page.evaluate(()=>window.__menuPresentation.location),'blue-alliance','Alliance-zone closeup');
   const stageStats=await page.evaluate(()=>window.__menuPresentation.stats);
@@ -98,6 +105,15 @@ try{
   }
   await page.evaluate(()=>{S.driverName='Driver';S.askedName=true;saveS();nav('home',false);mStack.length=0;});
   console.log('home captured');
+  const primaryCardHeight=await page.locator('#homeList').evaluate(el=>el.getBoundingClientRect().height);
+  for(const section of ['solo','multiplayer','robot']){
+    await page.evaluate(section=>nav(section,false),section);
+    const heights=await page.locator('.home-menu').evaluate(el=>({card:el.getBoundingClientRect().height,list:document.getElementById('homeSubmenu').getBoundingClientRect().height}));
+    assert.ok(heights.list<primaryCardHeight,section+' card fits fewer options');
+    assert.ok(Math.abs(heights.card-heights.list)<2,section+' has no retained blank height');
+    await page.evaluate(()=>nav('home',false));
+    assert.equal(await page.locator('#homeList').evaluate(el=>el.getBoundingClientRect().height),primaryCardHeight,'Primary card expands back');
+  }
   const logos=await page.locator('.team-lockup img').evaluateAll(imgs=>imgs.every(i=>i.complete&&i.naturalWidth>0));assert.ok(logos,'authentic logos loaded');
   // Exercise actual menu button dispatcher, including utility links, bumpers and settings.
   await pad(13);const focus1=await page.evaluate(()=>document.activeElement.textContent);await pad(15);assert.notEqual(await page.evaluate(()=>document.activeElement.textContent),focus1,'D-pad moves focus');

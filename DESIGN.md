@@ -15,13 +15,13 @@ colors:
   elastic-header: "#1c4b8f"
 typography:
   display:
-    fontFamily: DM Sans
+    fontFamily: Poppins
     fontWeight: 700
     fontSize: clamp(44px,5.2vw,78px)
     lineHeight: 1.05
     letterSpacing: -.04em
   menu:
-    fontFamily: DM Sans
+    fontFamily: Poppins
     fontWeight: 650
     fontSize: clamp(28px,2.9vw,40px)
   setup:
@@ -36,29 +36,35 @@ typography:
 The user-approved reference is a MoSim-style field view with a compact opaque navigation card and Settings-family popup workspaces. Earlier Monopo, transparent-menu, neutral-zone and 2D robot-sprite directions are superseded.
 
 ## Home and showcase
-Use the original metre-scale robot and field in a separate live WebGL scene. Camera framing provides an alliance-zone closeup; never enlarge the robot relative to the field. Render the field and robot together so normal depth occlusion works. The robot enters calmly from upper right, holds a fixed heading for eight seconds, and exits lower right before the next complete model. Entry/exit each last2.8seconds. There is no spin, pitch, roll or bounce. Movement is presentation-only; any bump pitch is analytic and never invokes simulator collision/physics. Reduced motion shows a still robot. Skip the bare practice chassis in the home cycle but keep it in gameplay.
+Use the original metre-scale robot and field in a separate live WebGL scene. Camera framing provides an alliance-zone closeup; never enlarge the robot relative to the field. Render the field and robot together so normal depth occlusion works. The robot enters calmly from upper right, holds a fixed heading for eight seconds, and exits lower right before the next complete model. Entry/exit each last4.5seconds. There is no spin, pitch, roll or bounce. Movement is presentation-only: use the front trench lane at y=.6425, grounded at height0, without bump lift or collision/physics queries. Camera framing is fixed independently of model bounds; only viewport/anchor changes reframe it. Reduced motion shows a still robot. Skip the bare practice chassis in the home cycle but keep it in gameplay.
 
 Use at most30presentation frames per second and pixel ratio1, with resolution capped at1600px width. Reuse prepared models/materials, stop hidden presentation draws and skip gameplay GPU draws only when a ready opaque full-screen menu covers them. Keep loader warmup, physics/input updates and in-match rendering unchanged. These are implementation limits, not measured gameplay FPS guarantees.
 
 The preview field has charcoal woven carpet, eight clean closed trench sideplates, no black hub net/funnel panels or dangling net supports, and32plain closed tag-holder infills without markings. Source assets and collision maps are untouched.
 
 ## Navigation card
-Anchor at bottom left,40px desktop/20px compact gutters. Width260–304px. Opaque #242528 card,8px inset,14px outside radius and6px highlight radius are concentric. Unselected text #bfc2c8; selected/hover/focus white on #393b3f, with a white left marker. No field-covering left scrim. DM Sans menu26–32px, weight600.
+Anchor at bottom left,40px desktop/20px compact gutters. Width260–304px. Opaque #242528 card,8px inset,14px outside radius and6px highlight radius are concentric. Unselected text #bfc2c8; selected/hover/focus white on #393b3f, with a white left marker. No field-covering left scrim. Poppins menu24–29px, weight600.
 
-Singleplayer/Multiplayer/Robot transform the same home list in place. The category moves to the first row and its children and Back replace the remaining rows. Keep the card's origin and preserved list height stable. Small menu transitions flatten when reduced motion is enabled. No controller hints or carousel buttons on home.
+Singleplayer/Multiplayer/Robot transform the same home list in place. The category moves to the first row and its children and Back replace the remaining rows. Keep the card bottom anchored and animate its height to the natural list height; reverse the row motion on Back. Small menu transitions flatten when reduced motion is enabled. No controller hints or carousel buttons on home.
 
 ## Popup workspaces
-Settings is canonical: opaque #191a1d shell, #24262a grouped body surfaces, neutral border #4d5056, left-aligned DM Sans34px heading, consistent44px controls and6px action radii, anchored footer. Replays, Leaderboard, Autos, Import robot and update notification share this vocabulary. Keep their original data, handlers and inputs; do not fabricate scores or replay content.
+Settings is canonical: opaque #191a1d shell, #24262a grouped body surfaces, neutral border #4d5056, left-aligned Poppins34px heading, consistent44px controls and6px action radii, anchored footer. Replays, Leaderboard, Autos, Import robot and update notification share this vocabulary. Keep their original data, handlers and inputs; do not fabricate scores or replay content.
 
 All panels remain flat to the screen at every viewport size, with generous desktop margins. Content-heavy workspaces scroll internally while header/footer remain visible; Settings and import retain their real forms.
 
 ## Pre-match workspaces
 Elastic remains a deliberate exception: Inter, blue widget headers, charcoal content and white selected controls. Fit Singleplayer, Splitscreen and Online without page scrolling. Smaller/shorter screens switch explicit sections rather than shrinking controls or hiding actions. Singleplayer: Robot & match / Field & position. Splitscreen: Players / Field & position / Inputs. Online: Room & robot / Field / Rooms / Network. Room lists paginate three per page.
 
+Drills and Training plan share the Elastic vocabulary. Drills groups its existing actions into Precision & control and Match skills widgets. Training plan shows one level at a time with five level selectors, original goals and completion marks, and the full Session guide behind its accessible disclosure button. Use Inter13–15px text,24–25px page headings and40px desktop/44px compact action targets. Keep all real task launch settings and scoring unchanged.
+
+Neutral menus and headings use authentic self-hosted Poppins400/500/600/700. The main menu card uses24–29px labels with unchanged comfortable button height. AwtyBots marks are grayscale, including the favicon; ITKAN's monochrome mark sits beside AwtyBots in the header. Both teams have matching plain-text footer credits. The import workflow is labeled Robot Builder.
+
+ITKAN's logo is beside AwtyBots at top left, not in the footer. Both footer credits share the same plain text styling without a card or contribution-role label. Robot Builder's first step explicitly requests fully retracted CAD; mechanism fields and picking stay disabled until a declared fully extended GLB successfully parses and compares. Keep the upload action available outside the locked group, show clear status/error text, and preserve the retracted source geometry.
+
 Position robot exposes keyboard/mouse/controller guidance. D-pad/left stick moves, bumpers/right stick turns, A/B finishes. Keyboard arrows move, J/L turns, Enter/Esc finishes. Popcorn presets configure opposite-side trench starting poses only. Existing launch/spawn functions and practice-match line rules remain; no autonomous fuel feeding is added.
 
 ## Accessibility and state
-Self-host DM Sans variable and Inter variable with their OFL notices. Keep functional instructions at12px. Preserve keyboard Tab containment, native inputs, visible focus and disabled exclusion. Name prompt opens once on first Singleplayer/Multiplayer entry; Skip and Continue persist dismissal. Explicit rename remains available. Controller navigation supports D-pad, sticks, bumpers, face buttons and Start; physical hardware certification is outside the current test evidence.
+Self-host Poppins variable and Inter variable with their OFL notices. Keep functional instructions at12px. Preserve keyboard Tab containment, native inputs, visible focus and disabled exclusion. Name prompt opens once on first Singleplayer/Multiplayer entry; Skip and Continue persist dismissal. Explicit rename remains available. Controller navigation supports D-pad, sticks, bumpers, face buttons and Start; physical hardware certification is outside the current test evidence.
 
 ## Scope and evidence
 UI/presentation only. Original simulation, robot modules, scoring, match timing and in-match HUD source are protected by tests/ui-scope.mjs; its sole original-script exception removes the startup name-prompt timer. Use actual field/robot models and authentic AwtyBots mark. MoSim screenshot is the layout reference; FRS reference supplies only intended robot screen size. No FRS theme is copied.
@@ -67,4 +73,4 @@ Build: node tools/local-build.mjs. Browser: node tests/redesign.mjs dist. Geomet
 
 ## Latest refinement
 
-No spin: robots hold still for8seconds between restrained2.8-second entry/exit. Fixed heading, no pitch/roll/bounce. Stationary holds skip WebGL redraws. All panels remain flat to the screen; earlier perspective descriptions are superseded. Loading uses a compact640px composition,64–96px medium-weight heading, real5px progress bar and quieter neutral captions.
+No spin: robots hold still for8seconds between restrained4.5-second entry/exit. Fixed heading, no pitch/roll/bounce. Stationary holds skip WebGL redraws. All panels remain flat to the screen; earlier perspective descriptions are superseded. Loading uses a compact640px composition,64–96px medium-weight heading, real5px progress bar and quieter neutral captions.

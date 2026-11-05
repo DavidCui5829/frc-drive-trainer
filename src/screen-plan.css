@@ -1,0 +1,57 @@
+/* Elastic-style training workspace, independent of the original training logic. */
+#plan.elastic-plan{padding:24px;background:rgba(12,14,17,.38);color:#f5f5f2;font:400 14px/1.45 Inter,"Segoe UI",sans-serif;--dim:#bdc7d6;--piece:#f5f5f2;--gold:#eeeeef;--line:#484a50}
+#plan.elastic-plan .card{box-sizing:border-box;display:flex;flex-direction:column;width:min(1060px,100%);max-width:1060px;max-height:calc(100dvh - 48px);overflow:hidden;padding:0;background:#191a1d;border:1px solid #484a50;border-radius:10px;transform:none}
+#plan.elastic-plan .phead{flex:none;padding:16px 20px;border-bottom:1px solid #484a50}
+#plan.elastic-plan h1{font:600 25px/1.2 Inter,"Segoe UI",sans-serif;letter-spacing:-.025em;text-transform:none}
+#plan.elastic-plan h1 span{color:inherit}
+#plan.elastic-plan button{font:600 13px/1.3 Inter,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;cursor:pointer;min-height:40px;border-radius:6px;padding:8px 16px;border:1px solid #565961;color:#f5f5f2;background:#303237}
+#plan.elastic-plan button:hover{background:#3b3d42}
+#plan.elastic-plan button:focus-visible,#plan.elastic-plan .gpf{outline:2px solid #fff;outline-offset:2px}
+#plan.elastic-plan .plan-level-tabs{display:flex;flex:none;gap:6px;padding:10px 20px;background:#1c4b8f;border-bottom:1px solid #484a50}
+#plan.elastic-plan .plan-level-tabs button{flex:1;background:transparent;border-color:transparent;color:#e3edff}
+#plan.elastic-plan .plan-level-tabs button:hover{background:#285da6}
+#plan.elastic-plan .plan-level-tabs button[aria-pressed=true]{background:#eeeeef;color:#17202c;border-color:#eeeeef}
+#plan.elastic-plan #planBody{padding:16px 20px;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#626a78 #25262a}
+#plan.elastic-plan .lvl{padding:0;border:1px solid #484a50;border-radius:10px;overflow:hidden;background:#25262a}
+#plan.elastic-plan .lvl[hidden]{display:none}
+#plan.elastic-plan .lvl h3{font:600 15px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none;background:#1c4b8f;color:#f1f5ff;margin:0;padding:10px 14px}
+#plan.elastic-plan .lvl .why{font-size:13px;line-height:1.5;padding:12px 14px 6px;margin:0;color:#bdc7d6;max-width:78ch}
+#plan.elastic-plan .task{grid-template-columns:22px minmax(0,1fr) auto auto;gap:8px 12px;padding:14px;margin:0;border-bottom:1px solid #484a50;min-height:56px}
+#plan.elastic-plan .task:last-child{border-bottom:0}
+#plan.elastic-plan .task .nm{font-size:14px;font-weight:600;color:#f5f5f2}
+#plan.elastic-plan .task .gl{font-size:13px;line-height:1.45;color:#bdc7d6;margin-top:3px;max-width:70ch}
+#plan.elastic-plan .task .bt{font:400 12px/1.5 Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#bdc7d6}
+#plan.elastic-plan .task .solid{background:#eeeeef;border-color:#eeeeef;color:#191a1d}
+#plan.elastic-plan .task .solid:hover{background:#fff}
+#plan.elastic-plan .task .ok{color:#9bd3aa}
+#plan.elastic-plan .plan-footer{flex:none;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:12px 20px;border-top:1px solid #484a50;background:#191a1d}
+#plan.elastic-plan .plan-progress{white-space:nowrap;color:#bdc7d6;font-size:12px;padding-top:7px;font-variant-numeric:tabular-nums}
+#plan.elastic-plan .plan-guide{max-width:70ch;color:#bdc7d6;font-size:12px}
+#plan.elastic-plan .plan-guide[data-open=true]{max-height:26dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#626a78 #25262a}
+#plan.elastic-plan .plan-guide-toggle{display:block;margin-left:auto;min-height:36px;padding:6px 12px;font-size:12px}
+#plan.elastic-plan .plan-guide .sub{font-size:12px;line-height:1.5;margin:8px 0!important;color:#bdc7d6}
+@media(max-width:700px){
+ #plan.elastic-plan{padding:10px}
+ #plan.elastic-plan .card{max-height:calc(100dvh - 20px)}
+ #plan.elastic-plan .phead{padding:14px}
+ #plan.elastic-plan h1{font-size:22px}
+ #plan.elastic-plan button{min-height:44px;padding:8px 12px}
+ #plan.elastic-plan .plan-level-tabs{gap:3px;padding:8px}
+ #plan.elastic-plan .plan-level-tabs button{padding:6px 3px;font-size:12px}
+ #plan.elastic-plan #planBody{padding:12px}
+ #plan.elastic-plan .task{grid-template-columns:16px minmax(0,1fr) auto;gap:6px;padding:12px 10px}
+ #plan.elastic-plan .task .bt{grid-column:2;grid-row:auto;display:block;white-space:normal}
+ #plan.elastic-plan .task button{grid-column:3;grid-row:1/3}
+ #plan.elastic-plan .lvl h3{padding:10px;font-size:14px}
+ #plan.elastic-plan .lvl .why{padding:10px 10px 4px}
+ #plan.elastic-plan .plan-footer{padding:10px 12px;gap:10px}
+}
+@media(max-height:650px){
+ #plan.elastic-plan{padding:10px}
+ #plan.elastic-plan .card{max-height:calc(100dvh - 20px)}
+ #plan.elastic-plan .phead{padding:10px 16px}
+ #plan.elastic-plan .plan-level-tabs{padding-top:6px;padding-bottom:6px}
+ #plan.elastic-plan #planBody{padding-top:10px;padding-bottom:10px}
+ #plan.elastic-plan .task{padding-top:9px;padding-bottom:9px}
+ #plan.elastic-plan .plan-footer{padding-top:8px;padding-bottom:8px}
+}

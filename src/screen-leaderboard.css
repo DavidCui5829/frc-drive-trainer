@@ -2,14 +2,14 @@
 #menu #scr-leader.mscr.scene-panel:not(.elastic-screen){
   background:#191a1d;
   color:#f5f5f2;
-  font-family:"DM Sans","Segoe UI",sans-serif;
+  font-family:"Poppins","Segoe UI",sans-serif;
 }
 #menu #scr-leader.mscr.scene-panel .mh{
   margin:0;
   padding:18px 22px;
   border-bottom:1px solid #484a50;
   color:#f5f5f2;
-  font:500 34px/1.2 "DM Sans","Segoe UI",sans-serif;
+  font:500 34px/1.2 "Poppins","Segoe UI",sans-serif;
   letter-spacing:-.03em;
   text-align:left;
   text-transform:none;
@@ -41,7 +41,7 @@
   border-radius:6px;
   background:#303237;
   color:#c5c8ce;
-  font:600 13px/1.3 "DM Sans","Segoe UI",sans-serif;
+  font:600 13px/1.3 "Poppins","Segoe UI",sans-serif;
   letter-spacing:0;
   text-transform:none;
 }
@@ -64,7 +64,7 @@
 #menu #scr-leader.mscr.scene-panel #lbRobots .lb{
   margin:0 8px 0 0;
   color:#c5c8ce;
-  font:600 12px/1.4 "DM Sans","Segoe UI",sans-serif;
+  font:600 12px/1.4 "Poppins","Segoe UI",sans-serif;
   letter-spacing:.04em;
 }
 #menu #scr-leader.mscr.scene-panel .lbme{
@@ -73,7 +73,7 @@
   gap:6px 16px;
   margin:16px 0 12px;
   color:#bdc1c9;
-  font:400 14px/1.5 "DM Sans","Segoe UI",sans-serif;
+  font:400 14px/1.5 "Poppins","Segoe UI",sans-serif;
 }
 #menu #scr-leader.mscr.scene-panel .lbme b{color:#f5f5f2;font-weight:600}
 #menu #scr-leader.mscr.scene-panel #lbState{margin-left:auto;font-variant-numeric:tabular-nums}
@@ -82,14 +82,14 @@
   border-collapse:collapse;
   table-layout:fixed;
   color:#f5f5f2;
-  font:400 14px/1.45 "DM Sans","Segoe UI",sans-serif;
+  font:400 14px/1.45 "Poppins","Segoe UI",sans-serif;
   font-variant-numeric:tabular-nums;
 }
 #menu #scr-leader.mscr.scene-panel .lbt th{
   padding:10px 12px;
   border-bottom:1px solid #55585f;
   color:#c5c8ce;
-  font:600 12px/1.4 "DM Sans","Segoe UI",sans-serif;
+  font:600 12px/1.4 "Poppins","Segoe UI",sans-serif;
   letter-spacing:0;
   text-transform:none;
 }
@@ -103,15 +103,15 @@
 #menu #scr-leader.mscr.scene-panel .lbt th:nth-child(3),
 #menu #scr-leader.mscr.scene-panel .lbt .rb{width:76px;color:#bdc1c9}
 #menu #scr-leader.mscr.scene-panel .lbt th:last-child{width:82px}
-#menu #scr-leader.mscr.scene-panel .lbt .rk{color:#c5c8ce;font:600 17px/1.3 "DM Sans","Segoe UI",sans-serif}
-#menu #scr-leader.mscr.scene-panel .lbt .v{font:600 17px/1.3 "DM Sans","Segoe UI",sans-serif;white-space:nowrap}
+#menu #scr-leader.mscr.scene-panel .lbt .rk{color:#c5c8ce;font:600 17px/1.3 "Poppins","Segoe UI",sans-serif}
+#menu #scr-leader.mscr.scene-panel .lbt .v{font:600 17px/1.3 "Poppins","Segoe UI",sans-serif;white-space:nowrap}
 #menu #scr-leader.mscr.scene-panel .lbt .empty td{
   padding:34px 20px;
   border:1px solid #41444a;
   border-radius:6px;
   background:#1c1e22;
   color:#c5c8ce;
-  font:400 14px/1.6 "DM Sans","Segoe UI",sans-serif;
+  font:400 14px/1.6 "Poppins","Segoe UI",sans-serif;
   text-align:center;
   overflow-wrap:anywhere;
 }
@@ -126,7 +126,7 @@
   border:1px solid #646972;
   border-radius:5px;
   color:#f5f5f2;
-  font:600 12px/1.3 "DM Sans","Segoe UI",sans-serif;
+  font:600 12px/1.3 "Poppins","Segoe UI",sans-serif;
   text-decoration:none;
 }
 #menu #scr-leader.mscr.scene-panel .lbrep:hover{background:#41454c;border-color:#a0a6b0}
@@ -135,7 +135,7 @@
   padding-top:14px;
   border-top:1px solid #41444a;
   color:#bdc1c9;
-  font:400 12px/1.65 "DM Sans","Segoe UI",sans-serif;
+  font:400 12px/1.65 "Poppins","Segoe UI",sans-serif;
 }
 #menu #scr-leader.mscr.scene-panel #lbNote b{color:#dfe1e6;font-weight:600}
 #menu #scr-leader.mscr.scene-panel .mfoot2{
@@ -153,7 +153,7 @@
   border-radius:6px;
   background:#303237;
   color:#f5f5f2;
-  font:600 13px/1.3 "DM Sans","Segoe UI",sans-serif;
+  font:600 13px/1.3 "Poppins","Segoe UI",sans-serif;
   letter-spacing:0;
   text-transform:none;
 }

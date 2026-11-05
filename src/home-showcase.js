@@ -3,8 +3,8 @@ const showcaseCanvas=document.getElementById('homeShowcase');
 document.getElementById('showcaseRobot')?.remove();
 document.body.appendChild(showcaseCanvas);
 const menuForcedColors=matchMedia('(forced-colors: active)');
-const showcase={renderer:null,scene:null,camera:null,field:null,robot:null,key:null,ready:false,width:0,height:0,dirty:true,lastRender:0,lastClock:0,elapsed:0,angle:0,phase:'loading',raf:0,modelCache:new Map(),location:{x:2.1,y:2.4,height:.002},stats:{renders:0,fieldRenders:0,robotRenders:0,completedTurns:0,completedCycles:0,holdingRendersSkipped:0,coveredMainRendersSkipped:0,modelMeshCount:0}};
-const menuHoldDuration=8000,menuDriveDuration=2800,menuFrameInterval=1000/30,menuStartAngle=.45;
+const showcase={renderer:null,scene:null,camera:null,field:null,robot:null,key:null,ready:false,width:0,height:0,dirty:true,lastRender:0,lastClock:0,elapsed:0,angle:0,phase:'loading',raf:0,modelCache:new Map(),location:{x:2.1,y:2.4,height:0},stats:{renders:0,fieldRenders:0,robotRenders:0,completedTurns:0,completedCycles:0,holdingRendersSkipped:0,coveredMainRendersSkipped:0,modelMeshCount:0}};
+const menuHoldDuration=8000,menuDriveDuration=4500,menuFrameInterval=1000/30,menuStartAngle=.45;
 const showcaseScreens=['home','solo','multiplayer','robot','leader','replays','drills','autos','rimport','news','rules','robots'];
 function sceneWanted(){return (menuOpen&&showcaseScreens.includes(mScreen))||settingsOpen();}
 function showcaseVisible(){return sceneWanted()&&!document.hidden&&!helpOpen&&!planOpen&&!menuForcedColors.matches&&document.getElementById('nameDlg').hidden;}
@@ -60,36 +60,35 @@ function showRobot(key){
 }
 function frameShowcaseCamera(prepared=showcase.modelCache.get(showcase.key)){
   if(!prepared||!showcase.width||!showcase.height)return;
-  const camera=showcase.camera,aspect=showcase.width/showcase.height,compact=innerWidth<701;
-  const position=fp(showcase.location.x,showcase.location.y,showcase.location.height),center=position.clone().add(new THREE.Vector3(0,prepared.size.y/2,0));camera.position.copy(center).add(new THREE.Vector3(8,6.5,8));camera.lookAt(center);camera.updateMatrixWorld(true);
-  // Preserve the approved framing envelope; camera zoom changes, never robot scale.
-  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;const corner=new THREE.Vector3(),rotation=new THREE.Matrix4();
-  for(let i=0;i<16;i++){rotation.makeRotationY(i*Math.PI/8);for(const x of [prepared.box.min.x,prepared.box.max.x])for(const y of [prepared.box.min.y,prepared.box.max.y])for(const z of [prepared.box.min.z,prepared.box.max.z]){corner.set(x,y,z).applyMatrix4(rotation).add(position).applyMatrix4(camera.matrixWorldInverse);minX=Math.min(minX,corner.x);maxX=Math.max(maxX,corner.x);minY=Math.min(minY,corner.y);maxY=Math.max(maxY,corner.y);}}
-  const envelopeWidth=maxX-minX,envelopeHeight=maxY-minY;
-  const halfWidth=Math.max(envelopeWidth/(2*(compact?.6:.33)),envelopeHeight*aspect/(2*(compact?.46:.48)),1),halfHeight=halfWidth/aspect;
-  camera.left=-halfWidth;camera.right=halfWidth;camera.top=halfHeight;camera.bottom=-halfHeight;
-  const right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0),up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
-  const target=center.clone().addScaledVector(right,-(compact?0:.35)*halfWidth).addScaledVector(up,-(compact?.12:-.04)*halfHeight);
-  camera.position.copy(target).add(new THREE.Vector3(8,6.5,8));camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-  showcase.stats.modelScreenFraction={width:envelopeWidth/(halfWidth*2),height:envelopeHeight/(halfHeight*2)};
+  showcase.stats.modelScreenFraction=frameStableShowcaseCamera({camera:showcase.camera,width:showcase.width,height:showcase.height,compact:innerWidth<701,position:fp(showcase.location.x,showcase.location.y,showcase.location.height),box:prepared.box,heading:menuStartAngle});
 }
 function resizeShowcase(){
   const compact=innerWidth<701,w=innerWidth,h=compact&&!settingsOpen()&&['home','solo','multiplayer','robot'].includes(mScreen)?400:innerHeight;if(w===showcase.width&&h===showcase.height)return false;
   showcase.width=w;showcase.height=h;showcase.renderer.setPixelRatio(Math.min(1,1600/w));showcase.renderer.setSize(w,h,false);showcaseCanvas.style.height=h+'px';showcase.dirty=true;frameShowcaseCamera();return true;
 }
+function showcaseDriveRoute(origin,phase,progress){
+  const t=Math.max(0,Math.min(1,progress));
+  if(phase==='entering')return {x:origin.x,y:6.7+(origin.y-6.7)*t,height:origin.height};
+  if(phase!=='leaving')return {...origin};
+  // Actual REBUILT front trench: x4.03–5.22, y0–1.285. First move
+  // along the clear alliance carpet, round the corner, then cross at its centre.
+  // The short quarter-circle joins both straights tangentially without overshoot.
+  const laneY=1.285/2,radius=.4,cornerY=laneY+radius,cornerX=origin.x+radius;
+  const first=origin.y-cornerY,arc=Math.PI*radius/2,last=6.5-cornerX;
+  const distance=t*(first+arc+last);
+  if(distance<=first)return {x:origin.x,y:origin.y-distance,height:origin.height};
+  if(distance<first+arc){
+    const angle=Math.PI+(distance-first)/radius;
+    return {x:cornerX+radius*Math.cos(angle),y:cornerY+radius*Math.sin(angle),height:origin.height};
+  }
+  return {x:cornerX+distance-first-arc,y:laneY,height:origin.height};
+}
 function applyShowcaseDrive(){
-  const origin=showcase.location,t=reducedMotion.matches?1:Math.min(1,showcase.elapsed/menuDriveDuration);
-  let x=origin.x,y=origin.y,height=origin.height;
-  if(showcase.phase==='entering'&&!reducedMotion.matches){
-    y=6.7+(origin.y-6.7)*t;
-  }
-  if(showcase.phase==='leaving'&&!reducedMotion.matches){
-    x=origin.x+(6.5-origin.x)*t;
-    // Swerve permits this fixed-heading slide. A quiet lift clears the visual bump;
-    // there is no rocking, bounce, steering animation, collision or physics query.
-    const bump=q=>{const d=Math.abs(q-4.625);return d>=.565?0:.165*Math.sin(Math.PI*(1-d/.565)/2);};
-    const front=bump(x+.28),rear=bump(x-.28);height+=(front+rear)/2;
-  }
+  const origin=showcase.location,time=reducedMotion.matches?1:Math.min(1,showcase.elapsed/menuDriveDuration);
+  // A short motor-like start/stop, then steady travel. Avoid the long ease-in/out
+  // that makes a swerve robot appear to float; 84% of travel time is constant speed.
+  const ramp=.08,t=time<ramp?time*time/(2*ramp*(1-ramp)):time>1-ramp?1-(1-time)*(1-time)/(2*ramp*(1-ramp)):(time-ramp/2)/(1-ramp);
+  const {x,y,height}=showcaseDriveRoute(origin,reducedMotion.matches?'idle':showcase.phase,t);
   showcase.robot.position.copy(fp(x,y,height));showcase.robot.rotation.set(0,menuStartAngle,0);
   if(showcase.contact)showcase.contact.position.copy(fp(x,y,.001));
   showcase.drivePosition={x,y,height};
@@ -135,6 +134,7 @@ const observer=new MutationObserver(syncShowcase);observer.observe(menuRoot,{att
 document.addEventListener('visibilitychange',syncShowcase);reducedMotion.addEventListener('change',()=>{showcase.lastClock=0;showcase.dirty=true;syncShowcase();});menuForcedColors.addEventListener('change',syncShowcase);
 let showcaseResize;addEventListener('resize',()=>{clearTimeout(showcaseResize);showcaseResize=setTimeout(()=>{showcase.dirty=true;syncShowcase();},120);});
 window.__menuPresentation={mode:'webgl',location:'blue-alliance',get active(){return showcaseVisible()&&showcase.ready&&!reducedMotion.matches;},get ready(){return showcase.ready;},get robot(){return showcase.key;},get phase(){return showcase.phase;},get angle(){return showcase.angle;},get pitch(){return showcase.robot?.rotation.z||0;},get heading(){return showcase.robot?.rotation.y??menuStartAngle;},get completedTurns(){return showcase.stats.completedTurns;},get completedCycles(){return showcase.stats.completedCycles;},get fieldPosition(){return {...showcase.location};},get drivePosition(){return {...showcase.drivePosition};},get stats(){return {...showcase.stats};}};
+Object.defineProperty(window.__menuPresentation,'cameraFrame',{get(){return showcase.camera?{projection:[...showcase.camera.projectionMatrix.elements],world:[...showcase.camera.matrixWorld.elements]}:null;}});
 // Suppress only the gameplay GPU draws completely covered by the opaque menu scene.
 // Loader warmup, physics/input updates, compact views and all in-match draws are unchanged.
 const originalCoveredRender=renderer.render;
