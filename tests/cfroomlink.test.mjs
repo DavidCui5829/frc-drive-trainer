@@ -1,0 +1,13 @@
+// Real workerd WebSocket upgrade + D1 registry + bidirectional binary/text/close passthrough, entirely local.
+import assert from 'node:assert/strict';import fs from 'node:fs';
+import {Miniflare,convertV4MiniflareOptions} from '../cf/node_modules/miniflare/dist/src/index.js';
+const script=fs.readFileSync(new URL('../cf/worker.js',import.meta.url),'utf8').replace("import ADMIN_PAGE from './admin.html';","const ADMIN_PAGE='';");
+const mf=new Miniflare(convertV4MiniflareOptions({workers:[{name:'site',modules:true,script,compatibilityDate:'2026-09-01',d1Databases:['DB'],serviceBindings:{ASSETS:'tunnel'},outboundService:'tunnel'},{name:'tunnel',modules:true,compatibilityDate:'2026-09-01',script:`export default {fetch(req){const u=new URL(req.url);if(u.hostname!=='test-server.trycloudflare.com'||u.pathname!='/ws'||u.search!=='?room=TEST')return new Response(null,{status:404});if(req.headers.get('Cookie')||req.headers.get('Authorization'))return new Response(null,{status:403});const [client,server]=Object.values(new WebSocketPair());server.binaryType="arraybuffer";server.accept();server.addEventListener('message',e=>server.send(e.data));server.addEventListener('close',e=>server.close(e.code,e.reason));return new Response(null,{status:101,webSocket:client});}}`}]}));
+try{
+ await mf.dispatchFetch('https://site/api/rooms');const db=await mf.getD1Database('DB','site');await db.prepare('INSERT INTO rooms (code, ws, at) VALUES (?, ?, ?)').bind('TEST','https://test-server.trycloudflare.com',Date.now()).run();
+ const res=await mf.dispatchFetch('https://site/api/room-link?code=TEST',{headers:{Upgrade:'websocket',Cookie:'private',Authorization:'secret'}});assert.equal(res.status,101);assert.ok(res.webSocket);const ws=res.webSocket;ws.binaryType='arraybuffer';ws.accept();
+ const once=type=>new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error(type+' timeout')),3000);ws.addEventListener(type,e=>{clearTimeout(t);resolve(e);},{once:true});});
+ let got=once('message');ws.send('hello');assert.equal((await got).data,'hello');got=once('message');ws.send(new Uint8Array([0,255,21,42]).buffer);const binary=(await got).data;assert.deepEqual([...new Uint8Array(binary.arrayBuffer?await binary.arrayBuffer():binary)],[0,255,21,42]);got=once('close');ws.close(1000,'leaving');assert.equal((await got).code,1000);
+ assert.equal((await mf.dispatchFetch('https://site/api/room-link?code=TEST')).status,426);assert.equal((await mf.dispatchFetch('https://site/api/room-link?code=NONE',{headers:{Upgrade:'websocket'}})).status,404);
+ console.log('PASS real Worker room gateway: D1 lookup, WebSocket upgrade, text/binary frames, close and credential isolation ERRORS []');
+}finally{await mf.dispose();}

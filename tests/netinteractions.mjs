@@ -28,14 +28,20 @@ try{
    netDraw(b,b,1,0,99,now,.016,[b]);const placed=A.player.x;ONL.inT.set(55,now-50);netDraw(b,b,1,0,99,now+16,.016,[b]);const reset={placed,next:A.player.x};
    const remote=two.rb.find(r=>r[0]===1);remote[4]=7.82;remote[24]=0;one.rb.find(r=>r[0]===1)[24]=0;netDraw(a,b,.5,0,99,now+24,.016,[a,b]);const correctionSpeed=Math.hypot(B.player.netVx,B.player.netVy);
    remote[4]=12;netDraw(a,b,.5,0,99,now+32,.016,[a,b]);const teleport={before:B.player.x,speed:Math.hypot(B.player.netVx,B.player.netVy)};netDraw(a,b,1,0,99,now+48,.016,[a,b]);teleport.after=B.player.x;
+   // Reusing an acknowledged snapshot must ease its velocity error, not add the same error every frame.
+   Object.assign(A.player,{x:5,y:6,th:0,vx:0,vy:0,w:0});own[4]=5;own[5]=6;own[6]=0;own[24]=1;own[25]=.3;own[26]=.2;own[31]=77;own[32]=0;
+   ONL.inT.set(77,now-50);ONL.ph=[{t:now-100,x:5,y:6,th:0,vx:0,vy:0,w:0},{t:now+100,x:5,y:6,th:0,vx:0,vy:0,w:0}];
+   netDraw(b,b,1,0,99,now,.1,[b]);const firstVelocity=[A.player.vx,A.player.vy,A.player.w];netDraw(b,b,1,0,99,now,.1,[b]);
+   const velocityFrame={first:firstVelocity,second:[A.player.vx,A.player.vy,A.player.w],gain:(1-Math.exp(-1))*.5};
    const tp={x:3,y:2,th:.4,tz:.1,pitch:.2,roll:-.15},world={};netFuelWorld(.3,-.2,.4,1,new Map([[0,{player:tp}]]),world);const reference=new THREE.Vector3(.3,.4,.2).applyEuler(new THREE.Euler(tp.roll,tp.th,tp.pitch,'YZX'));const transformError=Math.hypot(world.x-tp.x-reference.x,world.y-tp.y+reference.z,world.z-tp.tz-reference.y);
-   ONL.role=null;SPLIT.client=false;endSplit();return {mid,end,unchanged,reset,teleport,correctionSpeed,transformError,curve:{low,high}};
+   ONL.role=null;SPLIT.client=false;endSplit();return {mid,end,unchanged,reset,velocityFrame,teleport,correctionSpeed,transformError,curve:{low,high}};
  });
  console.log(JSON.stringify(result));assert.ok(Math.abs(result.mid.gap)<.015,'robot and touching fuel cannot be drawn hundreds of milliseconds apart');
  assert.equal(result.mid.caught,'air');assert.equal(result.mid.catchOwner,false,'a future snapshot cannot capture fuel early');
  assert.ok(result.mid.release>7.8&&result.mid.release<8.8,'release interpolates world positions, never local metres with world metres');
  assert.equal(result.mid.spawn,'hub');assert.equal(result.mid.scored,'air','future scoring cannot hide fuel early');
  assert.deepEqual(result.end,{caught:'held',owner:true,spawn:'air',scored:'hub'});assert.ok(result.unchanged);assert.ok(Math.abs(result.reset.placed-5)<1e-6&&Math.abs(result.reset.next-5)<1e-6,'a stale acknowledgement cannot apply a large correction twice');
+ for(const [i,v]of [1,.3,.2].entries()){const g=result.velocityFrame.gain;assert.ok(Math.abs(result.velocityFrame.first[i]-v*g)<1e-8&&Math.abs(result.velocityFrame.second[i]-v*(1-(1-g)**2))<1e-8,'history velocities must move with reconciliation instead of duplicating an old impulse');}
  assert.equal(result.correctionSpeed,0,'position-only corrections cannot launch a touching local driver');assert.ok(Math.abs(result.teleport.before-7.8)<.001&&Math.abs(result.teleport.after-12)<.001&&result.teleport.speed===0,'respawns cannot sweep a kinematic collider through other drivers');assert.ok(result.transformError<1e-12,'handoffs preserve the rendered robot rotation and height');assert.ok(result.curve.low>=0&&result.curve.high<=.1,'interpolation cannot overshoot collision endpoints');assert.deepEqual(errors,[]);
  console.log('PASS shared collision/fuel timeline, catches, releases, spawn/scoring visibility and bounded stop curves ERRORS []');
 }finally{await browser.close();}

@@ -310,6 +310,21 @@ async function keyHash(k) {
 const validCode = c => /^[A-Z]{4}$/.test(c);
 // a server room's address: a Cloudflare quick tunnel only (a room in the list must not point players at any other site)
 const validWs = w => /^https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com$/.test(w);
+// Pass upgrades through the existing site Worker. The edge owns the WebSocket plumbing; no per-frame JS relay,
+// paid service or arbitrary upstream URL is involved. Only a currently listed server room can be reached.
+async function roomLink(req, env, url) {
+  if (req.method !== 'GET') return json({ error: 'method' }, 405);
+  if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'WebSocket required' }, 426);
+  const code = url.searchParams.get('code') || '';
+  if (!validCode(code)) return json({ error: 'invalid room' }, 400);
+  const room = await env.DB.prepare('SELECT ws, at FROM rooms WHERE code = ?').bind(code).first();
+  if (!room || Date.now() - room.at >= ROOM_TTL || !validWs(room.ws)) return json({ error: 'room unavailable' }, 404);
+  try {
+    const response = await fetch(room.ws + '/ws?room=' + code, { headers: { Upgrade: 'websocket' }, redirect: 'manual' });
+    if (response.status === 101) return response;
+    return json({ error: 'server connection unavailable' }, 502);
+  } catch (e) { return json({ error: 'server connection unavailable' }, 502); }
+}
 async function rooms(req, env, url) {
   const now = Date.now(), m = req.method;
   if (m === 'GET') {
@@ -650,6 +665,7 @@ export default {
       await init(env);
       if (p === '/api/lb') return await leaderboard(req, env, url);
       if (p === '/api/rooms') return await rooms(req, env, url);
+      if (p === '/api/room-link') return await roomLink(req, env, url);
       if (p === '/api/robots') return await robots(req, env, url);
       return json({ error: 'not found' }, 404);
     } catch (e) {

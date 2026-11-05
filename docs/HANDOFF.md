@@ -1,3 +1,7 @@
+> **Active Nov 5 online collision follow-up:** read [COLLISION_REVIEW.md](COLLISION_REVIEW.md). Work in progress on
+> `codex/collision-stability`; not deployed yet. Preserve the v1.336 gameplay/server fixes. Owner now reports online
+> bouncing/spinning and friend connection failure from Vercel on both school Wi-Fi and hotspot.
+
 > **Latest gameplay regression (Nov5):** full146-invocation baseline and supplemental/targeted checks completed.
 > Read [GAMEPLAY_REGRESSION.md](GAMEPLAY_REGRESSION.md) and its results ledger for exact outcomes, repaired fixtures,
 > three verified game fixes and the unresolved early-run hopper observation. Final controlled30 full loads pass;

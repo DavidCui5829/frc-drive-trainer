@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const src=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf8');
+const code=src.slice(src.indexOf('function netServerLinks('),src.indexOf('// started by the server program'));
+function fixture(origin='https://drive-trainer-5829.vercel.app'){
+ let now=0,id=0;const timers=new Map(),sockets=[],failures=[],stages=[],ONL={},els={};
+ class WS{constructor(url){this.url=url;this.readyState=0;sockets.push(this);}send(b){this.sent=b;}close(){this.readyState=3;this.onclose?.();}open(){this.readyState=1;this.onopen?.();}fail(){this.onclose?.();}}
+ const ctx=vm.createContext({ONL,NET_V:7,NETSTAT:{inM:0,inB:0},location:new URL(origin),WebSocket:WS,Set,performance:{now:()=>now},$:(id)=>els[id]||={},netLeave:()=>{ONL.host?.close();ONL.host=null;ONL.pend=null;},netStage:(s,m)=>{ONL.stage=s;stages.push(m);},netUi(){},netSay(){},pvLoadAll(){},netInfo:()=>({name:'Driver'}),netHostLost:()=>failures.push('lost'),netHost:()=>failures.push('host'),netFail:m=>{failures.push(m);ctx.netLeave();},netJoin(){},wsPack:m=>JSON.stringify(m),wsUnpack:()=>({}),netClientData:m=>{if(m.t==='welcome')ONL.pend=null;},
+ setTimeout:(f,ms)=>{timers.set(++id,{f,at:now+ms});return id;},clearTimeout:id=>timers.delete(id)});
+ const wsConn=src.slice(src.indexOf('function wsConn('),src.indexOf('// the room\'s leader',src.indexOf('function wsConn(')));vm.runInContext(wsConn+code,ctx);
+ return {ctx,ONL,sockets,failures,stages,start:()=>ctx.netJoinWs('TEST','https://test-server.trycloudflare.com'),advance:ms=>{now+=ms;for(const [i,t]of timers)if(t.at<=now){timers.delete(i);t.f();}}};
+}
+let f=fixture();f.start();assert.match(f.sockets[0].url,/trycloudflare.com\/ws\?room=TEST$/);f.sockets[0].fail();assert.equal(f.sockets[1].url,'wss://drive-trainer-5829.vercel.app/api/room-link?code=TEST');f.sockets[1].open();assert.match(f.sockets[1].sent,/'?hello/);f.sockets[0].onmessage?.({data:'{"t":"ignored"}'});f.advance(30000);assert.equal(f.sockets.length,2);assert.equal(f.failures.length,0);f.sockets[1].fail();assert.deepEqual(f.failures,['lost'],'a connected room uses the normal reconnect path');
+f=fixture();f.start();f.advance(6000);assert.equal(f.sockets.length,2,'a hung handshake falls back without waiting 30 s');f.advance(6000);assert.equal(f.sockets.length,3);f.advance(6000);assert.equal(f.failures.length,1);assert.match(f.failures[0],/Could not open a connection/);f.advance(30000);assert.equal(f.sockets.length,3,'finite routes, no retry loop');
+f=fixture();f.start();f.ctx.netLeave();f.advance(30000);assert.equal(f.sockets.length,1);assert.equal(f.failures.length,0,'cancel clears handshake timer');
+f=fixture('https://5829-sim.pages.dev');assert.equal(f.ctx.netServerLinks('TEST','https://test-server.trycloudflare.com').length,2,'identical gateway routes are deduplicated');
+// The Worker must forward only a live registered tunnel and never forward player credentials or follow redirects.
+const worker=fs.readFileSync(new URL('../cf/worker.js',import.meta.url),'utf8');const handler=worker.slice(worker.indexOf('async function roomLink('),worker.indexOf('async function rooms('));
+let row={ws:'https://test-server.trycloudflare.com',at:Date.now()},upstream={status:101,webSocket:{}},upcalls=0;
+const wc=vm.createContext({Date,ROOM_TTL:150000,validCode:c=>/^[A-Z]{4}$/.test(c),validWs:w=>/^https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com$/.test(w),json:(body,status=200)=>({body,status}),fetch:async(url,opts)=>{upcalls++;assert.equal(url,row.ws+'/ws?room=TEST');assert.equal(opts.redirect,'manual');assert.deepEqual(Object.keys(opts.headers),['Upgrade']);return upstream;}});vm.runInContext(handler,wc);
+const env={DB:{prepare:()=>({bind:c=>({first:async()=>row})})}},request={method:'GET',headers:new Headers({Upgrade:'websocket',Cookie:'private',Authorization:'secret'})};const call=(q='TEST',r=request)=>wc.roomLink(r,env,new URL('https://site/api/room-link?code='+q));
+assert.equal(await call(),upstream,'the native upgrade response is passed through without a per-message JS relay');assert.equal((await call('BAD')).status,400);assert.equal((await call('TEST',{...request,method:'POST'})).status,405);assert.equal((await call('TEST',{...request,headers:new Headers()})).status,426);
+for(const next of [null,{ws:'https://example.com',at:Date.now()},{ws:'https://test-server.trycloudflare.com',at:Date.now()-150001}]){row=next;assert.equal((await call()).status,404);}assert.equal(upcalls,1);
+row={ws:'https://test-server.trycloudflare.com',at:Date.now()};upstream={status:302};assert.equal((await call()).status,502);wc.fetch=async()=>{throw Error('unavailable');};assert.equal((await call()).status,502);
+console.log('PASS server connection fallback, six-second attempts, cancellation, live-room gateway validation and native upgrade passthrough ERRORS []');

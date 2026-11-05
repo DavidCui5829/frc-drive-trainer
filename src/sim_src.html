@@ -1570,9 +1570,17 @@ function circleVsBot(b,cx,cy,cr){
   return {nx,ny,pen,px,py};
 }
 function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
-// Prediction treats remote robots as kinematic contacts. The host alone changes their authoritative state.
-function netPredictContacts(){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
-  for(let i=1;i<SPLIT.c.length;i++)RobotContacts.collide(A,SPLIT.c[i].player,{kinematicB:true,restitution:0});}
+// Rendered remotes share fuel's buffered timeline. Local physics must contact their recent server motion instead:
+// using the delayed drawing as an infinite-mass wall repeatedly stopped/spun a driver during an ordinary push.
+// Only the host exchanges collision momentum. A speculative impulse against an extrapolated robot would then
+// be applied again by reconciliation; the client projects solid contacts and receives the host's velocity/spin.
+const NET_CONTACT_OPTIONS={kinematicB:true,positionOnly:true};
+function netPredictContacts(dt=0){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
+  for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}RobotContacts.collide(A,b,NET_CONTACT_OPTIONS);}}
+function netContactPose(c,row,age){const b=c.netContact||(c.netContact=Object.assign(Object.create(c.player),{_contactWorld:null})),t=clamp(age,0,.25),fresh=age<=.25;
+  b.x=row[4]+(row[24]||0)*t;b.y=row[5]+(row[25]||0)*t;b.th=row[6]+(row[26]||0)*t;
+  b.vx=fresh?row[24]||0:0;b.vy=fresh?row[25]||0:0;b.w=fresh?row[26]||0:0;b.netVx=b.netVy=b.netW=undefined;
+  b.tz=row[7];b.pitch=row[8];b.roll=row[9];return b;}
 
 
 /* ---------------- game pieces ---------------- */
@@ -5808,8 +5816,8 @@ function netStage(st,msg){ONL.stage=st;ONL.stageT=performance.now();ONL.stageMsg
 function netShowWait(){const w=$('netWait');if(!w)return;const on=!!ONL.pend;w.hidden=!on;$('netIdle').hidden=on||netLive();
   if(on){const s=Math.round((performance.now()-ONL.t0)/1000);$('netWaitT').textContent=ONL.stageMsg+(s>=3?' · '+s+' s':'');}}
 function netWatch(){if(!ONL.pend)return;const t=performance.now()-ONL.stageT;
-  if(ONL.stage==='route'&&t>8000&&!ONL.slow){ONL.slow=1;ONL.stageMsg='Still opening a link to the host…';}
-  netShowWait();const lim=NET_LIM[ONL.stage];if(lim&&t>lim)netFail(NET_STUCK[ONL.stage]);}
+  if(ONL.stage==='route'&&t>8000&&!ONL.slow){ONL.slow=1;ONL.stageMsg=ONL.host?.serverRoom?'Still connecting to the server room…':'Still opening a link to the host…';}
+  netShowWait();const lim=NET_LIM[ONL.stage];if(lim&&t>lim)netFail(ONL.host?.serverRoom?'The server connection timed out. Refresh the room list and try again.':NET_STUCK[ONL.stage]);}
 setInterval(netWatch,500);
 // a failed step: while reconnecting keep retrying until the deadline, otherwise say why and offer Try again
 function netFail(msg){const code=ONL.retryCode,re=ONL.pend==='join'&&code&&Date.now()<ONL.retryUntil;
@@ -5997,23 +6005,36 @@ function netHostAuto(){if(ONL.pend||netLive())return;if(!roomsPubOn()){netHost()
   fetch(ROOMS_URL,{cache:'no-store'}).then(x=>x.ok?x.json():null).then(d=>{const L=d&&Array.isArray(d.rooms)?d.rooms:null;if(L){ROOMS.list=L;ROOMS.at=Date.now();ROOMS.err=false;roomsUi();}go(L);}).catch(()=>go(null));}
 // ---- joining a server room ----
 function netServerFor(code){const r=(typeof ROOMS!=='undefined'&&ROOMS.list||[]).find(x=>x.code===code&&x.ws);return r?r.ws:(ONL.srvMap||{})[code]||'';}
+function netServerLinks(code,url){const direct=url.replace(/^http/,'ws')+'/ws?room='+code,links=[direct];
+  if(/^https?:$/.test(location.protocol))links.push(location.origin.replace(/^http/,'ws')+'/api/room-link?code='+code);
+  links.push('wss://5829-sim.pages.dev/api/room-link?code='+code);return [...new Set(links)];}
 function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const auto=!!ONL.autoHost;if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);
-  if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('route',re?'Reconnecting to '+code+'…':'Connecting to server room '+code+'…');netUi();pvLoadAll();
-  let ws;try{ws=new WebSocket(url.replace(/^http/,'ws')+'/ws?room='+code);}catch(e){netFail("Couldn't reach the server room. Try again in a moment.");return;}ws.binaryType='arraybuffer';
-  ONL.autoHost=auto&&!re;const conn=wsConn(b=>{if(ws.readyState===1)ws.send(b);});conn.shut=()=>{try{ws.close();}catch(e){}};conn.serverRoom=true;ONL.host=conn;
-  ws.onopen=()=>{if(ONL.host!==conn)return;conn.open=true;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}};
-  ws.onmessage=e=>{if(ONL.host!==conn)return;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):wsUnpack(e.data);}catch(x){return;}NETSTAT.inM++;NETSTAT.inB+=e.data.byteLength||e.data.length||0;netClientData(d);};
-  ws.onclose=()=>{if(conn.closed)return;conn.closed=true;conn.open=false;if(ONL.host!==conn)return;
-    if(ONL.pend==='join'&&ONL.stage!=='hello'){if(ONL.autoHost){ONL.autoHost=false;netHost();return;}netFail('Server room '+code+" didn't answer. It may have just closed: pick a room from the list again.");}else netHostLost();};   // from Host: the server didn't answer, so host here
-  ws.onerror=()=>{};}
+  if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netUi();pvLoadAll();
+  let ws,timer;const links=netServerLinks(code,url),conn=wsConn(b=>{if(ws&&ws.readyState===1)ws.send(b);});conn.serverRoom=true;ONL.host=conn;ONL.autoHost=auto&&!re;
+  conn.shut=()=>{clearTimeout(timer);try{if(ws)ws.close();}catch(e){}};
+  const connect=i=>{if(ONL.host!==conn||conn.closed)return;let opened=false;netStage('route',(i?'Trying another server connection for ':re?'Reconnecting to ':'Connecting to server room ')+code+'…');
+    const failed=()=>{if(ONL.host!==conn||conn.closed)return;clearTimeout(timer);const old=ws;ws=null;try{if(old)old.close();}catch(e){}
+      if(i+1<links.length){connect(i+1);return;}if(ONL.autoHost){ONL.autoHost=false;netHost();return;}
+      netFail('Could not open a connection to server room '+code+'. The server may be unavailable or this network may block its connection. Refresh the room list and try again.');};
+    try{ws=new WebSocket(links[i]);}catch(e){failed();return;}const socket=ws;ws.binaryType='arraybuffer';
+    timer=setTimeout(()=>{if(ws===socket&&!opened)failed();},6000);
+    ws.onopen=()=>{if(ONL.host!==conn||ws!==socket)return;clearTimeout(timer);opened=true;conn.open=true;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}};
+    ws.onmessage=e=>{if(ONL.host!==conn||ws!==socket)return;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):wsUnpack(e.data);}catch(x){return;}NETSTAT.inM++;NETSTAT.inB+=e.data.byteLength||e.data.length||0;netClientData(d);};
+    ws.onclose=()=>{if(ONL.host!==conn||ws!==socket||conn.closed)return;clearTimeout(timer);if(!opened){failed();return;}conn.closed=true;conn.open=false;netHostLost();};ws.onerror=()=>{};
+  };connect(0);}
 // started by the server program: host this room (no drawing, no driver)
 {let q=null;try{q=new URLSearchParams(location.search);}catch(e){}const sc=q?(q.get('serverRoom')||'').toUpperCase().replace(/[^A-Z]/g,''):'',relay=q?q.get('relay')||'':'';
   if(sc.length===4&&/^wss?:\/\//.test(relay)){window.__noDraw=true;window.__serverPage=true;const go=()=>{if(!(window.__robotLoaded&&FMAP.ready&&LD.done)){setTimeout(go,300);return;}netHostServer(sc,relay,q.get('ws')||'');};setTimeout(go,0);}}
 // ---- joiner ----
-function netJoin(code,re){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
+function netJoin(code,re,lookedUp){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
   if(!re)ONL.autoHost=false;   // a code typed or picked from the list: never falls back to hosting
   {const srv=netServerFor(code);if(srv){netJoinWs(code,srv,re);return;}}   // a server room (server/dedicated.mjs)
-  if(!re&&typeof ROOMS!=='undefined'&&ROOMS.list===null&&!netJoin.waiting){netJoin.waiting=true;roomsFetch();let k=0;const t=setInterval(()=>{if(ROOMS.list!==null||++k>25){clearInterval(t);netJoin.waiting=false;netJoin(code,re);}},100);return;}   // a typed code: is it a server room?
+  // An unknown code can be a server opened since this page last read the list. Look it up once, with a deadline;
+  // a failed request must not recursively restart discovery or complete after Cancel/another join.
+  if(!re&&!lookedUp&&typeof ROOMS!=='undefined'){netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);ONL.t0=performance.now();netSay('');$('netRetryRow').hidden=true;netStage('discovery','Looking up room '+code+'…');netUi();
+    const lookup=ONL.lookup={};const go=L=>{if(ONL.lookup!==lookup||ONL.pend!=='join')return;clearTimeout(lookup.timer);ONL.lookup=null;
+      if(L){ROOMS.list=L;ROOMS.at=Date.now();ROOMS.err=false;roomsUi();}netJoin(code,re,true);};
+    lookup.timer=setTimeout(()=>go(null),6000);fetch(ROOMS_URL,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>go(d&&Array.isArray(d.rooms)?d.rooms:null)).catch(()=>go(null));return;}
   if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;
   netStage('lib',re?'Reconnecting to '+code+'…':'Getting ready…');netUi();
   netLoad(()=>netIce(ice=>{if(ONL.pend!=='join')return;pvLoadAll();netStage('server',re?'Reconnecting to '+code+'…':'Reaching the connection server…');let peer;
@@ -6091,7 +6112,7 @@ function netClientData(d,receivedAt){if(!d)return;
 function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0)terrainSolve(P);if(tick%80===0){robotPeriodic();disableIfOff();}
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
-  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0){collideBot(P);netPredictContacts();}}
+  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0){collideBot(P);netPredictContacts(PH*4);}}
 // Two clean snapshots suffice on a steady link; packet loss needs room for the observed missing-snapshot gap too.
 // Recompute only on new snapshots and reuse the small sample array, rather than sorting on every render frame.
 function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.spanSnapshot!==last){state.spanSnapshot=last;const spans=state.spanSamples||(state.spanSamples=[]);spans.length=0;
@@ -6164,8 +6185,11 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
           // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
           // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
           H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
-        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k;P.x+=dx;P.y+=dy;P.th+=dth;NETSTAT.corr+=Math.hypot(dx,dy);for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;}
-          P.vx+=(vx-m.vx)*k*0.5;P.vy+=(vy-m.vy)*k*0.5;P.w+=(w-m.w)*k*0.5;}}
+        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
+          P.x+=dx;P.y+=dy;P.th+=dth;P.vx+=dvx;P.vy+=dvy;P.w+=dw;NETSTAT.corr+=Math.hypot(dx,dy);
+          // Move the compared history into the corrected velocity frame too. Otherwise the same stale contact
+          // error is added again on every render until that acknowledged input leaves the history.
+          for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;h.vx+=dvx;h.vy+=dvy;h.w+=dw;}}}
       else{   // no history yet (just joined) or a menu is open: follow the host's state carried forward, as before
         const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
         if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
@@ -6183,6 +6207,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       // Interpolated position corrections carry no extra kinetic energy into a predicted local contact.
       const contactSpeed=Math.hypot(P.netVx,P.netVy);if(contactSpeed>speed){const f=speed/contactSpeed;P.netVx*=f;P.netVy*=f;}
       const spin=Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0));P.netW=clamp(P.netW,-spin,spin);
+      if(me>=0&&ONL.role==='client'){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB;netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1));}
       P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
@@ -6218,6 +6243,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
 function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
+  if(ONL.lookup){clearTimeout(ONL.lookup.timer);ONL.lookup=null;}
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);

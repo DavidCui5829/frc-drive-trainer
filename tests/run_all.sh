@@ -31,6 +31,10 @@ unit tests/snapshotphysics.test.mjs || fail=1
 unit tests/netinterpolation.test.mjs || fail=1
 unit tests/netsetup.test.mjs || fail=1
 unit tests/serverselection.test.mjs || fail=1
+unit tests/serverjoin.test.mjs || fail=1
+unit tests/serverlink.test.mjs || fail=1
+unit tests/cfroomlink.test.mjs || fail=1
+unit tests/netcontacts.test.mjs || fail=1
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/contactflow.mjs "$D"
@@ -88,6 +92,7 @@ run tests/autopick.mjs "$D"
 run tests/netjitter.mjs "$D"
 run tests/netloss.mjs "$D"
 run tests/netstable.mjs "$D"
+run tests/netcollisions.mjs "$D"
 run tests/custommulti.mjs "$D" --slow-join
 run tests/custommulti.mjs "$D" --fallback
 run tests/replay.mjs "$D"
