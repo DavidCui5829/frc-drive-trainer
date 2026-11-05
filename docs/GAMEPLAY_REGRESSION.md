@@ -1,0 +1,65 @@
+# Full gameplay regression — November 5, 2026
+
+## Current task and saved state
+
+Owner explicitly requested tests on every simulator subsystem that affects gameplay, after intake/hopper and
+drivebase checks. Current branch: `codex/gameplay-regression`, based on deployed main `5e40dcd`.
+Production app **1.318**, build **cdafc7cfc8e6** is READY on Vercel and Cloudflare Worker/Pages checks succeeded.
+Vercel deployment: `dpl_A4L3h2wT14yiQe4mPYs7Tjxyf68R`; canonical version HTTP 200 matches the build.
+
+The combined physics release is saved on main. See INTAKE_HOPPER_REVIEW.md / DRIVEBASE_REVIEW.md for root causes,
+changes and focused validation. This task expands to the full regression matrix. Keep all original gameplay
+thresholds. Diagnose failures; do not turn failing checks into passes by suppressing assertions or required features.
+
+## Active full run
+
+- Exec session **82092**, started from repository root; browser tests run **serially**.
+- Command: `CHROME_PATH=/usr/bin/chromium SIM_TEST_NO_DRAW=1 SIM_TEST_PRELOAD=/workspace/frc-drive-trainer/work/use-system-chromium.mjs SIM_TEST_LOG_DIR=/workspace/frc-drive-trainer/work/gameplay-full-2026-11-05/logs bash tests/run_all.sh dist`.
+- Main log: `work/gameplay-full-2026-11-05/suite.log`.
+- Per-test full logs and machine-readable results: `work/gameplay-full-2026-11-05/logs/results.tsv` (sequence,
+  failed flag, process exit, arguments, raw log). The suite preserves failures and continues through the matrix.
+- Final exit code will be written to `work/gameplay-full-2026-11-05/exit-code.txt`.
+- Source/build at start: main 5e40dcd; only harness/test-reporting files are being repaired during this initial pass.
+  Do not change gameplay source or rebuild mid-pass. Failures requiring simulation changes get an isolated rerun.
+
+## Harness fixes made for this run
+
+The runner previously changed directory into tests/, although several newer scripts resolve tests/vendor and
+assets relative to the repository root. Run at the root and explicitly prefix test paths, normalize the dist path,
+and fix the imported-profile build path. Numeric/API tests continue to use their exit status; browser checks still
+require successful exit, ERRORS [] and no FAIL marker. Per-test raw logs are retained.
+
+The local browser adapter selects the installed Chromium, serves test build files over localhost, supports file
+uploads, and admits the separate temporary imported-profile dist only. No external network restrictions are bypassed.
+The primary sweep disables main-loop GPU drawing for deterministic, faster simulation checks. Additional visual
+checks must run with drawing enabled; do not claim visual rendering verified by the headless logic-only pass.
+
+Initial results include two confirmed reporting problems, with fixes saved in the working tree:
+1. Runner's own negative fixtures inherited the exit-only flag from the outer unit invocation. Clear that flag for
+   its nested fixtures. Runner's ten checks pass in isolation after the fix; rerun under the full harness too.
+2. netinteractions passed all assertions / exited 0 but omitted its final ERRORS [] marker, so the strict runner
+   reported failure. Append the marker after the existing errors assertion; rerun later. This is not a physics failure.
+Do not erase the initial failed rows; record reruns separately.
+
+## Coverage / remaining execution
+
+Primary suite covers numerical physics, every drill / both fields / all built-in robots, intake/hopper/shooting,
+terrain/field obstacles, fouls, match lifecycle/scoring/leaderboards, settings/controls, splitscreen, multiplayer,
+loss/jitter, replays, custom robot import/publishing and PathPlanner.
+
+Additional top-level scripts omitted by run_all.sh: hood, hopvis, hubview, perf, pick, realistic, robotcheck,
+robotview, rot, rot2, rot3, studio, towerview, uxshots, fuelrubberband, lbscore, outlinecache.test, contactflow,
+serverroom. Prepare a supplemental serial pass, with drawing enabled for visual diagnostics. Distinguish automated
+assertion-based tests from screenshot/diagnostic scripts; inspect representative artifacts rather than calling an
+exit-zero diagnostic proof of physical accuracy.
+
+Native WebRTC/TURN is restricted in this managed runtime, and explicitly proxied browser fixtures have timed out
+before page readiness. Run the original cases and record the actual stage/reason. Deterministic transport tests and
+the real local WebSocket server path provide separate coverage; do not relabel them native school-network tests.
+Cloudflare integration tests launch local wrangler with fresh temporary D1/KV; no production data writes authorized.
+
+## Completion
+
+Finish the complete primary/supplemental matrix, review every failure, rerun targeted repairs serially, and write a
+coverage/results report with actual evidence and environmental limits. Commit/push any changes and update handoff.
+Owner standing deployment policy remains direct production on main (no preview), if changes need releasing.

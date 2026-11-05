@@ -1,3 +1,8 @@
+> **Current task: full gameplay regression (Nov 5):** main `5e40dcd` / app 1.318 is deployed. The owner now
+> requested tests across every gameplay subsystem. Read [GAMEPLAY_REGRESSION.md](GAMEPLAY_REGRESSION.md) for the
+> running serial suite (session 82092), logs, harness fixes, coverage gaps and next steps. Current work branch:
+> `codex/gameplay-regression`. Preserve original thresholds and distinguish environment failures from regressions.
+
 > **Nov 5 drivebase follow-up:** see [DRIVEBASE_REVIEW.md](DRIVEBASE_REVIEW.md), current branch
 > `codex/drivebase-review`. It includes the completed intake/hopper work. Tire-load conservation and steering
 > braking/current accounting fixes pass numerical and serial application checks, including final 2910 CAD scoring.

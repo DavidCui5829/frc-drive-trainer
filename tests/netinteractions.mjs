@@ -37,5 +37,5 @@ try{
  assert.equal(result.mid.spawn,'hub');assert.equal(result.mid.scored,'air','future scoring cannot hide fuel early');
  assert.deepEqual(result.end,{caught:'held',owner:true,spawn:'air',scored:'hub'});assert.ok(result.unchanged);assert.ok(Math.abs(result.reset.placed-5)<1e-6&&Math.abs(result.reset.next-5)<1e-6,'a stale acknowledgement cannot apply a large correction twice');
  assert.equal(result.correctionSpeed,0,'position-only corrections cannot launch a touching local driver');assert.ok(Math.abs(result.teleport.before-7.8)<.001&&Math.abs(result.teleport.after-12)<.001&&result.teleport.speed===0,'respawns cannot sweep a kinematic collider through other drivers');assert.ok(result.transformError<1e-12,'handoffs preserve the rendered robot rotation and height');assert.ok(result.curve.low>=0&&result.curve.high<=.1,'interpolation cannot overshoot collision endpoints');assert.deepEqual(errors,[]);
- console.log('PASS shared collision/fuel timeline, catches, releases, spawn/scoring visibility and bounded stop curves');
+ console.log('PASS shared collision/fuel timeline, catches, releases, spawn/scoring visibility and bounded stop curves ERRORS []');
 }finally{await browser.close();}
