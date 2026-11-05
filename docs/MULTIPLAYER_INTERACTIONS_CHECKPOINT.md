@@ -1,5 +1,21 @@
 # Multiplayer interactions — 2026-11-05
 
+## Current release status
+
+- **Preview READY and verified:** https://drive-trainer-5829-multiplayer-review.vercel.app/
+- Deployment `dpl_wvqctcBXaHFkssFuiXYh49pFwrv1`, target **preview** (`null`), build **`5b11d9161f31`**, app **1.310**.
+- Deployed source **`54bcce345e8c99f02dbc640930804a713de5389c`**, branch **`codex/multiplayer-interactions`**.
+- Unique URL: https://drive-trainer-5829-osm3ofwec-davidcuizhh1-2945s-projects.vercel.app/
+- Verified live alias `/version.json` HTTP 200 and matching build; fetched live HTML HTTP 200 with the new timing
+  and world-handoff helpers. The deployment contains 27 normal application files; no old CAD preview fixtures.
+- Final focused tests (`netinteractions`, `contactflow`, `netstable`) pass after the respawn/contact-speed edge fixes.
+  Latest stress: 421 frames, **0 frozen**, max step **1.34 cm**, **46 dropped packets**, **218 exact fuel snapshots**.
+- Code/changelog/tests committed and pushed. A later handoff-only commit records these deployment details; it does
+  not change the deployed simulation. Full test/benchmark details and environmental limits are below.
+- **Production unchanged:** deployment `dpl_A2EqheTZaFQkB8YEcWVQheTvKuDQ` still owns drive-trainer-5829.vercel.app;
+  main is still `7908182`. Preserve the owner's preview-before-physics-release workflow.
+
+
 ## Active request
 
 Owner: review the changes made by others while this agent was off, then optimize smooth and accurate robot–robot
@@ -37,11 +53,11 @@ and keep handoff notes. Do not resume the stale Nov 2 CAD release over newer wor
 - Final edge coverage also checks tilted robot/world handoffs, stale acknowledgment after a hard correction,
   and respawns. Discontinuous remote poses switch at the snapshot boundary with zero kinematic velocity; they
   cannot sweep a collider across the field. Interpolated contact speeds are bounded by the host's reported speed,
-  so a position correction cannot launch a touching driver. These edge cases are under a final focused rerun.
+  so a position correction cannot launch a touching driver. The final focused rerun passes, including zero velocity from position-only corrections.
 - `origin/main` re-fetched and still `7908182`; no newer work overwritten. Production has not been changed.
-- Source checkpoint already pushed: `4878dd4`; final source/docs/changelog commit and preview deployment pending.
+- Source checkpoints `4878dd4` and `54bcce3` pushed; verified preview details are at the top of this file.
 
-## Findings and intended targeted changes (not yet implemented)
+## Initial findings (implemented and validated below)
 
 - `netClientTick` extrapolates remote robots up to 250 ms ahead of their buffered pose. `netDraw` keeps loose fuel on
   the buffered timeline. At contacts the two displays can disagree even though host physics is correct. Goal:
