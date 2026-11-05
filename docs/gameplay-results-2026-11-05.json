@@ -2018,5 +2018,27 @@
       "exitCode": 0,
       "rawLog": "work/gameplay-full-2026-11-05/logs/906-uxshots.mjs.log"
     }
+  ],
+  "postMergeVerification": [
+    {
+      "command": "tests/serverroom.mjs <dist> --ws-only",
+      "result": "pass",
+      "exitCode": 0
+    },
+    {
+      "command": "tests/netstable.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0
+    },
+    {
+      "command": "tests/update.mjs <dist>",
+      "result": "pass",
+      "exitCode": 0
+    },
+    {
+      "command": "tests/serverselection.test.mjs",
+      "result": "pass",
+      "exitCode": 0
+    }
   ]
 }

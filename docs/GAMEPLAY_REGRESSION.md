@@ -51,7 +51,7 @@ INTAKE_HOPPER_REVIEW.md / DRIVEBASE_REVIEW.md for the previously deployed intake
 | Modes/controls | All three built-ins across REBUILT/practice and every drill smoke-tested; splitscreen independent movement/intake, menus, settings, pause, robot swaps and battery reset pass. Manual AUTO at14 starts per shooting robot passes through teleop; imported PathPlanner paths/events/missing-path behavior pass. |
 | Rules/matches | G403/G407/G408/G418/G420, pin release, solo applicability, match phases/timing, results and alliance score policy pass local checks. Native referee synchronization remains blocked. |
 | Leaderboards/replays/API | Own-alliance score, best retention, version refusal, stock settings, upload/retry, replay recording/seek/playback and local Worker D1/KV flows pass. Disposable state only; no production score writes. |
-| Multiplayer | Real isolated local WebSocket host: movement, snapshots, leader authority, match start and leader handoff pass. Deterministic room transport: loss/jitter/reorder, matching authoritative fuel, neutral controls, bounded interpolation/reconnect pass. Latest run47 injected drops,202 matching fuel snapshots, zero sampled freezes. |
+| Multiplayer | Real isolated local WebSocket host: movement, snapshots, leader authority, match start and leader handoff pass. Deterministic room transport: loss/jitter/reorder, matching authoritative fuel, neutral controls, bounded interpolation/reconnect pass. Pre-merge run47 injected drops,202 matching fuel snapshots, zero sampled freezes. Post-merge51 drops,223 matching snapshots,1.7% sampled freezes and4.35cm maximum step pass original12%/15cm limits. |
 | Custom robots | Draft/community pickers, exact model transfer, reliable fallback, slow join keepalive, bulk backpressure, manifest immutability/private-field isolation, splitscreen and explicit missing replay model pass. These are fixture models, not every published team's actual CAD. |
 | Rendering/responsiveness | Six-angle robot sheets and desktop/portrait home/free/match/split frames rendered and representative images inspected. Frame capture explicitly renders the selected scene quality without continuous software-rendering contention. No game graphics changes. |
 
@@ -137,3 +137,15 @@ CHROME_PATH=/usr/bin/chromium node --import ./tests/support/browser-runtime.mjs 
 Run browser scripts serially. Optional SIM_TEST_NO_DRAW=1 is for logic checks, not proof of rendered output. Visual
 scripts explicitly render their captured frames; inspect artifacts. Native tests need a runtime permitting signaling,
 UDP and the server tunnel. See tests/support/README.md and DEVELOPMENT_STANDARDS.md before resuming.
+
+## Concurrent main updates preserved
+
+Before release, origin/main advanced to a2f8fd1 (af55aea cached/recent server selection with a6s fresh-list deadline;
+a2f8fd1 automatically ends an empty server room's match). These updates were merged in2edee6f, preserving their
+changelog and empty-room assertions together with explicit --ws-only coverage. A focused local server/protocol/update
+rerun follows the merge. New serverselection.test independently passes cache freshness, private/busy rooms,6s deadline,
+error fallback and late-response exactly-once behavior. It does not claim a real remote tunnel connection.
+
+Post-merge verification passes3/3: real local WS movement/authority/leadership plus empty-room match reset,
+loss/jitter protocol and forced reload. serverselection.test passes all cache/deadline/fallback cases. Final metadata
+build is regenerated after the final documentation/test commit; release smoke/API receipts remain workspace artifacts.

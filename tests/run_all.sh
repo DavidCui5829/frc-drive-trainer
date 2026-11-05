@@ -30,6 +30,7 @@ unit tests/contactcache.test.mjs || fail=1
 unit tests/snapshotphysics.test.mjs || fail=1
 unit tests/netinterpolation.test.mjs || fail=1
 unit tests/netsetup.test.mjs || fail=1
+unit tests/serverselection.test.mjs || fail=1
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/contactflow.mjs "$D"
