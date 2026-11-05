@@ -48,3 +48,28 @@ Networking is restricted/enforced; direct production domains denied by the envir
 for deployment/verification as in work/collision-review-2026-11-05/production-release-state.json. That release's uploaded
 manifest can be reused for unchanged Vercel assets. Current project prj_WDM1ZgcGZoQXIxmTVqdQdl6LsDqH,
 team team_mY7MbXQWRDhfIZNFNeUySHfB. Cloudflare deploys automatically on main push. Do not commit work fixtures or secrets.
+
+## Saved progress update (21:40 UTC; still not deployed)
+
+- Added complete-CAD loose-fuel contacts, real bumper support height, tilted contact normals, position-preserving
+  recovery when a loose ball physically reaches clear hopper space, and moving-arm contact for loose fuel. Own shots
+  and deliberate outtakes retain their grace period. CAD upper bounds are cached per pose rather than recomputed per ball.
+- Imported slapdowns now reuse their full CAD contact field instead of the cropped built-in 84 cm grid.
+- Added RobotIntake.limitMotion and shared limitIntakeMotion. Rotating, linear and sliding-hopper commands sweep material
+  points against field heights, terrain, other robots and carried/queued fuel. The control target is retained, motion
+  stops at an obstruction and resumes when clear. Disable/brownout stops powered motion. Unpowered wedged fuel retains
+  passive contact/grip instead of having all velocity forcibly set to zero.
+- Real builtin browser checks passed (before latest side-map rewrite): intakeflow full/shoot/refill for5829/9995,
+  intakerelease, hopagit. New intakeobstacles passes driver and autonomous wall stops, no creep, obstacle release,
+  disable/re-enable and other-robot blocking, with no commanded chassis movement.
+- Side-wall envelopes now come from immutable occupied CAD voxels and follow each contact's current transform. Cached
+  world maps used to stay stale while mechanisms moved. New side maps reject horizontal floor/roof sheets, reuse a
+  WeakMap cache and avoid repeated ray scans. Numeric cadsides, fuelstorage and CAD contact tests pass.
+- Deferred spill decisions until all contact iterations finish, using supported hopper/frame extent rather than a
+  speculative per-iteration flag. Side containment runs after moving-arm contacts. Latest integration still needs checks.
+
+Current browser batch (session39555) tests fuelsupport, intakeobstacles with9995 and fuelstorage. Check logs under
+surface-checks; tests/fuelstorage.mjs is still a47-preload diagnostic and needs real fill plus low-panel assertions.
+New tests fuelsurface/fuelcadcontact/fuelstorage/cadsides/intakemotionlimit are numeric and pass. All new source changes
+since the first checkpoint remain pending full acceptance. Root task is not complete until regressions, performance,
+final diff review and direct production deployment/verification are done.

@@ -44,5 +44,15 @@ function surfaceSamples(parts,step=.025){const points=new Map(),cell=step/2;
   for(const {V,ix} of parts)for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,edge=(u,v)=>Math.hypot(V[u]-V[v],V[u+1]-V[v+1],V[u+2]-V[v+2]),n=Math.max(1,Math.ceil(Math.max(edge(a,b),edge(b,c),edge(c,a))/step));
     for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const u=i/n,v=j/n,w=1-u-v,x=V[a]*w+V[b]*u+V[c]*v,y=V[a+1]*w+V[b+1]*u+V[c+1]*v,z=V[a+2]*w+V[b+2]*u+V[c+2]*v,key=Math.round(x/cell)+','+Math.round(y/cell)+','+Math.round(z/cell);if(!points.has(key))points.set(key,[x,y,z]);}}
   return [...points.values()];}
-G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt,surfaceSamples};
+// Lateral plate envelope in the immutable field's own coordinates. Read occupied voxels once instead of repeatedly
+// ray-marching moving world poses. Lateral curvature rejects horizontal floor/roof sheets masquerading as side walls.
+const SIDE_FACES=new WeakMap();
+function sideFaces(F,y0,y1){const key=y0+'|'+y1;let cache=SIDE_FACES.get(F);if(!cache){cache=new Map();SIDE_FACES.set(F,cache);}if(cache.has(key))return cache.get(key);
+  const st=.02,B=F.bounds,[NX,NY,NZ]=F.size,plane=NX*NY,nx=Math.max(1,Math.ceil((B[3]-B[0])/st)+1),nz=Math.max(1,Math.ceil((B[4]-B[1])/st)+1),lo=new Float32Array(nx*nz).fill(-9),hi=new Float32Array(nx*nz).fill(9),D=F.d;
+  for(let z=1;z<NZ-1;z++){const y=-(F.origin[2]+(z+.5)*F.VS),left=y>=y0-.015&&y<=y0+.12,right=y>=y1-.12&&y<=y1+.015;if(!left&&!right)continue;
+    for(let k=1;k<NY-1;k++)for(let i=1;i<NX-1;i++){const j=(z*NY+k)*NX+i;if(D[j]!==0)continue;const lateral=D[j-plane]+D[j+plane],vertical=D[j-NX]+D[j+NX],along=D[j-1]+D[j+1];if(lateral<4||lateral<Math.max(vertical,along)*.6)continue;
+      const x=F.origin[0]+(i+.5)*F.VS,h=F.origin[1]+(k+.5)*F.VS,ix=Math.max(0,Math.min(nx-1,Math.floor((x-B[0])/st))),iz=Math.max(0,Math.min(nz-1,Math.floor((h-B[1])/st))),n=ix*nz+iz;if(left)lo[n]=Math.max(lo[n],y);if(right)hi[n]=Math.min(hi[n],y);}}
+  const out={x0:B[0],z0:B[1],st,nx,nz,lo,hi};if(cache.size>=8)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
+}
+G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt,surfaceSamples,sideFaces};
 })(globalThis);

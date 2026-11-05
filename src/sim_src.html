@@ -1541,19 +1541,57 @@ function fuelSurface(o,nx,ny,nz,sx,sy,sz,dt,e){
     o.vx-=x;o.vy-=y;o.vz-=z;wx-=ny*z-nz*y;wy-=nz*x-nx*z;wz-=nx*y-ny*x;}
   o.rvx=wy;o.rvy=-wx;o.rvz=wz;
 }
+const AIR_LOCAL={},AIR_NORMAL={};
+function fuelBodyLocal(b,o,out){const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),dx=o.x-b.x,dy=o.y-b.y,dz=o.z-(b.tz||0),rx=dx*co+dy*si,rz=dx*si-dy*co,ry=-rx*sp+dz*cp;
+  out.x=rx*cp+dz*sp;out.y=ry*sr-rz*cr;out.z=ry*cr+rz*sr;return out;}
+function fuelBodyVector(b,x,y,z,out){const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),ry=z*cr+y*sr,rz=z*sr-y*cr,rx=x*cp-ry*sp;
+  out.x=rx*co+rz*si;out.y=rx*si-rz*co;out.z=x*sp+ry*cp;return out;}
+// Loose fuel uses the same complete CAD solids as stored fuel. Moving arms transfer their surface velocity.
+function airVsCAD(o,it,dt){const b=it.P,state=it.state,profile=it.profile,R=BALL_R;
+  for(const c of state.cadContacts||[]){const p=fuelBodyLocal(b,o,AIR_LOCAL),x=p.x,y=p.y,z=p.z,d=shooterFuelDistance(c,x,y,z);if(d>=R)continue;const h=.01;
+    let nx=shooterFuelDistance(c,x+h,y,z)-shooterFuelDistance(c,x-h,y,z),ny=shooterFuelDistance(c,x,y+h,z)-shooterFuelDistance(c,x,y-h,z),nz=shooterFuelDistance(c,x,y,z+h)-shooterFuelDistance(c,x,y,z-h),len=Math.hypot(nx,ny,nz);if(len<1e-8)continue;nx/=len;ny/=len;nz/=len;
+    let svx=0,svz=0;if(c.F.name==='comp_1'){if(profile.intake?.type==='slide')svx=state.pushV||0;else{const w=state.armW||0,px=c.F.rest[12],pz=c.F.rest[13];svx=-w*(z-pz);svz=w*(x-px);}}
+    else if(c.F.name==='comp_2')svx=profile.intake?.type==='slide'?(state.pushV||0):((state.slideV||0)*(profile.hop?.ext?.len||0));
+    const v=fuelBodyVector(b,svx,0,svz,AIR_NORMAL),sx=b.vx-(b.w||0)*(o.y-b.y)+v.x,sy=b.vy+(b.w||0)*(o.x-b.x)+v.y,sz=v.z;
+    const n=fuelBodyVector(b,nx,ny,nz,AIR_NORMAL),pen=R-d;o.x+=n.x*pen;o.y+=n.y*pen;o.z+=n.z*pen;
+    fuelSurface(o,n.x,n.y,n.z,sx,sy,sz,dt,.2);if(n.z>.5){o.rideOn=b;o.rideT=simTime;}
+  }
+}
+const AIR_ARM={};
+function movingIntakeFuel(o,it,dt){const b=it.P;if(!it.slap)return;const prior=CUR;if(it.c)useCtx(it.c);try{
+  const a=AIR_ARM,p=fuelBodyLocal(b,o,AIR_LOCAL),rx=o.x-b.x,ry=o.y-b.y,v=fuelBodyLocal(b,{x:b.x+o.vx-b.vx+(b.w||0)*ry,y:b.y+o.vy-b.vy-(b.w||0)*rx,z:(b.tz||0)+o.vz},AIR_NORMAL);
+  a.hx=p.x;a.hy=p.y;a.hz=p.z;a.hvx=v.x;a.hvy=v.y;a.hvz=v.z;hopSlap(a,it.slap,slapAngle(),RS.armW||0,false,true,dt);
+  fuelBodyVector(b,a.hx,a.hy,a.hz,p);o.x=b.x+p.x;o.y=b.y+p.y;o.z=(b.tz||0)+p.z;fuelBodyVector(b,a.hvx,a.hvy,a.hvz,v);o.vx=b.vx-(b.w||0)*(o.y-b.y)+v.x;o.vy=b.vy+(b.w||0)*(o.x-b.x)+v.y;o.vz=v.z;
+  const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}else if(o.st==='floor'&&o.z>floor+.002)o.st='air';
+ }finally{if(it.c)useCtx(prior);}}
+function airCoverTop(it,x,y){if(!it?.profile?.hop||it.profile.noNet)return null;const prior=CUR;if(it.c)useCtx(it.c);let top=null;
+  try{const a=netZone(),f=flopZone();if(a&&x>=a.x0&&x<=a.x1&&y>=a.y0&&y<=a.y1||f&&x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1)top=hopCeil(x,y)+BALL_R;}finally{if(it.c)useCtx(prior);}return top;}
+function airRecoverFuel(o,ins){if(o.shot||o.from&&simTime-(o.fromT||0)<.5)return false;for(const it of ins){const H=it.profile?.hop,b=it.P;if(!H||Math.abs(o.x-b.x)>1.4||Math.abs(o.y-b.y)>1.4)continue;
+    const prior=CUR;if(it.c)useCtx(it.c);try{if(RS.held+RS.intakeQ.length>=RP.cap)continue;
+      if(it.cap&&intakeCapture(o,0))return true;const p=fuelBodyLocal(b,o,AIR_LOCAL),a={hx:p.x,hy:p.y,hz:p.z};
+      if(!intakeWithinHopper(a)||!shooterFuelClear(a.hx,a.hy,a.hz)||!slapClear(a.hx,a.hy,a.hz)||!hopFree(a.hx,a.hy,a.hz))continue;
+      if(RS.cadHopper?.some(c=>shooterFuelDistance(c,a.hx,a.hy,a.hz)<BALL_R-.003))continue;
+      const rx=o.x-b.x,ry=o.y-b.y,v={x:o.vx-b.vx+(b.w||0)*ry,y:o.vy-b.vy-(b.w||0)*rx,z:o.vz-(b.tz||0)},out=fuelBodyLocal(b,{x:b.x+v.x,y:b.y+v.y,z:(b.tz||0)+o.vz},AIR_NORMAL);
+      Object.assign(o,a,{st:'held',own:RS,hvx:out.x,hvy:out.y,hvz:out.z,hp:null});RS.hb.push(o);heldSync();return true;
+    }finally{if(it.c)useCtx(prior);}}return false;}
 function airVsBots(o,pz,bots,tops,ins,dt){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
-  bots.forEach((b,i)=>{const top=tops[i];if(o.z-R>=top||mine(b))return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
+  bots.forEach((b,i)=>{if(mine(b)||Math.abs(o.x-b.x)>Math.max(1.2,b.contactReach||0)+R||Math.abs(o.y-b.y)>Math.max(1.2,b.contactReach||0)+R)return;const it=ins.find(it=>it.P===b),cad=!!it?.state?.cadContacts?.length;if(cad)airVsCAD(o,it,dt);else if(it?.slap)movingIntakeFuel(o,it,dt);
+    const co=Math.cos(b.th),si=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,lx=dx*co+dy*si,ly=-dx*si+dy*co,bumper=cad||(b.frameHX!=null&&Math.abs(lx)>b.frameHX)||(b.frameHY!=null&&Math.abs(ly)>b.frameHY);
+    const H=it?.profile?.hop,storage=H&&lx>=H.x0+R&&lx<=H.x1+(H.ext?.len||0)*(it.state.slide||0)-R&&ly>=H.y0+R&&ly<=H.y1-R;
+    const cover=airCoverTop(it,lx,ly),roof=cover!=null?(b.tz||0)+cover:null,fromAbove=roof!=null&&pz-R>=roof-.015&&o.z-R<roof;
+    const localTop=fromAbove?cover:storage?H.floor:bumper?(b.bumperBottom??.03)+.127:tops[i]-(b.tz||0),n=fuelBodyVector(b,0,0,1,AIR_NORMAL),nx=n.x,ny=n.y,nz=n.z;
+    const top=(b.tz||0)+(localTop-nx*dx-ny*dy)/Math.max(.2,nz);if(o.z-R>=top)return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
     // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
     // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
-    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R;const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);fuelSurface(o,0,0,1,sx,sy,0,dt,.3);o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
+    if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R/Math.max(.2,nz);const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);fuelSurface(o,nx,ny,nz,sx,sy,0,dt,.3);o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
-  for(const it of ins){const P=it.P;if(!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
+  for(const it of ins){const P=it.P;if(it.slap||it.state?.cadContacts?.length||!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;fuelSurface(o,0,0,1,P.vx-P.w*(o.y-P.y),P.vy+P.w*(o.x-P.x),0,dt,.3);}
     else impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
   // a slid-out hopper is solid from its floor to its rim: fuel above the intake met nothing there and got into the hopper
   // through the gap over the intake instead of only through the intake (9128; any robot with a sliding hopper)
-  for(const b of bots){if(mine(b))continue;const r=extBoxVsBall(b,o);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
+  for(const b of bots){if(mine(b)||ins.some(it=>it.P===b&&it.state?.cadContacts?.length))continue;const r=extBoxVsBall(b,o);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
 // the box a slid-out hopper fills in front of the frame (its front and side walls from RobotContacts), against a fuel:
 // pushed out through the front or a side, as long as the fuel is between the hopper's floor and its rim
 function extBoxVsBall(b,o){const F=b.parts&&b.parts.find(p=>p.kind==='hopperFront');if(!F)return null;const Lp=b.parts.find(p=>p.kind==='hopperLeft'),R=BALL_R,tz=b.tz||0;
@@ -1707,6 +1745,8 @@ function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMes
   if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
   const save=N.rotation.z;N.rotation.z=0;M.updateMatrixWorld(true);
   const inv=new THREE.Matrix4().copy(M.matrixWorld).invert(),m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(N.matrixWorld).applyMatrix4(inv);
+  // Imports already carry the complete 1 cm contact field. The fixed built-in grid cropped taller/wider CAD arms.
+  const cad=RP._interior?.find(F=>F.name==='comp_1');if(cad){N.rotation.z=save;M.updateMatrixWorld(true);return RP._slapF={px:pv.x,pz:pv.y,VS:cad.VS,cad};}
   const VS=SLAP_VS,NX=84,NY=72,NZ=84,ox=-0.42,oy=-0.36,oz=-0.42,NN=NX*NY*NZ,f=new Float64Array(NN).fill(1e20);
   const A=new THREE.Vector3(),B=new THREE.Vector3(),Cc=new THREE.Vector3();
   N.traverse(o=>{if(!o.isMesh)return;m.multiplyMatrices(inv,o.matrixWorld);const P=o.geometry.attributes.position,ar=P.array,I=o.geometry.index;
@@ -1724,7 +1764,7 @@ function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMes
   for(let j=0;j<NY;j++)for(let i=0;i<NX;i++)pass(NZ,k=>(k*NY+j)*NX+i);
   const d=new Float32Array(NN);for(let i=0;i<NN;i++)d[i]=Math.sqrt(f[i])*VS-VS*0.5;   // distance to the surface (voxel centre to its face)
   RP._slapF={px:pv.x,pz:pv.y,ox,oy,oz,NX,NY,NZ,VS,d};return RP._slapF;}
-function slapDist(F,x,y,z){const gx=(x-F.ox)/F.VS-0.5,gy=(y-F.oy)/F.VS-0.5,gz=(z-F.oz)/F.VS-0.5,i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
+function slapDist(F,x,y,z){if(F.cad)return RobotInterior.distance(F.cad,x+F.px,z+F.pz,-y);const gx=(x-F.ox)/F.VS-0.5,gy=(y-F.oy)/F.VS-0.5,gz=(z-F.oz)/F.VS-0.5,i=Math.floor(gx),j=Math.floor(gy),k=Math.floor(gz);
   if(i<0||j<0||k<0||i>=F.NX-1||j>=F.NY-1||k>=F.NZ-1)return 1;const u=gx-i,v=gy-j,w=gz-k,D=F.d,NX=F.NX,NXY=F.NX*F.NY,b=(k*F.NY+j)*NX+i;
   const l=(o)=>D[b+o]*(1-u)+D[b+o+1]*u,a0=l(0)*(1-v)+l(NX)*v,a1=l(NXY)*(1-v)+l(NXY+NX)*v;return a0*(1-w)+a1*w;}
 // one fuel against the slapdown at angle th (rad), turning at w (rad/s); last: the final solver pass (records stalls)
@@ -1732,7 +1772,7 @@ function slapDist(F,x,y,z){const gx=(x-F.ox)/F.VS-0.5,gy=(y-F.oy)/F.VS-0.5,gz=(z
 // pushed out on top of it, above where the feeder picks fuel up, and stayed there)
 function slapClear(x,y,z){const F=slapField();if(!F)return true;const th=slapAngle(),rx=x-F.px,rz=z-F.pz,c=Math.cos(th),s=Math.sin(th);
   return slapDist(F,rx*c+rz*s,y,-rx*s+rz*c)>=BALL_R;}
-function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s=Math.sin(th),lx=rx*c+rz*s,lz=-rx*s+rz*c,ly=o.hy;
+function hopSlap(o,F,th,w,last,loose=false,contactDt=.004){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s=Math.sin(th),lx=rx*c+rz*s,lz=-rx*s+rz*c,ly=o.hy;
   const d=slapDist(F,lx,ly,lz);if(d>=BALL_R)return;const h=F.VS;
   let gx=slapDist(F,lx+h,ly,lz)-slapDist(F,lx-h,ly,lz),gy=slapDist(F,lx,ly+h,lz)-slapDist(F,lx,ly-h,lz),gz=slapDist(F,lx,ly,lz+h)-slapDist(F,lx,ly,lz-h);
   const gl=Math.hypot(gx,gy,gz);if(gl<1e-9)return;gx/=gl;gy/=gl;gz/=gl;
@@ -1750,10 +1790,10 @@ function hopSlap(o,F,th,w,last){const rx=o.hx-F.px,rz=o.hz-F.pz,c=Math.cos(th),s
   const vn=(o.hvx-svx)*nx+o.hvy*ny+(o.hvz-svz)*nz;if(vn<0){o.hvx-=1.2*vn*nx;o.hvy-=1.2*vn*ny;o.hvz-=1.2*vn*nz;}
   // the spinning intake roller (the full-width tube at the arm's tip, axis SLAP_ROLL in the slapdown frame) drags the fuel
   // it touches along its surface, intake direction: up its front, back over its top, down its back, into the hopper
-  if(last&&RS.slapSpin){const R0=SLAP_ROLL,qx=lx-R0.x,qz=lz-R0.z,qr=Math.hypot(qx,qz);if(qr<R0.r+BALL_R+0.02&&qr>1e-6){
+  if((last||loose)&&RS.slapSpin){const R0=SLAP_ROLL,qx=lx-R0.x,qz=lz-R0.z,qr=Math.hypot(qx,qz);if(qr<R0.r+BALL_R+0.02&&qr>1e-6){
     // grip by friction (the harder the fuel presses on it, its own weight included, the more it is carried), on fuel riding its upper half: fuel
     // under it or low in front of it sits on the floor belt, which carries it
-    const rx2=(qx*c-qz*s)/qr,rz2=(qx*s+qz*c)/qr,press=Math.max(0,-vn)+pen*250+GRAV*0.004*Math.max(0,rz2),tx=-rz2,tz=rx2,vt=o.hvx*tx+o.hvz*tz,dv=Math.min((intakeSurfaceSpeed()-vt)*0.35,1.2*press);   // compliant rubber wheels on foam: friction 1.2
+    const rx2=(qx*c-qz*s)/qr,rz2=(qx*s+qz*c)/qr,press=Math.max(0,-vn)+pen*250+GRAV*contactDt*Math.max(0,rz2),tx=-rz2,tz=rx2,vt=o.hvx*tx+o.hvz*tz,dv=Math.min((intakeSurfaceSpeed()-vt)*0.35*contactDt/.004,1.2*press);   // compliant rubber wheels on foam: friction 1.2
     if(dv>0&&rz2>0){o.hvx+=tx*dv;o.hvz+=tz*dv;}}}}
 // the highest floor under a fuel's footprint: on a floor of rollers and cross bars (1706's measured CAD floor has humps
 // 8-10 cm high) a fuel resting on a hump or across a dip still sits on the floor rollers. Checking only the floor right
@@ -1805,13 +1845,12 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     // in. Letting it all fall out made fuel drop out of the intake every time the driver let go
     const lodged=(o.stuckT||0)>0.25&&!o.reject&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);
     if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){intakeRelease(o);Q.splice(i--,1);continue;}
-    if(!RS.rollersOn){o.hvx=o.hvy=o.hvz=0;continue;}
     // The intake and hopper share the robot frame: side acceleration, turning and bump tilt act on both.
     // Keep angular acceleration fixed across substeps; dividing the same change in yaw rate twice doubled it.
     const fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
     o.hvx+=fx*dt;o.hvy+=fy*dt;o.hvz+=gz*dt;
     o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;
-    RobotIntake.contact(o,T,dt,true,o.reject?-1.5:intakeSurfaceSpeed());
+    RobotIntake.contact(o,T,dt,RS.rollersOn,o.reject?-1.5:intakeSurfaceSpeed());
     if(o.reject&&RobotIntake.progress(o,T)<-0.02){intakeRelease(o);Q.splice(i--,1);continue;}   // out of the mouth onto the carpet
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
     shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
@@ -1880,18 +1919,16 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
 /* a sliding hopper stops where its front meets something solid (the hub at the start line, a trench leg, a wall) instead of
    shoving the whole robot back: 5829 slid into the hub at the match start and moved 19 cm with nobody driving */
-function slideBlocked(b,H,n){const sd=FMAP.sdfP;if(!sd)return false;const fx=H.x1+H.ext.len*n+0.01,c=Math.cos(b.th),s=Math.sin(b.th);
-  for(let k=0;k<=4;k++){const ly=H.y0+(H.y1-H.y0)*k/4,px=b.x+fx*c-ly*s,py=b.y+fx*s+ly*c;if(sdfAt(sd,px,py)<0.004)return true;}return false;}
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
   // 5829: the black hopper slides out the first time the intake goes down and stays out; only the
   // slapdown retracts (LB, or packing while shooting, see stepMech). A match reset brings it back in.
-  const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'){if(RS.deploy>0.4)RS.hopOut=true;const AGh=RP.agitation||{};
+  const oldSlide=RS.slide;if(H.ext&&H.ext.map!=='deploy'&&robotsEnabled()&&!battery.brown){if(RS.deploy>0.4)RS.hopOut=true;const AGh=RP.agitation||{};
     // the option "sliding hopper agitates with the intake": while it agitates (shooting, not intaking) the hopper follows the
     // intake in and out; intaking again sends it back out
     const withIntake=AGh.hopper&&AGh.enabled!==false&&RS.shoot&&!RS.want&&RS.shootT>=(AGh.delay??AGIT_DELAY)&&RP.intake.type==='slapdown';
-    const tgt=withIntake?Math.min(1,RS.deploy):RS.hopOut?1:0;if(tgt>RS.slide){const n=Math.min(tgt,RS.slide+dt/0.22);if(!slideBlocked(b,H,n))RS.slide=n;}else if(withIntake&&tgt<RS.slide)RS.slide=Math.max(tgt,RS.slide-dt/0.22);}
-  if(RS.slide!==oldSlide)updateApp();
+    const tgt=withIntake?Math.min(1,RS.deploy):RS.hopOut?1:0;if(tgt>RS.slide){const n=Math.min(tgt,RS.slide+dt/0.22);RS.slide=n;}else if(withIntake&&tgt<RS.slide)RS.slide=Math.max(tgt,RS.slide-dt/0.22);}
+  if(RS.slide!==oldSlide)limitIntakeMotion(RS.deploy,RS.push||0,oldSlide,dt);RS.slideV=(RS.slide-oldSlide)/dt;if(RS.slide!==oldSlide)updateApp();
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
@@ -1926,12 +1963,12 @@ function stepHopper(dt){
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         if(it===iters-1){a._nc=(a._nc||0)+1;q._nc=(q._nc||0)+1;}
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-(vn>-0.3?1:1.15)*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
-    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;RS.armHit=[];}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(cadWalls()&&!o.bag)sideHold(o);if(F)hopSlap(o,F,th,aw,last);}}
+    const F=slapField(),th=slapAngle(),aw=RS.armW||0,last=it===iters-1;if(F&&last){RS.armJam=0;RS.armTouch=0;RS.armFront=9;RS.armHit=[];}for(const o of RS.hb){hopWalls(o,front);shooterFuelContact(o);hopperCADContact(o);if(F)hopSlap(o,F,th,aw,last);if(cadWalls()&&!o.bag)sideHold(o);}}
   // a packed pile comes to rest: slow fuel pressed by two or more others loses its small motions to friction (foam on
   // foam), and resting contacts do not bounce (above). Before, a full hopper never settled: ~0.1-0.17 m/s of jiggle with
   // nothing happening. Fuel moving faster (dropped in, the robot accelerating) is untouched
   {const k=Math.exp(-dt/0.04);for(const o of RS.hb)if(o._nc>=2&&o.hvx*o.hvx+o.hvy*o.hvy+o.hvz*o.hvz<(flowing?0.0625:0.16)){o.hvx*=k;o.hvy*=k;o.hvz*=k;}}   // packed fuel (pressed by two or more) loses motion under 0.4 m/s to friction (0.25 before)
-  for(let i=RS.hb.length-1;i>=0;i--)if(RS.hb[i]._spill)hopSpill(RS.hb[i]);
+  for(let i=RS.hb.length-1;i>=0;i--)if(hopperOutside(RS.hb[i],front))hopSpill(RS.hb[i]);
   stationPaths();
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is pushed over the side wall
   // into the stretched net, where it hangs beside the robot until the bar has passed (netBag)
@@ -1968,6 +2005,8 @@ function netSqueezeOut(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),vl=b.
   o.vx=b.vx+(ux*c-uy*s)*0.8;o.vy=b.vy+(ux*s+uy*c)*0.8;o.vz=0.3;o.squeezedOut=true;RS.squeezed=(RS.squeezed||0)+1;}
 const cadWalls=()=>!!RP._interior&&!!RS.cadHopper&&RS.cadHopper.length>0;   // imported robots only: the built-in ones have no CAD contact fields
 // a hopper fuel that has left the robot (over an open top, out of a gap): loose on the field, moving as it was
+function hopperOutside(o,front){if(!cadWalls()||o.bag)return false;const H=RP.hop,R=BALL_R*.4,fx=RP.frameHX||player.hx-.06,fy=RP.frameHY||player.hy-.06;
+  return o.hy<Math.min(-fy,H.y0)-R||o.hy>Math.max(fy,H.y1)+R||o.hx<Math.min(-fx,H.x0)-R||o.hx>Math.max(fx,front)+R;}
 function hopSpill(o){const b=player,c=Math.cos(b.th),s=Math.sin(b.th),w=b.w||0,rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;hopRemove(o);delete o._spill;
   o.st='air';o.x=b.x+rx;o.y=b.y+ry;o.z=(b.tz||0)+o.hz;o.vx=b.vx+(o.hvx*c-o.hvy*s)-w*ry;o.vy=b.vy+(o.hvx*s+o.hvy*c)+w*rx;o.vz=o.hvz;RS.spilled=(RS.spilled||0)+1;}
 /* Coulomb friction where fuel presses on a wall (foam on plate, mu 0.5): what presses it into the wall (the robot turning
@@ -1981,7 +2020,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   const frontLimit=front-R;if(o.hx>frontLimit){RS.jam=Math.max(RS.jam,o.hx-frontLimit);o.hx=frontLimit;if(o.hvx>0)o.hvx=-o.hvx*e;}
   /* an imported robot with its CAD: its own panels hold the fuel at the sides (hopperCADContact), not the hopper box, so fuel
      leaves through real gaps and a heaped open top spills over the side; out past the frame it is loose on the field */
-  if(cadWalls()){const fy=(RP.frameHY||(RP.hy||0.42)-0.06)+R*0.4,fx=(RP.frameHX||(RP.hx||0.42)-0.06)+R*0.4;
+  if(cadWalls()){
     // a net (or flopper) over the hopper holds the fuel heaped above the rim: it does not roll out over the side walls
     /* a net holds the fuel heaped above the rim; a flopper's cage holds it under the flopper from the robot's own height
        up (its bars are too thin for the CAD field), and the open part of a flopper hopper lets a heap roll out over the side */
@@ -1989,7 +2028,7 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
        (9128's cage) that a 15 cm foam ball cannot pass but the contact field let it bulge through. Fuel leaves over the top */
     {const wt=H.top-R,m=cadWalls()?R+0.01:R;if(o.hz<wt&&o.hx>H.x0-R){if(o.hy<H.y0+m){const v=o.hvy;o.hy=H.y0+m;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>H.y1-m){const v=-o.hvy;o.hy=H.y1-m;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}}   // imports: 1 cm inside the measured sides (side plates and cage bars are not paper-thin)
     const tg=tentGeo(),fz=tg?null:flopZone(),inF=fz&&o.hx>fz.x0,z=tg?netZone():fz?(inF?fz:(RP.flopperNet?netZone():null)):netZone();if(z&&o.hz>(inF?RP.height:z.rim)-R){if(o.hy<z.y0+R){const v=o.hvy;o.hy=z.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}if(o.hy>z.y1-R){const v=-o.hvy;o.hy=z.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
-    if(Math.abs(o.hy)>fy||o.hx<-fx||o.hx>fx&&o.hx>front)o._spill=true;}
+    }
   else{if(o.hy<H.y0+R){const v=o.hvy;o.hy=H.y0+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}
   if(o.hy>H.y1-R){const v=-o.hvy;o.hy=H.y1-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}}
   const fl=hopFloor(o.hx);if(o.hz<fl+R){o.hz=fl+R;if(o.hvz<0)o.hvz=-o.hvz*0.2;o.hvx*=0.992;o.hvy*=0.992;}
@@ -2017,7 +2056,8 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     // Shooter parts have their own contact; the slapdown its own field (hopSlap) where it has one
     RS.cadHopper=RS.cadContacts.filter(c=>!RS.cadShooters.includes(c)&&!(c.F.name==='comp_1'&&slapField()));RS.cadFloor=null;}
   animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
-  RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
+  RS.cadTop=0;RS.cadIntake=null;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();
+    {const B=c.F.bounds,e=c.pose.elements;if(B)for(let k=0;k<8;k++)RS.cadTop=Math.max(RS.cadTop,e[1]*B[k&1?3:0]+e[5]*B[k&2?4:1]+e[9]*B[k&4?5:2]+e[13]);}
     /* the deployed intake's outline from its real surface (sampled once from the CAD field), not its box turned with it:
        the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
        Only what reaches past the bumper counts */
@@ -2025,7 +2065,7 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
       const pts=P||(()=>{const B=c.F.bounds,o=[];for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]])o.push(x,y,z);return o;})();
       for(let i=0;i<pts.length;i+=3){const x=pts[i],y=pts[i+1],z=pts[i+2],px=e[0]*x+e[4]*y+e[8]*z+e[12];if(P&&px<fx)continue;const py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}
       RS.cadIntake=Number.isFinite(A.x1)?A:null;}
-  }RS.cadKey=key;}
+  }RS.cadDeploy=RS.deploy;RS.cadPush=RS.push||0;RS.cadSlide=RS.slide||0;RS.cadKey=key;}
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
 function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
@@ -2036,19 +2076,19 @@ function shooterFuelContact(o){if(!RS.cadShooters?.length||o.bag)return;for(cons
    from 12 cm inside the measured sides outward. Fuel is held inside them, so a plate that stands in from the measured
    hopper (9128's, 6-7 cm in at the front) never shows fuel through it; a cut-out or a cage opening has no face there and
    the CAD contact alone decides. Rebuilt when a mechanism moves the plates (cadKey) */
-function sideFaces(){const C=RS.cadHopper,H=RP.hop;if(!C||!C.length||!H)return null;const key=RS.cadKey+'|'+(RS.slide||0).toFixed(2);if(RS._sf&&(RS._sf.key===key||RS._sf.rp===RP&&(simTime-RS._sf.t<0.5||(RS.slide>0.001&&RS.slide<0.999)||(RS.deploy>0.001&&RS.deploy<0.999))))return RS._sf;   // not while a mechanism is moving, at most twice a second
-  const x0=H.x0,x1=H.x1+(H.ext?H.ext.len*(RS.slide||0):0),z0=H.floor,z1=H.top,st=0.02,nx=Math.max(1,Math.ceil((x1-x0)/st)),nz=Math.max(1,Math.ceil((z1-z0)/st)),lo=new Float32Array(nx*nz).fill(-9),hi=new Float32Array(nx*nz).fill(9);
-  const solid=(x,y,z)=>{for(const c of C)if(shooterFuelDistance(c,x,y,z)<0.006)return true;return false;};
-  for(let i=0;i<nx;i++)for(let k=0;k<nz;k++){const x=x0+(i+.5)*st,z=z0+(k+.5)*st;
-    for(let y=H.y1-0.12;y<=H.y1+0.005;y+=0.005)if(solid(x,y,z)){hi[i*nz+k]=y;break;}
-    for(let y=H.y0+0.12;y>=H.y0-0.005;y-=0.005)if(solid(x,y,z)){lo[i*nz+k]=y;break;}}
-  return RS._sf={key,x0,z0,st,nx,nz,lo,hi,t:simTime,rp:RP};}
-function sideHold(o){if(inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R)return;const F=sideFaces();if(!F)return;const R=BALL_R+0.003,e=0.25;let lo=-9,hi=9;
-  // the tightest face anywhere the ball reaches (its width along the hopper, most of its height)
-  const i0=Math.floor((o.hx-R*0.7-F.x0)/F.st),i1=Math.floor((o.hx+R*0.7-F.x0)/F.st),k0=Math.floor((o.hz-R*0.7-F.z0)/F.st),k1=Math.floor((o.hz+R*0.7-F.z0)/F.st);
-  for(let i=Math.max(0,i0);i<=Math.min(F.nx-1,i1);i++)for(let k=Math.max(0,k0);k<=Math.min(F.nz-1,k1);k++){const j=i*F.nz+k;if(F.lo[j]>lo)lo=F.lo[j];if(F.hi[j]<hi)hi=F.hi[j];}
-  if(o.hy>hi-R&&hi<9){const v=-o.hvy;o.hy=hi-R;if(o.hvy>0)o.hvy=-o.hvy*e;wallGrip(o,0,-1,0,v);}
-  if(o.hy<lo+R&&lo>-9){const v=o.hvy;o.hy=lo+R;if(o.hvy<0)o.hvy=-o.hvy*e;wallGrip(o,0,1,0,v);}}
+function sideFaces(){const C=RS.cadHopper,H=RP.hop;if(!C?.length||!H)return null;
+  if(RS._sf?.contacts===C&&RS._sf.y0===H.y0&&RS._sf.y1===H.y1)return RS._sf.maps;
+  const maps=C.map(c=>({c,F:RobotInterior.sideFaces(c.F,H.y0,H.y1)}));RS._sf={contacts:C,y0:H.y0,y1:H.y1,maps};return maps;}
+function sideHold(o){if(inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R)return;const maps=sideFaces();if(!maps)return;const R=BALL_R+.003,e=.25;
+  for(const {c,F}of maps){const q=c.q.elements,p=c.pose.elements;if(Math.abs(p[10])<.98)continue; // turret/diagonal surfaces keep their full CAD contact
+    const x=q[0]*o.hx+q[4]*o.hz-q[8]*o.hy+q[12],y=-(q[2]*o.hx+q[6]*o.hz-q[10]*o.hy+q[14]),z=q[1]*o.hx+q[5]*o.hz-q[9]*o.hy+q[13];let lo=-9,hi=9;
+    const i0=Math.max(0,Math.floor((x-R*.7-F.x0)/F.st)),i1=Math.min(F.nx-1,Math.floor((x+R*.7-F.x0)/F.st)),k0=Math.max(0,Math.floor((z-R*.7-F.z0)/F.st)),k1=Math.min(F.nz-1,Math.floor((z+R*.7-F.z0)/F.st));
+    for(let i=i0;i<=i1;i++)for(let k=k0;k<=k1;k++){const j=i*F.nz+k;lo=Math.max(lo,F.lo[j]);hi=Math.min(hi,F.hi[j]);}
+    const delta=hi<9&&y>hi-R?hi-R-y:lo>-9&&y<lo+R?lo+R-y:0;if(!delta)continue;
+    const nx=-p[8]*Math.sign(delta),ny=p[10]*Math.sign(delta),nz=-p[9]*Math.sign(delta);o.hx-=p[8]*delta;o.hy+=p[10]*delta;o.hz-=p[9]*delta;
+    const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=(1+e)*vn*nx;o.hvy-=(1+e)*vn*ny;o.hvz-=(1+e)*vn*nz;}wallGrip(o,nx,ny,nz,vn);
+  }
+}
 function hopperCADContact(o){const C=RS.cadHopper;if(!C||!C.length||o.bag)return;
   // in the shooter's ball path the CAD still collides (rollers, ramps, plates are solid) but fuel squeezes 2 cm, so it
   // fits through the gaps the feeder's rollers leave for it, as foam fuel does; it used to pass through them freely
@@ -2236,8 +2276,46 @@ function shotAt(T,d){const n=T.length;if(n<2||d<T[0][1]||d>T[n-1][1])return null
 function solveShot(d,dz,el,SH){SH=SH||RP.shot;const ge=el*100,gz=dz*20,e0=Math.floor(ge),z0=Math.floor(gz),fe=ge-e0,fz=gz-z0;let v=0,tof=0,w=0;
   for(let c=0;c<4;c++){const de=c&1,dd=c>>1,wt=(de?fe:1-fe)*(dd?fz:1-fz);if(wt<1e-6)continue;const r=shotAt(shotTable((e0+de)/100,(z0+dd)/20,SH),d);if(!r)continue;v+=r.v*wt;tof+=r.tof*wt;w+=wt;}
   return w>0?{v:v/w,tof:tof/w}:null;}
+// Cached material points for the intake's swept collision test. Imported fields retain their full CAD extent.
+function intakeMotionPoints(F){if(!F)return null;if(F._motionPoints)return F._motionPoints;if(F.cad){const p=intakeSurface(F.cad);F._motionRadius=0;if(p)for(let i=0;i<p.length;i+=3)F._motionRadius=Math.max(F._motionRadius,Math.hypot(p[i]-F.px,p[i+1]-F.pz));return F._motionPoints=p;}
+  let count=0;for(const d of F.d)if(d<=F.VS*.6)count++;const stride=Math.max(1,Math.ceil(count/4000)),out=[];let n=0;
+  for(let z=0;z<F.NZ;z++)for(let y=0;y<F.NY;y++)for(let x=0;x<F.NX;x++){if(F.d[(z*F.NY+y)*F.NX+x]>F.VS*.6||(n++)%stride)continue;out.push(F.px+F.ox+(x+.5)*F.VS,F.pz+F.oz+(z+.5)*F.VS,-(F.oy+(y+.5)*F.VS));}F._motionRadius=0;for(let i=0;i<out.length;i+=3)F._motionRadius=Math.max(F._motionRadius,Math.hypot(out[i]-F.px,out[i+1]-F.pz));return F._motionPoints=out;
+}
+// The commanded actuator pose is accepted only along a clear swept path. This never translates the chassis or
+// injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
+function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.slide||0;
+  if(d0===d1&&p0===p1&&s0===s1)return 1;const b=player,H=RP.hop,F=RP.intake.type==='slide'||d0===d1?null:slapField(),samples=F?intakeMotionPoints(F):null,angle=window.__slapA||RP.intake.angle||1.92;
+  const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),reach=Math.max(b.contactReach||0,F?(F._motionRadius||.8)+Math.hypot(F.px,F.pz):0,1.3);
+  const m00=cp*co,m10=cp*si,m20=sp,m01=-sr*sp*co-cr*si,m11=-sr*sp*si+cr*co,m21=sr*cp,m02=-cr*sp*co+sr*si,m12=-cr*sp*si-sr*co,m22=cr*cp;
+  const sd=FMAP.sdfT||FMAP.sdfP,nearField=!!sd&&sdfAt(sd,b.x,b.y)<reach;
+  const others=(SPLIT?SPLIT.c.filter(c=>!c.ghost&&c.player!==b).map(c=>c.player):defOn?[defender]:[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<reach+(q.contactReach||.8));
+  const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
+  let ground=false;if(F&&samples){for(let i=0;i<samples.length;i+=3)if(samples[i+1]<.15){ground=true;break;}}else ground=true;
+  const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue];
+  // Ground contact still matters far from structures; skip everything else if no moving surface can reach it.
+  if(!nearField&&!others.length&&!ground&&!fuel.length&&!queue.length)return 1;
+  const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=Math.max(0,bumpAt(wx,wy)-wz-.012);
+    if(nearField&&gridAt(FMAP.minz,wx,wy,65535)/1000<wz&&(!FMAP.top||gridAt(FMAP.top,wx,wy,0)/100>wz))depth=Math.max(depth,-sdfAt(sd,wx,wy));if(depth>limit)return depth;
+    for(const q of others){const c=Math.cos(q.th),s=Math.sin(q.th),dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
+      for(const p of q.parts||[{x0:-q.hx,x1:q.hx,y0:-q.hy,y1:q.hy,z0:0,z1:.5}])if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
+    return depth;};
+  const depthAt=(u,limit)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
+    if(F&&samples)for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
+    else if(linear){const points=intakeSurface(linear.F),e=linear.pose.elements,dx=push-(RS.cadPush||0);if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2];depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),e[1]*x+e[5]*y+e[9]*z+e[13],limit));if(depth>limit)return depth;}}
+    else if(RP.app&&(d0!==d1||p0!==p1)){const x=RP.app.type==='slap'?b.hx+(RP.app.front-b.hx)*clamp((deploy-.35)/.65,0,1):RP.app.front0+push,w=RP.app.hw;
+      for(let y=-w;y<=w;y+=.02)for(const z of [.03,APP_TOP]){depth=Math.max(depth,pointDepth(x,y,z,limit));if(depth>limit)return depth;}}
+    if(H?.ext&&s0!==s1){if(hopper){const points=intakeSurface(hopper.F),e=hopper.pose.elements,dx=H.ext.len*(slide-(RS.cadSlide||0));if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(RP.flopper&&pz>RP.height)continue;depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}
+      else{const front=H.x1+H.ext.len*slide;for(let y=H.y0;y<=H.y1;y+=.02)for(let z=H.ext.floor??H.floor;z<=Math.min(H.top,RP.height);z+=.02){depth=Math.max(depth,pointDepth(front,y,z,limit));if(depth>limit)return depth;}}}
+    // Finite foam compression: an arm can push free fuel, but cannot cross a trapped pile in one control tick.
+    if(F){for(const list of fuelSets)for(const o of list){const x=o.hx-F.px,z=o.hz-F.pz;depth=Math.max(depth,BALL_R-.008-slapDist(F,x*c+z*s,o.hy,-x*s+z*c));if(depth>limit)return depth;}}
+    if(H?.ext&&s1<s0){const front=H.x1+H.ext.len*slide;for(const o of fuel){if(o.hz>H.top+BALL_R)continue;depth=Math.max(depth,o.hx+BALL_R-.008-front);if(depth>limit)return depth;}}
+    return depth;};
+  const travel=Math.max(Math.abs(d1-d0)*angle*(F?._motionRadius||.8),Math.abs(p1-p0),Math.abs(s1-s0)*(H?.ext?.len||0)),u=RobotIntake.limitMotion(travel,depthAt);
+  RS.motionBlocked=u<.9999;if(u<1){RS.deploy=d0+(d1-d0)*u;RS.push=p0+(p1-p0)*u;RS.slide=s0+(s1-s0)*u;if(RP.intake.type==='slide')RS.pushV=(RS.push-p0)/Math.max(dt,1e-6);else RS.armW=-angle*(RS.deploy-d0)/Math.max(dt,1e-6);}return u;
+}
 /* intake / outpost / shooting control, 50 Hz */
 function stepMech(dt){
+  const motionD=RS.deploy||0,motionP=RS.push||0,motionS=RS.slide||0;
   if(!hasMech()){RS.held=0;return;}
   const carried=RS.held+RS.intakeQ.length;player.m=S.mass+carried*BALL_M;player.I=S.moi+carried*BALL_M*0.07; // fuel on the intake and in the hopper is real weight too
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),AG=RP.agitation||{},agSpeed=clamp(AG.speed??1,0.25,3),agPause=clamp(AG.pause??0.05,0,1);
@@ -2301,6 +2379,7 @@ function stepMech(dt){
     // fuel is picked up off the floor only when it is down
     RS.slapSpin=AM.on?AM.roll:RS.want||RS.shoot;   // the rollers run the whole time it shoots (they waited for the agitation delay)
     RS.rollersOn=RS.slapSpin&&RS.deploy>0.95;}
+  if(!robotsEnabled()||battery.brown){RS.deploy=motionD;RS.push=motionP;RS.slide=motionS;RS.pushV=RS.armW=0;RS.rollersOn=RS.slapSpin=false;}else limitIntakeMotion(motionD,motionP,motionS,dt);
   RS.capTok=Math.min(6,RS.capTok+RP.intake.rate*dt);
   // outpost: nose against your own outpost chute with the intake running
   const al=ownAl(),opx=ax(b.x),opy=ay(b.y);
@@ -2563,16 +2642,17 @@ function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.filter(c=>!c.ghost).map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,live=hasMech()&&RS.rollersOn&&RS.deploy>0.85,cap=live&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
-    const it={c,P,cap,live,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
+    const it={c,P,state:RS,profile:RP,slap:RP.kind==='dumper'?slapField():null,cap,live,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5+(b.tz||0);const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   // Bound the airborne broadphase by the actual bodies, intakes and hopper walls. A fixed 0.85 m cutoff let
   // fuel pass through taller imports and robots lifted by terrain before their collision code could run.
   let airTop=APP_TOP;for(let i=0;i<bots.length;i++){const b=bots[i],tz=b.tz||0;airTop=Math.max(airTop,tops[i],APP_TOP+tz);for(const p of b.parts||[])airTop=Math.max(airTop,p.z1+tz);}
+  for(const it of ins)if(it.state.cadTop)airTop=Math.max(airTop,it.state.cadTop+(it.P.tz||0)+(it.P.contactReach||1)*(Math.abs(Math.sin(it.P.pitch||0))+Math.abs(Math.sin(it.P.roll||0))));
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full){GL.length=0;PINNED.length=0;stepHP(dt);}
   for(const o of balls){
-    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop)airVsBots(o,pz,bots,tops,ins,dt0);continue;}
+    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop){airVsBots(o,pz,bots,tops,ins,dt0);if(o.st==='air')airRecoverFuel(o,ins);}continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);
@@ -2597,6 +2677,8 @@ function stepBallsRebuilt(dt0,full){
     // of the front, instead of lying there inside the intake (9128: it sat under the slid-out hopper's front)
     if(!inMouth)for(const it of ins){if(!it.live||it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){const rvx=o.vx-P.vx,rvy=o.vy-P.vy,vf=rvx*it.pc+rvy*it.ps;if(vf<1.2){const k=Math.min(1.2-vf,8*dt);o.vx+=it.pc*k;o.vy+=it.ps*k;o.rvx=o.vx;o.rvy=o.vy;}o.sl=0;break;}}
+    for(const it of ins)if(it!==inMouth&&(Math.abs(it.state.armW||0)>1e-5||Math.abs(it.state.pushV||0)>1e-5)&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){
+      if(it.state.cadContacts?.length)airVsCAD(o,it,dt);else movingIntakeFuel(o,it,dt);const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z>floor+.002)o.st='air';else if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}}
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
     for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}}
     // the walls win over a robot's push, after a little give: a robot or an intake can press fuel up to 3 cm into the
