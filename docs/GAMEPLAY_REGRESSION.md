@@ -64,3 +64,15 @@ Cloudflare integration tests launch local wrangler with fresh temporary D1/KV; n
 Finish the complete primary/supplemental matrix, review every failure, rerun targeted repairs serially, and write a
 coverage/results report with actual evidence and environmental limits. Commit/push any changes and update handoff.
 Owner standing deployment policy remains direct production on main (no preview), if changes need releasing.
+
+### Checkpoint: initial sweep still active
+
+Harness repairs are pushed through 3967eeb. netsetup.test now independently covers ICE credentials/cache/expiry,
+slow/error/malformed fallback, single initialization and route classifications; it passes without claiming a native
+connection. AUTO picker now targets the supported drive/PathPlanner UI instead of removed shoot/skip modes.
+The import-improvements fixture explicitly selects Repeat and checks the current agitation schema (328bd18).
+These browser repairs are queued for the supplemental pass, not yet verified there.
+
+Optional managed-runtime adapter is now saved under tests/support/browser-runtime.mjs, with portable invocation
+instructions in tests/support/README.md. Active initial run still uses its original work/ adapter; no runtime gameplay
+source has changed. Wrangler integration hit a read-only config registry; rerun with writable task-local XDG_CONFIG_HOME.
