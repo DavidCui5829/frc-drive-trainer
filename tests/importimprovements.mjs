@@ -50,14 +50,14 @@ try {
   // Save the material change before checking that value-only edits reuse the completed geometry build.
   await page.evaluate(async () => { if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);window.savedBuild=RI_EDITOR.built; });
   const retest = await page.evaluate(async () => {
-    Object.assign(RI_EDITOR.vals,{cap:55,fireRate:21,shotZ:0.62,agitDelay:0.35,agitSpeed:1.5,agitStroke:60,agitPause:0.12,agitate:true});
+    Object.assign(RI_EDITOR.vals,{cap:55,fireRate:21,shotZ:0.62,agitDelay:0.35,agitSpeed:1.5,agitStroke:60,agitPause:0.12,agitate:true,agitRepeat:true,agitHopper:false});
     __ri.go(4);await __ri.startTest();return {cached:RI_EDITOR.built.out===window.savedBuild.out};
   });
   await page.waitForFunction(() => RI_EDITOR.testing && RP.key===RI_EDITOR.draft.key, null, {timeout:60000});
   const startTime=await page.evaluate(()=>simTime);await page.waitForFunction(t=>simTime>t+.04,startTime,{timeout:5000});
   const live = await page.evaluate(() => { paused=true;return {cap:RP._base.cap,fire:RP.shot.rate,z:RP.shot.z,agitation:RP.agitation,current:ROBOT3D===PV.models[RP.model]}; });
   assert.ok(retest.cached && live.current);assert.equal(live.cap,55);assert.equal(live.fire,21);assert.equal(live.z,0.62);
-  assert.deepEqual(live.agitation,{enabled:true,delay:0.35,speed:1.5,stroke:0.6,pause:0.12,repeat:false});
+  assert.deepEqual(live.agitation,{enabled:true,delay:0.35,speed:1.5,stroke:0.6,pause:0.12,repeat:true,once:false,hopper:false});
   const drift = await page.evaluate(() => { const out=[];
     for(const fuel of [0,55])for(const deg of [0,30,45,90,135])for(const th of [0,.7]){
       const b=makeBot(true);sizeBot(b);b.th=th;b.m=S.mass+fuel*BALL_M;b.I=S.moi+fuel*BALL_M*.07;b.req={type:'auto',fx:2*Math.cos(deg*Math.PI/180),fy:2*Math.sin(deg*Math.PI/180),w:0};

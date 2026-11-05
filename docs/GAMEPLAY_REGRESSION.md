@@ -18,6 +18,7 @@ thresholds. Diagnose failures; do not turn failing checks into passes by suppres
 - Main log: `work/gameplay-full-2026-11-05/suite.log`.
 - Per-test full logs and machine-readable results: `work/gameplay-full-2026-11-05/logs/results.tsv` (sequence,
   failed flag, process exit, arguments, raw log). The suite preserves failures and continues through the matrix.
+- Supplemental auto-continuation is queued in exec session **83882** (`continue-supplemental.py`), gated on the primary exit-code file; it cannot start a browser before the primary suite ends. Supplemental results go to supplemental.log / supplemental-exit-code.txt and the shared raw-log directory.
 - Final exit code will be written to `work/gameplay-full-2026-11-05/exit-code.txt`.
 - Source/build at start: main 5e40dcd; only harness/test-reporting files are being repaired during this initial pass.
   Do not change gameplay source or rebuild mid-pass. Failures requiring simulation changes get an isolated rerun.
