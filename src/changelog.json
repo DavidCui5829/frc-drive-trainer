@@ -3,6 +3,9 @@
   "date": "2026-11-05",
   "title": "Smoother online interactions and server rooms",
   "items": [
+   "Aiming after braking accounts for the steering motors’ response while keeping realistic current limits.",
+   "An approved community robot refreshes the submitter’s robot list promptly.",
+   "Expanded gameplay checks cover driving, intake and hopper motion, shooting, collisions, matches and online synchronization.",
    "Drivebase grip stays consistent when a wheel unloads or the belly rests on a bump. Steering braking obeys the motor current limit, and regenerative braking no longer counts as battery drain.",
    "Intake fuel now responds to turning, sideways acceleration and bumps like fuel in the hopper. A blocked intake clears by pushing the pile instead of moving fuel straight into a distant gap.",
    "Airborne fuel now checks the actual height of robots and sliding hopper walls, so taller imports and robots on bumps keep their collisions.",

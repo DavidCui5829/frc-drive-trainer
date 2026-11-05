@@ -17,7 +17,8 @@ const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server')
 const stop=async c=>{try{srv.kill('SIGTERM');}catch(e){}site.close();process.exit(c);};
 const b=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const R={};const errs=[];
-let roomList=[];
+let roomList=[];const wsOnly=process.argv.includes('--ws-only');
+console.log('COVERAGE',wsOnly?'real local WebSocket only; native PeerJS fallback excluded':'real local WebSocket and native PeerJS fallback');
 async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
   await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\/rooms/.test(u)&&r.request().method()==='GET')return r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({rooms:roomList})});for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});return u.startsWith(SITE)||u.startsWith(RELAY.replace('http','ws'))||/^(data|blob):/.test(u)?r.continue():r.abort();});
   await ctx.addInitScript(([n,rb])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb}));},[name,robot]);
@@ -52,8 +53,9 @@ R.matchAfterAlice=(await status()).rooms.find(r=>r.code===code).match;R.bobSeesM
 R.status=(await status()).rooms;
 // Alice leaves: Bob becomes the leader
 await A.evaluate(()=>netLeave());await B.waitForTimeout(4000);R.bobLeadAfter=await B.evaluate(()=>netAmLead());
-roomList=[];const C=await player('Carl','5829');await C.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await C.waitForTimeout(3500);
-R.fallback=await C.evaluate(()=>({pend:ONL.pend,role:ONL.role,ws:!!(ONL.host&&ONL.host.ws)}));
+if(!wsOnly){roomList=[];const C=await player('Carl','5829');await C.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await C.waitForTimeout(3500);
+R.fallback=await C.evaluate(()=>({pend:ONL.pend,role:ONL.role,ws:!!(ONL.host&&ONL.host.ws)}));}
+else R.fallback={scope:'Native PeerJS fallback excluded by --ws-only'};
 console.log(JSON.stringify(R));await b.close();
-const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws&&!errs.length;
+const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);

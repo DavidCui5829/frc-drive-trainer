@@ -12,7 +12,7 @@ await page.addInitScript(([r,real])=>{localStorage.setItem('drivetrainer5829',JS
 await page.addInitScript(([tg,dd])=>{window.__TGT=tg?JSON.parse(tg):null;window.__D=+dd||0;},[process.env.TGT||'',process.env.D||'']);
 await page.addInitScript(([h,sl,t,nh])=>{window.__HOOD=+h;window.__SLIDE=+sl;window.__TUR=!!t;window.__NOHOOD=!!nh;},[process.env.HOOD||0,process.env.SLIDE??1,process.env.TURRET||'',process.env.NOHOOD||'']);
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
-await page.waitForFunction(()=>(robotUsesCad(RP)?window.__cadLoaded===true:window.__robotLoaded===true)&&FMAP.ready&&(typeof LD==='undefined'||LD.done),null,{timeout:240000});
+await page.waitForFunction(()=>(window.__robotLoaded===true||(window.__cadLoaded===true&&typeof robotUsesCad==='function'&&robotUsesCad(RP)))&&FMAP.ready&&(typeof LD==='undefined'||LD.done),null,{timeout:240000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');await page.waitForTimeout(300);
 await page.addStyleTag({content:'#pausedTag,#toast,#bcast,.hud{display:none!important}'});
 const views=process.env.VIEWS?JSON.parse(process.env.VIEWS):process.env.TOP?{warm:[0.9,0.85,-1.1],top:[0.001,1,0],side:[0,0.05,-1]}:process.env.TURRET?{tleft:[0,0.1,1],tright:[0,0.1,-1],tiso:[-0.9,0.7,1.0]}:{warm:[0.9,0.85,-1.1],right:[0,0.15,-1],left:[0,0.15,1],rear:[-1,0.12,0],front:[1,0.12,0],iso:[0.9,0.85,-1.1]};

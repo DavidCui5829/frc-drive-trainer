@@ -2416,7 +2416,7 @@ function stepShooters(dt){const TT=RP.kind==='turret'&&RP.turrets;if(!TT||TT.len
   for(const k of TUR_KEYS)RS[k]=mine[k];RS.feeding=RS.feeding||RS.tur.some(t=>t.feeding);Object.assign(RS.shot,shot0,{ready});}
 /* drive while shooting: 5829 turns its back to the target (AimAtTarget, 180 deg offset) and wheel-locks when aimed with the stick idle;
    9995 keeps driver control at 0.8 translation / 0.5 rotation and locks when the sticks are idle */
-const AIM_DECEL=8,AIM_LEAD=0.06;   // rad/s^2 the heading loop plans to brake with, s of drivetrain lag (measured: tests/aimstep.mjs)
+const AIM_DECEL=8,AIM_LEAD=0.08;   // rad/s^2 planned braking, s of steering response with current-limited braking (tests/aimstep.mjs)
 function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')return null;
   let vx=-stick.ly*MaxSpeed,vy=-stick.lx*MaxSpeed;const idle=Math.hypot(stick.lx,stick.ly)<1e-6;if(idle){vx=0;vy=0;}
   const op=S.alliance==='red'?Math.PI:0;let fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);

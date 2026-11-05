@@ -121,3 +121,30 @@ below11.4 threshold. jam9995 empties all trials but has intermittent >2.5s gaps;
 out-of-range. Trench identity-based scoring catches one miss among8 in the first lane case (old alliance totals hid it).
 Native PeerJS/UDP tests are blocked by this runtime's network policy; local WS and deterministic protocol coverage
 passed. UX screenshot pass timed out; rerun representative rendering with drawing enabled and inspect artifacts.
+
+### Further repair findings
+
+- Aiming experiment: lead0.08s (was0.06) passes original aimstep thresholds: moving overshoot11.4° vs14.3°
+  tolerance, static settle0.86/1.20/0.88s, no static/strafe overshoot. 0.10s failed the existing static settle limit
+  (1.34s), so it was not selected. Source now uses0.08, pending rebuilt integrated shooter/drive validation.
+- Publishing integration revealed actual submitter-roster staleness: status changes to approved while public list cache
+  remains fresh. refreshStatus now invalidates that cache on status changes so the next picker navigation refreshes;
+  no new polling loop/service, no draft deletion. Existing integration must pass after rebuild.
+- Connected Vercel API read confirmed the real 5829 Server was listed empty at13:47UTC. Direct tunnel CONNECT was
+  rejected403 by this runtime's proxy. Do not interpret that as server failure or native live gameplay validation.
+- Original local WS server test ran its real driving/match authority/leader handoff checks successfully but failed only
+  the blocked PeerJS fallback. tests/serverroom.mjs now has an explicit --ws-only scope flag replacing the work-only copy.
+- All source changes are still pending integrated validation; don't deploy until the focused checks finish.
+
+Fixed-pose hood diagnostic passes original thresholds: straight raised hood stops3mm from the bar, turned4mm;
+retracted controller passes under. The old fixture forced the angle only after physics and allowed automatic
+retraction between samples; tests/hood now isolates the raised collider by holding its actuator state through each tick.
+No game collider was weakened or disabled. Six-load deterministic feed trace (seed5829) passed324/324,11.95/s,
+0.4cm plate penetration, no off-path feeds; original unseeded rare failure remains a documented open investigation.
+
+Active integrated pass: **exec22892**, final-pass.log / final-exit-code.txt, sequence501+. It uses a fresh build
+with source aiming/cache fixes, and covers original aim/stop-shoot/hold/coast thresholds, raised hood, netbar seeds
+5829/1706/604, clean-scene trench trajectory diagnostic, readiness-scoped jam trace, original random feed,
+publishing end-to-end, real2910 interior, contacts/network protocol/custom robots/local WS, shooting, MK5n drills,
+performance and drawing-enabled visual checks. Do not run another browser until it finishes. Earlier jobs62065/69054
+are complete. Changelog updated; final commit/release must follow integrated validation and final results report.

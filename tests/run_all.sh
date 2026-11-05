@@ -28,7 +28,11 @@ unit tests/robotcontacts.test.mjs || fail=1
 unit tests/contactcache.test.mjs || fail=1
 unit tests/snapshotphysics.test.mjs || fail=1
 unit tests/netinterpolation.test.mjs || fail=1
+unit tests/netsetup.test.mjs || fail=1
+unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
+run tests/contactflow.mjs "$D"
+run tests/fuelrubberband.mjs "$D"
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run tests/full.mjs "$D" $r $f; done; done
 run tests/intk.mjs "$D" 5829
 run tests/intk.mjs "$D" 9995
@@ -69,6 +73,7 @@ run tests/stopshoot.mjs "$D"
 run tests/straightcoast.mjs "$D"
 run tests/hubwall.mjs "$D" 5829
 run tests/hubwall.mjs "$D" 9995
+run tests/hood.mjs "$D"
 run tests/online.mjs "$D"
 run tests/online_tabs.mjs "$D"
 run tests/lobby.mjs "$D"
@@ -111,6 +116,7 @@ run tests/robot2910.mjs "$D"
 run tests/fuelhit.mjs "$D" 5829
 run tests/trenchrt.mjs "$D"
 run tests/lbview.mjs "$D"
+run tests/lbscore.mjs "$D"
 run tests/onlinealign.mjs "$D"
 run tests/autostart.mjs "$D" 5829
 run tests/autostart.mjs "$D" 9995
@@ -127,6 +133,7 @@ run tests/pin.mjs "$D"
 run tests/fouls.mjs "$D"
 run tests/refsync.mjs "$D"
 run tests/stressroom.mjs "$D"
+run tests/serverroom.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1
 unit tests/api/turn.test.cjs || fail=1

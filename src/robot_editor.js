@@ -911,7 +911,8 @@ async function submit(){const d=E.draft;if(!d||E.busy)return;const by=clean(($('
   catch(e){status('Could not submit: '+h(e.message||e),true);}finally{busy(false);render();}}
 async function saveSub(d){await riPut('drafts',d.key,d);const ix=draftIndex();if(ix[d.key]){ix[d.key].sub=d.sub;saveIndex(ix);}}
 async function refreshStatus(){const d=E.draft;if(!d||!d.sub||!d.sub.id)return;
-  try{const r=await fetch(netApi('robots?status='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)));if(!r.ok)return;const j=await r.json();d.sub.status=j.status;d.sub.why=j.why||'';await saveSub(d);if(mScreen==='rimport')render();}catch(e){}}
+  try{const r=await fetch(netApi('robots?status='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)));if(!r.ok)return;const j=await r.json();if(d.sub.status!==j.status)commAt=0;   // a changed approval must refresh the next robot picker, even inside its normal cache interval
+    d.sub.status=j.status;d.sub.why=j.why||'';await saveSub(d);if(mScreen==='rimport')render();}catch(e){}}
 async function withdraw(){const d=E.draft;if(!d||!d.sub||E.busy)return;busy(true,'Withdrawing…');
   try{const r=await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('HTTP '+r.status);
     d.sub=null;await saveSub(d);status('Withdrawn.');}catch(e){status('Could not withdraw: '+h(e.message||e),true);}finally{busy(false);render();}}

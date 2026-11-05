@@ -12,7 +12,7 @@ const browser=await chromium.launch({ executablePath: process.env.CHROME_PATH ||
 async function shots(dir){const p=await browser.newPage({viewport:{width:640,height:440}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
   await p.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
   await p.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,field:'rebuilt',askedName:true,quality:'high',robot:r,uiOff:true}));},rob);
-  await p.goto('file://'+path.resolve(dir)+'/index.html',{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>(robotUsesCad(RP)?window.__cadLoaded===true:window.__robotLoaded===true)&&FMAP.ready&&LD.done,null,{timeout:240000});
+  await p.goto('file://'+path.resolve(dir)+'/index.html',{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>(window.__robotLoaded===true||(window.__cadLoaded===true&&typeof robotUsesCad==='function'&&robotUsesCad(RP)))&&FMAP.ready&&LD.done,null,{timeout:240000});
   await p.evaluate(()=>{closeMenu();startFromMenu('free');const P=player;P.x=8.27;P.y=4.03;P.th=0;P.vx=P.vy=P.w=0;piecesOn=false;spawnBalls();rebuildBallMesh();});
   await p.addStyleTag({content:'#hudToggle,.hud,#toast{display:none!important}'});const out=[];
   for(const [c,t] of Object.values(VIEWS)){await p.evaluate(([c,t])=>{const P=player;window.__camHold=true;const cam=__sim.camera;cam.position.copy(fp(P.x+c[0],P.y+c[1],c[2]));cam.lookAt(fp(P.x+t[0],P.y+t[1],t[2]));cam.fov=34;cam.updateProjectionMatrix();},[c,t]);
