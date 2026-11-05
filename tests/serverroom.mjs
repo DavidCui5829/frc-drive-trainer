@@ -52,8 +52,10 @@ R.matchAfterAlice=(await status()).rooms.find(r=>r.code===code).match;R.bobSeesM
 R.status=(await status()).rooms;
 // Alice leaves: Bob becomes the leader
 await A.evaluate(()=>netLeave());await B.waitForTimeout(4000);R.bobLeadAfter=await B.evaluate(()=>netAmLead());
+// Bob leaves too, mid-match: the empty room ends its match, so Host can hand it out again
+await B.evaluate(()=>netLeave());{let r0=null;for(let k=0;k<20;k++){await B.waitForTimeout(500);r0=(await status()).rooms.find(r=>r.code===code);if(r0&&!r0.drivers&&!r0.match)break;}R.emptyAfter=r0&&{drivers:r0.drivers,match:r0.match};}
 roomList=[];const C=await player('Carl','5829');await C.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await C.waitForTimeout(3500);
 R.fallback=await C.evaluate(()=>({pend:ONL.pend,role:ONL.role,ws:!!(ONL.host&&ONL.host.ws)}));
 console.log(JSON.stringify(R));await b.close();
-const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws&&!errs.length;
+const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);
