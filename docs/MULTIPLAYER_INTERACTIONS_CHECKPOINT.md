@@ -1,6 +1,10 @@
+> **Production authorization:** the owner now requires direct deployment to the main Vercel and Cloudflare sites
+> after testing, with no further previews. The previous preview gate is superseded. The tested multiplayer update
+> is being released from this branch to `main`; production details will be recorded after verification.
+
 # Multiplayer interactions — 2026-11-05
 
-## Current release status
+## Historical preview release status (superseded by production authorization below)
 
 - **Preview READY and verified:** https://drive-trainer-5829-multiplayer-review.vercel.app/
 - Deployment `dpl_wvqctcBXaHFkssFuiXYh49pFwrv1`, target **preview** (`null`), build **`5b11d9161f31`**, app **1.310**.
@@ -13,7 +17,7 @@
 - Code/changelog/tests committed and pushed. A later handoff-only commit records these deployment details; it does
   not change the deployed simulation. Full test/benchmark details and environmental limits are below.
 - **Production unchanged:** deployment `dpl_A2EqheTZaFQkB8YEcWVQheTvKuDQ` still owns drive-trainer-5829.vercel.app;
-  main is still `7908182`. Preserve the owner's preview-before-physics-release workflow.
+  main was `7908182` at preview verification. The owner subsequently authorized direct production deployment.
 
 
 ## Active request

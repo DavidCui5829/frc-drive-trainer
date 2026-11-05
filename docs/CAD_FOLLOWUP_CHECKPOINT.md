@@ -1,3 +1,6 @@
+> **Historical checkpoint:** its preview/approval gate was superseded on Nov 5 by the owner's instruction to deploy
+> tested changes directly to the main Vercel and Cloudflare sites. See CLAUDE.md for current deployment policy.
+
 # CAD follow-up checkpoint — 2026-11-02
 
 ## Scope and constraints

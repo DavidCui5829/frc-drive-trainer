@@ -1,3 +1,6 @@
+> **Current deployment policy (owner, Nov 5):** test, commit and deploy directly to production on Vercel and
+> Cloudflare. No more preview deployments or preview approval. This supersedes historical review gates below.
+
 > **Nov 5 multiplayer follow-up:** current work starts from main `7908182`, on
 > `codex/multiplayer-interactions`. See [MULTIPLAYER_INTERACTIONS_CHECKPOINT.md](MULTIPLAYER_INTERACTIONS_CHECKPOINT.md)
 > for current implementation, validation and preview status. The older deployment statements below describe Nov 3.
