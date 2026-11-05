@@ -38,3 +38,5 @@ Reduced motion keeps real state changes immediate and skips utility movement. Th
 `node tests/motion-controls.mjs` passes the shipped utility module in a finite VM fixture: exact source anchoring, shortcut fallback, Builder dialog reveal, interruption/style cleanup, unchanged handler returns/messages, warning exclusion, no gameplay pulse, reduced motion and absence of added timers/RAF.
 
 Navigation geometry and press/stagger behavior are covered separately by the panel/home motion checks owned by their modules. Final rendered browser results should be taken from the current build's UI review suite; the VM fixture is not a claim of physical-device animation smoothness.
+
+The built-app `tests/menu-polish.mjs` run also passed actual card/panel expansion, reverse, interrupted navigation and reduced motion, alongside code editing, exact main-menu highlight and loader alignment. Final room and Multiplayer regressions passed after the pagination spacing correction. Screenshots are under `dist/ui-review/polish-*`; physical-device frame smoothness remains outside these checks.

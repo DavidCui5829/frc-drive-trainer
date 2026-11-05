@@ -106,4 +106,8 @@ try{
  await page.evaluate(()=>netLeave(true));assert.equal(await page.evaluate(()=>RoomAccess.pendingCount),0,'Leaving clears every pending request');
  assert.ok(publications.some(body=>body.privacy==='private'),'Directory receives real private metadata');assert.deepEqual(errors,[]);
  console.log('ROOM UI + PRIVATE ADMISSION VERIFIED: compact public/private list, unavailable state, focus retention, real original robot admission after approve, deny/timeout/disconnect/match/queue/leave guards. Peer transport/API are fixtures; remote reachability is not certified.');
+}catch(error){
+ await page.screenshot({path:path.join(out,'rooms-failure.png')}).catch(()=>{});
+ const state=await page.evaluate(()=>Object.fromEntries(['scr-online-menu','roomDirectory','roomBrowserList','onlineDriverName','netCodeIn','netHost','onlineHostPrivate'].map(id=>{const node=document.getElementById(id);return [id,{rect:node.getBoundingClientRect().toJSON(),scrollHeight:node.scrollHeight,clientHeight:node.clientHeight}];}))).catch(()=>({}));
+ fs.writeFileSync(path.join(out,'rooms-failure.json'),JSON.stringify(state,null,2));throw error;
 }finally{await browser.close();}

@@ -1,6 +1,8 @@
 /* Late spacing corrections for neutral menu surfaces; gameplay and Elastic stay unchanged. */
 #menu :is(#homeList,#homeSubmenu) .mitem{padding:8px 16px}
-#menu #scr-online-menu .inline-room-directory .room-browser-row{gap:16px}
+#menu #scr-online-menu .inline-room-directory .room-browser-row{gap:16px;padding:8px 0}
+#menu #scr-online-menu .multiplayer-host-actions{flex-direction:row;gap:8px}
+#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{flex:1;min-width:0;width:auto;padding:8px;font-size:24px;white-space:nowrap}
 #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:8px}
 #menu #scr-online-menu .inline-room-directory .room-empty{margin:8px 0 16px}
 
@@ -39,7 +41,7 @@
 .builder-saved-drafts .ri-d button{margin-left:8px}
 
 @media(max-height:850px),(max-width:700px){
- #menu #scr-online-menu .inline-room-directory .room-browser-row{gap:8px}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row{gap:8px;padding:4px 0}
  #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:4px}
  #menu #scr-online-menu .inline-room-directory .room-empty{margin:4px 0 8px}
 }
@@ -69,6 +71,8 @@
  .builder-export-help>header{padding:16px;gap:8px}
  .builder-export-help-body{padding:16px}
 }
+@media(max-width:719px){#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{font-size:21px}}
+@media(max-width:359px){#menu #scr-online-menu .multiplayer-host-actions{flex-direction:column}}
 @media(max-height:800px) and (min-width:701px){
  #menu #scr-rimport[data-builder-step="0"] #riPanel{padding:16px;gap:8px}
  #menu #scr-rimport #builderIntake .builder-identity-fields,
