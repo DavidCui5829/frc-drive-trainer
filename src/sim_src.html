@@ -1742,7 +1742,7 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H|
   if(!RobotIntake.atInlet({hx:x,hy:yc,hz:z},T))return false;
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-yc,q.hz-z)<2*BALL_R)return false;
   if(Q.length>=2*Math.max(2,Math.floor((T.y1-T.y0+2*BALL_R)/0.15))&&Q.some(q=>(q.stuckT||0)>0.25))return false;   // backed up against the hopper: at most two rows across the rollers (2910's channel filled with 12 fuel against a full hopper); fuel flowing through is not limited
-  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:yc,hz:z,hvx:((o.vx||0)-b.vx)*c+((o.vy||0)-b.vy)*s+(b.w||0)*y,hvy:-((o.vx||0)-b.vx)*s+((o.vy||0)-b.vy)*c-(b.w||0)*x,hvz:o.vz||0});Q.push(o);return true;}
+  Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:yc,hz:z,hvx:((o.vx||0)-b.vx)*c+((o.vy||0)-b.vy)*s+(b.w||0)*y,hvy:-((o.vx||0)-b.vx)*s+((o.vy||0)-b.vy)*c-(b.w||0)*x,hvz:o.vz||0,stuckT:0,prBest:null,room:null,roomAt:null,noRoom:false,reject:false});Q.push(o);return true;}
 function intakeRelease(o){o.reject=false;o.stuckT=0;o.prBest=null;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
   {const v=Math.hypot(o.hvx||0,o.hvy||0,o.hvz||0);if(v>2.5){const k=2.5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}if((o.hvz||0)>1)o.hvz=1;}   // let go by the rollers: no launch
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry+(o.hvx||0)*c-(o.hvy||0)*s,vy:b.vy+(b.w||0)*rx+(o.hvx||0)*s+(o.hvy||0)*c,vz:o.hvz||0,from:null,sl:0});}
@@ -1753,7 +1753,8 @@ function intakeLooseContact(o){if(!RS.intakeQ.length)return;const b=player,c=Mat
 }
 function intakeStorageClear(o){const F=slapField();if(!F)return true;const th=slapAngle(),c=Math.cos(th),s=Math.sin(th),rx=o.hx-F.px,rz=o.hz-F.pz;return slapDist(F,rx*c+rz*s,o.hy,-rx*s+rz*c)>=BALL_R;}
 function intakeWithinHopper(o){const H=RP.hop,R=BALL_R;return o.hx>=storageRear(o.hy,o.hz)&&o.hx<=hopFront()-R&&o.hy>=H.y0+R&&o.hy<=H.y1-R&&o.hz>=hopFloor(o.hx)+R&&o.hz<=hopCeil(o.hx,o.hy);}
-function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(dt>.002001){stepIntake(dt/2,false);stepIntake(dt/2,handoff);return;}const R=BALL_R,T=intakeThroat();
+function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,60)){const Q=RS.intakeQ;if(!Q.length)return;if(dt>.002001){stepIntake(dt/2,false,aw);stepIntake(dt/2,handoff,aw);return;}const R=BALL_R,T=intakeThroat(),b=player,c=Math.cos(b.th),s=Math.sin(b.th),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),w=b.w||0;
+  const alx=(RS.ax||0)*c+(RS.ay||0)*s,aly=-(RS.ax||0)*s+(RS.ay||0)*c,gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
   for(let i=0;i<Q.length;i++){const o=Q[i];
     // fuel lodged against a full hopper (stuck 0.25 s) stays wedged between the rollers when they stop, as it does on a
     // real robot: it feeds in once there is room (after shooting) and leaves only on an outtake or when the intake comes
@@ -1761,12 +1762,15 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     const lodged=(o.stuckT||0)>0.25&&!o.reject&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);
     if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){intakeRelease(o);Q.splice(i--,1);continue;}
     if(!RS.rollersOn){o.hvx=o.hvy=o.hvz=0;continue;}
-    o.hvz-=GRAV*dt;o.hvx-=((RS.ax||0)*Math.cos(player.th)+(RS.ay||0)*Math.sin(player.th))*dt;
+    // The intake and hopper share the robot frame: side acceleration, turning and bump tilt act on both.
+    // Keep angular acceleration fixed across substeps; dividing the same change in yaw rate twice doubled it.
+    const fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
+    o.hvx+=fx*dt;o.hvy+=fy*dt;o.hvz+=gz*dt;
     o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;
     RobotIntake.contact(o,T,dt,true,o.reject?-1.5:intakeSurfaceSpeed());
     if(o.reject&&RobotIntake.progress(o,T)<-0.02){intakeRelease(o);Q.splice(i--,1);continue;}   // out of the mouth onto the carpet
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
-    shooterFuelContact(o);const pk=(o.stuckT||0)>0.25?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // the contact does not bounce; once stuck (0.25 s without progress) it no longer shoves the full pile, which kept 1706's netted top layer rolling at 11-16 cm/s
+    shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
     for(let j=i+1;j<Q.length;j++)RobotIntake.fuelContact(o,Q[j]);
     const inside=intakeWithinHopper(o),canIn=inside&&o.hx<T.ax-R&&RS.capTok>=1&&intakeStorageClear(o);
     // The channel is one fuel high (the upper roller above it) and ends at the hopper: fuel lifted by the fuel behind it
@@ -1780,16 +1784,16 @@ function stepIntake(dt,handoff=true){const Q=RS.intakeQ;if(!Q.length)return;if(d
     // into the hopper at 5 m/s at most: it kept the rollers' speed (up to ~10 m/s) and ricocheted
     // around the hopper, knocking the pile about
     if(handoff&&canIn){{const v=Math.hypot(o.hvx,o.hvy,o.hvz);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}}o.st='held';o.justIntaked=true;RS.hb.push(o);heldSync();RS.capTok--;Q.splice(i--,1);onIntake();continue;}
-    // stuck in the channel (not moving on for 0.25 s): the hopper is physically full there and the intake stops taking
-    // fuel (RS.chanFull); it pushes the rest along the floor. Before, the channel counted toward the capacity number, so with the hopper physically full at 49
+    // A stalled inlet is full only if the capacity is reached or the hopper has no usable space. Backpressure stops
+    // accepting fuel (RS.chanFull); it pushes the rest along the floor. Before, the channel counted toward the capacity number, so with the hopper physically full at 49
     // of 55 (2910) the intake held six more fuel and dropped them all when it stopped
     {const pr=RobotIntake.progress(o,T);if(pr>(o.prBest??-9)+0.002){o.prBest=pr;o.stuckT=0;}else o.stuckT=(o.stuckT||0)+dt;
-      // waiting at the channel's end: full only if the hopper has no room for it (9128 is physically full at ~85 of 114, and
-      // the fuel hung in the intake); with room it is handed in there (without that check, a fuel wedged at the end after
-      // shooting kept the intake 'full' with an empty hopper: the intake stopped working)
+      // Probe for usable space at the channel's end (9128 can be physically full at ~85 of 114). After shooting, a
+      // remaining pocket releases the pile's backpressure so the inlet can clear through physical contact again.
       const atEnd=pr>=T.length-0.02;if(atEnd&&o.stuckT>0.6&&simTime-(o.roomAt??-9)>=0.05){o.roomAt=simTime;o.room=hopSpot(o.hy);}else if(!atEnd||o.stuckT<=0.6)o.room=null;const room=o.room;   // the search: every 50 ms
-      if(room&&RS.capTok>=1&&RS.held<RP.cap){Object.assign(o,{st:'held',hx:room[0],hy:room[1],hz:room[2],hvx:0,hvy:0,hvz:0,stuckT:0,prBest:null,room:null,roomAt:null});o.justIntaked=true;RS.hb.push(o);heldSync();RS.capTok--;Q.splice(i--,1);onIntake();continue;}
-      const noRoom=atEnd&&o.stuckT>0.6&&!room;
+      // Free space is evidence that the pile can yield, not a destination to teleport into. Retry through contact
+      // forces and use the normal, position-preserving handoff only after the fuel actually clears the opening.
+      const noRoom=atEnd&&o.stuckT>0.6&&!room;o.noRoom=noRoom;
       if(o.stuckT>0.6&&(RS.held>=RP.cap*0.9||noRoom))RS.chanFull=simTime;
       // against a full hopper the rollers roll it back out of the mouth instead of keeping it wedged above the intake
       // (only when really full: from 80 % and a quarter second it also threw out fuel that would still have gone in)

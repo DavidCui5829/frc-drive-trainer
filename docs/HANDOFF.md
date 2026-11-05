@@ -1,3 +1,7 @@
+> **Nov 5 intake/hopper follow-up:** see [INTAKE_HOPPER_REVIEW.md](INTAKE_HOPPER_REVIEW.md), on
+> `codex/intake-hopper-review`, based on main `4c37450`. Missing intake frame forces and a stalled-ball teleport
+> are fixed, with new numerical regressions; serial application checks and release are in progress.
+
 > **Nov 5 physics review:** the multiplayer update is deployed to production (`e43f5a8`, build `b94178f37e77`),
 > Vercel deployment `dpl_8DUyFNmjqRtydpKLipBwa9hsFVUg`; Cloudflare Worker and Pages checks both succeeded.
 > The subsequent physics review and release checkpoint is on `codex/physics-review`; see [PHYSICS_REVIEW.md](PHYSICS_REVIEW.md).
