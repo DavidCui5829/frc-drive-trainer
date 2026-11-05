@@ -8,6 +8,10 @@ try{
  const res=await mf.dispatchFetch('https://site/api/room-link?code=TEST',{headers:{Upgrade:'websocket',Cookie:'private',Authorization:'secret'}});assert.equal(res.status,101);assert.ok(res.webSocket);const ws=res.webSocket;ws.binaryType='arraybuffer';ws.accept();
  const once=type=>new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error(type+' timeout')),3000);ws.addEventListener(type,e=>{clearTimeout(t);resolve(e);},{once:true});});
  let got=once('message');ws.send('hello');assert.equal((await got).data,'hello');got=once('message');ws.send(new Uint8Array([0,255,21,42]).buffer);const binary=(await got).data;assert.deepEqual([...new Uint8Array(binary.arrayBuffer?await binary.arrayBuffer():binary)],[0,255,21,42]);got=once('close');ws.close(1000,'leaving');assert.equal((await got).code,1000);
+ // Also use an actual network WebSocket handshake, not just dispatchFetch's in-process upgrade response.
+ const address=await mf.ready,client=new WebSocket(String(address).replace(/^http/,'ws')+'api/room-link?code=TEST');client.binaryType='arraybuffer';
+ const event=type=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('network '+type+' timeout')),3000);client.addEventListener(type,e=>{clearTimeout(timer);resolve(e);},{once:true});client.addEventListener('error',()=>{clearTimeout(timer);reject(Error('network WebSocket failed'));},{once:true});});
+ await event('open');let reply=event('message');client.send(new Uint8Array([1,0,255,42]).buffer);assert.deepEqual([...new Uint8Array((await reply).data)],[1,0,255,42]);reply=event('close');client.close(1000,'done');assert.equal((await reply).code,1000);
  assert.equal((await mf.dispatchFetch('https://site/api/room-link?code=TEST')).status,426);assert.equal((await mf.dispatchFetch('https://site/api/room-link?code=NONE',{headers:{Upgrade:'websocket'}})).status,404);
  console.log('PASS real Worker room gateway: D1 lookup, WebSocket upgrade, text/binary frames, close and credential isolation ERRORS []');
 }finally{await mf.dispose();}

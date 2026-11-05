@@ -1,6 +1,9 @@
-> **Active Nov 5 online collision follow-up:** read [COLLISION_REVIEW.md](COLLISION_REVIEW.md). Work in progress on
-> `codex/collision-stability`; not deployed yet. Preserve the v1.336 gameplay/server fixes. Owner now reports online
-> bouncing/spinning and friend connection failure from Vercel on both school Wi-Fi and hotspot.
+> **Latest Nov 5 online collision/server connection review:** scoped code and all 19 targeted acceptance checks are
+> complete. Read [COLLISION_REVIEW.md](COLLISION_REVIEW.md) and its results ledger before further physics changes.
+> Source: `codex/collision-stability`, based on production `a0af77f`; release target v1.339, direct main Vercel + Cloudflare.
+> The release process records provider status, commit and build in `work/collision-review-2026-11-05/production-release-state.json`.
+> If the work folder was not transferred, verify main's Cloudflare checks and Vercel's live version before deploying again.
+> The friend's actual device is still unverified; ask them to reload and retry the current room list after release.
 
 > **Latest gameplay regression (Nov5):** full146-invocation baseline and supplemental/targeted checks completed.
 > Read [GAMEPLAY_REGRESSION.md](GAMEPLAY_REGRESSION.md) and its results ledger for exact outcomes, repaired fixtures,

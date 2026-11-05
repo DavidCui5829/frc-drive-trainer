@@ -1,0 +1,475 @@
+{
+  "baseCommit": "a0af77feadd6d7f81cdb50a910d237fb268ea2a4",
+  "date": "2026-11-05",
+  "uniqueChecks": 19,
+  "latest": [
+    {
+      "command": "tests/robotcontacts.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/001-robotcontacts.test.mjs.log"
+    },
+    {
+      "command": "tests/contactcache.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/002-contactcache.test.mjs.log"
+    },
+    {
+      "command": "tests/netcontacts.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/001-netcontacts.test.mjs.log"
+    },
+    {
+      "command": "tests/drivephysics.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/004-drivephysics.test.mjs.log"
+    },
+    {
+      "command": "tests/fuelphysics.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/005-fuelphysics.test.mjs.log"
+    },
+    {
+      "command": "tests/netsetup.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/006-netsetup.test.mjs.log"
+    },
+    {
+      "command": "tests/netinterpolation.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/007-netinterpolation.test.mjs.log"
+    },
+    {
+      "command": "tests/serverselection.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/008-serverselection.test.mjs.log"
+    },
+    {
+      "command": "tests/serverjoin.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/009-serverjoin.test.mjs.log"
+    },
+    {
+      "command": "tests/serverlink.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/010-serverlink.test.mjs.log"
+    },
+    {
+      "command": "tests/cfroomlink.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/final-checks/001-cfroomlink.test.mjs.log"
+    },
+    {
+      "command": "tests/cfedge.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/012-cfedge.test.mjs.log"
+    },
+    {
+      "command": "tests/contactflow.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/002-contactflow.mjs.log"
+    },
+    {
+      "command": "tests/netinteractions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/contact-continuity/002-netinteractions.mjs.log"
+    },
+    {
+      "command": "tests/netstable.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/002-netstable.mjs.log"
+    },
+    {
+      "command": "tests/fuelrubberband.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/016-fuelrubberband.mjs.log"
+    },
+    {
+      "command": "tests/serverroom.mjs dist --ws-only",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/004-serverroom.mjs.log"
+    },
+    {
+      "command": "tests/netinputbuffer.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/001-netinputbuffer.test.mjs.log"
+    },
+    {
+      "command": "tests/netcollisions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/003-netcollisions.mjs.log"
+    }
+  ],
+  "invocations": [
+    {
+      "command": "tests/robotcontacts.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/001-robotcontacts.test.mjs.log"
+    },
+    {
+      "command": "tests/contactcache.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/002-contactcache.test.mjs.log"
+    },
+    {
+      "command": "tests/netcontacts.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/003-netcontacts.test.mjs.log"
+    },
+    {
+      "command": "tests/drivephysics.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/004-drivephysics.test.mjs.log"
+    },
+    {
+      "command": "tests/fuelphysics.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/005-fuelphysics.test.mjs.log"
+    },
+    {
+      "command": "tests/netsetup.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/006-netsetup.test.mjs.log"
+    },
+    {
+      "command": "tests/netinterpolation.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/007-netinterpolation.test.mjs.log"
+    },
+    {
+      "command": "tests/serverselection.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/008-serverselection.test.mjs.log"
+    },
+    {
+      "command": "tests/serverjoin.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/009-serverjoin.test.mjs.log"
+    },
+    {
+      "command": "tests/serverlink.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/010-serverlink.test.mjs.log"
+    },
+    {
+      "command": "tests/cfroomlink.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/011-cfroomlink.test.mjs.log"
+    },
+    {
+      "command": "tests/cfedge.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/012-cfedge.test.mjs.log"
+    },
+    {
+      "command": "tests/contactflow.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/013-contactflow.mjs.log"
+    },
+    {
+      "command": "tests/netinteractions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/014-netinteractions.mjs.log"
+    },
+    {
+      "command": "tests/netstable.mjs dist",
+      "passed": false,
+      "exitCode": 1,
+      "log": "work/collision-review-2026-11-05/logs/015-netstable.mjs.log"
+    },
+    {
+      "command": "tests/fuelrubberband.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/016-fuelrubberband.mjs.log"
+    },
+    {
+      "command": "tests/serverroom.mjs dist --ws-only",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/logs/017-serverroom.mjs.log"
+    },
+    {
+      "command": "tests/netinputbuffer.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/001-netinputbuffer.test.mjs.log"
+    },
+    {
+      "command": "tests/netstable.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/002-netstable.mjs.log"
+    },
+    {
+      "command": "tests/netcollisions.mjs dist",
+      "passed": false,
+      "exitCode": 1,
+      "log": "work/collision-review-2026-11-05/rechecks/003-netcollisions.mjs.log"
+    },
+    {
+      "command": "tests/serverroom.mjs dist --ws-only",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/rechecks/004-serverroom.mjs.log"
+    },
+    {
+      "command": "tests/cfroomlink.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/final-checks/001-cfroomlink.test.mjs.log"
+    },
+    {
+      "command": "tests/netcollisions.mjs dist",
+      "passed": false,
+      "exitCode": 1,
+      "log": "work/collision-review-2026-11-05/final-checks/002-netcollisions.mjs.log"
+    },
+    {
+      "command": "tests/netcollisions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/contact-continuity/001-netcollisions.mjs.log"
+    },
+    {
+      "command": "tests/netinteractions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/contact-continuity/002-netinteractions.mjs.log"
+    },
+    {
+      "command": "tests/netcontacts.test.mjs",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/001-netcontacts.test.mjs.log"
+    },
+    {
+      "command": "tests/contactflow.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/002-contactflow.mjs.log"
+    },
+    {
+      "command": "tests/netcollisions.mjs dist",
+      "passed": true,
+      "exitCode": 0,
+      "log": "work/collision-review-2026-11-05/cached-contacts/003-netcollisions.mjs.log"
+    }
+  ],
+  "collisionScenarios": [
+    {
+      "scenario": "straight push",
+      "report": [
+        {
+          "side": 0,
+          "frames": 175,
+          "rtt": 120,
+          "dropped": 21,
+          "maxW": 0,
+          "hostRemoteW": 0,
+          "maxStep": 0.016147661425259585,
+          "maxStepPer60Hz": 0.023548848998476955,
+          "backStep": 0,
+          "end": {
+            "t": 2896.3000000044703,
+            "x": 10.364702850568621,
+            "y": 4,
+            "th": 0,
+            "vx": 1.0408225997960732e-08,
+            "vy": 0,
+            "w": 0,
+            "bx": 9.483962409124091,
+            "by": 4,
+            "bth": 0,
+            "bw": 0,
+            "bvx": 1.0189267698545948e-08,
+            "bvy": 0
+          }
+        },
+        {
+          "side": 1,
+          "frames": 177,
+          "delay": 134.76687026994395,
+          "rtt": 140.334038998349,
+          "dropped": 8,
+          "maxW": 0,
+          "hostRemoteW": 0,
+          "maxStep": 0.03291966449953598,
+          "maxStepPer60Hz": 0.03285395658050024,
+          "backStep": 0,
+          "end": {
+            "t": 2928.39999999851,
+            "x": 9.484038925755263,
+            "y": 4,
+            "th": 0,
+            "vx": -0.0005099021158694572,
+            "vy": 0,
+            "w": 0,
+            "bx": 10.364700317382812,
+            "by": 4,
+            "bth": 0,
+            "bw": 0,
+            "bvx": 0,
+            "bvy": 0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "offset push",
+      "report": [
+        {
+          "side": 0,
+          "frames": 175,
+          "rtt": 120,
+          "dropped": 39,
+          "maxW": 0.2667984614916191,
+          "hostRemoteW": 0.43034358507214343,
+          "maxStep": 0.016327516400435487,
+          "maxStepPer60Hz": 0.02441030634899848,
+          "backStep": 0,
+          "end": {
+            "t": 2895.6999999955297,
+            "x": 10.35132411388013,
+            "y": 3.9360424300866916,
+            "th": -0.08121087173447009,
+            "vx": 9.837648631195506e-09,
+            "vy": -8.006850230534741e-10,
+            "w": 1.5351819636665831e-25,
+            "bx": 9.487480275755926,
+            "by": 4.177860936500842,
+            "bth": -0.08081821780970298,
+            "bw": -3.521656337084401e-26,
+            "bvx": 9.789669758074497e-09,
+            "bvy": -1.9715966858881423e-11
+          }
+        },
+        {
+          "side": 1,
+          "frames": 177,
+          "delay": 144.5845864656564,
+          "rtt": 117.58867910874396,
+          "dropped": 15,
+          "maxW": 0.01000544589813706,
+          "hostRemoteW": 0,
+          "maxStep": 0.046153371217751246,
+          "maxStepPer60Hz": 0.04395559163595357,
+          "backStep": -0.0009251596421453456,
+          "end": {
+            "t": 2928.3000000044703,
+            "x": 9.487548463461456,
+            "y": 4.177903179072105,
+            "th": -0.08079953355883195,
+            "vx": -0.0008783504775578953,
+            "vy": 2.698314095548186e-05,
+            "w": 3.368677093782002e-05,
+            "bx": 10.351300239562988,
+            "by": 3.936000108718872,
+            "bth": -0.0812000036239624,
+            "bw": 0,
+            "bvx": 0,
+            "bvy": 0
+          }
+        }
+      ]
+    },
+    {
+      "scenario": "opposing drivers",
+      "report": [
+        {
+          "side": 0,
+          "frames": 176,
+          "rtt": 120,
+          "dropped": 58,
+          "maxW": 0,
+          "hostRemoteW": 0,
+          "maxStep": 0.021683259107996733,
+          "maxStepPer60Hz": 0.021133780814380863,
+          "backStep": -0.021683259107996733,
+          "end": {
+            "t": 2912.7999999970198,
+            "x": 8.171229569287886,
+            "y": 4,
+            "th": 0,
+            "vx": 1.1235140083999782e-09,
+            "vy": 0,
+            "w": 0,
+            "bx": 7.291230569287878,
+            "by": 4,
+            "bth": 0,
+            "bw": 0,
+            "bvx": 1.1235140083999757e-09,
+            "bvy": 0
+          }
+        },
+        {
+          "side": 1,
+          "frames": 177,
+          "delay": 136.78409311522773,
+          "rtt": 111.2449918544475,
+          "dropped": 22,
+          "maxW": 0.011965911650662252,
+          "hostRemoteW": 0,
+          "maxStep": 0.032262188337850495,
+          "maxStepPer60Hz": 0.034362442365177055,
+          "backStep": -0.03226217110751062,
+          "end": {
+            "t": 2923.89999999851,
+            "x": 7.291147106226176,
+            "y": 3.9999998968467207,
+            "th": -6.971275189784365e-09,
+            "vx": -0.0002878732301874773,
+            "vy": 1.6609245280758358e-07,
+            "w": -9.197195781989594e-08,
+            "bx": 8.1711999544493,
+            "by": 4,
+            "bth": 0,
+            "bw": 0,
+            "bvx": 0,
+            "bvy": 0
+          }
+        }
+      ]
+    }
+  ],
+  "performance": {
+    "scenario": "six robots; one contacting pair and four broadphase rejects; 25000 prediction passes per sample",
+    "beforeMs": 55.49596299999996,
+    "afterMs": 58.105457,
+    "samples": 7,
+    "meaning": "CPU benchmark, not rendered FPS"
+  },
+  "scope": "Targeted numerical, local Worker/WebSocket and deterministic two-page browser checks. Native PeerJS/STUN/TURN and friend device excluded."
+}

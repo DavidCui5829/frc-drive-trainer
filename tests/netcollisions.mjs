@@ -41,11 +41,11 @@ try{
   await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:-.6,rx:0});});await B.waitForTimeout(1800);
   await A.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});});await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});});await B.waitForTimeout(1100);
   const result=[];for(const page of pages)result.push(await page.evaluate(()=>{__sampling=false;return {samples:__samples,delay:ONL.delay,rtt:ONL.rtt,dropped:__wire.dropped};}));
-  const report=result.map((r,i)=>({side:i,frames:r.samples.length,delay:r.delay,rtt:r.rtt,dropped:r.dropped,maxW:Math.max(...r.samples.map(s=>Math.abs(s.w))),hostRemoteW:Math.max(...r.samples.map(s=>Math.abs(s.bw))),maxStep:Math.max(...r.samples.slice(1).map((s,j)=>Math.hypot(s.x-r.samples[j].x,s.y-r.samples[j].y))),backStep:Math.min(...r.samples.slice(1).filter(s=>s.t<1700).map(s=>s.x-r.samples[r.samples.indexOf(s)-1].x)),end:r.samples.at(-1)}));
+  const report=result.map((r,i)=>({side:i,frames:r.samples.length,delay:r.delay,rtt:r.rtt,dropped:r.dropped,maxW:Math.max(...r.samples.map(s=>Math.abs(s.w))),hostRemoteW:Math.max(...r.samples.map(s=>Math.abs(s.bw))),maxStep:Math.max(...r.samples.slice(1).map((s,j)=>Math.hypot(s.x-r.samples[j].x,s.y-r.samples[j].y))),maxStepPer60Hz:Math.max(...r.samples.slice(1).map((s,j)=>Math.hypot(s.x-r.samples[j].x,s.y-r.samples[j].y)*(1000/60)/Math.max(1,s.t-r.samples[j].t))),backStep:Math.min(...r.samples.slice(1).filter(s=>s.t<1700).map(s=>s.x-r.samples[r.samples.indexOf(s)-1].x)),end:r.samples.at(-1)}));
   const [host,client]=report;console.log(JSON.stringify({scenario:scenario.name,report}));reports.push(report);
   assert.ok(host.frames>70&&client.frames>70&&host.dropped>10&&client.dropped>0,'exercise live physics with packet loss');
   assert.ok(client.maxW<.2,'client must not add speculative spin to the server collision');
-  assert.ok(client.maxStep<.08,'contacts cannot jump the local robot between snapshots');
+  assert.ok(client.maxStepPer60Hz<.08,'contact motion stays below 8 cm per 60 Hz interval, including uneven frame spacing');
   assert.ok(Math.abs(client.end.th-host.end.bth)<.025,'the real host collision yaw still reaches the joining driver');
   assert.ok(Math.hypot(client.end.x-host.end.bx,client.end.y-host.end.by)<.06,'local contact settles onto the authoritative pose');
   if(!scenario.offset)assert.ok(host.maxW<.02&&host.hostRemoteW<.02&&client.maxW<.02,'centred bumper contacts cannot spin either driver');

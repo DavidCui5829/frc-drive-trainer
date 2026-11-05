@@ -1577,8 +1577,15 @@ function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
 const NET_CONTACT_OPTIONS={kinematicB:true,positionOnly:true};
 function netPredictContacts(dt=0){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
   for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}RobotContacts.collide(A,b,NET_CONTACT_OPTIONS);}}
-function netContactPose(c,row,age){const b=c.netContact||(c.netContact=Object.assign(Object.create(c.player),{_contactWorld:null})),t=clamp(age,0,.25),fresh=age<=.25;
-  b.x=row[4]+(row[24]||0)*t;b.y=row[5]+(row[25]||0)*t;b.th=row[6]+(row[26]||0)*t;
+function netContactPose(c,row,age,dt=0){const P=c.player,b=c.netContact||(c.netContact={x:0,y:0,th:0}),t=clamp(age,0,.25),fresh=age<=.25;
+  // Copy the small collision descriptor once per draw; physics can read direct properties at 1 kHz without
+  // prototype lookups, allocating bodies, or sharing the displayed robot's mutable prepared-shape cache.
+  b.hx=P.hx;b.hy=P.hy;b.m=P.m;b.I=P.I;b.parts=P.parts;b.contactReach=P.contactReach;
+  const x=row[4]+(row[24]||0)*t,y=row[5]+(row[25]||0)*t,th=row[6]+(row[26]||0)*t;
+  // A changed velocity at impact revises extrapolation. Apply that small revision continuously rather than moving
+  // the contact surface by an entire packet interval in one frame. Respawns/long pauses remain discontinuities.
+  const smooth=b._contactReady&&dt>0&&dt<.15&&Math.hypot(x-b.x,y-b.y)<.5&&Math.abs(wrapPi(th-b.th))<1,k=smooth?1-Math.exp(-dt/.03):1;
+  b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.th+=wrapPi(th-b.th)*k;b._contactReady=true;
   b.vx=fresh?row[24]||0:0;b.vy=fresh?row[25]||0:0;b.w=fresh?row[26]||0:0;b.netVx=b.netVy=b.netW=undefined;
   b.tz=row[7];b.pitch=row[8];b.roll=row[9];return b;}
 
@@ -6209,10 +6216,10 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       // Interpolated position corrections carry no extra kinetic energy into a predicted local contact.
       const contactSpeed=Math.hypot(P.netVx,P.netVy);if(contactSpeed>speed){const f=speed/contactSpeed;P.netVx*=f;P.netVy*=f;}
       const spin=Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0));P.netW=clamp(P.netW,-spin,spin);
-      if(me>=0&&ONL.role==='client'){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB;netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1));}
       P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
+    if(c!==SPLIT.c[0]&&me>=0&&ONL.role==='client'){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB;netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),dt);}
     if(RP.turrets&&rB.length>34)RS.tur=RP.turrets.slice(1).map((t,i)=>({turret:La(rA[34+i*2]??rB[34+i*2],rB[34+i*2]),hoodDeg:Lr(rA[35+i*2]??rB[35+i*2],rB[35+i*2])}));
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}
   useCtx(SPLIT.c[0]);for(const c of SPLIT.c.slice(1))if(!seen.has(c.netId))netDropCtx(c);
