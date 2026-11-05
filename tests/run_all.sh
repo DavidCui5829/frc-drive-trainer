@@ -22,6 +22,7 @@ unit tests/hopperphysics.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
 unit tests/interior.test.mjs || fail=1
 unit tests/shotcalibration.test.mjs || fail=1
+unit tests/feederrelease.test.mjs || fail=1
 unit tests/poseaddition.test.mjs || fail=1
 unit tests/robotroom.test.mjs || fail=1
 unit tests/robotcontacts.test.mjs || fail=1

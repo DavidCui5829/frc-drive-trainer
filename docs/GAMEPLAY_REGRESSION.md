@@ -148,3 +148,10 @@ with source aiming/cache fixes, and covers original aim/stop-shoot/hold/coast th
 publishing end-to-end, real2910 interior, contacts/network protocol/custom robots/local WS, shooting, MK5n drills,
 performance and drawing-enabled visual checks. Do not run another browser until it finishes. Earlier jobs62065/69054
 are complete. Changelog updated; final commit/release must follow integrated validation and final results report.
+
+Trench miss root cause confirmed in integrated clean-scene trace: queued fuel launched atx5.94 with RT released,
+hood43.8° vs target20.6°, ready=false. The release loop used RS.shoot&&!ready, so releasing RT bypassed every
+readiness hold. Source now holds whenever !ready, preserving queued fuel until a valid shooting command resumes.
+New feederrelease.test fails before the change and passes afterward (trigger-off hold, readiness, RPM, staged
+preloads, exactly-once resume and manual-mode override). Browser validation requires a new build after active22892
+finishes; do not claim this source fix integrated yet.
