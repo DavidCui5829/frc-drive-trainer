@@ -10,7 +10,7 @@ const GRAV=9.81,BALL_R=.075,BALL_M=.215,L=16.54,W=8.07;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),sgn=Math.sign;
 let simTime=1,SPLIT=null,defOn=false;
 const FMAP={top:null,sdfB:null},RB={hubs:[]},RS={intakeQ:[]},RP={cap:48};
-const player={x:8,y:4,th:0,vx:0,vy:0,w:0,m:58,I:7,hx:.4,hy:.4,app:null},defender={};
+const player={x:8,y:4,th:0,vx:0,vy:0,w:0,m:58,I:7,hx:.4,hy:.4,app:null},defender={x:10,y:4,th:0,vx:0,vy:0,w:0,m:58,I:7,hx:.4,hy:.4,tz:.4};
 let balls=[],height=1.2;
 const bumpAt=()=>0,bodyHeight=()=>height,hasMech=()=>false,refHubRide=()=>{};
 ${section('function circleVsBot(','function collideBots(')}
@@ -21,6 +21,7 @@ ${section('const FUEL_E=','const GCELL=')}
 ${section('function stepBallsRebuilt(','function spawnBalls(')}
 globalThis.api={carpet:fuelCarpet,air:stepAir,contact:impulsePair,player,
   airborne(o,h,tz=0){height=h;player.tz=tz;balls=[o];stepBallsRebuilt(.002,false);},
+  againstDefender(o){defOn=true;try{balls=[o];stepBallsRebuilt(.002,false);}finally{defOn=false;}},
   overlaps:o=>circleVsBot(player,o.x,o.y,BALL_R)};
 `,context);
 const {api}=context;
@@ -58,4 +59,5 @@ Object.assign(api.player,{x:8,y:4,vx:0,vy:0,w:0,parts:[
  {kind:'hopperFront',x0:.64,x1:.65,y0:-.3,y1:.3,z0:.3,z1:1.2},
  {kind:'hopperLeft',x0:.4,x1:.65,y0:-.3,y1:-.29,z0:.3,z1:1.2}]});
 {const o=fuel({x:8.7,z:1.05,vx:-2});api.airborne(o,.52);assert.ok(o.vx>0,'tall extended hopper wall stays solid');}
+{const o=fuel({x:10.45,z:.75,vx:-2});api.againstDefender(o);assert.ok(o.vx>0,'defender body height includes its terrain elevation');}
 console.log('PASS fuel friction energy, gravity/drag, bounces, momentum and tall/raised robot contacts ERRORS []');

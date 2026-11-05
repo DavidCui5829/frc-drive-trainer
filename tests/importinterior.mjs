@@ -14,28 +14,34 @@ try{
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
   const result=await page.evaluate(async()=>{
     nav('robots');$('rImport').click();const files=await Promise.all(['rest','moved'].map(async n=>new File([await(await fetch('/cad-fixture/'+n)).arrayBuffer()],n+'.glb')));await __ri.readFiles(files);
-    __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2,hubMax:4.8});
+    __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);
+    // Editor ranges now mean bumper-to-hub gap; keep this flight fixture at 1.2–4.8 m centre distances.
+    const gap=RB.hubHalf+RI_EDITOR.M.hx;Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2-gap,hubMax:4.8-gap});
     const bounds=['hopLength','hopWidth','hopFloor','hopTop'].map(k=>RI_EDITOR.vals[k]);if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);
     const build={tris:RI_EDITOR.draft.tris,size:RI_EDITOR.draft.size};await __ri.startTest();paused=true;closeMenu();
     const P=player;P.x=8.27;P.y=4;P.th=P.vx=P.vy=P.w=P.tz=P.pitch=P.roll=0;resetMech();hopClear();balls=[];RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;updateApp();cadFuelPose();
-    const fields=RP._interior,profile={hop:RP.hop,app:P.app,kind:RP.kind},samples=[];let captured=0,maxStep=0;
+    const fields=RP._interior,profile={hop:RP.hop,app:P.app,kind:RP.kind,hubMin:RP.shot.hubMin,hubMax:RP.shot.hubMax},samples=[];let captured=0,maxStep=0;
     for(let i=0;i<7500;i++){
       simTime+=.004;if(i%5===0){RS.want=true;stepMech(.02);}
       if(i%55===0&&RS.held+RS.intakeQ.length<RP.cap){const ly=[0,.18,-.18,.08,-.08][captured%5],x=intakeThroat().ax-.003,o={x:P.x+x,y:P.y+ly,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,st:'floor'};if(intakeCapture(o,ly)){balls.push(o);captured++;}}
       const previous=new Map(RS.intakeQ.map(o=>[o,[o.hx,o.hy,o.hz]]));stepHopper(.004);for(const [o,p] of previous)maxStep=Math.max(maxStep,Math.hypot(o.hx-p[0],o.hy-p[1],o.hz-p[2]));
       if(i%500===499)samples.push([+(i*.004).toFixed(1),RS.held,RS.intakeQ.length]);
     }
-    const H=RP.hop,inside=RS.hb.every(o=>o.hx>=H.x0+BALL_R-.005&&o.hx<=hopFront()-BALL_R+.005&&o.hy>=H.y0+BALL_R-.005&&o.hy<=H.y1-BALL_R+.005&&o.hz>=hopFloor(o.hx)+BALL_R-.005&&o.hz<=hopCeil(o.hx,o.hy)+.005);
+    // A ball above an open rim can overhang it; below the rim the full radius must stay between the walls.
+    const H=RP.hop,inside=RS.hb.every(o=>o.hx>=H.x0+BALL_R-.005&&o.hx<=hopFront()-BALL_R+.005&&(o.hz>=H.top-BALL_R||(o.hy>=H.y0+BALL_R-.005&&o.hy<=H.y1-BALL_R+.005))&&o.hz>=hopFloor(o.hx)+BALL_R-.005&&o.hz<=hopCeil(o.hx,o.hy)+.005);
     const back={x:P.x+H.x0,y:P.y,z:BALL_R,vx:0,vy:0,vz:0};const rearRefused=!intakeCapture(back,0);
     window.__storedFuel=RS.hb.map(o=>({...o,q:o.q.clone()}));
     const fixed=fields.find(f=>f.name==='chassis'),guards=[];
-    for(const y of [-.2,0,.2])for(const z of [.35,.45]){const o={hx:-.2,hy:y,hz:z,hvx:-1,hvy:0,hvz:0};hopWalls(o,hopFront());guards.push({y,z,x:o.hx,distance:RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)});}
+    // Press into the shooter from its storage boundary, not inside the intentionally compressible feeder channel.
+    // Exercise the full contact sequence used by stepHopper; hopWalls alone only handles the coarse envelope.
+    for(const y of [-.2,0,.2])for(const z of [.35,.45]){const o={hx:storageRearCAD(y,z)-.03,hy:y,hz:z,hvx:-1,hvy:0,hvz:0};for(let i=0;i<4;i++){hopWalls(o,hopFront());shooterFuelContact(o);hopperCADContact(o);}guards.push({y:o.hy,z:o.hz,x:o.hx,distance:RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)});}
     const shooterOverlap=RS.hb.filter(o=>o.hx<.17&&o.hz>.30&&RobotInterior.distance(fixed,o.hx,o.hz,-o.hy)<BALL_R-.015).length;
     return {guards,shooterOverlap,surfaceSpeed:intakeSurfaceSpeed(),bounds,build,profile,fields:fields.map(F=>({name:F.name,size:F.size,bounds:F.bounds})),held:RS.held,pending:RS.intakeQ.length,captured,samples,maxStep,inside,rearRefused,conserved:new Set(balls).size===captured&&balls.length===captured,capacity:RP.cap};
   });
   if(process.env.SIM_EXPORT_FIXTURE_DIR){const destination=path.resolve(process.env.SIM_EXPORT_FIXTURE_DIR);fs.mkdirSync(destination,{recursive:true});const data=await page.evaluate(async()=>{const d=RI_EDITOR.draft,b=new Uint8Array(await riGet('glb','draft:'+d.key));let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return {profile:d.profile,model:btoa(s)};});fs.writeFileSync(path.join(destination,'2910-profile.json'),JSON.stringify(data.profile));fs.writeFileSync(path.join(destination,'2910-model.glb'),Buffer.from(data.model,'base64'));}
   console.log(JSON.stringify(result));
   assert.ok(Math.abs(result.bounds[0]-.6786)<.005&&Math.abs(result.bounds[1]-.666)<.005&&Math.abs(result.bounds[2]-.155)<.005&&Math.abs(result.bounds[3]-.546)<.005,'keep existing 2910 hopper dimensions');
+  assert.ok(Math.abs(result.profile.hubMin-1.2)<.001&&Math.abs(result.profile.hubMax-4.8)<.001,'bumper-gap inputs convert to the configured centre distances');
   assert.ok(result.fields.some(f=>f.name==='chassis')&&result.fields.some(f=>f.name==='comp_2'),'shooter and moving hopper walls need CAD contact fields');
   assert.ok(result.build.tris<=350000&&result.build.size<=7000000);assert.ok(result.held>=42,'sustained intake must get beyond an early shallow jam');assert.ok(result.conserved&&result.maxStep<.004*result.surfaceSpeed);assert.equal(result.shooterOverlap,0,'stored fuel must stay clear of the fixed shooter');for(const g of result.guards)assert.ok(g.distance>=.06,'the shooter must block fuel at '+JSON.stringify(g));
   assert.ok(result.inside&&result.rearRefused,'fuel stays inside its hopper and cannot enter through the robot rear');assert.ok(result.held+result.pending<=result.capacity);assert.deepEqual(errors,[]);
