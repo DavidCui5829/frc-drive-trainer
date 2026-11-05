@@ -2517,10 +2517,13 @@ function stepBallsRebuilt(dt0,full){
     const it={c,P,cap,live,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5;const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
+  // Bound the airborne broadphase by the actual bodies, intakes and hopper walls. A fixed 0.85 m cutoff let
+  // fuel pass through taller imports and robots lifted by terrain before their collision code could run.
+  let airTop=APP_TOP;for(let i=0;i<bots.length;i++){const b=bots[i],tz=b.tz||0;airTop=Math.max(airTop,tops[i],APP_TOP+tz);for(const p of b.parts||[])airTop=Math.max(airTop,p.z1+tz);}
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full){GL.length=0;PINNED.length=0;stepHP(dt);}
   for(const o of balls){
-    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<0.85)airVsBots(o,pz,bots,tops,ins,dt0);continue;}
+    if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop)airVsBots(o,pz,bots,tops,ins,dt0);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=Math.hypot(o.vx,o.vy);

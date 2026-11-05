@@ -3,6 +3,7 @@
   "date": "2026-11-05",
   "title": "Smoother online interactions and server rooms",
   "items": [
+   "Airborne fuel now checks the actual height of robots and sliding hopper walls, so taller imports and robots on bumps keep their collisions.",
    "Online robots and loose fuel now move together on the same timeline, so bumps and pickups stay aligned. Your own driving still responds immediately.",
    "Fuel catches and shots move smoothly between the field and a robot. Slow fuel keeps its position more accurately, and a large network correction no longer gets applied twice.",
    "Busy robot collisions use less processor time without changing contact physics. Server rooms skip preparing graphics that nobody can see, and uneven connections allow more room for missing snapshots.",
@@ -25,7 +26,7 @@
    "A full robot's intake rolls extra fuel back out of the front instead of leaving it stuck under the intake (9128).",
    "Driving or intaking along a wall: a side lying flat on the wall is pushed at its middle, so the robot no longer rocks or hops along the wall.",
    "Robot import: the Sliding hopper agitation choice (Stays out / Agitates with the intake) shows again when you reopen a robot to edit it.",
-   "Leaderboard settings button: when nothing needs fixing it now shows a green \u2713 Leaderboard ready instead of looking like a button that does nothing, and every click tells you what it did.",
+   "Leaderboard settings button: when nothing needs fixing it now shows a green ✓ Leaderboard ready instead of looking like a button that does nothing, and every click tells you what it did.",
    "Fuel can be pushed a few centimetres into the field wall again, so you get just as close to the wall with fuel there every time. It rolls back out once you leave.",
    "Robot import: flopper robots get a new option, Nets from the flopper to the plates (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that side, slanted where needed, stretching as the hopper slides out. No net on the shooter side.",
    "The sliding hopper no longer slides out by itself when a match starts.",
