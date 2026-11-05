@@ -76,3 +76,11 @@ These browser repairs are queued for the supplemental pass, not yet verified the
 Optional managed-runtime adapter is now saved under tests/support/browser-runtime.mjs, with portable invocation
 instructions in tests/support/README.md. Active initial run still uses its original work/ adapter; no runtime gameplay
 source has changed. Wrangler integration hit a read-only config registry; rerun with writable task-local XDG_CONFIG_HOME.
+
+Additional initial findings retained in work/gameplay-full-2026-11-05/issues.md: fixed-NDC CAD picking fixture
+missed its target (robotglb), and twin-turret launch-count fixture needs preload/ownership tracing (robotmulti).
+No simulation workaround has been applied. Real 2910 import/interior tests both passed, including all 55 stored
+fuel, zero recorded shooter overlap, unchanged editable bounds and all test shots scoring at 1.2/2.5/4.8 m.
+netstable passed 46 injected drops, 204 exactly matching accepted fuel snapshots and zero sampled frozen frames;
+this is deterministic transport coverage, not native WebRTC. Custom draft/community transfer passed isolated bulk
+and reliable fallback lanes. Supplemental uses the newly saved portable adapter and writable local Wrangler config.
