@@ -1,0 +1,16 @@
+{
+  "name": "frc-drive-trainer-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hosts FRC Drive Trainer online rooms 24/7 from this computer",
+  "scripts": {
+    "setup": "npm install && npx playwright install chromium",
+    "start": "node dedicated.mjs",
+    "bench": "node dedicated.mjs --bench"
+  },
+  "dependencies": {
+    "playwright": "1.56.1",
+    "ws": "8.18.3"
+  }
+}

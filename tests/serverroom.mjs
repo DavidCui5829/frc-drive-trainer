@@ -1,0 +1,53 @@
+// Server rooms end to end (server/dedicated.mjs with TUNNEL=0): the server opens a room by itself; two players join it over
+// the WebSocket relay; the first is the room leader (the second can't start the match, the leader can); a driver's moves
+// reach the other player; the leader leaving hands the room to the next driver.
+//   node tests/serverroom.mjs [dist]        (needs server/node_modules: cd server && npm install)
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const ROOT=new URL('..',import.meta.url).pathname,DIST=path.resolve(process.argv[2]||path.join(ROOT,'dist')),VENDOR=path.join(ROOT,'tests/vendor');
+if(!fs.existsSync(path.join(ROOT,'server/node_modules/ws'))){console.log('SKIP: run npm install in server/ first');process.exit(0);}
+const types={'.html':'text/html','.js':'application/javascript','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.jpg':'image/jpeg','.wasm':'application/wasm','.ttf':'font/ttf','.mp3':'audio/mpeg'};
+const site=http.createServer((q,r)=>{const f=path.join(DIST,decodeURIComponent(new URL(q.url,'http://x').pathname==='/'?'/index.html':new URL(q.url,'http://x').pathname));if(!f.startsWith(DIST)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+await new Promise(ok=>site.listen(8795,'127.0.0.1',ok));
+const SITE='http://127.0.0.1:8795',RELAY='http://127.0.0.1:8796';
+const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8796',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Test server'},stdio:['ignore','pipe','pipe']});let srvLog='';srv.stdout.on('data',d=>srvLog+=d);srv.stderr.on('data',d=>srvLog+=d);
+const stop=async c=>{try{srv.kill('SIGTERM');}catch(e){}site.close();process.exit(c);};
+const b=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
+const R={};const errs=[];
+async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
+  await ctx.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});return u.startsWith(SITE)||u.startsWith(RELAY.replace('http','ws'))||/^(data|blob):/.test(u)?r.continue():r.abort();});
+  await ctx.addInitScript(([n,rb])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb}));},[name,robot]);
+  const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));await p.goto(SITE+'/',{waitUntil:'commit'});
+  await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
+const status=async()=>(await (await fetch(RELAY+'/status')).json());
+let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
+const code=st.rooms.find(r=>r.ready).code;R.room=code;
+const A=await player('Alice','5829');
+await A.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);
+await A.waitForFunction(()=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=1,null,{timeout:60000});
+R.alice=await A.evaluate(()=>({role:ONL.role,me:ONL.me,host:ONL.hostName,roster:netRosterNow().map(r=>[r.name,r.al,r.st,!!r.lead,!!r.host]),lead:netAmLead(),startBtn:!$('netMatch').hidden}));
+const B=await player('Bob','9995');
+await B.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);
+await B.waitForFunction(()=>ONL.role==='client'&&ONL.roster&&ONL.roster.length>=2,null,{timeout:60000});
+await B.evaluate(()=>{window.__noDraw=1;});R.bob=await B.evaluate(()=>({roster:netRosterNow().map(r=>[r.name,r.al,r.st,!!r.lead]),lead:netAmLead(),startBtn:!$('netMatch').hidden}));
+// Alice drives forward for 2 s: her robot moves on the server and in Bob's view
+const aBefore=await A.evaluate(()=>[player.x,player.y,NETSTAT.outM||0,ONL.inQ||0,menuOpen,ONL.role]);
+const before=await B.evaluate(()=>{const c=SPLIT.c.find(x=>x.name==='Alice');return c?[c.player.x,c.player.y]:null;});
+await A.evaluate(()=>{window.__noDraw=1;document.getElementById('netDrive').click();window.__ap=()=>({lx:0,ly:0.8,rx:0});});await A.waitForTimeout(2500);await A.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});});await A.waitForTimeout(800);
+const aAfter=await A.evaluate(()=>[player.x,player.y,NETSTAT.outM||0,ONL.inQ||0,menuOpen,ONL.role]);R.aliceOwn={aBefore,aAfter};
+const after=await B.evaluate(()=>{const c=SPLIT.c.find(x=>x.name==='Alice');return c?[c.player.x,c.player.y]:null;});
+R.bobSeesAlice={before,after,names:await B.evaluate(()=>SPLIT.c.map(c=>[c.name,c.netId,+c.player.x.toFixed(2),+c.player.y.toFixed(2)]))};R.aliceMovedSeenByBob=before&&after?+Math.hypot(after[0]-before[0],after[1]-before[1]).toFixed(2):null;
+R.snaps=await B.evaluate(()=>({snaps:(ONL.snaps||[]).length,fuel:balls.length,inM:NETSTAT.inM,inKB:Math.round(NETSTAT.inB/1024)}));
+// Bob (not the leader) can't start; Alice (leader) starts the match
+await B.evaluate(()=>netSend({t:'lead',a:'start'}));await A.waitForTimeout(1500);R.matchAfterBob=(await status()).rooms.find(r=>r.code===code).match;
+await A.evaluate(()=>{$('netMatch').click();});await A.waitForTimeout(5000);
+R.matchAfterAlice=(await status()).rooms.find(r=>r.code===code).match;R.bobSeesMatch=await B.evaluate(()=>match.on);
+R.status=(await status()).rooms;
+// Alice leaves: Bob becomes the leader
+await A.evaluate(()=>netLeave());await B.waitForTimeout(4000);R.bobLeadAfter=await B.evaluate(()=>netAmLead());
+console.log(JSON.stringify(R));await b.close();
+const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&!errs.length;
+console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);

@@ -7,3 +7,7 @@ dist/*.png
 .vercel/
 .DS_Store
 .wrangler/
+
+# server rooms (server/): its installed packages and the bench result for this computer
+server/node_modules/
+server/bench.json

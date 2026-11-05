@@ -100,6 +100,8 @@ async function setup(env) {
     // per-player limit, no address is stored); the model is in KV robot:<id>
     'CREATE TABLE IF NOT EXISTS robots (id TEXT PRIMARY KEY, team TEXT NOT NULL, name TEXT NOT NULL, author TEXT NOT NULL, kind TEXT NOT NULL, profile TEXT NOT NULL, info TEXT NOT NULL, size INTEGER NOT NULL, tris INTEGER NOT NULL, status TEXT NOT NULL, why TEXT, who TEXT NOT NULL, at INTEGER NOT NULL, decided INTEGER)',
   ].map(q => env.DB.prepare(q)));
+  // server rooms (server/dedicated.mjs) carry the address of the server that hosts them; added to older tables
+  try { await env.DB.prepare('ALTER TABLE rooms ADD COLUMN ws TEXT').run(); } catch (e) { /* already there */ }
   const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
   if (seeded) return;
   // scores and recordings saved from the Vercel store (cf/seed, copied to dist/cf/seed by build.py; public data only:
@@ -306,12 +308,14 @@ async function keyHash(k) {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16);
 }
 const validCode = c => /^[A-Z]{4}$/.test(c);
+// a server room's address: a Cloudflare quick tunnel only (a room in the list must not point players at any other site)
+const validWs = w => /^https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com$/.test(w);
 async function rooms(req, env, url) {
   const now = Date.now(), m = req.method;
   if (m === 'GET') {
     await env.DB.prepare('DELETE FROM rooms WHERE at < ?').bind(now - ROOM_TTL).run();
-    const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, at FROM rooms').all();
-    const out = results.map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, age: Math.round((now - r.at) / 1000) }))
+    const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, at, ws FROM rooms').all();
+    const out = results.map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, age: Math.round((now - r.at) / 1000), ...(r.ws && validWs(r.ws) ? { ws: r.ws } : {}) }))
       .sort((a, b) => (a.drivers >= ROOM_MAX) - (b.drivers >= ROOM_MAX) || a.host.localeCompare(b.host));
     return json({ rooms: out });
   }
@@ -321,12 +325,13 @@ async function rooms(req, env, url) {
     if (!raw) return json({ error: 'too large' }, 413);
     const body = parseJson(raw) || {};
     const code = String(body.code || ''), key = String(body.key || ''), host = cleanName(body.host) || 'Host';
-    const drivers = Math.max(1, Math.min(ROOM_MAX, Math.round(Number(body.drivers) || 1)));
+    const ws = typeof body.ws === 'string' && validWs(body.ws) ? body.ws : null;
+    const drivers = Math.max(ws ? 0 : 1, Math.min(ROOM_MAX, Math.round(Number(body.drivers) || 0)));   // a server room can be empty, waiting for drivers
     const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n', match = body.match ? 1 : 0;
     if (!validCode(code) || key.length < 16 || key.length > 64) return json({ error: 'invalid room' }, 400);
     const h = await keyHash(key), cur = await env.DB.prepare('SELECT hash, at FROM rooms WHERE code = ?').bind(code).first();
     if (cur && cur.hash !== h && now - cur.at < ROOM_TTL) return json({ error: 'code in use' }, 409);
-    await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now).run();
+    await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now, ws).run();
     return json({ ok: true });
   }
   if (m === 'DELETE') {

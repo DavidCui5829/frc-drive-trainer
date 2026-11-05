@@ -68,6 +68,11 @@ try {
   await j('/api/rooms?code=ABCD&key=' + K2, { method: 'DELETE' });R.afterBadDel = (await j('/api/rooms')).d.rooms.length;
   R.bad = (await room({ code: 'ab', key: K1 })).code;
   await j('/api/rooms?code=ABCD&key=' + K1, { method: 'DELETE' });R.afterDel = (await j('/api/rooms')).d.rooms.length;
+  // server rooms (server/dedicated.mjs): a Cloudflare quick-tunnel address is listed, even with no drivers; any other address is dropped
+  await room({ code: 'SRVA', host: 'Home server', drivers: 0, robot: '5829', key: K1, ws: 'https://quiet-moon-1234.trycloudflare.com' });
+  await room({ code: 'SRVB', host: 'Bad', drivers: 0, robot: '5829', key: K1, ws: 'https://evil.example.com' });
+  R.srv = (await j('/api/rooms')).d.rooms.map(r => [r.code, r.drivers, r.ws || null]).sort();
+  for (const c of ['SRVA', 'SRVB']) await j('/api/rooms?code=' + c + '&key=' + K1, { method: 'DELETE' });
   R.turn = (await j('/api/turn')).d;R.admin = (await j('/admin')).code;R.page = (await fetch(U + '/')).headers.get('cache-control');
   R.nosniff = (await fetch(U + '/')).headers.get('x-content-type-options');
   // the old Vercel owner log and views (made-up sample): owner key only, cleaned, once
@@ -113,7 +118,7 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.ace.rank === 1 && R.ace.key && !R.low.key && R.kept.improved === false && R.kept.best === 2000 && R.badKey === 403 && R.notRep === 400 && R.up === 200 && R.aceRep && R.fetched && R.missing === 404 &&
   R.logsNoKey === 404 && R.logsBadKey === 404 && R.logKinds.join() === 'new best,replay posted,replay refused,score kept,score refused' && R.cfg === '{"auto":"drive","stock":true,"mass":58.97,"rotCap":"bdriveb"}' &&
   R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&
-  R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 &&
+  R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 && JSON.stringify(R.srv) === '[["SRVA",0,"https://quiet-moon-1234.trycloudflare.com"],["SRVB",1,null]]' &&
   R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
   R.impNoKey === 404 && R.imp.join() === '200,1,1' && R.impAgain === 409 && R.impView &&
   R.impLog === '[{"at":"2026-10-27T03:00:00.000Z","k":"new best","board":"match","robot":"5829","name":"Old b","value":500,"cfg":{"auto":"drive"},"rank":2,"from":"vercel"}]' &&

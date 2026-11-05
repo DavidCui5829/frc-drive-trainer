@@ -934,7 +934,13 @@ async function community(){if(Date.now()-commAt<60000)return;commAt=Date.now();
 // drafts already in this browser join the Robots screen (models from IndexedDB)
 // a draft whose submission the owner approved is listed once, as the published robot (the draft stays in the editor)
 function publishedIds(){try{const c=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};return (c.robots||[]).map(r=>r.id);}catch(e){return [];}}
-function hidePublishedDrafts(ids){const ix=draftIndex();for(const k of Object.keys(ix)){const d=ix[k];if(d&&d.sub&&ids.includes(d.sub.id)&&ROSTER.includes(k)&&rkey()!==k)unregister(k);}}
+function hidePublishedDrafts(ids){const ix=draftIndex();for(const k of Object.keys(ix)){const d=ix[k];if(!(d&&d.sub&&ids.includes(d.sub.id)&&ROSTER.includes(k)))continue;
+    // the draft is the robot in use: switch to the published robot, then drop the draft from the list (it was listed twice);
+    // not while the editor is open, in an online room, or before the published robot is registered (a finished test drive
+    // leaves the testing flag on while the draft stays in use, so that flag is not a reason)
+    if(rkey()===k){const id=d.sub.id;if(!ROBOTS[id]||lastScr==='rimport'||(typeof netLive==='function'&&netLive())||hidePublishedDrafts.busy)continue;
+      hidePublishedDrafts.busy=true;setTimeout(()=>{hidePublishedDrafts.busy=false;},15000);swapRobot(id,()=>{hidePublishedDrafts.busy=false;if(ROSTER.includes(k)&&rkey()!==k)unregister(k);if(mScreen==='robots')syncMenu();});continue;}
+    unregister(k);}}
 async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];if(d&&d.sub&&pub.includes(d.sub.id))continue;
   ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});RINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){pvDrop(k);}});}
@@ -942,12 +948,12 @@ async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of 
 
 /* ---------------- hooks from the sim ---------------- */
 let lastScr='home';
-window.riNav=function(scr){buildScreen();
-  if(lastScr==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
-  if(lastScr==='rimport'&&scr!=='rimport'&&!E.testing&&!['online','multi'].includes(scr))restore();
-  if(scr==='robots'){drafts();community();const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
-  if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}
-  lastScr=scr;};
+window.riNav=function(scr){buildScreen();const prev=lastScr;lastScr=scr;   // set first: the Robots screen's list refresh checks which screen is open
+  if(prev==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
+  if(prev==='rimport'&&scr!=='rimport'&&!E.testing&&!['online','multi'].includes(scr))restore();
+  if(scr==='robots'){drafts();hidePublishedDrafts(publishedIds());community();   // the published list saved by the last refresh: community() itself runs at most once a minute
+    const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
+  if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}};
 // the test bar only shows while the draft is being driven
 setInterval(()=>{if(E.testing&&(!RP||!(RP._draft||RP._community))){E.testing=false;const b=$('riBar');if(b)b.hidden=true;}},500);
 // while testing, the bar says what the shooter is doing: the fuel on board, and while shoot is held why it is not firing

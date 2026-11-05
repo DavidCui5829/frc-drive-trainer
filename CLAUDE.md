@@ -20,3 +20,7 @@ Project specifics:
 - Optimization must add no hosting/service costs and must preserve the game's existing features, controls, graphics
   options and simulation behavior unless the owner explicitly requests a behavior change. Improve the implementation;
   do not achieve performance targets by removing functionality or silently reducing gameplay quality.
+- `server/` is the 24/7 server-room host (`server/dedicated.mjs`, README there): it runs the site in a hidden browser with
+  `?serverRoom=CODE&relay=...` (the page hosts with no driver of its own, a "ghost" slot 0) and relays players over a
+  Cloudflare quick tunnel. The sim's WebSocket link (`wsPack`/`wsUnpack`, `wsConn`, `netHostServer`, `netJoinWs`) and
+  the relay framing must stay in step with it; test locally with `TUNNEL=0` (see `tests/serverroom.mjs`).
