@@ -1177,7 +1177,7 @@ function collideBotSDF(b){const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&F
   if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
     if(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0))continue;
     const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
-  if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c,d=sdfAt(FMAP.sdfH,px,py)-e.r;if(d<0)pen.push([d,o.hx,o.hy,FMAP.sdfH]);}
+  if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
   // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
   if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[4]!=null?'wall':'edge']);   // test hook
@@ -1975,23 +1975,29 @@ function stepHopper(dt){
   // a bar pressing on a full net: fuel it cannot press down (the pile under it is packed) is pushed over the side wall
   // into the stretched net, where it hangs beside the robot until the bar has passed (netBag)
   // (pressed: held at the bar's ceiling and crushed more than 2 cm into the fuel under it)
-  if(RS.nearBar){const out=[],D=2*BALL_R;for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
+  if(RS.nearBar){const out=[],D=2*BALL_R,enc=pileEnclosed();for(const o of RS.hb){const cz=hopCeil(o.hx,o.hy);if(!hopCeil.oh||o.hz<cz-0.003)continue;let crush=0;
       for(const q of RS.hb){if(q===o||q.hz>o.hz)continue;const d=Math.hypot(o.hx-q.hx,o.hy-q.hy,o.hz-q.hz);if(D-d>crush)crush=D-d;}
-      if(crush>0.02)out.push([crush,o]);}
-    out.sort((p,q)=>q[0]-p[0]);if(pileEnclosed()){for(const [,o] of out)barJamAdd(o);}else if(RP.flopper){for(const [,o] of out.slice(0,2))netSqueezeOut(o);}else for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}
+      if(enc)barJamAdd(o,crush);else if(crush>0.02)out.push([crush,o]);}
+    out.sort((p,q)=>q[0]-p[0]);if(enc){}else if(RP.flopper){for(const [,o] of out.slice(0,2))netSqueezeOut(o);}else for(const [,o] of out.slice(0,4)){if(!o.bag)netBag(o);}}
   barJamStep();   // a flopper does not stretch: the bar shoves the fuel it cannot press down off the robot
   netBagStep(dt);
 }
 /* An enclosed pile (a flopper with nets from it down to the plates, 9128) has no way out: fuel the bar presses into the
-   packed pile past the foam's give (crush, above) stays in, and the pile pushes back on the bar. Each such fuel becomes a
-   contact between the robot and the bar, held where the jam happened (r: how far the fuel's centre was from the bar's
-   footprint then), so the robot stops partly under the trench and can still back out (the contact only resists going
-   further in). It lets go once the fuel is clear of the bar or gone (shot). */
+   packed pile (crush past JAM_GIVE, above) stays in and pushes back on the bar. A soft stop, not a wall: each such fuel
+   is a foam spring between the robot and the bar (JAM_K per metre it is squeezed), and every fuel the bar presses drags
+   on it (JAM_C while the robot pushes in: the bar rubbing over the net and fuel; a pile just above the bar feels only this), so the robot slows while the bar works over the pile and, driven on, squeezes through with all its fuel
+   (owner, 2026-11-05: squeezing through is wanted). Entries go once the fuel is clear of the bar or not pressed. */
+const JAM_K=14000,JAM_C=45,JAM_GIVE=0.005;   // per fuel the bar presses: N per m squeezed (past JAM_GIVE) into the pile, N·s/m of drag
 function pileEnclosed(){return !!(RP.flopper&&tentGeo());}
-function barJamAdd(o){const P=player,J=P.barJam||(P.barJam=new Map());if(J.has(o)||!FMAP.sdfH)return;const c=Math.cos(P.th),s=Math.sin(P.th),wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c;
-  J.set(o,{r:Math.max(0,sdfAt(FMAP.sdfH,wx,wy))+0.002});}
+function barJamAdd(o,crush){if(!FMAP.sdfH)return;const P=player,J=P.barJam||(P.barJam=new Map());let e=J.get(o);if(!e)J.set(o,e={crush:0});e.crush=Math.max(0,crush-JAM_GIVE);e.t=simTime;}
 function barJamStep(){const P=player,J=P.barJam;if(!J||!J.size)return;if(!RS.nearBar||!FMAP.sdfH||!pileEnclosed()){J.clear();return;}const c=Math.cos(P.th),s=Math.sin(P.th);
-  for(const [o,e] of J){if(o.own!==RS||!RS.hb.includes(o)){J.delete(o);continue;}const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c;if(sdfAt(FMAP.sdfH,wx,wy)>BALL_R+0.04)J.delete(o);}}
+  for(const [o,e] of J){if(o.own!==RS||!RS.hb.includes(o)){J.delete(o);continue;}if(simTime-e.t>0.006)e.crush=0;   // not pressed this hopper step
+    const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c;if(sdfAt(FMAP.sdfH,wx,wy)>BALL_R+0.04||simTime-e.t>0.1)J.delete(o);}}
+// the pile's push on the robot (collideBotSDF, every 1 ms): along the bar's outward normal at each squeezed fuel
+function barJamPush(b,o,e,px,py,rx,ry,dt){if(simTime-e.t>0.006)return;   // pressed by the bar at the last hopper step
+  const g=sdfGrad(FMAP.sdfH,px,py),gl=Math.hypot(g[0],g[1]);if(!gl)return;const nx=g[0]/gl,ny=g[1]/gl;
+  const vn=(b.vx-b.w*ry)*nx+(b.vy+b.w*rx)*ny,F=JAM_K*e.crush+JAM_C*Math.max(0,-vn),Jx=F*dt*nx,Jy=F*dt*ny;
+  b.vx+=Jx/b.m;b.vy+=Jy/b.m;b.w+=(rx*Jy-ry*Jx)/b.I;}
 // The net stretches: fuel the bar squeezes off the top is pushed over the nearer side wall and hangs in the net just
 // outside it, below the rim, in packs of a few (it stays carried; the net is drawn stretched over them); once nothing
 // low is overhead for 0.3 s the net's pull brings it back over the rim into the hopper. It used to be thrown out of the

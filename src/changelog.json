@@ -3,7 +3,7 @@
   "date": "2026-11-05",
   "title": "Physics-aware intakes and smoother online rooms",
   "items": [
-   "9128 with a full hopper gets stuck under the trench instead of losing fuel: its pile is enclosed by the flopper and the nets, so the bar can only press it down a little. The robot slides partly under, the packed pile jams against the bar and it stops; back out to free it. With a part-full hopper it still fits under.",
+   "9128 at the trench: its pile is enclosed by the flopper and the nets, so the bar can't shove fuel off. With a full hopper the bar squeezes the pile, which pushes back and slows the robot down (a soft stop, not a wall); keep driving and it squeezes through with all its fuel. A pile just above the bar barely slows it, and a part-full hopper fits under as before.",
    "Intakes deploy again when fuel is in the way inside the hopper: the fuel slows the intake and gets pushed aside instead of stopping it (walls, the field and other robots still stop it).",
    "Joining a room by its code, a room link or the room list works again (it could get stuck on 'Looking up room').",
    "Server rooms work on school-managed Chrome: when the school blocks the server's direct connection, the trainer joins the server room through the same relay normal rooms use (and remembers that on this computer for a week). Host still falls back to a room on your computer if neither works.",
