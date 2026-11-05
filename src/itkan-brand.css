@@ -5,6 +5,9 @@
 }
 #menu .home-header .team-lockup,
 #loader .loader-header .team-lockup{gap:12px}
+#nameDlg .welcome-team-logos{display:flex;align-items:center;justify-content:center;gap:20px}
+#nameDlg p{font:400 13px/1.6 var(--f-body);color:#bfc2c8;letter-spacing:0}
+#nameDlg .welcome-itkan-logo{display:block;width:80px;height:80px;object-fit:contain;filter:invert(1)}
 .home-team-credits{display:flex;align-items:baseline;gap:22px;min-width:0}
 .home-team-credits .home-credits{min-width:0;white-space:nowrap}
 .home-team-credits .home-credits,

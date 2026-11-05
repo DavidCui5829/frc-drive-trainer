@@ -6,6 +6,17 @@ for(const lockup of document.querySelectorAll('.home-header .team-lockup,.loader
   logo.alt='ITKAN · FRC 9128';logo.width=36;logo.height=36;
   lockup.querySelector('img[data-logo]').after(logo);
 }
+const welcomeLogo=document.querySelector('#nameForm img[data-logo]');
+const welcomeBrands=document.createElement('div');
+welcomeBrands.className='welcome-team-logos';
+welcomeLogo.before(welcomeBrands);
+welcomeLogo.alt='AwtyBots · FRC 5829';
+const welcomeItkanLogo=document.createElement('img');
+welcomeItkanLogo.src=window.ASSETS.itkan_logo;
+welcomeItkanLogo.className='welcome-itkan-logo';
+welcomeItkanLogo.alt='ITKAN · FRC 9128';
+welcomeItkanLogo.width=80;welcomeItkanLogo.height=80;
+welcomeBrands.append(welcomeLogo,welcomeItkanLogo);
 const homeTeamCredits=document.createElement('div');
 homeTeamCredits.className='home-team-credits';
 const awtyTeamCredit=document.querySelector('.home-footer .home-credits');
