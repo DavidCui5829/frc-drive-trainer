@@ -84,3 +84,40 @@ fuel, zero recorded shooter overlap, unchanged editable bounds and all test shot
 netstable passed 46 injected drops, 204 exactly matching accepted fuel snapshots and zero sampled frozen frames;
 this is deterministic transport coverage, not native WebRTC. Custom draft/community transfer passed isolated bulk
 and reliable fallback lanes. Supplemental uses the newly saved portable adapter and writable local Wrangler config.
+
+## November 5 completion checkpoint (UTC 13:45)
+
+Primary and supplemental sweeps finished. Primary: **146 invocations, 115 initial passes, 31 initial failures**.
+Supplemental: 22 assertion invocations (12 passes/10 failures), plus diagnostic/screenshot invocations recorded in
+logs/diagnostics.tsv. Keep initial failures in results.tsv; reruns follow at sequences 301+ and 401+.
+
+Active repair pass: exec **62065**, repair-pass.log / repair-exit-code.txt. Followup **69054** waits for that file,
+then runs the repaired AUTO picker, aiming-lead experiments, an isolated fixed-hood-pose fixture and seeded feed trace.
+No gameplay runtime change made yet. Source main remains 5e40dcd. Branch through 4cab6da; additional fixture repairs
+are in the working tree (save before transfer). Do not run another browser alongside either serial pass.
+
+Confirmed:
+- Writable XDG_CONFIG_HOME fixes Wrangler; cfsite and cf/cfrobots integration reruns pass against disposable local state.
+- Before-drivebase comparison: moving aim overshoot **2.6° before vs16° current**, tolerance14.4/14.5° respectively.
+  Real steering braking current limits must stay; investigate aiming delay/profile, with existing __aimA/__aimL hooks.
+- Raised-hood fixture gives exactly the same -7.2cm gap both drivebase versions. Test currently forces angle after
+  physics while the real shooter controller retracts it between samples. Fixed-pose diagnostic queued; no collider fix yet.
+- Robotmulti trace proves only9 fuel physically fit its tiny synthetic CAD hopper, and all9 launch from both turrets;
+  previous >=12 launches was impossible. Test now asserts actual preload>=8, all loaded fuel fires, none remains,
+  and still requires two muzzle positions with >=3 launches on the secondary. No gameplay capacity changed.
+- Robotglb passes with drawing enabled; its pick fixture requires preview rendering/camera readiness. Import improvements
+  passes the current explicit agitation profile, cancellation, worker failure, rebuild/reopen and responsiveness checks.
+- netbar trace passes; first-trench yaw was0.017°, later maxima were near neutral fuel/far-wall contacts. Fixture now
+  waits for all collision data, uses a reproducible seed and stops after this trench clears, keeping original thresholds.
+- Manual AUTO at all14 starts per built-in shooting robot passed through teleop after correcting the fixture's duration
+  (AUTO lasts20s, not17s). P1 retains its single-player PP selection in storage but effective shared mode is drive;
+  assert autoModeNow in each context, rather than requiring storage mutation or removed shared AUTO controls.
+- Outline-cache test used an obsolete [x,y,[5 heights]] profile; runtime uses five xyz poses and reuses output arrays.
+  Correct profile and recomputation/cache assertions pass. MK5n visual diagnostics must wait for __cadLoaded rather
+  than __robotLoaded (it is the drive-base CAD renderer, not the articulated robot-model renderer).
+
+Still unresolved: feed9995 one initial load held53 after one shot; another run emptied324/324 but averaged10.79/s
+below11.4 threshold. jam9995 empties all trials but has intermittent >2.5s gaps; some sampled holds are explicitly
+out-of-range. Trench identity-based scoring catches one miss among8 in the first lane case (old alliance totals hid it).
+Native PeerJS/UDP tests are blocked by this runtime's network policy; local WS and deterministic protocol coverage
+passed. UX screenshot pass timed out; rerun representative rendering with drawing enabled and inspect artifacts.

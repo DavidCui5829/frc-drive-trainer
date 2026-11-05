@@ -13,9 +13,9 @@ for(const robot of ['5829','9995']){
   await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
   await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',net:true}));},robot);
   await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
-  await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
-  await page.keyboard.press('Enter');await page.keyboard.press('p');
-  R[robot]=await page.evaluate(()=>{const P=player;window.__noDraw=1;const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%40===0)f();}};
+  await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&FMAP.sdfTr&&LD.done,null,{timeout:150000});
+  await page.keyboard.press('Enter');await page.keyboard.press('p');await page.evaluate(seed=>{closeMenu();paused=true;let state=seed;Math.random=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296;},+(process.argv[3]||5829));
+  R[robot]=await page.evaluate(()=>{const P=player;window.__noDraw=1;const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%40===0&&f()===false)break;}};
     const barX=4.535,bar1=4.70,out={};
     const drive=(fill)=>{spawnBalls();rebuildBallMesh();hopClear();resetMech();P.x=2.6;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;
       if(fill==='full'){window.__ap=()=>{RS.want=true;RS.shoot=false;return {lx:0,ly:0,rx:0};};run(1.0);
@@ -28,7 +28,9 @@ for(const robot of ['5829','9995']){
       run(3,()=>{const c=Math.cos(P.th),s=Math.sin(P.th);bagMax=Math.max(bagMax,RS.hb.filter(o=>o.bag).length);maxTurn=Math.max(maxTurn,Math.abs(wrapPi(P.th-Math.PI)));
         if(P.x>barX-0.6&&P.x<bar1+0.6){if(v0==null)v0=P.vx;minV=Math.min(minV,P.vx);}
         // fuel under the bar: how far its top goes into the bar (fuel world position from the robot)
-        for(const o of RS.hb){if(o.bag)continue;const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c,oh=overheadAt(wx,wy);if(oh>0.3&&oh<0.7)deep=Math.max(deep,o.hz+(P.tz||0)+BALL_R-oh);}});
+        for(const o of RS.hb){if(o.bag)continue;const wx=P.x+o.hx*c-o.hy*s,wy=P.y+o.hx*s+o.hy*c,oh=overheadAt(wx,wy);if(oh>0.3&&oh<0.7)deep=Math.max(deep,o.hz+(P.tz||0)+BALL_R-oh);}
+        // Finish once the whole robot clears this trench; far-wall impacts are a separate contact test.
+        return P.x<=bar1+.85;});
       window.__ap=()=>({lx:0,ly:0,rx:0});run(0.8);window.__ap=null;const behind=balls.filter(o=>o.squeezedOut).length;
       return {loaded:h0,topCm:+(top0*100).toFixed(1),x:+P.x.toFixed(2),kept:RS.held,squeezed:RS.squeezed,v0:+(v0||0).toFixed(2),minV:+minV.toFixed(2),turnDeg:+(maxTurn*180/Math.PI).toFixed(1),deepCm:+(deep*100).toFixed(1),bagMax,bagAfter:RS.hb.filter(o=>o.bag).length};};
     out.stacked=drive('stacked');out.full=drive('full');return out;});

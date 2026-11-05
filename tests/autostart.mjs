@@ -15,7 +15,7 @@ for(const al of ['blue','red']){
     for(const [id] of START_PRESETS){if(typeof startPreset==='function'?!startPreset(id):true)continue;
       startFromMenu('match');const P=player,s0=GAME.shotsFired;const initial=[P.x,P.y];let hits=0,maxTravel=0,lastC=P.contact;
       // Simulate through AUTO into teleop; count uncommanded movement and structure impacts.
-      for(let i=0;i<4000*17;i++){__sim.step();maxTravel=Math.max(maxTravel,Math.hypot(P.x-initial[0],P.y-initial[1]));if(P.contact!==lastC){lastC=P.contact;hits++;}}
+      for(let i=0;i<4000*25;i++){__sim.step();maxTravel=Math.max(maxTravel,Math.hypot(P.x-initial[0],P.y-initial[1]));if(P.contact!==lastC){lastC=P.contact;hits++;}}
       out[id]={hits,maxTravel,mode:autoModeNow(),phase:match.phase,shots:GAME.shotsFired-s0,end:[+P.x.toFixed(2),+P.y.toFixed(2)]};if(match.on)$('b-match').click();}
     return out;});
   await page.close();}

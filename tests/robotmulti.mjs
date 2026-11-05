@@ -56,18 +56,18 @@ await page.evaluate(() => $('riTest').click());
 await page.waitForFunction(k => RP && RP.key === k && RI_EDITOR.testing && !menuOpen, out.saved.key, { timeout: 120000 });
 out.drive = await page.evaluate(() => { const P = player, run = s => { for (let i = 0; i < 4000 * s; i++) __sim.step(); }, shots = [];
   const orig = launchFuel; launchFuel = function (o, lane, sol, turret, px, py) { shots.push([+px.toFixed(2), +py.toFixed(2)]); return orig.apply(this, arguments); };
-  P.x = 2.6; P.y = 4.0; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); preloadFuel(16); const s0 = GAME.score[ownAl()], f0 = GAME.fuel[ownAl()];
+  P.x = 2.6; P.y = 4.0; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); preloadFuel(16); const loaded=RS.held; const s0 = GAME.score[ownAl()], f0 = GAME.fuel[ownAl()];
   window.__ap = () => { RS.want = false; RS.shoot = true; return { lx: 0, ly: 0, rx: 0 }; }; run(1.5);
   const aim = { t0: +RS.turret.toFixed(2), t1: RS.tur ? +RS.tur[0].turret.toFixed(2) : null, err0: +(RS.dumpAng || 0).toFixed(1), err1: RS.tur ? +(RS.tur[0].dumpAng || 0).toFixed(1) : null };
   run(6); window.__ap = null; RS.shoot = false; launchFuel = orig;
   const by = {}; for (const s of shots) { const k = s.join(','); by[k] = (by[k] || 0) + 1; }
   // the muzzles: one launch point per turret (the robot stood still, so each turret fires from one spot)
   const pts = Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, n]);
-  return { aim, shots: shots.length, points: pts.slice(0, 4), scored: GAME.score[ownAl()] - s0, inHub: GAME.fuel[ownAl()] - f0, left: RS.held }; });
+  return { loaded, aim, shots: shots.length, points: pts.slice(0, 4), scored: GAME.score[ownAl()] - s0, inHub: GAME.fuel[ownAl()] - f0, left: RS.held }; });
 console.log(JSON.stringify(out));
 const tur = out.found.mechs.filter(t => t === 'turret').length, hoods = out.found.mechs.filter(t => t === 'hood>turret').length;
 const two = out.drive.points.length >= 2 && out.drive.points[1][1] >= 3;
 const ok = tur === 2 && hoods === 2 && out.found.kind === 'turret' && out.saved.kind === 'turret' && out.saved.turrets.length === 2 && out.saved.turrets[1][0] === 'tur_1' && out.saved.turrets[1][1] === 'tur_1_hood' &&
   ['comp_0', 'hood', 'tur_1', 'tur_1_hood'].every(n => out.saved.nodes.includes(n)) && out.saved.tags.includes('2 turrets') &&
-  Math.abs(out.drive.aim.t0) > 0.5 && Math.abs(out.drive.aim.t1) > 0.5 && out.drive.aim.err0 < 5 && out.drive.aim.err1 < 5 && out.drive.shots >= 12 && two && out.drive.inHub > 0 && errs.length === 0;
+  Math.abs(out.drive.aim.t0) > 0.5 && Math.abs(out.drive.aim.t1) > 0.5 && out.drive.aim.err0 < 5 && out.drive.aim.err1 < 5 && out.drive.loaded >= 8 && out.drive.shots === out.drive.loaded && out.drive.left === 0 && two && out.drive.inHub > 0 && errs.length === 0;
 console.log('ERRORS', JSON.stringify(errs)); console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);

@@ -25,10 +25,10 @@ try{
  assert.equal(planned.mode,'pp');assert.equal(planned.name,'Fixture Drive');assert.ok(planned.paths>0);
  // Shared contexts must sanitize a single-player plan; it cannot silently drive either player in AUTO.
  const split=await page.evaluate(async()=>{if(match.on)$('b-match').click();S.autoMode='pp';S.p2={robot:'5829',alliance:'blue',station:3,auto:'pp'};await startSplit('match');paused=true;
-  const before=SPLIT.c.map(c=>[c.player.x,c.player.y]);for(let i=0;i<4000;i++)__sim.step();return {modes:SPLIT.c.map(c=>c.S.autoMode),phase:match.phase,moved:SPLIT.c.map((c,i)=>Math.hypot(c.player.x-before[i][0],c.player.y-before[i][1])),options:['p1Auto','p2Auto'].map(id=>[...$(id).querySelectorAll('[data-a]')].map(b=>b.dataset.a))};});
- assert.deepEqual(split.modes,['drive','drive']);assert.equal(split.phase,'auto');assert.ok(split.moved.every(d=>d<.1));assert.deepEqual(split.options,[['drive'],['drive']]);
- const shared=await page.evaluate(()=>{if(match.on)$('b-match').click();endSplit();S.autoMode='pp';netBegin('host');ONL.code='TEST';nav('online');const out={info:netInfo().auto,roster:netRosterNow().map(r=>r.auto),options:[...$('lbyAuto').querySelectorAll('[data-a]')].map(b=>b.dataset.a)};netLeave(true);return out;});
- assert.equal(shared.info,'drive');assert.ok(shared.roster.every(m=>m==='drive'));assert.deepEqual(shared.options,['drive']);assert.deepEqual(errors,[]);
+  const before=SPLIT.c.map(c=>[c.player.x,c.player.y]);for(let i=0;i<4000;i++)__sim.step();return {modes:SPLIT.c.map(c=>{let m;netInCtx(c,()=>m=autoModeNow());return m;}),phase:match.phase,moved:SPLIT.c.map((c,i)=>Math.hypot(c.player.x-before[i][0],c.player.y-before[i][1])),options:['p1Auto','p2Auto'].map(id=>[...($(id)?.querySelectorAll('[data-a]')||[])].map(b=>b.dataset.a))};});
+ assert.deepEqual(split.modes,['drive','drive']);assert.equal(split.phase,'auto');assert.ok(split.moved.every(d=>d<.1));assert.deepEqual(split.options,[[],[]]);
+ const shared=await page.evaluate(()=>{if(match.on)$('b-match').click();endSplit();S.autoMode='pp';netBegin('host');ONL.code='TEST';nav('online');const out={info:netInfo().auto,roster:netRosterNow().map(r=>r.auto),options:[...($('lbyAuto')?.querySelectorAll('[data-a]')||[])].map(b=>b.dataset.a)};netLeave(true);return out;});
+ assert.equal(shared.info,'drive');assert.ok(shared.roster.every(m=>m==='drive'));assert.deepEqual(shared.options,[]);assert.deepEqual(errors,[]);
  console.log(JSON.stringify({single,planned,split,shared}));
  console.log('PASS current AUTO picker, imported single-player plan and manual shared-match fallback ERRORS []');
 }finally{await browser.close();}
