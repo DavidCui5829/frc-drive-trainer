@@ -14,7 +14,8 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } })
 await ctx.route('**/*', r => { const u = r.request().url(); for (const f of LIBS) if (u.endsWith('/' + f)) return r.fulfill({ path: path.join(VENDOR, f), contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }); if (u.startsWith('file://') || u.startsWith('data:') || u.startsWith('blob:')) return r.continue(); return r.abort(); });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
-await page.evaluate(() => { window.__noReload = 1; nav('robots'); $('rImport').click(); });
+// Picking requires the live preview, even during a logic-only gameplay sweep.
+await page.evaluate(() => { window.__noDraw = false; window.__noReload = 1; nav('robots'); $('rImport').click(); });
 await page.setInputFiles('#riFileIn', [path.join(HERE, '..', 'cad', 'drivebase', 'mk5n_drivebase.glb')]);
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
 const r = await page.evaluate(() => { const E = RI_EDITOR, M = E.M, f = x => x == null ? null : +x.toFixed(4); return { up: E.orient.up, shift: E.shift.map(f), modX: f(M.modX), modY: f(M.modY), hx: f(M.hx), hy: f(M.hy), height: f(M.heightCAD), notes: M.notes, mods: Object.keys(M.modules) }; });

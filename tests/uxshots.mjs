@@ -14,7 +14,10 @@ for (const [w,h] of SIZES) {
   await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
   await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,askedName:true,driverName:'David',quality:'low'}));});
   await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
-  const tag=w+'x'+h, shot=async (n,ms=700)=>{if(ONLY&&!ONLY.includes(n))return;await page.waitForTimeout(ms);await page.screenshot({path:dir+'/ux/'+tag+'_'+n+'.png'});};
+  const tag=w+'x'+h, shot=async (n,ms=700)=>{if(ONLY&&!ONLY.includes(n))return;await page.waitForTimeout(ms);
+    // Capture one real frame at the selected quality; continuous software rendering can starve the compositor.
+    const previous=await page.evaluate(()=>{const before=!!window.__noDraw;window.__noDraw=true;if(typeof renderer!=='undefined'){if(SPLIT&&!SPLIT.online)renderSplit(.016);else renderMain();renderer.getContext().finish();}return before;});
+    try{await page.screenshot({path:dir+'/ux/'+tag+'_'+n+'.png'});}finally{await page.evaluate(before=>{window.__noDraw=before;},previous);}};
   await page.waitForTimeout(2500);await shot('loading',0);
   await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:240000});
   const ev=(f,a)=>page.evaluate(f,a);

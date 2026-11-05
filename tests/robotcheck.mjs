@@ -13,10 +13,12 @@ async function shots(dir){const p=await browser.newPage({viewport:{width:640,hei
   await p.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
   await p.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,field:'rebuilt',askedName:true,quality:'high',robot:r,uiOff:true}));},rob);
   await p.goto('file://'+path.resolve(dir)+'/index.html',{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>(window.__robotLoaded===true||(window.__cadLoaded===true&&typeof robotUsesCad==='function'&&robotUsesCad(RP)))&&FMAP.ready&&LD.done,null,{timeout:240000});
-  await p.evaluate(()=>{closeMenu();startFromMenu('free');const P=player;P.x=8.27;P.y=4.03;P.th=0;P.vx=P.vy=P.w=0;piecesOn=false;spawnBalls();rebuildBallMesh();});
+  await p.evaluate(()=>{closeMenu();startFromMenu('free');const P=player;P.x=8.27;P.y=4.03;P.th=0;P.vx=P.vy=P.w=0;piecesOn=false;spawnBalls();rebuildBallMesh();paused=true;window.__noDraw=true;});
+  // Render full-quality frames explicitly; an ongoing SwiftShader loop can starve screenshot capture.
+  await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
   await p.addStyleTag({content:'#hudToggle,.hud,#toast{display:none!important}'});const out=[];
-  for(const [c,t] of Object.values(VIEWS)){await p.evaluate(([c,t])=>{const P=player;window.__camHold=true;const cam=__sim.camera;cam.position.copy(fp(P.x+c[0],P.y+c[1],c[2]));cam.lookAt(fp(P.x+t[0],P.y+t[1],t[2]));cam.fov=34;cam.updateProjectionMatrix();},[c,t]);
-    await p.waitForTimeout(1200);out.push(await p.screenshot({type:'png'}));}
+  for(const [c,t] of Object.values(VIEWS)){await p.evaluate(([c,t])=>{const P=player;window.__camHold=true;const cam=__sim.camera;cam.position.copy(fp(P.x+c[0],P.y+c[1],c[2]));cam.lookAt(fp(P.x+t[0],P.y+t[1],t[2]));cam.fov=34;cam.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;renderMain();renderer.getContext().finish();},[c,t]);
+    out.push(await p.screenshot({type:'png'}));}
   await p.close();return {out,errs};}
 const A=await shots(dirA),B=dirB?await shots(dirB):null;
 // contact sheet: one row per view, [old | new] or just [new]

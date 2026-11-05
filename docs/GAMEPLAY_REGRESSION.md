@@ -155,3 +155,11 @@ readiness hold. Source now holds whenever !ready, preserving queued fuel until a
 New feederrelease.test fails before the change and passes afterward (trigger-off hold, readiness, RPM, staged
 preloads, exactly-once resume and manual-mode override). Browser validation requires a new build after active22892
 finishes; do not claim this source fix integrated yet.
+
+Model contact sheets now render explicit full-quality frames rather than keeping an unrestricted software-rendering
+loop busy during PNG capture. Same scene/quality/settings, no game renderer changes. Six-angle9995 and MK5n sheets
+completed and representative MK5n/9995 images were inspected. UX capture uses the same one-frame approach;
+rerun it if the old continuous-render version times out. This is test-process CPU reduction, not a game FPS claim.
+Queued pass exec86748 waits for22892 completion, then builds source including queued-release fix and runs sequence601+:
+feeder unit, trench9995, stopshoot, trenchrt, hopshoot, fueltransfer, snapshotfuel, intakeflow and feed seeds5829/1706/604.
+Feed test now prints a repeatable seed and per-load readiness/remaining-fuel diagnostics so rare failures are recoverable.
