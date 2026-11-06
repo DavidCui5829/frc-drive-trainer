@@ -14,6 +14,8 @@ Authorized scope: **update origin/codex/ui-redesign only and provide a preview l
 promotion. Work is isolated on codex/ui-team-colors based on f0bf1e1; push the reviewed result as a fast-forward to
 codex/ui-redesign after checking for concurrent upstream updates. Preview uses the existing Vercel project and no new
 paid services. Read [TEAM-COLOR-REVIEW.md](TEAM-COLOR-REVIEW.md) for exact implementation and validation results.
+Preview UI source a178bb1 is READY on Vercel, build92eaa40623ac; see that report for deployment URL and receipt.
+The share link is in chat only, expires after7days. Production and main remain unchanged.
 
 ## Current authority — 2026-11-05
 

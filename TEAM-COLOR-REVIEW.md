@@ -39,3 +39,15 @@ selectors so inherited neutral panel rules cannot erase the navy fill. Final24-s
 Screenshots and local JSON results live under ignored dist/ui-review. User requests a Vercel preview at completion.
 Preview is the UI branch; latest main physics work is intentionally not merged into it. Physical controllers and live
 remote peers are outside this styling verification. Existing production is left unchanged.
+
+## Published preview
+
+The reviewed UI is committed as `a178bb102a8adaa1994b315cf53bca280a70d40d` on `codex/ui-redesign`.
+Vercel preview `dpl_4HHJ5W91nzX7VD14XcDYWqm6n7DS` is READY, build `92eaa40623ac` (v1.315), target preview,
+with no production aliases. Authenticated deployment URL:
+https://drive-trainer-5829-dsqrbp7s2-davidcuizhh1-2945s-projects.vercel.app/
+
+A7-day share link was supplied to the owner in chat; its access token is deliberately not stored in Git. The exact
+share URL returned200 and the expected build. Preview HTML/version checks returned200 and confirmed palette, medals,
+colored logo and absence of role-label code. Canonical production stayed at build973020ad8c10; remote main stayed
+9c359f4. This receipt-only documentation commit does not change the already verified UI bundle.
