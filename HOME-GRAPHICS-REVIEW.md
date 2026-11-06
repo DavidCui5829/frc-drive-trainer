@@ -45,3 +45,15 @@ passes six connection layouts, three loader fixtures and all actual forward/reve
 transitions, with unique IDs. Exact source scope passes; core simulation/robot/editor/leaderboard handlers matchdf2f0bf.
 Heuristic scan:469text files including32generated, zero credential candidates. These are scoped checks, not hardware
 FPS, controller or live-peer certification. Final desktop/phone home and HUD screenshots visually inspected.
+
+## Verified combined preview
+
+Source `41145d0e2ce08280a7c7d565700b5259f893e71a`, branch `codex/ui-redesign`, build `83ca7b453bc1` (v1.323).
+Deployment `dpl_6udq1f27kimHeSgLes9F1jLEwfNR` is READY, target null (preview), no production aliases.
+URL: https://drive-trainer-5829-4v2cm66vk-davidcuizhh1-2945s-projects.vercel.app/
+All37files supplied by verified SHA1/size; final HTML SHA1 `dc3262baf33064a98d9b5d2beea53ff653a779ce`.
+Shared URL and version return HTTP200 / expected build. Hosted markers confirm both CAD assets, shared scoreboard,
+higher-contrast red, explicit final-scoring status and AwtyBots · ITKAN credit. Share token stays in chat only and
+expires November13,2026 at14:59:04UTC. This receipt commit is docs-only; preview remains the tested source above.
+No main push, production promotion, Cloudflare deployment or public-score write occurred in this task.
+Sanitized machine receipt: ignored dist/ui-review/art-score-preview-release-state.json.

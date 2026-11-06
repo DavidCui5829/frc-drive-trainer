@@ -14,6 +14,10 @@ Owner requested Impeccable review. Native plugin/launcher unavailable; official 
 independent visual/technical agents, with actual browser evidence. IMPECCABLE-DESIGN-REVIEW.md records findings, fixes,
 pre-fix scores and missing-detector limitation. Home320px collisions, tracking and arrow/focus cascade corrected; narrow
 utilities form two rows and D-pad follows them. UI branch + one combined Vercel preview only; no main/production rollout.
+Combined source41145d0/build83ca7b453bc1 (v1.323) is READY in preview dpl_6udq1f27kimHeSgLes9F1jLEwfNR:
+https://drive-trainer-5829-4v2cm66vk-davidcuizhh1-2945s-projects.vercel.app/ . Seven-day share link is in chat only.
+All scoped checks pass; full receipt is in HOME-GRAPHICS-REVIEW.md. Latest receipt commit is docs-only; bundle stays41145d0.
+No main push, production promotion or Cloudflare deployment. Latest main/server integration remains separate.
 
 ## Latest graphics follow-up — owner feedback, 2026-11-06
 
