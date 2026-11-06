@@ -1,3 +1,9 @@
+> **Latest November6 approved UI integration:** owner approved moving the final UI into main and deploying main sites.
+> Read [UI-MAIN-INTEGRATION.md](../UI-MAIN-INTEGRATION.md) first. It preserves main5af1214 gameplay/network/input/countdown
+> fixes and integrates approvedUI548cdce. Earlier UI preview-only holds are superseded. The integration worktree's
+> `work/ui-main-integration/production-release-state.json` and `RELEASE.md` record exact release/verification status.
+> If the work folder was not transferred, check GitHub main/Cloudflare provider checks and Vercel's canonical version.
+
 > **Latest Nov5 fuel/intake release:** implementation and26 distinct checks are complete; release target **v1.346**.
 > Read [FUEL_SURFACE_REVIEW.md](FUEL_SURFACE_REVIEW.md) and its results ledger. Deployment/retraction/pushout/hopper/
 > agitation use swept physical contacts;9128 retains and fires88 fuel,2910 range scoring passes. No costs/features cuts.

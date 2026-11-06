@@ -93,7 +93,7 @@ async function setup(env) {
     'CREATE TABLE IF NOT EXISTS reps (board TEXT NOT NULL, id TEXT NOT NULL, src TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, id))',
     'CREATE TABLE IF NOT EXISTS views (at INTEGER NOT NULL, board TEXT, robot TEXT, name TEXT, ts INTEGER, viewer TEXT)',
     'CREATE TABLE IF NOT EXISTS logs (at INTEGER NOT NULL, ev TEXT NOT NULL)',
-    'CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT, drivers INTEGER, robot TEXT, match INTEGER, hash TEXT, at INTEGER)',
+    "CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, host TEXT, drivers INTEGER, robot TEXT, match INTEGER, hash TEXT, at INTEGER, privacy TEXT NOT NULL DEFAULT 'public')",
     'CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)',
     'CREATE TABLE IF NOT EXISTS fails (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, at INTEGER NOT NULL)',
     // community robots: profile and info are cleaned JSON; who is a keyed hash of the submitting player (for the
@@ -102,6 +102,17 @@ async function setup(env) {
   ].map(q => env.DB.prepare(q)));
   // server rooms (server/dedicated.mjs) carry the address of the server that hosts them; added to older tables
   try { await env.DB.prepare('ALTER TABLE rooms ADD COLUMN ws TEXT').run(); } catch (e) { /* already there */ }
+
+  // Upgrade existing room listings without replacing them; legacy rooms remain public.
+  const roomColumns = await env.DB.prepare('PRAGMA table_info(rooms)').all();
+  if (!roomColumns.results.some(column => column.name === 'privacy')) {
+    try { await env.DB.prepare("ALTER TABLE rooms ADD COLUMN privacy TEXT NOT NULL DEFAULT 'public'").run(); }
+    catch (error) {
+      // Another cold Worker may have performed the same migration concurrently.
+      const columns = await env.DB.prepare('PRAGMA table_info(rooms)').all();
+      if (!columns.results.some(column => column.name === 'privacy')) throw error;
+    }
+  }
   const seeded = await env.DB.prepare("SELECT v FROM meta WHERE k = 'seeded'").first();
   if (seeded) return;
   // scores and recordings saved from the Vercel store (cf/seed, copied to dist/cf/seed by build.py; public data only:
@@ -249,9 +260,9 @@ async function leaderboard(req, env, url) {
     const refuse = async (code, why) => { await logEv(env, { k: 'score refused', ...ev, why }); return json({ error: why }, code); };
     if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
     if (!robot) return refuse(400, 'unknown robot');   // not built in, not a published community robot
-    // ranked runs are driven in driver-station view the whole way, and a practice match must come from a page that can
+    // Ranked runs use driver-station view, and a practice match must come from a page that can
     // post its recording (an old open tab is told to reload)
-    if (!B.team && body.view !== 'ds') return refuse(400, 'driver station view only');   // a team's drivers each pick their own view
+    if (body.view !== 'ds') return refuse(400, 'driver station view only');
     if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
     const ts = Date.now();
@@ -317,8 +328,8 @@ async function roomLink(req, env, url) {
   if ((req.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'WebSocket required' }, 426);
   const code = url.searchParams.get('code') || '';
   if (!validCode(code)) return json({ error: 'invalid room' }, 400);
-  const room = await env.DB.prepare('SELECT ws, at FROM rooms WHERE code = ?').bind(code).first();
-  if (!room || Date.now() - room.at >= ROOM_TTL || !validWs(room.ws)) return json({ error: 'room unavailable' }, 404);
+  const room = await env.DB.prepare('SELECT ws, at, privacy FROM rooms WHERE code = ?').bind(code).first();
+  if (!room || room.privacy === 'private' || Date.now() - room.at >= ROOM_TTL || !validWs(room.ws)) return json({ error: 'room unavailable' }, 404);
   try {
     const response = await fetch(room.ws + '/ws?room=' + code, { headers: { Upgrade: 'websocket' }, redirect: 'manual' });
     if (response.status === 101) return response;
@@ -329,8 +340,8 @@ async function rooms(req, env, url) {
   const now = Date.now(), m = req.method;
   if (m === 'GET') {
     await env.DB.prepare('DELETE FROM rooms WHERE at < ?').bind(now - ROOM_TTL).run();
-    const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, at, ws FROM rooms').all();
-    const out = results.map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, age: Math.round((now - r.at) / 1000), ...(r.ws && validWs(r.ws) ? { ws: r.ws } : {}) }))
+    const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, privacy, at, ws FROM rooms').all();
+    const out = results.filter(r => r.privacy !== 'private').map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, privacy: 'public', age: Math.round((now - r.at) / 1000), ...(r.ws && validWs(r.ws) ? { ws: r.ws } : {}) }))
       .sort((a, b) => (a.drivers >= ROOM_MAX) - (b.drivers >= ROOM_MAX) || a.host.localeCompare(b.host));
     return json({ rooms: out });
   }
@@ -343,10 +354,16 @@ async function rooms(req, env, url) {
     const ws = typeof body.ws === 'string' && validWs(body.ws) ? body.ws : null;
     const drivers = Math.max(ws ? 0 : 1, Math.min(ROOM_MAX, Math.round(Number(body.drivers) || 0)));   // a server room can be empty, waiting for drivers
     const robot = ROBOTS.includes(String(body.robot)) ? String(body.robot) : 'mk5n', match = body.match ? 1 : 0;
+    const privacy = body.privacy === 'private' ? 'private' : 'public';
     if (!validCode(code) || key.length < 16 || key.length > 64) return json({ error: 'invalid room' }, 400);
     const h = await keyHash(key), cur = await env.DB.prepare('SELECT hash, at FROM rooms WHERE code = ?').bind(code).first();
     if (cur && cur.hash !== h && now - cur.at < ROOM_TTL) return json({ error: 'code in use' }, 409);
-    await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now, ws).run();
+    // Private rooms use a shared code over the host's browser link, never the public directory.
+    if (privacy === 'private') {
+      await env.DB.prepare('DELETE FROM rooms WHERE code = ? AND hash = ?').bind(code, h).run();
+      return json({ ok: true, listed: false });
+    }
+    await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at, privacy, ws) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now, privacy, ws).run();
     return json({ ok: true });
   }
   if (m === 'DELETE') {

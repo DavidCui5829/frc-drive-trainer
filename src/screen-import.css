@@ -1,0 +1,48 @@
+/* Import robot uses the Settings window, with a persistent step bar and action footer. */
+#menu #scr-rimport.mscr.scene-panel{padding:0;background:#191a1d;color:#f5f5f2;font-family:"Poppins","Segoe UI",sans-serif}
+#menu #scr-rimport>.mbar{display:none}
+#menu #scr-rimport>.mh{box-sizing:border-box;flex:none;margin:0!important;padding:20px 22px;font:500 34px/1.2 "Poppins","Segoe UI",sans-serif!important;letter-spacing:-.03em;text-align:left;text-transform:none;border-bottom:1px solid #4d5056}
+#menu #scr-rimport #riSteps{box-sizing:border-box;flex:none;width:100%;gap:4px;margin:0;padding:8px 14px;background:#191a1d;border:0;border-bottom:1px solid #4d5056;border-radius:0;overflow-x:auto;scrollbar-width:thin}
+#menu #scr-rimport #riSteps button{box-sizing:border-box;min-height:44px;flex:1;min-width:0;padding:8px 12px;border:0;border-radius:6px;color:#bdc7d6;font:600 13px/1.3 "Poppins","Segoe UI",sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap}
+#menu #scr-rimport #riSteps button[aria-selected=true]{background:#eeeeef;color:#191a1d}
+#menu #scr-rimport #riSteps button:hover:not(:disabled):not([aria-selected=true]){background:#303237;color:#f5f5f2}
+#menu #scr-rimport #riSteps button:disabled{opacity:.42;cursor:default}
+#menu #scr-rimport .import-body{box-sizing:border-box;flex:1;min-height:0;overflow:auto;padding:18px 20px;scrollbar-width:thin}
+#menu #scr-rimport .import-body>.ri-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(280px,1fr);gap:16px;min-width:0;align-items:start}
+#menu #scr-rimport .ri-left{position:sticky;top:0;min-width:0;gap:10px;background:transparent}
+#menu #scr-rimport .ri-view{border:1px solid #4d5056;border-radius:8px;background:#24262a;box-shadow:none}
+#menu #scr-rimport .ri-view canvas{box-sizing:border-box;width:100%;height:auto;max-height:min(49dvh,420px);aspect-ratio:4/3;object-fit:contain}
+#menu #scr-rimport .ri-view .ri-cap{left:12px;bottom:10px;right:12px;color:#bdc7d6;font:400 12px/1.5 "Poppins","Segoe UI",sans-serif}
+#menu #scr-rimport #riStatus{padding:0 2px;font:400 12px/1.6 "Poppins","Segoe UI",sans-serif;color:#bdc7d6;overflow-wrap:anywhere}
+#menu #scr-rimport #riStatus.warn{color:#efc878}
+#menu #scr-rimport #riPanel{box-sizing:border-box;min-width:0;gap:14px;padding:16px;border:1px solid #4d5056;border-radius:8px;background:#24262a;color:#f5f5f2;overflow-wrap:anywhere}
+#menu #scr-rimport #riPanel .ri-role{padding:14px;border:1px solid #4d5056;border-radius:8px;background:#202226;gap:10px}
+#menu #scr-rimport #riPanel .ri-role.on{background:#303237}
+#menu #scr-rimport #riPanel :is(h3,h4){font-family:"Poppins","Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
+#menu #scr-rimport #riPanel h3{font-size:18px;line-height:1.3;margin:0 0 6px}
+#menu #scr-rimport #riPanel h4{font-size:15px;line-height:1.4}
+#menu #scr-rimport #riPanel :is(p,.mhint,small){font-size:12px;line-height:1.6;color:#bdc7d6}
+#menu #scr-rimport #riPanel .mlab{font:600 11px/1.5 "Poppins","Segoe UI",sans-serif;letter-spacing:.04em;color:#bdc7d6}
+#menu #scr-rimport #riPanel .sx-row{gap:8px;padding:12px 0;border-bottom:1px solid #41444b}
+#menu #scr-rimport #riPanel .sx-row:last-child{border-bottom:0}
+#menu #scr-rimport #riPanel .sx-lab{font-size:14px;line-height:1.4}
+#menu #scr-rimport #riPanel :is(.sx-ctl,.sx-box){width:100%;min-width:0}
+#menu #scr-rimport #riPanel .sx-box{box-sizing:border-box;min-height:44px;height:auto;background:#191a1d;border-color:#4d5056;border-radius:6px}
+#menu #scr-rimport #riPanel :is(.mbtn,.mbig2,.ri-d button){box-sizing:border-box;min-height:44px;padding:10px 14px;border:1px solid #666a72;border-radius:6px;background:#303237;color:#f5f5f2;font:600 12px/1.3 "Poppins","Segoe UI",sans-serif;letter-spacing:0;text-transform:none;white-space:normal}
+#menu #scr-rimport #riPanel :is(.mbtn,.mbig2):hover:not(:disabled){background:#41444b;border-color:#979ca6}
+#menu #scr-rimport #riPanel :is(.mbtn,.mbig2).go{background:#eeeeef;color:#191a1d;border-color:#eeeeef}
+#menu #scr-rimport #riPanel .mseg2{display:flex;flex-wrap:wrap;gap:5px}
+#menu #scr-rimport #riPanel .mseg2 button{min-height:40px;border:1px solid #4d5056;border-radius:6px;padding:8px 12px;background:#303237;color:#bdc7d6;font:600 12px/1.3 "Poppins","Segoe UI",sans-serif;text-transform:none;letter-spacing:0}
+#menu #scr-rimport #riPanel .mseg2 button[aria-pressed=true]{background:#eeeeef;color:#191a1d;border-color:#eeeeef;box-shadow:none}
+#menu #scr-rimport #riPanel .ri-kv{grid-template-columns:minmax(0,1fr) minmax(70px,150px) auto;gap:8px;font-size:13px}
+#menu #scr-rimport #riPanel .ri-kv input{box-sizing:border-box;width:100%!important;min-width:0;min-height:44px;padding:8px 10px;border:1px solid #666a72;border-radius:6px;background:#191a1d;color:#f5f5f2;font:500 13px/1.4 "Poppins","Segoe UI",sans-serif}
+#menu #scr-rimport #riPanel .ri-list{max-height:220px;border:1px solid #4d5056;border-radius:6px;background:#191a1d}
+#menu #scr-rimport #riPanel .ri-list button{box-sizing:border-box;min-height:40px;width:100%;padding:10px 12px;font-family:"Poppins","Segoe UI",sans-serif}
+#menu #scr-rimport #riPanel .ri-drafts .ri-d{padding:10px 12px;border-color:#4d5056;border-radius:6px;background:#202226;font-size:13px;gap:10px;flex-wrap:wrap}
+#menu #scr-rimport>.mfoot2{box-sizing:border-box;flex:none;margin:0;padding:16px 20px;background:#191a1d;border-top:1px solid #4d5056;gap:10px}
+#menu #scr-rimport>.mfoot2 .mbig2{box-sizing:border-box;min-height:44px;height:auto;min-width:110px;padding:10px 16px;border:1px solid #666a72;border-radius:6px!important;background:#303237;color:#f5f5f2;font:600 13px/1.3 "Poppins","Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
+#menu #scr-rimport>.mfoot2 .mbig2.go{background:#eeeeef;color:#191a1d;border-color:#eeeeef}
+#menu #scr-rimport :is(button,input,select):focus-visible{outline:2px solid #fff;outline-offset:2px}
+#menu #scr-rimport :is(button,input,select):disabled{cursor:default;opacity:.45}
+@media(max-width:900px){#menu #scr-rimport .import-body>.ri-grid{grid-template-columns:minmax(0,1fr) minmax(260px,1fr);gap:12px}#menu #scr-rimport .import-body{padding:14px 16px}#menu #scr-rimport #riPanel{padding:14px}}
+@media(max-width:700px){#menu #scr-rimport>.mh{font-size:28px!important;padding:16px}#menu #scr-rimport #riSteps{padding:6px 10px;gap:3px}#menu #scr-rimport #riSteps button{flex:0 0 auto;min-width:90px;padding:8px 10px;font-size:12px}#menu #scr-rimport .import-body{padding:12px}#menu #scr-rimport .import-body>.ri-grid{display:flex;flex-direction:column;gap:12px}#menu #scr-rimport .ri-left{position:relative;top:auto;width:100%;margin:0;background:transparent}#menu #scr-rimport .ri-view canvas{max-height:30dvh}#menu #scr-rimport #riPanel{width:100%;padding:14px}#menu #scr-rimport>.mfoot2{padding:12px;gap:8px}#menu #scr-rimport>.mfoot2 .mbig2{min-width:0;flex:1;padding:10px 12px;font-size:12px}#menu #scr-rimport>.mfoot2 .sp{display:none}#menu #scr-rimport #riPanel .ri-kv{grid-template-columns:minmax(0,1fr) minmax(70px,120px) auto}}

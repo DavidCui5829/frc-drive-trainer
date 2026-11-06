@@ -1,0 +1,81 @@
+/* Late spacing corrections for neutral menu surfaces; gameplay and Elastic stay unchanged. */
+#menu :is(#homeList,#homeSubmenu) .mitem{padding:8px 16px}
+#menu #scr-online-menu .inline-room-directory .room-browser-row{gap:16px;padding:8px 0}
+#menu #scr-online-menu .multiplayer-host-actions{flex-direction:row;gap:8px}
+#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{flex:1;min-width:0;width:auto;padding:8px;font-size:24px;white-space:nowrap}
+#menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:8px}
+#menu #scr-online-menu .inline-room-directory .room-empty{margin:8px 0 16px}
+
+#menu .compact-room-card{max-height:min(70dvh,640px,calc(100dvh - 168px))}
+#menu .compact-room-card button{padding:8px 16px}
+#menu .compact-room-card .room-card-heading{padding:8px 8px 16px}
+#menu .compact-room-card .room-browser-group h3{margin:8px 0}
+#menu .compact-room-card #roomBrowserStatus{padding:0 8px}
+#menu .compact-room-card #roomBrowserStatus:not(:empty){padding-bottom:8px}
+#menu .compact-room-card .room-browser-row{gap:16px;padding:16px 0}
+#menu .compact-room-card .room-browser-row small{margin-top:8px}
+#menu .compact-room-card .room-request-actions{gap:8px}
+#menu .compact-room-card .room-card-footer{gap:8px;padding:16px 8px 8px}
+#menu .compact-room-card .room-empty{margin:8px 0 16px}
+#roomRequestNotice{padding:8px 16px}
+
+/* These older selectors include the screen classes, so preserve their specificity. */
+#menu #scr-leader.mscr.scene-panel #lbRobots{padding-top:16px}
+#menu #scr-leader.mscr.scene-panel #lbNote{margin-top:16px;padding-top:16px}
+#menu #scr-leader.mscr.scene-panel .lbrep{margin:8px 0 0 8px;padding:8px}
+#menu #scr-autos>.panel-body>.msingle{gap:16px}
+#menu #scr-autos .pplist{gap:8px;margin-bottom:16px}
+#menu #scr-autos .pprow{gap:16px}
+#menu #scr-autos .pbrow{gap:8px 16px;margin:16px 0}
+#menu #scr-autos #ppInfo{margin-bottom:16px}
+#menu #scr-rimport .ri-view .ri-cap{left:16px;right:16px;bottom:8px}
+#menu #scr-rimport #riPanel .ri-drafts .ri-d{padding:8px 16px;gap:8px}
+#menu #scr-rimport[data-builder-step="0"] #riPanel{padding:16px;gap:16px}
+#menu #scr-rimport #riPanel .builder-upload-summary{margin:8px 0 16px}
+.builder-export-help>header{gap:16px;padding:16px 24px}
+.builder-export-help button{padding:8px 16px}
+.builder-export-help-body{padding:16px 24px}
+.builder-export-help-body p{margin-bottom:16px}
+.builder-saved-drafts .ri-drafts{gap:8px}
+.builder-saved-drafts .ri-d{gap:8px;padding:16px}
+.builder-saved-drafts .ri-d button{margin-left:8px}
+
+@media(max-height:850px),(max-width:700px){
+ #menu #scr-online-menu .inline-room-directory .room-browser-row{gap:8px;padding:4px 0}
+ #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:4px}
+ #menu #scr-online-menu .inline-room-directory .room-empty{margin:4px 0 8px}
+}
+@media(max-width:700px){
+ #menu #scr-online-menu.online-home-card{left:24px;width:min(440px,calc(100% - 48px))}
+ #menu .compact-room-card{left:24px;bottom:64px;width:min(440px,calc(100% - 48px));max-height:min(70dvh,640px,calc(100dvh - 152px))}
+ #menu .compact-room-card button{padding:8px}
+ #menu .compact-room-card .room-card-heading{padding:8px}
+ #menu .compact-room-card .room-browser-row{gap:8px;padding:8px 0}
+ #menu .compact-room-card .room-browser-row small{margin-top:4px}
+ #menu .compact-room-card .room-request-actions{gap:4px}
+ #menu .compact-room-card .room-card-footer{gap:4px;padding:8px}
+ #roomRequestNotice{right:24px}
+ #menu #scr-leader.mscr.scene-panel .lbwrap{padding:8px}
+ #menu #scr-leader.mscr.scene-panel .lbrep{margin-left:0;padding:8px 4px}
+ #drawer .settings-window .settings-heading>.sx-act{padding:0 16px}
+ #menu #scr-autos .pbrow{gap:8px}
+ #menu #scr-rimport .import-body>.ri-grid{gap:8px}
+ #menu #scr-rimport .ri-left{gap:8px}
+ #menu #scr-rimport[data-builder-step="0"] #riPanel{padding:16px;gap:8px}
+ #menu #scr-rimport #builderIntake{gap:8px}
+ #menu #scr-rimport #builderIntake .builder-identity-fields,
+ #menu #scr-rimport #builderIntake .builder-cad-files{gap:8px}
+ #menu #scr-rimport #builderIntake .builder-identity-fields label{gap:4px}
+ #menu #scr-rimport #builderIntake .builder-pose-gate{padding:8px}
+ #menu #scr-rimport #riPanel .builder-upload-summary{margin:8px 0}
+ .builder-export-help>header{padding:16px;gap:8px}
+ .builder-export-help-body{padding:16px}
+}
+@media(max-width:719px){#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{font-size:21px}}
+@media(max-width:359px){#menu #scr-online-menu .multiplayer-host-actions{flex-direction:column}}
+@media(max-height:800px) and (min-width:701px){
+ #menu #scr-rimport[data-builder-step="0"] #riPanel{padding:16px;gap:8px}
+ #menu #scr-rimport #builderIntake .builder-identity-fields,
+ #menu #scr-rimport #builderIntake .builder-cad-files{gap:8px}
+ #menu #scr-rimport #builderIntake .builder-pose-gate{padding:8px}
+}

@@ -1,6 +1,17 @@
 [
  {
   "date": "2026-11-06",
+  "title": "The new driver interface is live",
+  "items": [
+   "Singleplayer, Multiplayer and Robots are the three main choices, with5829 and9128 artwork and the AwtyBots/ITKAN colors.",
+   "A smaller match score bar leaves more of the field visible. HUD and arena displays share real alliance teams, scores, fuel, match time and clear scoring/final states.",
+   "Setup, robot import, training, replays and Settings now use the approved interface, with keyboard and controller navigation.",
+   "Gold, silver and bronze mark the top three leaderboard places. Ranked attempts require Driver Station view throughout and stock settings.",
+   "Private rooms stay off public listings. Server rooms and the latest connection, gameplay and input fixes remain available."
+  ]
+ },
+ {
+  "date": "2026-11-06",
   "title": "Match start and trench fixes",
   "items": [
    "Keyboard controls can use mouse buttons: in Settings > Keyboard, pick an action and click any mouse button (left, middle, right, back or forward) instead of pressing a key. A bound right click doesn't open the browser menu and bound back/forward buttons don't leave the page; menus and buttons still work with the mouse as usual.",

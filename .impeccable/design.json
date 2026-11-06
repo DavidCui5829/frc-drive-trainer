@@ -1,0 +1,192 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-04T22:06:55.796601+00:00",
+  "title": "Design System: FRC Drive Trainer",
+  "extensions": {
+    "colorMeta": {
+      "canvas": {
+        "role": "background",
+        "displayName": "Canvas",
+        "value": "#191a1d"
+      },
+      "surface": {
+        "role": "surface",
+        "displayName": "Surface",
+        "value": "#25262a"
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "White accent",
+        "value": "#eeeeef"
+      },
+      "text": {
+        "role": "foreground",
+        "displayName": "Text",
+        "value": "#f5f5f2"
+      },
+      "secondary": {
+        "role": "foreground",
+        "displayName": "Secondary text",
+        "value": "#bdc7d6"
+      },
+      "elastic-header": {
+        "role": "secondary",
+        "displayName": "Elastic header",
+        "value": "#1c4b8f"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "fontFamily": "DM Sans",
+        "fontWeight": 700,
+        "fontSize": "clamp(44px,5.2vw,78px)",
+        "lineHeight": 1.05,
+        "letterSpacing": "-.04em"
+      },
+      "menu": {
+        "fontFamily": "DM Sans",
+        "fontWeight": 600,
+        "fontSize": "clamp(20px,2.1vw,30px)"
+      },
+      "setup": {
+        "fontFamily": "Inter",
+        "fontWeight": 500,
+        "fontSize": "13px"
+      }
+    },
+    "shadows": [
+      {
+        "name": "home-glass",
+        "value": "inset 0 1px 1px rgba(255,255,255,.34),0 12px 32px rgba(0,8,28,.2)",
+        "purpose": "Floating home navigation only."
+      },
+      {
+        "name": "display-separation",
+        "value": "0 2px 25px rgba(0,13,36,.16)",
+        "purpose": "Home title text shadow."
+      },
+      {
+        "name": "selected-chip-edge",
+        "value": "inset 0 0 0 1px #f2db99",
+        "purpose": "Selected configuration choice."
+      }
+    ],
+    "motion": [
+      {
+        "name": "3d-showcase",
+        "value": "2.8s enter,8s stationary,2.8s exit",
+        "purpose": "Fixed heading without spin,pitch,roll or bounce. Real3D depth; stationaryholdskipsGPUredraws; reducedmotionstill."
+      },
+      {
+        "name": "panel-layout",
+        "value": "none",
+        "purpose": "All Settings-family workspaces and update dialogs remain flat."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "max-width:700px",
+        "purpose": "Home wrapping, stacked setup and multiplayer, compact gutters."
+      },
+      {
+        "name": "settings-wrap",
+        "value": "max-width:720px",
+        "purpose": "Settings controls wrap below labels."
+      },
+      {
+        "name": "utility-stack",
+        "value": "max-width:860px",
+        "purpose": "Inherited utility robot grids stack; footer flex behavior."
+      },
+      {
+        "name": "inherited-multiplayer",
+        "value": "max-width:1100px",
+        "purpose": "Inherited multiplayer grid becomes two columns."
+      },
+      {
+        "name": "intermediate",
+        "value": "max-width:1050px",
+        "purpose": "Home gutters/footer change and multiplayer two-column reinforcement."
+      },
+      {
+        "name": "wide-setup",
+        "value": "min-width:1600px",
+        "purpose": "Wider robot column and larger previews."
+      },
+      {
+        "name": "narrow-actions",
+        "value": "max-width:560px",
+        "purpose": "Inherited compact footer action wrapping."
+      },
+      {
+        "name": "settings-actions",
+        "value": "max-width:640px",
+        "purpose": "Inherited settings footer buttons share width."
+      }
+    ],
+    "contextualRules": [
+      {
+        "name": "scope",
+        "value": "Presentation wrappers and pre-match settings only. Original simulation and in-match HUD unchanged; pause overlay styling is explicitly in scope."
+      },
+      {
+        "name": "home",
+        "value": "MoSim-style left menu over an isolated 3D arena/robot showcase. No carousel controls or control hints on home."
+      },
+      {
+        "name": "pre-match",
+        "value": "Neutral charcoal widgets with Elastic blue headers, visible placement help and controller placement mode. Popcorn config is starting poses only; original match rules remain."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Home navigation",
+      "kind": "navigation",
+      "description": "Opaque260\u2013304pxcard,14pxoutside/8pxinset/6pxhighlight, grayselectedrow withwhitemarker; inplacecategorychildren."
+    },
+    {
+      "name": "Robot showcase",
+      "kind": "preview",
+      "description": "Metre-scale3D model enters upper right, turns360degrees, exitslower right; actualfielddepth, no2Dsprite."
+    },
+    {
+      "name": "Elastic widget",
+      "kind": "card",
+      "description": "Solid charcoal configuration widget with blue heading."
+    },
+    {
+      "name": "Pause menu",
+      "kind": "dialog",
+      "description": "Charcoal overlay, DM Sans typography and white selected/focus states. Original action handlers."
+    }
+  ],
+  "narrative": {
+    "northStar": "The simulator is the backdrop.",
+    "overview": "Opaque compact home navigation and flat Settings-family workspaces. Real3D robot enters calmly from upper right, remains still for eight seconds, and exits lower right. No spin or robot sprite. Loading uses a compact neutral composition with actual progress.",
+    "keyCharacteristics": [
+      "Concentric14/8/6px opaque menu card",
+      "Real3D alliance-zone closeup",
+      "Shared Settings workspaces",
+      "No-scroll pre-match sections"
+    ],
+    "rules": [
+      {
+        "name": "UI scope",
+        "body": "Preserve all physics, robot behavior, scoring, match timing and in-match HUD. Placement uses existing setters and spawning functions.",
+        "section": "interaction"
+      }
+    ],
+    "dos": [
+      "Use authentic AwtyBots logo.",
+      "Respect reduced motion.",
+      "Keep placement controls in setup."
+    ],
+    "donts": [
+      "Do not show carousel arrows, pause button or controller hints on home.",
+      "Do not restore navy/gold theming.",
+      "Do not add autonomous fuel feeding."
+    ]
+  }
+}

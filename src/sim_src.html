@@ -471,6 +471,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 .rs-foot b{color:var(--green-dk)}
 @media (max-width:760px){.rs-brand{display:none}.rs-match{font-size:17px}.rs-body{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto}.rs-ban{grid-column:span 1;min-height:80px}.rs-sc{grid-row:2}.rs-sc.b{grid-column:1}.rs-sc.r{grid-column:2}.rs-ban#rsBanB{grid-column:1;grid-row:1}.rs-ban#rsBanR{grid-column:2;grid-row:1}
   .rs-tab{grid-column:1/3;grid-row:3}.rs-teams{grid-row:4}.rs-teams.b{grid-column:1}.rs-teams.r{grid-column:2}.rs-bot{grid-column:1/3;grid-row:5;grid-template-columns:1fr 1fr}.rs-actions{grid-column:1/3;grid-row:2;justify-content:center}}
+/* __MENU_STYLES__ */
 </style>
 
 <div id="results" role="dialog" aria-label="Match results">
@@ -487,7 +488,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   </div>
   <footer class="rs-foot"><span><b>AwtyBots</b> · FRC 5829 Drive Trainer</span><span id="rsLb">Match results from this simulation</span></footer>
 </div>
-<div id="loader" role="status" aria-live="polite"><div class="ld-in"><img class="tlogo" alt="" data-logo><div class="ld-team">AwtyBots · FRC 5829 · Drive Trainer</div><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="ld-bar"><i></i></div><div class="ld-txt" id="ldTxt">Loading</div></div></div>
+<div id="loader" role="status" aria-live="polite"><header class="loader-header"><div class="team-lockup"><img alt="AwtyBots FRC 5829" data-logo><span class="brand-divider"></span><span class="product-name">Drive<br>Trainer</span></div><span>2026 REBUILT</span></header><div class="ld-in"><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="loader-progress"><div class="ld-txt" id="ldTxt">Loading</div><span>Getting the field ready for you.</span></div><div class="ld-bar"><i></i></div></div><footer class="loader-footer"><span>AwtyBots · FRC 5829</span><span>Drive Trainer · 2026</span></footer></div>
 <div id="stage"></div>
 
 <div id="score" class="hud panel">
@@ -581,7 +582,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <div id="repRec" class="hud panel" hidden>Recording video · <span id="repRecT">0:00</span> · <kbd>Esc</kbd> stop</div>
 
 <div id="drawer" role="dialog" aria-modal="true" aria-label="Settings">
-  <h1 class="sx-title">Settings</h1>
+  <div class="settings-heading"><h1 class="sx-title">Settings</h1><button class="sx-act" id="settingsControls">Controls reference</button></div>
   <div class="sx-tabs sx-w" role="tablist" id="setTabs"><button data-tab="general">General</button><button data-tab="display">Display</button><button data-tab="robot">Robot</button><button data-tab="keyboard">Keyboard</button><button data-tab="controller">Controller</button></div>
   <div class="sx-body sx-w" id="setBody"></div>
   <div class="sx-bar"><button class="sx-big" id="closeSet">Back</button><button class="sx-big" id="lbFix" title="Puts back only the settings the leaderboard checks">Leaderboard settings</button><button class="sx-big danger" id="defaults">Reset</button></div>
@@ -597,51 +598,72 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 </div>
 <div id="menu">
   <section class="mscr" id="scr-home">
-    <div class="mseason"><img class="tlogo" alt="AwtyBots" data-logo><b class="mteam">AwtyBots · FRC 5829</b> · 2026 season</div>
-    <h1 class="mtitle">Rebuilt</h1>
-    <div class="mlist" id="homeList">
-      <button class="mitem" data-nav="resume" id="hResume" hidden>Resume</button>
-      <button class="mitem" data-nav="single">Singleplayer</button>
-      <button class="mitem" data-nav="multi">Splitscreen</button>
-      <button class="mitem" data-nav="online">Online</button>
-      <button class="mitem" data-nav="drills">Drills</button>
-      <button class="mitem" data-nav="autos">Autos</button>
-      <button class="mitem" data-nav="rimport">Import robot</button>
-      <button class="mitem" data-nav="leader">Leaderboard</button>
-      <button class="mitem" data-nav="replays">Replays</button>
-      <button class="mitem" data-nav="plan">Training plan</button>
-      <button class="mitem" data-nav="settings">Settings</button>
-      <button class="mitem" data-nav="controls">Controls</button>
-      <button class="mitem" data-nav="news" id="hNews">What's new<span class="newsdot" id="newsDot" hidden></span></button>
-    </div>
-    <div class="mfootnote" id="homeNote"></div>
+    <canvas id="homeShowcase" aria-label="Available robot preview"></canvas>
+    <header class="home-header"><div class="team-lockup"><img alt="AwtyBots FRC 5829" data-logo><span class="product-name">Drive Trainer</span></div><button data-nav="news" id="hNews">What's new<span class="newsdot" id="newsDot" hidden></span></button></header>
+    <div class="home-main"><div class="home-menu">
+      <h1 class="home-title">Rebuilt<span>2026 Drive Trainer</span></h1>
+      <nav class="mlist" id="homeList" aria-label="Main menu">
+        <button class="mitem" data-nav="resume" id="hResume" hidden>Resume</button>
+        <button class="mitem" data-nav="solo">Singleplayer</button>
+        <button class="mitem" data-nav="multiplayer">Multiplayer</button>
+        <button class="mitem" data-nav="robot">Robot</button>
+        <button class="mitem" data-nav="leader">Leaderboard</button>
+        <button class="mitem" data-nav="replays">Replays</button>
+        <button class="mitem" data-nav="settings">Settings</button>
+      </nav>
+    </div><div class="showcase-info" role="region" aria-label="Robot showcase">
+      <p class="showcase-loading" id="showcaseLoading">Loading robot preview…</p>
+      <div class="showcase-caption"><strong id="showcaseNumber"></strong><div><h2 id="showcaseName"></h2><p id="showcaseLocation"></p></div></div>
+
+    </div></div>
+    <footer class="home-footer"><div class="home-credits">AwtyBots <span>FRC 5829</span></div><div class="mfootnote" id="homeNote" hidden></div></footer>
     <div id="verTag"></div>
   </section>
 
-  <section class="mscr" id="scr-single" hidden>
+  <section class="mscr hub-screen" id="scr-solo" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header><h2 class="mh">Singleplayer</h2>
+    <div class="hub-options"><button data-nav="single"><span>Practice<small>Set up a match or free drive.</small></span></button><button data-nav="drills"><span>Drills<small>Build precision, speed and consistency.</small></span></button><button data-nav="plan"><span>Training plan<small>A focused path for every session.</small></span></button></div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
+  </section>
+  <section class="mscr hub-screen" id="scr-multiplayer" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header><h2 class="mh">Multiplayer</h2>
+    <div class="hub-options"><button data-nav="multi"><span>Splitscreen<small>Two drivers. One screen.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><button data-nav="online"><span>Online<small>Host a room or join your team.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button></div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
+  </section>
+  <section class="mscr hub-screen" id="scr-robot" hidden>
+    <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header><h2 class="mh">Robot</h2>
+    <div class="hub-options"><button data-nav="rimport"><span>Import robot<small>Bring your robot to the field.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button><button data-nav="autos"><span>Autos<small>Build and run your autonomous routines.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></button></div>
+    <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button></footer>
+  </section>
+
+  <section class="mscr elastic-screen" id="scr-single" hidden>
     <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
     <h2 class="mh">Single player</h2>
+    <nav class="elastic-tabs" aria-label="Practice setup"><button data-nav="solo">Singleplayer</button><button aria-current="page">Practice</button><span>Pre-match setup</span></nav>
     <div class="msingle">
       <div>
-        <div class="mlab">Robot</div>
+        <div class="elastic-widget robot-widget"><h3 class="widget-title">Robot</h3>
         <div class="rcard"><div><b class="rnum" id="spNum"></b><div class="rname" id="spName"></div><div class="rloc" id="spLoc"></div></div><button class="mbtn" data-nav="robots">Change</button></div>
         <canvas class="rprev" id="spPrev" width="520" height="170"></canvas>
+        </div><div class="elastic-widget"><h3 class="widget-title">Driver station</h3><div class="widget-body">
         <div class="mlab">Alliance &amp; station</div>
         <div class="mall" id="spAll"><button data-al="blue"><i></i>Blue</button><button data-al="red"><i></i>Red</button></div>
         <div class="mseg2 small" id="spSt"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
-        <div class="mlab">Mode</div>
+        </div></div><div class="elastic-widget"><h3 class="widget-title">Match configuration</h3><div class="widget-body"><div class="mlab">Mode</div>
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
-        <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only.</div>
+        <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only. Chase and Overhead runs do not count.</div>
+        </div></div>
       </div>
-      <div id="spStartSlot"><div id="startPicker">
+      <div id="spStartSlot"><div class="elastic-widget" id="startPicker"><h3 class="widget-title">Field <span>2026 REBUILT</span></h3><div class="widget-body">
         <div class="mlabrow"><span class="mlab">Starting spot</span><button class="mlink" id="spReset">&#8634; Reset spot</button></div>
         <canvas id="startMap" aria-label="The field from above. Drag your robot to place it; hold J or L to turn it."></canvas>
         <div class="mhint">Drag to place it, hold <kbd>J</kbd> or <kbd>L</kbd> to turn it. <span id="startRule"></span></div>
-      </div>
-        <div class="mlab" style="margin-top:14px">Practice match AUTO</div>
+      </div></div>
+        <div class="elastic-widget auto-widget"><h3 class="widget-title">Autonomous</h3><div class="widget-body"><div class="mlab">Practice match AUTO</div>
         <div class="mseg2 small apick" id="spAuto"><button data-a="drive">I drive</button><button data-a="pp">PathPlanner</button></div>
+        </div></div>
       </div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" data-nav="rules">Rules</button><button class="mbig2" data-nav="settings">Settings</button><button class="mbig2 go" id="spGo">Start match</button></footer>
@@ -657,9 +679,10 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2 go" id="rGo">Drive</button></footer>
   </section>
 
-  <section class="mscr" id="scr-multi" hidden>
+  <section class="mscr elastic-screen" id="scr-multi" hidden>
     <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
     <h2 class="mh">Splitscreen</h2>
+    <nav class="elastic-tabs" aria-label="Multiplayer"><button aria-current="page">Splitscreen</button><button data-nav="online">Online</button><span>Pre-match setup</span></nav>
     <div class="mpgrid">
       <div class="pcard mpl" id="mpP1"><div class="mplh"><span class="pn">P1</span><b>Player 1</b><span class="mpin" id="p1In"></span></div>
         <div class="mlab">Robot</div><div class="mseg2" id="p1Rob"><button data-k="5829">5829</button><button data-k="9995">9995</button><button data-k="mk5n">MK5n</button></div>
@@ -688,9 +711,10 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="mpFree">Free drive</button><button class="mbig2 go" id="mpGo">Start splitscreen match</button></footer>
   </section>
 
-  <section class="mscr" id="scr-online" hidden>
+  <section class="mscr elastic-screen" id="scr-online" hidden>
     <header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header>
     <h2 class="mh" id="onTitle">Online</h2>
+    <nav class="elastic-tabs" aria-label="Multiplayer"><button data-nav="multi">Splitscreen</button><button aria-current="page">Online</button><span>Pre-match setup</span></nav>
     <div class="msingle">
       <div>
         <div id="onSetup">
@@ -786,7 +810,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div class="mseg2 small" id="lbRobots"><span class="lb">Robot</span><button data-r="5829">5829</button><button data-r="9995">9995</button><button data-r="mk5n">MK5n</button></div>
       <div class="lbme"><span id="lbMe"></span><span id="lbState"></span></div>
       <table class="lbt" id="lbTab"></table>
-      <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
+      <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Chase and Overhead do not count, even if you switch back. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
   </section>
@@ -5011,8 +5035,9 @@ const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector
 
 /* ---------------- cameras ---------------- */
 let camMode='ds';
-// leaderboard runs must be driven in driver-station view the whole way: VIEW.backAt is when the camera last came back to it
-const VIEW={backAt:-1e9,name:''};const dsSince=t0=>camMode==='ds'&&VIEW.backAt<=t0;
+// Only driver-station runs are ranked; returning from Chase/Overhead cannot restore that attempt.
+const rankedView=c=>c==='ds';
+const VIEW={backAt:-1e9,name:''};const rankedViewSince=t0=>rankedView(camMode)&&VIEW.backAt<=t0;
 const VIEWNAME={top:'Overhead',chase:'Chase'};
 let look={yaw:0,pitch:0,dragYaw:0,dragPitch:0};
 function dsEye(){const st=S.station,red=S.alliance==='red';if(FM==='rebuilt')return red?{x:L+0.62,y:RB.stations.red[st-1],fwd:Math.PI}:{x:-0.62,y:RB.stations.blue[st-1],fwd:0};const y0=FIELD.cy,stW=(W-2*FIELD.cy)/3;
@@ -5313,7 +5338,7 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
 // right stick press in chase view: camera behind the robot <-> in front of it, looking back
 function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
+function setCam(c){if(rankedView(c)&&!rankedView(camMode))VIEW.backAt=simTime;if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 function fullReset(){if(netLive()&&match.on&&!match.over){toast('To end the match: Esc / View, then End match');return;}   // online, a match ends early only from the pause menu
@@ -5741,7 +5766,7 @@ function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=t
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
-  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);if(!S.driverName&&!S.askedName&&(!navigator.webdriver||window.__nameTest))setTimeout(openNameDlg,500);}}
+  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);}}
 
 /* ---------------- realistic graphics (opt-in: Settings → Display → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every
@@ -6674,6 +6699,7 @@ function lbTeam(say){const T=lbTeamInfo();if(!T)return say('online matches are r
   if(ONL.role!=='host')return say('the host posts this '+T.n+'v0 score');
   const tell=t=>{say(t);try{netBroadcast({t:'lbteam',m:t});}catch(e){}};
   if(FM!=='rebuilt')return tell('only the REBUILT field is ranked');
+  if(!rankedViewSince(match.t0??Infinity))return tell('not counted: only Driver station view is ranked');
   if(T.names.some(n=>!n||n==='Driver'))return tell('every driver needs a driver name for the '+T.n+'v0 board');
   if(new Set(T.names.map(n=>n.toLowerCase())).size<T.n)return tell('two drivers share a name: not posted');
   if(T.robots.includes('draft'))return tell('a draft robot is not ranked');
@@ -6687,7 +6713,7 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(SPLIT)return say('splitscreen matches are not ranked');
   if(FM!=='rebuilt')return say('only the REBUILT field is ranked');
   if(!S.driverName)return say('set a driver name to save your score');
-  if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
+  if(!rankedViewSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
   if(LBX.at>=(match.t0??Infinity))return say('not counted. '+LBX.why.replace('Settings changed','Settings were changed')+' during the match');
   UPD.saving++;let held=true;const done=()=>{if(held){held=false;UPD.saving--;}};setTimeout(done,30000);   // a newer build's reload screen waits for this (30 s at most)
@@ -6761,15 +6787,16 @@ function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const 
   if(window.__ap)bad.push('autopilot');
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
-function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
+function lbSubmit(board,value){if(!S.driverName||!lbLegal()||!rankedView(camMode)||(board==='match'&&!rankedViewSince(match.t0??Infinity))||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
   return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:3,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
-let LBEST={};try{LBEST=JSON.parse(localStorage.getItem('drivetrainer5829lbest')||'{}');}catch(e){}
+// Older cached drill results have no view provenance and may include Chase attempts. Keep them separate.
+const LBEST_KEY='drivetrainer5829lbest-ds';let LBEST={};try{LBEST=JSON.parse(localStorage.getItem(LBEST_KEY)||'{}');}catch(e){}
 function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot()||LBX.at>=simTime-dur-0.05)return;
-  if(!dsSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station view only',true);return;}
-  const key=k+'|'+RP.key;if(LBEST[key]!=null&&LBEST[key]<=v)return;LBEST[key]=v;try{localStorage.setItem('drivetrainer5829lbest',JSON.stringify(LBEST));}catch(e){}lbSyncBest();}
+  if(!rankedViewSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station view only',true);return;}
+  const key=k+'|'+RP.key;if(LBEST[key]!=null&&LBEST[key]<=v)return;LBEST[key]=v;try{localStorage.setItem(LBEST_KEY,JSON.stringify(LBEST));}catch(e){}lbSyncBest();}
 function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
   lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}
 function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2);}

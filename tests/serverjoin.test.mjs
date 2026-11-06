@@ -4,7 +4,7 @@ const src=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf8')
 const start=src.indexOf('function netJoin(code,'),end=src.indexOf('// the link to the host dropped',start);
 const find=src.slice(src.indexOf('function netServerFor('),src.indexOf('function netJoinWs('));
 function fixture(list=null){let now=100000,id=0;const timers=new Map(),requests=[],calls={ws:[],peer:0},ONL={},ROOMS={list,at:list?1:0},elements={};
- const ctx=vm.createContext({ONL,ROOMS,ROOMS_URL:'/api/rooms',Date:{now:()=>now},performance:{now:()=>now},$:(id)=>elements[id]||=( {} ),netSay(){},netUi(){},roomsUi(){},netStage:s=>ONL.stage=s,
+ const ctx=vm.createContext({ONL,ROOMS,srvP2PRecent:()=>false,ROOMS_URL:'/api/rooms',Date:{now:()=>now},performance:{now:()=>now},$:(id)=>elements[id]||=( {} ),netSay(){},netUi(){},roomsUi(){},netStage:s=>ONL.stage=s,
  netLeave(){if(ONL.lookup)timers.delete(ONL.lookup.timer);ONL.lookup=null;ONL.pend=null;},netJoinWs:(...args)=>calls.ws.push(args),netLoad:()=>calls.peer++,
  setTimeout:(f,ms)=>{timers.set(++id,{f,at:now+ms});return id;},clearTimeout:id=>timers.delete(id),fetch:(u,o)=>{assert.equal(u,'/api/rooms');assert.equal(o.cache,'no-store');return new Promise((resolve,reject)=>requests.push({resolve,reject}));}});
  vm.runInContext(find+src.slice(start,end),ctx);const drain=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};

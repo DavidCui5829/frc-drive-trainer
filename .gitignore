@@ -11,3 +11,12 @@ dist/*.png
 # server rooms (server/): its installed packages and the bench result for this computer
 server/node_modules/
 server/bench.json
+/.impeccable/questions/
+/.unlazy/
+/.unlazy-hook-state.json
+# Private local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key

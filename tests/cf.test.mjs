@@ -26,7 +26,7 @@ try {
   // seeded from the Vercel store: 891 David with its recording
   const s0 = (await j('/api/lb?board=match&robot=5829')).d.entries;R.seed = { n: s0.length, top: [s0[0].name, s0[0].value, !!s0[0].rep] };
   R.seedRep = (await j('/api/lb?board=match&rep=' + s0[0].rep + '&by=Seeder')).r.headers.get('content-type');
-  // old page (no rv) refused for matches, fine for drills; views must be driver station
+  // old page (no rv) refused for matches, fine for drills; overhead remains unranked
   R.oldPage = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Old', value: 999, robot: '5829', view: 'ds' }) })).code;
   // Both older match metrics are refused. Future scores are nonnegative own-alliance totals; historical bests stay.
   R.rv1 = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Old', value: 50, robot: '5829', view: 'ds', rv: 1 }) })).code;
@@ -35,7 +35,7 @@ try {
   const dv = (await post('David', 12)).d, dl = (await j('/api/lb?board=match&robot=5829')).d.entries.find(e => e.name === 'David'), nv = (await post('New driver', 7)).d;
   R.ownScore = [dv.ok, dv.improved, dl && dl.value, nv.ok, nv.improved];
   R.drill = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'gates', name: 'Old', value: 20, robot: '5829', view: 'ds' }) })).code;
-  R.notDs = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Top', value: 10, robot: '5829', view: 'chase', rv: 3 }) })).code;
+  R.notDs = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'match', name: 'Top', value: 10, robot: '5829', view: 'top', rv: 3 }) })).code;
   // a new #1 gets an upload key; a low score does not; keeping a worse score keeps the best
   const a = (await post('Ace', 2000, '5829', { cfg: { auto: 'drive', stock: true, mass: 58.97, evil: 'x', rotCap: '<b>drive</b>' } })).d;R.ace = { rank: a.rank, key: !!a.repKey };
   const low = (await post('Low', 1)).d;R.low = { rank: low.rank, key: !!low.repKey };
@@ -109,6 +109,10 @@ try {
   R.vFlood = [vf, (await vpost('10.0.0.2', 99)).code];
   for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-yyyy', 'X-Vercel-Forwarded-For': '10.0.0.3' } });
   R.vLock = [(await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY, 'X-Vercel-Forwarded-For': '10.0.0.3' } })).code, (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY, 'X-Vercel-Forwarded-For': '10.0.0.4' } })).code];
+  R.chaseMatch = (await post('Chase', 1, '9995', { view: 'chase' })).code;
+  R.chaseDrill = (await j('/api/lb', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ board: 'gates', name: 'Chase', value: 20, robot: '9995', view: 'chase' }) })).code;
+  R.missingView = (await post('Missing view', 1, '9995', { view: undefined })).code;
+  R.unknownView = (await post('Unknown view', 1, '9995', { view: 'unknown' })).code;
   let flood = 0;for (let i = 0; i < 40; i++) { if ((await post('Flood' + i, 1)).code === 429) { flood = i; break; } }R.floodStopsAt = flood;
   for (let i = 0; i < 10; i++) await j('/api/lb?views=1', { headers: { 'X-Admin-Key': 'guess-' + i + '-xxxx' } });
   R.lockedOut = (await j('/api/lb?views=1', { headers: { 'X-Admin-Key': KEY } })).code;
@@ -124,5 +128,5 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.impLog === '[{"at":"2026-10-27T03:00:00.000Z","k":"new best","board":"match","robot":"5829","name":"Old b","value":500,"cfg":{"auto":"drive"},"rank":2,"from":"vercel"}]' &&
   R.crossSite === 404 && R.sameSite === 200 && R.vercelOwner === 200 && R.vFlood[0] === 30 && R.vFlood[1] === 200 && R.vLock.join() === '404,200' && R.tooLarge === 413 &&
   [R.chunkedImport, R.chunkedScore, R.chunkedRoom, R.chunkedReplay].every(c => c === 413) && R.concurrent.join() === '1000,3' &&
-  R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
+  R.chaseMatch === 400 && R.chaseDrill === 400 && R.missingView === 400 && R.unknownView === 400 && R.floodStopsAt > 0 && R.floodStopsAt < 31 && R.lockedOut === 404;
 console.log(ok ? 'PASS' : 'FAIL');stop(ok ? 0 : 1);

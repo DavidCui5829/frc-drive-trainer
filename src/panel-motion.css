@@ -1,0 +1,99 @@
+/* Neutral panels expand from the existing menu; Elastic setup is intentionally excluded. */
+.panel-morph{position:fixed;z-index:90;box-sizing:border-box;border:0;border-radius:14px;pointer-events:none;contain:layout paint style;overflow:hidden}
+/* Immediate press feedback has no held tween, spring or delayed release. */
+#menu :is(#homeList,#homeSubmenu) button:active,#menu .scene-panel:not(.elastic-screen) button:active,#menu .multiplayer-entry button:active,#drawer .settings-window button:active{transform:scale(.97)!important;transition:none!important}
+#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:min(1120px,calc(100% - 144px));height:calc(100dvh - 96px);max-height:calc(100dvh - 96px);min-height:0;margin:48px auto;padding:0;border:0;border-radius:14px;background:#191a1d}
+#menu .scene-panel:not(.elastic-screen)>.mh,#drawer .settings-window>.settings-heading{padding:24px!important;border:0!important;background:#242528}
+#menu .scene-panel:not(.elastic-screen)>.panel-body{padding:24px!important}
+#menu .scene-panel:not(.elastic-screen)>.mfoot2{padding:16px 24px!important;gap:8px!important;border:0!important;background:#242528}
+#menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea,.lbwrap,.pcard,.rp-tag,.lbrep,.ri-view,.ri-list,.ri-role),#menu #scr-rimport :is(#riPanel,.sx-box),#menu #scr-replays #rpList,#drawer .settings-window,#drawer .settings-window :is(.sx-card,.sx-row,.sx-box,.sx-txt,.sx-key,.sx-tog,.sx-act,.sx-big){border:0!important;outline:0}
+#menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea),#drawer .settings-window :is(button,input,select,textarea){border-radius:6px}
+#menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea){padding:8px 16px!important;gap:8px}
+#menu .scene-panel:not(.elastic-screen) :is(input,select,textarea){background:#1b1d21;color:#f5f5f2}
+#menu .scene-panel:not(.elastic-screen) :is(.lbwrap,.pcard,.ri-role,.ri-view),#menu #scr-rimport #riPanel,#menu #scr-replays #rpList{border-radius:14px;background:#24262a}
+#menu .scene-panel:not(.elastic-screen) :is(.mseg2,.ppimp,.lbme,.rp-row,.rp-top){gap:8px!important}
+#menu .scene-panel:not(.elastic-screen) .mseg2{margin-bottom:16px!important}
+#menu .scene-panel:not(.elastic-screen) :is(.lbt th,.lbt td){padding:16px!important;border:0!important}
+#menu .scene-panel:not(.elastic-screen) .lbt tbody tr:nth-child(even){background:#292b30}
+#menu #scr-leader :is(#lbRobots,#lbNote){border:0;padding-top:16px}
+#menu #scr-leader .lbme{margin:16px 0!important}
+#menu #scr-leader #lbNote{margin-top:16px}
+#menu #scr-leader .lbt .empty td{padding:32px 24px;border:0}
+#menu #scr-leader .lbrep{margin:8px 0 0 8px;padding:8px;background:#303237}
+#menu #scr-replays #rpList{padding:0 16px}
+#menu #scr-replays .rp-row{padding:16px 0;border:0}
+#menu #scr-replays .rp-row:nth-child(even){background:#292b30}
+#menu #scr-replays .rp-empty{padding:32px}
+#menu #scr-replays .rp-tag{padding:8px}
+#menu #scr-autos>.panel-body>.msingle>div{padding:16px;border:0;border-radius:14px;background:#24262a}
+#menu #scr-autos :is(#ppPick,#ppBuild){margin-top:16px;padding-top:16px;border:0}
+#menu #scr-autos #ppLib{margin:8px 0 16px}
+#menu #scr-autos #ppRobot{margin:16px 0}
+#menu #scr-autos .ppimp,#menu #scr-autos .mlab{margin-bottom:8px}
+#menu #scr-news #newsList{padding:24px 32px 32px}
+#menu #scr-news #newsList article{padding-bottom:32px}
+#menu #scr-news #newsList article+article{border:0;padding-top:32px}
+#menu #scr-news #newsList time{margin-top:8px}
+#menu #scr-news #newsList ul{margin-top:16px;padding-left:24px}
+#menu #scr-news #newsList li{padding-left:8px}
+#menu #scr-news #newsList li+li{margin-top:16px}
+#menu #scr-rimport .import-body{padding:24px}
+#menu #scr-rimport :is(#riSteps,.ri-grid,#riPanel,.ri-left,.ri-role,.ri-kv){gap:8px}
+#menu #scr-rimport #riSteps{padding:8px 16px;border:0}
+#menu #scr-rimport #riPanel{padding:16px}
+#menu #scr-rimport #riPanel .ri-role{padding:16px}
+#menu #scr-rimport #riPanel .sx-row{padding:16px 0;border:0}
+#menu #scr-rimport #riPanel h3{margin-bottom:8px}
+#menu #scr-rimport #riStatus{padding:0 8px}
+#menu #scr-rimport .ri-cap{left:16px;right:16px;bottom:8px}
+#drawer .settings-window{width:min(980px,calc(100% - 144px));height:calc(100dvh - 96px);border-radius:14px;background:#191a1d}
+#drawer .settings-window>.settings-heading{gap:16px}
+#drawer .settings-window>.sx-tabs{padding:8px 16px;gap:8px;border:0;background:#191a1d}
+#drawer .settings-window .sx-tabs button{padding:8px 16px}
+#drawer .settings-window>.sx-body{padding:0 24px 24px;scroll-padding:16px 0}
+#drawer .settings-window .sx-gh{margin:24px 0 8px}
+#drawer .settings-window .sx-card{border-radius:14px;background:#24262a}
+#drawer .settings-window .sx-row{min-height:72px;padding:16px;gap:16px}
+#drawer .settings-window .sx-row:nth-child(even){background:#292b30}
+#drawer .settings-window .sx-box{padding:0 16px;gap:8px;background:#191b1f}
+#drawer .settings-window .sx-cyc{padding:0 8px;gap:8px}
+#drawer .settings-window .sx-tog{padding:8px;gap:8px;background:#191b1f}
+#drawer .settings-window .sx-tog button{padding:8px 16px;border-radius:6px}
+#drawer .settings-window .sx-map{gap:8px 24px;padding:16px}
+#drawer .settings-window .sx-map div{border:0}
+#drawer .settings-window>.sx-bar{padding:16px 24px;gap:8px;border:0;background:#242528}
+#drawer .settings-window .sx-bar .sx-big{padding:0 16px;background:#303237}
+/* Focus is a distinct surface and white marker, without an outlined-box aesthetic. */
+#menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea,a[href]):is(:focus-visible,.gpf),#drawer .settings-window :is(button,input,select,textarea):is(:focus-visible,.gpf),#drawer .settings-window .sx-box:focus-within{outline:none!important;background:#3b3d42!important;color:#fff!important;box-shadow:inset 3px 0 #fff!important}
+#drawer .settings-window .sx-box input[type=range]:focus-visible{box-shadow:none!important}
+#menu #scr-news #newsList:focus-visible{outline:0;box-shadow:inset 3px 0 #fff}
+@media(max-width:900px),(max-height:650px){#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:calc(100% - 32px);height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);margin:16px auto}.settings-window,#drawer .settings-window{width:calc(100% - 32px);height:calc(100dvh - 32px)}}
+@media(max-width:700px){
+ #menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen){width:calc(100% - 16px);height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);margin:8px auto}
+ #menu .scene-panel:not(.elastic-screen)>.mh,#drawer .settings-window>.settings-heading{padding:16px!important}
+ #menu .scene-panel:not(.elastic-screen)>.panel-body,#menu #scr-rimport .import-body{padding:16px!important}
+ #menu .scene-panel:not(.elastic-screen)>.mfoot2,#drawer .settings-window>.sx-bar{padding:8px 16px!important;gap:8px!important}
+ #menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea){padding:8px!important;gap:4px}
+ #menu .scene-panel:not(.elastic-screen) :is(.mseg2,.ppimp,.rp-row,.rp-top){gap:4px!important}
+ #menu .scene-panel:not(.elastic-screen) :is(.lbt th,.lbt td){padding:8px 4px!important}
+ #menu #scr-replays .rp-empty{padding:24px 16px}
+ #menu #scr-news #newsList{padding:16px 24px}
+ #menu #scr-news #newsList article,#menu #scr-news #newsList article+article{padding-bottom:24px;padding-top:24px}
+ #menu #scr-news #newsList time{margin-top:8px}
+ #menu #scr-rimport #riSteps{padding:8px;gap:4px}
+ #menu #scr-rimport .ri-grid,#menu #scr-rimport .ri-left{gap:8px}
+ #drawer .settings-window{width:calc(100% - 16px);height:calc(100dvh - 16px)}
+ #drawer .settings-window>.sx-tabs{padding:8px;gap:4px}
+ #drawer .settings-window .sx-tabs button{padding:8px 16px}
+ #drawer .settings-window>.sx-body{padding:0 16px 16px}
+ #drawer .settings-window .sx-row{padding:16px;gap:8px}
+ #drawer .settings-window .sx-gh{margin-top:16px}
+ #drawer .settings-window .sx-map{padding:16px;gap:8px}
+ #drawer .settings-window .sx-tog{padding:4px;gap:4px}
+ #drawer .settings-window .sx-tog button{padding:8px}
+}
+@media(forced-colors:active){
+ .panel-morph{background:Canvas!important}
+ #menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea,a[href]):is(:focus-visible,.gpf),#drawer .settings-window :is(button,input,select,textarea):is(:focus-visible,.gpf),#drawer .settings-window .sx-box:focus-within{outline:2px solid Highlight!important;outline-offset:0;background:Canvas!important;color:CanvasText!important;box-shadow:none!important}
+}
+@media(prefers-reduced-motion:reduce){#menu :is(#homeList,#homeSubmenu) button:active,#menu .scene-panel:not(.elastic-screen) button:active,#menu .multiplayer-entry button:active,#drawer .settings-window button:active{transform:none!important}}

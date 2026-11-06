@@ -1,0 +1,14 @@
+/* Retain legacy selection indices for input routing, but render one owner. */
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem:not(.home-input-active){
+  background:transparent;color:#bfc2c8;outline:none;box-shadow:none;transform:none;
+}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem:not(.home-input-active)::before{display:none!important}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active{
+  background:#393b3f;color:#fff;outline:none;box-shadow:none;transform:none;
+}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active::before{
+  display:block!important;content:"";position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff;
+}
+@media(forced-colors:active){
+  #menu .home-menu[data-home-input=navigation] :is(#homeList,#homeSubmenu) button.mitem.home-input-active{outline:2px solid Highlight;outline-offset:-2px}
+}

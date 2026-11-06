@@ -4,7 +4,7 @@ const src=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf8')
 const room={code:'TEST',ws:'https://relay.invalid',drivers:0,match:false};
 function fixture({cached=null,age=0,pub=true}={}){
  let now=100000,id=0,resolve,reject;const timers=new Map(),calls={fetch:0,host:0,join:[],ui:0};const ONL={pend:null},ROOMS={at:cached?now-age:0,list:cached};
- const ctx=vm.createContext({ONL,ROOMS,ROOMS_URL:'/api/rooms',Date:{now:()=>now},netLive:()=>false,roomsPubOn:()=>pub,netHost:()=>{calls.host++;},netJoinWs:(code,ws)=>calls.join.push([code,ws]),netSay(){},netStage(){},netUi(){calls.ui++;},roomsUi(){},setTimeout:(f,ms)=>{timers.set(++id,{f,at:now+ms});return id;},fetch:(u,o)=>{calls.fetch++;assert.equal(u,'/api/rooms');assert.equal(o.cache,'no-store');return new Promise((ok,bad)=>{resolve=ok;reject=bad;});}});
+ const ctx=vm.createContext({ONL,ROOMS,srvP2PRecent:()=>false,ROOMS_URL:'/api/rooms',Date:{now:()=>now},netLive:()=>false,roomsPubOn:()=>pub,netHost:()=>{calls.host++;},netJoinWs:(code,ws)=>calls.join.push([code,ws]),netSay(){},netStage(){},netUi(){calls.ui++;},roomsUi(){},setTimeout:(f,ms)=>{timers.set(++id,{f,at:now+ms});return id;},fetch:(u,o)=>{calls.fetch++;assert.equal(u,'/api/rooms');assert.equal(o.cache,'no-store');return new Promise((ok,bad)=>{resolve=ok;reject=bad;});}});
  vm.runInContext(src.slice(a,b),ctx);const drain=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
  return {ctx,calls,ONL,ROOMS,start:()=>ctx.netHostAuto(),reply:async rooms=>{resolve({ok:true,json:async()=>({rooms})});await drain();},fail:async()=>{reject(Error('offline'));await drain();},advance:ms=>{now+=ms;for(const [id,t]of timers)if(t.at<=now){timers.delete(id);t.f();}}};
 }
