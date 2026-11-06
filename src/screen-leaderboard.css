@@ -115,10 +115,15 @@
   text-align:center;
   overflow-wrap:anywhere;
 }
-#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3){background:transparent}
-#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3) td{border-bottom-color:#41444a;box-shadow:none}
-#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3) .rk{color:#f5f5f2;text-shadow:none}
 #menu #scr-leader.mscr.scene-panel .lbt tr.me td{background:#35383e}
+/* Existing podium classes and medal tokens come from the leaderboard renderer. */
+#menu #scr-leader.mscr.scene-panel .lbt tr.p1{--podium-bg:#3a3323}
+#menu #scr-leader.mscr.scene-panel .lbt tr.p2{--podium-bg:#35383d}
+#menu #scr-leader.mscr.scene-panel .lbt tr.p3{--podium-bg:#3a2d26}
+#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3){background:var(--podium-bg)}
+#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3) td{background:var(--podium-bg);border-bottom-color:color-mix(in srgb,var(--m) 40%,#41444a);box-shadow:none}
+#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3).me td{background:color-mix(in srgb,var(--m) 20%,#24262a)}
+#menu #scr-leader.mscr.scene-panel .lbt tr:is(.p1,.p2,.p3) .rk{color:var(--m);text-shadow:none}
 #menu #scr-leader.mscr.scene-panel .lbrep{
   display:inline-block;
   margin:5px 0 0 8px;

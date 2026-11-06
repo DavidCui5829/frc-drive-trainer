@@ -5,6 +5,12 @@ results, end each task with the five-point report).
 
 ## Current authority — 2026-11-05
 
+### Current follow-up — leaderboard medal colors
+
+- `src/screen-leaderboard.css` restores gold, silver and bronze treatment for the existing first-, second- and third-place row classes. The neutral stylesheet previously overrode the simulator's medal tokens. Podium rows now have muted medal fills and colored rank text; the current driver's row gets a stronger matching fill. Fourth place onward remains neutral. Data, sorting and replay controls are unchanged.
+- Normal local build passed. The focused browser fixture `dist/ui-review/leaderboard-medals-check.mjs` used the built CSS and original `lbLoad` renderer with mock entries at 1366×900 and 390×844. It passed medal colors, current-driver styling, neutral fourth/fifth rows, unchanged replay links, bounds and at least 4.5:1 podium text/rank contrast. Desktop screenshot visually inspected; captures are `dist/ui-review/leaderboard-medals-1366.png` and `leaderboard-medals-390.png`. Five thousand computed-style reads measured 10.5ms CPU, not FPS. This change adds no JavaScript, network requests or per-frame work.
+- The owner explicitly authorized committing and pushing this medal-color follow-up to `origin/codex/ui-redesign`. The prior combined checkpoint authorization was already fulfilled; this is a separate authorization. No deployment or `main` push is authorized. The fixture mocks leaderboard entries and does not post live scores.
+
 ### Combined branch checkpoint — explicit push authorization
 
 - The owner explicitly authorized committing and pushing **all current changes**, including the concurrent connection-form refinement and match-view/chase-leaderboard work, to `origin` (`DavidCui5829/frc-drive-trainer`), branch `codex/ui-redesign`. This authorization covers this combined checkpoint only. No deployment or `main` push is authorized.
