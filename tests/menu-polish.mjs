@@ -26,7 +26,7 @@ try{
   await page.setViewportSize({width,height});
   for(const [route,screen,input,host] of [['online-menu','scr-online-menu','netCodeIn','netHost'],['lan','scr-lan','lanCode','lanHost']]){
    await page.evaluate(route=>nav(route,false),route);
-   if(route==='online-menu')await page.waitForFunction(()=>document.querySelector('[data-room-code=EFGH]'));
+   if(route==='online-menu'){await page.waitForFunction(()=>document.querySelector('[data-room-code=ABCD]'));assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room omitted from directory');}
    const card=await box('#'+screen),code=await box('#'+input),action=await box('#'+host),footer=await box('#'+screen+' .multiplayer-entry-footer');
    assert.ok(card.width<=440&&card.x>=0&&card.y>=0&&card.x+card.width<=width+1&&card.y+card.height<=height,'Card fits '+route+'/'+label);
    assert.ok(code.y+code.height<=action.y+1,'Code entry is above host actions '+route+'/'+label);

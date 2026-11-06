@@ -45,8 +45,8 @@ try{
    assert.ok(await page.locator('#startMap').isVisible(),'Field accessible without section tabs');await snapshot(screen+'-'+label);
   }
   await page.evaluate(()=>nav('online-menu',false));assert.equal(await page.locator('#onlineBrowse').count(),0,'Rooms load automatically');assert.ok(await page.locator('#onlineDriverName').isVisible());assert.ok(await page.locator('.home-header').isVisible());
-  await page.waitForFunction(()=>document.querySelector('[data-room-code=EFGH]'));
-  assert.equal(await page.locator('#roomDirectory [data-room-code=EFGH]').textContent(),'Ask to join');assert.ok((await page.locator('#scr-online-menu').boundingBox()).width<=440);await snapshot('online-entry-'+label);
+  await page.waitForFunction(()=>document.querySelector('[data-room-code=ABCD]'));
+  assert.equal(await page.locator('#roomDirectory [data-room-code=ABCD]').textContent(),'Join');assert.ok((await page.locator('#scr-online-menu').boundingBox()).width<=440);assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room absent from directory');await snapshot('online-entry-'+label);
   await page.evaluate(()=>nav('lan',false));assert.equal(await page.locator('#netChkBox').count(),1);assert.ok(await page.locator('#lanHost').isVisible());assert.ok(await page.locator('#lanDriverName').isVisible());
   const lan=await page.locator('#scr-lan').boundingBox(),header=await page.locator('.home-header').boundingBox();assert.ok(lan.width<=440&&lan.height<=Math.min(height*.7,640)+1&&lan.y>=header.y+header.height+16-1,'LAN card fits '+label);await snapshot('lan-'+label);
  }
@@ -61,8 +61,8 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>nav('online-menu'));assert.equal(await page.locator('#scr-online-menu').evaluate(el=>el.getAnimations().length),0,'Reduced motion skips expansion');
  await page.evaluate(()=>{window.__joinCalls=[];window.__realJoin=netJoin;netJoin=code=>__joinCalls.push(code);});
  await page.locator('#netCodeIn').fill('ABCD');await page.locator('#netCodeIn').evaluate(input=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD'],'Fourth letter reaches the real UI dispatch path once; subsequent Enter cannot duplicate it');
- await page.evaluate(()=>nav('online-menu',false));await page.waitForFunction(()=>document.querySelector('[data-room-code=EFGH]'));await click('#roomDirectory [data-room-code=EFGH]');
- assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD','EFGH'],'Private Ask to join dispatches the selected room code');await page.evaluate(()=>{netJoin=__realJoin;});
+ await page.evaluate(()=>nav('online-menu',false));await page.waitForFunction(()=>document.querySelector('[data-room-code=ABCD]'));await click('#roomDirectory [data-room-code=ABCD]');
+ assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD','ABCD'],'Public Join dispatches the selected room code');await page.evaluate(()=>{netJoin=__realJoin;});
  const ids=await page.evaluate(()=>[...document.querySelectorAll('[id]')].map(el=>el.id));assert.equal(new Set(ids).size,ids.length,'Unique IDs');assert.deepEqual(errors,[],'No page exceptions');
  console.log('MULTIPLAYER REVIEW VERIFIED '+JSON.stringify({viewports:3,layoutCases:6,navigationMs:{mean:timings.reduce((a,b)=>a+b,0)/timings.length,max:Math.max(...timings)},errors}));
 }finally{await browser.close();}

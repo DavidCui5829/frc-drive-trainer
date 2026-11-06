@@ -12,18 +12,20 @@ async function call(method='GET',body,query=''){
 }
 try{
   assert.deepEqual((await call()).body.rooms,[],'Fresh preview has no remote or persisted listings');
-  assert.equal((await call('POST',{code:'PRIV',host:'Private host',privacy:'private',drivers:2,key})).status,200);
+  assert.equal((await call('POST',{code:'PRIV',host:'Public owner',privacy:'public',drivers:2,key})).status,200);
   assert.equal((await call('POST',{code:'PUBL',host:'Public host',drivers:99,key})).status,200);
   let listing=(await call()).body;
-  assert.equal(listing.rooms.find(room=>room.code==='PRIV').privacy,'private');
+  assert.equal(listing.rooms.find(room=>room.code==='PRIV').privacy,'public');
   assert.equal(listing.rooms.find(room=>room.code==='PUBL').privacy,'public','Actual backend defaults remain public');
   assert.equal(listing.rooms.find(room=>room.code==='PUBL').drivers,6,'Actual driver limit remains enforced');
   assert.ok(!JSON.stringify(listing).includes(key)&&listing.rooms.every(room=>!Object.hasOwn(room,'hash')),'Directory never discloses ownership keys or hashes');
   assert.equal((await call('POST',{code:'PRIV',key:'wrong-owner-fixture-not-secret'})).status,409,'Other owner cannot overwrite a live listing');
   await call('DELETE',null,'?code=PRIV&key=wrong-owner-fixture-not-secret');
   assert.ok((await call()).body.rooms.some(room=>room.code==='PRIV'),'Other owner cannot delete listing');
-  await call('POST',{code:'PRIV',host:'Private refreshed',privacy:'private',drivers:3,key});
+  await call('POST',{code:'PRIV',host:'Public refreshed',privacy:'public',drivers:3,key});
   assert.equal((await call()).body.rooms.find(room=>room.code==='PRIV').drivers,3,'Owner heartbeat refreshes listing');
+  await call('POST',{code:'PRIV',host:'Private now',privacy:'private',drivers:3,key});
+  assert.ok(!(await call()).body.rooms.some(room=>room.code==='PRIV'),'Making an owned room private removes the public entry');
   await call('DELETE',null,'?code=PRIV&key='+key);
   assert.ok(!(await call()).body.rooms.some(room=>room.code==='PRIV'),'Owner can delete listing');
   const realNow=Date.now;
@@ -47,7 +49,7 @@ let fixture=await start({root:fileURLToPath(new URL('../tests/',import.meta.url)
 try{
   let response=await fetch(fixture.url+'/api/rooms');assert.equal(response.status,200);assert.deepEqual((await response.json()).rooms,[]);
   response=await fetch(fixture.url+'/api/rooms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'HTTP',host:'HTTP host',privacy:'private',key})});assert.equal(response.status,200,'Streamed HTTP JSON reaches actual handler');
-  assert.equal((await (await fetch(fixture.url+'/api/rooms')).json()).rooms[0].privacy,'private');
+  assert.deepEqual((await (await fetch(fixture.url+'/api/rooms')).json()).rooms,[],'Private HTTP registration is never listed');
   assert.equal((await fetch(fixture.url+'/api/rooms',{method:'PUT',body:'{}'})).status,405);
   const chunks=new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('x'.repeat(17000)));controller.close();}});
   assert.equal((await fetch(fixture.url+'/api/rooms',{method:'POST',body:chunks,duplex:'half'})).status,413,'Actual streaming body-size guard remains enforced');

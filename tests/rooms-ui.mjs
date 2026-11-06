@@ -28,21 +28,22 @@ try{
  await page.locator('#onlineDriverName').fill('Driver <script>');await page.locator('#onlineDriverName').blur();assert.equal(await page.evaluate(()=>S.driverName),'Driver script','Inline driver name uses existing sanitization and persistence');
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('drivetrainer5829')).driverName),'Driver script');
  assert.equal(await page.locator('#onlineDriverName').getAttribute('maxlength'),'20');
- assert.deepEqual(await page.locator('.room-browser-group h3').allTextContents(),['Public rooms','Private rooms']);
- assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').textContent(),'Ask to join');
- const privateRow=await page.locator('[data-room-code=EFGH]').locator('..').textContent();assert.ok(!privateRow.includes('EFGH')&&privateRow.includes('Host approval required'),'Private room row explains approval without displaying its code');
- assert.equal(await page.locator('#roomBrowserList [data-room-code]').count(),2,'First page shows one complete Public and Private row');
+ assert.deepEqual(await page.locator('.room-browser-group h3').allTextContents(),['Public rooms']);
+ assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room is absent even when older services return it');
+ assert.doesNotMatch(await page.locator('#roomDirectory').innerText(),/Private host|In-match host|Private rooms|EFGH|QRST/,'No private names, codes or group are exposed');
+ assert.match(await page.locator('#roomBrowserStatus').textContent(),/^3 rooms available/,'Private rooms do not contribute to the count');
+ assert.equal(await page.locator('#roomBrowserList [data-room-code]').count(),1,'First page shows one complete public row');
  const seenRooms=new Set(await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>button.dataset.roomCode)));
  await page.locator('#roomBrowserNext').click();
- assert.ok(await page.locator('[data-room-code=IJKL]').isDisabled(),'Full public room remains disabled on its page');assert.ok(await page.locator('[data-room-code=QRST]').isDisabled(),'Private rooms in a match cannot admit a driver');
+ assert.ok(await page.locator('[data-room-code=IJKL]').isDisabled(),'Full public room remains disabled on its page');assert.equal(await page.locator('[data-room-code=QRST]').count(),0,'In-match private rooms are also absent');
  for(const code of await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>button.dataset.roomCode)))seenRooms.add(code);
  await page.locator('#roomBrowserNext').click();
  assert.equal(await page.locator('[data-room-code=MNOP]').textContent(),'Join','Legacy public room is reachable on the final page');
  seenRooms.add('MNOP');assert.ok(await page.locator('#roomBrowserNext').isDisabled(),'Final page disables Next');
- assert.deepEqual([...seenRooms].sort(),directory.map(room=>room.code).sort(),'Pagination reaches every real room');
+ assert.deepEqual([...seenRooms].sort(),directory.filter(room=>room.privacy!=='private').map(room=>room.code).sort(),'Pagination reaches every public room');
  await page.locator('#roomBrowserPrevious').click();await page.locator('#roomBrowserPrevious').click();
  assert.ok(await page.locator('#roomBrowserPrevious').isDisabled(),'Previous returns to first page');
- assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').textContent(),'Ask to join');
+ assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room is absent even when older services return it');
  await page.locator('[data-room-code=ABCD]').focus();await page.evaluate(()=>document.getElementById('roomBrowserRefresh').click());
  await page.waitForFunction(()=>!document.getElementById('roomBrowserRefresh').disabled);assert.equal(await page.evaluate(()=>document.activeElement.dataset.roomCode),'ABCD','Refresh retains focused room action');
  for(const [width,height,label] of [[1440,960,'desktop'],[1366,768,'short-desktop'],[390,844,'mobile']]){
@@ -50,7 +51,7 @@ try{
   const card=await page.locator('#scr-online-menu').evaluate(element=>({height:element.clientHeight,content:[...element.children].reduce((sum,child)=>sum+child.getBoundingClientRect().height,0),minimum:getComputedStyle(element).minHeight}));assert.equal(card.minimum,'0px');assert.ok(card.height<=card.content+18,'Online card follows content without empty minimum-height space');assert.ok(rect.height<=640+1,'Online card respects its bounded content height while keeping square code cells');
   const list=await page.locator('#roomBrowserList').boundingBox();assert.ok(list.height<=221,'Only room list is bounded to 220px');
   const rows=await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>{const row=button.closest('.room-browser-row').getBoundingClientRect(),action=button.getBoundingClientRect();return {top:row.top,bottom:row.bottom,actionTop:action.top,actionBottom:action.bottom};}));
-  assert.equal(rows.length,2,'Public and Private rows remain together on '+label);for(const row of rows){assert.ok(row.top>=list.y-1&&row.bottom<=list.y+list.height+1,'Complete room row stays above pager at '+label);assert.ok(row.actionTop>=list.y-1&&row.actionBottom<=list.y+list.height+1,'Join and Ask buttons are never partially clipped at '+label);}
+  assert.equal(rows.length,1,'The public row remains complete on '+label);for(const row of rows){assert.ok(row.top>=list.y-1&&row.bottom<=list.y+list.height+1,'Complete room row stays above pager at '+label);assert.ok(row.actionTop>=list.y-1&&row.actionBottom<=list.y+list.height+1,'Join buttons are never partially clipped at '+label);}
   const driver=await page.locator('#onlineDriverName').boundingBox(),host=await page.locator('#onlineHostPrivate').boundingBox(),code=await page.locator('#netCodeIn').boundingBox(),footer=await page.locator('#scr-online-menu .multiplayer-entry-footer').boundingBox();for(const control of [driver,host,code,footer])assert.ok(control.y>=rect.y&&control.y+control.height<=rect.y+rect.height+1,'Connection control stays visible at '+label);
   await page.locator('#roomBrowserRefresh').click();await page.waitForFunction(()=>!document.getElementById('roomBrowserRefresh').disabled);assert.match(await page.locator('#roomBrowserStatus').textContent(),/available/,'Refresh is pointer reachable at '+label);
   assert.ok(await page.locator('.home-header').isVisible(),'Home identity remains visible');await page.screenshot({path:path.join(out,'rooms-'+label+'.png')});
@@ -64,6 +65,7 @@ try{
   netBegin('host');ONL.code='ABCD';ONL.peer={};RoomAccess.setPrivacy('private');
   window.__approvalConn=__makeRoomConn();netHello(__approvalConn,__roomHello('Joiner'));nav('room-requests',false);
  });
+ assert.ok(await page.locator('#netPub').isDisabled(),'Private rooms cannot enable listing');assert.equal(await page.locator('#netPub').isChecked(),false);
  assert.equal(await page.evaluate(()=>SPLIT.c.length),1,'Pending request has no driver context');assert.equal(await page.evaluate(()=>ONL.conns.size),0,'Pending link cannot receive snapshots');
  assert.equal(await page.evaluate(()=>RoomAccess.pendingCount),1);assert.ok(await page.locator('#roomRequestList').textContent().then(text=>text.includes('Joiner')));
  await page.locator('#roomRequestList button').first().focus();await page.evaluate(()=>netUi());assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Approve','Roster refresh retains approval focus');
@@ -104,8 +106,8 @@ try{
  await page.evaluate(()=>{window.__queued=Array.from({length:7},(_,index)=>{const connection=__makeRoomConn();netHello(connection,__roomHello('Queued '+index));return connection;});});assert.equal(await page.evaluate(()=>RoomAccess.pendingCount),6);assert.match(await page.evaluate(()=>__queued[6].messages.find(message=>message.t==='bye').why),/several join requests/);
  await page.screenshot({path:path.join(out,'private-room-requests.png')});
  await page.evaluate(()=>netLeave(true));assert.equal(await page.evaluate(()=>RoomAccess.pendingCount),0,'Leaving clears every pending request');
- assert.ok(publications.some(body=>body.privacy==='private'),'Directory receives real private metadata');assert.deepEqual(errors,[]);
- console.log('ROOM UI + PRIVATE ADMISSION VERIFIED: compact public/private list, unavailable state, focus retention, real original robot admission after approve, deny/timeout/disconnect/match/queue/leave guards. Peer transport/API are fixtures; remote reachability is not certified.');
+ assert.ok(publications.every(body=>body.privacy!=='private'),'Private rooms never publish metadata to the directory');assert.deepEqual(errors,[]);
+ console.log('ROOM UI + PRIVATE ADMISSION VERIFIED: public-only list without private metadata, unavailable state, focus retention, real original robot admission after approve, deny/timeout/disconnect/match/queue/leave guards. Peer transport/API are fixtures; remote reachability is not certified.');
 }catch(error){
  await page.screenshot({path:path.join(out,'rooms-failure.png')}).catch(()=>{});
  const state=await page.evaluate(()=>Object.fromEntries(['scr-online-menu','roomDirectory','roomBrowserList','onlineDriverName','netCodeIn','netHost','onlineHostPrivate'].map(id=>{const node=document.getElementById(id);return [id,{rect:node.getBoundingClientRect().toJSON(),scrollHeight:node.scrollHeight,clientHeight:node.clientHeight}];}))).catch(()=>({}));

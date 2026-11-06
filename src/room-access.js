@@ -34,6 +34,8 @@ function renderRoomRequests(){
  for(const connection of roomApprovals.keys())if(ONL.conns.has(connection)||!connection.open)roomForgetApproval(connection);
  const host=ONL.role==='host';roomAccessControls.hidden=!host;
  const privacySelect=document.getElementById('roomPrivacy');privacySelect.value=roomPrivacy;
+ const publicToggle=document.getElementById('netPub');publicToggle.disabled=roomPrivacy==='private';publicToggle.checked=roomPrivacy==='public'&&roomsPubOn();
+ for(const node of document.getElementById('netPubRow').childNodes)if(node.nodeType===Node.TEXT_NODE)node.textContent=roomPrivacy==='private'?' Private room · share its code to invite drivers':' Show this room in the room list';
  const count=roomPending.size,reviewLabel='Join requests'+(count?' ('+count+')':''),reviewButton=document.getElementById('roomReviewRequests');if(reviewButton.textContent!==reviewLabel)reviewButton.textContent=reviewLabel;
  roomRequestNotice.hidden=!host||!count||mScreen==='room-requests';const noticeLabel=count+' join request'+(count===1?'':'s');if(roomRequestNotice.textContent!==noticeLabel)roomRequestNotice.textContent=noticeLabel;
  const list=document.getElementById('roomRequestList'),focusedRequest=document.activeElement?.closest('[data-request-id]')?.dataset.requestId,focusedAction=document.activeElement?.dataset.requestAction;
@@ -108,14 +110,14 @@ const roomOriginalLeave=netLeave;
 netLeave=function(...args){for(const connection of [...roomPending.keys()]){roomRemoveRequest(connection);roomRejectConnection(connection,'The host closed the room.');}for(const connection of [...roomApprovals.keys()])roomStopApproval(connection,'The host closed the room.');const result=roomOriginalLeave(...args);renderRoomRequests();return result;};window.netLeave=netLeave;
 const roomOriginalUi=netUi;
 netUi=function(...args){const result=roomOriginalUi(...args);renderRoomRequests();return result;};window.netUi=netUi;
-// Keep the existing publication cadence and storage-auth key; add only access metadata.
+// Keep the existing public heartbeat cadence; private rooms never publish a directory entry.
 roomsPublish=function(force){
  if(ONL.role!=='host'||!ONL.code)return;
- if(!roomsPubOn()){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
- const drivers=netRosterNow().length,signature=[ONL.code,S.driverName,drivers,match.on,roomPrivacy].join('|'),now=performance.now();
+ if(roomPrivacy==='private'||!roomsPubOn()){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
+ const code=ONL.code,drivers=netRosterNow().length,signature=[code,S.driverName,drivers,match.on,roomPrivacy].join('|'),now=performance.now();
  if(!force&&(signature===ROOMS.sig?now-ROOMS.pubT<60000:now-ROOMS.pubT<10000))return;
  ROOMS.sig=signature;ROOMS.pubT=now;
- fetch(ROOMS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:ONL.code,host:S.driverName||'Host',drivers,robot:S.robot,match:!!match.on,privacy:roomPrivacy,key:roomsKey()})}).then(response=>{ROOMS.listed=response.ok;}).catch(()=>{});
+ fetch(ROOMS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,host:S.driverName||'Host',drivers,robot:S.robot,match:!!match.on,privacy:'public',key:roomsKey()})}).then(response=>{if(response.ok&&(ONL.role!=='host'||ONL.code!==code||roomPrivacy==='private'||!roomsPubOn())){roomsUnlist(code);return;}ROOMS.listed=response.ok;}).catch(()=>{});
 };window.roomsPublish=roomsPublish;
 window.RoomAccess={setVisibility:setRoomPrivacy,setPrivacy:setRoomPrivacy,get privacy(){return roomPrivacy;},get pendingCount(){return roomPending.size;},openRequests:openRoomRequests};
 renderRoomRequests();

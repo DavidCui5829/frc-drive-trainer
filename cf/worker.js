@@ -321,7 +321,7 @@ async function rooms(req, env, url) {
   if (m === 'GET') {
     await env.DB.prepare('DELETE FROM rooms WHERE at < ?').bind(now - ROOM_TTL).run();
     const { results } = await env.DB.prepare('SELECT code, host, drivers, robot, match, privacy, at FROM rooms').all();
-    const out = results.map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, privacy: r.privacy === 'private' ? 'private' : 'public', age: Math.round((now - r.at) / 1000) }))
+    const out = results.filter(r => r.privacy !== 'private').map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: ROOM_MAX, robot: r.robot, match: !!r.match, privacy: r.privacy === 'private' ? 'private' : 'public', age: Math.round((now - r.at) / 1000) }))
       .sort((a, b) => (a.drivers >= ROOM_MAX) - (b.drivers >= ROOM_MAX) || a.host.localeCompare(b.host));
     return json({ rooms: out });
   }
@@ -337,6 +337,11 @@ async function rooms(req, env, url) {
     if (!validCode(code) || key.length < 16 || key.length > 64) return json({ error: 'invalid room' }, 400);
     const h = await keyHash(key), cur = await env.DB.prepare('SELECT hash, at FROM rooms WHERE code = ?').bind(code).first();
     if (cur && cur.hash !== h && now - cur.at < ROOM_TTL) return json({ error: 'code in use' }, 409);
+    // Private rooms use a shared code over the host's browser link, never the public directory.
+    if (privacy === 'private') {
+      await env.DB.prepare('DELETE FROM rooms WHERE code = ? AND hash = ?').bind(code, h).run();
+      return json({ ok: true, listed: false });
+    }
     await env.DB.prepare('INSERT OR REPLACE INTO rooms (code, host, drivers, robot, match, hash, at, privacy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(code, host, drivers, robot, match, h, now, privacy).run();
     return json({ ok: true });
   }

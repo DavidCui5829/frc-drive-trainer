@@ -52,7 +52,7 @@ module.exports = async (req, res) => {
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10, stale-while-revalidate=20');
       // newest registration per code (a refresh puts the new blob before removing the old one)
       const by = new Map();for (const r of live) { const o = by.get(r.code); if (!o || r.at > o.at) by.set(r.code, r); }
-      const out = [...by.values()].sort((a, b) => (a.drivers >= MAX) - (b.drivers >= MAX) || a.host.localeCompare(b.host))
+      const out = [...by.values()].filter(r => r.privacy !== 'private').sort((a, b) => (a.drivers >= MAX) - (b.drivers >= MAX) || a.host.localeCompare(b.host))
         .map(r => ({ code: r.code, host: r.host, drivers: r.drivers, max: MAX, robot: r.robot, match: r.match, privacy: r.privacy || 'public', age: Math.round((now - r.at) / 1000) }));
       return res.status(200).json({ rooms: out });
     }
@@ -65,6 +65,13 @@ module.exports = async (req, res) => {
       if (!validCode(code) || key.length < 16 || key.length > 64) return res.status(400).json({ error: 'invalid room' });
       const h = keyHash(key), mine = (await rooms()).filter(r => r.code === code);
       if (mine.some(r => r.hash !== h && now - r.at < TTL)) return res.status(409).json({ error: 'code in use' });
+      // Private hosts are reachable by their shared code, not by public Blob listings.
+      if (privacy === 'private') {
+        const owned = mine.filter(r => r.hash === h);
+        if (owned.length) await del(owned.map(r => r.url));
+        remember((await rooms()).filter(r => !owned.includes(r)));
+        return res.status(200).json({ ok: true, listed: false });
+      }
       const nb = await put(`rooms/${code}_${hex(host)}_${drivers}_${robot}_${match}_${privacy === 'private' ? 1 : 0}_${h}.txt`, '1',
         { access: 'public', addRandomSuffix: true, contentType: 'text/plain' });
       if (mine.length) await del(mine.map(r => r.url)).catch(() => {});

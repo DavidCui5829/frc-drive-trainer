@@ -80,6 +80,7 @@ menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', '
 menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css', 'motion-controls.css']
 menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
+menu_styles += ['broadcast-home.css']
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
@@ -114,6 +115,7 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-controls.js'), encoding=
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-crowd.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-home.js'), encoding='utf-8').read()
 src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
