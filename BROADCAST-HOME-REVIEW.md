@@ -18,12 +18,12 @@ Implementation and scoped acceptance complete:
 - The image element stays full viewport and opaque while its content is positioned toward the stage; this preserves
  the original covered-render skip assumption. No new renderer, perpetual animation, image request or service. Original
  menu/panel motion is reused with reduced-motion support. DOM summaries update only when values change.
-- Business-rule drift found during UX audit is being corrected separately: private rooms must not appear in directory
+- Business-rule drift found during UX audit is corrected: private rooms do not appear in directory
  APIs/UI or publish heartbeats. Known-code host approval stays. See PRIVATE-ROOM-REVIEW.md.
 
 Initial browser run passed all12 fresh/Resume layout cases and robot/name/return/input flows before its performance
 measurement hit a test-only ReferenceError: syncBroadcastHome is deliberately private to the bundled IIFE. The fixture
-now measures actual public nav calls instead. No production helper was exposed to satisfy the test. Full rerun pending.
+now measures actual public nav calls instead. No production helper was exposed to satisfy the test. Final rerun passed below.
 Visually inspected1366x768 and390x844 screenshots. New tests/broadcast-home.mjs covers laptop/phone geometry, original
 routes/Resume, actual robot changes, context-sensitive chooser return, identity, keyboard/controller and first visit.
 Other business rules/roles/exceptions and preexisting server-room branch gaps are in UX-FLOW-REVIEW.md.
@@ -55,6 +55,23 @@ uses its real handler, and both keyboard and controller activation are tested. U
 after a real failed probe, with no promise of persistence. The decorative field can fail without disabling navigation.
 
 Visually inspected laptop/phone screenshots under ignored dist/ui-review. Current code is saved on codex/ui-redesign.
-Preview receipt will record the exact source/build and deployment URL; production/main remain unchanged. This preview
+The preview receipt below records the exact source/build and deployment URL. This task does not push main or promote production. This preview
 retains the UI branch's older gameplay/network lineage. Live dedicated-server rooms and hardware FPS/controllers
 are not certified here; matching main/server integration is required before production rollout.
+
+## Verified preview receipt
+
+- Preview source: `28ae253d2eb860a0a798fb3a2004c663676c18a9`, branch `codex/ui-redesign`.
+- Build: `c089546c272c` (v1.319). Hosted HTML SHA1: `615c7ba47b14af2e5682291d0678778f731cf1bd`.
+- Deployment: `dpl_3GuSwrDwG3vbzSsp276vvwB6VKz3`, READY, target null (preview).
+- Immutable URL: https://drive-trainer-5829-k3jz3nj36-davidcuizhh1-2945s-projects.vercel.app/
+- Review alias: https://drive-trainer-ui-c089546c272c.vercel.app/
+- The authenticated share link is in chat only, expires November13,2026 at05:15:59UTC. No share secret is in Git.
+  The fetch helper had already created its own short-lived link on the immutable URL; a separate review alias received
+  the requested seven-day link without changing project protection or any production alias.
+- Shared URL returns HTTP200 and the expected build/home markers. Immutable HTML/version fetches also return200;
+  DS-only cache/policy, privacy filtering, original logo and image/storage-error fallback markers are present.
+- Production advanced concurrently from the earlier observed build to `f17fc893933e`; remote main observed
+  `a0d707891a5cd8fb3eabe10fc097890714c4e669`. This task did not push main, promote a deployment or move its aliases.
+- This receipt is a docs-only follow-up commit. The preview remains the tested source commit above; no rebuild is
+  needed for these notes. Sanitized machine receipt is ignored `dist/ui-review/broadcast-preview-release-state.json`.

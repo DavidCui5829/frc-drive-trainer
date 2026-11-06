@@ -16,7 +16,10 @@ This supersedes older private-directory instructions. See PRIVATE-ROOM-REVIEW.md
 selection is not present in this older UI branch and is not claimed by the visual preview; integrate main before a
 production release. Do not invent Server online status to fill that gap.
 DS-only ranking below stays authoritative. Delivery remains codex/ui-redesign + a refreshed Vercel preview only;
-no main push/production promotion. All implemented source/notes are saved; final preview receipt follows in the review.
+no main push/production promotion. Source/notes are saved on origin/codex/ui-redesign. READY preview source28ae253,
+buildc089546c272c: https://drive-trainer-ui-c089546c272c.vercel.app/ . Seven-day share link is in chat only; full sanitized
+receipt/verification/limits are in BROADCAST-HOME-REVIEW.md. This latest receipt is docs-only; preview source stays28ae253.
+Main/production advanced concurrently in other work; this UI task neither pushed main nor promoted production.
 
 ## Latest leaderboard policy — owner direction, 2026-11-05
 
