@@ -1,6 +1,13 @@
 [
  {
   "date": "2026-11-06",
+  "title": "Field centerline",
+  "items": [
+   "A white centerline now marks the middle of the REBUILT field, matching the practice field."
+  ]
+ },
+ {
+  "date": "2026-11-06",
   "title": "Solid fuel contact while driving online",
   "items": [
    "Fuel at a moving bumper now follows the immediate local contact instead of sinking into the robot while waiting for the server. Turns, stops and rows of fuel retain solid contact.",

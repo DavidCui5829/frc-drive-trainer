@@ -1,5 +1,5 @@
-// The moving-bumper fuel fix must preserve host physics, UI and room protocols.
-// Exact reversible hunks cover only client-side fuel contact presentation;
+// Reviewed client contacts and field markings must preserve host physics, UI and room protocols.
+// Exact reversible hunks cover client-side fuel contacts and the requested visual centerline;
 // no simulation region is exempted from comparison.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ function undoApprovedChanges(actual){
  return actual;
 }
 function checkSimulation(actual){
- assert.equal(undoApprovedChanges(actual),before,'Simulation changed outside the exact reviewed client fuel contact hunks');
+ assert.equal(undoApprovedChanges(actual),before,'Simulation changed outside the exact reviewed presentation hunks');
 }
 checkSimulation(source);
 
@@ -46,6 +46,6 @@ const protectedFiles=(await git(['ls-tree','-r','--name-only',baseline,'src'])).
  .filter(file=>file!==fixture.file&&file!=='src/changelog.json');
 protectedFiles.push('server/dedicated.mjs');
 for(const file of protectedFiles){
- assert.equal(normalize(fs.readFileSync(file,'utf8')),await original(file),`${file} changed outside the reviewed client contact scope`);
+ assert.equal(normalize(fs.readFileSync(file,'utf8')),await original(file),`${file} changed outside the reviewed presentation scope`);
 }
-console.log(`MULTIPLAYER SOURCE SCOPE VERIFIED: ${fixture.changes.length} exact client-contact hunks; ${protectedFiles.length} unchanged gameplay/import/server modules; mutation controls passed`);
+console.log(`MULTIPLAYER SOURCE SCOPE VERIFIED: ${fixture.changes.length} exact presentation hunks; ${protectedFiles.length} unchanged gameplay/import/server modules; mutation controls passed`);

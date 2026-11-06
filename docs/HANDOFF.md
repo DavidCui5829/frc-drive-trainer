@@ -1,3 +1,7 @@
+> **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
+> Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.
+> Release verification and a browser image are saved under `work/centerline-2026-11-06/` after checks/deployment.
+
 > **Latest November6 multiplayer bumper/fuel fix:** read [MULTIPLAYER_BUMPER_FUEL_REVIEW.md](MULTIPLAYER_BUMPER_FUEL_REVIEW.md).
 > Source branch codex/multiplayer-bumper-fuel, base9b142f1. Fixes immediate local bumpers versus delayed loose fuel,
 > preserving host physics and the approved UI.17 targeted checks pass, including the final respawn assertion; release verification is

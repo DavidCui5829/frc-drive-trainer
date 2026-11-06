@@ -3996,8 +3996,9 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
    TL.load((window.ASSETS||{}).carpet,t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
    if((window.ASSETS||{}).carpet_n)TL.load((window.ASSETS||{}).carpet_n,t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
 function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,new THREE.MeshStandardMaterial({color,roughness:0.6}),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
-if(FM==='practice'){tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
-tape(5.9,0.02,5.9,W-0.02,0.05,0x2a5bd7);tape(L-5.9,0.02,L-5.9,W-0.02,0.05,0xd6323c);
+// Visual centerline on both fields; tape never participates in collision or scoring.
+tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
+if(FM==='practice'){tape(5.9,0.02,5.9,W-0.02,0.05,0x2a5bd7);tape(L-5.9,0.02,L-5.9,W-0.02,0.05,0xd6323c);
 tape(2.0,0.02,2.0,W-0.02,0.05,0x2a5bd7);tape(L-2.0,0.02,L-2.0,W-0.02,0.05,0xd6323c);}
 
 /* perimeter walls */
