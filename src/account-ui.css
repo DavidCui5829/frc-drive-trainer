@@ -1,0 +1,37 @@
+.home-header .account-launcher{order:1;flex:none;max-width:160px;min-height:44px;margin:0;padding:8px 16px;border:0;border-radius:6px;background:#303135;color:#f5f5f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.4 Poppins,"Segoe UI",sans-serif;cursor:pointer}
+.home-header #hNews{margin-left:auto}
+.settings-heading .account-launcher{flex:none;min-height:44px;max-width:160px;padding:8px 16px;border:0;border-radius:6px;background:#303135;color:#f5f5f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px/1.4 Poppins,"Segoe UI",sans-serif;cursor:pointer}
+#accountDialog{box-sizing:border-box;width:min(400px,calc(100vw - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:24px;border:0;border-radius:14px;background:#242528;color:#f5f5f2;font:400 14px/1.5 Poppins,"Segoe UI",sans-serif;overflow:auto;scrollbar-width:thin;scrollbar-color:#878a92 #242528;color-scheme:dark}
+#accountDialog::backdrop{background:rgba(0,0,0,.48)}
+#accountDialog h2{margin:0 0 8px;font:600 28px/1.2 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em}
+#accountDialog p{margin:0 0 24px;max-width:65ch;color:#c4c7ce}
+#accountDialog .account-status{margin:0 0 16px;color:#dedfe2;font-size:13px}
+#accountDialog .account-actions{display:flex;flex-direction:column;gap:8px}
+#accountDialog button{box-sizing:border-box;position:relative;min-height:48px;width:100%;margin:0;padding:8px 16px;border:0;border-radius:6px;background:#303135;color:#f5f5f2;text-align:left;font:600 16px/1.4 Poppins,"Segoe UI",sans-serif;cursor:pointer;outline:none}
+#accountDialog button.account-input-active{background:#393b3f;color:#fff;outline:none}
+#accountDialog button.account-input-active::before{content:"";position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
+#accountDialog button:disabled{color:#92969e;background:#2b2c30;cursor:default}
+#accountDialog button:disabled::before{display:none}
+#accountDialog .account-guest{margin-top:8px;background:transparent}
+#accountDialog [hidden]{display:none!important}
+:is(.home-header,.settings-heading) .account-launcher:focus-visible{outline:2px solid #fff;outline-offset:4px}
+#accountDialog ::selection{background:#565961;color:#fff}
+@media(max-width:719px){.home-header .account-launcher{max-width:96px;padding:8px;font-size:12px}.home-header #hNews{font-size:11px}#accountDialog{padding:16px}.settings-heading{flex-wrap:wrap}.settings-heading .account-launcher{margin-left:auto}}
+@media(prefers-reduced-motion:no-preference){#accountDialog button:active{scale:.97}}
+@media(forced-colors:active){#accountDialog button:focus-visible{outline:2px solid Highlight}.account-launcher{border:1px solid ButtonText}}
+.home-header .team-lockup{min-width:0}
+#menu .home-header .account-launcher{background:#303135;padding:8px 16px;color:#f5f5f2;font:600 13px/1.4 Poppins,"Segoe UI",sans-serif}
+@media(max-width:719px){#menu .home-header{gap:8px}#menu .home-header .team-lockup{gap:8px}#menu .home-header .product-name{display:none}#menu .home-header .account-launcher{max-width:112px;padding:8px!important;font-size:12px!important}#menu .home-header #hNews{padding:8px!important}}
+#menu .home-header .account-launcher{background:transparent;border:0;box-shadow:none;font-weight:500}
+#menu .home-header .account-launcher:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
+#menu .home-header .account-launcher.account-avatar{display:flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;max-width:44px;padding:0!important;border-radius:8px;background:#303135;color:#fff;font:600 18px/1 Poppins,"Segoe UI",sans-serif!important;text-decoration:none}
+#menu .home-header .account-launcher.account-avatar:hover{background:#393b3f}
+#accountDialog .account-username-form{display:flex;flex-direction:column;gap:8px;margin:0 0 24px}
+#accountDialog .account-username-form label{font-weight:600}
+#accountDialog .account-username-form input{box-sizing:border-box;min-height:48px;width:100%;padding:8px 16px;border:1px solid #737780;border-radius:6px;background:#191a1d;color:#fff;caret-color:#fff;font:400 16px/1.5 Poppins,"Segoe UI",sans-serif}
+#accountDialog .account-username-form input{border:0;background:#303135}
+#accountDialog .account-username-form input:focus{outline:none;background:#393b3f;box-shadow:inset 3px 0 #fff}
+@media(forced-colors:active){#accountDialog .account-username-form input:focus{outline:2px solid Highlight;outline-offset:0;box-shadow:none}}
+#accountDialog .account-username-form input:disabled{opacity:.65}
+#accountDialog #accountUsernameHelp{margin:0 0 8px;font-size:13px}
+#accountDialog #accountUsernameError{margin:0;font-size:13px;color:#fff}

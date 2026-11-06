@@ -30,6 +30,19 @@ The share link is in chat only, expires after7days. Production and main remain u
 
 ## Current authority — 2026-11-05
 
+### Current local follow-up — accounts
+
+The owner now explicitly authorizes committing and pushing this account/username follow-up to `origin/codex/ui-redesign`. Preserve newer parallel branch work. This authorization does not include deployment or a main-branch push; provider credentials and production migration remain setup steps.
+
+- Username refinement: guest header is plain Sign in; completed accounts show a chosen-username initial icon. New and preexisting accounts without a chosen name get setup after sign-in, and can edit it later. `auth_usernames` plus migration `0002_usernames.sql` preserve existing accounts/sessions. Names use 3–20 ASCII letters/digits/underscores, case-insensitive uniqueness and atomic conflict handling; provider display names never replace them.
+- Username server/native UI/built UI/local adapter checks passed: onboarding, rename/relogin persistence, concurrent case-variant claims, 401/403/409 and bounded-body/proxy handling, stale/failed saves, keyboard/controller focus and desktop/phone bounds. Input focus uses a shade and left marker; forced colors retain an explicit outline. No provider credentials or live login were added; work remains local/unpushed.
+
+- Added optional Google/GitHub/Discord accounts with `cf/auth.mjs`, D1 migration, optional Vercel proxy and `src/account-ui.*`. Home/Settings account controls preserve guest play and custom driver names. No simulation or historical leaderboard-ownership migration belongs to this feature.
+- Canonical hosted app confirmed by the owner: `https://drive-trainer-5829.vercel.app`. Exact provider callback URLs and six server-only credential bindings are in `docs/OAUTH_SETUP.md`. No credentials are configured locally, so providers are honestly disabled. No provider applications were registered and no live consent/login or deployment was performed.
+- Server tests passed all three mocked provider PKCE flows, browser-bound atomic single-use state, denial/expiry/replay/mix-up, stable separate provider identities, hashed sessions, logout Origin enforcement, disabled/configuration states, rate limiting, migration, actual Worker routing and optional proxy cookie forwarding. Existing affected Worker regression tests passed.
+- Native account UI fixture and built desktop/phone checks passed session/config states, logout, safe text, guest-name preservation, keyboard/controller focus, Tab containment and header/Settings bounds. Local auth/rooms adapter checks passed; the actual running localhost session endpoint returns 200/no-store/guest with disabled providers. Provider responses in success fixtures are mocks, not live sign-in certification.
+- Final heuristic secret scan passed 462 text / 33 generated files with zero candidates; synthetic OAuth test tokens are explicitly marked test values. New work remains local and unpushed. Preserve unrelated concurrent `ui-accents`/design/build edits.
+
 ### Current follow-up — leaderboard medal colors
 
 - `src/screen-leaderboard.css` restores gold, silver and bronze treatment for the existing first-, second- and third-place row classes. The neutral stylesheet previously overrode the simulator's medal tokens. Podium rows now have muted medal fills and colored rank text; the current driver's row gets a stronger matching fill. Fourth place onward remains neutral. Data, sorting and replay controls are unchanged.

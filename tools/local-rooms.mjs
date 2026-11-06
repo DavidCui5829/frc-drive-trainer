@@ -2,10 +2,11 @@
 // remote services, seed imports or disk database are used by this adapter.
 import fs from 'node:fs/promises';
 let instance=0;
-export async function createLocalRooms(){
+export async function createLocalRooms({authEnv={}}={}){
   const {DatabaseSync}=await import('node:sqlite');
   const source=(await fs.readFile(new URL('../cf/worker.js',import.meta.url),'utf8'))
-    .replace("import ADMIN_PAGE from './admin.html';","const ADMIN_PAGE='';");
+    .replace("import ADMIN_PAGE from './admin.html';","const ADMIN_PAGE='';")
+    .replace("from './auth.mjs'",`from '${new URL('../cf/auth.mjs',import.meta.url).href}'`);
   // Each server gets independent Worker initialization and abuse-limit state.
   const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64')+'#local-rooms-'+(++instance));
   const sqlite=new DatabaseSync(':memory:');
@@ -35,7 +36,12 @@ export async function createLocalRooms(){
     REPLAYS:{get:async()=>null,put:async()=>{},delete:async()=>{}}};
   return {
     fetch(request){
-      if(new URL(request.url).pathname!=='/api/rooms')return Promise.resolve(new Response(null,{status:503}));
+      const url=new URL(request.url),isAuth=url.pathname==='/api/auth'||url.pathname.startsWith('/api/auth/');
+      if(url.pathname!=='/api/rooms'&&!isAuth)return Promise.resolve(new Response(null,{status:503}));
+      if(isAuth){
+        const localOrigin=['http://localhost:5829','http://127.0.0.1:5829'].includes(url.origin)?url.origin:'http://localhost:5829';
+        return worker.fetch(request,{...env,AUTH_ORIGIN:localOrigin,AUTH_ALLOW_HTTP_LOCALHOST:'true',...authEnv});
+      }
       return worker.fetch(request,env);
     },
     close(){sqlite.close();}
