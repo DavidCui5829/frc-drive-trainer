@@ -3206,8 +3206,11 @@ const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['le
 const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
-function keyName(c){if(!c)return '—';const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
+function keyName(c){if(!c)return '—';if(/^Mouse\d$/.test(c))return MOUSE_NAMES[+c[5]]||'Mouse '+(+c[5]+1);const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
   return m[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');}
+const MOUSE_NAMES=['Left click','Middle click','Right click','Mouse back','Mouse forward'];
+// mouse buttons bind like keys: code 'Mouse0'..'Mouse4' (left, middle, right, back, forward) in the same held-codes set
+const kbBound=c=>Object.keys(KEYDEF).some(a=>kbCode(a)===c);
 const kb={lx:0,ly:0,rx:0};
 let pad={on:false,blocked:false,id:''}, prevBtn=[], helpOpen=false, paused=false, menuOpen=true, menuStarted=false;
 addEventListener('keydown',e=>{
@@ -3221,13 +3224,8 @@ addEventListener('keydown',e=>{
   if(pmOpen){pauseKey(e,k);return;}
   if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
   const ec=e.code;
-  if(ec===kbCode('seed'))seed();
-  else if(ec===kbCode('reset'))fullReset();
-  else if(ec===kbCode('view'))cycleCam();
+  if(codeAction(ec)){}
   else if(k==='\\'&&SPLIT&&!SPLIT.online&&SPLIT.c[1]){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
-  else if(ec===kbCode('pause'))togglePause();
-  else if(ec===kbCode('hideUI'))toggleUI();
-  else if(ec===kbCode('flip'))chaseFlip();
   else if(k==='h')helpOpen?closeHelp():openHelp();
   else if(k==='1'||k==='2'||k==='3')setStation(+k);
   else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
@@ -3235,6 +3233,15 @@ addEventListener('keydown',e=>{
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
 addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}});
 addEventListener('blur',()=>{keys.clear();codes.clear();});
+// one-press actions, from a key or a bound mouse button
+function codeAction(ec){if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset'))fullReset();else if(ec===kbCode('view'))cycleCam();else if(ec===kbCode('pause'))togglePause();
+  else if(ec===kbCode('hideUI'))toggleUI();else if(ec===kbCode('flip'))chaseFlip();else return false;return true;}
+// a bound mouse button while driving: held like a key (drive, intake, shoot...) and fires one-press actions. Not over the
+// menus, settings, pause menu or buttons, so the mouse still works the interface.
+function mouseIdle(e){return menuOpen||settingsOpen()||pmOpen||helpOpen||document.body.classList.contains('results-on')||!!(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,label,#drawer,.menu'));}
+addEventListener('mousedown',e=>{const c='Mouse'+e.button;if(!kbBound(c)||mouseIdle(e))return;e.preventDefault();if(codes.has(c))return;codes.add(c);codeAction(c);});
+addEventListener('mouseup',e=>{const c='Mouse'+e.button;codes.delete(c);if(e.button>=3&&kbBound(c)&&!mouseIdle(e))e.preventDefault();});   // back/forward: no page navigation
+addEventListener('contextmenu',e=>{if(kbBound('Mouse2')&&!mouseIdle(e))e.preventDefault();});
 const kIntake=()=>kdA('intake'),kShoot=()=>kdA('shoot')||!!window.__forceShoot,kEject=()=>kdA('eject'),kRetract=()=>kdA('retract');
 function readPad(){
   let gp=null;
@@ -5050,7 +5057,8 @@ function updateCamera(dt){topHide(camMode==='top');
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
 }
 let dragging=null;
-renderer.domElement.addEventListener('pointerdown',e=>{if(camMode==='ds'){dragging={x:e.clientX,y:e.clientY,yaw:look.dragYaw,pitch:look.dragPitch};renderer.domElement.setPointerCapture(e.pointerId);}});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&kbBound('Mouse'+e.button)&&!menuOpen)return;   // a bound mouse button drives, it doesn't drag the view
+  if(camMode==='ds'){dragging={x:e.clientX,y:e.clientY,yaw:look.dragYaw,pitch:look.dragPitch};renderer.domElement.setPointerCapture(e.pointerId);}});
 renderer.domElement.addEventListener('pointermove',e=>{if(dragging){look.dragYaw=clamp(dragging.yaw-(e.clientX-dragging.x)*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-(e.clientY-dragging.y)*0.004,-0.2,0.2);}});
 renderer.domElement.addEventListener('pointerup',()=>{dragging=null;});
 renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPitch=0;});
@@ -5679,7 +5687,7 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
     else if(f.t==='text')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><input class="sx-txt" type="text" id="${id}" value="${esc(v==null?'':v)}" maxlength="${f.max||5}"${f.max>5?' style="width:240px"':''}></div></div>`;
     else if(f.t==='action')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><button class="sx-act" id="${id}">${esc(f.b)}</button></div></div>`;
     else if(f.t==='keys'){let first=true;for(const [a,l] of KEYLAB){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;}first=false;continue;}
-        h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
+        h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key or mouse button…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
     else if(f.t==='padmap')h+=`<div class="sx-map">${PADMAP.map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
   }
   close();
@@ -5706,6 +5714,12 @@ function closeSettings(){rebindA=null;$('drawer').classList.remove('open');}
 addEventListener('keydown',e=>{if(!rebindA||!settingsOpen())return;e.preventDefault();e.stopImmediatePropagation();
   if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();}
   rebindA=null;buildSettings();keyHints();},true);
+// ...and with the mouse: any button binds, except a left click on the waiting button itself (that cancels, as before)
+let rebindSwallow=false;
+addEventListener('mousedown',e=>{if(!rebindA||!settingsOpen())return;if(e.button===0&&e.target&&e.target.closest&&e.target.closest('.sx-key.wait'))return;
+  e.preventDefault();e.stopImmediatePropagation();rebindSwallow=true;clearTimeout(rebindSwallow.t);setTimeout(()=>{rebindSwallow=false;},600);const a=rebindA,c='Mouse'+e.button,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();
+  rebindA=null;buildSettings();keyHints();},true);
+for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev,e=>{if(!rebindSwallow)return;e.preventDefault();e.stopImmediatePropagation();},true);   // the binding click does nothing else (for 0.6 s: not every button sends a click)
 keyHints();applyHud();
 document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;buildSettings();$('setBody').scrollTop=0;});
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});

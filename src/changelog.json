@@ -3,6 +3,7 @@
   "date": "2026-11-06",
   "title": "Match start and trench fixes",
   "items": [
+   "Keyboard controls can use mouse buttons: in Settings > Keyboard, pick an action and click any mouse button (left, middle, right, back or forward) instead of pressing a key. A bound right click doesn't open the browser menu and bound back/forward buttons don't leave the page; menus and buttons still work with the mouse as usual.",
    "Match start: the FRC start sound plays at GO, after the 3-2-1 countdown (it played over the countdown), and the human players wait for GO before throwing."
   ]
  },
