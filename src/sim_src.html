@@ -1693,7 +1693,8 @@ function hpChuteTake(al){const H=HP[al],o=H&&H.chute.shift();GAME.outpost[al]=H?
 function hpCorral(al){let best=null;for(const o of balls){if(o.st!=='floor'||Math.hypot(o.vx,o.vy)>0.05)continue;if(al==='blue'?o.x<-0.06:o.x>L+0.06){best=o;break;}}return best;}
 // robots that can use an outpost: [{b, al, RS, RP}]
 function hpBots(){if(SPLIT)return SPLIT.c.filter(c=>!c.ghost).map(c=>({b:c.player,al:c.S.alliance==='red'?'red':'blue',RS:c.RS,RP:c.RP}));return [{b:player,al:ownAl(),RS,RP}];}
-function stepHP(dt){if(!HP.blue)hpReset();const bots=hpBots(),ph=hubPhase();
+function stepHP(dt){if(!HP.blue)hpReset();if(CDOWN.t>0)return;   // human players wait for GO, like the robots (they threw during the 3-2-1)
+  const bots=hpBots(),ph=hubPhase();
   for(const al of ['blue','red']){const H=HP[al];H.cool-=dt;
     // chute fuel rolls down to the place in front of it (one leaves, the rest move up)
     H.chute.forEach((o,i)=>{const S2=CHUTE_SLOTS[i],[tx,ty]=hpLoc(al,S2[0],S2[1]),dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),st=1.2*dt;
@@ -2237,7 +2238,7 @@ function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
-function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;match.t-=dt;
+function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;if(match.startSnd){match.startSnd=false;matchSnd(['a_start']);}match.t-=dt;
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
   if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(Math.random()<0.5?'red':'blue');
@@ -5358,7 +5359,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}matchSnd(['a_start']);if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>resetAll();

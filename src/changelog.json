@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-11-06",
+  "title": "Match start and trench fixes",
+  "items": [
+   "Match start: the FRC start sound plays at GO, after the 3-2-1 countdown (it played over the countdown), and the human players wait for GO before throwing."
+  ]
+ },
+ {
   "date": "2026-11-05",
   "title": "Physics-aware intakes and smoother online rooms",
   "items": [
