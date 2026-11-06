@@ -1,6 +1,14 @@
 [
  {
   "date": "2026-11-06",
+  "title": "Solid fuel contact while driving online",
+  "items": [
+   "Fuel at a moving bumper now follows the immediate local contact instead of sinking into the robot while waiting for the server. Turns, stops and rows of fuel retain solid contact.",
+   "The server still decides bounces, momentum, intake catches and scoring. Local contact prediction adds no second collision impulse."
+  ]
+ },
+ {
+  "date": "2026-11-06",
   "title": "The new driver interface is live",
   "items": [
    "Singleplayer, Multiplayer and Robots are the three main choices, with5829 and9128 artwork and the AwtyBots/ITKAN colors.",

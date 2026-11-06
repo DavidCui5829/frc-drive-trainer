@@ -1,3 +1,9 @@
+> **Latest November6 multiplayer bumper/fuel fix:** read [MULTIPLAYER_BUMPER_FUEL_REVIEW.md](MULTIPLAYER_BUMPER_FUEL_REVIEW.md).
+> Source branch codex/multiplayer-bumper-fuel, base9b142f1. Fixes immediate local bumpers versus delayed loose fuel,
+> preserving host physics and the approved UI.17 targeted checks pass, including the final respawn assertion; release verification is
+> recorded in `work/bumper-fuel-2026-11-06/production-release-state.json` and `RELEASE.md`. Earlier UI release notes below
+> describe the base. Do not treat any pending release receipt as proof of successful deployment.
+
 > **Latest November6 approved UI integration:** owner approved moving the final UI into main and deploying main sites.
 > Read [UI-MAIN-INTEGRATION.md](../UI-MAIN-INTEGRATION.md) first. It preserves main5af1214 gameplay/network/input/countdown
 > fixes and integrates approvedUI548cdce. Earlier UI preview-only holds are superseded. The integration worktree's

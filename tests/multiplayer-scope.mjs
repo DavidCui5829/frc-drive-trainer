@@ -1,13 +1,13 @@
-// Approved UI integration must preserve the latest main gameplay and room protocols.
-// Exact reversible hunks cover presentation + owner-requested DS-only ranking;
+// The moving-bumper fuel fix must preserve host physics, UI and room protocols.
+// Exact reversible hunks cover only client-side fuel contact presentation;
 // no simulation region is exempted from comparison.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 
-const baseline='5af1214fe4d215de9d69d2caf0fcc9a828589104';
-const fixture=JSON.parse(fs.readFileSync(new URL('./fixtures/ui-main-gameplay-scope.json',import.meta.url),'utf8'));
+const baseline='9b142f177c5e84bdae446925a390bca25e62248e';
+const fixture=JSON.parse(fs.readFileSync(new URL('./fixtures/net-bumper-gameplay-scope.json',import.meta.url),'utf8'));
 assert.equal(fixture.baseline,baseline);
 assert.equal(fixture.file,'src/sim_src.html');
 const normalize=s=>s.replaceAll('\r\n','\n');
@@ -24,7 +24,7 @@ function undoApprovedChanges(actual){
  return actual;
 }
 function checkSimulation(actual){
- assert.equal(undoApprovedChanges(actual),before,'Simulation changed outside the exact approved UI and ranked-camera hunks');
+ assert.equal(undoApprovedChanges(actual),before,'Simulation changed outside the exact reviewed client fuel contact hunks');
 }
 checkSimulation(source);
 
@@ -46,6 +46,6 @@ const protectedFiles=(await git(['ls-tree','-r','--name-only',baseline,'src'])).
  .filter(file=>file!==fixture.file&&file!=='src/changelog.json');
 protectedFiles.push('server/dedicated.mjs');
 for(const file of protectedFiles){
- assert.equal(normalize(fs.readFileSync(file,'utf8')),await original(file),`${file} changed outside the approved UI scope`);
+ assert.equal(normalize(fs.readFileSync(file,'utf8')),await original(file),`${file} changed outside the reviewed client contact scope`);
 }
-console.log(`MULTIPLAYER SOURCE SCOPE VERIFIED: ${fixture.changes.length} exact UI/ranking hunks; ${protectedFiles.length} unchanged gameplay/import/server modules; mutation controls passed`);
+console.log(`MULTIPLAYER SOURCE SCOPE VERIFIED: ${fixture.changes.length} exact client-contact hunks; ${protectedFiles.length} unchanged gameplay/import/server modules; mutation controls passed`);
