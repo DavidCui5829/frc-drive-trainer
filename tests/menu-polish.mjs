@@ -31,7 +31,9 @@ try{
    assert.ok(card.width<=440&&card.x>=0&&card.y>=0&&card.x+card.width<=width+1&&card.y+card.height<=height,'Card fits '+route+'/'+label);
    assert.ok(code.y+code.height<=action.y+1,'Code entry is above host actions '+route+'/'+label);
    assert.ok(action.y>=footer.y&&footer.y+footer.height<=card.y+card.height+1,'Host actions are in the visible bottom group '+route+'/'+label);
-   assert.equal(await page.locator('#'+input).evaluate(input=>input.closest('.connection-code-widget').querySelectorAll('.connection-code-cell').length),4);
+   const codeGeometry=await page.locator('#'+input).evaluate(input=>{const widget=input.closest('.connection-code-widget'),row=widget.parentElement,s=getComputedStyle(row);return {width:widget.getBoundingClientRect().width,available:row.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),cells:[...widget.querySelectorAll('.connection-code-cell')].map(cell=>cell.getBoundingClientRect().toJSON())};});
+   assert.equal(codeGeometry.cells.length,4);assert.ok(Math.abs(codeGeometry.width-codeGeometry.available)<1,'Code fills menu content width');for(const cell of codeGeometry.cells)assert.ok(Math.abs(cell.width-cell.height)<1,'Code cells are square');
+   const name=page.locator(route==='lan'?'#lanDriverName':'#onlineDriverName');assert.equal(await name.getAttribute('placeholder'),'Driver name');assert.equal(await name.getAttribute('aria-label'),'Driver name');assert.ok(await name.evaluate(input=>getComputedStyle(input.parentElement.querySelector('span')).display==='none'),'Visible driver label is removed');
    const actions=await page.locator('#'+screen+' .connection-main-action').evaluateAll(nodes=>nodes.map(node=>({text:node.textContent,rect:node.getBoundingClientRect().toJSON(),font:getComputedStyle(node).fontFamily,decoration:getComputedStyle(node).textDecorationLine})));
    for(const node of actions){assert.ok(node.rect.y>=card.y&&node.rect.bottom<=card.y+card.height+1,'Complete bottom action '+node.text);assert.match(node.font,/Poppins/);assert.equal(node.decoration,'none');}
    await capture(route+'-'+label);
@@ -48,6 +50,7 @@ try{
   await page.evaluate(()=>document.getElementById('loader').remove());
  }
  await page.setViewportSize({width:1440,height:960});
+ await page.evaluate(()=>{ONL.pend='join';}); // Editing fixture while an attempt is pending: no duplicate joins.
  for(const [route,input] of [['online-menu','netCodeIn'],['lan','lanCode']]){
   await page.evaluate(route=>nav(route,false),route);const field=page.locator('#'+input);
   await field.focus();await page.keyboard.insertText('ab-cd');assert.equal(await field.inputValue(),'ABCD','Native insertion sanitizes a complete pasted code');
@@ -57,6 +60,7 @@ try{
   await field.evaluate(input=>input.value='p-qrs');assert.equal(await field.inputValue(),'PQRS','Programmatic prefill normalizes through the same input');
   assert.deepEqual(await field.evaluate(input=>[...input.closest('.connection-code-widget').querySelectorAll('.connection-code-cell')].map(cell=>cell.textContent)),['P','Q','R','S']);
  }
+ await page.evaluate(()=>{ONL.pend=null;});
  // Compare to the actual main-menu highlight, then test input-method ownership.
  await page.evaluate(()=>nav('home',false));await page.locator('#homeList [data-nav=multiplayer]').hover();
  const mainHighlight=await page.locator('#homeList .home-input-active').evaluate(node=>{const style=getComputedStyle(node),bar=getComputedStyle(node,'::before');return {background:style.backgroundColor,color:style.color,bar:bar.backgroundColor,width:bar.width,radius:style.borderRadius};});
@@ -70,9 +74,9 @@ try{
   assert.equal(await page.locator(screen+' .connection-input-active').count(),1,'Navigation replaces pointer selection');
  }
  await page.evaluate(()=>nav('online-menu',false));assert.equal(await page.locator('#roomBrowserRefresh').textContent(),'');assert.equal(await page.locator('#roomBrowserRefresh svg').count(),1);assert.equal(await page.locator('#roomBrowserRefresh').getAttribute('aria-label'),'Refresh rooms');
- // Existing join dispatch remains the only action that connects a typed code.
+ // Fourth-letter submission still uses the original join dispatch, once per attempt.
  await page.evaluate(()=>{window.__polishJoinCalls=[];window.__polishRealJoin=netJoin;netJoin=code=>__polishJoinCalls.push(code);});
- for(const [route,input] of [['online-menu','netCodeIn'],['lan','lanCode']]){await page.evaluate(route=>nav(route,false),route);await page.locator('#'+input).fill('abcd');assert.equal(await page.evaluate(()=>__polishJoinCalls.length),route==='lan'?1:0,'Code entry never auto-joins');await page.locator('#'+input).press('Enter');}
+ for(const [route,input] of [['online-menu','netCodeIn'],['lan','lanCode']]){await page.evaluate(route=>nav(route,false),route);await page.locator('#'+input).fill('abcd');assert.equal(await page.evaluate(()=>__polishJoinCalls.length),route==='lan'?2:1,'Fourth user-entered letter joins automatically');await page.locator('#'+input).evaluate(input=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));assert.equal(await page.evaluate(()=>__polishJoinCalls.length),route==='lan'?2:1,'Enter after auto-submit never duplicates a join');}
  assert.deepEqual(await page.evaluate(()=>__polishJoinCalls),['ABCD','ABCD']);await page.evaluate(()=>{netJoin=__polishRealJoin;nav('home',false);openSettings();});
  for(const selector of ['.settings-window','.sx-card','.sx-cyc','.sx-txt','.settings-heading>.sx-act']){
   const borders=await page.locator('#drawer '+selector).first().evaluate(node=>{const style=getComputedStyle(node);return [style.borderTopWidth,style.borderRightWidth,style.borderBottomWidth,style.borderLeftWidth];});assert.deepEqual(borders,['0px','0px','0px','0px'],'Settings uses shades instead of outlines '+selector);

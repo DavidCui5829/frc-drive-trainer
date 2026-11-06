@@ -1,8 +1,8 @@
 /* LAN shares the home card vocabulary, while its network actions remain original. */
 const lanCard=document.getElementById('scr-lan'),lanCardBody=lanCard.querySelector('.multiplayer-entry-body');
 const lanDriverRow=document.createElement('label');lanDriverRow.className='lan-driver-row';lanDriverRow.htmlFor='lanDriverName';
-const lanDriverLabel=document.createElement('span');lanDriverLabel.textContent='Driver name';
-const lanDriverInput=document.createElement('input');lanDriverInput.id='lanDriverName';lanDriverInput.maxLength=20;lanDriverInput.autocomplete='nickname';lanDriverInput.placeholder='Your driver name';lanDriverInput.value=S.driverName||'';
+const lanDriverLabel=document.createElement('span');lanDriverLabel.textContent='Driver name';lanDriverLabel.hidden=true;
+const lanDriverInput=document.createElement('input');lanDriverInput.id='lanDriverName';lanDriverInput.maxLength=20;lanDriverInput.autocomplete='nickname';lanDriverInput.placeholder='Driver name';lanDriverInput.value=S.driverName||'';lanDriverInput.setAttribute('aria-label','Driver name');
 lanDriverRow.append(lanDriverLabel,lanDriverInput);
 function saveLanDriverName(){
   if(window.MultiplayerUI?.setDriverName)return window.MultiplayerUI.setDriverName(lanDriverInput.value);

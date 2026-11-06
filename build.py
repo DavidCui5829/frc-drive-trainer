@@ -110,6 +110,8 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'connection-controls.js'), enco
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'panel-motion.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'motion-controls.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-hud.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-controls.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-crowd.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
 src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'

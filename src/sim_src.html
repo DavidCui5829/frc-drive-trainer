@@ -653,7 +653,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
-        <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only.</div>
+        <div class="mhint">Leaderboard runs count in <b>Driver station</b> or <b>Chase</b> view. Overhead runs do not count.</div>
         </div></div>
       </div>
       <div id="spStartSlot"><div class="elastic-widget" id="startPicker"><h3 class="widget-title">Field <span>2026 REBUILT</span></h3><div class="widget-body">
@@ -810,7 +810,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div class="mseg2 small" id="lbRobots"><span class="lb">Robot</span><button data-r="5829">5829</button><button data-r="9995">9995</button><button data-r="mk5n">MK5n</button></div>
       <div class="lbme"><span id="lbMe"></span><span id="lbState"></span></div>
       <table class="lbt" id="lbTab"></table>
-      <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
+      <div class="mhint" id="lbNote"><b>Ranked runs:</b> <b>Driver station or Chase view</b> the whole run, single player on the REBUILT field, stock drivetrain settings (speed, grip, current limits, turn rate) and a driver name. Switching between these views counts; Overhead does not. Each robot has its own board; your best score and drill times post as soon as the match or attempt ends.</div>
     </div>
     <footer class="mfoot2"><button class="mbig2" data-nav="back">Back</button><span class="sp"></span><button class="mbig2" id="lbName">Change name</button></footer>
   </section>
@@ -4817,8 +4817,9 @@ const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector
 
 /* ---------------- cameras ---------------- */
 let camMode='ds';
-// leaderboard runs must be driven in driver-station view the whole way: VIEW.backAt is when the camera last came back to it
-const VIEW={backAt:-1e9,name:''};const dsSince=t0=>camMode==='ds'&&VIEW.backAt<=t0;
+// Ranked runs allow driver-station and chase views; remember the last return from an unranked view.
+const rankedView=c=>c==='ds'||c==='chase';
+const VIEW={backAt:-1e9,name:''};const rankedViewSince=t0=>rankedView(camMode)&&VIEW.backAt<=t0;
 const VIEWNAME={top:'Overhead',chase:'Chase'};
 let look={yaw:0,pitch:0,dragYaw:0,dragPitch:0};
 function dsEye(){const st=S.station,red=S.alliance==='red';if(FM==='rebuilt')return red?{x:L+0.62,y:RB.stations.red[st-1],fwd:Math.PI}:{x:-0.62,y:RB.stations.blue[st-1],fwd:0};const y0=FIELD.cy,stW=(W-2*FIELD.cy)/3;
@@ -5114,7 +5115,7 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
 // right stick press in chase view: camera behind the robot <-> in front of it, looking back
 function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){if(c==='ds'&&camMode!=='ds')VIEW.backAt=simTime;if(c!=='ds')VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
+function setCam(c){if(rankedView(c)&&!rankedView(camMode))VIEW.backAt=simTime;if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 function fullReset(){if(netLive()&&match.on&&!match.over){toast('To end the match: Esc / View, then End match');return;}   // online, a match ends early only from the pause menu
@@ -6345,7 +6346,7 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(SPLIT)return say('splitscreen matches are not ranked');
   if(FM!=='rebuilt')return say('only the REBUILT field is ranked');
   if(!S.driverName)return say('set a driver name to save your score');
-  if(!dsSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
+  if(!rankedViewSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station or Chase view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
   if(LBX.at>=(match.t0??Infinity))return say('not counted. '+LBX.why.replace('Settings changed','Settings were changed')+' during the match');
   UPD.saving++;let held=true;const done=()=>{if(held){held=false;UPD.saving--;}};setTimeout(done,30000);   // a newer build's reload screen waits for this (30 s at most)
@@ -6420,13 +6421,13 @@ function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const 
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
 function lbSubmit(board,value){if(!S.driverName||!lbLegal()||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
-  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:3,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
+  return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:camMode==='chase'?'chase':'ds',rv:3,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
-// drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock
+// drill results for the leaderboard: the attempt (its last dur seconds) in driver-station/chase view, single player, stock
 // settings; kept per drill and robot apart from the personal bests (which count any view)
 let LBEST={};try{LBEST=JSON.parse(localStorage.getItem('drivetrainer5829lbest')||'{}');}catch(e){}
 function lbDrill(k,v,dur){if(!(v>0)||SPLIT||!S.driverName||lbWhyNot()||LBX.at>=simTime-dur-0.05)return;
-  if(!dsSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station view only',true);return;}
+  if(!rankedViewSince(simTime-dur-0.05)){toast('Not ranked: leaderboard times count in Driver station or Chase view only',true);return;}
   const key=k+'|'+RP.key;if(LBEST[key]!=null&&LBEST[key]<=v)return;LBEST[key]=v;try{localStorage.setItem('drivetrainer5829lbest',JSON.stringify(LBEST));}catch(e){}lbSyncBest();}
 function lbSyncBest(){for(const k of ['targets','gates','aim','snaps','cycles','calls']){const v=LBEST[k+'|'+RP.key];if(v==null||!(v>0))continue;const key=k+'|'+RP.key+'|'+S.driverName;if(LB_SENT[key]!=null&&LB_SENT[key]<=v)continue;
   lbSubmit(k,v).then(r=>{if(r&&r.ok){LB_SENT[key]=Math.min(v,r.best||v);try{localStorage.setItem('drivetrainer5829lb',JSON.stringify(LB_SENT));}catch(e){}}});}}

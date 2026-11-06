@@ -44,14 +44,27 @@ menuPad=function(edge){
     card.dataset.connectionInput='navigation';if(pointerRow)focusControl(pointerRow);
     highlightConnectionInput(card,connectionButton(card,document.activeElement));
   }
+  if(card&&(edge(0)||edge(9))&&connectionCodeRenders.has(document.activeElement)){submitConnectionCode(document.activeElement);return;}
   connectionMenuPad(edge);
 };
 
 function normalizeConnectionCode(value){return String(value??'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);}
 const nativeConnectionValue=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-const connectionCodeRenders=new WeakMap(),connectionCodeInputs=[];
+const connectionCodeRenders=new WeakMap(),connectionCodeInputs=[],connectionCodeStates=new WeakMap();
+function submitConnectionCode(input){
+  const state=connectionCodeStates.get(input),code=normalizeConnectionCode(input.value);
+  const button=document.getElementById(input.id==='lanCode'?'lanJoin':'netJoin');
+  if(!state||code.length!==4||!button||button.disabled||(typeof ONL!=='undefined'&&ONL.pend)||(state.locked&&state.submitted===code))return false;
+  state.locked=true;state.submitted=code;
+  const name=document.getElementById(input.id==='lanCode'?'lanDriverName':'onlineDriverName');
+  if(name&&window.MultiplayerUI?.setDriverName)window.MultiplayerUI.setDriverName(name.value);
+  button.click();return true;
+}
+function resetConnectionCodeAttempts(){for(const input of connectionCodeInputs)connectionCodeStates.get(input).locked=false;}
 for(const id of ['netCodeIn','lanCode']){
   const input=document.getElementById(id);if(!input)continue;
+  const state={locked:false,submitted:''};connectionCodeStates.set(input,state);
+  const join=document.getElementById(id==='lanCode'?'lanJoin':'netJoin');if(join){join.hidden=true;join.classList.remove('connection-input-active','gpf');}
   const widget=document.createElement('div');widget.className='connection-code-widget';widget.dataset.codeFocused='false';
   const slots=document.createElement('div');slots.className='connection-code-slots';slots.setAttribute('aria-hidden','true');
   for(let index=0;index<4;index++){const cell=document.createElement('span');cell.className='connection-code-cell';slots.appendChild(cell);}
@@ -60,6 +73,7 @@ for(const id of ['netCodeIn','lanCode']){
   // Native maxlength would discard raw characters before punctuation is removed.
   input.removeAttribute('maxlength');input.pattern='[A-Z]{4}';input.autocapitalize='characters';input.spellcheck=false;
   input.setAttribute('aria-label','Four-letter room code');input.inputMode='text';input.placeholder='';
+  input.enterKeyHint='go';input.setAttribute('aria-description','Entering four letters joins automatically. Press Enter or controller A to retry after an error.');
   function render(normalize=false){
     const raw=nativeConnectionValue.get.call(input),value=normalizeConnectionCode(raw);
     const start=input.selectionStart??value.length,end=input.selectionEnd??start;
@@ -80,9 +94,9 @@ for(const id of ['netCodeIn','lanCode']){
   // selection APIs and Enter handlers remain the actual network form controls.
   Object.defineProperty(input,'value',{configurable:true,enumerable:true,
     get(){return nativeConnectionValue.get.call(input);},
-    set(value){nativeConnectionValue.set.call(input,normalizeConnectionCode(value));render();}
+    set(value){const code=normalizeConnectionCode(value);if(code!==state.submitted)state.locked=false;nativeConnectionValue.set.call(input,code);render();}
   });
-  input.addEventListener('input',()=>render(true),true);input.addEventListener('change',()=>render(true),true);
+  input.addEventListener('input',event=>{render(true);if(input.value!==state.submitted)state.locked=false;if(event.isTrusted&&!event.isComposing)submitConnectionCode(input);},true);input.addEventListener('change',()=>render(true),true);
   for(const event of ['focus','blur','keyup','click','select'])input.addEventListener(event,()=>render());
   widget.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
@@ -99,5 +113,17 @@ for(const id of ['netCodeIn','lanCode']){
 document.addEventListener('selectionchange',()=>{connectionCodeRenders.get(document.activeElement)?.();});
 function syncConnectionCodes(){for(const input of connectionCodeInputs)connectionCodeRenders.get(input)(true);}
 const connectionCodesNav=nav;
-nav=function(screen,push){connectionCodesNav(screen,push);syncConnectionCodes();};window.nav=nav;
+nav=function(screen,push){const previous=mScreen;connectionCodesNav(screen,push);syncConnectionCodes();if(previous!==mScreen&&['online-menu','lan'].includes(mScreen))resetConnectionCodeAttempts();};window.nav=nav;
+window.addEventListener('keydown',event=>{
+  if(event.key!=='Enter'||!connectionCodeRenders.has(event.target))return;
+  event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)submitConnectionCode(event.target);
+},true);
+if(typeof netFail==='function'){
+  const connectionCodeFailure=netFail;
+  netFail=function(...args){const result=connectionCodeFailure.apply(this,args);resetConnectionCodeAttempts();return result;};window.netFail=netFail;
+}
+if(typeof netClientData==='function'){
+  const connectionCodeClientData=netClientData;
+  netClientData=function(data,...args){if(data?.t==='bye')resetConnectionCodeAttempts();return connectionCodeClientData.call(this,data,...args);};window.netClientData=netClientData;
+}
 window.ConnectionControls={syncCodes:syncConnectionCodes};

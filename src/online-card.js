@@ -6,8 +6,9 @@ document.getElementById('onlineBrowse')?.remove();
 // Retain the legacy name IDs for the original lobby synchronization, without the old form row.
 const compactOnlineLegacyName=document.getElementById('netName').closest('.netrow');compactOnlineLegacyName.hidden=true;
 const compactOnlineNameRow=document.createElement('label');compactOnlineNameRow.className='online-driver-name';compactOnlineNameRow.htmlFor='onlineDriverName';
-const compactOnlineNameLabel=document.createElement('span');compactOnlineNameLabel.textContent='Driver name';
+const compactOnlineNameLabel=document.createElement('span');compactOnlineNameLabel.textContent='Driver name';compactOnlineNameLabel.hidden=true;
 const compactOnlineName=document.createElement('input');compactOnlineName.id='onlineDriverName';compactOnlineName.type='text';compactOnlineName.maxLength=20;compactOnlineName.autocomplete='nickname';compactOnlineName.spellcheck=false;compactOnlineName.placeholder='Driver name';
+compactOnlineName.setAttribute('aria-label','Driver name');
 compactOnlineNameRow.append(compactOnlineNameLabel,compactOnlineName);
 document.getElementById('netIdle').before(compactOnlineNameRow);
 window.RoomBrowser.mount(compactOnlineBody);

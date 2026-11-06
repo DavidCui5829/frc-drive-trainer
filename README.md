@@ -84,6 +84,10 @@ Singleplayer matches keep their starting-line rules. The Singleplayer training f
 Multiplayer setup has no tab strips. Pre-match screens omit driving-control tables and input-type displays. Hopper net, game pieces,
 defender, sound and graphics options remain in Settings.
 
+During an active match, seated spectators, sideline people and the small controller/keyboard hint are hidden to clear
+the field view. The arena, lights, screens, scoreboard and countdown remain visible. People and the hint return after
+the match or in free drive; `H` and pause-menu Controls still open the full controls reference.
+
 Plug in an Xbox-style controller and press a button so the browser can see it. D-pad or stick moves UI focus; A selects,
 B returns and LB/RB changes sections where a screen has tabs. Settings contains the Controls reference. Start launches the applicable pre-match
 mode or resumes an existing run. Gameplay mappings below remain unchanged. `Esc` opens the pause menu while driving;
@@ -92,7 +96,7 @@ H/Y or empty-focus Enter; the explicit Controls reference remains available in S
 
 Online and LAN open compact home-style cards, at most 440px wide. Both have an inline driver-name textbox. Online
 uses an icon refresh control and both cards show four code slots above their bottom action group. The original
-four-letter room codes support native paste, correction and programmatic prefill; code entry does not auto-join.
+four-letter room codes use four full-width square cells and join automatically on the fourth user-entered letter. Native paste and correction remain available; programmatic prefill does not join. Repeated Enter or controller A cannot duplicate a pending attempt, and either can retry after an error. Driver name stays accessible through its input label and placeholder without a separate visible label.
 Their highlight behavior and Poppins styling match the main menu. Neutral utility panels expand from that card and
 contract on return, with shade-based controls and immediate reduced-motion navigation. Loader team credits align
 with the home footer. Use the 8px UI spacing scale (4px only in compact areas) and [UI motion rules](MOTION.md).
@@ -910,6 +914,8 @@ node tests/rooms-private-api.mjs      # actual Worker with SQLite, including sch
 node tests/local-rooms.mjs            # ephemeral local room-directory adapter
 node tests/singleplayer-labels.mjs    # terminology, protected data and bounded observer work
 node tests/broadcast-hud.mjs          # phase labels without timing changes
+node tests/match-controls.mjs         # match-only controls-hint lifecycle and bounded DOM work
+node tests/match-crowd.mjs            # match-only people visibility and renderer callback preservation
 node tests/multiplayer-review.mjs     # combined Online/LAN/setup browser review
 node tests/rooms-ui.mjs               # directory and real host-admission path, transport fixtures
 node tests/broadcast-review.mjs        # built scoreboard and terminology, simulator data unchanged
@@ -990,7 +996,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
 | `autostart.mjs <dist> <robot>` | practice-match AUTO from every starting spot, both alliances: no impacts on the way, preload fired |
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
-| `lbview.mjs` | leaderboard rules with a faked server: driver-station view only, posts at match end, per-robot boards, podium rows |
+| `lbview.mjs` | leaderboard rules with a faked server: Driver station and Chase views count, switching between them counts, Overhead disqualifies; posts at match end, per-robot boards, podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |

@@ -19,13 +19,13 @@
 }
 #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button:disabled{opacity:.45;cursor:default}
 #menu #scr-online-menu[data-connection-input] #roomBrowserRefresh{width:48px;min-width:48px;padding:8px}
-#menu :is(#scr-online-menu,#scr-lan) .multiplayer-code-row>button{min-width:64px}
+#menu :is(#scr-online-menu,#scr-lan) .multiplayer-code-row>button[hidden]{display:none!important}
 #menu :is(#scr-online-menu,#scr-lan) .connection-code-widget{
-  box-sizing:border-box;position:relative;flex:1 1 216px;min-width:0;height:48px;max-width:240px;
+  box-sizing:border-box;position:relative;flex:1 1 100%;width:100%;min-width:0;height:auto;max-width:none;
 }
-#menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;height:100%;pointer-events:none}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;height:auto;pointer-events:none}
 #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell{
-  position:relative;display:flex;align-items:center;justify-content:center;min-width:0;height:100%;box-sizing:border-box;
+  position:relative;display:flex;align-items:center;justify-content:center;min-width:0;width:100%;height:auto;aspect-ratio:1;box-sizing:border-box;
   border:1px solid #565961;border-radius:6px;background:#303135;color:#fff;font:600 24px/1.15 Poppins,"Segoe UI",sans-serif;
 }
 #menu :is(#scr-online-menu,#scr-lan) .connection-code-widget>input.connection-code-native{
@@ -42,7 +42,6 @@
   #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button{min-height:44px}
   #menu #scr-online-menu[data-connection-input] #roomBrowserRefresh{width:44px;min-width:44px}
   #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-main-action{font-size:24px}
-  #menu :is(#scr-online-menu,#scr-lan) .connection-code-widget{height:44px;flex-basis:192px}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{gap:4px}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret::after{top:12px;bottom:12px}
 }
@@ -51,3 +50,4 @@
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{visibility:hidden}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-widget>input.connection-code-native{opacity:1;border:1px solid FieldText;background:Field;color:FieldText;caret-color:FieldText;padding:8px;font-size:24px;letter-spacing:.4em}
 }
+#menu :is(#scr-online-menu,#scr-lan) :is(.online-driver-name,.lan-driver-row)>span[hidden]{display:none!important}

@@ -54,3 +54,8 @@
  #menu #scr-online-menu .room-directory-pages{gap:4px;padding-top:4px}
  #menu #scr-online-menu .room-directory-title #roomBrowserStatus{padding:0}
 }
+#menu #scr-online-menu.online-home-card{max-height:min(640px,calc(100dvh - var(--online-clear-top,96px) - 64px))}
+/* Square code cells keep their full width; reclaim room-list spacing rather than clip a row. */
+#menu #scr-online-menu .room-browser-group h3{margin:4px 0}
+#menu #scr-online-menu .inline-room-directory .room-browser-row{padding:4px 0}
+#menu #scr-online-menu .inline-room-directory .room-browser-row small{line-height:1.4;margin-top:4px}

@@ -60,7 +60,7 @@ try{
  await page.evaluate(()=>{nav('rooms');nav('back');nav('lan');nav('back');});await page.waitForTimeout(280);assert.equal(await page.evaluate(()=>mScreen),'multiplayer');
  await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(()=>nav('online-menu'));assert.equal(await page.locator('#scr-online-menu').evaluate(el=>el.getAnimations().length),0,'Reduced motion skips expansion');
  await page.evaluate(()=>{window.__joinCalls=[];window.__realJoin=netJoin;netJoin=code=>__joinCalls.push(code);});
- await page.locator('#netCodeIn').fill('ABCD');await page.locator('#netCodeIn').press('Enter');assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD'],'Code Enter reaches the real UI dispatch path');
+ await page.locator('#netCodeIn').fill('ABCD');await page.locator('#netCodeIn').evaluate(input=>input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD'],'Fourth letter reaches the real UI dispatch path once; subsequent Enter cannot duplicate it');
  await page.evaluate(()=>nav('online-menu',false));await page.waitForFunction(()=>document.querySelector('[data-room-code=EFGH]'));await click('#roomDirectory [data-room-code=EFGH]');
  assert.deepEqual(await page.evaluate(()=>__joinCalls),['ABCD','EFGH'],'Private Ask to join dispatches the selected room code');await page.evaluate(()=>{netJoin=__realJoin;});
  const ids=await page.evaluate(()=>[...document.querySelectorAll('[id]')].map(el=>el.id));assert.equal(new Set(ids).size,ids.length,'Unique IDs');assert.deepEqual(errors,[],'No page exceptions');

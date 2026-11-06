@@ -145,3 +145,6 @@ Earlier iterations tried Monopo styling, a live alliance-zone robot showcase, en
 slight panel perspective. They explain older source/capture helpers and acceptance ledgers only. The approved current
 home is a field-only still and all foreground workspaces are flat. Do not restore those discarded directions based on
 an older screenshot, helper name or test oracle.
+## Connection forms
+
+Online and LAN share four square code cells across the card content width. One original native input preserves paste, selection and correction. The fourth user-entered letter submits through the original Join handler; programmatic prefill does not submit. There is no separate visible Join button or Driver name caption. Accessible input labels remain, and the name placeholder reads “Driver name”. Pending attempts reject duplicate Enter/A; errors allow retry. The Online card follows content up to 640px and the actual header/bottom viewport clearance; compact room-list spacing keeps both complete rows and paging actions visible beside the larger code cells.
