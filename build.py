@@ -53,7 +53,7 @@ FILES['setup_font'] = ('inter.ttf', 'font/ttf')
 FILES['itkan_logo'] = ('itkan.svg', 'image/svg+xml')
 FILES['menu_field'] = ('menu-field.png', 'image/png')
 FILES['home_robot_5829'] = ('home-robot-5829.png', 'image/png')
-FILES['home_robot_9995'] = ('home-robot-9995.png', 'image/png')
+FILES['home_robot_9128'] = ('home-robot-9128.png', 'image/png')
 # optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
 if os.path.exists(os.path.join(A, 'faces.jpg')):
     FILES['faces'] = ('faces.jpg', 'image/jpeg')

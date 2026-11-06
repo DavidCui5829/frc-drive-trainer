@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-11-06",
+  "title": "Three main choices and a smaller match score bar",
+  "items": [
+   "Singleplayer, Multiplayer and Robots now share the main home row. Leaderboard, Replays and Settings stay just below.",
+   "The home artwork pairs5829 on the left with the genuine9128 robot on the right.",
+   "The on-screen score bar is smaller and centered, leaving more of the field visible while retaining match scores, teams, fuel and timing."
+  ]
+ },
+ {
+  "date": "2026-11-06",
   "title": "Robot artwork and a competition scoreboard",
   "items": [
    "Original robot CAD artwork adds character to the simple home screen, with a compact layout for smaller screens. The images are static and cached.",

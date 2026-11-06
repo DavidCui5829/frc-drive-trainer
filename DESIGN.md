@@ -42,6 +42,15 @@ typography:
 
 # Design system
 
+## Latest three-action home and HUD sizing
+
+Singleplayer, Multiplayer and Robots are the three equal primary choices. Keep the original640px launcher with20px
+labels/16px card padding, then three quieter utilities. Portrait stacks the primary choices; keyboard/D-pad follows
+the same geometry. Desktop art:5829 left, authentic9128 right; phone retains one compact5829 image. Robots uses muted
+gold beside green and navy. HUD cap1000×80CSSpx; container-relative typography, actual size rather than transform scale.
+Keep hanging arena composition and live-data ownership. See HOME-THREE-ACTIONS-REVIEW.md and SCOREBOARD-SIZE-REVIEW.md.
+This supersedes older two-main-actions/9995-artwork or1500px HUD sizing descriptions below.
+
 ## Latest match scoreboard reference
 
 Owner confirmed both HUD and arena should use a single red-left / white central clock / blue-right strip. Real alliance

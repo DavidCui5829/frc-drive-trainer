@@ -8,6 +8,12 @@ web
 ## Users
 FRC drivers practicing robot operation in a browser, alone or with other drivers.
 
+## Latest home priorities and field visibility — November6
+
+Singleplayer, Multiplayer and Robots are the three dominant home categories. Desktop art pairs5829 left with authentic
+9128 right. The HUD uses a compact1000×80px strip to leave more field visible; arena display/data remain unchanged.
+All original modes and secondary routes remain. See HOME-THREE-ACTIONS-REVIEW.md for source, tests and preview receipt.
+
 ## Latest requested UI follow-up — November 6
 
 Original static robot artwork now adds character around the simple home launcher. The owner also requested the

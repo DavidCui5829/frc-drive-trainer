@@ -3,6 +3,20 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Latest home priorities and compact HUD — 2026-11-06
+
+Owner requests exactly three dominant home categories: Singleplayer, Multiplayer, Robots. Original Robot handler is
+now labeled Robots and remains Choose robot/Import/Autos. Three equal desktop primary columns, three quieter utilities;
+portrait primary stack and matching spatial input. Keep5829 render left; right is authentic9128, replacing9995.
+See HOME-THREE-ACTIONS-REVIEW.md and ITKAN-RENDER-REVIEW.md. Genuine native-bumper9128 export captured as static PNG;
+no runtime model or robot profile was added. Capture helper hit account limits after finishing; parent verified receipt.
+Owner also says HUD too large: cap actual HUD at1000CSSpx and80px main height (104px with a status caption), no scale
+transform trick. Arena display proportions/painter/data stay unchanged. See SCOREBOARD-SIZE-REVIEW.md.
+Impeccable cloud skill4.3.1 is now available and used for layout guidance. Local context/detector scripts still absent;
+source/render fallback used honestly. No open-ended polishing: one batched desktop/mobile inspection passed.
+UI branch + refreshed Vercel preview only, with saved notes/commits. No main push, production promotion or Cloudflare
+release. Previous DS-only ranking, genuine scoreboard data, names-only news credits and other gameplay features stay.
+
 ## Latest scoreboard and review follow-up — 2026-11-06
 
 Owner confirmed BOTH on-screen match bar and hanging arena scoreboard should use the supplied RED-left / white-clock /

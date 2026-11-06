@@ -3,19 +3,28 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 const base=process.env.BASE_URL||'http://127.0.0.1:5829';
+const keys=(process.env.ROBOT_KEYS||'5829,9128').split(',').map(x=>x.trim()).filter(Boolean);
+assert.ok(keys.length&&keys.every(k=>['5829','9128','9995'].includes(k)),'Supported capture keys:5829,9128,9995');
+const itkanBase=process.env.ITKAN_CAPTURE_DIR||'/workspace/frc-drive-trainer/work/fuel-surfaces-2026-11-05';
+const itkanModel=path.join(itkanBase,'9128-model.glb'),itkanProfile=path.join(itkanBase,'9128-published.json');
+const sourceHash=keys.includes('9128')?createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'):null;
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
  const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.route('**/*',r=>{const u=r.request().url(),name=u.split('/').pop();if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return r.fulfill({path:path.resolve('tests/vendor',name),contentType:'application/javascript'});if(u.includes('/api/rooms'))return r.fulfill({json:{rooms:[]}});if(u.includes('/api/lb'))return r.fulfill({json:{entries:[]}});return u.startsWith(base)||/^(data:|blob:)/.test(u)?r.continue():r.abort();});
+ await page.route('**/*',r=>{const u=r.request().url(),name=u.split('/').pop();if(u.endsWith('/__home-authoring/9128.glb'))return r.fulfill({path:itkanModel,contentType:'model/gltf-binary'});if(['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.js','draco_decoder.wasm'].includes(name))return r.fulfill({path:path.resolve('tests/vendor',name),contentType:name.endsWith('.wasm')?'application/wasm':'application/javascript'});if(u.includes('/api/rooms'))return r.fulfill({json:{rooms:[]}});if(u.includes('/api/lb'))return r.fulfill({json:{entries:[]}});return u.startsWith(base)||/^(data:|blob:)/.test(u)?r.continue():r.abort();});
  await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',alliance:'blue',field:'rebuilt',askedName:true,driverName:'Asset authoring',quality:'low',arena:false}));});
  await page.goto(base,{waitUntil:"domcontentloaded",timeout:120000});await page.waitForFunction(()=>window.__menuPresentation?.ready&&LD.done&&!document.getElementById('loader'),null,{timeout:180000});
  const captures=[];
- for(const key of ['5829','9995']){
-  await page.evaluate(k=>new Promise(ok=>swapRobot(k,ok)),key);
+ for(const key of keys){
+  if(key==='9128'){
+   const profile=JSON.parse(fs.readFileSync(itkanProfile,'utf8')).profile;assert.equal(profile.team,'9128');assert.equal(profile.nativeBumpers,true);
+   await page.evaluate(async profile=>{await riDracoReady();const buffer=await(await fetch('/__home-authoring/9128.glb')).arrayBuffer(),g=await new Promise((ok,no)=>GLL.parse(buffer,'',ok,no));const P=Object.assign({},profile,{key:'9128',name:'ITKAN',model:'home9128'});ROBOTS['9128']=P;PV.models[P.model]=prepRobotModel(g.scene,P.model);},profile);
+  }else await page.evaluate(k=>new Promise(ok=>swapRobot(k,ok)),key);
   const result=await page.evaluate(key=>{
-   const T=THREE;PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;const source=pvObj(key);if(!source)throw Error("Stock preview assembly unavailable");
+   const T=THREE;if(key!=='9128')PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;const source=pvObj(key);if(!source)throw Error("Stock preview assembly unavailable");
    const fingerprint=root=>{const out=[];root.traverse(o=>{if(o.isMesh)out.push([o.uuid,o.geometry.uuid,o.geometry.attributes.position?.count,...o.position.toArray(),...o.quaternion.toArray()]);});return JSON.stringify(out);};
    const before=fingerprint(source),copy=source.clone(true);copy.position.set(0,0,0);copy.quaternion.identity();copy.scale.set(1,1,1);copy.updateMatrixWorld(true);
    const world=new T.Scene();world.add(copy);world.add(new T.HemisphereLight(0xffffff,0x54745b,1.1));
@@ -30,5 +39,5 @@ try{
   },key);
   const file='assets/home-robot-'+key+'.png';fs.writeFileSync(file,Buffer.from(result.png.split(',')[1],'base64'));delete result.png;captures.push({...result,file,bytes:fs.statSync(file).size});
  }
- assert.deepEqual(errors,[]);fs.mkdirSync('dist/ui-review',{recursive:true});fs.writeFileSync('dist/ui-review/home-robot-capture.json',JSON.stringify({captures,errors},null,2));console.log('PASS original CAD assemblies rendered as static transparent artwork',JSON.stringify(captures));
+ assert.deepEqual(errors,[]);fs.mkdirSync('dist/ui-review',{recursive:true});if(sourceHash)assert.equal(createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'),sourceHash,'9128 GLB file remains untouched');fs.writeFileSync('dist/ui-review/home-robot-capture-'+keys.join('-')+'.json',JSON.stringify({captures,errors,sourceHash,itkanModel:sourceHash?itkanModel:null},null,2));console.log('PASS original CAD assemblies rendered as static transparent artwork',JSON.stringify(captures));
 }finally{await browser.close();}

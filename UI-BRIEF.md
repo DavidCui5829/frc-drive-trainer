@@ -1,3 +1,10 @@
+# Latest priorities — November6
+
+The big three are Singleplayer, Multiplayer, Robots. Keep all destinations, with three equal primary actions and three
+quiet utilities; portrait uses a vertical primary stack. Keep5829 left, use genuine9128 right. Make on-screen match
+bar compact:1000px max width,80px main height, live data/reference composition retained. Arena painter/proportions stay.
+See HOME-THREE-ACTIONS-REVIEW.md, ITKAN-RENDER-REVIEW.md and SCOREBOARD-SIZE-REVIEW.md. UI branch + preview only.
+
 # Latest graphics follow-up — November 6
 
 Keep the centered launcher and minimal text, but add character with original robot CAD renders. Use two flanking

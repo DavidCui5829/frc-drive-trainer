@@ -7,15 +7,16 @@ broadcastHero.innerHTML='<h1 id="broadcastHomeTitle">Drive Trainer<span aria-hid
 home.querySelector('.home-main').prepend(broadcastHero);
 // Original CAD assemblies, rendered once by tools/capture-home-robots.mjs. No menu WebGL scene.
 const homeArtwork=document.createElement('div');homeArtwork.className='home-artwork';homeArtwork.setAttribute('aria-hidden','true');
-for(const [key,side]of [['5829','left'],['9995','right']]){
-  const stage=document.createElement('figure');stage.className='home-robot-stage home-robot-'+side;
+for(const [key,side]of [['5829','left'],['9128','right']]){
+  const stage=document.createElement('figure');stage.className='home-robot-stage home-robot-'+side;stage.dataset.robot=key;
   stage.innerHTML='<svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="155"/><circle cx="200" cy="200" r="180" stroke-dasharray="2 16"/><path d="M20 200h35m290 0h35M200 20v35m0 290v35M72 72l24 24m208 208 24 24"/></svg>';
   const picture=document.createElement('picture'),source=document.createElement('source');source.media='(min-width:1151px)';source.srcset=window.ASSETS['home_robot_'+key];picture.appendChild(source);
   const image=document.createElement('img');image.src='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';image.alt='';image.width=960;image.height=960;image.decoding='async';image.draggable=false;image.onerror=()=>{stage.hidden=true;};picture.appendChild(image);stage.appendChild(picture);homeArtwork.appendChild(stage);
 }
 home.prepend(homeArtwork);
 const mobileRobotArtwork=document.createElement('img');mobileRobotArtwork.className='home-robot-mobile';mobileRobotArtwork.src=window.ASSETS.home_robot_5829;mobileRobotArtwork.alt='';mobileRobotArtwork.setAttribute('aria-hidden','true');mobileRobotArtwork.width=960;mobileRobotArtwork.height=960;mobileRobotArtwork.decoding='async';mobileRobotArtwork.draggable=false;mobileRobotArtwork.onerror=()=>{mobileRobotArtwork.hidden=true;};broadcastHero.prepend(mobileRobotArtwork);
-for(const button of homeList.querySelectorAll('[data-nav=solo],[data-nav=multiplayer]')){
+homeList.querySelector('[data-nav=robot]').textContent='Robots';$('scr-robot').querySelector('.mh').textContent='Robots';
+for(const button of homeList.querySelectorAll('[data-nav=solo],[data-nav=multiplayer],[data-nav=robot]')){
   const arrow=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');arrow.setAttribute('viewBox','0 0 24 24');arrow.setAttribute('aria-hidden','true');arrow.classList.add('home-launch-arrow');path.setAttribute('d','M5 19 19 5M5 5h14v14');arrow.appendChild(path);button.appendChild(arrow);
 }
 // Selection belongs inside Robots, rather than repeating its details on the launch screen.
@@ -44,14 +45,14 @@ const launcherMenuKey=menuKey;menuKey=function(event,key){
   if(key==='enter'&&menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden&&document.activeElement===$('hNews')){event.preventDefault();$('hNews').click();return;}
   return launcherMenuKey(event,key);
 };
-// Root uses a two-column play row and a four-column tool row. Follow that geometry for arrows/D-pad.
+// Three equal primary actions on desktop; portrait uses a vertical primary stack and one tools row.
 const launcherMove=mMove;mMove=function(dx,dy){
   if(menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden){
     const rows=[...homeList.querySelectorAll('button.mitem')].filter(b=>!b.hidden),current=document.activeElement;
-    const solo=homeList.querySelector('[data-nav=solo]'),multi=homeList.querySelector('[data-nav=multiplayer]');
-    const tools=rows.filter(b=>!['resume','solo','multiplayer'].includes(b.dataset.nav));
-    const toolGroups=matchMedia('(max-width:360px)').matches?[tools.slice(0,2),tools.slice(2)]:[tools];
-    const groups=[$('hResume').hidden?[]:[$('hResume')],[solo,multi],...toolGroups].filter(g=>g.length);
+    const primary=[...homeList.querySelectorAll('[data-nav=solo],[data-nav=multiplayer],[data-nav=robot]')];
+    const tools=rows.filter(b=>!['resume','solo','multiplayer','robot'].includes(b.dataset.nav));
+    const primaryGroups=matchMedia('(max-width:700px)').matches?primary.map(button=>[button]):[primary];
+    const groups=[$('hResume').hidden?[]:[$('hResume')],...primaryGroups,tools].filter(g=>g.length);
     let row=groups.findIndex(g=>g.includes(current));
     if(row<0){focusControl(rows[0]);highlightHomeInput(rows[0]);return;}
     const col=groups[row].indexOf(current);let target;

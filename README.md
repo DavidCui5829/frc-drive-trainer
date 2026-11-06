@@ -18,6 +18,9 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
   screen so the game opens fully rendered. The home screen uses a quiet centered launcher with team colors,
   Elastic-style pre-match setup and a broadcast scoreboard driven by the original match data.
 
+Latest UI follow-up: three primary home choices (Singleplayer/Multiplayer/Robots),5829-left/9128-right artwork and a
+compact in-match HUD. See [HOME-THREE-ACTIONS-REVIEW.md](HOME-THREE-ACTIONS-REVIEW.md) for validation and preview receipt.
+
 Latest UI graphics/scoreboard follow-up: static renders of the original robots bring character to the centered home.
 HUD and arena scoreboards share the owner's reference composition with real match data and explicit scoring/final
 states. Independent published-guidance review, actual fixes and test evidence are saved in
