@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-06",
+  "title": "Robot artwork and a competition scoreboard",
+  "items": [
+   "Original robot CAD artwork adds character to the simple home screen, with a compact layout for smaller screens. The images are static and cached.",
+   "The on-screen match score bar and arena displays now share the requested red-left, central-clock, blue-right layout, with actual teams, scores, fuel and active-hub indicators."
+  ]
+ },
+ {
   "date": "2026-11-05",
   "title": "A simpler home, with room to breathe",
   "items": [

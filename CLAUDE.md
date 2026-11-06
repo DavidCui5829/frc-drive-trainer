@@ -3,6 +3,28 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Latest scoreboard and review follow-up — 2026-11-06
+
+Owner confirmed BOTH on-screen match bar and hanging arena scoreboard should use the supplied RED-left / white-clock /
+BLUE-right reference. src/broadcast-hud.* changes presentation only; original score/team/fuel/clock ownership and arena
+video/render-target/cadence stay. Actual fuel count is shown; no configurable240 target exists, so do not invent rules.
+Review refinements: readable stacked mobile teams, higher-contrast red, meaningful scoring/final/free-drive captions,
+semantic alliance groups. No changes to core physics, match rules or leaderboard policy. See SCOREBOARD-REFERENCE-REVIEW.md.
+Owner requested Impeccable review. Native plugin/launcher unavailable; official published guidance was applied through
+independent visual/technical agents, with actual browser evidence. IMPECCABLE-DESIGN-REVIEW.md records findings, fixes,
+pre-fix scores and missing-detector limitation. Home320px collisions, tracking and arrow/focus cascade corrected; narrow
+utilities form two rows and D-pad follows them. UI branch + one combined Vercel preview only; no main/production rollout.
+
+## Latest graphics follow-up — owner feedback, 2026-11-06
+
+The quiet centered home was too bland. Add actual robot CAD artwork around the existing simple launcher, keeping the
+small amount of text, all actions and two-team credits. No return to a full-arena backdrop/left menu. Wide screens use
+two stock robot renders flanking controls; narrower screens use one compact render above the title. Use static, cached
+transparent assets captured from the original assemblies (tools/capture-home-robots.mjs), not a runtime WebGL showcase.
+Decorative graphics must not intercept input, add focus targets, obscure controls or gate loading; failure leaves the
+launcher usable. Retain reduced-motion/forced-colors support. UI branch + Vercel preview only; no main/production change.
+See HOME-GRAPHICS-REVIEW.md for final evidence and preview receipt.
+
 ## Latest home correction — owner feedback, 2026-11-05
 
 The owner rejected the cinematic home: too similar to the attached other game and too much information. This overrides

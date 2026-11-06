@@ -42,6 +42,21 @@ typography:
 
 # Design system
 
+## Latest match scoreboard reference
+
+Owner confirmed both HUD and arena should use a single red-left / white central clock / blue-right strip. Real alliance
+teams and fuel occupy dark side panels, scores use bright alliance blocks, active-hub arrows are yellow, phase icon and
+clock sit on white. Preserve original values and show explicit scoring/final/free-drive states. Narrow team rows stack
+at12px instead of shrinking to unreadable type; red #e51623 retains4.697:1 white-text contrast. No fictional240 target.
+Review evidence and refinements are in IMPECCABLE-DESIGN-REVIEW.md. Original simulator ownership is untouched.
+
+## Latest graphics follow-up
+
+The owner wants more life on the simple home. Add static renders of the original stock robot assemblies flanking the
+wide-screen launcher, with one compact render above the title on narrower screens. Restrained green/gold/blue linework
+and light pools tie artwork to the supplied palette. Preserve the text hierarchy, original modes and input behavior.
+No stats, scene labels, live WebGL, extra animation or arena background. See HOME-GRAPHICS-REVIEW.md.
+
 ## Latest correction — centered launcher
 
 Owner feedback rejects the cinematic home and its resemblance to another game. Home now uses an opaque forest-charcoal

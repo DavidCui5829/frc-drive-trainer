@@ -1,3 +1,10 @@
+# Latest graphics follow-up — November 6
+
+Keep the centered launcher and minimal text, but add character with original robot CAD renders. Use two flanking
+illustrations on wide screens and one above the title on narrower screens, with quiet team-color technical linework.
+No live menu renderer, animated robot cycle, arena backdrop or extra stats. Names-only news credit remains AwtyBots · ITKAN.
+See HOME-GRAPHICS-REVIEW.md; this adds graphics to the quiet-home direction below.
+
 # Latest correction — quiet centered launcher
 
 The owner rejected the cinematic home as too close to another simulator and too information-heavy. Center the title,

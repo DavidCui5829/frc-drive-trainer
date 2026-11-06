@@ -1,42 +1,23 @@
-// Exercise the new presentation over the real score/phase formatter without WebGL.
+// Pure reference state + actual canvas painter over original phase/clock functions; no browser or gameplay writes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync('src/sim_src.html','utf8'),presentation=fs.readFileSync('src/broadcast-hud.js','utf8');
 const take=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-class Element{
-  constructor(){this.textContent='';this.innerHTML='';this.hidden=false;this.className='';this.dataset={};this.attributes={};this.children=[];this.classes=new Set();this.classList={add:name=>this.classes.add(name),toggle:(name,on)=>{if(on)this.classes.add(name);else this.classes.delete(name);}};}
-  setAttribute(name,value){this.attributes[name]=value;}
-  get textContent(){return this._textContent;}
-  set textContent(value){this._textContent=String(value);}
-  appendChild(child){this.children.push(child);}
-  replaceChildren(...children){this.children=children;}
-}
-const ids=Object.fromEntries(['bcast','bcScB','bcScR','bcHubB','bcHubR','bcArrB','bcArrR','bcPhase','bcTitle','bcClock','bcTeamsB','bcTeamsR'].map(id=>[id,new Element()]));
-const plaques={'.bc-tab.l small':new Element(),'.bc-tab.l b':new Element()};ids.bcast.querySelector=selector=>plaques[selector];
-let geometryReads=0;ids.bcast.getBoundingClientRect=()=>{geometryReads++;return {height:110};};
-const body=new Element();body.style={setProperty(){}};
-const context=vm.createContext({
-  document:{getElementById:id=>ids[id],body,createElementNS:()=>new Element()},$:id=>ids[id],
-  FM:'rebuilt',mode:'free',match:{on:true,phase:'auto',t:20,over:false},S:{team:'5829',alliance:'blue',station:2},RP:{team:'5829'},SPLIT:null,SHIFT:{first:'blue'},
-  GAME:Object.freeze({score:Object.freeze({blue:246,red:132}),fuel:Object.freeze({blue:123,red:66})}),
-  hubLightMode:()=> 'solid',allianceTeams:alliance=>alliance==='blue'?['5829','9995','']:['9128','',''],console
-});
-vm.runInContext('let BCK="";\n'+take('function hubPhase(){','function hubLive(')+'\n'+take('function updateBcast(){','function fmtClock(')+'\n'+take('function fmtClock(','function freeRebuiltHTML('),context);
-vm.runInContext(presentation,context);
-assert.equal(ids.bcClock.textContent,'0:20','Auto retains the real clock');assert.equal(ids.bcPhase.hidden,true,'Auto has no shift row');
-assert.equal(ids.bcTitle.textContent,'Singleplayer');assert.equal(plaques['.bc-tab.l small'].textContent,'2026 SEASON','No official Championship claim');
-assert.equal(ids.bcScB.textContent,'246');assert.equal(ids.bcHubR.textContent,'66');assert.match(ids.bcTeamsB.innerHTML,/5829/);assert.match(ids.bcTeamsR.innerHTML,/9128/);
+const teams={blue:['5829','10014','2468'],red:['9128','1296','2728']};
+const context=vm.createContext({FM:'rebuilt',mode:'free',match:Object.freeze({on:true,phase:'auto',t:17,over:false}),S:{team:'5829',alliance:'blue',station:2},RP:{team:'5829'},SPLIT:null,SHIFT:{first:'blue'},GAME:Object.freeze({score:Object.freeze({blue:246,red:132}),fuel:Object.freeze({blue:123,red:66})}),hubLightMode:()=> 'solid',allianceTeams:alliance=>teams[alliance],console});
+vm.runInContext(take('function hubPhase(){','function hubLive(')+'\n'+take('function fmtClock(','function freeRebuiltHTML(')+'\n'+presentation.slice(0,presentation.indexOf('/* DOM assembly:')),context);
+const read=()=>JSON.parse(JSON.stringify(vm.runInContext('referenceScoreboardState()',context)));
+let state=read();assert.equal(state.clock,'0:17');assert.equal(state.icon,'auto');assert.equal(state.session,'Singleplayer');assert.deepEqual(state.red,{score:132,fuel:66,teams:teams.red,active:true,warn:false});assert.deepEqual(state.blue,{score:246,fuel:123,teams:teams.blue,active:true,warn:false});assert.equal(state.phase.visible,false);assert.equal(state.status,'');
 const cases=[[140,'Transition · 0:10'],[130,'Shift 2 · 0:25'],[105,'Shift 3 · 0:25'],[80,'Shift 4 · 0:25'],[55,'Shift 5 · 0:25'],[30,'Endgame · 0:30'],[14.4,'Endgame · 0:15'],[0,'Endgame · 0:00']];
-for(const [time,label] of cases){context.match=Object.freeze({on:true,phase:'teleop',t:time,over:false});vm.runInContext('updateBcast()',context);assert.equal(ids.bcPhase.hidden,false);assert.equal(ids.bcPhase.textContent,label);assert.equal(ids.bcClock.textContent,Math.floor(Math.ceil(time)/60)+':'+String(Math.ceil(time)%60).padStart(2,'0'),'Main clock stays simulator-owned');}
-context.match={on:true,phase:'teleop',t:120,over:false};vm.runInContext('updateBcast()',context);assert.ok(ids.bcArrR.classes.has('on')&&!ids.bcArrB.classes.has('on'),'Real active-alliance indicators remain intact');
-context.SPLIT={online:true,c:[]};vm.runInContext('updateBcast()',context);assert.equal(ids.bcTitle.textContent,'Online');
-context.SPLIT={online:false,c:[]};vm.runInContext('updateBcast()',context);assert.equal(ids.bcTitle.textContent,'Splitscreen');
-context.SPLIT=null;
-for(const [phase,over,title] of [['delay',false,'Singleplayer · Auto scoring'],['post',false,'Singleplayer · Final scoring'],['teleop',true,'Singleplayer · Final']]){context.match={on:true,phase,t:0,over};vm.runInContext('updateBcast()',context);assert.equal(ids.bcTitle.textContent,title);assert.equal(ids.bcPhase.hidden,true);}
-context.match={on:false,phase:'teleop',t:0,over:false};vm.runInContext('updateBcast()',context);assert.equal(ids.bcTitle.textContent,'Free Drive');assert.equal(ids.bcPhase.hidden,true);
-assert.equal(ids.bcScB.dataset.digits,'3','Three-digit scores receive width-aware type sizing');
-const geometryBefore=geometryReads,started=performance.now();for(let i=0;i<1000;i++)vm.runInContext('updateBcast()',context);const handlerMs=performance.now()-started;
-assert.equal(geometryReads-geometryBefore,1000,'Only the original HUD geometry read remains');
-assert.ok(!/requestAnimationFrame|setInterval|setTimeout|getBoundingClientRect/.test(presentation),'Presentation adds no rendering loop, polling or geometry reads');
-console.log('BROADCAST HUD VERIFIED '+JSON.stringify({realPhaseCases:cases.length,unchangedScores:true,unchangedClock:true,extraGeometryReads:0,thousandCallsMs:handlerMs}));
+for(const [time,label]of cases){context.match=Object.freeze({on:true,phase:'teleop',t:time,over:false});state=read();assert.equal(state.phase.visible,true);assert.equal(state.phase.label,label);assert.equal(state.icon,'teleop');assert.equal(state.clock,Math.floor(Math.ceil(time)/60)+':'+String(Math.ceil(time)%60).padStart(2,'0'));}
+context.match=Object.freeze({on:true,phase:'teleop',t:120,over:false});state=read();assert.equal(state.red.active,true);assert.equal(state.blue.active,false);
+context.SPLIT={online:true};assert.equal(read().session,'Online');context.SPLIT={online:false};assert.equal(read().session,'Splitscreen');context.SPLIT=null;
+for(const [phase,over,session]of [['delay',false,'Singleplayer · Auto scoring'],['post',false,'Singleplayer · Final scoring'],['teleop',true,'Singleplayer · Final']]){context.match=Object.freeze({on:true,phase,t:0,over});assert.equal(read().session,session);assert.equal(read().phase.visible,false);assert.equal(read().status,over?'Final':phase==='post'?'Final scoring':'Auto scoring');}
+context.match=Object.freeze({on:false,phase:'teleop',t:100,over:false});assert.equal(read().clock,'0:00');assert.equal(read().session,'Free Drive');assert.equal(read().status,'Free Drive');assert.equal(read().red.active,false);assert.equal(read().blue.active,false);
+const calls=[],g={fillRect(...args){calls.push(['rect',this.fillStyle,...args]);},fillText(...args){calls.push(['text',this.fillStyle,...args]);},drawImage(...args){calls.push(['image',...args]);},save(){},restore(){},translate(){},scale(){},beginPath(){},arc(){},fill(){},moveTo(){},lineTo(){},closePath(){},stroke(){}};
+context.g=g;context.drawState=Object.freeze({clock:'0:17',session:'Singleplayer',phase:{visible:false,label:''},icon:'auto',red:{score:0,fuel:0,teams:['5829','','10014'],active:true},blue:{score:1,fuel:1,teams:['9128','1296','2728'],active:false}});
+vm.runInContext('drawReferenceScoreboard(g,1280,drawState)',context);
+assert.ok(calls.some(c=>c[0]==='rect'&&c[1]==='#940b12'&&c[2]===0),'Red side starts at left');assert.ok(calls.some(c=>c[0]==='rect'&&c[1]==='#004b75'&&c[2]>640),'Blue side is at right');assert.ok(calls.some(c=>c[0]==='text'&&c[2]==='0:17'));assert.ok(calls.some(c=>c[0]==='text'&&c[2]==='5829'));assert.ok(calls.some(c=>c[0]==='text'&&c[2]==='10014'));assert.ok(!calls.some(c=>c[0]==='text'&&c[2]==='FUEL'),'No redundant canvas fuel micro-label');assert.equal(calls.filter(c=>c[0]==='rect'&&c[1]==='#ffeb16').length,1,'Only active hub has yellow arrow');assert.ok(!calls.some(c=>c[0]==='text'&&String(c[2]).includes('240')),'No invented fuel threshold');
+assert.deepEqual(context.GAME.score,{blue:246,red:132});assert.deepEqual(context.GAME.fuel,{blue:123,red:66});assert.ok(!/requestAnimationFrame|setInterval|setTimeout|getBoundingClientRect/.test(presentation),'No render loop, polling or extra layout reads');
+console.log('REFERENCE SCOREBOARD DATA + CANVAS VERIFIED '+JSON.stringify({phaseCases:cases.length,unchangedScores:true,unchangedFuel:true,unchangedClock:true,redLeftBlueRight:true,noInventedThreshold:true}));

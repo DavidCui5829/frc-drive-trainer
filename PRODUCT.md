@@ -8,6 +8,14 @@ web
 ## Users
 FRC drivers practicing robot operation in a browser, alone or with other drivers.
 
+## Latest requested UI follow-up — November 6
+
+Original static robot artwork now adds character around the simple home launcher. The owner also requested the
+supplied red-left/white-clock/blue-right competition design on both HUD and arena scoreboards. Use actual match data
+and expose scoring/final/free-drive distinctions. Keep gameplay rules/physics and all existing modes unchanged.
+Independent review using published Impeccable guidance is in IMPECCABLE-DESIGN-REVIEW.md. Delivery is UI branch and
+Vercel preview only; this supersedes historical no-push/no-preview or preserve-HUD wording below for this task.
+
 ## Product Purpose
 
 Current main-menu loop: pick a robot → practise/play → see results → improve. The owner rejected the cinematic home
