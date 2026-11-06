@@ -32,7 +32,7 @@ The share link is in chat only, expires after7days. Production and main remain u
 
 ### Current local follow-up — accounts
 
-The owner now explicitly authorizes committing and pushing this account/username follow-up to `origin/codex/ui-redesign`. Preserve newer parallel branch work. This authorization does not include deployment or a main-branch push; provider credentials and production migration remain setup steps.
+The owner explicitly authorizes committing and pushing this account/username follow-up to the separate branch `origin/oauth`, superseding the earlier `codex/ui-redesign` target for this push. Newer parallel branch work is preserved. This authorization does not include deployment or a main-branch push; provider credentials and production migration remain setup steps.
 
 - Username refinement: guest header is plain Sign in; completed accounts show a chosen-username initial icon. New and preexisting accounts without a chosen name get setup after sign-in, and can edit it later. `auth_usernames` plus migration `0002_usernames.sql` preserve existing accounts/sessions. Names use 3–20 ASCII letters/digits/underscores, case-insensitive uniqueness and atomic conflict handling; provider display names never replace them.
 - Username server/native UI/built UI/local adapter checks passed: onboarding, rename/relogin persistence, concurrent case-variant claims, 401/403/409 and bounded-body/proxy handling, stale/failed saves, keyboard/controller focus and desktop/phone bounds. Input focus uses a shade and left marker; forced colors retain an explicit outline. No provider credentials or live login were added; work remains local/unpushed.
