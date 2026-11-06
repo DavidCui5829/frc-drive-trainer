@@ -69,7 +69,7 @@ try{
   await actions.first().hover();await actions.last().hover();
   assert.equal(await page.locator(screen+' .connection-input-active').count(),1,'Pointer owns exactly one highlight');
   const highlight=await actions.last().evaluate(node=>{const style=getComputedStyle(node),bar=getComputedStyle(node,'::before');return {background:style.backgroundColor,color:style.color,bar:bar.backgroundColor,width:bar.width,radius:style.borderRadius};});
-  assert.deepEqual(highlight,mainHighlight,'Connection actions reuse actual main-menu highlight');
+  assert.deepEqual({width:highlight.width,radius:highlight.radius},{width:mainHighlight.width,radius:mainHighlight.radius},'Connection actions retain the main-menu highlight geometry');assert.equal(highlight.background,'rgb(2, 51, 117)','ITKAN navy highlights connection actions');assert.equal(highlight.bar,'rgb(26, 167, 247)','ITKAN blue marks connection selection');
   await actions.first().focus();await page.keyboard.press('Tab');
   assert.equal(await page.locator(screen+' .connection-input-active').count(),1,'Navigation replaces pointer selection');
  }

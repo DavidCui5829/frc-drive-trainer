@@ -15,6 +15,11 @@ Practice on the 2026 REBUILT field using existing robot profiles, training tools
 Existing vanilla HTML/JavaScript simulator, assembled by build.py. Preserve simulation physics, robot behavior, input mappings, match timing, scoring, graphics options, and the in-match HUD. This task changes UI only and remains local; no push or deployment.
 
 ## Brand Commitments
+
+Current owner color direction (November5): Awty green/gold, supporting ITKAN navy/blue, authentic colored logos and
+clear leaderboard medals. Names/team numbers only; no role labels. This supersedes older neutral-only color guidance.
+Update the UI branch and publish a preview only; no main/production merge.
+
 AwtyBots FRC 5829, authentic logo. Current user direction replaces the earlier Monopo design with a MoSim-style home: white vertical menu over a full-screen 3D arena/robot showcase. Use neutral charcoal and white throughout utility pages and loading; Elastic pre-match screens retain functional blue widget headers. No navy/gold theme. Each showcase robot sits in an isometric view for eight seconds, then drives off and the next drives in. No manual carousel controls and no input hints on home. This presentation does not change the selected gameplay robot.
 
 ## Workflows

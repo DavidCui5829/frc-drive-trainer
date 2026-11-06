@@ -3,6 +3,18 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Current color follow-up — owner direction, 2026-11-05
+
+The owner now requests a more lively, grounded palette: AwtyBots #075F31 green / #C6A648 gold; ITKAN #023375 navy /
+#1AA7F7 blue, plus clear gold/silver/bronze leaderboard positions1/2/3. This supersedes the neutral-only/no-navy-gold
+color guidance below. Preserve Luq's layout, static field, motion, accessibility, gameplay and all existing controls.
+The owner specifically removed the proposed developer/partner role labels: display team names/numbers only.
+
+Authorized scope: **update origin/codex/ui-redesign only and provide a preview link**. No main merge or production
+promotion. Work is isolated on codex/ui-team-colors based on f0bf1e1; push the reviewed result as a fast-forward to
+codex/ui-redesign after checking for concurrent upstream updates. Preview uses the existing Vercel project and no new
+paid services. Read [TEAM-COLOR-REVIEW.md](TEAM-COLOR-REVIEW.md) for exact implementation and validation results.
+
 ## Current authority — 2026-11-05
 
 ### Current follow-up — leaderboard medal colors

@@ -13,3 +13,7 @@ The logo is used for the owner-requested contributor credit. No general redistri
 license was provided with the downloaded SVG; trademark and artwork rights remain
 with their owners. CSS invert renders the supplied black mark white without changing
 the original artwork or introducing a colored UI theme.
+
+November5 color follow-up: the owner supplied ITKAN navy #023375 and organization blue #1AA7F7. The existing mark's
+geometry is unchanged; its path fill now uses the supplied blue. AwtyBots uses the existing authentic logo.png instead
+of the monochrome wrapper. No artwork or logo geometry was generated.

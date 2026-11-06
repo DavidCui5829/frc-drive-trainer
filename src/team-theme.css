@@ -1,0 +1,137 @@
+/* AwtyBots leads the identity; ITKAN supplies the supporting blue.
+   Presentation only: alliance, referee and match-state colors keep their meaning. */
+:root{
+  --awty-green:#075f31;--awty-gold:#c6a648;
+  --itkan-navy:#023375;--itkan-blue:#1aa7f7;
+  --team-canvas:#111917;--team-surface:#1b2522;--team-control:#25332d;
+  --team-border:#43564c;--team-muted:#b9c9c0;--team-ink:#131b16;
+  --team-gold-light:#e1c673;--team-blue-light:#83cfff;
+  --window-bg:var(--team-canvas);--window-card:var(--team-surface);
+  --window-control:var(--team-control);--window-border:var(--team-border);
+}
+#menu,#drawer,#help,#plan,#loader,#nameDlg,#pauseMenu{
+  --s-0:var(--team-canvas);--s-1:var(--team-surface);--s-2:var(--team-control);--s-3:#30473b;
+  --stroke:var(--team-border);--stroke-2:#799583;--line:var(--team-border);
+  --gold:var(--awty-gold);--gold-2:var(--team-gold-light);
+  --accent:var(--awty-gold);--accent-ink:var(--team-ink);--mY:var(--awty-gold);
+  --fg-2:var(--team-muted);--dim:var(--team-muted);
+  scrollbar-color:#718d7b var(--team-canvas);
+}
+#menu ::selection,#drawer ::selection{background:var(--awty-gold);color:var(--team-ink)}
+#menu input,#drawer input{caret-color:var(--team-gold-light)}
+/* Keep the supplied marks authentic and colored rather than applying monochrome filters. */
+#menu .home-header .team-lockup img[data-logo],
+#loader .loader-header .team-lockup img[data-logo],#nameDlg img[data-logo]{filter:none}
+#menu .home-header .team-lockup .itkan-header-logo,
+#loader .loader-header .team-lockup img.itkan-header-logo,#nameDlg .welcome-itkan-logo{filter:none}
+#menu .home-header .product-name,#loader .loader-header .product-name{color:#fff9e9}
+#menu .home-header .product-name{border-left:1px solid #698267;padding-left:16px}
+#menu .home-header #hNews{color:var(--team-gold-light)}
+#menu .home-header #hNews:hover{background:#142b21;color:#fff4ce}
+#menu #verTag{color:#c6d8ce}
+.home-team-credits .home-credits{display:grid;grid-template-columns:auto auto;column-gap:8px;row-gap:0;align-items:baseline}
+.home-team-credits .home-credits span{margin-left:0}
+.home-team-credits .awty-home-credit b{color:var(--team-gold-light)}
+.home-team-credits .itkan-home-credit b{color:var(--team-blue-light)}
+/* The field remains still; the compact foreground card carries the team identity. */
+.home-menu::before,#menu :is(#homeList,#homeSubmenu){background:#162a21}
+#menu .home-menu{box-shadow:none}
+#menu :is(#homeList,#homeSubmenu){box-shadow:0 0 0 1px #51634b,0 16px 40px #0004}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem:not(.home-input-active){color:#cfdbd0}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active{
+  background:var(--awty-green);color:#fffbed;
+}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active::before{background:var(--awty-gold)}
+#menu :is(#homeList,#homeSubmenu) .menu-parent{color:var(--team-gold-light)}
+/* Supporting navy gives Online/LAN their own identity without recoloring alliance choices. */
+#menu #scr-online-menu.mscr.online-home-card:not(.elastic-screen),#menu #scr-lan.mscr.multiplayer-entry:not(.elastic-screen),#menu .compact-room-card{
+  background:#142537;box-shadow:0 0 0 1px #3b5871,0 16px 40px #0004;
+}
+#menu #scr-online-menu.online-home-card>.mh,#menu #scr-lan.multiplayer-entry>.mh{color:var(--team-blue-light)}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button:not(.connection-input-active){color:#cbd9e5}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active{background:var(--itkan-navy);color:#f4faff}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active::before{background:var(--itkan-blue)}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell{background:#1b3246;border-color:#52718b;color:#edf8ff}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell:is(.is-caret,.is-selected){background:var(--itkan-navy);border-color:var(--itkan-blue)}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret::after{background:var(--team-blue-light)}
+#menu #scr-online-menu .online-driver-name input,#menu #scr-lan .lan-driver-row input{background:#1b3246;border-color:#52718b;color:#f5faff}
+#menu .room-directory-heading h3,#menu .room-browser-group h3{color:var(--team-blue-light)}
+#menu .room-browser-row{border-top-color:#3c566d}
+#menu .room-browser-row>button,#menu .room-request-actions>button{color:var(--team-blue-light)}
+/* Utility shells are charcoal with a quiet forest-to-navy heading, not a colored page wash. */
+#menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen):not(.online-home-card):not(#scr-lan),
+#menu .mscr:not(.elastic-screen):not(#scr-home):not(.online-home-card):not(#scr-lan){
+  --s-0:var(--team-canvas);--s-1:var(--team-surface);--s-2:var(--team-control);
+  --stroke:var(--team-border);--stroke-2:#799583;--accent:var(--awty-gold);
+  background:var(--team-canvas);border-color:var(--team-border);
+}
+#menu .mscr.scene-panel:not(.elastic-screen)>.mh,
+#drawer .settings-window>.settings-heading,#nameDlg form{
+  background:linear-gradient(110deg,#173b2b,#152838 85%);border-color:var(--team-border);
+}
+#menu .mscr.scene-panel:not(.elastic-screen)>.mh{box-shadow:inset 0 2px var(--awty-gold)}
+#menu .scene-panel>.mfoot2,#menu #scr-leader.mscr.scene-panel .mfoot2{background:var(--team-canvas);border-color:var(--team-border)}
+#menu .scene-panel .mbig2.go,#menu .elastic-screen .mbig2.go,#nameDlg .row button[type=submit]{
+  background:var(--awty-gold);border-color:var(--awty-gold);color:var(--team-ink);
+}
+#menu .scene-panel .mbig2.go:hover,#menu .elastic-screen .mbig2.go:hover{background:var(--team-gold-light);border-color:var(--team-gold-light)}
+#menu .scene-panel :is(input,select,textarea){accent-color:var(--awty-gold)}
+#menu .scene-panel .mseg2 button[aria-pressed=true],#menu #scr-leader.mscr.scene-panel .mseg2 button[aria-pressed=true]{
+  background:var(--awty-green);border-color:#61a477;color:#f5fff7;box-shadow:none;
+}
+#menu .scene-panel .mseg2 button:hover:not([aria-pressed=true]){background:#30473b;border-color:#799583}
+#menu #scr-leader.mscr.scene-panel .lbwrap{background:var(--team-surface);border-color:var(--team-border)}
+#menu #scr-replays .rep-card,#menu #scr-news .news article{border-color:var(--team-border)}
+#menu #scr-news .news article time{color:var(--team-gold-light)}
+#menu #scr-rimport #riSteps button[aria-selected=true],#menu #scr-rimport .ri-steps button[aria-current=step]{background:var(--awty-gold);color:var(--team-ink)}
+/* Functional setup headers alternate the two team identities; field/alliance graphics stay original. */
+#menu .elastic-screen,#menu #scr-drills,#plan.elastic-plan,#plan.elastic-plan .card{background:var(--team-canvas)}
+#plan.elastic-plan{--gold:var(--awty-gold);--gold-2:var(--team-gold-light)}
+#menu .elastic-screen :is(.elastic-widget,.pcard),#menu #scr-drills .drills-widget,#plan.elastic-plan .lvl{background:var(--team-surface);border-color:var(--team-border)}
+#menu .elastic-screen .widget-title,#menu .elastic-screen .mplh,#menu .elastic-screen .pcard>h3,
+#menu #scr-drills .widget-title,#plan.elastic-plan .lvl h3{background:var(--awty-green);color:#f5fff7}
+#menu .elastic-screen #startPicker>.widget-title,#menu #scr-drills .drills-widget:nth-child(2)>.widget-title{background:var(--itkan-navy);color:#eff8ff}
+#menu .elastic-screen .elastic-tabs,#menu #scr-drills .elastic-tabs,#plan.elastic-plan .elastic-tabs{background:#172d24;border-bottom:1px solid #557154}
+#menu .elastic-screen .elastic-tabs [aria-current=page],#menu #scr-drills .elastic-tabs [aria-current=page],#plan.elastic-plan .elastic-tabs [aria-current=page]{background:var(--awty-gold);color:var(--team-ink)}
+#menu .elastic-screen .mseg2 button[aria-pressed=true],#plan.elastic-plan .plan-level-tabs button[aria-pressed=true]{background:var(--awty-green);border-color:#61a477;color:#fffbed;box-shadow:none}
+#plan.elastic-plan .task .solid,#menu #scr-drills .dcard>.drill-start{color:var(--team-gold-light)}
+#menu .elastic-screen>.mfoot2,#menu #scr-drills>.mfoot2,#plan.elastic-plan .plan-footer{background:#15221c;border-color:var(--team-border)}
+/* Settings: gold marks the active category, green means enabled, blue gives focus. */
+#drawer .settings-window{--stroke:var(--team-border);--gold:var(--awty-gold);--gold-2:var(--team-gold-light);--s-1:var(--team-surface);--s-2:var(--team-control)}
+#drawer .settings-window>.sx-tabs,#drawer .settings-window>.sx-body,#drawer .settings-window>.sx-bar{background:var(--team-canvas);border-color:var(--team-border)}
+#drawer .settings-window .sx-card{background:var(--team-surface);border-color:var(--team-border)}
+#drawer .settings-window .sx-row+.sx-row{border-top-color:var(--team-border)}
+#drawer .settings-window .sx-tabs button[aria-selected=true]{background:var(--awty-gold);color:var(--team-ink)}
+#drawer .settings-window .sx-gh{color:var(--team-gold-light)}
+#drawer .settings-window .sx-tog button[aria-pressed=true]{background:var(--awty-green);color:#f5fff7}
+#drawer .settings-window .sx-box input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--awty-gold) var(--p),#44554b var(--p))}
+#drawer .settings-window .sx-box input[type=range]::-moz-range-track{background:linear-gradient(90deg,var(--awty-gold) var(--p),#44554b var(--p))}
+#drawer .settings-window .sx-box input[type=range]::-webkit-slider-thumb{background:var(--team-gold-light)}
+#drawer .settings-window .sx-box input[type=range]::-moz-range-thumb{background:var(--team-gold-light)}
+#menu :is(button,input,select,textarea):focus-visible,#menu button.gpf,
+#drawer .settings-window :is(button,input,select):focus-visible,#drawer .settings-window button.gpf,
+#help :is(button,input):focus-visible,#nameDlg :is(button,input):focus-visible{outline-color:var(--itkan-blue)}
+@media(forced-colors:none){
+  #menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea,a[href]):is(:focus-visible,.gpf),
+  #drawer .settings-window :is(button,input,select,textarea):is(:focus-visible,.gpf),#drawer .settings-window .sx-box:focus-within{
+    background:#183b4d!important;color:#f5fbff!important;box-shadow:inset 3px 0 var(--itkan-blue)!important;
+  }
+}
+/* Progress is colored, never animated independently of the real loading value. */
+#loader{background:var(--team-canvas)}
+#loader .ld-word .o{color:#52665a}
+#loader .ld-word .f{color:var(--team-gold-light)}
+#loader .ld-bar{background:#32473b}
+#loader .ld-bar i{background:linear-gradient(90deg,var(--awty-green),var(--awty-gold))}
+#loader .loader-progress{border-top-color:var(--team-border)}
+#pauseMenu .pm-card,#help .card{background:var(--team-canvas);border-color:var(--team-border)}
+#pauseMenu .pm-title{color:var(--team-gold-light)}
+#pauseMenu .pm-card button:first-of-type{background:var(--awty-green);color:#fffbed}
+@media(max-width:700px){
+  #menu .home-header .product-name{padding-left:8px}
+}
+/* User-selected high-contrast colors take precedence over brand surfaces. */
+@media(forced-colors:active){
+  #menu,#drawer,#help,#plan,#loader,#nameDlg,#pauseMenu{--awty-green:Highlight;--awty-gold:Highlight;--team-gold-light:LinkText;--itkan-blue:Highlight;--itkan-navy:Canvas;--team-blue-light:LinkText;--team-ink:HighlightText;--team-canvas:Canvas;--team-surface:Canvas;--team-control:ButtonFace;--team-border:CanvasText}
+  #menu .home-menu,.home-menu::before,#menu :is(#homeList,#homeSubmenu),#menu #scr-online-menu.online-home-card,#menu #scr-lan.multiplayer-entry{background:Canvas;box-shadow:0 0 0 1px CanvasText}
+}

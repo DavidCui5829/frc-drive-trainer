@@ -2,17 +2,17 @@
 name: FRC Drive Trainer
 description: Neutral home-card menus over a static field-only image, Elastic setup and a data-preserving broadcast HUD.
 colors:
-  menu-canvas: "#191a1d"
+  menu-canvas: "#111917"
   home-canvas: "#17191c"
-  surface: "#25262a"
-  control: "#303135"
-  hover: "#3b3d42"
-  stroke: "#484a50"
+  surface: "#1b2522"
+  control: "#25332d"
+  hover: "#30473b"
+  stroke: "#43564c"
   stroke-strong: "#878a92"
   text: "#f5f5f2"
   secondary: "#bdc7d6"
-  accent: "#eeeeef"
-  elastic-header: "#1c4b8f"
+  accent: "#c6a648"
+  elastic-header: "#075f31"
 typography:
   display:
     fontFamily: Poppins
@@ -41,6 +41,16 @@ typography:
 ---
 
 # Design system
+
+## Latest palette direction — 2026-11-05
+
+The owner supersedes neutral-only styling with authentic AwtyBots green `#075F31` and gold `#C6A648`, supported by
+ITKAN navy `#023375` and blue `#1AA7F7`. Keep dark charcoal/forest surfaces. Green marks primary selection, gold marks
+launch/progress/category emphasis, and navy/blue identify connection cards and focus. Keep official alliance, referee
+and match-state colors intact. Leaderboard medals remain distinct gold/silver/bronze with readable dark fills. Restore
+the authentic colored AwtyBots logo and color ITKAN's existing mark blue. Team credits show names/numbers only, with no
+developer/partner role labels. No new background animation or gameplay rendering changes. Layout and motion guidance
+below remain; older neutral-only color values are superseded by src/team-theme.css. Preview/UI branch only.
 
 ## Current authority — 2026-11-05
 
@@ -128,7 +138,7 @@ contrast, visible focus, comfortable hit targets and native inputs. Tab containm
 navigation and reduced motion remain supported. Physical hardware certification needs separate evidence.
 
 AwtyBots and ITKAN monochrome marks sit together in the header; matching plain-text footer credits name FRC 5829 and
-FRC 9128. No navy/gold theme or source-project marketing reference is added. Update notices wait until an active match
+FRC 9128. Team accents follow the current palette above; no source-project marketing reference is added. Update notices wait until an active match
 ends. The loading composition uses actual progress and compact neutral typography.
 
 The local preview's room list uses the real Worker handler with memory-only SQLite, reset at restart. Other local APIs

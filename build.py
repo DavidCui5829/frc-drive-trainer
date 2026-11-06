@@ -42,9 +42,8 @@ FILES = {
 
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
-    # Preserve the original artwork; the SVG applies monochrome consistently to
-    # menu images, result cards and the browser icon through the existing asset key.
-    FILES['logo'] = ('logo-monochrome.svg', 'image/svg+xml')
+    # Use the authentic green/gold artwork supplied by AwtyBots.
+    FILES['logo'] = ('logo.png', 'image/png')
 FILES['menu_font'] = ('poppins-regular.ttf', 'font/ttf')
 FILES['menu_font_medium'] = ('poppins-medium.ttf', 'font/ttf')
 FILES['menu_font_semibold'] = ('poppins-semibold.ttf', 'font/ttf')
@@ -80,6 +79,7 @@ menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robo
 menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', 'lan-card.css']
 menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css', 'motion-controls.css']
 menu_styles += ['broadcast-hud.css']
+menu_styles += ['team-theme.css']
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()

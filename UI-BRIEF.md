@@ -1,3 +1,10 @@
+# Current color update — November5
+
+Use AwtyBots #075F31 / #C6A648 and supporting ITKAN #023375 / #1AA7F7 across the existing dark UI. Keep it grounded,
+with restrained saturated selections, muted surfaces and legible text. Restore the supplied colored logo. Gold/silver/
+bronze distinguish leaderboard ranks1/2/3. Names/numbers only; no developer-role text. No layout/gameplay/scene change.
+This supersedes the older neutral-only palette below. UI branch plus preview only, per the owner.
+
 # Menu and setup surfaces
 
 Home: Experience. Setup: Operate.
