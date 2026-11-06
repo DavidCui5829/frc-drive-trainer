@@ -15,8 +15,12 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
   defender bot, an FRC-broadcast score bar and a hanging arena screen.
 - **Two drivers on one screen:** local splitscreen (two controllers, or controller + keyboard, or both on the keyboard).
 - **Looks:** optional *Realistic graphics* (ambient occlusion, bloom, anti-aliasing, sharper shadows, haze), a loading
-  screen so the game opens fully rendered. Menus use neutral charcoal/white controls over a static field-only image,
+  screen so the game opens fully rendered. The home screen uses a quiet centered launcher with team colors,
   Elastic-style pre-match setup and a broadcast scoreboard driven by the original match data.
+
+Latest UI branch correction: the owner rejected the cinematic home. The centered launcher keeps two play choices,
+four tools and conditional Resume; setup details appear when needed. What's new credits both AwtyBots and ITKAN.
+See [QUIET-HOME-REVIEW.md](QUIET-HOME-REVIEW.md). Preview-only delivery; no main/production rollout.
 
 Upstream hosted copy (this local redesign has not been deployed): <https://drive-trainer-5829.vercel.app> (pages on Vercel, data on Cloudflare), also
 <https://5829-sim.pages.dev> and <https://frc-drive-trainer.davidcuizhh1.workers.dev> (all the same data).

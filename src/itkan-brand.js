@@ -39,5 +39,5 @@ loaderTeamFooter.firstElementChild.replaceWith(loaderTeamCredits);
 loaderTeamFooter.lastElementChild.classList.add('loader-product-credit');
 const newsCredit=document.createElement('div');
 newsCredit.className='itkan-credit news-contributor-credit';
-newsCredit.textContent='ITKAN · FRC 9128';
+newsCredit.textContent='AwtyBots · ITKAN';
 document.querySelector('#scr-news .mfoot2').appendChild(newsCredit);

@@ -1,3 +1,11 @@
+# Latest correction — quiet centered launcher
+
+The owner rejected the cinematic home as too close to another simulator and too information-heavy. Center the title,
+two play choices and a smaller tools row on an opaque dark canvas. Remove the home field image, slogan, telemetry,
+robot card, driver-name chip and ranked note; keep those functions/details in Robot, setup and Settings. All original
+destinations and conditional Resume remain. Retain the supplied colors/logos. What's new bottom-right credit is
+AwtyBots · ITKAN. See QUIET-HOME-REVIEW.md. Earlier cinematic home guidance below is historical and superseded.
+
 # Current home direction — cinematic competition broadcast
 
 Laptop-first1366x768. Keep the supplied team palette. Use strong season/game identity, the real static field, clear

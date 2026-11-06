@@ -3,6 +3,20 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Latest home correction — owner feedback, 2026-11-05
+
+The owner rejected the cinematic home: too similar to the attached other game and too much information. This overrides
+that home direction below. Use the quiet centered launcher: small REBUILT/2026 identity, Drive Trainer title, two
+side-by-side Singleplayer/Multiplayer actions and a secondary row of Robot/Leaderboard/Replays/Settings; Resume stays
+conditional. No field backdrop, hero slogan, field measurements, selected-robot card, name chip or ranked note on home.
+Keep the team palette, authentic logos, all features and modes. Setup/ranking details remain on their relevant screens.
+Robot → Choose robot uses the original chooser and returns home; setup-origin selection returns setup. First-visit
+name/Skip remains; later name editing is in Settings. Keyboard and D-pad follow the actual two-/four-column geometry.
+What's new footer must say AwtyBots · ITKAN at bottom right, with names only. This supersedes its older ITKAN-only credit.
+See QUIET-HOME-REVIEW.md for implementation, test results and final preview receipt. Delivery remains UI branch only,
+origin/codex/ui-redesign and Vercel preview; no main merge, no production promotion. Gameplay/server lineage caveat below
+still applies. An attempted independent footer helper failed due to account usage limits; parent completed both tasks.
+
 ## Latest main-menu workflow — owner direction, 2026-11-05
 
 Cinematic competition-broadcast home, laptop-first1366x768, with the supplied seven-part process brief. The main loop

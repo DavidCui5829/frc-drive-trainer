@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-11-05",
+  "title": "A simpler home, with room to breathe",
+  "items": [
+   "The home screen now centers two play choices and a smaller tools row. The arena backdrop and extra setup information have moved off home; all modes and Resume remain.",
+   "Choose robot is inside Robot, alongside Import robot and Autos. Driver name changes remain in Settings.",
+   "What’s new now credits AwtyBots and ITKAN together at the bottom right."
+  ]
+ },
+ {
+  "date": "2026-11-05",
   "title": "A competition-style home and clearer driving flows",
   "items": [
    "A cinematic REBUILT home makes Singleplayer and Multiplayer the main choices, with the actual selected robot and driver name close at hand. All other modes and Resume remain.",

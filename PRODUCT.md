@@ -10,9 +10,10 @@ FRC drivers practicing robot operation in a browser, alone or with other drivers
 
 ## Product Purpose
 
-Current main-menu loop: pick a robot → practise/play → see results → improve. The owner's laptop-first cinematic
-broadcast direction and full role/rule/error brief are implemented/documented in BROADCAST-HOME-REVIEW.md and
-UX-FLOW-REVIEW.md. All modes, original controls and conditional Resume remain. Private rooms must be unlisted.
+Current main-menu loop: pick a robot → practise/play → see results → improve. The owner rejected the cinematic home
+as too similar to another game and too information-heavy. Home is now a quiet centered launcher with two play actions,
+four tools and conditional Resume. Setup details are disclosed in Robot, setup and Settings. Keep all modes and the
+supplied team palette. What's new credits both AwtyBots and ITKAN at bottom right. See QUIET-HOME-REVIEW.md.
 
 Practice on the 2026 REBUILT field using existing robot profiles, training tools, and multiplayer modes.
 

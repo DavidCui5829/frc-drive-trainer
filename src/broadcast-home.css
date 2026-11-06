@@ -1,100 +1,70 @@
-/* Cinematic field presentation, with the original task chooser and zero background render work. */
-:root{--team-footer-inline:clamp(24px,3.5vw,56px)}
+/* Centered launchpad: no arena backdrop, broadcast telemetry or setup details on home. */
+:root{--team-footer-inline:clamp(24px,3.5vw,56px);--team-footer-bottom:24px;--team-footer-font-size:10px}
 #loader .loader-header{left:var(--team-footer-inline);right:var(--team-footer-inline)}
-#menu #scr-home.broadcast-home{--broadcast-gutter:clamp(24px,3.5vw,56px);padding:0 var(--broadcast-gutter);background:transparent}
-#menu #scr-home.broadcast-home::after{display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#0c1613 0%,#0c1613f5 23%,#0c1613c4 39%,#0c161338 65%,transparent 85%),linear-gradient(0deg,#0c1613 0%,transparent 34%,#0b13103b 100%)}
-body.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-field-image{inset:0;width:100vw;height:100dvh;box-sizing:border-box;padding:64px 0 80px 30vw;object-fit:contain;object-position:center;background:#0c1613}
-#menu .broadcast-home .home-header{gap:24px;padding:24px 0;min-height:44px}
-#menu .broadcast-home .home-header .team-lockup{margin-right:auto}
-#menu .broadcast-home .home-header #broadcastDriverName{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid #435d4e;border-radius:24px;padding:8px 16px;background:#13281f;color:#e1e9df;font:500 12px/1.4 Poppins,"Segoe UI",sans-serif}
-#menu .broadcast-home .home-header #broadcastDriverName:hover{background:#075f31;border-color:#c6a648}
-.broadcast-hero{position:absolute;left:var(--broadcast-gutter);top:clamp(104px,14dvh,152px);max-width:48%;pointer-events:none}
-.broadcast-eyebrow{display:flex;align-items:center;gap:12px;margin:0 0 16px;color:#d2dbd4;font:500 11px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:.16em;text-transform:uppercase}
-.broadcast-eyebrow>span{color:var(--team-gold-light)}
-.broadcast-eyebrow>i{display:block;width:24px;height:1px;background:#8d9d86}
-#menu .broadcast-hero h1{margin:0;color:#f5f5ef;font:700 clamp(72px,7.3vw,112px)/.95 Poppins,"Segoe UI",sans-serif;letter-spacing:-.065em;text-transform:uppercase;text-align:left}
-#menu .broadcast-hero h1>span{display:block;margin-top:16px;color:var(--team-gold-light);font:500 16px/1.3 Inter,"Segoe UI",sans-serif;letter-spacing:.02em;text-transform:none}
-.broadcast-home-intro{margin:12px 0 0;color:#bfcec4;font:400 12px/1.5 Poppins,"Segoe UI",sans-serif}
-#menu .broadcast-home .home-menu{left:var(--broadcast-gutter);bottom:96px;top:auto;width:min(396px,33vw);max-width:none;padding:0;margin:0;box-sizing:border-box;overflow:visible;max-height:none}
-#menu .broadcast-home .home-menu::before{inset:0;background:transparent}
-#menu .broadcast-home :is(#homeList,#homeSubmenu){padding:8px;gap:4px;background:#14261fe8;border-radius:10px;box-shadow:0 0 0 1px #4c6250,0 16px 48px #0003}
-#menu .broadcast-home :is(#homeList,#homeSubmenu) .mitem{min-height:40px;padding:8px 16px;border-radius:6px;font-size:18px;line-height:1.2;white-space:normal}
-#menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:56px;font-size:26px;letter-spacing:-.025em}
-#menu .broadcast-home #homeList [data-nav=solo]{border-bottom:1px solid #3c5144}
-#menu .broadcast-home #homeList [data-nav=multiplayer]{margin-bottom:4px}
-#menu .broadcast-home #hResume{color:var(--team-gold-light);min-height:44px}
-#menu .broadcast-home .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active{background:var(--awty-green);color:#fffbed}
-#menu .broadcast-home .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active::before{background:var(--awty-gold)}
-#menu .broadcast-home #homeSubmenu .menu-parent{min-height:40px;color:var(--team-gold-light);font-size:14px;text-transform:uppercase;letter-spacing:.08em}
-.broadcast-field-frame{position:absolute;left:47%;right:var(--broadcast-gutter);top:124px;bottom:204px;border-top:1px solid #b7cbbd42;border-bottom:1px solid #b7cbbd42;pointer-events:none}
-.broadcast-field-frame::before,.broadcast-field-frame::after{content:"";position:absolute;top:-1px;width:24px;height:16px;border-top:2px solid var(--awty-gold)}
-.broadcast-field-frame::before{left:0;border-left:2px solid var(--awty-gold)}
-.broadcast-field-frame::after{right:0;border-right:2px solid var(--itkan-blue)}
-.broadcast-field-caption,.broadcast-field-format{position:absolute;top:-28px;color:#b4c8bb;font:500 10px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:.12em}
-.broadcast-field-caption{left:0}.broadcast-field-format{right:0;color:#94a89d}
-#menu .broadcast-home .broadcast-robot{position:absolute;left:55%;right:var(--broadcast-gutter);bottom:96px;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 16px;padding:16px 24px;min-height:80px;border:1px solid #41614b;border-radius:8px;background:#13271feb;color:#f3f7ed;text-align:left;font-family:Poppins,"Segoe UI",sans-serif;cursor:pointer}
-#menu .broadcast-home .broadcast-robot[hidden]{display:none}
-.broadcast-robot-eyebrow{grid-column:1/-1;color:#b6c8bc;font:500 10px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase}
-.broadcast-robot strong{color:var(--team-gold-light);font:600 30px/1 Poppins,"Segoe UI",sans-serif;letter-spacing:-.04em}
-.broadcast-robot-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.broadcast-robot-action{display:flex;align-items:center;gap:8px;color:#b9d4c5;font-size:11px;white-space:nowrap}
-#menu .broadcast-robot-action svg{width:16px;height:16px}
-#menu .broadcast-home .broadcast-robot:hover{background:#183d2c;border-color:var(--awty-gold)}
-.broadcast-rank-note{position:absolute;left:var(--broadcast-gutter);bottom:64px;margin:0;color:#c4d0c6;font:400 11px/1.5 Inter,"Segoe UI",sans-serif}
-#nameDlg .broadcast-storage-notice,.broadcast-rank-note.broadcast-storage-notice{color:#e6c56f}
-#menu .broadcast-home .home-footer{left:var(--broadcast-gutter);right:var(--broadcast-gutter);bottom:16px;padding-top:12px;border-top:1px solid #415a4a}
-#menu .broadcast-home #verTag{right:var(--broadcast-gutter);bottom:16px}
-/* Short laptops retain the actual Resume action and all six destinations. */
-@media(min-width:901px) and (max-height:740px){
-  .broadcast-hero{top:96px}.broadcast-eyebrow{margin-bottom:12px}
-  #menu .broadcast-hero h1{font-size:72px}#menu .broadcast-hero h1>span{margin-top:12px;font-size:14px}
-  .broadcast-home-intro{margin-top:8px}
-  #menu .broadcast-home .home-menu{bottom:88px}
-  #menu .broadcast-home :is(#homeList,#homeSubmenu) .mitem{min-height:36px;padding:8px 16px;font-size:16px}
-  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:48px;font-size:24px}
-  #menu .broadcast-home #hResume{min-height:40px}.broadcast-rank-note{bottom:56px}
-  #menu .broadcast-home .broadcast-robot{bottom:88px}.broadcast-field-frame{top:112px;bottom:192px}
+#menu #scr-home.broadcast-home{--broadcast-gutter:var(--team-footer-inline);height:100dvh;min-height:100dvh;padding:0 var(--broadcast-gutter);background:#111917;box-sizing:border-box}
+#menu #scr-home.broadcast-home::after{display:none}
+body.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-field-image{visibility:hidden}
+#menu .broadcast-home .home-header{gap:24px;padding:24px 0;min-height:44px;flex-shrink:0}
+#menu .broadcast-home .home-header .product-name{display:none}
+#menu .broadcast-home .home-header #hNews{font-size:12px;color:#b9c9c0}
+#menu .broadcast-home .home-main{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;min-height:0;padding:8px 0 112px;gap:32px}
+.broadcast-hero{position:static;text-align:center;pointer-events:none}
+.broadcast-eyebrow{margin:0 0 16px;color:#b9c9c0;font:500 11px/1.4 Inter,"Segoe UI",sans-serif;letter-spacing:.2em}
+.broadcast-eyebrow::before{content:"";display:block;width:40px;height:3px;margin:0 auto 24px;background:var(--awty-gold);box-shadow:-40px 0 var(--awty-green),40px 0 var(--itkan-blue)}
+#menu .broadcast-hero h1{margin:0;color:#f5f5ef;font:600 clamp(40px,4.5vw,60px)/1.15 Poppins,"Segoe UI",sans-serif;letter-spacing:-.055em;text-transform:none;text-align:center}
+#menu .broadcast-hero h1>span{color:var(--awty-gold)}
+#menu .broadcast-home .home-menu{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:min(640px,100%);max-width:none;padding:0;margin:0;box-sizing:border-box;max-height:none;overflow:visible;border-radius:12px}
+#menu .broadcast-home .home-menu::before{display:none}
+#menu .broadcast-home #homeList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;padding:0;background:transparent;box-shadow:none;border-radius:12px}
+#menu .broadcast-home #homeList[hidden],#menu .broadcast-home #homeSubmenu[hidden]{display:none}
+#menu .broadcast-home #homeList .mitem{justify-content:center;min-height:48px;padding:12px 8px;border-radius:8px;background:transparent;color:#b9c9c0;font-size:13px;font-weight:500;letter-spacing:0;text-align:center;white-space:normal;transform:none}
+#menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){grid-column:span 2;justify-content:space-between;min-height:112px;padding:24px;border:1px solid #3e5b49;border-radius:12px;background:#193629;color:#f5f5ef;font-size:24px;font-weight:600;letter-spacing:-.03em;text-align:left}
+#menu .broadcast-home #homeList [data-nav=multiplayer]{background:#162c40;border-color:#37526b}
+#menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer])::after{content:'↗';font:400 24px/1 Inter,"Segoe UI",sans-serif;color:#d8c581}
+#menu .broadcast-home #homeList [data-nav=multiplayer]::after{color:#83cfff}
+#menu .broadcast-home #hResume{grid-column:1/-1;min-height:44px;border:1px solid #5a6347;color:var(--team-gold-light);font-size:14px}
+#menu .broadcast-home #hResume[hidden]{display:none}
+#menu .broadcast-home .home-menu[data-home-input] #homeList button.mitem:not(.home-input-active){color:#b9c9c0}
+#menu .broadcast-home .home-menu[data-home-input] #homeList :is([data-nav=solo],[data-nav=multiplayer]):not(.home-input-active){color:#f5f5ef}
+#menu .broadcast-home .home-menu[data-home-input] #homeList button.mitem[data-nav=solo]:not(.home-input-active){background:#193629;color:#f5f5ef}
+#menu .broadcast-home .home-menu[data-home-input] #homeList button.mitem[data-nav=multiplayer]:not(.home-input-active){background:#162c40;color:#f5f5ef}
+#menu .broadcast-home .home-menu[data-home-input] #homeList button.mitem.home-input-active{background:var(--awty-green);color:#fffbed;border-color:#75a282}
+#menu .broadcast-home .home-menu[data-home-input] #homeList button.mitem[data-nav=multiplayer].home-input-active{background:var(--itkan-navy);border-color:var(--itkan-blue)}
+#menu .broadcast-home #homeList button.mitem.home-input-active::before{display:none!important}
+#menu .broadcast-home #homeList button.mitem:is(:focus-visible,.gpf){outline:2px solid var(--team-gold-light);outline-offset:3px}
+/* Subcategories use the same center, retaining existing Back and shared transitions. */
+#menu .broadcast-home #homeSubmenu{padding:8px;gap:4px;background:#1b2522;box-shadow:0 0 0 1px #43564c;border-radius:12px}
+#menu .broadcast-home #homeSubmenu .mitem{min-height:48px;padding:12px 16px;font-size:18px;border-radius:6px}
+#menu .broadcast-home #homeSubmenu .menu-parent{min-height:40px;color:#e1c673;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#menu .broadcast-home:not([data-home-screen=home]) .home-menu{width:min(400px,100%)}
+#menu .broadcast-home:not([data-home-screen=home]) .broadcast-hero{display:none}
+#menu .broadcast-home .home-footer{left:var(--broadcast-gutter);right:var(--broadcast-gutter);bottom:24px;padding:0;border:0}
+#menu .broadcast-home .home-footer .home-credits{font-size:10px}
+#menu .broadcast-home #verTag{right:var(--broadcast-gutter);bottom:24px;font-size:10px}
+#nameDlg .broadcast-storage-notice{color:#e6c56f}
+@media(max-width:700px){
+  :root{--team-footer-inline:24px;--team-footer-bottom:20px}
+  #menu .broadcast-home .home-header{padding:16px 0!important}
+  #menu .broadcast-home .home-main{padding-bottom:96px;gap:24px}
+  .broadcast-eyebrow{margin-bottom:12px}.broadcast-eyebrow::before{margin-bottom:20px}
+  #menu .broadcast-hero h1{font-size:40px}
+  #menu .broadcast-home #homeList{gap:8px}
+  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:96px;font-size:17px}
+  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer])::after{font-size:18px}
+  #menu .broadcast-home #homeList [data-nav=leader]{font-size:11px}
+  #menu .broadcast-home #homeList .mitem{padding:12px 4px}
+  #menu .broadcast-home #homeList button.mitem:is([data-nav=solo],[data-nav=multiplayer]){padding:12px}
+  #menu .broadcast-home .home-footer,#menu .broadcast-home #verTag{bottom:20px}
 }
-@media(max-width:900px){
-  :root{--team-footer-inline:24px}
-  #menu #scr-home.broadcast-home{min-height:100dvh;--broadcast-gutter:24px}
-  #menu .broadcast-home .home-header{gap:12px}.broadcast-home .home-header .product-name{display:none}
-  #menu .broadcast-home .home-header #broadcastDriverName{max-width:132px;padding:8px 12px}
-  .broadcast-hero{top:112px;max-width:90%}#menu .broadcast-hero h1{font-size:clamp(64px,10vw,88px)}
-  .broadcast-eyebrow{margin-bottom:12px;font-size:10px}.broadcast-home-intro{display:none}
-  .broadcast-field-frame{display:none}
-  body.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-field-image{inset:0;width:100vw;height:100dvh;padding:188px 0 max(0px,calc(100dvh - 428px)) 20vw;object-position:center;background:#0c1613}
-  #menu #scr-home.broadcast-home::after{background:linear-gradient(0deg,#0c1613 0%,#0c1613a6 38%,transparent 70%),linear-gradient(90deg,#0c1613b3,transparent 80%)}
-  #menu .broadcast-home .home-menu{position:absolute;left:24px;right:24px;bottom:112px;width:auto;max-width:420px;padding:0}
-  #menu .broadcast-home :is(#homeList,#homeSubmenu) .mitem{font-size:17px;min-height:40px}
-  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){font-size:24px;min-height:52px}
-  #menu .broadcast-home .broadcast-robot{left:24px;right:24px;bottom:56px;min-height:44px;padding:8px 16px;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
-  .broadcast-robot-eyebrow{display:none}.broadcast-robot strong{font-size:20px}.broadcast-robot-action{font-size:10px}.broadcast-robot-name{font-size:12px}
-  .broadcast-rank-note{display:none}#menu .broadcast-home .home-footer{padding-top:8px;bottom:16px}
-}
-@media(max-width:900px) and (max-height:740px){
-  .broadcast-hero{top:88px}.broadcast-eyebrow{margin-bottom:8px}#menu .broadcast-hero h1{font-size:56px}#menu .broadcast-hero h1>span{font-size:13px;margin-top:8px}
-  #menu .broadcast-home .home-menu{bottom:108px}#menu .broadcast-home :is(#homeList,#homeSubmenu) .mitem{min-height:36px;padding:8px 12px;font-size:16px}
-  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:44px;font-size:21px}
-}
-@media(min-width:901px) and (max-height:650px){
-  .broadcast-hero{top:88px}#menu .broadcast-hero h1{font-size:60px}
-  #menu .broadcast-hero h1>span,.broadcast-home-intro{display:none}
-  #menu .broadcast-home .home-menu{bottom:80px}
-  #menu .broadcast-home :is(#homeList,#homeSubmenu) .mitem{min-height:40px;font-size:16px}
-  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:44px;font-size:22px}
-  #menu .broadcast-home #hResume{min-height:36px}.broadcast-rank-note{bottom:52px}
-}
-@media(max-width:900px) and (max-height:620px){
-  .broadcast-hero{top:88px}.broadcast-eyebrow,#menu .broadcast-hero h1>span{display:none}
-  #menu .broadcast-hero h1{font-size:44px}
+@media(max-height:650px){
+  #menu .broadcast-home .home-main{padding-bottom:80px;gap:20px}
+  .broadcast-eyebrow::before{margin-bottom:16px}
+  #menu .broadcast-hero h1{font-size:40px}
+  #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer]){min-height:88px}
 }
 @media(forced-colors:active){
-  #menu #scr-home.broadcast-home::after,.broadcast-field-frame{display:none}
-  #menu .broadcast-home :is(#homeList,#homeSubmenu),#menu .broadcast-home .broadcast-robot{background:Canvas;color:CanvasText;box-shadow:none;border:1px solid CanvasText}
-  .broadcast-hero,.broadcast-hero h1,.broadcast-hero h1>span,.broadcast-eyebrow,.broadcast-home-intro,.broadcast-robot strong,.broadcast-robot-action,.broadcast-rank-note{color:CanvasText!important}
-}
-@media(prefers-reduced-transparency:reduce){
-  #menu .broadcast-home :is(#homeList,#homeSubmenu){background:#14261f!important}
-  #menu .broadcast-home .broadcast-robot{background:#13271f}
+  #menu #scr-home.broadcast-home{background:Canvas}
+  #menu .broadcast-home #homeList button.mitem,#menu .broadcast-home #homeSubmenu{background:Canvas!important;color:ButtonText!important;border:1px solid ButtonText!important;box-shadow:none}
+  #menu .broadcast-hero h1,.broadcast-eyebrow,#menu .broadcast-hero h1>span{color:CanvasText}
+  #menu .broadcast-home #homeList button.mitem:is(:focus-visible,.gpf){outline-color:Highlight}
 }

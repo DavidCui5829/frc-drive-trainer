@@ -1,9 +1,9 @@
 ---
 name: FRC Drive Trainer
-description: Neutral home-card menus over a static field-only image, Elastic setup and a data-preserving broadcast HUD.
+description: Quiet centered home launcher, team-colored controls, Elastic setup and a data-preserving broadcast HUD.
 colors:
   menu-canvas: "#111917"
-  home-canvas: "#17191c"
+  home-canvas: "#111917"
   surface: "#1b2522"
   control: "#25332d"
   hover: "#30473b"
@@ -41,6 +41,15 @@ typography:
 ---
 
 # Design system
+
+## Latest correction — centered launcher
+
+Owner feedback rejects the cinematic home and its resemblance to another game. Home now uses an opaque forest-charcoal
+canvas, centered identity/title, two equal play tiles and one secondary tools row. No arena backdrop, left rail, slogan,
+robot stats/card, driver-name chip, field measurements or ranking instructions on home. Keep the six real actions plus
+conditional Resume. Robot selection is inside Robot; name editing stays in Settings; ranked rules remain at setup/results.
+Green and navy identify the two play choices, gold anchors focus/identity. What's new bottom right: AwtyBots · ITKAN.
+This section supersedes the earlier cinematic home direction below. See QUIET-HOME-REVIEW.md for checks and limits.
 
 ## Latest home direction — cinematic broadcast
 
