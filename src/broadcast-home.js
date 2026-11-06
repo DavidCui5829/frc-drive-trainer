@@ -15,6 +15,11 @@ broadcastRobot.onclick=()=>nav('robots');home.appendChild(broadcastRobot);
 const broadcastName=document.createElement('button');broadcastName.type='button';broadcastName.className='broadcast-name';broadcastName.id='broadcastDriverName';
 broadcastName.onclick=()=>openNameDlg();home.querySelector('.home-header').insertBefore(broadcastName,home.querySelector('#hNews'));
 const broadcastRankNote=document.createElement('p');broadcastRankNote.className='broadcast-rank-note';broadcastRankNote.textContent='Ranked: Driver Station view only · stock settings';home.appendChild(broadcastRankNote);
+try{const probe='drivetrainer5829-ui-storage-probe',before=localStorage.getItem(probe);localStorage.setItem(probe,'1');if(before===null)localStorage.removeItem(probe);else localStorage.setItem(probe,before);}
+catch{
+  const notice=document.createElement('p');notice.className='broadcast-storage-notice';notice.setAttribute('role','status');notice.textContent='Browser storage is unavailable. Your name and settings may not survive a reload.';$('nameForm').querySelector('p').after(notice);
+  broadcastRankNote.textContent='Browser storage unavailable · name and settings may not persist';broadcastRankNote.classList.add('broadcast-storage-notice');
+}
 let broadcastInfoKey='',broadcastNameValue=null;
 function syncBroadcastHome(){
   const root=mScreen==='home',onHome=menuOpen&&['home','solo','multiplayer','robot'].includes(mScreen);
@@ -41,6 +46,14 @@ const broadcastNav=nav;nav=function(...args){
   const result=broadcastNav.apply(this,args);syncBroadcastHome();return result;
 };window.nav=nav;
 const broadcastCloseName=closeNameDlg;closeNameDlg=function(...args){const result=broadcastCloseName.apply(this,args);syncBroadcastHome();return result;};
+$('drawer').addEventListener('change',event=>{if(event.target.id==='f-driverName')syncBroadcastHome();});
+const broadcastMenuKey=menuKey;menuKey=function(event,key){
+  const focused=document.activeElement;
+  if(key==='enter'&&menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden&&[broadcastRobot,broadcastName,$('hNews')].includes(focused)){
+    event.preventDefault();focused.click();return;
+  }
+  return broadcastMenuKey(event,key);
+};
 // Horizontal navigation reaches the new side card; the existing vertical action order stays intact.
 const broadcastMove=mMove;mMove=function(dx,dy){
   if(menuOpen&&mScreen==='home'&&!settingsOpen()&&$('nameDlg').hidden){const current=document.activeElement;
@@ -50,6 +63,15 @@ const broadcastMove=mMove;mMove=function(dx,dy){
     if(current===broadcastName&&dy>0){focusControl(broadcastRobot);return;}
   }
   return broadcastMove(dx,dy);
+};
+const broadcastPad=menuPad;menuPad=function(edge){
+  if(menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden){const current=document.activeElement;
+    if(edge(15)&&homeList.contains(current)){useHomeNavigation();mMove(1,0);return;}
+    if(edge(14)&&[broadcastRobot,broadcastName].includes(current)){useHomeNavigation();mMove(-1,0);return;}
+    if(edge(12)&&current===broadcastRobot){useHomeNavigation();mMove(0,-1);return;}
+    if(edge(13)&&current===broadcastName){useHomeNavigation();mMove(0,1);return;}
+  }
+  return broadcastPad(edge);
 };
 // First-visit identity follows real readiness, not an arbitrary delay or a polling loop.
 const welcomeOnReady=()=>{if(document.getElementById('loader'))return false;if(menuOpen&&!S.driverName&&!S.askedName&&(!navigator.webdriver||window.__nameTest))openNameDlg();return true;};

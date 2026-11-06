@@ -26,8 +26,8 @@ Validation performed by the subtask agent (no browser runs, no external services
 - tests/room-publication.test.mjs: exact shipped roomsPublish function in a VM; private no-publication, existing unlist,
   public heartbeat, late-public-response privacy race and unlisted preference pass.
 - tests/cf-lb-camera.mjs: prior DS-only leaderboard rules still pass after Worker edits.
-- Syntax checks and git diff --check pass. Parent will run changed browser room/layout suites serially after the
-  combined build. Their known-code approval coverage remains; only obsolete private-directory expectations changed.
+- Syntax checks and git diff --check pass. Parent ran the changed browser room/layout suites serially after the combined build: rooms-ui, menu-polish and
+  multiplayer-review all passed. Known-code approval coverage remains; only obsolete private-directory expectations changed.
 
 Preexisting branch limitation: its protected netHost implementation always creates a browser PeerJS host. It does
 not contain main's later public dedicated-server host-selection/fallback implementation. Thus private hosting stays

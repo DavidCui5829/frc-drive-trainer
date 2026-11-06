@@ -1,3 +1,12 @@
+# Current home direction — cinematic competition broadcast
+
+Laptop-first1366x768. Keep the supplied team palette. Use strong season/game identity, the real static field, clear
+play hierarchy and truthful selected-robot/name information. Preserve six destinations, Resume and existing modes.
+First visit: real loading → name/Skip → main. Home robot selection returns home; setup selection returns setup.
+Respect the owner's complete process, roles, before/after screens, business rules, errors and information needs in
+UX-FLOW-REVIEW.md. Private rooms are never listed; DS-only stock runs rank. No fake Live/server/room status, new renderer
+or perpetual animation. Only UI branch + preview is authorized. Earlier uniform-card/no-scrim home direction is superseded.
+
 # Current color update — November5
 
 Use AwtyBots #075F31 / #C6A648 and supporting ITKAN #023375 / #1AA7F7 across the existing dark UI. Keep it grounded,

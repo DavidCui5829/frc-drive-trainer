@@ -41,6 +41,7 @@ body.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-fi
 #menu .broadcast-robot-action svg{width:16px;height:16px}
 #menu .broadcast-home .broadcast-robot:hover{background:#183d2c;border-color:var(--awty-gold)}
 .broadcast-rank-note{position:absolute;left:var(--broadcast-gutter);bottom:64px;margin:0;color:#c4d0c6;font:400 11px/1.5 Inter,"Segoe UI",sans-serif}
+#nameDlg .broadcast-storage-notice,.broadcast-rank-note.broadcast-storage-notice{color:#e6c56f}
 #menu .broadcast-home .home-footer{left:var(--broadcast-gutter);right:var(--broadcast-gutter);bottom:16px;padding-top:12px;border-top:1px solid #415a4a}
 #menu .broadcast-home #verTag{right:var(--broadcast-gutter);bottom:16px}
 /* Short laptops retain the actual Resume action and all six destinations. */

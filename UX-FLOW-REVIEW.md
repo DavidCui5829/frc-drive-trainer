@@ -1,7 +1,9 @@
 # Main-menu workflow review — November 5, 2026
 
 Scope: the owner's cinematic competition-broadcast direction, primarily a1366×768 laptop, and the owner's full process
-brief. This is a source-flow audit and implementation checklist, not evidence that new browser behavior has passed.
+brief. The initial audit below guided implementation. Actual final browser/API evidence is in BROADCAST-HOME-REVIEW.md
+and PRIVATE-ROOM-REVIEW.md. Welcome, contextual chooser return, current-state summaries and unlisted private rooms are
+now implemented/tested; the initial drift items1–3 below record the old behavior. Server integration remains a branch gap.
 Preserve AwtyBots green/gold, ITKAN navy/blue, authentic marks and names/numbers-only credits. Delivery remains the UI
 branch plus preview; no main merge or production promotion.
 
@@ -79,7 +81,7 @@ These are workflow roles, not badges to add to the UI. The same person can perfo
 | Score/replay API offline, run refused or robot removed | Preserve local results and explain counted/not-counted/save status. A refused record must never receive a success visual. |
 | Private admission pending/denied/expired/session changed | Do not show joined state or transfer robot/game data before actual authorization; provide reason and retry/back. Existing branch admission checks are useful, but do not make its private directory compliant. |
 
-## Branch drift requiring explicit follow-up
+## Initial branch drift and remaining integration
 
 The current UI branch is based on Luq's redesign, not a merge of all latest main gameplay/network work. The new process
 brief is authoritative, but the following are **not already implemented merely because the main menu looks finished**:

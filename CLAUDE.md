@@ -3,6 +3,21 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Latest main-menu workflow — owner direction, 2026-11-05
+
+Cinematic competition-broadcast home, laptop-first1366x768, with the supplied seven-part process brief. The main loop
+is pick robot → practise/play → review results → improve. See BROADCAST-HOME-REVIEW.md and UX-FLOW-REVIEW.md.
+The authentic team palette/marks remain. Static field only: no new renderer, fake Live status or fabricated room counts.
+Home keeps all six actions plus Resume. Actual selected-robot/name summaries reuse original handlers; welcome/name
+appears after first real load (Skip retained), home robot choices return home, setup choices return setup. Keyboard,
+controller, Back, focus, reduced motion and image/storage-failure fallbacks are covered by actual browser checks.
+Private rooms are now unlisted in both APIs and UI; private hosts do not publish heartbeats. Known-code approval stays.
+This supersedes older private-directory instructions. See PRIVATE-ROOM-REVIEW.md. Current main's dedicated-server
+selection is not present in this older UI branch and is not claimed by the visual preview; integrate main before a
+production release. Do not invent Server online status to fill that gap.
+DS-only ranking below stays authoritative. Delivery remains codex/ui-redesign + a refreshed Vercel preview only;
+no main push/production promotion. All implemented source/notes are saved; final preview receipt follows in the review.
+
 ## Latest leaderboard policy — owner direction, 2026-11-05
 
 Only Driver Station view is eligible. Chase/Overhead use during a match or drill disqualifies the attempt even after

@@ -42,6 +42,16 @@ typography:
 
 # Design system
 
+## Latest home direction — cinematic broadcast
+
+The owner now requests a cinematic competition-broadcast main menu, primarily for laptops. Keep the authentic team
+palette and a still of the real field. Large REBUILT identity, a framed field stage, two emphasized play actions and
+smaller preparation/review actions replace the earlier uniform narrow home list. Keep original navigation nodes and
+Resume. Show the actual selected robot and editable name, with contextual chooser return and first-visit welcome after
+loading. A restrained static readability gradient is now authorized; no new background renderer or perpetual animation.
+Use the full process/role/rule/error review in UX-FLOW-REVIEW.md. Private rooms are unlisted, DS-only ranking remains,
+and no availability/success state may be invented. Older home-card/no-scrim directions below are historical.
+
 ## Latest palette direction — 2026-11-05
 
 The owner supersedes neutral-only styling with authentic AwtyBots green `#075F31` and gold `#C6A648`, supported by

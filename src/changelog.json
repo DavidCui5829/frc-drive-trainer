@@ -1,8 +1,11 @@
 [
  {
   "date": "2026-11-05",
-  "title": "Team colors and ranked driving",
+  "title": "A competition-style home and clearer driving flows",
   "items": [
+   "A cinematic REBUILT home makes Singleplayer and Multiplayer the main choices, with the actual selected robot and driver name close at hand. All other modes and Resume remain.",
+   "First-time drivers can name themselves after loading. Picking a robot from home returns home; changing it during setup returns to setup.",
+   "Private rooms stay off the public directory. Invite drivers by code; host approval and room safeguards remain.",
    "Leaderboard submissions require Driver Station view for the whole attempt. Chase or Overhead use does not count, even after switching back.",
    "AwtyBots green and gold bring color to navigation, setup and progress. ITKAN navy and blue accent connection cards and keyboard focus.",
    "Authentic colored team logos return. Leaderboard first, second and third places use clear gold, silver and bronze styling."

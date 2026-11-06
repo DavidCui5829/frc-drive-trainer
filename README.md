@@ -57,11 +57,11 @@ The page still needs its external libraries on first load.
 The real loading screen tracks field, robot, collision-map and shader readiness. The bottom-left home card contains
 **Singleplayer**, **Multiplayer**, **Robot**, **Leaderboard**, **Replays** and **Settings**. Singleplayer opens Practice,
 Drills and Training plan in the same card; Multiplayer opens Splitscreen, Online and LAN; Robot opens Robot Builder and
-Autos. Controls reference is in Settings. The first entry to Singleplayer or Multiplayer asks for a driver name;
+Autos. Controls reference is in Settings. After the first load, the welcome dialog asks for a driver name;
 Continue and Skip both remember dismissal in this browser.
 
 The current local UI uses Poppins for menus and neutral panels, Inter for Elastic-style setup, Drills and Training
-plan, and monochrome team marks. Training plan presents one level at a time; LB/RB changes levels while its original
+plan, and authentic colored team marks. Training plan presents one level at a time; LB/RB changes levels while its original
 goals and launch settings remain intact. The Robot submenu's import workflow is labeled **Robot Builder**. ITKAN's
 FRC9128 contribution is credited in the footer. Update notices wait until an active match ends before requiring
 a reload. The home background shows a static elevated view of the whole field, with both hubs lit and no robots.
@@ -69,7 +69,7 @@ a reload. The home background shows a static elevated view of the whole field, w
 Robot Builder starts with team number, robot name, the whole robot's stowed GLB and the same assembly fully extended.
 Next stays locked until the details are valid and both GLBs parse and compare successfully. The stowed model remains
 the base. Export every mechanism fully extended yourself: the comparison detects movement, not physical limits.
-ITKAN's monochrome logo sits beside AwtyBots in the header; both teams have matching plain footer credits.
+ITKAN's blue logo sits beside AwtyBots in the header; both teams have matching plain footer credits.
 
 The home background is a still image of the actual simulator field alone, without robots, spectators, officials,
 stands or venue rigging. It runs no live menu scene. Presentation cleanup preserves the original gameplay field assets.
@@ -1165,7 +1165,17 @@ header comment in `sim_src.html`.
 - The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
   squish except in the hopper squeeze). The defender is one robot (no alliance partners), so G419 (two robots shutting down play) never applies.
 
-## Current local UI work
+## Current UI-branch workflow preview
+
+The latest home is a laptop-first cinematic REBUILT presentation over the real static field. Singleplayer/Multiplayer
+carry the primary weight; Robot/Leaderboard/Replays/Settings and conditional Resume remain. Current robot and name
+are real saved/runtime state, with an original chooser shortcut and editable identity. Welcome/name follows loading;
+Skip remains available. Home robot choices return home, and setup choices return setup. Private rooms are unlisted in
+the UI/APIs; known-code approval stays. Ranked attempts require DS view throughout and stock settings. The preview
+remains separate from production and does not merge current main's later dedicated-server/network implementation.
+See BROADCAST-HOME-REVIEW.md, PRIVATE-ROOM-REVIEW.md and UX-FLOW-REVIEW.md for exact evidence and limits.
+
+## Historical local UI work
 
 The November 5 changes are local on `codex/ui-redesign`, after pulling the original repository through `6bd83c9`.
 Earlier authorized pushes, including `f558f00`, are complete; they do not authorize pushing or deploying this update.
