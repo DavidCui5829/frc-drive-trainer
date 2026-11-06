@@ -996,7 +996,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `robotswap.mjs` | changing robot from the menu swaps it in place (no reload) and it drives and intakes; Settings sound / volume / game pieces / defender |
 | `autostart.mjs <dist> <robot>` | practice-match AUTO from every starting spot, both alliances: no impacts on the way, preload fired |
 | `onlinealign.mjs` | online: a joiner's 5829 holding shoot shows on the joiner's screen at the heading the host simulates |
-| `lbview.mjs` | leaderboard rules with a faked server: Driver station and Chase views count, switching between them counts, Overhead disqualifies; posts at match end, per-robot boards, podium rows |
+| `lbview.mjs` | leaderboard rules with a faked server: Driver station only for the whole attempt; Chase/Overhead disqualify even after switching back; direct/cached guards, per-robot boards and podium rows |
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |

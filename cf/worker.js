@@ -257,9 +257,9 @@ async function leaderboard(req, env, url) {
     const refuse = async (code, why) => { await logEv(env, { k: 'score refused', ...ev, why }); return json({ error: why }, code); };
     if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
     if (!robot) return refuse(400, 'unknown robot');   // not built in, not a published community robot
-    // Ranked runs use driver-station or chase view, and a practice match must come from a page that can
+    // Ranked runs use driver-station view, and a practice match must come from a page that can
     // post its recording (an old open tab is told to reload)
-    if (!B.team && body.view !== 'ds' && body.view !== 'chase') return refuse(400, 'driver station or chase view only');   // a team's drivers each pick their own view
+    if (body.view !== 'ds') return refuse(400, 'driver station view only');
     if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
     const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
     const ts = Date.now();

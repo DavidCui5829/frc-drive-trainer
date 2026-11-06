@@ -31,13 +31,17 @@ const env={DB,ASSETS:{fetch:async()=>new Response(null,{status:404})},
 try{
   const codes=[];
   for(const [view,board,rv,expected] of [
-    ['ds','match',3,200],['chase','match',3,200],['chase','gates',3,200],
-    ['top','match',3,400],[undefined,'match',3,400],['unknown','match',3,400],['chase','match',2,409]
+    ['ds','match',3,200],['chase','match',3,400],['chase','gates',3,400],['ds','gates',3,200],
+    ['top','match',3,400],[undefined,'match',3,400],['unknown','match',3,400],['ds','match',2,409]
   ]){
     const response=await worker.fetch(new Request('https://local.test/api/lb',{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({board,name:'Camera',value:20,robot:'5829',view,rv})}),env);
     const result=await response.json();
     assert.equal(response.status,expected,JSON.stringify({view,board,rv,result}));codes.push(response.status);
+  }
+  for(const board of ['match2v0','match3v0'])for(const view of ['ds','chase','top',undefined]){
+    const n=board==='match2v0'?2:3,response=await worker.fetch(new Request('https://local.test/api/lb',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value:100,names:['Alice','Bob','Cara'].slice(0,n),robots:['5829','9995','5829'].slice(0,n),view,rv:3})}),env);
+    assert.equal(response.status,view==='ds'?200:400,'Team board camera: '+JSON.stringify({board,view}));
   }
   assert.equal(sqlite.prepare("SELECT count(*) AS n FROM scores WHERE robot='5829'").get().n,2);
   console.log('CLOUDFLARE CAMERA ELIGIBILITY VERIFIED '+JSON.stringify(codes));

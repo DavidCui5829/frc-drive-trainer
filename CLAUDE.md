@@ -3,6 +3,17 @@
 Follow **docs/DEVELOPMENT_STANDARDS.md** for every change (understand first, fix root causes, test, no fabricated
 results, end each task with the five-point report).
 
+## Latest leaderboard policy — owner direction, 2026-11-05
+
+Only Driver Station view is eligible. Chase/Overhead use during a match or drill disqualifies the attempt even after
+returning to DS. Direct submission/cached-best paths enforce DS too. Old unversioned local drill bests may include
+Chase; retain that data but do not sync it as DS-qualified. New ranked drill cache: drivetrainer5829lbest-ds.
+Both leaderboard handlers reject non-DS payloads; Cloudflare applies this to team boards as well. The host's team
+submission path checks its DS history. These checks use reported camera metadata, as before; no anti-cheat guarantee.
+This supersedes older Chase-eligible notes below. Preserve both cameras for unranked play and replay viewing.
+Authorized delivery remains UI branch + preview only. Main/production must remain unchanged.
+Validation: actual client browser flow, both API suites and exact source-scope check pass; see DS-LEADERBOARD.md.
+
 ## Current color follow-up — owner direction, 2026-11-05
 
 The owner now requests a more lively, grounded palette: AwtyBots #075F31 green / #C6A648 gold; ITKAN #023375 navy /

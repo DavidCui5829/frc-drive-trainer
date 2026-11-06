@@ -175,8 +175,8 @@ module.exports = async (req, res) => {
       const ev = { board, robot, name, value: v, page: Number(body.rv) || 0, cfg: cleanCfg(body.cfg) };
       const refuse = async (code, why) => { await logEv({ k: 'score refused', ...ev, why }); return res.status(code).json({ error: why }); };
       if (!B || !name || !Number.isFinite(v) || v < B.min || v > B.max) return refuse(400, 'invalid score');
-      // The page checks that the whole run used driver-station or chase view.
-      if (body.view !== 'ds' && body.view !== 'chase') return refuse(400, 'driver station or chase view only');
+      // The page checks that the whole run used driver-station view.
+      if (body.view !== 'ds') return refuse(400, 'driver station view only');
       // Future solo matches use own-alliance totals. Refuse older scoring pages until reloaded.
       if (board === 'match' && !(Number(body.rv) >= 3)) return refuse(409, 'reload the page to post scores');
       const value = B.hi ? Math.round(v) : Math.round(v * 100) / 100;
