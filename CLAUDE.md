@@ -16,6 +16,9 @@ What's new footer must say AwtyBots · ITKAN at bottom right, with names only. T
 See QUIET-HOME-REVIEW.md for implementation, test results and final preview receipt. Delivery remains UI branch only,
 origin/codex/ui-redesign and Vercel preview; no main merge, no production promotion. Gameplay/server lineage caveat below
 still applies. An attempted independent footer helper failed due to account usage limits; parent completed both tasks.
+Final source0b05fc2/build0d7f3b605487 is READY in Vercel preview dpl_3CBmiSdANMFkg7mgFJcE76yMpsiq; all scoped checks pass.
+URL: https://drive-trainer-5829-7ve3dvpm5-davidcuizhh1-2945s-projects.vercel.app/ . Share link is in chat only, valid seven
+days. QUIET-HOME-REVIEW.md has the receipt and limitations. Receipt commit is docs-only; no main push/promotion.
 
 ## Latest main-menu workflow — owner direction, 2026-11-05
 

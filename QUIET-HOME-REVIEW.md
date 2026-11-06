@@ -44,3 +44,15 @@ scores or contact external peers. The independent footer helper hit account limi
 UI branch codex/ui-redesign + refreshed Vercel preview only. No main push or production promotion. This older UI branch
 still needs integration with main's newer dedicated-server implementation before production. Physical controllers,
 hardware FPS and real external peers are not certified by the UI fixtures.
+
+## Verified preview receipt
+
+- Source `0b05fc242324de080f174fb34a8587a84dc46cc3`, pushed only to `codex/ui-redesign`.
+- Build `0d7f3b605487`, v1.321. HTML SHA1 `f14975ece5a5cebaddd93ad2196401ea8b52d782`.
+- Vercel deployment `dpl_3CBmiSdANMFkg7mgFJcE76yMpsiq`: READY, target null (preview), no production aliases.
+- URL: https://drive-trainer-5829-7ve3dvpm5-davidcuizhh1-2945s-projects.vercel.app/
+- Seven-day share link is in chat only; expiry November 13, 2026 at 14:11:50 UTC. No share token is committed.
+- Shared URL returns HTTP 200 and the expected build, quiet launcher, both-team footer and existing DS-only policy.
+  Old slogan/robot-card construction is absent. The code remains an opaque static home, with no added runtime service.
+- This receipt is a docs-only follow-up. The hosted bundle remains the exact source above; no rebuild for receipt notes.
+  Sanitized machine receipt is ignored `dist/ui-review/quiet-preview-release-state.json`.
