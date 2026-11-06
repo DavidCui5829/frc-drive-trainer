@@ -66,3 +66,18 @@ Team-theme passes24screen/viewport cases, zero errors;40mixednav calls average2.
 checks and exact protected-source scope pass. Heuristic scan at this checkpoint:470textfiles/32generated/zero credential
 candidates; no claim about Git history or external service settings. No score/state/clock/arena-painter changes.
 No new visual defect was found; the visual check stopped after the planned batched inspection.
+
+## Verified preview receipt
+
+Source `ec5144817b5c1df362ea5031370acf7a3c407dc7`, branch `codex/ui-redesign`, build `d7d59593e9b2` (v1.325).
+Deployment `dpl_CGFBWLKuXSXAmMV9rmy6HVf1uY2z`: READY, target null (preview), no production aliases.
+URL: https://drive-trainer-5829-k08dgv50f-davidcuizhh1-2945s-projects.vercel.app/
+Final HTML SHA1 `c8b44acccf48fc27e009580c764662d2c31ae208`; new9128 PNG SHA1
+`67e39f6f3cc51c40153aa0241937476812fb38dc`. All37files reference verified uploaded SHA1/size. The old unreferenced
+9995 PNG was pruned from generated deployment folders; the authoring source image is retained outside the bundle.
+Shared URL/version return HTTP200 and expected build. Hosted markers confirm the three primary choices,5829-left/
+9128-right, compact HUD, real status captions and both-team credits; old9995 artwork URL absent from hosted HTML.
+Share token stays in chat only; expiry November13,2026 at20:13:34UTC. This receipt commit is docs-only: bundle stays
+at the exact tested source above. No main push, production promotion or Cloudflare deployment.
+Sanitized machine receipt: ignored dist/ui-review/three-primary-preview-release-state.json. Final heuristic scan:
+472textfiles,32generated, zero candidates. Existing server-integration/hardware limitations above still apply.

@@ -16,6 +16,10 @@ Impeccable cloud skill4.3.1 is now available and used for layout guidance. Local
 source/render fallback used honestly. No open-ended polishing: one batched desktop/mobile inspection passed.
 UI branch + refreshed Vercel preview only, with saved notes/commits. No main push, production promotion or Cloudflare
 release. Previous DS-only ranking, genuine scoreboard data, names-only news credits and other gameplay features stay.
+Final sourceec51448/buildd7d59593e9b2 (v1.325) is READY in preview dpl_CGFBWLKuXSXAmMV9rmy6HVf1uY2z:
+https://drive-trainer-5829-k08dgv50f-davidcuizhh1-2945s-projects.vercel.app/ . Share link is in chat only, valid7days.
+All scoped checks pass; full source/build/receipt and handoff are in HOME-THREE-ACTIONS-REVIEW.md. Latest receipt
+commit is docs-only; do not rebuild just for the notes. No main push or production/Cloudflare release.
 
 ## Latest scoreboard and review follow-up — 2026-11-06
 
