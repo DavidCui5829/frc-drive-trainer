@@ -24,15 +24,20 @@ assert.ok(air>lowGrip&&lowGrip>normal,'carpet scrub must depend on grip');
 near(air,pulse(0,1.15,100));a.S.mu=1.15;
 
 // Passive bearing/contact friction must only remove energy, including near zero and with large load transfer.
-const originalR=a.K.steerR;a.K.steerR=1e30; // isolate passive friction from electrical braking
-for(const load of [0,N,4*N])for(const speed of [-.02,-.0001,0,.0001,.02]){
+const originalKVm=a.K.steerKVm;a.K.steerKVm=0; // isolate passive friction from electrical braking
+for(const load of [0,N,4*N])for(const speed of [-.08,-.02,-.0001,0,.0001,.02,.08]){
  const b=a.make();b.N=[load,0,0,0];b.mods[0].azv=speed;
  for(let i=0;i<100;i++){const before=b.mods[0].azv;a.step(b,dt,12,false);const after=b.mods[0].azv;
   assert.ok(Math.abs(after)<=Math.abs(before)+1e-14,'passive friction added energy');
   assert.ok(after*speed>=0,'passive friction reversed an azimuth');}
  near(b.mods[0].azv,0);
 }
-a.K.steerR=originalR;
+// The motor may intentionally reverse a module. Resolve its zero crossing within the tick rather than
+// applying friction in the new direction for the entire tick. Compare against an independent fine-time solve.
+function reverseAt(tickSize){const b=a.make();b.N=[0,0,0,0];b.mods[0].azv=.1;b.mods[0].vsteer=-1;
+ for(let i=0;i<Math.round(.002/tickSize);i++)a.step(b,tickSize,12,true);return b.mods[0].azv;}
+near(reverseAt(.002),reverseAt(.000001),1e-10);
+a.K.steerKVm=originalKVm;
 
 // Exercise actual feedback delay, steering profile and wheel optimization through direction changes.
 for(const start of [0,Math.PI-.01,-Math.PI+.01,8*Math.PI])for(const delta of [Math.PI/4,Math.PI/2,Math.PI,-Math.PI/2]){

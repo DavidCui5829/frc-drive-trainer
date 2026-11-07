@@ -36,6 +36,7 @@ unit tests/contactcache.test.mjs || fail=1
 unit tests/snapshotphysics.test.mjs || fail=1
 unit tests/netinterpolation.test.mjs || fail=1
 unit tests/netsetup.test.mjs || fail=1
+unit tests/netphysicsversion.test.mjs || fail=1
 unit tests/serverselection.test.mjs || fail=1
 unit tests/serverjoin.test.mjs || fail=1
 unit tests/serverlink.test.mjs || fail=1

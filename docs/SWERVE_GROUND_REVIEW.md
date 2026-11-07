@@ -32,10 +32,13 @@ force and carpet grip. Bearing loss remains when airborne. The nominal 0.25 V at
 retained as an empirical assumption, not a new measurement. The existing moving-contact fade is retained.
 Load transfer and belly support now affect steering resistance as well as available tire traction.
 
-Steering friction is integrated as a bounded dissipative impulse after motor torque. It removes velocity down
-to zero but cannot reverse the module or add energy near zero, including after a large change in supported load.
+Steering friction is integrated with piecewise-constant motor torque. If a powered module crosses zero speed
+within a tick, only the remaining fraction accelerates it in the new direction. Static friction holds when motor
+torque cannot overcome it. Passive friction cannot reverse a module or add energy, including after a large load change.
 Electrical current limits/power accounting remain in force. This changes the common physics used by the host,
 local driving and client prediction without adding a second network model or changing the wire format.
+The compatibility version advances from 7 to 8 so older physics clients cannot join a new host. Existing room
+version-rejection messaging remains; dedicated hosts already refresh updated empty rooms automatically.
 
 ## Primary references checked
 
@@ -55,7 +58,10 @@ local driving and client prediction without adding a second network model or cha
 Completed so far: old source fails the new supported-steering regression; candidate passes it and existing
 drivephysics tests. New tests cover independent load/grip changes, airborne mass independence, dissipative
 friction at either sign/zero, current budgets, continuous angle wrap and optimized 45/90/180-degree changes.
-Full-game checks, performance measurements and production verification are pending; do not claim release yet.
+A powered reversal agrees with a 1-microsecond reference solve. An initial impulse approximation regressed the
+9995 coasting fixture by 0.17 mm beyond its 3 cm limit; the within-tick zero-crossing solve fixes it. The original
+straight/coast test is unchanged and passes. No tire constants or steering gains were retuned to satisfy it.
+Final repeat application/performance and production checks are pending; do not claim release yet.
 Raw logs and release receipt go under `work/swerve-ground-2026-11-07/`; update this section after checks.
 
 To calibrate actual feel, capture loaded carpet maneuvers at known mass, wheel tread, module gearing and battery:

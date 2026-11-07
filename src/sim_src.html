@@ -1430,7 +1430,7 @@ function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
 /* one physics tick for a robot (4 kHz) */
 function physBot(b,dt,Vbus,enabled){
   const c=Math.cos(b.th),s=Math.sin(b.th);
-  const mu=S.mu;
+  const mu=S.mu,scrubPerN=K.steerScrub*mu/(55*GRAV/4*1.15),steerImpulsePerV=TAU*dt/K.steerKAm;
   // weight transfer: the CG sits cgH above the carpet, so accelerating, braking and turning move load between the wheels
   if(b._pvx===undefined){b._pvx=b.vx;b._pvy=b.vy;b.alx=0;b.aly=0;b.Nw=[0,0,0,0];}
   {const awx=(b.vx-b._pvx)/dt,awy=(b.vy-b._pvy)/dt,kf=Math.min(1,dt/0.02);b._pvx=b.vx;b._pvy=b.vy;
@@ -1444,7 +1444,7 @@ function physBot(b,dt,Vbus,enabled){
     const vmag=Math.hypot(vcx,vcy);
     // Bearing loss remains in air; carpet scrub scales with the actual supported tire load and grip.
     // steerScrub is the existing nominal voltage loss at 55 kg / four wheels and mu 1.15, not an air-log fit.
-    const roll=clamp(vmag/0.4,0,1), fricV=K.steerFric+K.steerScrub*(N/(55*GRAV/4))*(mu/1.15)*(1-roll);
+    const roll=clamp(vmag/0.4,0,1), fricV=K.steerFric+scrubPerN*N*(1-roll);
     const wRot=md.azv/TAU;
     let Vs=enabled?md.vsteer:0;
     const bemf=K.steerKVm*wRot, sd=Vs>=0?1:-1;
@@ -1453,10 +1453,15 @@ function physBot(b,dt,Vbus,enabled){
     // A zero/forward voltage can still brake a faster motor. Limit torque in both current directions, then use
     // that same limited current for the effective voltage, acceleration and battery power accounting.
     const sI=clamp((Vs-bemf)/K.steerR,-60,60);Vs=bemf+sI*K.steerR;
-    // Integrate motor torque, then a bounded Coulomb-friction impulse. Passive friction can stop the
-    // azimuth but cannot reverse it or create low-speed steering chatter when the tire load changes.
-    const freeV=md.azv+(Vs-bemf)/K.steerKAm*TAU*dt, frictionDV=fricV/K.steerKAm*TAU*dt;
-    md.azv=sgn(freeV)*Math.max(0,Math.abs(freeV)-frictionDV);md.az+=md.azv*dt;
+    // Piecewise-constant motor torque and Coulomb friction: if velocity crosses zero, spend only the
+    // remaining fraction of this tick accelerating the other way. Passive friction cannot reverse it.
+    const motorDV=(Vs-bemf)*steerImpulsePerV, frictionDV=fricV*steerImpulsePerV, oldV=md.azv;
+    const delta=motorDV-(oldV>0?frictionDV:oldV<0?-frictionDV:0), nextV=oldV+delta;
+    if(oldV===0||oldV>0&&nextV<0||oldV<0&&nextV>0){
+      const remaining=oldV===0?1:1+oldV/delta;
+      md.azv=motorDV>frictionDV?(motorDV-frictionDV)*remaining:motorDV< -frictionDV?(motorDV+frictionDV)*remaining:0;
+    }else md.azv=nextV;
+    md.az+=md.azv*dt;
     md.sI=sI;md.sIsup=Math.max(0,sI*Vs/Math.max(Vbus,1));
     // VoltageOut with Talon current limiting: stator and supply limits both act by lowering the applied voltage
     let Vapp=enabled?clamp(md.vcmd,-Vbus,Vbus):0;
@@ -5876,7 +5881,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=7;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=8;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};
