@@ -22,7 +22,7 @@ for(const lead of [.6,1.05])for(const compression of [0,.015,.03])for(const yaw 
 // A compressed row crossed by prediction retains its front side and spacing through the pair relaxation.
 {const f=fixture(),row=[];f.p.x=8.05;for(let i=0;i<3;i++){
  const o={x:7.485+i*.12,y:4,z:.08,st:'air',own:null};ctx.netFuelPose(o,o.x,o.y,o.z,0,2,1/60,1);ctx.netBumperFuel(o,f.p,f.ref,Math.exp(-1/60/.075));row.push(o);
-}ctx.balls=row;ctx.netBumperFuelPairs(f.p);for(let i=0;i<3;i++){assert.ok(row[i].x>=f.p.x+f.p.hx+.075-1e-7);for(let j=0;j<i;j++)assert.ok(Math.hypot(row[i].x-row[j].x,row[i].y-row[j].y)>.142);}}
+}ctx.balls=row;ctx.netBumperFuelPairs(f.p);for(let i=0;i<3;i++){assert.ok(row[i].x>=f.p.x+f.p.hx+.075-1e-7);if(i)assert.ok(row[i].x>row[i-1].x,'compression cannot swap authoritative fuel order');for(let j=0;j<i;j++)assert.ok(Math.hypot(row[i].x-row[j].x,row[i].y-row[j].y)>.142);}}
 for(const a of [0,.3,1.2,Math.PI,-2.5])for(const corner of [false,true]){const f=fixture(),co=Math.cos(a),si=Math.sin(a);f.ref.th=a;f.p.th=a+.2;f.p.x+=co*.32;f.p.y+=si*.32;const lx=f.ref.hx+(corner?.075/Math.sqrt(2):.075),ly=corner?f.ref.hy+.075/Math.sqrt(2):0;f.draw(f.ref.x+co*lx-si*ly,f.ref.y+si*lx+co*ly);assert.ok(f.pen()<1e-7);}
 // Friction, velocities and ownership are server-owned; flight, raised-bumper clearance and uncontacted fuel stay exact.
 {const f=fixture();f.p.x=7.32;const v=[f.p.vx,f.p.vy,f.p.w];f.draw(7.515,4);assert.deepEqual([f.p.vx,f.p.vy,f.p.w],v);f.draw(7.515,4,1.5);near(f.o.x,7.515);f.p.bumperBottom=.3;f.ref.tz=0;f.draw(7.515,4,.08,.2,2);near(f.o.x,7.515);}

@@ -1,5 +1,35 @@
 # Swerve ground-contact review — November 7, 2026
 
+> **Latest owner clarification:** target actual real-life MK5n performance for every robot, not simply reuse
+> the current in-game MK5n preset. The bug fixes below are checkpoints, not a completed hardware calibration.
+> Production remains unchanged. An optional question about on-carpet logs/measurements is pending. Continue
+> validating a real motor/transmission model against manufacturer specs and measured signals before claiming accuracy.
+> Offline coupled-plant experiments are under work/swerve-ground-2026-11-07/; they are not applied runtime parameters.
+> Latest wire default repeated case still exceeds its 0.1 m/60 Hz movement bound (0.1011 in the last earlier run;
+> entry ordering is now corrected and unit-tested but has not yet passed repeat wire acceptance). Do not weaken bounds.
+
+### Latest real-hardware research checkpoint
+
+- Manufacturer SDS confirms the 287:11 steering reduction and X44 steering; MK5n permits several drive motors,
+  three drive ratios and different treads, so “MK5n” alone is not a complete measured ground-performance profile.
+- WCP's current X44 non-FOC performance data and WPILib 2026 agree on 4.11 Nm / 279 A / 7758 rpm (WCP lists
+  3 A free current, WPILib 2 A). Existing steer resistance .043 ohm is consistent. Do not substitute FOC specs.
+- Reference TunerConstants has drive coupling 54/14=3.857142857, drive ratio 6.026785714 and 2-inch radius.
+  Runtime currently omits that mechanical drive/azimuth coupling and its controller compensation. CTRE's
+  published module implementation includes drive-rate backout even for open-loop voltage. Next: prototype a
+  reciprocal two-axis inertia/torque model with energy tests, not a velocity-only correction that creates energy.
+- Offline voltage/inertia regressions are timing-sensitive. A zero-lag fit suggested ~.04-.05 kg m² azimuth
+  inertia, but allowing 9–12 ms signal alignment changed kA substantially, sometimes below the current .013.
+  Current logs therefore do not uniquely establish those fitted inertias. Do not blindly apply coupled-fit.json.
+- Joystick axes remain within deadband throughout all three logs; ModuleTargets show zero reconstructed
+  rotation. The SysId wheel-derived rotation is not evidence for a normal driver-command angular cap.
+- An on-carpet logs/measurement availability question is pending. Real yaw/traction calibration remains open.
+
+Additional primary sources: [SDS](https://www.swervedrivespecialties.com/products/mk5n-swerve-module),
+[WCP X44 data](https://docs.wcproducts.com/welcome/electronics/kraken-x44/kraken-x44-motor/overview-and-features/motor-performance),
+[WPILib 2026 motor data](https://raw.githubusercontent.com/wpilibsuite/allwpilib/v2026.2.1/wpimath/src/main/java/edu/wpi/first/math/system/plant/DCMotor.java),
+[CTRE explicit coupling compensation](https://api.ctr-electronics.com/phoenix6/2024/java/src-html/com/ctre/phoenix6/mechanisms/swerve/SwerveModule.html).
+
 Owner reports turning/direction changes feel unlike the real robot, and recalls the MK5n logs were taken suspended.
 Work branch: `codex/swerve-ground-review`, base production `6f89765`. Preserve approved UI and all existing gameplay.
 Standing policy: test, commit, push main, deploy main Vercel and Cloudflare; no extra costs or previews.
@@ -70,6 +100,8 @@ The pair solver retains its 24-pass bound and now exits on its original 0.5 mm c
 stopping unconditionally after eight unblocked passes. This avoids residual row overlap after a large correction.
 New regressions cover all four entry sides, three headings, three compression amounts, multiple rows and two
 latency leads, plus no early fuel movement and separated rows. They fail before the entry-side correction.
+Projected rows must also retain their authoritative pair ordering: otherwise the relaxation solver can swap
+two individual balls and create a visible jump. A signed separation constraint now prevents that crossing.
 Both buffered and current bumper heights must overlap the fuel before entry-side anchoring: an airborne
 predicted robot cannot drag carpet fuel from an older grounded reference. The regression covers that case too.
 

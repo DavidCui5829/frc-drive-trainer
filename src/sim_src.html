@@ -6441,9 +6441,12 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
     for(let i=0;i<loose.length;i++){const a=loose[i];if(Math.abs(a.nContactX||0)+Math.abs(a.nContactY||0)<1e-6)continue;
       for(let j=0;j<loose.length;j++){const b=loose[j];if(j===i||j<i&&Math.abs(b.nContactX||0)+Math.abs(b.nContactY||0)>1e-6)continue;
         let dx=a.x-b.x,dy=a.y-b.y;const dz=a.z-b.z;if(Math.abs(dx)>=diameter||Math.abs(dy)>=diameter||Math.abs(dz)>=diameter)continue;
-        const target=Math.sqrt(diameter*diameter-dz*dz),d=Math.hypot(dx,dy);if(d>=target)continue;error=Math.max(error,target-d);
-        if(d<1e-8){dx=a.nX-b.nX;dy=a.nY-b.nY;const len=Math.hypot(dx,dy);if(len<1e-8){dx=1;dy=0;}else{dx/=len;dy/=len;}}
-        else{dx/=d;dy/=d;}if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*.5;a.x+=dx*move;a.y+=dy*move;b.x-=dx*move;b.y-=dy*move;
+        const target=Math.sqrt(diameter*diameter-dz*dz),rawX=a.nX-b.nX,rawY=a.nY-b.nY,dot=dx*rawX+dy*rawY;let d=Math.hypot(dx,dy);
+        // Projection can collapse several rows onto one face. Preserve their authoritative entry ordering;
+        // using the temporary reversed vector let individual balls swap places and pop across the row.
+        if(dot<0){const len=Math.hypot(rawX,rawY);d=dot/len;dx=rawX/len;dy=rawY/len;}
+        else{if(d>=target)continue;if(d<1e-8){const len=Math.hypot(rawX,rawY);if(len<1e-8){dx=1;dy=0;}else{dx=rawX/len;dy=rawY/len;}}else{dx/=d;dy/=d;}}
+        error=Math.max(error,target-d);if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*.5;a.x+=dx*move;a.y+=dy*move;b.x-=dx*move;b.y-=dy*move;
         a.nContactX=a.x-a.nX;a.nContactY=a.y-a.nY;b.nContactX=b.x-b.nX;b.nContactY=b.y-b.nY;
       }
     }
