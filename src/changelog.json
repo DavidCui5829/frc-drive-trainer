@@ -1,11 +1,12 @@
 [
  {
   "date": "2026-11-07",
-  "title": "Steering contact on carpet",
+  "title": "Steering and online fuel contact",
   "items": [
    "Steering resistance now follows how much weight each wheel carries and its grip on carpet, including over bumps. Airborne wheels no longer receive carpet scrub.",
    "Low-speed steering friction stops a module cleanly instead of pushing it backward near zero speed.",
-   "The drivetrain model notes now distinguish unloaded motor measurements from estimated carpet behavior. Real loaded driving logs are still needed to calibrate turning feel."
+   "The drivetrain model notes now distinguish unloaded motor measurements from estimated carpet behavior. Real loaded driving logs are still needed to calibrate turning feel.",
+   "Visible fuel stays solid against your bumper during brief packet gaps or a delayed server clock. The server still decides momentum, catches and scoring."
   ]
  },
  {

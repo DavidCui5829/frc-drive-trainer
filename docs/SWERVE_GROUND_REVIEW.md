@@ -16,6 +16,9 @@ ranges without third-party packages. The audit does not fit parameters or compar
 Motor back-EMF/free losses and free steering response can be informed by these logs. Carpet coefficient, loaded
 scrub, traction-current onset, rolling resistance and whole-robot acceleration/yaw response remain estimates.
 The old 2.4% fit refers to a separate simplified steering-profile fit, not a validated full ground simulation.
+The saved TunerConstants reference also differs from runtime defaults: kP/kD 100/0.5 versus 80/0.25, drive
+supply 70 A versus 40 A, speed 5.12 versus 5.30 m/s, module offsets 10.75 versus 10.875 inches. These are
+documented provenance differences; runtime limits are retained rather than guessed from a potentially older file.
 
 All robots currently use the same MK5n motor/controller model, with robot-specific mass/inertia/module spacing.
 The saved Goldfire4 code instead describes Vortex drive/NEO550 steering, 3-inch wheels and other gearing.
@@ -39,6 +42,21 @@ Electrical current limits/power accounting remain in force. This changes the com
 local driving and client prediction without adding a second network model or changing the wire format.
 The compatibility version advances from 7 to 8 so older physics clients cannot join a new host. Existing room
 version-rejection messaging remains; dedicated hosts already refresh updated empty rooms automatically.
+
+The loss/jitter wire check also exposed a pre-existing online contact defect, reproduced on unchanged main:
+`netDraw` disabled position-only bumper contacts when the mapped snapshot timestamp was over 250 ms old,
+even though the same visible fuel remained on screen and the local robot continued predicting movement.
+A delayed host clock or a real packet gap therefore let the bumper visibly swallow fuel. Checking arrival age
+alone was insufficient: actual packet gaps also need solid contact with visible fuel. The final fix keeps the
+existing position-only contacts active for displayed loose fuel throughout client playback. Host samples,
+velocities, catches, scoring, airborne clearance and respawn/ownership reset rules remain unchanged; this adds
+no extrapolated ball motion or second collision impulse. Replay rendering still uses authoritative snapshots.
+
+The wire harness now waits (at most 10 additional seconds) for its existing required injected-loss count;
+fixed wall-clock duration sometimes delivered only 9 losses instead of the asserted 11. No physical bound was
+relaxed. A separate `--clock-lag` case shifts the mapped host clock by 300 ms under the same loss/jitter transport.
+Direct `netDraw` regressions cover snapshot ages 60/350/1000 ms, fresh and missing receipts, unchanged raw fuel
+samples and zero added velocity. On old main the delayed-snapshot contact assertion fails; candidate passes.
 
 ## Primary references checked
 

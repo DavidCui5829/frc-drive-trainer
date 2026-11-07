@@ -34,9 +34,22 @@ try{
    netDraw(b,b,1,0,99,now,.1,[b]);const firstVelocity=[A.player.vx,A.player.vy,A.player.w];netDraw(b,b,1,0,99,now,.1,[b]);
    const velocityFrame={first:firstVelocity,second:[A.player.vx,A.player.vy,A.player.w],gain:(1-Math.exp(-1))*.5};
    const tp={x:3,y:2,th:.4,tz:.1,pitch:.2,roll:-.15},world={};netFuelWorld(.3,-.2,.4,1,new Map([[0,{player:tp}]]),world);const reference=new THREE.Vector3(.3,.4,.2).applyEuler(new THREE.Euler(tp.roll,tp.th,tp.pitch,'YZX'));const transformError=Math.hypot(world.x-tp.x-reference.x,world.y-tp.y+reference.z,world.z-tp.tz-reference.y);
-   ONL.role=null;SPLIT.client=false;endSplit();return {mid,end,unchanged,reset,velocityFrame,teleport,correctionSpeed,transformError,curve:{low,high}};
+   // The local bumper stays immediate even when buffered fuel has an old timestamp or packets stop briefly.
+   // Use a valid host separation and an advanced local pose; never alter the snapshot or apply a second impulse.
+   const gapCases=[];
+   for(const age of [60,350,1000])for(const receiveAge of [30,1000]){
+     const sample=JSON.parse(JSON.stringify(two));sample.n=1;const local=sample.rb.find(r=>r[0]===99),remote=sample.rb.find(r=>r[0]===1);
+     Object.assign(A.player,{x:7.4,y:4,th:0,vx:0,vy:0,w:0,tz:0});
+     local[4]=7.2;local[5]=4;local[6]=local[24]=local[25]=local[26]=0;remote[4]=12;remote[5]=6;remote[24]=remote[25]=remote[26]=0;
+     ONL.ph=[];ONL.rtt=0;ONL.lastRx=now-receiveAge;
+     const raw=Int16Array.from([780,400,8]),frame={at:now-age,s:sample,B:raw,H:Uint16Array.from([0])};
+     netDraw(frame,frame,1,0,99,now,.016,[frame]);
+     gapCases.push({age,receiveAge,pen:circleVsBot(A.player,balls[0].x,balls[0].y,BALL_R)?.pen||0,rawX:raw[0],vx:A.player.vx,vy:A.player.vy});
+   }
+   ONL.role=null;SPLIT.client=false;endSplit();return {mid,end,unchanged,reset,velocityFrame,teleport,correctionSpeed,transformError,gapCases,curve:{low,high}};
  });
  console.log(JSON.stringify(result));assert.ok(Math.abs(result.mid.gap)<.015,'robot and touching fuel cannot be drawn hundreds of milliseconds apart');
+ for(const r of result.gapCases){assert.ok(r.pen<1e-7,'visible fuel stays solid during timeline delay and packet gaps: '+JSON.stringify(r));assert.equal(r.rawX,780);assert.equal(r.vx,0);assert.equal(r.vy,0);}
  assert.equal(result.mid.caught,'air');assert.equal(result.mid.catchOwner,false,'a future snapshot cannot capture fuel early');
  assert.ok(result.mid.release>7.8&&result.mid.release<8.8,'release interpolates world positions, never local metres with world metres');
  assert.equal(result.mid.spawn,'hub');assert.equal(result.mid.scored,'air','future scoring cannot hide fuel early');

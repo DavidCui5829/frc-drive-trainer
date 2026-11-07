@@ -1,5 +1,5 @@
-// Reviewed ground steering must preserve UI, other gameplay and room protocols.
-// Exact reversible hunks cover only steering friction and its documentation; no region is exempted.
+// Reviewed ground steering and fuel-display contacts must preserve UI, other gameplay and room protocols.
+// Exact reversible hunks cover steering, compatibility, visible-fuel contact and documentation; no region is exempted.
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';

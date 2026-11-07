@@ -3,6 +3,8 @@
 > unloaded-test concern. Candidate makes steering scrub load/grip dependent and friction dissipative at zero.
 > Branch codex/swerve-ground-review, base6f89765. Numerical regressions pass; full-game/performance/release checks
 > are pending. Use the review's validation section and work/ receipts; do not infer deployment from this note.
+> The wire stress check also reproduced a pre-existing age-gate defect on main. Candidate keeps visible loose fuel
+> solid to the local bumper during delayed snapshots/packet gaps, without speculative impulses. Final wire checks pending.
 
 > **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
 > Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.

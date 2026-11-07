@@ -642,9 +642,10 @@ autos can see whether one works before it goes on the robot.
 
 | Value | Source |
 |---|---|
-| Drive ratio 6.0268:1, steer 287:11, 2 in radius wheels, modules ±10.875 in, kSpeedAt12Volts 5.30 m/s, slip current 120 A, supply 40 A, steer 60 A/35 A, steer kP 80 kD 0.25 | `TunerConstants.java` (copy in `tools/calibration/reference/`) |
+| Drive ratio 6.0268:1, steer 287:11, 2 in radius wheels, modules ±10.875 in, kSpeedAt12Volts 5.30 m/s, slip current 120 A, supply 40 A, steer 60 A/35 A, steer kP 80 kD 0.25 | Current runtime MK5n configuration; the saved `tools/calibration/reference/TunerConstants.java` differs in gains, drive supply limit, speed and module spacing. See the ground-contact review. |
 | MaxAngularRate 0.75 rot/s, 10 % deadband, A brake, B point, LB seed | MK5n `RobotContainer.java` |
-| Drive kV 0.1145 V/rps, kS 0.04 V; steer profile fit (135° in ~107 ms, 45° in ~57 ms) | SysId logs of 2026-10-22 (`tools/calibration/`) |
+| Drive kV 0.1145 V/rps, kS 0.04 V; free steering-profile observations | Unloaded SysId logs of 2026-10-22 (`tools/calibration/`); not ground-motion calibration |
+| Tire grip μ 1.15, stiffness 2600 N/(m/s), rolling resistance 0.05, nominal steering scrub 0.25 V at 55 kg | Retained empirical assumptions; scrub now scales with supported wheel load and grip |
 | 5829: 58.97 kg, 6.905 kg·m², CG 8 in, 27 in frame, 34.6 in over bumpers | Goldfire4-Rookie `Constants.java` + PathPlanner `settings.json`, CAD |
 | 9995: 57.0 kg, 7.8 kg·m², 32.2 × 37.2 in over bumpers (CG height estimated) | Offseason-Kraken (NTX) PathPlanner `settings.json`, AdvantageScope README, CAD |
 | Hood/RPM tables, ferry targets, zones, trench tuck, turret limits −353°..+53°, pushout 0.305/0.1116/0.0824 m, agitation, 0.8/0.5 drive scaling, slapdown behaviour, 3 s slow retract | the two team repos (`awtybots/Goldfire4-Rookie`, `awtybots/Offseason-Kraken` branch NTX) |
