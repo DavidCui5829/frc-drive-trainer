@@ -1,0 +1,66 @@
+# Swerve ground-contact review — November 7, 2026
+
+Owner reports turning/direction changes feel unlike the real robot, and recalls the MK5n logs were taken suspended.
+Work branch: `codex/swerve-ground-review`, base production `6f89765`. Preserve approved UI and all existing gameplay.
+Standing policy: test, commit, push main, deploy main Vercel and Cloudflare; no extra costs or previews.
+
+## Evidence and limits
+
+The October 22 rotation log has only 0.065918 degrees of Pigeon yaw range while encoder-derived chassis speed
+reaches 5.082763 rad/s. Translation and steering logs have yaw ranges of 0.137329 and 0.090637 degrees. This is
+consistent with supported/suspended wheels on a nearly stationary chassis, matching the owner's recollection.
+A restrained chassis cannot be ruled out from these signals alone. Encoder-derived `DriveState/Speeds` is not
+independent ground-motion evidence. Run `python3 tools/calibration/audit_ground.py` to reproduce the whole-file
+ranges without third-party packages. The audit does not fit parameters or compare synchronized maneuvers.
+
+Motor back-EMF/free losses and free steering response can be informed by these logs. Carpet coefficient, loaded
+scrub, traction-current onset, rolling resistance and whole-robot acceleration/yaw response remain estimates.
+The old 2.4% fit refers to a separate simplified steering-profile fit, not a validated full ground simulation.
+
+All robots currently use the same MK5n motor/controller model, with robot-specific mass/inertia/module spacing.
+The saved Goldfire4 code instead describes Vortex drive/NEO550 steering, 3-inch wheels and other gearing.
+Its YAGSL controller disables cosine compensation and chassis discretization. Those are hardware/controller
+differences, not evidence for copying YAGSL PID gains into CTRE-style rotation units. No hardware profile or
+turn-rate cap is silently replaced in this pass. YAGSL's maximum angular speed legitimately comes from maximum
+wheel speed divided by module radius; the generic CTRE template's 0.75 rot/s is a different configuration.
+
+## Root corrections
+
+Previously `physBot` applied identical carpet steering scrub to a loaded and airborne wheel, independent of mass,
+terrain support or grip. The new term scales the existing nominal scrub voltage by each wheel's actual normal
+force and carpet grip. Bearing loss remains when airborne. The nominal 0.25 V at 55 kg / four wheels, mu 1.15 is
+retained as an empirical assumption, not a new measurement. The existing moving-contact fade is retained.
+Load transfer and belly support now affect steering resistance as well as available tire traction.
+
+Steering friction is integrated as a bounded dissipative impulse after motor torque. It removes velocity down
+to zero but cannot reverse the module or add energy near zero, including after a large change in supported load.
+Electrical current limits/power accounting remain in force. This changes the common physics used by the host,
+local driving and client prediction without adding a second network model or changing the wire format.
+
+## Primary references checked
+
+- [WPILib swerve kinematics](https://docs.wpilib.org/en/stable/docs/software/kinematics-and-odometry/swerve-drive-kinematics.html):
+  module geometry, nearest-angle optimization and cosine compensation during direction changes.
+- [CTRE swerve simulation](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/mechanisms/swerve/swerve-simulation.html):
+  its built-in model assumes perfect swerve/no scrub or slip; it is not independent carpet validation.
+- [CTRE builder API](https://v6.docs.ctr-electronics.com/en/stable/docs/api-reference/mechanisms/swerve/swerve-builder-api.html):
+  module locations, steering/drive coupling and robot-specific slip-current calibration.
+- [SDS MK5n manufacturer listing](https://andymark.com/products/sds-mk5n-swerve-module): hardware and steering gearing.
+- [Goldfire4 controller](https://github.com/awtybots/Goldfire4-Rookie/blob/main/src/main/java/frc/robot/subsystems/swervedrive/SwerveSubsystem.java)
+  and fixtures pinned to `c8166f5`: controller flags and hardware mismatch above.
+- [YAGSL SwerveMath](https://broncbotz3481.github.io/YAGSL-Lib/docs/swervelib/math/SwerveMath.html): geometric angular limit.
+
+## Validation and continuation
+
+Completed so far: old source fails the new supported-steering regression; candidate passes it and existing
+drivephysics tests. New tests cover independent load/grip changes, airborne mass independence, dissipative
+friction at either sign/zero, current budgets, continuous angle wrap and optimized 45/90/180-degree changes.
+Full-game checks, performance measurements and production verification are pending; do not claim release yet.
+Raw logs and release receipt go under `work/swerve-ground-2026-11-07/`; update this section after checks.
+
+To calibrate actual feel, capture loaded carpet maneuvers at known mass, wheel tread, module gearing and battery:
+straight launch/coast/brake, 90-degree translation change, forward/reverse, spin-up/spin-down and simultaneous
+translation/rotation. Log requests, individual angle/speed/voltage/current, gyro yaw/rate and an independent
+position reference where available. Separate fit and holdout maneuvers. Compare yaw rise/settling, slip onset,
+direction-change path and stopping distance; do not fit tire parameters to encoder-only odometry.
+Tire laws remain empirical and support quasi-static; no claim of full hardware validation is made.

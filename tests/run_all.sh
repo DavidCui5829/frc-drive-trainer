@@ -25,6 +25,7 @@ unit tests/fuelcadcontact.test.mjs || fail=1
 unit tests/cadsides.test.mjs || fail=1
 unit tests/intakemotionlimit.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
+unit tests/steeringground.test.mjs || fail=1
 unit tests/interior.test.mjs || fail=1
 unit tests/shotcalibration.test.mjs || fail=1
 unit tests/feederrelease.test.mjs || fail=1
@@ -90,6 +91,7 @@ run tests/shots.mjs "$D"
 run tests/trenchstop.mjs "$D"
 run tests/stopshoot.mjs "$D"
 run tests/straightcoast.mjs "$D"
+run tests/swerveresponse.mjs "$D"
 run tests/hubwall.mjs "$D" 5829
 run tests/hubwall.mjs "$D" 9995
 run tests/hood.mjs "$D"

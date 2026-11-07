@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-11-07",
+  "title": "Steering contact on carpet",
+  "items": [
+   "Steering resistance now follows how much weight each wheel carries and its grip on carpet, including over bumps. Airborne wheels no longer receive carpet scrub.",
+   "Low-speed steering friction stops a module cleanly instead of pushing it backward near zero speed.",
+   "The drivetrain model notes now distinguish unloaded motor measurements from estimated carpet behavior. Real loaded driving logs are still needed to calibrate turning feel."
+  ]
+ },
+ {
   "date": "2026-11-06",
   "title": "Field centerline",
   "items": [

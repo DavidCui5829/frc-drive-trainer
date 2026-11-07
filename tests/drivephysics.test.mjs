@@ -32,11 +32,11 @@ if(!process.argv.includes('--motor-only')&&!process.argv.includes('--braking-onl
 for(const command of (process.argv.includes('--braking-only')?[0]:[-12,0,3,12]))for(const speed of (process.argv.includes('--braking-only')?[4]:[-4,0,4])){
  const b=api.make();for(const m of b.mods){m.azv=speed*2*Math.PI;m.vsteer=command;m.vcmd=command;}
  const before=b.mods[0].azv;api.step(b,dt,12.4,true);
- for(const m of b.mods){
+ for(const [i,m] of b.mods.entries()){
   assert.ok(Math.abs(m.I)<=120+1e-9&&m.Isup<=40+1e-9);
   assert.ok(Math.abs(m.sI)<=60+1e-9&&m.sIsup<=35+1e-9);
   // Remove passive bearing/scrub friction to recover the voltage producing steering acceleration.
-  const friction=(api.K.steerFric+api.K.steerScrub)*Math.sign(speed);
+  const friction=(api.K.steerFric+api.K.steerScrub*b.Nw[i]/(55*9.81/4)*(api.S.mu/1.15))*Math.sign(speed);
   const motorVoltage=(m.azv-before)/dt/(2*Math.PI)*api.K.steerKAm+friction;
   assert.ok(Math.abs(motorVoltage)<=60*api.K.steerR+1e-8,'steering torque must obey its stator current limit');
   if(speed===4&&command===3)near(m.sIsup,0); // regeneration must not be counted as positive battery draw

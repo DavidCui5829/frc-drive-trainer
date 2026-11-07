@@ -4,7 +4,8 @@ A browser driver-training simulator for teams 5829 and 9995. You stand behind th
 2026 REBUILT field and drive a swerve robot whose physics come from the real robot code and logs:
 
 - **Drive base:** SDS MK5n R2 with Kraken X60 drive / Kraken X44 steer, simulated from `TunerConstants.java` and fitted to
-  the team's own SysId logs (voltage control, current limits, wheel slip, battery sag, 100 Hz CAN 2.0 timing).
+  the team's own unloaded SysId logs for motor response (voltage control, current limits and 100 Hz CAN 2.0 timing).
+  Ground traction, rolling resistance and loaded steering scrub are empirical models, not carpet-calibrated measurements.
 - **Field:** official FIRST field CAD (REBUILT elements + AndyMark perimeter) for both the visuals and the collision map,
   including the bumps you drive over and the trench you drive under.
 - **Robots:** 5829 (Goldfire4, wide rear shooter + slapdown intake + sliding hopper) and 9995 (Offseason-Kraken, turret +
@@ -1140,6 +1141,13 @@ plane, so test driving over them slowly and fast.
 ---
 
 ## 10. Drivetrain calibration from SysId logs
+
+The October 22 tests show substantial encoder motion with almost no gyro yaw, consistent with suspended tests.
+They constrain motor response, not real carpet acceleration or yaw dynamics. Run
+`python3 tools/calibration/audit_ground.py` for the independent-signal audit. Every robot currently shares the MK5n
+motor/controller model; robot-specific mass, inertia and module locations still apply. See
+[the ground-contact review](docs/SWERVE_GROUND_REVIEW.md) for sources, fixes, hardware differences and the loaded
+maneuvers needed before claiming hardware-calibrated drive feel.
 
 `tools/calibration/` holds the scripts and the three logs (`*.wpilog`, converted from CTRE `.hoot` with the Phoenix
 Tuner / owlet tool) that produced the drive and steer constants:
