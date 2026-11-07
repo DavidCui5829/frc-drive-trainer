@@ -26,6 +26,8 @@ for(const lead of [.6,1.05])for(const compression of [0,.015,.03])for(const yaw 
 for(const a of [0,.3,1.2,Math.PI,-2.5])for(const corner of [false,true]){const f=fixture(),co=Math.cos(a),si=Math.sin(a);f.ref.th=a;f.p.th=a+.2;f.p.x+=co*.32;f.p.y+=si*.32;const lx=f.ref.hx+(corner?.075/Math.sqrt(2):.075),ly=corner?f.ref.hy+.075/Math.sqrt(2):0;f.draw(f.ref.x+co*lx-si*ly,f.ref.y+si*lx+co*ly);assert.ok(f.pen()<1e-7);}
 // Friction, velocities and ownership are server-owned; flight, raised-bumper clearance and uncontacted fuel stay exact.
 {const f=fixture();f.p.x=7.32;const v=[f.p.vx,f.p.vy,f.p.w];f.draw(7.515,4);assert.deepEqual([f.p.vx,f.p.vy,f.p.w],v);f.draw(7.515,4,1.5);near(f.o.x,7.515);f.p.bumperBottom=.3;f.ref.tz=0;f.draw(7.515,4,.08,.2,2);near(f.o.x,7.515);}
+// An airborne predicted bumper cannot drag carpet fuel from an older grounded reference.
+{const f=fixture();f.p.x=7.6;f.p.tz=.4;f.draw(7.485,4);near(f.o.x,7.485);near(f.o.y,4);}
 // A robot respawn must not drag fuel across the field from the previous buffered pose.
 {const f=fixture();f.p.x=12;f.p.vx=0;f.ref.vx=0;f.draw(7.515,4);near(f.o.x,7.515);}
 // The offset unwinds after a release; seeking/ownership changes reset it instead of moving a later unrelated ball.

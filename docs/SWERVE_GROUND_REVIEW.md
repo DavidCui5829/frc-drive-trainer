@@ -21,6 +21,8 @@ supply 70 A versus 40 A, speed 5.12 versus 5.30 m/s, module offsets 10.75 versus
 documented provenance differences; runtime limits are retained rather than guessed from a potentially older file.
 
 All robots currently use the same MK5n motor/controller model, with robot-specific mass/inertia/module spacing.
+The owner explicitly confirmed on November 7: keep every current robot on MK5n swerve for now. Hardware
+differences below are provenance notes, not an instruction to switch team robots to their real motor profiles.
 The saved Goldfire4 code instead describes Vortex drive/NEO550 steering, 3-inch wheels and other gearing.
 Its YAGSL controller disables cosine compensation and chassis discretization. Those are hardware/controller
 differences, not evidence for copying YAGSL PID gains into CTRE-style rotation units. No hardware profile or
@@ -68,6 +70,8 @@ The pair solver retains its 24-pass bound and now exits on its original 0.5 mm c
 stopping unconditionally after eight unblocked passes. This avoids residual row overlap after a large correction.
 New regressions cover all four entry sides, three headings, three compression amounts, multiple rows and two
 latency leads, plus no early fuel movement and separated rows. They fail before the entry-side correction.
+Both buffered and current bumper heights must overlap the fuel before entry-side anchoring: an airborne
+predicted robot cannot drag carpet fuel from an older grounded reference. The regression covers that case too.
 
 ## Primary references checked
 
