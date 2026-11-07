@@ -257,6 +257,7 @@ body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 .lby-slot small{grid-column:2/4;color:var(--fg-2);font-size:13px}.lby-slot .tags{display:flex;gap:4px}
 .lby-slot .tag{font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:4px;background:#24302a;color:#cfd8d2}.lby-slot .tag.you{background:var(--gold);color:#16130a}
 .lby-slot.me{border-color:var(--gold);box-shadow:inset 3px 0 0 var(--gold)}
+.lby-kick{all:unset;cursor:pointer;font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:4px;border:1px solid var(--stroke);color:var(--fg-2)}.lby-kick:hover,.lby-kick.sure{border-color:#d9534f;color:#ff8a85}
 .lby-slot.open{cursor:pointer;background:transparent;border-style:dashed;color:var(--fg-3)}.lby-slot.open b{color:var(--fg-3);font-weight:500}
 .lby-slot.open:hover:not(:disabled){border-color:var(--gold);color:#ecebe7}.lby-slot.open:hover:not(:disabled) b{color:#ecebe7}.lby-slot.open:disabled{cursor:default;opacity:.6}
 .lby-me{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:14px;align-items:center;padding:12px;border-radius:10px;background:var(--s-1);border:1px solid var(--stroke)}
@@ -741,6 +742,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-stat" id="netLobbyStat"></div>
           <div class="netchk netwhy" id="netWhy" hidden></div>
           <div class="mhint" id="netLobbyHint" style="margin-top:0"></div>
+          <div class="netrow lby-rules" id="netRules"><span class="mlab">Fouls</span><b id="netFoulsTxt">On</b><button class="mlink" id="netFouls" hidden>Turn off</button></div>
           <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
           <div class="lby-teams" id="netSlots"></div>
           <div class="lby-me"><canvas id="onPrevL" width="300" height="170"></canvas>
@@ -3127,7 +3129,7 @@ const refOf=b=>refBots().find(r=>r.b===b);
 // al: the alliance that committed it; points go to the other one in a match. Splitscreen and online only: single player
 // has no fouls (nothing called, shown or counted; the defender still keeps its pin count to back off in time).
 // window.__refSolo turns them on in single player for the referee tests.
-const refOn=()=>!!SPLIT||!!window.__refSolo;
+const refOn=()=>!!SPLIT&&!(SPLIT.online&&ONL.fouls===false)||!!window.__refSolo;   // an online room's host can turn fouls off (netSetFouls)
 function foul(kind,rule,why,al,who,r){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
   const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');REF.last=msg;
@@ -5899,7 +5901,8 @@ function netLoad(cb,i){i=i||0;if(window.Peer)return cb();const sc=document.creat
   sc.onerror=()=>{sc.remove();if(i+1<PEERJS_URLS.length)netLoad(cb,i+1);else if(ONL.pend)netFail('Could not load the connection library. Check the internet connection.');};document.head.appendChild(sc);}
 function netSay(t){const el=$('netStatus');if(el)el.textContent=t;}
 function netCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c;}
-function netInfo(){const c=startCfg();return {auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+function netCid(){try{let c=localStorage.getItem('drivetrainer5829cid');if(!c){c=Math.random().toString(36).slice(2,14);localStorage.setItem('drivetrainer5829cid',c);}return c;}catch(e){return netCid.s||(netCid.s=Math.random().toString(36).slice(2,14));}}   // this browser, so a host can keep a removed driver out
+function netInfo(){const c=startCfg();return {cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6049,7 +6052,7 @@ function netSeat(d){const taken=new Set(SPLIT.c.filter(c=>!c.ghost).map(c=>c.S.a
 function netHost(code0){const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true);ONL.pend='host';ONL.try=()=>netHost();if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
   netLoad(()=>netIce(ice=>{if(ONL.pend!=='host')return;pvLoadAll();const code=code0||netCode();let peer;
     try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open',re?'Reopening room '+code+'…':'Opening a room…');
-    peer.on('open',()=>{if(ONL.peer!==peer)return;ONL.rehostUntil=0;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
+    peer.on('open',()=>{if(ONL.peer!==peer)return;ONL.rehostUntil=0;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netRoomRestore();netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
     peer.on('error',e=>{if(ONL.peer!==peer)return;
       if(e.type==='unavailable-id'){try{peer.destroy();}catch(x){}ONL.peer=null;   // code in use: the old room is still closing (reload) or another room has it
         if(re&&Date.now()<ONL.rehostUntil)setTimeout(()=>{if(ONL.pend==='host')netHost(code);},1500);else setTimeout(()=>{if(ONL.pend==='host'){if(re)toast('Room '+code+' was still taken, so a new room was opened. Share the new code.',true);ONL.rehostUntil=0;netHost();}},200);return;}
@@ -6071,13 +6074,13 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0});}catch(e){}netRoster();toast(c.name+' joined');};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;
-  if(d.t==='hello'){netHello(conn,d);return;}
+  if(d.t==='hello'){conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
   if(d.t==='in'){netInQueue(c,d);netBgKick();return;}
   if(d.t==='pref'){netPref(c,d);return;}
-  if(d.t==='lead'){if(ONL.server&&c===netLeader())netLeadDo(d.a);return;}   // a server room's leader: start / restart / end the match
+  if(d.t==='lead'){if(ONL.server&&c===netLeader())netLeadDo(d.a,d);return;}   // a server room's leader: start / restart / end the match
   if(d.t==='bye'){try{conn.close();}catch(e){}netHostDrop(conn);}}
 function netHostDrop(conn){const c=ONL.conns.get(conn);ONL.conns.delete(conn);if(c&&SPLIT&&SPLIT.c.includes(c)){netDropCtx(c);toast(c.name+' left');netRoster();}}
 // lobby changes from a joiner: name, starting spot, seat
@@ -6098,7 +6101,7 @@ function netReseat(c,al,st){if(match.on){if(c===SPLIT.c[0])toast('Change seats b
 function netRosterNow(){if(!SPLIT)return [];
   if(ONL.role==='host'){const lead=netLeader();return SPLIT.c.filter(c=>!c.ghost).map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),route:c===SPLIT.c[0]?'':c.route||'',host:c===SPLIT.c[0],lead:c===lead,me:c===SPLIT.c[0]}));}
   return ONL.roster.map(r=>Object.assign({},r,{me:r.id===ONL.me,ping:r.id===ONL.me?Math.round(ONL.rtt):r.ping,route:r.id===ONL.me?ONL.route||r.route:r.route}));}
-function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performance.now();ONL.roster=netRosterNow().map(r=>{const o=Object.assign({},r);delete o.me;return o;});netBroadcast({t:'roster',r:ONL.roster,code:ONL.code});netUi();if(typeof roomsPublish==='function')roomsPublish(false);}
+function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performance.now();ONL.roster=netRosterNow().map(r=>{const o=Object.assign({},r);delete o.me;return o;});netBroadcast({t:'roster',r:ONL.roster,code:ONL.code,fouls:ONL.fouls!==false});netUi();if(typeof roomsPublish==='function')roomsPublish(false);}
 // a joiner's controls on the host (dropped to neutral if nothing arrives for a second)
 /* the host's jitter buffer for each joiner's controls: a relay delivers them late and in bursts, and applied as they came
    the host's copy of the joiner's robot drove on old controls through every hold-up, went somewhere the joiner's own
@@ -6177,11 +6180,19 @@ function wsConn(sendRaw){const L={},c={open:false,ws:true,closed:false,
 // the room's leader (server rooms): the driver who has been in it longest
 function netLeader(){if(!ONL.server||!SPLIT)return null;let b=null;for(const c of SPLIT.c)if(!c.ghost&&(!b||c.netId<b.netId))b=c;return b;}
 function netAmLead(){if(ONL.role!=='client')return false;const me=netRosterNow().find(r=>r.me);return !!(me&&me.lead);}
-function netLeadDo(a){if(ONL.role!=='host')return;if(a==='start'){if(match.on)$('b-match').click();$('b-match').click();netBroadcast({t:'go'});}else if(a==='end'&&match.on)netEndMatch();netRoster();}
+function netLeadDo(a,d){if(ONL.role!=='host')return;if(a==='start'){if(match.on)$('b-match').click();$('b-match').click();netBroadcast({t:'go'});}else if(a==='end'&&match.on)netEndMatch();
+  else if(a==='fouls')netSetFouls(!!(d&&d.v));else if(a==='kick'&&d){const L=netLeader();if(!L||L.netId!==d.id)netKick(+d.id);}netRoster();}
+/* the room's rules, run by the host (a server room's leader asks it): fouls on or off (between matches), and removing a
+   driver, who can't rejoin this room from that browser. Kept across the host's page reloading the room (robot change). */
+function netRoomSave(){try{sessionStorage.setItem('drivetrainer5829rules',JSON.stringify({code:ONL.code,fouls:ONL.fouls!==false,kicked:[...(ONL.kicked||[])]}));}catch(e){}}
+function netRoomRestore(){ONL.fouls=true;ONL.kicked=new Set();try{const r=JSON.parse(sessionStorage.getItem('drivetrainer5829rules')||'null');if(r&&r.code===ONL.code){ONL.fouls=r.fouls!==false;ONL.kicked=new Set(r.kicked||[]);}}catch(e){}}
+function netSetFouls(on){if(ONL.role!=='host'||match.on&&!match.over)return;ONL.fouls=!!on;if(!on)resetReferee();netRoomSave();netRoster();toast('Fouls '+(on?'on':'off')+' for this room');}
+function netKick(id){if(ONL.role!=='host')return;for(const [conn,c] of ONL.conns){if(c.netId!==id||c===SPLIT.c[0]||c.ghost)continue;if(conn._cid){ONL.kicked.add(conn._cid);netRoomSave();}
+    try{conn.send({t:'bye',why:'The host removed you from the room.'});}catch(e){}const name=c.name;setTimeout(()=>{try{conn.close();}catch(e){}netHostDrop(conn);},300);toast(name+' was removed from the room');return;}}
 // ---- the server's page for one room ----
 function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;
   try{sock=new WebSocket(relay);}catch(e){console.error('server relay',e);return;}sock.binaryType='arraybuffer';const conns=new Map();ONL.serverSock=sock;
-  sock.onopen=()=>{netBegin('host');const A=SPLIT.c[0];A.ghost=true;A.name=S.driverName||'Server';ONL.code=code;spawnPlayer();ctxSave(A);netBgClock(true);closeMenu();netRoster();
+  sock.onopen=()=>{netBegin('host');const A=SPLIT.c[0];A.ghost=true;A.name=S.driverName||'Server';ONL.code=code;netRoomRestore();spawnPlayer();ctxSave(A);netBgClock(true);closeMenu();netRoster();
     sock.send(JSON.stringify({t:'ready',code}));netServerPeer(code);
     let t0=simTime,w0=performance.now();setInterval(()=>{const w=performance.now(),rate=(simTime-t0)/Math.max(0.001,(w-w0)/1000);t0=simTime;w0=w;   // rate: simulated seconds per real second (1 = keeping up)
       const n=netRosterNow().length;if(!n&&match.on){$('b-match').click();splitReset();netUi();}   // everyone left mid-match: back to waiting, so the room is free again
@@ -6285,7 +6296,7 @@ function netClientData(d,receivedAt){if(!d)return;
       if(d.m){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
   if(d.t==='bye'){const m=d.why||'The host refused the connection.';ONL.retryUntil=0;const live=netLive();netLeave(true);netSay(m);if(live){toast(m,true);if(!menuOpen)openMenu();nav('online');}return;}
   if(d.t==='brb'){ONL.retryUntil=Date.now()+120000;ONL.retryCode=ONL.code;toast((ONL.hostName||'The host')+' is changing robots. Reconnecting…');return;}
-  if(d.t==='roster'){ONL.roster=d.r||[];if(SPLIT)for(const c of SPLIT.c.slice(1)){const r=ONL.roster.find(x=>x.id===c.netId);if(r)c.name=r.name;}netUi();return;}
+  if(d.t==='roster'){ONL.roster=d.r||[];ONL.fouls=d.fouls!==false;if(SPLIT)for(const c of SPLIT.c.slice(1)){const r=ONL.roster.find(x=>x.id===c.netId);if(r)c.name=r.name;}netUi();return;}
   if(d.t==='seat'&&SPLIT){const A=SPLIT.c[0];netInCtx(A,()=>{const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;if(ch)rebuildRobots();if(!match.on){spawnPlayer();if(hasMech())resetMech();}});saveS();buildSigns();netUi();drawStart();return;}
   if(d.t==='go'){if(menuOpen&&mScreen==='online'&&!settingsOpen())closeMenu();else toast('The match started');return;}
   if(d.t==='room'){toRoom();toast('The host ended the match');return;}
@@ -6520,7 +6531,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);
-  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
@@ -6682,17 +6693,21 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
   $('netName').textContent=$('netName2').textContent=S.driverName||'no name yet';netShowWait();
   $('netPubRow').hidden=!host;$('netPub').checked=roomsPubOn();
   if(!live)return;$('netCodeOut').textContent=ONL.code||'····';
-  const R=netRosterNow(),n=R.length,lock=match.on;
+  const R=netRosterNow(),n=R.length,lock=match.on,run=host||netAmLead();   // run: this driver runs the room (host, or a server room's leader)
   $('netLobbyStat').innerHTML=host?`You're hosting · <b>${n}</b> of ${NET_MAX} drivers · keep this page open, it runs the match`:`In <b>${esc(ONL.hostName||'the host')}</b>'s room · <b>${Math.round(ONL.rtt)}</b> ms to the host`;
   let h='';for(const al of ['blue','red']){h+=`<div class="lby-al ${al}"><div class="lby-alh">${al==='red'?'Red':'Blue'} alliance</div>`;
     for(const st of [1,2,3]){const r=R.find(x=>x.al===al&&x.st===st);
-      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.lead?'<span class="tag">Leader</span>':''}${r.me?'<span class="tag you">You</span>':''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||!r.route?'':' · '+r.route}</small></div>`;
+      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.lead?'<span class="tag">Leader</span>':''}${r.me?'<span class="tag you">You</span>':''}${run&&!r.me&&!r.host?`<button class="lby-kick" data-kick="${r.id}" title="Remove ${esc(r.name)} from the room">Remove</button>`:''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||!r.route?'':' · '+r.route}</small></div>`;
       else h+=`<button class="lby-slot open" data-al="${al}" data-st="${st}"${lock?' disabled':''}><span class="n">${st}</span><b>Open</b><span class="tags"></span><small>${lock?'Match running':'Move here'}</small></button>`;}
     h+='</div>';}
   const why=host?[...new Set(SPLIT.c.filter(c=>c.why).map(c=>c.why))]:ONL.why?[ONL.why]:[],wel=$('netWhy');
   const wh=why.length?`<div><b>Relay link</b>${host&&SPLIT.c.length>2?' (to '+esc(SPLIT.c.filter(c=>c.why).map(c=>c.name).join(', '))+')':''}: ${why.map(w=>esc(NET_WHY[w])).join(' ')}</div>`+(why.includes('hidden')&&!NET_LANOK?'<button class="mlink" data-lan="1">Allow LAN links</button>':''):'';
   wel.hidden=!wh;if(wel.dataset.h!==wh){wel.innerHTML=wh;wel.dataset.h=wh;const a=wel.querySelector('[data-lan]');if(a)a.onclick=()=>netLanAllow(()=>{wel.dataset.h='';netUi();});}
-  const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));}
+  const el=$('netSlots');if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;el.querySelectorAll('.lby-slot.open').forEach(b=>b.onclick=()=>netAskSeat(b.dataset.al,+b.dataset.st));
+    // two clicks: Remove, then Remove? within 3 s
+    el.querySelectorAll('.lby-kick').forEach(b=>b.onclick=e=>{e.stopPropagation();if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Remove?';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('sure');b.textContent='Remove';},3000);return;}
+      const id=+b.dataset.kick;if(ONL.role==='host')netKick(id);else netSend({t:'lead',a:'kick',id});b.disabled=true;b.textContent='Removing…';});}
+  {const off=ONL.fouls===false;$('netFoulsTxt').textContent=off?'Off':'On';const fb=$('netFouls');fb.hidden=!run;fb.disabled=lock;fb.textContent=off?'Turn on':'Turn off';fb.title=lock?'Change it between matches':'';}
   const k=rkey(),I=RINFO[k];$('lbyRob').innerHTML=`<b>${esc(I.num)}</b><span>${esc(I.name)}</span>`;
   document.querySelectorAll('#lbyRobs button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});
   $('netSwitch').disabled=lock;$('netMatch').hidden=!(host||netAmLead())||match.on&&!match.over;$('netFree').hidden=true;$('b-match').hidden=netLive();$('netMatch').textContent=match.on?'Restart match':'Start match';
@@ -6709,6 +6724,7 @@ $('netCancel').onclick=()=>{netLeave();netSay('Stopped.');};
 $('netRoomsRefresh').onclick=()=>roomsFetch();$('netChkGo').onclick=()=>netCheckRun();
 $('netPub').onchange=e=>{try{localStorage.setItem('drivetrainer5829room',e.target.checked?'1':'0');}catch(x){}roomsPublish(true);};$('netRetry').onclick=()=>{$('netRetryRow').hidden=true;if(ONL.try)ONL.try();};
 $('netLeaveB').onclick=()=>{netLeave();netSay('You left the room.');};$('netDrive').onclick=()=>closeMenu();
+$('netFouls').onclick=()=>{const on=ONL.fouls===false;if(ONL.role==='host')netSetFouls(on);else if(netAmLead())netSend({t:'lead',a:'fouls',v:on});};
 $('netRename').onclick=()=>openNameDlg();$('netRename2').onclick=()=>openNameDlg();$('netSwitch').onclick=()=>netSwitchAl();
 $('netCopyCode').onclick=()=>netCopy(ONL.code,'Room code');$('netCopyLink').onclick=()=>netCopy(netLink(),'Invite link');
 $('netMatch').onclick=()=>{if(ONL.role!=='host'){if(netAmLead()){netSend({t:'lead',a:'start'});closeMenu();}return;}if(match.on)$('b-match').click();$('b-match').click();netBroadcast({t:'go'});closeMenu();};

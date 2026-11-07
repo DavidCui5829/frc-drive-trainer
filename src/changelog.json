@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-07",
+  "title": "Room rules",
+  "items": [
+   "Online rooms: the host (or a server room's leader) can turn fouls off or on for the room, between matches (Fouls, in the room screen). Everyone in the room sees the setting.",
+   "Online rooms: the host (or a server room's leader) can remove a driver: Remove on their slot, then Remove? to confirm. A removed driver can't rejoin that room from the same browser."
+  ]
+ },
+ {
   "date": "2026-11-06",
   "title": "Field centerline",
   "items": [
