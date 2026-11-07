@@ -58,6 +58,17 @@ relaxed. A separate `--clock-lag` case shifts the mapped host clock by 300 ms un
 Direct `netDraw` regressions cover snapshot ages 60/350/1000 ms, fresh and missing receipts, unchanged raw fuel
 samples and zero added velocity. On old main the delayed-snapshot contact assertion fails; candidate passes.
 
+The longer loss window then exposed a second pre-existing contact weakness: a buffered ball compressed into
+the bumper by the allowed 3 cm could exceed the old 4 cm anchor test (which also included a 1.5 cm contact
+margin). A later row crossed by the prediction had no buffered contact yet. Nearest-face ejection could send
+either through the rear. The anchor allowance now includes existing foam give, contact margin and centimetre
+rounding. For a true predicted overlap, the buffered robot's exterior side supplies the exit direction; fuel
+that the immediate bumper has not reached is unchanged. Existing clearance and discontinuity guards remain.
+The pair solver retains its 24-pass bound and now exits on its original 0.5 mm convergence target instead of
+stopping unconditionally after eight unblocked passes. This avoids residual row overlap after a large correction.
+New regressions cover all four entry sides, three headings, three compression amounts, multiple rows and two
+latency leads, plus no early fuel movement and separated rows. They fail before the entry-side correction.
+
 ## Primary references checked
 
 - [WPILib swerve kinematics](https://docs.wpilib.org/en/stable/docs/software/kinematics-and-odometry/swerve-drive-kinematics.html):

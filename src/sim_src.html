@@ -6400,11 +6400,22 @@ function netBumperFuel(o,local,reference,decay){
   let x=bx+(o.nContactX||0)*decay,y=by+(o.nContactY||0)*decay;
   // A ball already touching the buffered host bumper must stay on that same face, even if the predicted bumper
   // has advanced beyond its centre. A nearest-face ejection alone would send it out through the back instead.
-  if(reference&&!reference.jump&&Math.abs(bx-reference.x)<reference.hx+reference.hy+BALL_R&&Math.abs(by-reference.y)<reference.hx+reference.hy+BALL_R&&o.z+BALL_R>(reference.tz||0)+(local.bumperBottom??.03)&&o.z-BALL_R<(reference.tz||0)+(local.bumperBottom??.03)+.127&&Math.hypot(local.x-reference.x,local.y-reference.y)<=.25+.6*(Math.max(Math.hypot(local.vx||0,local.vy||0),Math.hypot(reference.vx||0,reference.vy||0))+(local.hx+local.hy)*Math.max(Math.abs(local.w||0),Math.abs(reference.w||0)))){
+  if(reference&&!reference.jump&&((Math.abs(bx-reference.x)<reference.hx+reference.hy+BALL_R&&Math.abs(by-reference.y)<reference.hx+reference.hy+BALL_R)||(Math.abs(x-local.x)<local.hx+local.hy+BALL_R&&Math.abs(y-local.y)<local.hx+local.hy+BALL_R))&&o.z+BALL_R>(reference.tz||0)+(local.bumperBottom??.03)&&o.z-BALL_R<(reference.tz||0)+(local.bumperBottom??.03)+.127&&Math.hypot(local.x-reference.x,local.y-reference.y)<=.25+.6*(Math.max(Math.hypot(local.vx||0,local.vy||0),Math.hypot(reference.vx||0,reference.vy||0))+(local.hx+local.hy)*Math.max(Math.abs(local.w||0),Math.abs(reference.w||0)))){
     const r=circleVsBot(reference,bx,by,BALL_R+.015);
-    if(r&&r.pen<.04){const a=local.th-reference.th,co=Math.cos(a),si=Math.sin(a),dx=bx-reference.x,dy=by-reference.y;
+    if(r&&r.pen<=PIN_SQ+.015+.01){const a=local.th-reference.th,co=Math.cos(a),si=Math.sin(a),dx=bx-reference.x,dy=by-reference.y; // foam give + contact margin + snapshot rounding
       const tx=local.x+co*dx-si*dy,ty=local.y+si*dx+co*dy,nx=-r.nx*co+r.ny*si,ny=-r.nx*si-r.ny*co,push=(tx-x)*nx+(ty-y)*ny;
       if(push>0){x+=nx*push;y+=ny*push;}}
+    else if(circleVsBot(local,x,y,BALL_R)){
+      // The prediction can cross a later row before that row touches the buffered bumper. Keep its entry
+      // side from the reference frame rather than ejecting it through the nearest (possibly rear) face.
+      // Only an actual overlap is projected: distant fuel is never carried ahead of the bumper.
+      const cr=Math.cos(reference.th),sr=Math.sin(reference.th),dx=bx-reference.x,dy=by-reference.y;
+      const rx=dx*cr+dy*sr,ry=-dx*sr+dy*cr,nx=rx-clamp(rx,-reference.hx,reference.hx),ny=ry-clamp(ry,-reference.hy,reference.hy);
+      const co=Math.cos(local.th),si=Math.sin(local.th),lx=(x-local.x)*co+(y-local.y)*si,ly=-(x-local.x)*si+(y-local.y)*co;
+      const tx=nx>0?(local.hx+BALL_R-lx)/nx:nx<0?(-local.hx-BALL_R-lx)/nx:Infinity;
+      const ty=ny>0?(local.hy+BALL_R-ly)/ny:ny<0?(-local.hy-BALL_R-ly)/ny:Infinity,t=Math.min(tx,ty);
+      if(Number.isFinite(t)&&t>=0){x+=(co*nx-si*ny)*t;y+=(si*nx+co*ny)*t;}
+    }
   }
   o.x=x;o.y=y;netBumperFuelSolid(o,local);o.nContactX=o.x-bx;o.nContactY=o.y-by;
 }
@@ -6426,7 +6437,7 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
   if(!active)return;const diameter=BALL_R*2;
   // Speculative bumper contacts must not stack a row of delayed fuel at one point on the bumper. Relax only pairs
   // affected by those contacts, then reapply the actual bumper/field constraints. Host samples remain untouched.
-  for(let pass=0;pass<24;pass++){let error=0,blocked=false;
+  for(let pass=0;pass<24;pass++){let error=0;
     for(let i=0;i<loose.length;i++){const a=loose[i];if(Math.abs(a.nContactX||0)+Math.abs(a.nContactY||0)<1e-6)continue;
       for(let j=0;j<loose.length;j++){const b=loose[j];if(j===i||j<i&&Math.abs(b.nContactX||0)+Math.abs(b.nContactY||0)>1e-6)continue;
         let dx=a.x-b.x,dy=a.y-b.y;const dz=a.z-b.z;if(Math.abs(dx)>=diameter||Math.abs(dy)>=diameter||Math.abs(dz)>=diameter)continue;
@@ -6436,8 +6447,8 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
         a.nContactX=a.x-a.nX;a.nContactY=a.y-a.nY;b.nContactX=b.x-b.nX;b.nContactY=b.y-b.nY;
       }
     }
-    for(const o of loose)if(Math.abs(o.nContactX||0)+Math.abs(o.nContactY||0)>1e-6){netBumperFuelSolid(o,local,o.nContactBlocked);o.nContactX=o.x-o.nX;o.nContactY=o.y-o.nY;if(o.nContactBlocked)blocked=true;}
-    if(pass>=1&&(error<.0005||pass>=7&&!blocked))break;
+    for(const o of loose)if(Math.abs(o.nContactX||0)+Math.abs(o.nContactY||0)>1e-6){netBumperFuelSolid(o,local,o.nContactBlocked);o.nContactX=o.x-o.nX;o.nContactY=o.y-o.nY;}
+    if(pass>=1&&error<.0005)break;
   }
 }
 function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
