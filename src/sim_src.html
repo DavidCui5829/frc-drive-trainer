@@ -896,7 +896,7 @@ const $=id=>document.getElementById(id);
 /* ---------------- settings ---------------- */
 const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
-  speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
+  speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
@@ -1368,7 +1368,7 @@ function applyRequest(b){
   if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
     const ms=S.speedAt12;
-    if(!b.isPlayer||RP.kind==='none'){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}
+    if(!b.isPlayer){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}   // a driven robot's deadzone is in teleopShape
     if(S.fieldCentric||!b.isPlayer){
       const op=b.isPlayer?(S.alliance==='red'?Math.PI:0)+(camMode==='chase'&&look.chaseFront?Math.PI:0):0;   // the chase view flipped to face the robot: field-oriented driving flips with it, so pushing up still drives away from the camera
       const fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
@@ -3280,7 +3280,7 @@ let stick={lx:0,ly:0,rx:0,a:false,b:false};
 function pollInput(dt){
   const gp=readPad();
   const slow=(kAlt('ShiftRight')||kdA('slow'))?0.5:1;
-  const tgt={lx:((kdA('right')?1:0)-(kdA('left')?1:0))*slow,ly:((kdA('back')?1:0)-(kdA('fwd')?1:0))*slow,rx:((kdA('rotR')||kAlt('KeyL')||kAlt('ArrowRight')?1:0)-(kdA('rotL')||kAlt('KeyJ')||kAlt('ArrowLeft')?1:0))*slow};
+  const tgt={lx:(kdA('right')?1:0)-(kdA('left')?1:0),ly:(kdA('back')?1:0)-(kdA('fwd')?1:0),rx:(kdA('rotR')||kAlt('KeyL')||kAlt('ArrowRight')?1:0)-(kdA('rotL')||kAlt('KeyJ')||kAlt('ArrowLeft')?1:0)};
   const dk=5*Math.max(0,dt);for(const k of ['lx','ly','rx'])kb[k]+=clamp(tgt[k]-kb[k],-dk,dk);
   let lx=kb.lx,ly=kb.ly,rx=kb.rx,a=kdA('brake'),b=false;
   if(gp){
@@ -3311,7 +3311,7 @@ function pollInput(dt){
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
   if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
-  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;
+  {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
@@ -3870,8 +3870,17 @@ function robotPeriodic(){
     player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)};
   }
 }
-// YAGSL SwerveInputStream.deadband (team robots): per axis, rescaled so output starts at 0 at the band edge (no jump, no drift)
-function dbAxis(v){if(RP.kind==='none')return v;const d=(S.deadband||10)/100,a=Math.abs(v);return a<=d?0:Math.sign(v)*(a-d)/(1-d);}
+/* The robot code's joystick drive, as most FRC teams write it (WPILib MathUtil.applyDeadband on the stick's distance from
+   centre, AdvantageKit's DriveCommands.joystickDrive): a round deadzone rescaled so speed starts at 0 at its edge, the
+   stick's direction kept exactly, then the response curve on that distance (squared by default: fine control low, full
+   speed at full stick). The old per-axis deadzone (YAGSL) snapped the direction to the axes, up to 11 degrees off at half
+   stick, and orbits came out as octagons. Rotation: the same deadzone and curve on its own axis. A stick past its gate
+   (keyboard diagonals) counts as full. slow: output scale (slow mode halves speed, not the stick). */
+function teleopShape(lx,ly,rx,slow){const d=clamp((S.deadband??10)/100,0,0.5),p=S.stickCurve==='linear'?1:S.stickCurve==='cubic'?3:2,k0=slow??1;
+  const db=v=>{const a=Math.abs(v);return a<=d?0:Math.sign(v)*Math.min(1,(a-d)/(1-d));};
+  const m=Math.hypot(lx,ly),o={lx:0,ly:0,rx:0};
+  if(m>1e-9){const k=Math.pow(db(Math.min(m,1)),p)/m*k0;o.lx=lx*k;o.ly=ly*k;}
+  const r=db(clamp(rx,-1,1));o.rx=Math.sign(r)*Math.pow(Math.abs(r),p)*k0;return o;}
 function seed(){const op=S.alliance==='red'?Math.PI:0;player.offset=player.th-op;toast('Heading reset');}
 
 /* ---------------- simulation loop ---------------- */
@@ -5634,6 +5643,7 @@ const SCHEMA=[
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
+  {k:'stickCurve',l:'Stick response',t:'select',o:[['squared','Squared · most teams (AdvantageKit)'],['linear','Linear · CTRE and YAGSL templates'],['cubic','Cubic · finest low-speed control']],hint:'How far you push a stick against how fast the robot goes or turns. Full stick is always full speed. Squared: half stick is a quarter speed, for fine control near targets.'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
@@ -5669,7 +5679,7 @@ const SCHEMA=[
   {k:'padSel',l:'Device',t:'device'},
   {k:'padFlip',l:'Flip A / B and X / Y',t:'check',hint:'For Nintendo-style layouts.'},
   {k:'rumbleStr',l:'Rumble strength',t:'range',min:0,max:100,step:5,u:'%',off:true},
-  {k:'deadband',l:'Stick deadzone',t:'range',min:0,max:20,step:1,u:'%',hint:'Rescaled per axis like YAGSL deadband(0.1). Raise it if the robot creeps with the sticks released.'},
+  {k:'deadband',l:'Stick deadzone',t:'range',min:0,max:20,step:1,u:'%',hint:'Round, measured from the centre (WPILib applyDeadband), so it never bends your direction. Speed starts at 0 at its edge. Raise it if the robot creeps with the sticks released.'},
   {k:'rotAxis',l:'Rotation stick axis',t:'select',o:[['2','Axis 2 (standard)'],['3','Axis 3'],['4','Axis 4']]},
   {g:'Buttons',tab:'controller'},
   {k:'_padmap',t:'padmap'},
@@ -5754,7 +5764,7 @@ addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller
 addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
 $('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event. Change robot or field under Settings.';
-$('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus.';
+$('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus. Sticks go through the usual FRC teleop drive: a round deadzone rescaled from its edge, then the stick response curve (Settings), into a CTRE field-centric request (discretized, desaturated, module flip and cosine scaling).';
 
 /* ---------------- loading screen: hold the menu until everything is in, so the game opens fully rendered ---------------- */
 const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
@@ -5835,7 +5845,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   else gp=pads.length>=2?pads[c.i]:(pads.length===1&&c.i===1?pads[0]:null);
   c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';c.gp=gp;if(c.i===0)pad.gp=gp;
   const p1=c.i===0,kd=k=>useKb&&keys.has(k),slow=p1&&kd('z')?0.5:1;
-  const tgt=p1?{lx:((kd('d')?1:0)-(kd('a')?1:0))*slow,ly:((kd('s')?1:0)-(kd('w')?1:0))*slow,rx:((kd('e')||kd('l')?1:0)-(kd('q')||kd('j')?1:0))*slow}
+  const tgt=p1?{lx:(kd('d')?1:0)-(kd('a')?1:0),ly:(kd('s')?1:0)-(kd('w')?1:0),rx:(kd('e')||kd('l')?1:0)-(kd('q')||kd('j')?1:0)}
               :{lx:(kd('arrowright')?1:0)-(kd('arrowleft')?1:0),ly:(kd('arrowdown')?1:0)-(kd('arrowup')?1:0),rx:(kd('.')||kd('>')?1:0)-(kd(',')||kd('<')?1:0)};
   const dk=5*Math.max(0,dt);for(const k of ['lx','ly','rx'])c.kb[k]+=clamp(tgt[k]-c.kb[k],-dk,dk);
   let lx=c.kb.lx,ly=c.kb.ly,rx=c.kb.rx,a=p1?kd('x'):kd('/'),b=false;
@@ -5845,7 +5855,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
     const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
-  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
+  {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);

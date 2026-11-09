@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-09",
+  "title": "Driving like real FRC robot code",
+  "items": [
+   "Sticks now go through the joystick drive most FRC teams run: a round deadzone measured from the centre, so the robot always drives exactly the way you point the stick (the old deadzone pulled you onto straight lines: up to 11 degrees off at half stick, and circles around a target came out as octagons).",
+   "New Settings > Driving > Stick response. Squared (the default, like AdvantageKit and many top teams): half stick is a quarter speed, for fine control near targets. Linear matches the CTRE and YAGSL templates; Cubic gives the finest low-speed control. Full stick is still full speed and full spin. Slow mode now halves the robot's speed."
+  ]
+ },
+ {
   "date": "2026-11-07",
   "title": "Room rules",
   "items": [
