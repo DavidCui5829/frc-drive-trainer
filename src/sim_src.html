@@ -897,7 +897,7 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
@@ -3906,7 +3906,7 @@ function step(){
   // battery (roboRIO brownout at 6.75 V)
   I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;
   battery.ah+=I*PH/3600;
-  const voc=K.Voc-0.18*battery.ah;
+  const voc=K.Voc-(S.batDrain?0.18*battery.ah:0);   // Battery drains (off by default): the charge used lowers the voltage
   battery.V=voc-battery.Isum*S.battR/1000;
   if(S.brownout&&!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('Brownout',true);}if(!S.brownout)battery.brown=false;   // brownout is a setting, off by default
   if(battery.brown&&battery.V>7.5&&simTime-battery.brownT>0.1)battery.brown=false;
@@ -5668,7 +5668,8 @@ const SCHEMA=[
   {k:'frontMark',l:'Green front marker',t:'check'},
   {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
-  {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (resets sag).'},
+  {k:'batDrain',l:'Battery drains',t:'check',hint:'Off: the battery stays fully charged, so it drives the same all match; the voltage still dips while the motors pull hard. On: the battery runs down as you drive (about 0.18 V for every amp-hour used), as a real one does. Every match starts on a fresh battery either way.'},
+  {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (when Battery drains is on).'},
   {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
@@ -5866,7 +5867,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
     let I=physBot(P,PH,battery.V,enabled);histPush(P);
     if(tick%4===0)collideBot(P);
-    I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;battery.ah+=I*PH/3600;battery.V=K.Voc-0.18*battery.ah-battery.Isum*S.battR/1000;
+    I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;battery.ah+=I*PH/3600;battery.V=K.Voc-(S.batDrain?0.18*battery.ah:0)-battery.Isum*S.battR/1000;
     if(S.brownout&&!battery.brown&&battery.V<6.75){battery.brown=true;battery.brownT=simTime;toast('P'+(c.i+1)+' brownout',true);}if(!S.brownout)battery.brown=false;
     if(battery.brown&&battery.V>7.5&&simTime-battery.brownT>0.1)battery.brown=false;}
   useCtx(A);
