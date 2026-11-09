@@ -4,6 +4,9 @@
 #menu .scene-panel>.mbar{display:none}
 #menu .scene-panel>.mh{flex:none;font:500 34px/1.2 "Poppins","Segoe UI",sans-serif!important;letter-spacing:-.03em;margin:0!important;padding:20px 22px;border-bottom:1px solid var(--window-border);text-align:left}
 .panel-body{box-sizing:border-box;flex:1;min-height:0;padding:18px 20px;overflow:auto;scrollbar-width:thin}
+/* the robot cards' height follows their width: keep the scrollbar's space so a scrollbar appearing can't narrow the
+   cards, shorten them and remove itself again (a flicker loop with Windows-style scrollbars) */
+#menu :is(#scr-robots,#scr-rules)>.panel-body{scrollbar-gutter:stable}
 #menu .scene-panel>.mfoot2{flex:none;margin:0;border-top:1px solid var(--window-border);padding:16px 20px;background:var(--window-bg)}
 #menu .scene-panel :is(.mbig2,.mbtn){border-radius:6px!important;text-transform:none;font-family:"Poppins","Segoe UI",sans-serif;letter-spacing:0}
 #drawer{display:grid;place-items:center;padding:0;background:rgba(12,13,15,.35)}

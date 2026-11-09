@@ -88,6 +88,7 @@ run tests/shoot.mjs "$D" 9995 '[{"x":3.52,"y":0.66,"th":0,"n":16},{"x":5.75,"y":
 run tests/start.mjs "$D" blue
 run tests/start.mjs "$D" red
 run tests/settings.mjs "$D"
+run tests/panelscroll.mjs "$D"
 run tests/shots.mjs "$D"
 run tests/trenchstop.mjs "$D"
 run tests/stopshoot.mjs "$D"

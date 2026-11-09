@@ -1,6 +1,14 @@
 [
  {
   "date": "2026-11-09",
+  "title": "Robot picker on small screens",
+  "items": [
+   "Choose your robot now scrolls on short windows and phones, so every robot and its full spec can be reached (the bottom row used to be cut off with no way to scroll). Rules scrolls the same way.",
+   "Long robot names wrap inside their card instead of being cut off, the spec panel fits narrow screens, and the note under the spec now describes the robot you picked."
+  ]
+ },
+ {
+  "date": "2026-11-09",
   "title": "Driving like real FRC robot code",
   "items": [
    "Sticks now go through the joystick drive most FRC teams run: a round deadzone measured from the centre, so the robot always drives exactly the way you point the stick (the old deadzone pulled you onto straight lines: up to 11 degrees off at half stick, and circles around a target came out as octagons).",

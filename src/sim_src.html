@@ -316,16 +316,18 @@ body.replay #tele,body.replay #hint,body.replay #tools,body.replay #drill,body.r
 .mhint{color:var(--fg-2);font-size:14px;margin:var(--sp-3) 0;line-height:1.6}
 .mhint .chip{margin-right:6px}
 kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border:1px solid var(--stroke-2);border-bottom-width:2px;border-radius:var(--r-1);font:600 13px var(--f-mono);color:var(--fg);background:var(--s-2)}
-.mrob{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,540px);gap:clamp(18px,3vw,40px);align-items:start;margin-bottom:10px}
-.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.mrob{display:grid;grid-template-columns:minmax(min(100%,400px),1fr) minmax(280px,540px);gap:clamp(18px,3vw,40px);align-items:start;margin-bottom:10px}
+.rgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .rtile{all:unset;cursor:pointer;display:block;background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);overflow:hidden;transition:border-color .12s}
 .rtile canvas{display:block;width:100%;aspect-ratio:4/3;background:#0e1712}
-.rtile .lab{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);background:var(--s-2);min-height:56px;box-sizing:border-box}.rtile .lab b{font:800 28px var(--f-display)}.rtile .lab div{font:600 15px/1.25 var(--f-body)}.rtile .lab small{display:block;color:var(--fg-2);font-size:13px}
+.rtile .lab{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--sp-3);padding:var(--sp-3) var(--sp-4);background:var(--s-2);min-height:56px;box-sizing:border-box}.rtile .lab b{font:800 28px var(--f-display)}.rtile .lab div{font:600 15px/1.25 var(--f-body);overflow-wrap:anywhere}.rtile .lab small{display:block;color:var(--fg-2);font-size:13px}
 .rtile:hover{border-color:var(--stroke-2)}.rtile[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.rtile[aria-pressed=true] .lab{background:var(--gold);color:#0b0f0a}.rtile[aria-pressed=true] .lab small{color:#3d3420}
-.rspec{background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);padding:20px 22px}
+.rspec{background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);padding:20px 22px;container-type:inline-size}
+.rspec .hd>div{min-width:0}
+@container (max-width:400px){.rspec .sgrid{grid-template-columns:1fr}.rspec .hd b{font-size:44px}}
 .rspec .hd{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--stroke);padding-bottom:16px;margin-bottom:16px}.rspec .hd b{font:800 64px/1 var(--f-display)}
 .sgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px 28px}
-.sbar .t{display:flex;justify-content:space-between;font:500 15px var(--f-body);margin-bottom:6px}.sbar .t span:last-child{color:#fff}
+.sbar .t{display:flex;justify-content:space-between;gap:8px;font:500 15px var(--f-body);margin-bottom:6px}.sbar .t span:last-child{color:#fff;white-space:nowrap}
 .sbar .seg{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}.sbar .seg i{height:6px;border-radius:3px;background:#2a2c31}.sbar .seg i.on{background:var(--mY)}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.tags span{border:1px solid var(--stroke-2);border-radius:var(--r-1);padding:5px 9px;font:700 13px var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:#c9cacd}
 .rnote{color:var(--fg-2);font-size:13px;line-height:1.5;margin-top:14px}
@@ -5442,6 +5444,11 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&
   const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   return [['Speed',(S.speedAt12*3.2808).toFixed(1)+' ft/s',S.speedAt12/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
+// the note under a robot's spec: what drives it and where its mechanism numbers come from
+function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerve drive base on its own, with no mechanisms.';
+  const imported=!!(P._draft||P._community)||!['5829','9995'].includes(k);
+  return 'Drives on the MK5n swerve model. '+(imported?'Its mechanisms use the settings it was imported with.':'Its mechanisms follow the team\'s robot code.')+
+    (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
@@ -5465,7 +5472,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
     g.querySelectorAll('.rtile').forEach(t=>{t.setAttribute('aria-pressed',String(t.dataset.k===robSel));t.onclick=()=>{robSel=t.dataset.k;syncMenu();};});
     const R=RINFO[robSel];$('rSpec').innerHTML=`<div class="mlabrow"><span class="mlab">Robot</span><span class="mlab" style="color:${al==='red'?'#ef4444':'#3b82f6'}">● ${al==='red'?'Red':'Blue'} alliance</span></div><div class="hd"><b>${R.num}</b><div><div class="rname">${R.name}</div><div class="rloc">${R.loc}</div></div></div><div class="mlab">Spec</div><div class="sgrid">`+
       rspec(robSel).map(([n,v,f])=>`<div class="sbar"><div class="t"><span>${n}</span><span>${v}</span></div>${bars(f)}</div>`).join('')+`</div><div class="tags">${R.tags.map(t=>`<span>${t}</span>`).join('')}</div>`+
-      `<div class="rnote">All three drive on the MK5n swerve model. Mechanism behaviour follows each team's robot code; capacity is with${S.net!==false?'':'out'} the hopper net.</div>`;
+      `<div class="rnote">${robotNote(robSel)}</div>`;
     $('rGo').textContent='Drive '+R.num;}
   if(mScreen==='multi'){const si=S.splitInput||'auto';document.querySelectorAll('#spInput button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===si)));document.querySelectorAll('#p1Rob button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===rkey())));const p2=S.p2||{};const rk=ROBOTS[p2.robot]?p2.robot:'9995';document.querySelectorAll('#p2Rob button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===rk)));
     const a2=p2.alliance==='red'?'red':'blue';document.querySelectorAll('#p2All button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.al===a2)));
