@@ -12,7 +12,8 @@ const browsers=[await launch(),await launch()];let bi=0;
 const errs=[];
 async function open(cfg){const ctx=await browsers[bi++].newContext({ ignoreHTTPSErrors:true, viewport:{width:420,height:260} });const page=await ctx.newPage();page.on('pageerror',e=>errs.push(cfg.driverName+': '+e.message));
   await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(/fonts\.(googleapis|gstatic)/.test(u))return r.abort();return r.continue();});
-  await page.addInitScript(c=>{localStorage.setItem('drivetrainer5829',JSON.stringify(Object.assign({_v:3,field:'rebuilt',askedName:true,quality:'low',arena:false},c)));},cfg);
+  // stickCurve linear: this test is about online sync, and its part-stick driving was set up with the linear response
+  await page.addInitScript(c=>{localStorage.setItem('drivetrainer5829',JSON.stringify(Object.assign({_v:3,field:'rebuilt',askedName:true,quality:'low',arena:false,stickCurve:'linear'},c)));},cfg);
   await page.goto(URL0,{waitUntil:'commit',timeout:120000});
   await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:180000});await page.evaluate(()=>{window.__noDraw=true;});return page;}   // netcode only: skip WebGL drawing (software GL here)
 const A=await open({robot:'5829',alliance:'blue',station:2,driverName:'Host'});
