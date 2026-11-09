@@ -1427,15 +1427,27 @@ function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
   // Terrain support already assigns the belly's share. Airborne wheels cannot gain traction from load transfer.
   if(sum>1e-9){const k=total/sum;for(let i=0;i<4;i++)out[i]*=k;}else for(let i=0;i<4;i++)out[i]=b.N[i]||0;
 }
+// height above the carpet where a bumper hit or a push lands (about the middle of an FRC bumper)
+const BUMPER_H=0.09;
 /* one physics tick for a robot (4 kHz) */
 function physBot(b,dt,Vbus,enabled){
   const c=Math.cos(b.th),s=Math.sin(b.th);
   const mu=S.mu;
-  // weight transfer: the CG sits cgH above the carpet, so accelerating, braking and turning move load between the wheels
+  // weight transfer: the CG sits cgH above the carpet, so pushes below it move load between the wheels.
+  // The ground pushes at floor level (the wheels; on the bump also its slope and the belly) and a stiff robot shifts its
+  // weight within a few ms, so that part follows the previous step's ground forces (0.25 ms) with no smoothing. It used
+  // to follow the measured acceleration smoothed over 20 ms, which in every hard change of direction left the weight on
+  // the corner the robot had been pushing toward, off the line of the new push, and twisted the robot. Velocity changes
+  // the ground forces do not explain (bumper hits, pushing, walls) come as one-step spikes: they keep the 20 ms smoothing,
+  // and since bumpers touch between the carpet and the CG they shift weight in proportion to their height under the CG.
+  const cgH=b.isPlayer?(RP.cgH||0.2):0.2;
   if(b._pvx===undefined){b._pvx=b.vx;b._pvy=b.vy;b.alx=0;b.aly=0;b.Nw=[0,0,0,0];}
-  {const awx=(b.vx-b._pvx)/dt,awy=(b.vy-b._pvy)/dt,kf=Math.min(1,dt/0.02);b._pvx=b.vx;b._pvy=b.vy;
-   b.alx+=(clamp(awx*c+awy*s,-16,16)-b.alx)*kf;b.aly+=(clamp(-awx*s+awy*c,-16,16)-b.aly)*kf;}
-  const cgH=b.isPlayer?(RP.cgH||0.2):0.2;wheelLoads(b,cgH);
+  if(b._fx===undefined){b._fx=0;b._fy=0;}if(b._cax===undefined){b._cax=0;b._cay=0;}
+  {const gx=b._fx/b.m,gy=b._fy/b.m,kf=Math.min(1,dt/0.02);
+   b._cax+=(clamp((b.vx-b._pvx)/dt-gx,-80,80)-b._cax)*kf;b._cay+=(clamp((b.vy-b._pvy)/dt-gy,-80,80)-b._cay)*kf;b._pvx=b.vx;b._pvy=b.vy;
+   const kc=clamp(1-BUMPER_H/cgH,0,1),ax=gx+kc*b._cax,ay=gy+kc*b._cay;
+   b.alx=clamp(ax*c+ay*s,-16,16);b.aly=clamp(-ax*s+ay*c,-16,16);}
+  wheelLoads(b,cgH);
   let Fx=0,Fy=0,Tz=0,isum=0;
   for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi];
     // steer physics: Kraken X44 through 287:11, voltage-driven with back-EMF and current limits
@@ -1486,6 +1498,7 @@ function physBot(b,dt,Vbus,enabled){
   }
   if(b.N){Fx+=b.slopeFx||0;Fy+=b.slopeFy||0;
     if(b.bodyPts)for(const bp of b.bodyPts){const rx=bp.x-b.x,ry=bp.y-b.y,vx=b.vx-b.w*ry,vy=b.vy+b.w*rx,vm=Math.hypot(vx,vy);if(vm>1e-6){const f=(b.bellyT>0.5?0.25:0.45)*bp.n*Math.tanh(vm/0.03),fx=-vx/vm*f,fy=-vy/vm*f;Fx+=fx;Fy+=fy;Tz+=rx*fy-ry*fx;}}}
+  b._fx=Fx;b._fy=Fy;   // for next step's weight transfer
   b.vx+=Fx/b.m*dt;b.vy+=Fy/b.m*dt;b.w+=Tz/b.I*dt;
   b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;
   return isum;

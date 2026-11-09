@@ -4,7 +4,8 @@
   "title": "Driving like real FRC robot code",
   "items": [
    "Sticks now go through the joystick drive most FRC teams run: a round deadzone measured from the centre, so the robot always drives exactly the way you point the stick (the old deadzone pulled you onto straight lines: up to 11 degrees off at half stick, and circles around a target came out as octagons).",
-   "New Settings > Driving > Stick response. Squared (the default, like AdvantageKit and many top teams): half stick is a quarter speed, for fine control near targets. Linear matches the CTRE and YAGSL templates; Cubic gives the finest low-speed control. Full stick is still full speed and full spin. Slow mode now halves the robot's speed."
+   "New Settings > Driving > Stick response. Squared (the default, like AdvantageKit and many top teams): half stick is a quarter speed, for fine control near targets. Linear matches the CTRE and YAGSL templates; Cubic gives the finest low-speed control. Full stick is still full speed and full spin. Slow mode now halves the robot's speed.",
+   "Hard changes of direction twist the robot about half as much. When you change direction at speed, the robot's weight shifts onto one corner; the sim was shifting it about 20 ms late, which left the weight on the wrong corner and spun the robot (WASD in a loop at full speed: 673 degrees over 20 corners before, 357 now). Some twist in a hard slide is real: the loaded corner's wheel can't spin up as fast, so it brakes harder than the others. Turning the stick around more gently, so the wheels keep grip, gives almost none."
   ]
  },
  {

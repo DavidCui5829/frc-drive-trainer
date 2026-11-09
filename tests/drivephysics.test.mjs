@@ -14,7 +14,7 @@ const {api}=ctx,dt=1/4000,near=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<=tol,`${a
 if(!process.argv.includes('--motor-only')&&!process.argv.includes('--braking-only')){
  for(const [px,py,cg] of [[.2985,.2985,.203],[.2543,.3175,.22],[.22,.35,.25]])for(const [ax,ay] of [[0,0],[8,0],[8,8],[-8,8],[16,16],[-16,-16]]){
   Object.assign(api.RP,{modX:px,modY:py,cgH:cg});
-  const b=api.make(),mg=b.m*9.81;b.Nw=[0,0,0,0];b.alx=ax;b.aly=ay;b._pvx=-ax*dt;b._pvy=-ay*dt;
+  const b=api.make(),mg=b.m*9.81;b.Nw=[0,0,0,0];b.alx=ax;b.aly=ay;b._pvx=-ax*dt;b._pvy=-ay*dt;b._fx=b.m*ax;b._fy=b.m*ay;
   api.step(b,dt,12.4,true);assert.ok(b.Nw.every(n=>n>=0));near(b.Nw.reduce((a,x)=>a+x,0),mg);
   // On flat ground, load moments match CG acceleration until the support edge (the quasi-static tipping limit).
   const mx=b.mods.reduce((a,m,i)=>a+m.px*b.Nw[i],0),my=b.mods.reduce((a,m,i)=>a+m.py*b.Nw[i],0);
@@ -27,7 +27,16 @@ if(!process.argv.includes('--motor-only')&&!process.argv.includes('--braking-onl
   api.step(b,dt,12.4,true);near(b.Nw.reduce((a,x)=>a+x,0),b.N.reduce((a,x)=>a+x,0));
   for(let i=0;i<4;i++)if(!weights[i]){near(b.Nw[i],0);near(b.mods[i].fl,0);near(b.mods[i].ft,0);}
  }
- console.log('PASS conserved tire load, diagonal load moments, support limits and airborne wheels');
+ // The weight shift follows the previous step's wheel forces with no smoothing (it lagged 20 ms, which left the weight on
+ // the old corner and twisted the robot in hard direction changes). A bumper hit (a velocity change the wheel forces do
+ // not explain) arrives as a one-step spike: it is smoothed and, landing below the CG, counts for less.
+ if(source.includes('b._fx/b.m')){Object.assign(api.RP,{modX:.2985,modY:.2985,cgH:.203});
+  const b=api.make();b.Nw=[0,0,0,0];b._pvx=0;b._pvy=0;b._fx=b.m*8;b._fy=-b.m*5;b._cax=0;b._cay=0;b.vx=8*dt;b.vy=-5*dt;
+  api.step(b,dt,12.4,true);near(b.alx,8,1e-6);near(b.aly,-5,1e-6);
+  const h=api.make();h.Nw=[0,0,0,0];h._pvx=0;h._pvy=0;h._fx=0;h._fy=0;h._cax=0;h._cay=0;h.vx=-1;h.vy=0;
+  api.step(h,dt,12.4,true);assert.ok(h.alx<0&&h.alx>-1,`bumper hit spike ${h.alx}`);
+  const n=api.make();n.Nw=[0,0,0,0];n._pvx=0;n._pvy=0;api.step(n,dt,12.4,true);assert.ok(Number.isFinite(n.alx)&&n.Nw.every(Number.isFinite));}
+ console.log('PASS conserved tire load, diagonal load moments, support limits, airborne wheels, no-lag weight shift');
 }
 for(const command of (process.argv.includes('--braking-only')?[0]:[-12,0,3,12]))for(const speed of (process.argv.includes('--braking-only')?[4]:[-4,0,4])){
  const b=api.make();for(const m of b.mods){m.azv=speed*2*Math.PI;m.vsteer=command;m.vcmd=command;}

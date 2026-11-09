@@ -12,7 +12,9 @@ await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.strin
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
-const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;piecesOn=false;spawnBalls();rebuildBallMesh();S.hpThrow=false;P.x=6;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;resetMech();
+// this test is about fuel on the robot, so it keeps the linear stick response (30% stick = about 1.2 m/s); the default
+// squared response would drive it at a quarter of that
+const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;piecesOn=false;S.stickCurve='linear';spawnBalls();rebuildBallMesh();S.hpThrow=false;P.x=6;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;resetMech();
   const mk=(x,y,z,st)=>{const o={x,y,z,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st,sl:0};balls.push(o);return o;};
   const ride=mk(P.x,P.y,1.2,'air'),roll=mk(6,1.5,BALL_R,'floor');rebuildBallMesh();
   const ang=(a,b)=>2*Math.acos(Math.min(1,Math.abs(a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w)));
