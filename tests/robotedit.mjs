@@ -1,11 +1,16 @@
-// Robot editor end to end (docs/CAD_IMPORT.md): import a robot's AdvantageScope CAD folder through the page's file
-// input, check the measurements, keep the default moving parts, set values, save the draft, test-drive it (drive,
+// Robot editor end to end (docs/CAD_IMPORT.md): import a robot through the Robot Builder (team number and name, its whole
+// GLB fully stowed, then the same assembly with its mechanisms out), check the measurements, keep the moving parts the
+// comparison found, set values, save the draft, test-drive it (drive,
 // intake, shoot, the parts are where the sim expects them), go back to the editor, submit it to a stubbed robots API,
 // then reload: the draft is still there and the page does not start on it.
-// Usage: node tests/robotedit.mjs <dist> [cad folder, default cad/robots/5829]
+// The two GLBs are made from the robot's AdvantageScope CAD folder: the sim's own reader puts the parts together, and the
+// whole robot is exported fully stowed, then again with the hood, slapdown and hopper each moved by its full travel (a
+// test fixture standing in for the team's own two exports of the same assembly).
+// Usage: node tests/robotedit.mjs <dist> [AdvantageScope cad folder, default cad/robots/5829]
 import { chromium } from 'playwright';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), VENDOR = path.join(HERE, 'vendor');
 const dir = path.resolve(process.argv[2] || path.join(HERE, '..', 'dist')), cad = path.resolve(process.argv[3] || path.join(HERE, '..', 'cad', 'robots', '5829'));
@@ -30,16 +35,56 @@ await page.addInitScript(() => { if (!sessionStorage.getItem('re')) { sessionSto
 const boot = async () => { await page.goto('file://' + dir + '/index.html', { waitUntil: 'commit', timeout: 120000 }); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
 await boot();
 const out = {};
-// 1. CAD: the Robots screen has the Import button; pick the folder's files
+// 1. CAD: the Robots screen has the Import button; the Robot Builder takes the team and name, the stowed GLB, then the
+// moved GLB, and unlocks Next once the two compare
 await page.evaluate(() => { nav('robots'); });
 out.importBtn = await page.evaluate(() => !!document.getElementById('rImport'));
 await page.evaluate(() => $('rImport').click());
+await page.locator('#builderTeamNumber').fill('7777'); await page.locator('#builderRobotName').fill('Test Bot');
 const files = fs.readdirSync(cad).filter(f => /^(config\.json|model(_\d+)?\.glb)$/.test(f)).map(f => path.join(cad, f));
+const fixture = await ctx.newPage(); fixture.on('pageerror', e => errs.push('FIXTURE: ' + e.message));
+await fixture.goto('file://' + dir + '/index.html', { waitUntil: 'commit', timeout: 120000 });
+await fixture.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
+await fixture.evaluate(() => { window.__noReload = 1; window.__noDraw = 1; nav('rimport'); });
+await fixture.setInputFiles('#riFileIn', files);
+await fixture.waitForFunction(() => RI_EDITOR.src && RI_EDITOR.src.type === 'as' && !RI_EDITOR.busy, null, { timeout: 240000 });
+await fixture.addScriptTag({ path: path.join(VENDOR, 'GLTFExporter.js') });
+const glbs = await fixture.evaluate(async () => {
+  __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click();
+  const E = RI_EDITOR, F = new THREE.Matrix4().fromArray(RobotCAD.cfgMatrix(E.src.cfg.rotations, E.src.cfg.position));
+  // the CAD may be quantized (KHR_mesh_quantization); this GLTFExporter writes float attributes, so copy them unpacked
+  const MAXN = { Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 };
+  const floatGeo = g0 => { const g = new THREE.BufferGeometry(); if (g0.index) g.setIndex(g0.index);
+    for (const k of Object.keys(g0.attributes)) { const a = g0.attributes[k], arr = a.isInterleavedBufferAttribute ? a.data.array : a.array, n = a.itemSize;
+      if (arr instanceof Float32Array && !a.isInterleavedBufferAttribute) { g.setAttribute(k, a); continue; }
+      const F32 = new Float32Array(a.count * n), type = arr.constructor.name, max = a.normalized ? MAXN[type] || 1 : 1, signed = a.normalized && /^Int/.test(type), get = [a.getX, a.getY, a.getZ, a.getW];
+      for (let i = 0; i < a.count; i++) for (let j = 0; j < n; j++) { const v = get[j].call(a, i) / max; F32[i * n + j] = signed ? Math.max(-1, v) : v; }
+      g.setAttribute(k, new THREE.BufferAttribute(F32, n)); }
+    return g; };
+  // the robot as one assembly in the robot frame (Y up), each mechanism at rest or moved by its full travel
+  const exportRobot = async moved => { const root = new THREE.Group(); root.name = 'Robot 5829';
+    E.meshes.forEach((e, i) => { if (e.kind !== 'base' && e.kind !== 'comp') return;
+      const mech = moved && e.kind === 'comp' ? E.mechs.find(m => m.sel.some(s => s.comp === e.comp)) : null;
+      e.mesh.updateMatrixWorld(true); const W = new THREE.Matrix4().multiplyMatrices(F, e.mesh.matrixWorld); if (mech) W.premultiply(__ri.motion(mech, 1));
+      const m = new THREE.Mesh(floatGeo(e.mesh.geometry), e.mesh.material); m.name = (e.kind === 'comp' ? 'Mechanism ' + e.comp + ' part ' : 'Part ') + i;
+      m.matrixAutoUpdate = false; m.matrix.copy(W); root.add(m); });
+    return new Uint8Array(await new Promise(ok => new THREE.GLTFExporter().parse(root, ok, { binary: true }))); };
+  const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  return { roles: E.mechs.map(m => m.type + ':' + m.travel), stowed: b64(await exportRobot(false)), extended: b64(await exportRobot(true)) }; });
+await fixture.close();
+// over 50 MB once unpacked: handed over as files, as a person picks them
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'robotedit-')), stowedFile = path.join(tmp, '5829_stowed.glb'), extendedFile = path.join(tmp, '5829_extended.glb');
+fs.writeFileSync(stowedFile, Buffer.from(glbs.stowed, 'base64')); fs.writeFileSync(extendedFile, Buffer.from(glbs.extended, 'base64'));
 const t0 = Date.now();
-await page.setInputFiles('#riFileIn', files);
+await page.setInputFiles('#builderStowedFile', stowedFile);
+await page.waitForFunction(() => RI_EDITOR.src && !RI_EDITOR.busy && /^Loaded:/.test($('builderStowedStatus').textContent), null, { timeout: 240000 });
+await page.setInputFiles('#builderExtendedFile', extendedFile);
+await page.waitForFunction(() => !RI_EDITOR.busy && !/^Reading/.test($('builderExtendedStatus').textContent) && !/Required/.test($('builderExtendedStatus').textContent), null, { timeout: 240000 });
+out.extended = await page.evaluate(r => ({ fixtureRoles: r, gate: $('builderExtendedStatus').textContent, compared: RI_EDITOR.pose && RI_EDITOR.pose.say }), glbs.roles);
+await page.click('#riNext');
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
 out.readMs = Date.now() - t0;
-out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]'), stickyInstructions: getComputedStyle($('riStatus').parentElement).position === 'sticky' }; });
+out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]'), statusWithPreview: (l => !!l && l.contains($('riStatus')) && !$('riPanel').contains($('riStatus')))(document.querySelector('#scr-rimport .ri-left')) }; });
 // 2. parts: the AdvantageScope components get the robot type's roles in order
 await page.evaluate(() => { __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click(); });
 out.roles = await page.evaluate(() => Object.fromEntries(RI_EDITOR.mechs.map(m => [m.type, (m.sel[0] && m.sel[0].comp) + '@' + m.pivot.map(x => +x.toFixed(3)).join(',')])));
@@ -98,12 +143,13 @@ out.reload = await page.evaluate(() => ({ robot: RP.key, mass: S.mass, inExtra: 
 await page.evaluate(() => nav('robots'));
 await page.waitForFunction(k => ROSTER.includes(k) && !!PV.models['draft:' + k], out.draft.key, { timeout: 60000 }).catch(() => {});
 out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.querySelector('#rGrid .rtile[data-k="' + k + '"]'); }, out.draft.key);
+fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify(out));
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
-const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.stickyInstructions &&
+const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.statusWithPreview &&
   out.controls.capMax === '120' && out.controls.fireMax === '60' && +out.controls.netLengthMax < 1.4 && +out.controls.netWidthMax < 1.4 && out.controls.exitX && out.controls.exitZ && out.controls.autoClear && out.preview.selected && out.preview.rendered &&
   out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 300000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
-  out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.shot === out.test.preload && out.test.left === 0 &&
+  out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.preload > 0 && out.test.shot === out.test.preload && out.test.left === 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;
 console.log('ERRORS', JSON.stringify(errs));

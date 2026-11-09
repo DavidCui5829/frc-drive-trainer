@@ -1,4 +1,6 @@
 // Changing robot from the menu swaps it in place (no reload / loading screen), and the new robot drives and intakes.
+// The robot picker opened from Home (its Robots hub) confirms with Use robot and returns Home; the setup screen's
+// Change -> Use in setup path back to the setup screen is covered in menu.mjs.
 // Also checks the Settings sound/volume and field toggles, and that the setup screen has no option/start chips.
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -14,7 +16,7 @@ const out={};
 out.chips=await page.evaluate(()=>({spTog:!!document.getElementById('spTog'),startPre:!!document.getElementById('startPre'),startRot:!!document.getElementById('startRot')}));
 for(const k of ['9995','mk5n','5829']){
   await page.evaluate(k=>{nav('robots');robSel=k;$('rGo').click();},k);
-  await page.waitForFunction(k=>RP===ROBOTS[k]&&mScreen==='single',k,{timeout:120000});
+  await page.waitForFunction(k=>RP===ROBOTS[k]&&mScreen==='home',k,{timeout:120000});
   out[k]=await page.evaluate(k=>{const kept=window.__noReload===1;closeMenu();startFromMenu('free');const P=player;
     const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f)f();}};
     P.x=8.27;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;window.__ap=()=>{RS.want=RP.kind!=='none';RS.shoot=false;return {lx:0,ly:-0.6,rx:0};};const x0=P.x;run(1.5);window.__ap=null;

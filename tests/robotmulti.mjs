@@ -1,7 +1,9 @@
 // Robot editor, two turrets (docs/CAD_IMPORT.md): a small robot is built in the page (frame, wheels, bumpers, and two
-// turrets "Turret Left" / "Turret Right" each with its own hood) and imported as one GLB. The editor finds both turrets
-// and both hoods by name; the model has comp_0 + hood and tur_1 + tur_1_hood; in a test drive both turrets turn to the
-// hub on their own and both fire from their own muzzles, and the fuel scores.
+// turrets "Turret Left" / "Turret Right" each with its own hood) and imported the way the Robot Builder asks: team number
+// and name, the GLB fully stowed, then the same assembly fully extended (both turrets turned, both hoods raised). The
+// comparison finds both turrets and both hoods, each hood on its own turret; the model has comp_0 + hood and tur_1 +
+// tur_1_hood; in a test drive both turrets turn to the hub on their own and both fire from their own muzzles, and the
+// fuel scores.
 // Usage: node tests/robotmulti.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -22,9 +24,10 @@ await page.goto('file://' + dir + '/index.html');
 await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
 await page.addScriptTag({ path: path.join(VENDOR, 'GLTFExporter.js') });
 const out = {};
-// 1. the robot, as a CAD export would name it, exported to GLB and handed to the editor's file input
+// 1. the robot, as a CAD export would name it, exported to GLB stowed and extended and handed to the builder's uploads
+await page.evaluate(() => { window.__noReload = 1; nav('rimport'); });
+await page.locator('#builderTeamNumber').fill('4242'); await page.locator('#builderRobotName').fill('Twin Bot');
 await page.evaluate(async () => {
-  window.__noReload = 1; nav('rimport');
   const M = c => new THREE.MeshStandardMaterial({ color: c }), root = new THREE.Group(); root.name = 'Twin Robot';
   const part = (name, geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.name = name; m.position.set(x, y, z); (parent || root).add(m); return m; };
   part('Frame', new THREE.BoxGeometry(0.66, 0.08, 0.66, 12, 2, 12), M(0x999999), 0, 0.09, 0);
@@ -38,12 +41,21 @@ await page.evaluate(async () => {
   for(const x of [-.195,.295])part('Hopper End',new THREE.BoxGeometry(.01,.2,.6),blue,x,.24,0,hopper);
   for(const z of [-.295,.295])part('Hopper Side',new THREE.BoxGeometry(.48,.2,.01),blue,.05,.24,z,hopper);
   for (const [side, z] of [['Left', -0.2], ['Right', 0.2]]) {
-    const t = new THREE.Group(); t.name = 'Turret ' + side; t.position.set(-0.18, 0.34, z); root.add(t);
+    const t = new THREE.Group(); t.name = 'Turret ' + side; t.position.set(-0.18, 0.44, z); root.add(t);   // high enough over the hopper for two layers of fuel
     part('Turret Ring ' + side, new THREE.CylinderGeometry(0.09, 0.09, 0.05, 64, 4), M(0xee8800), 0, 0, 0, t);
+    // its base plate turns with it (a round ring alone looks the same at any angle, so a moved export could not show the
+    // turn); the hood sits over the plate, as on a real turret
+    part('Turret Plate ' + side, new THREE.BoxGeometry(0.22, 0.012, 0.16, 8, 1, 6), M(0xee8800), 0.03, 0.03, 0, t);
     const hd = new THREE.Group(); hd.name = 'Hood ' + side; hd.position.set(0.04, 0.06, 0); t.add(hd);
-    part('Hood Plate ' + side, new THREE.SphereGeometry(0.06, 24, 16, 0, Math.PI), M(0x444444), 0.03, 0.02, 0, hd); }
-  const glb = await new Promise(ok => new THREE.GLTFExporter().parse(root, ok, { binary: true }));
-  await __ri.readFiles([new File([glb], 'twin.glb')]); });
+    // a hood plate hinged at its back edge (a round part would read as spinning in place when the hood tilts)
+    part('Hood Plate ' + side, new THREE.BoxGeometry(0.1, 0.012, 0.1, 4, 1, 4), M(0x444444), 0.05, 0.02, 0, hd); }
+  const exp = () => new Promise(ok => new THREE.GLTFExporter().parse(root, ok, { binary: true }));
+  const put = async (id, file) => { const input = document.getElementById(id), t = new DataTransfer(); t.items.add(file); input.files = t.files; await input.onchange(); };
+  await put('builderStowedFile', new File([await exp()], 'twin.glb'));
+  for (const side of ['Left', 'Right']) { const t = root.getObjectByName('Turret ' + side); t.rotation.y = side === 'Left' ? 0.7 : -0.7; t.getObjectByName('Hood ' + side).rotation.z = 0.35; }
+  root.updateMatrixWorld(true);
+  await put('builderExtendedFile', new File([await exp()], 'twin_extended.glb')); });
+await page.click('#riNext');
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 120000 });
 out.found = await page.evaluate(() => { const E = RI_EDITOR; return { mechs: E.mechs.map(m => m.type + (m.parent ? '>' + E.mechs.find(x => x.id === m.parent).type : '')), kind: __ri.kind(), modX: +E.M.modX.toFixed(3), pivots: E.mechs.filter(m => m.type === 'turret').map(m => m.pivot.map(v => +v.toFixed(2))) }; });
 // 2. save (team, name), and look at the model and the profile

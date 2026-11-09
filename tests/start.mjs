@@ -10,7 +10,8 @@ for(const [robot,net] of [['5829',false],['5829',true],['9995',false]]){
   await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
   await page.addInitScript(([r,a,n])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3,alliance:a,net:n}));},[robot,al,net]);
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
-  await page.evaluate(()=>{document.querySelector('#homeList [data-nav="single"]').click();});await page.waitForTimeout(300);
+  // Home -> Singleplayer hub -> Practice (the setup screen with the start picker)
+  await page.evaluate(()=>{document.querySelector('#homeList [data-nav="solo"]').click();document.querySelector('#scr-solo [data-nav="single"]').click();});await page.waitForTimeout(300);
   const res=await page.evaluate(()=>{const out=[];for(const [id,name] of START_PRESETS){if(!startPreset(id))continue;const p=startPose(true),L=startLegal(p.x,p.y,p.th);out.push([name,+p.x.toFixed(2),+p.y.toFixed(2),L.ok,p.under]);}return out;});
   console.log(robot,'net',net,JSON.stringify(res));
   for(const r of res)if(!r[3])errs.push(`CHECK: ${robot} ${r[0]} not on the line / on a bump`);
