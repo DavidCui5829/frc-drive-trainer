@@ -9,6 +9,7 @@
 // Owner-only reads (activity log, replay views, the owner page's data) need the ADMIN_KEY secret, set in the Worker's
 // settings; without it they answer 404. TURN: same variables as deploy/api/turn.js.
 import ADMIN_PAGE from './admin.html';
+import { handleAuth } from './auth.mjs';
 
 const TOP = 10, REP_MAX = 4e6, ROOM_MAX = 6, ROOM_TTL = 150000, LOG_DAYS = 90, JSON_MAX = 16384;
 // Future single-player matches post the own-alliance score, including human-player points. Older scoring pages are refused.
@@ -669,6 +670,8 @@ async function turn(env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
+    // Authentication is same-origin, credentialed and never uses the public API CORS headers or activity logs.
+    if (p === '/api/auth' || p.startsWith('/api/auth/')) return handleAuth(req, env);
     if (!p.startsWith('/api/') && p !== '/admin') return env.ASSETS.fetch(req);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     // bodies: JSON up to 16 KB; uploads (PUT) up to a recording or, on /api/robots, a robot model. The handlers that read

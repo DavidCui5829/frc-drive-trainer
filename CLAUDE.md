@@ -21,6 +21,10 @@ below remain authoritative. Older UI preview receipts describe historical branch
 Multiple independent implementation/audit tasks use exclusive-file agents where helpful; browser suites run serially.
 Never print credentials or commit share links/auth state. Add no hosting/service cost, dependency or feature cut.
 
+Optional accounts (Luq's `oauth` branch, merged into main 2026-11-10): Google/GitHub/Discord sign-in via `cf/auth.mjs`,
+D1 migrations in `cf/migrations/`, UI in `src/account-ui.*`. Guest play is unchanged. Each provider stays disabled until
+its server credentials are set on the Worker; see `docs/OAUTH_SETUP.md`. Never put credentials in the repo or chat.
+
 Project specifics:
 
 - The whole sim is one file, `src/sim_src.html`; `python3 build.py` writes `dist/` (`dist/vercel` is what gets

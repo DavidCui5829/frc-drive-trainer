@@ -33,6 +33,8 @@ Everything is one HTML file plus a handful of compressed models. No server and n
 
 ## Contents
 
+Optional account sign-in is available from the home header and Settings. Google, GitHub and Discord are supported through server-side OAuth; guest play and existing driver names remain available. Each provider requires its own server credentials and registered callback before live sign-in is enabled. See [account setup](docs/OAUTH_SETUP.md) for the confirmed production URL, migration, exact callbacks and local testing. Accounts currently store identity/session only; historical leaderboard entries are not automatically linked or migrated.
+
 1. [Quick start](#1-quick-start)
 2. [Controls](#2-controls)
 3. [Repository layout](#3-repository-layout)

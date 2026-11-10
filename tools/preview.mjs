@@ -9,9 +9,13 @@ root=path.resolve(root);
 let roomsPromise;
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://localhost');
-  if(url.pathname==='/api/rooms'){
+  if(url.pathname==='/api/rooms'||url.pathname==='/api/auth'||url.pathname.startsWith('/api/auth/')){
     try{
-      roomsPromise??=Promise.resolve().then(roomsFactory).catch(()=>null);
+      roomsPromise??=Promise.resolve().then(()=>{
+        const names=['AUTH_ORIGIN','AUTH_ALLOW_HTTP_LOCALHOST',...['GOOGLE','GITHUB','DISCORD'].flatMap(provider=>['CLIENT_ID','CLIENT_SECRET'].map(key=>'AUTH_'+provider+'_'+key))];
+        const authEnv=Object.fromEntries(names.filter(name=>process.env[name]).map(name=>[name,process.env[name]]));
+        return roomsFactory({authEnv});
+      }).catch(()=>null);
       const rooms=await roomsPromise;
       if(!rooms){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Local room directory requires a Node runtime with node:sqlite. Static preview is still available.'}));return;}
       const request=new Request(url,{method:req.method,headers:req.headers,...(!['GET','HEAD'].includes(req.method)?{body:req,duplex:'half'}:{})});

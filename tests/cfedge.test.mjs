@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const source = fs.readFileSync(new URL('../cf/worker.js', import.meta.url), 'utf8').replace("import ADMIN_PAGE from './admin.html';", "const ADMIN_PAGE = ''; ");
+const source = fs.readFileSync(new URL('../cf/worker.js', import.meta.url), 'utf8').replace("import ADMIN_PAGE from './admin.html';", "const ADMIN_PAGE = ''; ").replace("'./auth.mjs'",JSON.stringify(new URL('../cf/auth.mjs',import.meta.url).href));
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const sqlite = new DatabaseSync(':memory:'), kv = new Map();
 const DB = {
