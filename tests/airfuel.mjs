@@ -1,7 +1,7 @@
 // Fuel in the air (bouncing, dropped, coming out of the hub) against robots, both robots with the intake deployed:
 // a low bouncing fuel thrown at the robot's side bounces off it (no more than 3 cm into the frame); fuel dropped onto
 // the deployed intake lands on it (not through it) and ends up on the floor outside it; fuel dropped onto the robot lands
-// on top of the frame. The robot's own shots still leave it (shots scored).   node tests/airfuel.mjs <dist>
+// on the part under it (over the side rail: on the rail, below the narrower upper body), never through it. The robot's own shots still leave it (shots scored).   node tests/airfuel.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -31,9 +31,9 @@ for(const robot of ['5829','9995']){
       const [lx,ly]=local(o);out.intake={minZInside:+minZin.toFixed(3),endInside:lx>A.x0-BALL_R&&lx<A.x1+BALL_R&&Math.abs(ly)<A.hw+BALL_R&&o.z<APP_TOP,st:o.st};}
     // C: dropped onto the frame over a side rail (outside the hopper) from 1.2 m
     {const o=ball();o.x=P.x-0.1;o.y=P.y+P.hy-0.06;o.z=1.2;o.vx=o.vy=o.vz=0;let minZin=9;
-      run(1.0,()=>{hold();const [lx,ly]=local(o);if(Math.abs(lx)<P.hx-0.02&&Math.abs(ly)<P.hy-0.02)minZin=Math.min(minZin,o.z);});out.frame={minZInside:+minZin.toFixed(3)};}
+      run(1.0,()=>{hold();const [lx,ly]=local(o);if(Math.abs(lx)<P.hx-0.02&&Math.abs(ly)<P.hy-0.02)minZin=Math.min(minZin,o.z);});const [dx,dy]=local(o),sup=Math.max(0,...(P.parts||[{x0:-P.hx,x1:P.hx,y0:-P.hy,y1:P.hy,z1:top}]).filter(p=>-0.1>=p.x0&&-0.1<=p.x1&&P.hy-0.06>=p.y0&&P.hy-0.06<=p.y1).map(p=>p.z1));out.frame={minZInside:+minZin.toFixed(3),support:+sup.toFixed(3)};}
     return out;});
   await page.close();}
 for(const [k,v] of Object.entries(R))console.log(k,JSON.stringify(v));
-const ok=Object.values(R).every(r=>r.side.deepCm<=3&&r.side.endY>0.3&&r.intake&&r.intake.minZInside>=0.30+0.075-0.02&&!r.intake.endInside&&r.frame.minZInside>=r.top+0.075-0.02)&&!errs.length;
+const ok=Object.values(R).every(r=>r.side.deepCm<=3&&r.side.endY>0.3&&r.intake&&r.intake.minZInside>=0.30+0.075-0.02&&!r.intake.endInside&&r.frame.support>0.1&&r.frame.minZInside>=r.frame.support+0.075-0.02)&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

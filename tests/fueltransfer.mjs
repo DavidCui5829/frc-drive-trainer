@@ -36,7 +36,8 @@ try{
   }
   await page.evaluate(()=>swapRobot('5829'));await page.waitForFunction(()=>RP.key==='5829');
   const settings=await page.evaluate(()=>{
-    hopClear();RS.deploy=1;RS.slapT=1;RS.shootT=0;RS.shoot=true;RS.want=false;RS.retract=false;RS.armJam=0;
+    // in open field: swapRobot puts the robot back at its start line, where the lowered slapdown is against the hub
+    player.x=8.27;player.y=4;player.th=.7;player.vx=player.vy=player.w=0;hopClear();RS.deploy=1;RS.slapT=1;RS.shootT=0;RS.shoot=true;RS.want=false;RS.retract=false;RS.armJam=0;
     RP.agitation={enabled:true,delay:.4,speed:2,stroke:.4,pause:.1,repeat:false};
     for(let i=0;i<19;i++)stepMech(.02);const before=RS.deploy;for(let i=0;i<60;i++)stepMech(.02);const after=RS.deploy;
     RS.deploy=1;RS.slapT=1;RP.agitation.enabled=false;for(let i=0;i<100;i++)stepMech(.02);return {before,after,off:RS.deploy};
