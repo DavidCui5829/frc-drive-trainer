@@ -6523,7 +6523,7 @@ function netBumperFuel(o,local,reference,decay){
 function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=bx,y=by;
   for(let pass=0;pass<2;pass++)for(const c of SPLIT.c){const p=c.player,reach=p.hx+p.hy+BALL_R;
     if(Math.abs(x-p.x)>reach||Math.abs(y-p.y)>reach||o.z+BALL_R<=(p.tz||0)+(p.bumperBottom??.03)||o.z-BALL_R>=(p.tz||0)+(p.bumperBottom??.03)+.127)continue;
-    const r=circleVsBot(p,x,y,BALL_R);if(r){if(p===local&&yieldLocal){const pen=Math.max(0,r.pen-PIN_SQ);local.x+=r.nx*pen;local.y+=r.ny*pen;}
+    const r=circleVsBot(p,x,y,BALL_R);if(r){if(p===local&&yieldLocal){if(!window.__noYield){const pen=Math.max(0,r.pen-PIN_SQ);local.x+=r.nx*pen;local.y+=r.ny*pen;}}
       else{x-=r.nx*r.pen;y-=r.ny*r.pen;if(p!==local)o.nContactBlocked=true;}}}
   if(Math.abs(x-o.nX)+Math.abs(y-o.nY)>1e-8){const f=NET_FUEL_POINT;f.x=x;f.y=y;f.z=o.z;f.vx=f.vy=0;
     // A trapped ball holds the predicted bumper off positionally; only the host applies momentum and spin.
@@ -6531,7 +6531,7 @@ function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=
       if(Math.abs(f.x-x)+Math.abs(f.y-y)>1e-8){o.nContactBlocked=true;const r=circleVsBot(local,f.x,f.y,BALL_R);
         // as on the host (collidePinned): foam pinned against the wall squeezes PIN_SQ before it holds the bumper off. Holding
         // it off rigidly put the predicted robot 3 cm further from the wall than the host's, which then pulled it back
-        if(r&&r.pen>PIN_SQ){const pen=r.pen-PIN_SQ;local.x+=r.nx*pen;local.y+=r.ny*pen;}}}
+        if(r&&r.pen>PIN_SQ&&!window.__noYield){const pen=r.pen-PIN_SQ;local.x+=r.nx*pen;local.y+=r.ny*pen;}}}
     x=f.x;y=f.y;
   }
   o.x=x;o.y=y;
