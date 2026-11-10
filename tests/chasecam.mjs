@@ -12,7 +12,8 @@ await page.route('**/*', r => { const u=r.request().url(); for(const f of ['thre
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'9995',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low',arena:false}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FIELD3D&&LD.done,null,{timeout:200000});
-await page.keyboard.press('Enter');
+await page.evaluate(()=>closeMenu());   // Enter now opens the Singleplayer hub; start driving directly
+
 const R=await page.evaluate(async()=>{const P=player,out={};camMode='chase';camVoxBuild();
   const cam=()=>{const c=camera.position;return {x:c.x+L/2,y:W/2-c.z,z:c.y};};
   const place=(x,y)=>{P.x=x;P.y=y;P.th=0;P.vx=P.vy=P.w=0;window.__camHold=false;for(let i=0;i<30;i++)updateCamera(1/60);const c=cam();

@@ -21,7 +21,7 @@ async function mk(cfg,mic){let ctx;const b=await chromium.launch({ args:['--use-
   const page=await ctx.newPage();page.on('pageerror',e=>errs.push(cfg.driverName+': '+e.message));
   await page.goto(URL0,{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:240000});await page.evaluate(()=>{window.__noDraw=true;});
   return {b,page,ctx};}
-const check=async p=>{await p.evaluate(()=>{nav('online');document.getElementById('netChkGo').click();});
+const check=async p=>{await p.evaluate(()=>{nav('lan');document.getElementById('netChkGo').click();});   // the network check is on the LAN screen
   await p.waitForFunction(()=>!document.getElementById('netChkGo').disabled,null,{timeout:20000});
   return p.evaluate(()=>({rows:[...document.querySelectorAll('#netChk>div:not(.nc-v)')].map(d=>d.textContent),lan:!!document.querySelector('#netChk [data-lan]'),verdict:(document.querySelector('#netChk .nc-v')||{}).textContent}));};
 

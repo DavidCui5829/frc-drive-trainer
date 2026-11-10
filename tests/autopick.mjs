@@ -18,6 +18,7 @@ try{
  const files=[];for(const [sub,names]of [['autos',['Fixture Drive.auto']],['paths',['Neutral Loop.path']]])for(const n of names)files.push([n,await fs.readFile(new URL(sub+'/'+n,fixtures),'utf8')]);
  await page.evaluate(async files=>{nav('autos');await ppaImport(files.map(([n,t])=>new File([t],n)),false);PPA.sel='Fixture Drive';S.ppAuto=PPA.sel;saveS();nav('single');},files);
  assert.equal(await page.locator('#spAuto [data-a="pp"]').isEnabled(),true);
+ await page.click('#scr-single .fit-tabs button[data-fit="1"]');   // the setup screen's second page holds the start and auto picks
  await page.click('#spAuto [data-a="pp"]');
  assert.deepEqual(await page.evaluate(()=>[S.autoMode,autoModeNow(),JSON.parse(localStorage.getItem('drivetrainer5829')).autoMode]),['pp','pp','pp']);
  // The imported plan really starts from the single-player picker, not only the Autos screen's Run button.

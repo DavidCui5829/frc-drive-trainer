@@ -9,12 +9,13 @@ const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../d
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });const errs=[];page.on('pageerror',e=>errs.push(e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off'}));
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({askedName:true,robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off'}));
   // a fake controller whose buttons the test presses
   window.__gp={id:'test pad',index:0,connected:true,mapping:'standard',axes:[0,0,0,0],buttons:Array.from({length:17},()=>({pressed:false,value:0}))};navigator.getGamepads=()=>[window.__gp];});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
-await page.keyboard.press('Enter');await page.waitForTimeout(300);
+await page.evaluate(()=>closeMenu());   // Enter now opens the Singleplayer hub; start driving directly
+await page.waitForTimeout(300);
 const ck=[];const ok=(c,m)=>{if(!c)ck.push(m);};
 const st=()=>page.evaluate(()=>({pm:pmOpen,menu:menuOpen,paused,t:simTime,sel:(document.querySelector('#pmList .pm-item.sel')||{}).dataset?.pm,set:settingsOpen(),vis:!document.getElementById('pauseMenu').hidden}));
 const btn=async i=>{await page.evaluate(i=>{__gp.buttons[i]={pressed:true,value:1};},i);await page.waitForTimeout(150);await page.evaluate(i=>{__gp.buttons[i]={pressed:false,value:0};},i);await page.waitForTimeout(150);};
