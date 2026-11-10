@@ -5341,7 +5341,8 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
   else if(REP.on)repTick(now,dt);
-  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
+  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){let n=Math.round(dt/PH);if(ONL.role==='host'){const due=dt/PH+(ONL.stepCarry||0);n=Math.max(0,Math.floor(due));ONL.stepCarry=Math.min(1,due-n);}   // a host keeps exact real time (remainder carried): joiners predict their robots against the clock
+    for(let i=0;i<n;i++)step();}
   else{pollInput(dt);}
   // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
@@ -6439,7 +6440,8 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
   return clamp(33+(state.spanMs||33)+(late||0),60,350);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
-  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
+  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){/* whole steps, with the remainder carried to the next frame: rounded frame by frame, a steady 60 Hz page ran 67 steps for 66.67 (0.5 % fast; 0.8 % at 144 Hz) and its robot crept ahead of the host's all the time */
+    const due=dt*ONL.rate/PH+(ONL.stepCarry||0),n=Math.max(0,Math.floor(due));ONL.stepCarry=Math.min(1,due-n);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
      once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
