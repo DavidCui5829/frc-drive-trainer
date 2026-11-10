@@ -19,8 +19,8 @@ the site's existing backend and Cloudflare Pages address.
     Power Options > "Choose what closing the lid does": Do nothing (when plugged in).
   - Mac: System Settings > Battery (or Energy): turn on "Prevent automatic sleeping when the display is off". Keep the
     lid open (a closed MacBook lid sleeps).
-- Internet: wired Ethernet is best. Each player in a room uses about 0.7 Mbit/s of this computer's upload, so a full
-  room of 6 needs about 4.5 Mbit/s of upload.
+- Internet: wired Ethernet is best. Each player in a room uses about 1.3 Mbit/s of this computer's upload (the
+  server sends 60 updates a second), so a full room of 6 needs about 8 Mbit/s of upload.
 - Memory: about 0.5 GB per open room.
 
 ## Setup (once)

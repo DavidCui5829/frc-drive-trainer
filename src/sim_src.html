@@ -5961,8 +5961,8 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 /* ---------------- online multiplayer: one driver hosts, the others join with a room code ----------------
    WebRTC data channels through PeerJS (its public signalling server and default STUN/TURN; nothing for us to run).
    The host's page runs the whole match (host authoritative): each joiner is one more driver context there, fed by the
-   joiner's controls (~30 a second). The host sends a snapshot 20 times a second (robots, mechanisms, fuel, clock,
-   score); joiners draw the field 100 ms in the past, interpolating between snapshots. Fuel travels as 16-bit positions
+   joiner's controls (~30 a second). The host sends a snapshot up to 60 times a second (robots, mechanisms, fuel, clock,
+   score); joiners draw the field ~40 ms in the past (more on a jittery link), interpolating between snapshots. Fuel travels as 16-bit positions
    in cm, only the pieces that moved, with a full refresh every 2 s. */
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
