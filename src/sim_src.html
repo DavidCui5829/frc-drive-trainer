@@ -5341,7 +5341,11 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
   else if(REP.on)repTick(now,dt);
-  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
+  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);
+    /* a host's steps each stand for a moment inside this frame (ONL.vt): a joiner's controls are applied at the step where they fall due,
+       not all at the frame's first step. Applied a whole frame at a time they landed up to 16 ms off, differently every time,
+       and each sharp change of a joiner's controls (a key press) left its robot centimetres from the host's */
+    if(ONL.role==='host'){const t1=performance.now();for(let i=0;i<n;i++){ONL.vt=t1-(n-1-i)*PH*1000;step();}ONL.vt=0;}else for(let i=0;i<n;i++)step();}
   else{pollInput(dt);}
   // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
@@ -5942,7 +5946,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
     if(tick%80===0){if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
-    else if(tick%40===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=performance.now())netApplyIn(c);   // a joiner's due controls every 10 ms (20 ms left the host up to 20 ms behind them)
+    else if(tick%8===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
@@ -6210,9 +6214,9 @@ function netInQueue(c,d){const now=performance.now();if(d.q!=null&&c.inQ!=null&&
   const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+150,Math.max(tgt,c.inD-0.002*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;
   // Retiming just new arrivals leaves an older future entry blocking all of them at the front of the ordered queue.
   if(prev!==c.inD&&c.inBuf)for(const q of c.inBuf)q.at=(+q.d.ct)+c.inD;
-  const at=(+d.ct)+c.inD,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();netInFlush(c);}
+  const at=(+d.ct)+c.inD,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();if(paused||!SPLIT)netInFlush(c);}   // applied by the simulation at the step where it falls due (stepSplit)
 function netInApply(c,d){c.inQ=d.q;c.inQAt=simTime;c.netIn=d;c.inAt=performance.now();if(window.__inDbg&&d.ct!=null)window.__inDbg.push([d.q,Math.round(performance.now()-d.ct),simTime]);}   // test hook
-function netInFlush(c){const B=c.inBuf;if(!B||!B.length)return;const now=performance.now();while(B.length&&B[0].at<=now)netInApply(c,B.shift().d);}
+function netInFlush(c){const B=c.inBuf;if(!B||!B.length)return;const now=ONL.vt||performance.now();while(B.length&&B[0].at<=now)netInApply(c,B.shift().d);}
 function netApplyIn(c){netInFlush(c);const d=performance.now()-c.inAt<1000?c.netIn:{};stick.lx=clamp(+d.lx||0,-1,1);stick.ly=clamp(+d.ly||0,-1,1);stick.rx=clamp(+d.rx||0,-1,1);stick.a=!!d.a;stick.b=!!d.b;RS.want=!!d.w;RS.shoot=!!d.s;RS.eject=!!d.e;RS.retract=!!d.r;}
 /* the state every page shows, as the host sends it to joiners and as replays record it: fuel (world cm, or in a robot's
    frame with its holder), each robot's pose and mechanisms, the match clock and the score */
@@ -6451,7 +6455,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
     // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
     // on the host until the 100 ms keep-alive
     if(key!==ONL.inKey)ONL.inRep=3;
-    if(ONL.inRep>0||now-(ONL.inSent||0)>=100){ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;const IT=ONL.inT||(ONL.inT=new Map());IT.set(q,now);if(IT.size>200)IT.delete(IT.keys().next().value);netFastSend(ONL.host,Object.assign({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(now)},cur));}}
+    if(ONL.inRep>0||now-(ONL.inSent||0)>=100){ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;const IT=ONL.inT||(ONL.inT=new Map());IT.set(q,now-dt*1000);   /* this page's robot has just been run through this frame with these controls: for it they took effect at the frame's start */if(IT.size>200)IT.delete(IT.keys().next().value);netFastSend(ONL.host,Object.assign({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(now-dt*1000)},cur));}}
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */
