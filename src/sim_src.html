@@ -5341,8 +5341,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   const dt=clamp((now-lastT)/1000,0,bg?0.1:0.05);lastT=Math.max(lastT,now);
   if(ONL.role==='client')netClientTick(now,dt);
   else if(REP.on)repTick(now,dt);
-  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){let n=Math.round(dt/PH);if(ONL.role==='host'){const due=dt/PH+(ONL.stepCarry||0);n=Math.max(0,Math.floor(due));ONL.stepCarry=Math.min(1,due-n);}   // a host keeps exact real time (remainder carried): joiners predict their robots against the clock
-    for(let i=0;i<n;i++)step();}
+  else if(!paused&&(ONL.role==='host'||!helpOpen&&!planOpen&&!menuOpen)){const n=Math.round(dt/PH);for(let i=0;i<n;i++)step();}
   else{pollInput(dt);}
   // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
@@ -6440,16 +6439,13 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
   return clamp(33+(state.spanMs||33)+(late||0),60,350);}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
-  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){/* whole steps, with the remainder carried to the next frame: rounded frame by frame, a steady 60 Hz page ran 67 steps for 66.67 (0.5 % fast; 0.8 % at 144 Hz) and its robot crept ahead of the host's all the time */
-    const due=dt*ONL.rate/PH+(ONL.stepCarry||0),n=Math.max(0,Math.floor(due));ONL.stepCarry=Math.min(1,due-n);for(let i=0;i<n;i++)netPredictStep();
+  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
      once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
      13 cm off and the robot was pulled back (rubber-banding). Small stick movements keep the 33 ms rhythm */
   const jump=(()=>{const z0=menuOpen&&!window.__ap,L=ONL.inLast;if(z0||!L)return false;return Math.abs(stick.lx-L[0])>0.05||Math.abs(stick.ly-L[1])>0.05||Math.abs(stick.rx-L[2])>0.05||(+!!stick.a)!==L[3]||(+!!stick.b)!==L[4]||(+!!RS.want)!==L[5]||(+!!RS.shoot)!==L[6]||(+!!RS.eject)!==L[7]||(+!!RS.retract)!==L[8];})();
-  /* while the sticks are moving the controls go out every frame (at most every 12 ms): at the 33 ms rhythm the host drove on a
-     coarser staircase of the stick than this page's own robot did, and the two drifted apart on every curve */
-  if(ONL.host&&ONL.host.open&&(now-ONL.lastIn>33||jump||(now-ONL.lastIn>12&&ONL.inLast&&(stick.lx!==ONL.inLast[0]||stick.ly!==ONL.inLast[1]||stick.rx!==ONL.inLast[2])))){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
+  if(ONL.host&&ONL.host.open&&(now-ONL.lastIn>33||jump)){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
     // rounded to 0.001 and sent when they change, else every 100 ms to keep the host's copy fresh
     const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0,cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
     // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
@@ -6561,16 +6557,12 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       const qT=own[31]&&ONL.inT?ONL.inT.get(own[31]):null,H=ONL.ph,tS=qT!=null?qT+(own[32]||0)*1000/(ONL.rate||1):L0.s.st*1000+(ONL.off||0)-(ONL.rtt||0);let m=null;
       if(H&&H.length>1&&ONL.off!=null&&tS>=H[0].t&&tS<=H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<tS)j++;const p=H[j-1],q=H[j],f=(tS-p.t)/Math.max(1e-6,q.t-p.t);
         m={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
-      if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2),+Math.hypot(vx,vy).toFixed(3),+Math.hypot(m.vx,m.vy).toFixed(3),+w.toFixed(3),+m.w.toFixed(3)]);   // test hook
+      if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2)]);   // test hook
         if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x=own[4]+vx*age;P.y=own[5]+vy*age;P.th=own[6]+w*age;P.vx=vx;P.vy=vy;P.w=w;NETSTAT.snaps++;
           // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
           // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
           H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
-        /* how fast the difference is taken out depends on its size. A centimetre or two is timing noise (the host applies the
-           controls on its own 16 ms frames, so each snapshot's comparison is off by up to a frame of travel, with no bias):
-           pulled out at full rate it shook the robot, and the chase camera fixed to it, 30 times a second. Small differences
-           are averaged out slowly (1.5 a second); a real one (a hit, fuel, a wall: 12 cm or 0.15 rad) keeps the full rate. */
-        else{const en=Math.max(Math.hypot(ex,ey)/0.12,Math.abs(eth)/0.15),k=1-Math.exp(-dt*(1.5+8.5*clamp((en-0.2)/0.8,0,1))),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
+        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
           P.x+=dx;P.y+=dy;P.th+=dth;P.vx+=dvx;P.vy+=dvy;P.w+=dw;NETSTAT.corr+=Math.hypot(dx,dy);
           // Move the compared history into the corrected velocity frame too. Otherwise the same stale contact
           // error is added again on every render until that acknowledged input leaves the history.
