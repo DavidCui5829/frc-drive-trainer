@@ -16,16 +16,16 @@ const R=await page.evaluate((cases)=>{window.__noDraw=1;const P=player,out=[];co
   for(const C of cases){spawnBalls();rebuildBallMesh();P.x=C.x;P.y=C.y;P.th=C.th||0;P.vx=P.vy=P.w=0;resetMech();RS.deploy=1;RS.slide=1;if(RP.push){RS.push=RS.pushT=RP.push.ext;}
     let shoot=false,ap={lx:0,ly:0,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=shoot;return ap;};for(let i=0;i<800;i++)__sim.step();preloadFuel(24);for(let i=0;i<3200;i++)__sim.step();
     // track every launched fuel: where it was fired from and whether it went in
-    let s0=GAME.shotsFired;const shots=[],latest=new Map(),launch0=launchFuel,score0=scoreHub;
+    let s0=GAME.shotsFired;const shots=[],latest=new Map(),launch0=launchFuel,score0=enterHub;
     // Count this robot's actual launches and hub entries. Ambient field fuel also enters the hub,
     // so the alliance total cannot prove whether these particular trench shots scored.
     window.launchFuel=function(o,...args){const result=launch0.call(this,o,...args),rec={o,x:+P.x.toFixed(2),y:+P.y.toFixed(2),tuck:!!nearTrench(P,SH.trenchLook),hood:+RS.hoodDeg.toFixed(1),hoodT:+(RS.hoodT??0).toFixed(1),ready:RS.shot.ready,latch:RS.shotLatch,inHub:false};shots.push(rec);latest.set(o,rec);return result;};
-    window.scoreHub=function(o,h){const rec=latest.get(o);if(rec&&h.alliance===ownAl())rec.inHub=true;return score0.call(this,o,h);};
+    window.enterHub=function(o,h){const rec=latest.get(o);if(rec&&h.alliance===ownAl())rec.inHub=true;return score0.call(this,o,h);};
     shoot=true;ap={lx:C.lx||0,ly:C.ly||0,rx:C.rx||0};
     for(let i=0;i<4000*(C.t||3);i++)__sim.step();
     shoot=false;ap={lx:0,ly:0,rx:0};for(let i=0;i<4000*3;i++)__sim.step();
     const res=shots.map(s=>({x:s.x,y:s.y,tuck:s.tuck,hood:s.hood,hoodT:s.hoodT,latch:s.latch,ready:s.ready,inHub:s.inHub}));
-    window.launchFuel=launch0;window.scoreHub=score0;
+    window.launchFuel=launch0;window.enterHub=score0;
     out.push({C,fired:GAME.shotsFired-s0,scored:res.filter(s=>s.inHub).length,misses:res.filter(s=>!s.inHub).slice(0,8),tuckedShots:res.filter(s=>s.tuck).length});}
   window.__ap=null;return out;},cases);
 for(const r of R)console.log(JSON.stringify({C:r.C,fired:r.fired,scored:r.scored,tuckedShots:r.tuckedShots}));await browser.close();

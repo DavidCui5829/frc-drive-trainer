@@ -27,8 +27,8 @@ const A=await page.evaluate((zero)=>{const P=player,out={};window.__noDraw=1;con
   $('b-match').click();Z();place(P,L/2+P.hx+0.4,2.4,0);run(0.3);out.g403free={by:GAME.foulN.blue};
   // G407: launched with the bumpers completely outside the alliance zone and scored in the own hub: MAJOR (free drive: tallied only)
   Z();place(P,6.0,2.4,0);const outZone=launchOutOfZone(P);place(P,3.0,2.4,0);const inZone=launchOutOfZone(P);place(P,RB.zoneX+P.hx-0.05,2.4,0);const partly=launchOutOfZone(P);
-  const o={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:true};scoreHub(o,hubOf('blue'));
-  const o2={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:false};scoreHub(o2,hubOf('blue'));
+  const o={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:true};countHub(o,hubOf('blue'));
+  const o2={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:false};countHub(o2,hubOf('blue'));
   out.g407={outZone,inZone,partly,by:GAME.foulN.blue,pts:GAME.foulAl.red};
   // G408: hub fuel riding on the robot for more than 3 s: one MINOR; landing on the carpet first makes it free
   Z();const f={hubF:true};for(let i=0;i<1400;i++)refHubRide(f,P,0.002);const at28=GAME.foulN.blue;for(let i=0;i<200;i++)refHubRide(f,P,0.002);

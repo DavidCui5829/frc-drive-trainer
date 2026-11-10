@@ -16,7 +16,8 @@ for(const a of [0,.3,1.2,Math.PI,-2.5])for(const corner of [false,true]){const f
 // The offset unwinds after a release; seeking/ownership changes reset it instead of moving a later unrelated ball.
 {const f=fixture();f.p.x=7.32;f.draw(7.515,4);assert.ok(f.o.nContactX>.3);f.p.x=6;for(let i=1;i<80;i++)f.draw(7.515,4,.08,1/60,i/60);assert.ok(Math.abs(f.o.x-7.515)<1e-6);f.o.nContactX=.5;ctx.netFuelPose(f.o,.1,.2,.3,1,0,1/60,2);near(f.o.nContactX,0);near(f.o.hx,.1);}
 // A wall-pinned ball cannot be predicted out of the field; hold the local bumper off with no speculative impulse.
-{const f=fixture();f.p.x=.44;f.ref.x=.8;f.draw(.075,4);assert.ok(f.o.x>=.045-1e-9);assert.ok(f.pen()<1e-8);near(f.p.vx,2);}
+// pinned against the wall the foam squeezes 3 cm (PIN_SQ) before it holds the bumper off, exactly as on the host
+{const f=fixture();f.p.x=.44;f.ref.x=.8;f.draw(.075,4);assert.ok(f.o.x>=.045-1e-9);assert.ok(f.pen()<=.03+1e-8&&f.pen()>.03-1e-6);near(f.p.vx,2);}
 // A short row of delayed balls must stay separated rather than all landing at the same bumper point.
 {const f=fixture(),row=[];f.p.x=7.32;for(let i=0;i<3;i++){const o={x:7.515+i*.15,y:4,z:.08,st:'air',own:null};ctx.netFuelPose(o,o.x,o.y,o.z,0,2,1/60,1);ctx.netBumperFuel(o,f.p,f.ref,Math.exp(-1/60/.075));row.push(o);}ctx.balls=row;ctx.netBumperFuelPairs(f.p);for(let i=0;i<row.length;i++){assert.ok((ctx.circleVsBot(f.p,row[i].x,row[i].y,.075)?.pen||0)<1e-8);if(i)assert.ok(Math.hypot(row[i].x-row[i-1].x,row[i].y-row[i-1].y)>.142,'a predicted push retains almost the full fuel diameter');}}
 // A wall-backed row transmits its positional constraint to the local bumper, with the existing3cm foam give.

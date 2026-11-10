@@ -54,11 +54,11 @@ try{
     const results=[];for(const C of [{d:1.2,n:8},{d:1.2,n:__storedFuel.length},{d:2.5,n:__storedFuel.length},{d:4.8,n:__storedFuel.length}]){
       resetMech();hopClear();balls=[];const b=player,h=hubOf(ownAl());b.x=C.d<3?h.x-C.d:.75;b.y=C.d<3?h.y:h.y-Math.sqrt(C.d*C.d-(h.x-b.x)**2);b.th=Math.atan2(h.y-b.y,h.x-b.x)-Math.PI;b.vx=b.vy=b.w=b.tz=b.pitch=b.roll=0;
       RS.want=false;RS.deploy=RS.slide=RS.slapT=1;RS.hopOut=true;RS.feedQ=[];RS.feeding=RS.rollersOn=false;RS.hb=__storedFuel.slice(0,C.n).map(o=>({...o,st:'held',own:RS,q:o.q.clone(),hvx:0,hvy:0,hvz:0}));RS.held=RS.hb.length;balls.push(...RS.hb);updateApp();rebuildBallMesh();
-      const initial=new Set(RS.hb),count=new Map(),firstScores=new Set(),launch0=launchFuel,score0=scoreHub;let first=null,last=null;
+      const initial=new Set(RS.hb),count=new Map(),firstScores=new Set(),launch0=launchFuel,score0=enterHub;let first=null,last=null;
       window.launchFuel=(...args)=>{const o=args[0];if(initial.has(o)){count.set(o,(count.get(o)||0)+1);first??=simTime;last=simTime;}return launch0(...args);};
-      window.scoreHub=(o,h)=>{if(initial.has(o)&&count.get(o)===1)firstScores.add(o);return score0(o,h);};
+      window.enterHub=(o,h)=>{if(initial.has(o)&&count.get(o)===1)firstScores.add(o);return score0(o,h);};
       let seed=58291706;const random=Math.random;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-      window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};try{for(let i=0;i<4000*12;i++)__sim.step();}finally{window.__ap=null;Math.random=random;window.launchFuel=launch0;window.scoreHub=score0;}
+      window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};try{for(let i=0;i<4000*12;i++)__sim.step();}finally{window.__ap=null;Math.random=random;window.launchFuel=launch0;window.enterHub=score0;}
       results.push({...C,shot:count.size,firstScores:firstScores.size,left:RS.held,feed:RS.feedQ.length,bps:(count.size-1)/(last-first)});
     }
     let last=performance.now(),gap=0;const tick=setInterval(()=>{const now=performance.now();gap=Math.max(gap,now-last);last=now;},10),start=performance.now();RP.shot.hubMin=1.3;

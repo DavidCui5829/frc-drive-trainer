@@ -744,7 +744,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
           <div class="lby-stat" id="netLobbyStat"></div>
           <div class="netchk netwhy" id="netWhy" hidden></div>
           <div class="mhint" id="netLobbyHint" style="margin-top:0"></div>
-          <div class="netrow lby-rules" id="netRules"><span class="mlab">Fouls</span><b id="netFoulsTxt">On</b><button class="mlink" id="netFouls" hidden>Turn off</button></div>
+          <div class="netrow lby-rules" id="netRules"><span class="mlab">Fouls</span><b id="netFoulsTxt">On</b><button class="mbtn" id="netFouls" hidden aria-pressed="true">Turn fouls off</button><small class="mhint" id="netFoulsHint">Referee calls for pinning, zone, tower and hub-fuel fouls. The room leader sets this between matches.</small></div>
           <label class="netpub" id="netPubRow" hidden><input type="checkbox" id="netPub"> List this room in Open rooms, so drivers can join without the code</label>
           <div class="lby-teams" id="netSlots"></div>
           <div class="lby-me"><canvas id="onPrevL" width="300" height="170"></canvas>
@@ -2667,7 +2667,15 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
   return {type:'auto',fx,fy,w};}
 
 /* 3D flight + hubs, 500 Hz (called from stepBalls) */
-function scoreHub(o,h){o.inHub=null;o.st='hub';o.t=0.5+Math.random()*0.6;o.al=h.alliance;GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
+// Fuel through the HUB. It drops in at the top, falls through the funnel and rolls down to the counting sensors by the
+// exit: about HUB_TRANSIT seconds after it went in (as on the real field). It is counted there, at that moment (so the
+// 3 s after a hub goes inactive, after auto and after the match cover fuel still on its way down), then let out. It stays
+// visible the whole way: enterHub starts the trip, stepHubBall moves it, countHub scores it.
+const HUB_TRANSIT=2,HUB_RAMP_Z=1.05;
+function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';o.al=h.alliance;
+  o.hubT=o.t=clamp(HUB_TRANSIT-(simTime-(o.hubIn??simTime)),1.2,HUB_TRANSIT)+(Math.random()-0.5)*0.2;
+  o.hubP=[o.x,o.y,o.z,h.x+n*(RB.hubHalf+0.09),h.y+(Math.random()-0.5)*0.9];}
+function countHub(o,h){GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
   if(o.hp){if(live)GAME.hpPts[h.alliance]++;if(HP[o.hp])HP[o.hp].made++;o.hp=null;}
   if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}
   else if(h.alliance===ownAl()&&o.shot){GAME.inactiveHits++;blip(200,0.06,0.05,'square');}refScored(o,h);o.shot=false;}
@@ -2683,7 +2691,7 @@ function stepAir(o,dt){
   const pz=o.z,px0=o.x,py0=o.y;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
   if(o.inHub){const h=o.inHub,dx=o.x-h.x,dy=o.y-h.y,hw=Math.max(0.16,RB.openHalf-(RB.openZ-o.z)*0.9)-BALL_R; // funnel walls narrow to the sensors
     if(Math.abs(dx)>hw){const sg=Math.sign(dx);o.x=h.x+sg*hw;if(o.vx*sg>0)o.vx=-o.vx*0.3;}if(Math.abs(dy)>hw){const sg=Math.sign(dy);o.y=h.y+sg*hw;if(o.vy*sg>0)o.vy=-o.vy*0.3;}
-    if(o.vz>0&&o.z>RB.openZ-0.02){o.inHub=null;}else{if(o.z<RB.openZ-0.32)scoreHub(o,h);return;}}
+    if(o.vz>0&&o.z>RB.openZ-0.02){o.inHub=null;}else{if(o.z<RB.openZ-0.32)enterHub(o,h);return;}}
   // field structures (trench, tower, guardrails, walls; hubs are handled below): land on top, or bounce off the side
   if(FMAP.top){const sp2=Math.hypot(o.vx,o.vy)||1,lx=o.x+o.vx/sp2*BALL_R*0.7,ly=o.y+o.vy/sp2*BALL_R*0.7;
     if(airBlocked(lx,ly,o.z)){const T=fieldTop(lx,ly);
@@ -2701,7 +2709,7 @@ function stepAir(o,dt){
         if(rd<BALL_R&&rd>1e-6){const nx=rx/rd,ny=ry/rd,nz=rz/rd;o.x+=nx*(BALL_R-rd);o.y+=ny*(BALL_R-rd);o.z+=nz*(BALL_R-rd);const vn=o.vx*nx+o.vy*ny+o.vz*nz;
           if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;o.vz-=1.45*vn*nz;o.vx*=0.9;o.vy*=0.9;}o.lift=0;}}
       // through the opening: keep flying (visible) down the funnel; it counts at the sensors below, not at the rim
-      if(o.vz<0&&pz>=RB.openZ&&o.z<RB.openZ&&Math.abs(dx)<RB.openHalf&&Math.abs(dy)<RB.openHalf){o.inHub=h;o.lift=0;return;}
+      if(o.vz<0&&pz>=RB.openZ&&o.z<RB.openZ&&Math.abs(dx)<RB.openHalf&&Math.abs(dy)<RB.openHalf){o.inHub=h;o.hubIn=simTime;o.lift=0;return;}
       const solid=o.z<RB.bodyZ||(o.z<RB.openZ&&(Math.abs(dx)>RB.openHalf||Math.abs(dy)>RB.openHalf));
       if(solid){o.lift=0;o.kd=0; // hit the hub body or the outside of the funnel: bounce outward
         if(Math.abs(dx)>Math.abs(dy)){o.x=h.x+Math.sign(dx)*(RB.hubHalf+BALL_R);o.vx=-o.vx*0.35;}else{o.y=h.y+Math.sign(dy)*(RB.hubHalf+BALL_R);o.vy=-o.vy*0.35;}}}}
@@ -2710,9 +2718,15 @@ function stepAir(o,dt){
   const gz=bumpAt(o.x,o.y)+BALL_R;
   if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;o.hubF=false;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;o.hp=null;}}
 }
-function stepHubBall(o,dt){o.t-=dt;if(o.t>0)return;const h=hubOf(o.al),n=o.al==='blue'?1:-1;
+function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.hubP;
+  if(o.t>0&&P){   // down the funnel to the ramp (a fall), then along the ramp to the exit (rolling, picking up speed)
+    const u=clamp(1-o.t/o.hubT,0,1),px=o.x,py=o.y,pz=o.z,mx=P[0]+(h.x-P[0])*0.6,my=P[1]+(h.y-P[1])*0.6;
+    if(u<0.25){const w=u/0.25;o.x=P[0]+(mx-P[0])*w;o.y=P[1]+(my-P[1])*w;o.z=P[2]+(HUB_RAMP_Z-P[2])*w*w;}
+    else{const w=(u-0.25)/0.75,k=0.35*w+0.65*w*w;o.x=mx+(P[3]-mx)*k;o.y=my+(P[4]-my)*k;o.z=HUB_RAMP_Z+(RB.exitZ-HUB_RAMP_Z)*k;}
+    if(dt>0){o.vx=(o.x-px)/dt;o.vy=(o.y-py)/dt;o.vz=(o.z-pz)/dt;}return;}
+  if(o.t>0)return;countHub(o,h);
   o.hubF=true;o.ctlBy=null;o.ctlT=0;o.ctlF=false;   // G408: released by the hub, touched nothing yet
-  o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;}
+  o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=P?P[4]:h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;o.hubP=null;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
 // fuel-fuel contacts: 16 cm cells, rebuilt by counting sort each pass into flat typed arrays (no per-pass allocations)
 /* fuel on carpet, from the two materials. Fuel (2026 manual): a 5.91 in high-density foam ball, 0.448-0.5 lb, modelled
@@ -4224,6 +4238,7 @@ function buildPeople(list){
   mk(PEOPLE_G.torso,new THREE.MeshLambertMaterial({map:refTex}),refs,null);
   mk(PEOPLE_G.head,lam(),list.filter(p=>p.face==null),p=>p.skin);
   for(const p of list)if(p.face!=null){const hd=new THREE.Mesh(FACE_GEO,faceMat(p.face));hd.position.copy(fp(p.x,p.y,1.62*(p.h||1)));hd.rotation.y=p.rot||0;hd.castShadow=true;staffGroup.add(hd);}
+  if(window.__cutReady)staffGroup.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});   // rebuilt people are see-through for the chase camera too
 }
 // four AwtyBots teammates on the sidelines wear their own faces: one sphere per head, its texture a wrap from the atlas
 const FACE_GEO=new THREE.SphereGeometry(0.115,32,20);let FACE_TEX=null;const FACE_MATS=[];
@@ -4385,10 +4400,13 @@ const CUT={on:{value:0},a:{value:new THREE.Vector3()},b:{value:new THREE.Vector3
 const CUT_DONE=new WeakSet();
 function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
   m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\nfloat cutB2(vec2 a){a=floor(a);return fract(dot(a,vec2(0.5,a.y*0.75)));}')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){vec3 ab=uCutB-uCutA;float t=clamp(dot(vCutW-uCutA,ab)/dot(ab,ab),0.0,1.0);float d=length(vCutW-(uCutA+ab*t));\n  float k=(1.0-smoothstep(uCutR*0.55,uCutR,d))*(1.0-smoothstep(0.86,0.97,t))*step(0.35,vCutW.y);\n  if(k*0.85>cutB2(0.5*gl_FragCoord.xy)*0.25+cutB2(gl_FragCoord.xy))discard;}');};
   m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
+// the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
+// field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
+for(const g of [...Object.values(dsGroups),arena])g.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});window.__cutReady=true;   // and the venue around the field: scoring table, screens, staff
 // The field model carries no normals, so it was drawn flat-shaded: round tube (tower uprights and rungs, guardrail
 // posts) showed every facet like a square bar, and the many small flat facets glinted as specks of light. Normals are
 // computed once here, smooth across bends under 40 degrees and sharp at real edges (boxes stay crisp).
@@ -4567,7 +4585,7 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       cable([[0.03,0.75,0.25],[0.07,0.6,0.05],[0.12,0.4,0.006],[0.09,0.22,0.006],[0.14,0.18,0.02]],teal,0.0035);
       cable([[0.20,0.31,0.012],[0.25,0.27,0.004],[0.24,0.21,0.004],[0.18,0.18,0.02]],blk,0.0025);
       cable([[0.21,-0.37,0.012],[0.27,-0.30,0.004],[0.25,-0.22,0.004],[0.18,-0.18,0.02]],blk,0.0025);});}
-  linearize(G);}
+  linearize(G);dsGroups.props=G;}
 /* the field image in Elastic's field widget (the owner's 2026 field image): transparent field, each alliance's hub strip with its
    trench ends and the hexagonal hub, the neutral-zone fuel in two blocks, the outposts' fuel and the towers on the walls.
    Field metres, blue on the left; the red half is the blue half turned about the centre */
@@ -5306,12 +5324,12 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{const st=o.st||'floor';
-      if(st==='hub'){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
+      if(st==='hub'&&!o.hubP){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
-      tmpV.copy(fp(o.x,o.y,st==='air'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
+      tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   }
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();
@@ -6179,7 +6197,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed'||ob.st==='intake')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
-    const st=ob.st||'floor';if(st==='hub'||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'?ob.z:(ob.z||BALL_R))*100);}
+    const st=ob.st||'floor';if(st==='hub'&&!ob.hubP||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
@@ -6463,7 +6481,10 @@ function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=
   if(Math.abs(x-o.nX)+Math.abs(y-o.nY)>1e-8){const f=NET_FUEL_POINT;f.x=x;f.y=y;f.z=o.z;f.vx=f.vy=0;
     // A trapped ball holds the predicted bumper off positionally; only the host applies momentum and spin.
     if(o.nX>=BALL_R&&o.nX<=L-BALL_R&&o.nY>=BALL_R&&o.nY<=W-BALL_R){floorWalls(f,false,FMAP.sdfB,FUEL_WALL_GIVE);
-      if(Math.abs(f.x-x)+Math.abs(f.y-y)>1e-8){o.nContactBlocked=true;const r=circleVsBot(local,f.x,f.y,BALL_R);if(r){local.x+=r.nx*r.pen;local.y+=r.ny*r.pen;}}}
+      if(Math.abs(f.x-x)+Math.abs(f.y-y)>1e-8){o.nContactBlocked=true;const r=circleVsBot(local,f.x,f.y,BALL_R);
+        // as on the host (collidePinned): foam pinned against the wall squeezes PIN_SQ before it holds the bumper off. Holding
+        // it off rigidly put the predicted robot 3 cm further from the wall than the host's, which then pulled it back
+        if(r&&r.pen>PIN_SQ){const pen=r.pen-PIN_SQ;local.x+=r.nx*pen;local.y+=r.ny*pen;}}}
     x=f.x;y=f.y;
   }
   o.x=x;o.y=y;
@@ -6753,7 +6774,7 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
     // two clicks: Remove, then Remove? within 3 s
     el.querySelectorAll('.lby-kick').forEach(b=>b.onclick=e=>{e.stopPropagation();if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Remove?';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('sure');b.textContent='Remove';},3000);return;}
       const id=+b.dataset.kick;if(ONL.role==='host')netKick(id);else netSend({t:'lead',a:'kick',id});b.disabled=true;b.textContent='Removing…';});}
-  {const off=ONL.fouls===false;$('netFoulsTxt').textContent=off?'Off':'On';const fb=$('netFouls');fb.hidden=!run;fb.disabled=lock;fb.textContent=off?'Turn on':'Turn off';fb.title=lock?'Change it between matches':'';}
+  {const off=ONL.fouls===false;$('netFoulsTxt').textContent=off?'Off':'On';const fb=$('netFouls');fb.hidden=!run;fb.disabled=lock;fb.textContent=off?'Turn fouls on':'Turn fouls off';fb.setAttribute('aria-pressed',String(!off));fb.title=lock?'Change it between matches':'';}
   const k=rkey(),I=RINFO[k];$('lbyRob').innerHTML=`<b>${esc(I.num)}</b><span>${esc(I.name)}</span>`;
   document.querySelectorAll('#lbyRobs button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.k===k));b.disabled=lock;});
   $('netSwitch').disabled=lock;$('netMatch').hidden=!(host||netAmLead())||match.on&&!match.over;$('netFree').hidden=true;$('b-match').hidden=netLive();$('netMatch').textContent=match.on?'Restart match':'Start match';
