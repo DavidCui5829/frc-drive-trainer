@@ -1,5 +1,5 @@
-// The drawn net leaves the shooter open: no net cell is drawn over the hood's footprint (the gap between the hood and the
-// shooter roller, where fuel comes out), while the rest of the open top stays covered.   node tests/netshooter.mjs <dist>
+// The team's own 5829 keeps its hand-set net (the hopper's net zone, drawn whole). Imported robots get the wider cover
+// with the shooter left open (netCover / netKeep).   node tests/netshooter.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR=new URL('./vendor',import.meta.url).pathname,dir=path.resolve(process.argv[2]||new URL('../dist',import.meta.url).pathname);
@@ -19,9 +19,10 @@ for(const robot of ['5829']){
     return {k,z,q,over,cells,front,full:N.NX*N.NY*2,tent:!!N.tent};});
   console.log(robot,JSON.stringify(r));
   if(!r||r.tent){ok(!!r,robot+': has a net');continue;}
-  ok(r.over===0,robot+': no net drawn over the hood/shooter');
-  ok(r.front>0&&r.cells>r.full*0.8,robot+': the rest of the open top is still covered ('+r.cells+' of '+r.full+' cells)');
-  if(robot==='5829'){ok(!!r.k&&r.k.x1>r.z.x0+0.02&&r.k.x1<-0.05&&r.q.x<r.k.x1,'5829: the net ends at the hood\'s top edge ('+(r.k&&r.k.x1.toFixed(3))+'), short of the shooter roller, and still reaches back over the hopper');ok(r.cells<r.full,'5829: the net is cut back from the hood');}
+  // the team's own 5829 keeps its hand-set net: exactly the hopper's net zone, drawn whole
+  const nz=await page.evaluate(()=>netZone());
+  ok(r.k===null&&r.cells===r.full,'5829: the net is drawn whole ('+r.cells+' of '+r.full+' cells)');
+  ok(['x0','x1','y0','y1'].every(k=>Math.abs(r.z[k]-nz[k])<1e-9)&&Math.abs(r.z.x0+0.15)<1e-9&&Math.abs(r.z.y1-0.32)<1e-9,'5829: the net is the hopper net zone (x '+r.z.x0+' to '+r.z.x1+', y +-'+r.z.y1+')');
   await page.close();}
 await browser.close();
 console.log('ERRORS',JSON.stringify(errs));if(bad||errs.length)process.exit(1);

@@ -946,7 +946,7 @@ const ROBOTS={
       // the turret base over the back of that corner (its CAD bounds): fuel on the plate cannot sit under it
       blocks:[{x0:-1,x1:0.035,y0:0.03,y1:1,z0:0.36,z1:2}]},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
-    netZone:{x0:0.31,x1:0.31,slide:0.305},
+    netZone:{x0:0.31,x1:0.31,slide:0.305},netPlain:true,
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824,agitIn:0.20},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
@@ -966,7 +966,7 @@ const ROBOTS={
     mass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
     modX:0.2985,modY:0.2985,hx:0.440,hy:0.440,frameHX:0.343,frameHY:0.343,kind:'dumper',cap:48,
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
-    netZone:{rim:0.521},
+    netZone:{rim:0.521},netPlain:true,
     // back wall from the CAD: the floor runs back under the folded slapdown to the wall in front of the shooter (x -0.17,
     // with a short ramp up to it), so fuel the slapdown sweeps in drops behind its roller to the shooter lanes
     hop:{x0:-0.15,x1:0.343,y0:-0.32,y1:0.32,floor:0.19,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
@@ -1028,7 +1028,8 @@ function topOpening(b){if(!b)return null;if(b.frameHX&&b.frameHY)return {x0:-b.f
   let t=null;for(const p of b.parts||[])if(!t||p.z1>t.z1)t=p;return t?{x0:t.x0,x1:t.x1,y0:t.y0,y1:t.y1}:null;}
 // where the fuel leaves the robot (robot frame): the net never reaches over it
 function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'&&RP.turret)return {x:RP.turret.x||0,y:RP.turret.y||0};return {x:RP.dump?.x??sh.x??0,y:sh.y||0};}
-function netCover(slide){const z=netZone(slide);if(!z)return null;const u=topOpening(player);if(!u)return z;
+// The team's own robots (netPlain) keep their hand-set net: exactly the hopper's net zone, nothing added or cut.
+function netCover(slide){const z=netZone(slide);if(!z)return null;if(RP.netPlain)return z;const u=topOpening(player);if(!u)return z;
   const c={x0:Math.min(z.x0,u.x0),x1:Math.max(z.x1,u.x1),y0:Math.min(z.y0,u.y0),y1:Math.max(z.y1,u.y1),rim:z.rim},q=shooterSpot();
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
   if(q){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
@@ -4864,7 +4865,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
 // the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
 // the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
-function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot)return null;
+function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot||RP.netPlain)return null;
   const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);if(!node)return null;
   mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),v=new THREE.Vector3(),rim=netRim(),T={x0:9,x1:-9,y0:9,y1:-9};
   node.traverse(n=>{if(!n.isMesh||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position,g=n.geometry;if(!g.boundingBox)g.computeBoundingBox();
