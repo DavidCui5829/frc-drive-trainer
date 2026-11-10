@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-11-10",
+  "title": "Hopper nets and accounts",
+  "items": [
+   "Fuel that drops onto a robot now lands on its hopper net instead of falling straight through the net into the hopper. It rides along while the robot drives steadily, and rolls off if you speed up or brake hard.",
+   "New Sign in button on the home screen and in Settings, for optional Google, GitHub or Discord accounts with a username you choose. Sign-in turns on once the site's accounts are set up; until then everyone plays as a guest, exactly as before.",
+   "Robot Builder's Export instructions now describe the two files it needs: the same robot exported fully stowed and fully extended."
+  ]
+ },
+ {
   "date": "2026-11-09",
   "title": "Robot picker on small screens",
   "items": [

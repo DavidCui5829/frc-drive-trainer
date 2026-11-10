@@ -1607,6 +1607,13 @@ function movingIntakeFuel(o,it,dt){const b=it.P;if(!it.slap)return;const prior=C
  }finally{if(it.c)useCtx(prior);}}
 function airCoverTop(it,x,y){if(!it?.profile?.hop||it.profile.noNet)return null;const prior=CUR;if(it.c)useCtx(it.c);let top=null;
   try{const a=netZone(),f=flopZone();if(a&&x>=a.x0&&x<=a.x1&&y>=a.y0&&y<=a.y1||f&&x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1)top=hopCeil(x,y)+BALL_R;}finally{if(it.c)useCtx(prior);}return top;}
+// highest point of a robot's hopper net (or flopper net) above its frame: falling fuel has to be checked against the robot
+// from there down, or it passes through the net before the robot's body height is reached. Cached per robot until the
+// hopper slides or the net setting changes.
+function netRoofTop(it){const st=it.state;if(!st||!it.profile?.hop||it.profile.noNet)return null;const k=(st.slide||0).toFixed(2)+'|'+S.net;
+  if(st._roofK===k&&st._roofP===it.profile)return st._roof;const prior=CUR;if(it.c)useCtx(it.c);let zs;try{zs=[netZone(),flopZone()].filter(Boolean);}finally{if(it.c)useCtx(prior);}
+  let top=null;for(const z of zs)for(let i=0;i<=4;i++)for(let j=0;j<=4;j++){const t=airCoverTop(it,z.x0+(z.x1-z.x0)*i/4,z.y0+(z.y1-z.y0)*j/4);if(t!=null&&(top==null||t>top))top=t;}
+  st._roofK=k;st._roofP=it.profile;st._roof=top;return top;}
 function airRecoverFuel(o,ins){if(o.shot||o.from&&simTime-(o.fromT||0)<.5)return false;for(const it of ins){const H=it.profile?.hop,b=it.P;if(!H||Math.abs(o.x-b.x)>1.4||Math.abs(o.y-b.y)>1.4)continue;
     const prior=CUR;if(it.c)useCtx(it.c);try{if(RS.held+RS.intakeQ.length>=RP.cap)continue;
       if(it.cap&&intakeCapture(o,0))return true;const p=fuelBodyLocal(b,o,AIR_LOCAL),a={hx:p.x,hy:p.y,hz:p.z};
@@ -2743,6 +2750,7 @@ function stepBallsRebuilt(dt0,full){
   // fuel pass through taller imports and robots lifted by terrain before their collision code could run.
   let airTop=APP_TOP;for(let i=0;i<bots.length;i++){const b=bots[i],tz=b.tz||0;airTop=Math.max(airTop,tops[i],APP_TOP+tz);for(const p of b.parts||[])airTop=Math.max(airTop,p.z1+tz);}
   for(const it of ins)if(it.state.cadTop)airTop=Math.max(airTop,it.state.cadTop+(it.P.tz||0)+(it.P.contactReach||1)*(Math.abs(Math.sin(it.P.pitch||0))+Math.abs(Math.sin(it.P.roll||0))));
+  for(const it of ins){const roof=netRoofTop(it);if(roof!=null)airTop=Math.max(airTop,roof+(it.P.tz||0)+.05);}
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full){GL.length=0;PINNED.length=0;stepHP(dt);}
   for(const o of balls){
