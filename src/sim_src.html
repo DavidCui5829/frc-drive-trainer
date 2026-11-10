@@ -6433,12 +6433,7 @@ function netClientData(d,receivedAt){if(!d)return;
 function netPredictStep(){tick++;const P=player,enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0)terrainSolve(P);if(tick%80===0){robotPeriodic();disableIfOff();}
   if(tick%(S.pro?16:40)===0)applyRequest(P);if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
-  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
-  /* the battery sags under the drive current here too, as on the host. Taken from the host's snapshots it was a ping late: flooring
-     it, this page's robot pulled away on a full battery while the host's sagged, and ran ahead (host at 94 % of its speed at
-     130 ms ping) until dragged back. The host's voltage still sets the level (ONL.voc: its charge and other loads), slowly. */
-  const I=physBot(P,PH,battery.V,enabled)+K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;battery.V=(ONL.voc||K.Voc)-battery.Isum*S.battR/1000;
-  histPush(P);if(tick%4===0){collideBot(P);netPredictContacts(PH*4);}}
+  if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,battery.V,enabled);histPush(P);if(tick%4===0){collideBot(P);netPredictContacts(PH*4);}}
 // Two clean snapshots suffice on a steady link; packet loss needs room for the observed missing-snapshot gap too.
 // Recompute only on new snapshots and reuse the small sample array, rather than sorting on every render frame.
 function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.spanSnapshot!==last){state.spanSnapshot=last;const spans=state.spanSamples||(state.spanSamples=[]);spans.length=0;
@@ -6448,7 +6443,7 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
-    const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w,bv:battery.V});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
+    const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
      once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
      13 cm off and the robot was pulled back (rubber-banding). Small stick movements keep the 33 ms rhythm */
@@ -6583,7 +6578,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       // snapshot, so that is when it was sent plus that long (exact: no guess at the ping); without it, st less the ping
       const qT=own[31]&&ONL.inT?ONL.inT.get(own[31]):null,H=ONL.ph,tS=qT!=null?qT+(own[32]||0)*1000/(ONL.rate||1):L0.s.st*1000+(ONL.off||0)-(ONL.rtt||0);let m=null;
       if(H&&H.length>1&&ONL.off!=null&&tS>=H[0].t&&tS<=H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<tS)j++;const p=H[j-1],q=H[j],f=(tS-p.t)/Math.max(1e-6,q.t-p.t);
-        m={bv:p.bv!=null&&q.bv!=null?p.bv+(q.bv-p.bv)*f:null,x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
+        m={x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,th:p.th+wrapPi(q.th-p.th)*f,vx:p.vx+(q.vx-p.vx)*f,vy:p.vy+(q.vy-p.vy)*f,w:p.w+(q.w-p.w)*f};}
       if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(S.netStats&&L0!==NETSTAT.dS){NETSTAT.dS=L0;const D=NETSTAT.d||(NETSTAT.d={n:0,e:0,al:0,aln:0,cr:0,th:0,fu:0,wa:0,hs:0,ls:0,ack:0,mx:0}),e=Math.hypot(ex,ey),v2=m.vx*m.vx+m.vy*m.vy;D.n++;D.e+=e;D.mx=Math.max(D.mx,e);D.th+=Math.abs(eth);
           if(v2>0.25){D.al+=(ex*m.vx+ey*m.vy)/v2*1000;D.cr+=Math.abs(-ex*m.vy+ey*m.vx)/Math.sqrt(v2);D.aln++;D.hs+=Math.hypot(vx,vy);D.ls+=Math.sqrt(v2);}
           let nb=0;for(const o of balls)if(o.z<0.3&&Math.abs(o.x-P.x)<0.75&&Math.abs(o.y-P.y)<0.75){nb=1;break;}D.fu+=nb;if(sdfAt(FMAP.sdfP,P.x,P.y)<0.7)D.wa++;D.ack+=qT!=null?now-qT:0;}if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2),+Math.hypot(vx,vy).toFixed(3),+Math.hypot(m.vx,m.vy).toFixed(3)]);   // test hook
@@ -6599,7 +6594,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       else{   // no history yet (just joined) or a menu is open: follow the host's state carried forward, as before
         const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
         if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
-      if(own[27]){if(m&&m.bv!=null&&ONL.voc){if(L0!==ONL.vocS){ONL.vocS=L0;ONL.voc=clamp(ONL.voc+(own[27]-m.bv)*0.03,8,K.Voc+0.5);}}else{battery.V=own[27];if(!ONL.voc)ONL.voc=K.Voc;}}
+      if(own[27])battery.V=own[27];
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
     else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st),turn=wrapPi(rB[6]-rA[6]),speed=Math.max(Math.hypot(rA[24]||0,rA[25]||0),Math.hypot(rB[24]||0,rB[25]||0));
@@ -6655,7 +6650,7 @@ function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);
-  ONL.conns.clear();ONL.snaps=[];ONL.mech=null;ONL.voc=0;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.mech=null;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
