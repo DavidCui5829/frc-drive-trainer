@@ -63,3 +63,13 @@
  #menu #scr-rimport #builderIntake .builder-pose-gate p{margin-top:8px}
 }
 #menu #scr-rimport.mscr.scene-panel.import-window[data-builder-step="0"]{height:auto}
+/* The builder needs room for the 3D view and its settings: it fills the window (16 px margin) instead of the menu's
+   standard panel size, with a slimmer title bar. Rows in the scrolling settings column keep their own height (as flex
+   items they shrank to 32 px and the labels, sliders and section names drew over each other). */
+#menu #scr-rimport.mscr.scene-panel.import-window:not([data-builder-step="0"]){width:min(1600px,calc(100% - 32px));height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);margin:16px auto}
+#menu #scr-rimport.scene-panel>.mh{font-size:26px!important;padding:12px 20px}
+#menu #scr-rimport #riPanel>*{flex-shrink:0}
+#menu #scr-rimport .import-body>.ri-grid{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+@media(max-height:650px){#menu #scr-rimport.scene-panel>.mh{font-size:20px!important;padding:8px 16px}
+ #menu #scr-rimport #riSteps{padding:4px 10px}#menu #scr-rimport #riSteps button{min-height:34px;padding:4px 10px}
+ #menu #scr-rimport.scene-panel>.mfoot2{padding:8px 16px}#menu #scr-rimport.scene-panel>.mfoot2 :is(button,.mbtn){min-height:38px}}
