@@ -269,6 +269,12 @@ function hopperRegion(meshes, M, options = {}) {
       for(let a=0;a<ny;a++){let width=nx;for(let b=a;b<ny;b++){width=Math.min(width,rows[b]);const area=width*(b-a+1);if(area>score){score=area;best={x0:x0+(i+1-width)*dx,x1:x0+(i+1)*dx,y0:y0+a*dy,y1:y0+(b+1)*dy};}}}}
     return best;
   }
+  // a shooter in the middle of the hopper (a dyerotor: fuel all around it) blocks no side of it: the storage is the whole
+  // hopper, and the stored fuel keeps clear of the shooter's own CAD in the sim (shooterFuelClear). Room for a fuel on
+  // both sides of it, front and back or left and right, means it stands inside the hopper rather than at one end.
+  let bi0=nx,bi1=-1,bj0=ny,bj1=-1;for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)if(blocked[i*ny+j]){bi0=Math.min(bi0,i);bi1=Math.max(bi1,i);bj0=Math.min(bj0,j);bj1=Math.max(bj1,j);}
+  const room=.16,central=bi1>=0&&(bi0*dx>=room&&(nx-1-bi1)*dx>=room||bj0*dy>=room&&(ny-1-bj1)*dy>=room);
+  if(central)blocked.fill(0);
   const storage=rectangle(blocked), receiving=meshBounds(options.hopper || []), rim=receiving&&receiving[4]>floor+.16?receiving[4]:M.heightCAD-.01;
   const top = Math.max(floor + 0.16, rim), rows = new Int16Array(ny); let opening = null, areaMax = 0, covered = 0;
   for (let i = 0; i < nx; i++) {
@@ -278,7 +284,7 @@ function hopperRegion(meshes, M, options = {}) {
   const valid=storage&&storage.x1-storage.x0>=.16&&storage.y1-storage.y0>=.16;
   let solidN = 0; for (const v of solid) solidN += v;
   return { ...(valid?storage:{x0,x1,y0,y1}), floor, top, cover: covered / cover.length, solidCover: solidN / solid.length, solidTop, opening, floorDetected: best > 0.02,
-    storageDetected:!!valid&&blocked.some(Boolean),netHeight:Math.max(.05,Math.min(.6,top-floor-.15)) };
+    storageDetected:!!valid&&(central||blocked.some(Boolean)),aroundShooter:central,netHeight:Math.max(.05,Math.min(.6,top-floor-.15)) };
 
 }
 
@@ -476,7 +482,11 @@ function finishGroups(groups, opts, notes) {
       const c = [(g.box[0] + g.box[3]) / 2, (g.box[1] + g.box[4]) / 2, (g.box[2] + g.box[5]) / 2], d = describe(rel, c);
       // it sits on P (inside its footprint) and its own hinge is level
       const onP = c[0] > P.box[0] - 0.05 && c[0] < P.box[3] + 0.05 && c[2] > P.box[2] - 0.05 && c[2] < P.box[5] + 0.05;
-      if (onP && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
+      // and P actually carries it: where the turret's turn takes its centre is closer to where it ended up than staying
+      // put. A kicker or roller turning on its own axle inside the turret's box stays where it is; a hood rides around.
+      const at = (T, p) => { const r = qRot(T.q, p); return [r[0] + T.t[0], r[1] + T.t[1], r[2] + T.t[2]]; }, gc = at(g.T, c), pc = at(P.T, c);
+      const carried = Math.hypot(gc[0] - pc[0], gc[1] - pc[1], gc[2] - pc[2]) < Math.hypot(gc[0] - c[0], gc[1] - c[1], gc[2] - c[2]);
+      if (onP && carried && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
     });
   });
   return keep;

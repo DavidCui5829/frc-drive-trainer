@@ -10,6 +10,11 @@ const full=RC.hopperRegion([floor,...towers],M),cargo=RC.hopperRegion([floor,...
 assert.ok(full.x0<-.3);
 assert.ok(cargo.storageDetected&&cargo.x0>=-.025,'two shooter towers must not be treated as hopper storage');
 assert.ok(cargo.x1>.35&&cargo.y1-cargo.y0>.7,'retain the open receiving compartment');
+// a dyerotor: the shooter column stands in the middle of the hopper, fuel all around it; the hopper is all of it
+const column=[quad([-.1,.2,-.1],[.1,.2,-.1],[.1,.55,-.1],[-.1,.55,-.1]),quad([-.1,.2,.1],[.1,.2,.1],[.1,.55,.1],[-.1,.55,.1])];
+const dye=RC.hopperRegion([floor,...column],M,{shooters:[column]});
+assert.ok(dye.aroundShooter&&dye.x0<-.3&&dye.x1>.3&&dye.y1-dye.y0>.7,'a central shooter keeps the whole hopper: '+JSON.stringify([dye.x0,dye.x1,dye.y0,dye.y1]));
+assert.ok(!cargo.aroundShooter,'shooter towers at one end are not a central shooter');
 const shared={V:Float32Array.from([0,0,0,.2,.2,.2,.1,.1,0,100,100,100]),ix:Uint32Array.from([0,1,2])};
 assert.deepEqual(RC.meshBounds([shared]),[0,0,0,Math.fround(.2),Math.fround(.2),Math.fround(.2)],'unused CAD vertices cannot expand a subsystem');
 
