@@ -24,9 +24,13 @@ try{
     }return files;
   });
   for(const [name,b64] of Object.entries(files))await fs.writeFile(path.join(tmp,name+'.glb'),Buffer.from(b64,'base64'));
-  await page.evaluate(()=>{nav('robots');$('rImport').click();});await page.setInputFiles('#riFileIn',path.join(tmp,'rest.glb'));
-  await page.waitForFunction(()=>RI_EDITOR.M&&!RI_EDITOR.busy,null,{timeout:120000});await page.evaluate(()=>{RI_EDITOR.orient.userYaw=true;__ri.go(2);});
-  await page.setInputFiles('#riPoseIn',path.join(tmp,'pose1.glb'));await page.waitForFunction(()=>RI_EDITOR.poseFiles?.length===1&&!RI_EDITOR.busy,null,{timeout:120000});
+  // the builder's first step: robot details, the stowed GLB and the first moved pose as the extended GLB; the Mechanisms
+  // step then takes further poses (riPoseIn)
+  await page.evaluate(()=>nav('rimport'));await page.locator('#builderTeamNumber').fill('1234');await page.locator('#builderRobotName').fill('Pose test');
+  await page.setInputFiles('#builderStowedFile',path.join(tmp,'rest.glb'));
+  await page.waitForFunction(()=>RI_EDITOR.M&&!RI_EDITOR.busy&&/Loaded/.test($('builderStowedStatus').textContent),null,{timeout:120000});await page.evaluate(()=>{RI_EDITOR.orient.userYaw=true;});
+  await page.setInputFiles('#builderExtendedFile',path.join(tmp,'pose1.glb'));await page.waitForFunction(()=>RI_EDITOR.poseFiles?.length===1&&!RI_EDITOR.busy&&/^Compared/.test($('builderExtendedStatus').textContent),null,{timeout:120000});
+  await page.evaluate(()=>__ri.go(2));
   const first=await page.evaluate(()=>{const E=RI_EDITOR;const m=E.mechs.find(m=>m.pose);m.pivot[0]+=.002;m.travel=77;m.flip=true;m.drive='shoot';window.__original=m;return {id:m.id,pivot:m.pivot.slice(),count:E.mechs.length,parts:m.sel.reduce((n,s)=>n+s.tris.length,0)};});assert.equal(first.count,1);
   // The second pose returns the turret to rest, exposes its hood and moves an unrelated slide. The third exposes a lift.
   await page.setInputFiles('#riPoseIn',[path.join(tmp,'pose2.glb'),path.join(tmp,'pose3.glb')]);

@@ -4,7 +4,7 @@
 // - Pick the moved export: two mechanisms, a turret on the turned module's axis and a linear part with 0.12 m travel,
 //   each with exactly the triangles that moved; the editor's own motion of the linear part at full travel puts its
 //   points where the moved export has them (direction and travel right)
-// - picking both files at once in step 1 does the same (the one named "moved" is the moved pose)
+// - the builder's own path does the same: the stowed GLB in its slot, then the moved one in the extended slot
 // Usage: node tests/robotpose.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path'; import fs from 'node:fs'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
@@ -16,9 +16,9 @@ await ctx.route('**/*', r => { const u = r.request().url(); for (const f of LIBS
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
 const SRC = path.join(HERE, '..', 'cad', 'drivebase', 'mk5n_drivebase.glb');
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
-await page.evaluate(() => { window.__noReload = 1; nav('robots'); $('rImport').click(); });
-await page.setInputFiles('#riFileIn', [SRC]);
-await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+await page.evaluate(() => { window.__noReload = 1; nav('rimport'); });
+await page.setInputFiles('#builderStowedFile', [SRC]);
+await page.waitForFunction(() => RI_EDITOR.M && !RI_EDITOR.busy && /Loaded/.test($('builderStowedStatus').textContent), null, { timeout: 240000 });
 await page.addScriptTag({ path: path.join(VENDOR, 'GLTFExporter.js') });
 // the moved export, made from the same file: module <2> turned 40 deg about its vertical (CAD Z) axis, module <3> slid 0.12 m along CAD X (robot forward)
 const b64 = fs.readFileSync(SRC).toString('base64');
@@ -55,10 +55,12 @@ const check = () => page.evaluate(() => {
 // 1. pick the moved export on the Mechanisms step
 const t0 = Date.now(); await page.evaluate(() => __ri.addPose(window.__moved)); await page.waitForFunction(() => !RI_EDITOR.busy, null, { timeout: 120000 });
 const R = { made: { turned: made.turned, slid: made.slid, mb: +(made.bytes / 1e6).toFixed(1) }, pose: await check(), ms: Date.now() - t0 };
-// 2. both files at once
+// 2. the builder's two upload slots: stowed, then extended
 await page.evaluate(() => { RI_EDITOR.mechs = []; });
-await page.setInputFiles('#riFileIn', [SRC, MOVED]);
-await page.waitForFunction(() => RI_EDITOR.pose && !RI_EDITOR.busy, null, { timeout: 240000 });
+await page.setInputFiles('#builderStowedFile', [SRC]);
+await page.waitForFunction(() => !RI_EDITOR.busy && /Loaded/.test($('builderStowedStatus').textContent), null, { timeout: 240000 });
+await page.setInputFiles('#builderExtendedFile', [MOVED]);
+await page.waitForFunction(() => RI_EDITOR.pose && !RI_EDITOR.busy && !/Reading/.test($('builderExtendedStatus').textContent), null, { timeout: 240000 });
 R.both = await check(); R.both.base = await page.evaluate(() => RI_EDITOR.src.name);
 console.log(JSON.stringify(R));
 const good = x => x.n === 2 && x.types.includes('turret') && x.tur && x.tur.fromAxis < 0.003 && x.lin && Math.abs(x.lin.travel - 0.12) < 0.002 && x.lin.axisErr != null && x.lin.axisErr < 0.002 && x.tris.every(n => n > 1000);

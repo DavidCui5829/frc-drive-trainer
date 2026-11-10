@@ -15,9 +15,13 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } })
 await ctx.route('**/*', r => { const u = r.request().url(); for (const f of LIBS) if (u.endsWith('/' + f)) return r.fulfill({ path: path.join(VENDOR, f), contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }); if (u.startsWith('file://') || u.startsWith('data:') || u.startsWith('blob:')) return r.continue(); return r.abort(); });
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
-await page.evaluate(() => { window.__noReload = 1; window.__noDraw = 1; nav('robots'); $('rImport').click(); });
+await page.evaluate(() => { window.__noReload = 1; window.__noDraw = 1; nav('rimport'); });
 const t0 = Date.now();
-await page.setInputFiles('#riFileIn', [FA, FB]);
+// the builder's two upload slots: the stowed export, then the moved (fully extended) one
+await page.locator('#builderTeamNumber').fill('1706'); await page.locator('#builderRobotName').fill('Mirage');
+await page.setInputFiles('#builderStowedFile', [FA]);
+await page.waitForFunction(() => !RI_EDITOR.busy && /Loaded|Stowed CAD:/.test($('builderStowedStatus').textContent), null, { timeout: 900000 });
+await page.setInputFiles('#builderExtendedFile', [FB]);
 await page.waitForFunction(() => RI_EDITOR.pose && !RI_EDITOR.busy && RI_EDITOR.mechs.some(m => m.pose), null, { timeout: 900000 });
 await page.waitForTimeout(2000); await page.waitForFunction(() => !RI_EDITOR.busy, null, { timeout: 600000 });
 const R = await page.evaluate(() => { const E = RI_EDITOR, P = E.mechs.filter(m => m.pose), f = v => +(+v).toFixed(3);
