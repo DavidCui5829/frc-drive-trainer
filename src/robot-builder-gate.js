@@ -32,14 +32,15 @@ if(builderGateEditor&&builderGateScreen){
   const accepted=E.src&&acceptedSources.get(E.src);
   setText(stowed.status,pendingStowed?'Reading stowed GLB…':stowedError||(E.src?'Loaded: '+E.src.name:'Required · whole robot, fully stowed'));
   setText(extended.status,pendingSource===E.src&&pendingSource?'Reading and comparing…':accepted?'Compared: '+accepted.name:gateMessage||'Required · same robot, fully extended');
-  const next=document.getElementById('riNext');if(next&&E.step===0)next.disabled=!ready();
+  const next=document.getElementById('riNext');   // the gate only holds Next on the first step; elsewhere (a reopened draft) it lets go again
+  if(next&&E.step===0){next.disabled=!ready();next.dataset.gateHeld=String(next.disabled);}else if(next&&next.dataset.gateHeld==='true'&&!E.busy){next.disabled=false;next.dataset.gateHeld='false';}
   builderGateScreen.dataset.builderIntakeReady=String(ready());
   team.setAttribute('aria-invalid',String(!!team.value&&(!/^\d{1,5}$/.test(team.value.trim())||Number(team.value)<=0)));
   for(const step of builderGateScreen.querySelectorAll('#riSteps button')){if(E.step===0&&step!==builderGateScreen.querySelector('#riSteps button'))step.disabled=!ready();}
   const missing=[];if(!identityValid())missing.push('a positive team number and robot name');if(!E.src||stowedError)missing.push('valid stowed CAD');if(!accepted)missing.push('compared extended CAD');
   setText(readiness,waiting?'Processing CAD…':missing.length?'To continue, add '+missing.join(', ')+'.':'Both poses and robot details are ready.');
   extended.section.dataset.state=accepted?'ready':'locked';
-  const locked=E.step===2&&!unlocked();builderGateScreen.classList.toggle('builder-mechanisms-locked',locked);
+  const locked=E.step===2&&!unlocked()&&!E.draft;builderGateScreen.classList.toggle('builder-mechanisms-locked',locked);
   const cv=document.getElementById('riCv');if(cv)cv.setAttribute('aria-label',locked?'Robot preview. Upload both CAD poses before editing mechanisms.':'Robot preview: drag to turn, wheel to zoom');
   if(E.step===2){let fields=panel.querySelector(':scope > .builder-mechanism-fields');if(!fields){fields=document.createElement('fieldset');fields.className='builder-mechanism-fields';fields.setAttribute('aria-label','Mechanism settings');while(panel.firstChild)fields.appendChild(panel.firstChild);panel.append(fields);}fields.disabled=locked;fields.inert=locked;}
   // readFiles advances automatically; keep new uploads at intake until all requirements pass.
@@ -70,6 +71,6 @@ if(builderGateEditor&&builderGateScreen){
  };
  // Capture direct step clicks as well as Next; original loader and editors remain intact.
  builderGateScreen.addEventListener('click',event=>{if(!intakeStarted||state().draft||state().step!==0||ready())return;if(event.target.closest('#riNext,#riSteps button:not(:first-child)')){event.preventDefault();event.stopImmediatePropagation();syncBuilderGate();}},true);
- for(const type of ['pointerdown','pointermove','pointerup','click','contextmenu'])builderGateScreen.addEventListener(type,event=>{if(state().step===2&&!unlocked()&&event.target.id==='riCv'){event.preventDefault();event.stopImmediatePropagation();}},true);
+ for(const type of ['pointerdown','pointermove','pointerup','click','contextmenu'])builderGateScreen.addEventListener(type,event=>{if(state().step===2&&!unlocked()&&!state().draft&&event.target.id==='riCv'){event.preventDefault();event.stopImmediatePropagation();}},true);
  const observer=new MutationObserver(syncBuilderGate);observer.observe(builderGateScreen,{childList:true,subtree:true});syncBuilderGate();
 }

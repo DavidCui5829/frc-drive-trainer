@@ -36,7 +36,9 @@ await page.evaluate(async () => {
   part('Part 12', new THREE.BoxGeometry(0.12, 0.08, 0.1, 4, 4, 4), M(0x444444), 0.03, 0.06, 0, t);
   const glb = await new Promise(ok => new THREE.GLTFExporter().parse(root, ok, { binary: true }));
   await __ri.readFiles([new File([glb], 'robot.glb')]); });
-await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 120000 });
+await page.waitForFunction(() => RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 120000 });
+// this checks the editor's own tools on one file; the first-step gate (stowed + extended GLBs) exempts drafts
+await page.evaluate(() => { RI_EDITOR.draft = RI_EDITOR.draft || { info: {} }; __ri.go(1); });
 out.found = await page.evaluate(() => RI_EDITOR.mechs.map(m => m.type));
 // a turret by hand: the parts of "Assembly 3" (what one click on its ring takes), hinge on its axis
 out.pick = await page.evaluate(() => { const E = RI_EDITOR; __ri.go(2); const m = __ri.addMech('turret');

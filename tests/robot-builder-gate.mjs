@@ -96,6 +96,11 @@ try{
  // drafts are exempt: they reopen without the intake gate sending them back
  await page.evaluate(()=>{__ri.E.draft=true;__ri.E.step=2;goCalls.length=0;document.getElementById('riPanel').insertAdjacentHTML('beforeend','<span></span>');});
  await page.waitForTimeout(50);assert.equal(await page.evaluate(()=>goCalls.length),0,'Drafts are not sent back to the first step');
+ // Next held on the first step is let go once the builder is on another step (a draft opened from the first step)
+ await page.evaluate(()=>{__ri.E.draft=null;__ri.E.step=0;__ri.E.src={name:'unaccepted'};document.getElementById('riPanel').insertAdjacentHTML('beforeend','<span></span>');});
+ await page.waitForFunction(()=>document.getElementById('riNext').disabled);
+ await page.evaluate(()=>{__ri.E.draft={info:{}};__ri.E.step=3;document.getElementById('riPanel').insertAdjacentHTML('beforeend','<span></span>');});
+ await page.waitForFunction(()=>!document.getElementById('riNext').disabled);
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('ROBOT BUILDER GATE VERIFIED: real GLB parser, stowed/extended uploads (broken, unmoved, moved, repeated, replacement), team and name checks, selection lock, source switching, drafts exempt. No recurring timer/frame loop.');
 }finally{await browser.close();}

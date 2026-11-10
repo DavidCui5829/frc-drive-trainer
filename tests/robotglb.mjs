@@ -15,9 +15,11 @@ await ctx.route('**/*', r => { const u = r.request().url(); for (const f of LIBS
 const page = await ctx.newPage(); const errs = []; page.on('pageerror', e => errs.push(e.message));
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
 // Picking requires the live preview, even during a logic-only gameplay sweep.
-await page.evaluate(() => { window.__noDraw = false; window.__noReload = 1; nav('robots'); $('rImport').click(); });
+await page.evaluate(() => { window.__noDraw = false; window.__noReload = 1; nav('rimport'); });
 await page.setInputFiles('#riFileIn', [path.join(HERE, '..', 'cad', 'drivebase', 'mk5n_drivebase.glb')]);
-await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+await page.waitForFunction(() => RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+// this checks the editor's own tools on one file; the first-step gate (stowed + extended GLBs) exempts drafts
+await page.evaluate(() => { RI_EDITOR.draft = RI_EDITOR.draft || { info: {} }; __ri.go(1); });
 const r = await page.evaluate(() => { const E = RI_EDITOR, M = E.M, f = x => x == null ? null : +x.toFixed(4); return { up: E.orient.up, shift: E.shift.map(f), modX: f(M.modX), modY: f(M.modY), hx: f(M.hx), hy: f(M.hy), height: f(M.heightCAD), notes: M.notes, mods: Object.keys(M.modules) }; });
 // rotate the front 90 degrees: X and Y swap
 await page.evaluate(() => document.querySelector('[data-yaw="1"]').click());
