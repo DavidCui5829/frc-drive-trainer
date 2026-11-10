@@ -12,8 +12,13 @@ try{
     return /^(file|blob|data):/.test(u)?r.continue():r.abort();});
   await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off'}));});
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
+  // the builder's first step: robot details, then the stowed and fully extended (moved) exports in their slots
+  await page.evaluate(()=>nav('rimport'));await page.locator('#builderTeamNumber').fill('2910');await page.locator('#builderRobotName').fill('CAD interior regression');
+  await page.setInputFiles('#builderStowedFile',path.resolve('assets','2910 stowed (1).glb'));
+  await page.waitForFunction(()=>!RI_EDITOR.busy&&/Loaded|Stowed CAD:/.test($('builderStowedStatus').textContent),null,{timeout:600000});
+  await page.setInputFiles('#builderExtendedFile',path.resolve('assets','2910 moved (1).glb'));
+  await page.waitForFunction(()=>!RI_EDITOR.busy&&/^Compared|No matching|Could not/.test($('builderExtendedStatus').textContent),null,{timeout:600000});
   const result=await page.evaluate(async()=>{
-    nav('robots');$('rImport').click();const files=await Promise.all(['rest','moved'].map(async n=>new File([await(await fetch('/cad-fixture/'+n)).arrayBuffer()],n+'.glb')));await __ri.readFiles(files);
     __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);
     // Editor ranges now mean bumper-to-hub gap; keep this flight fixture at 1.2–4.8 m centre distances.
     const gap=RB.hubHalf+RI_EDITOR.M.hx;Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2-gap,hubMax:4.8-gap});

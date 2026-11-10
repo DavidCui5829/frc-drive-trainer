@@ -41,9 +41,11 @@ try {
   // 1. the driver: import, save, test, submit
   const A = await newCtx(seed), a = await open(A, U + '/', 'driver');
   R.api = await a.evaluate(() => netApi('robots'));
-  await a.evaluate(() => { nav('robots'); $('rImport').click(); });
+  await a.evaluate(() => { nav('rimport'); });
   await a.setInputFiles('#riFileIn', fs.readdirSync(CAD).filter(f => /^(config\.json|model(_\d+)?\.glb)$/.test(f)).map(f => path.join(CAD, f)));
-  await a.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+  await a.waitForFunction(() => RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
+  // an AdvantageScope folder (not the two-GLB first step): this checks publishing, so it goes on as a draft, which the gate exempts
+  await a.evaluate(() => { RI_EDITOR.draft = RI_EDITOR.draft || { info: {} }; __ri.go(1); });
   R.roles = await a.evaluate(() => { __ri.go(2); return RI_EDITOR.mechs.map(m => m.type).sort(); });   // an AdvantageScope folder: turret type by default, one mechanism per component
   await a.evaluate(() => { __ri.go(3); Object.assign(RI_EDITOR.vals, { team: '9999', name: 'Cloud Bot', fireRate: 9 }); $('riNext').click(); });
   await a.waitForFunction(() => RI_EDITOR.step === 4 && RI_EDITOR.draft, null, { timeout: 300000 });
@@ -85,7 +87,7 @@ try {
   await c.waitForFunction(id => ROSTER.includes(id) && !!PV.models['comm:' + id], R.sub.id, { timeout: 120000 });
   R.tile = await c.evaluate(id => { syncMenu(); return { tile: !!document.querySelector('#rGrid .rtile[data-k="' + id + '"]'), info: RINFO[id] }; }, R.sub.id);
   await c.evaluate(id => { robSel = id; $('rGo').click(); }, R.sub.id);
-  await c.waitForFunction(id => RP && RP.key === id && mScreen === 'single', R.sub.id, { timeout: 120000 });
+  await c.waitForFunction(id => RP && RP.key === id && (mScreen === 'home' || mScreen === 'single'), R.sub.id, { timeout: 120000 });   // Use robot returns to where the picker was opened from (Home here)
   await c.evaluate(() => { closeMenu(); startFromMenu('free'); });
   R.community = await drive(c);
   await c.reload({ waitUntil: 'commit' }); await c.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });

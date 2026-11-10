@@ -26,7 +26,8 @@ const ready=async p=>{await p.goto(URL0,{waitUntil:'commit',timeout:120000});awa
 const HA=await mk({robot:'5829',alliance:'blue',station:2,driverName:'Hosty'}),HB=await mk({robot:'9995',alliance:'red',station:1,driverName:'Joiner'});
 const A=HA.page,B=HB.page;await ready(A);await ready(B);
 const step=async(name,fn)=>{try{R[name]=await fn();}catch(e){R[name]='ERROR '+e.message.split('\n')[0];}console.log(t(),name,JSON.stringify(R[name]));};
-await step('empty',async()=>{await B.evaluate(()=>nav('online'));await B.waitForFunction(()=>/No open rooms/.test(document.getElementById('netRooms').textContent),null,{timeout:20000});return await B.evaluate(()=>document.getElementById('netRooms').textContent);});
+await step('empty',async()=>{await B.evaluate(()=>nav('online'));const listText=()=>(document.getElementById('roomBrowserList')?.textContent||'')+' '+document.getElementById('netRooms').textContent;   // the redesigned browser (Multiplayer screen) and the classic list
+  await B.waitForFunction(new Function('return /No (open|public) rooms/.test(('+listText+')())'),null,{timeout:20000});return await B.evaluate(listText);});
 await step('host',async()=>{await A.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await A.waitForFunction(()=>ONL.role==='host'&&ONL.code.length===4,null,{timeout:60000});
   const code=await A.evaluate(()=>ONL.code);for(let i=0;i<40&&!rooms.has(code);i++)await A.waitForTimeout(250);return {code,listed:rooms.has(code),host:rooms.get(code)&&rooms.get(code).host,pubShown:await A.evaluate(()=>!document.getElementById('netPubRow').hidden&&document.getElementById('netPub').checked)};});
 const code=R.host.code;
@@ -39,6 +40,6 @@ await step('unlist',async()=>{await A.evaluate(()=>{const c=document.getElementB
   const gone=!rooms.has(code);await A.evaluate(()=>{const c=document.getElementById('netPub');c.checked=true;c.dispatchEvent(new Event('change'));});for(let i=0;i<40&&!rooms.has(code);i++)await A.waitForTimeout(250);return {gone,back:rooms.has(code)};});
 await step('close',async()=>{await A.evaluate(()=>netLeave());for(let i=0;i<40&&rooms.has(code);i++)await A.waitForTimeout(250);return {gone:!rooms.has(code)};});
 console.log(JSON.stringify(R),'calls',calls.length,'ERRORS',JSON.stringify(errs));
-const ok=/No open rooms/.test(R.empty)&&R.host.listed&&R.host.host==='Hosty'&&R.host.pubShown&&Array.isArray(R.seen)&&R.seen.some(s=>s.includes(code)&&s.includes('Hosty')&&s.includes('1/6'))&&
+const ok=/No (open|public) rooms/.test(R.empty)&&R.host.listed&&R.host.host==='Hosty'&&R.host.pubShown&&Array.isArray(R.seen)&&R.seen.some(s=>s.includes(code)&&s.includes('Hosty')&&s.includes('1/6'))&&
   R.join.client==='client'&&R.join.code===code&&R.join.drivers===2&&R.unlist.gone&&R.unlist.back&&R.close.gone&&!errs.length;
 console.log(ok?'PASS':'FAIL');await HA.b.close();await HB.b.close();process.exit(ok?0:1);

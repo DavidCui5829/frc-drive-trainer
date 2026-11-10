@@ -39,5 +39,6 @@ R.onlineDlg=await page.evaluate(()=>{const f=window.netLive;window.netLive=()=>t
 await page.evaluate(padInit);await page.waitForTimeout(300);
 await Promise.all([page.waitForNavigation({timeout:20000}),page.evaluate(()=>{__pad.buttons[0].pressed=true;__pad.buttons[0].value=1;})]);R.padReload=true;   // held down: the page reloads
 console.log(JSON.stringify(R));await browser.close();
-const ok=!R.same.dlg&&!R.same.ban&&R.inMatch.ban&&!R.inMatch.dlg&&R.afterMatch.dlg&&!R.afterMatch.ban&&R.escBlocked&&R.saving.ban&&!R.saving.dlg&&R.saved.dlg&&R.padBlocked&&R.reloaded&&R.menuDlg&&R.onlineDlg&&R.padReload&&!errs.length;
+// during a match nothing shows (src/update-defer.js keeps the match uninterrupted); the reload dialog comes after it
+const ok=!R.same.dlg&&!R.same.ban&&!R.inMatch.ban&&!R.inMatch.dlg&&R.afterMatch.dlg&&!R.afterMatch.ban&&R.escBlocked&&R.saving.ban&&!R.saving.dlg&&R.saved.dlg&&R.padBlocked&&R.reloaded&&R.menuDlg&&R.onlineDlg&&R.padReload&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));process.exit(ok?0:1);
