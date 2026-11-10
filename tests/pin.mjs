@@ -12,7 +12,8 @@ await page.addInitScript(()=>{window.__refSolo=true;});   // single player has n
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',defLevel:'hard'}));});
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
-await page.keyboard.press('Enter');await page.keyboard.press('p');
+// the pin count shows on the driving HUD, which stays hidden while the menu is open; Enter now only opens the Singleplayer hub
+await page.evaluate(()=>closeMenu());
 const R=await page.evaluate(()=>{const P=player,D=defender,out={};window.__noDraw=1;
   const run=(s,f)=>{for(let i=0;i<4000*s;i++){__sim.step();if(f&&i%40===0)f();}};
   const place=(b,x,y,th)=>{b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;};const brain=window.defenderBrain;

@@ -2,7 +2,7 @@
 // API and Peer transport are bounded fixtures; no public service writes or remote peers.
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const vendor=fileURLToPath(new URL('./vendor/',import.meta.url)),out=path.resolve('dist/ui-review');fs.mkdirSync(out,{recursive:true});
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});const errors=[];page.on('pageerror',error=>errors.push(error.message));
 const directory=[{code:'ABCD',host:'Public host',drivers:1,max:6,privacy:'public',robot:'5829'},{code:'EFGH',host:'Private host',drivers:2,max:6,privacy:'private',robot:'9995'},{code:'IJKL',host:'Full host',drivers:6,max:6,privacy:'public'},{code:'MNOP',host:'Legacy host',drivers:1,max:6},{code:'QRST',host:'In-match host',drivers:2,max:6,privacy:'private',match:true}];
 let apiUnavailable=false;const publications=[];

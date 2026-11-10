@@ -11,7 +11,7 @@ const presentedPad=menu.slice(menu.indexOf('const baseMenuPad=menuPad;'),menu.in
 const bridge=fs.readFileSync(new URL('../src/home-overlay-fix.js',import.meta.url),'utf8');
 const input=fs.readFileSync(new URL('../src/home-input.js',import.meta.url),'utf8');
 assert.ok(originalKey.startsWith('addEventListener'),'Original keyboard handler found');
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});
 try{
   const page=await browser.newPage();
   await page.setContent('<style>[hidden]{display:none!important}</style><div id="menu"><section id="scr-home"><nav class="home-menu"><button class="mitem" data-nav="solo">Singleplayer</button><button class="mitem" data-nav="multiplayer">Multiplayer</button><button class="mitem" data-nav="robot">Robot</button></nav></section></div><div id="nameDlg" hidden></div><div id="plan" hidden></div><div id="help" hidden><button id="manualClose">Close</button></div><button id="settingsControls">Controls reference</button><input id="name">');

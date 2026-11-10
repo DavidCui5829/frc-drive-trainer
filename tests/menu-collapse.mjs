@@ -8,7 +8,7 @@ const setup=source.slice(0,source.indexOf("document.querySelectorAll('#menu .msc
 const navigation=source.slice(source.indexOf('const baseNav=nav;'),source.indexOf('window.nav=nav;')+'window.nav=nav;'.length);
 const html=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf8');
 const css=['menu.css','card-refine.css'].map(f=>fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8')).join('\n');
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});
 try{
   const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'no-preference'});
   await page.setContent('<style>[hidden]{display:none!important}'+css+'</style>');

@@ -10,7 +10,7 @@ const vendor=path.join(here,'vendor');
 const source=path.resolve(here,'../cad/drivebase/mk5n_drivebase.glb');
 const out=path.resolve(here,'../dist/ui-review');fs.mkdirSync(out,{recursive:true});
 const libs=['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','GLTFExporter.js','meshopt_simplifier.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'];
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
 page.setDefaultTimeout(240000);
 const errors=[];page.on('pageerror',error=>errors.push(error.message));

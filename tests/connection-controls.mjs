@@ -8,7 +8,7 @@ const unit=vm.createContext({});vm.runInContext(normalizeSource,unit);
 for(const [value,expected] of [['ab-cd9','ABCD'],[' 12az-z !q','AZZQ'],['abcdef','ABCD'],['',''],[null,'']])assert.equal(unit.normalizeConnectionCode(value),expected);
 if(process.argv.includes('--unit')){console.log('CONNECTION CODE NORMALIZATION VERIFIED');process.exit(0);}
 const {chromium}=await import('playwright');
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});
 try{
  const page=await browser.newPage({viewport:{width:1440,height:960}});
  const css=['menu.css','card-refine.css','home-input.css','online-card.css','lan-card.css','connection-controls.css'].map(file=>fs.readFileSync('src/'+file,'utf8')).join('\n');

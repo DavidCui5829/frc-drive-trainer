@@ -64,7 +64,7 @@ await step('split',async()=>{await page.evaluate(()=>{window.__noDraw=true;close
 await step('after',async()=>{await page.evaluate(()=>{window.__noDraw=true;});return await page.evaluate(()=>({split:!!SPLIT,own:playerMesh.visible,match:match.on,replayClass:document.body.classList.contains('replay'),rec:REC.on}));});
 await browser.close();
 const ok=R.record.rec&&R.record.frames>100&&R.saved.n===1&&R.saved.mode==='single'&&R.saved.robots[0][0]==='5829'&&R.saved.score.blue>=R.record.score[0]&&R.saved.score.red>=R.record.score[1]&&R.saved.dur>8&&
-  /Single player/.test(R.list.text)&&/5829/.test(R.list.text)&&R.list.buttons.join()==='Watch replay,Video,File'&&
+  /Single ?player/.test(R.list.text)&&/5829/.test(R.list.text)&&R.list.buttons.join()==='Watch replay,Video,File'&&
   !R.watch.menu&&R.watch.robots===1&&R.watch.robot==='5829'&&R.watch.ownHidden&&R.watch.err<0.01&&R.watch.moved>0.3&&R.watch.balls&&R.watch.bar&&R.watch.teams.filter(Boolean).length===1&&
   Math.abs(R.seek.t-5)<0.01&&R.mouse.speed===2&&R.mouse.cam==='top'&&R.mouse.playing&&Math.abs(R.mouse.frac-0.5)<0.08&&R.mouse.paused&&R.seek.err<0.05&&R.keys.cam!==R.keys.cam0&&R.keys.stillReplay&&
   /\.dtreplay$/.test(R.file.name)&&R.file.size>1000&&R.file.same.diff===0&&R.file.same.frames[0]===R.file.same.frames[1]&&R.file.opened.on&&

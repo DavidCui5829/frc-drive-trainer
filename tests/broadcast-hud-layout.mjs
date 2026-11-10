@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync('src/sim_src.html','utf8');
 const take=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'}),page=await browser.newPage();
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined}),page=await browser.newPage();
 fs.mkdirSync('dist/ui-review',{recursive:true});
 try{
   await page.setContent('<style>'+source.match(/<style>([\s\S]*?)<\/style>/)[1]+'</style>'+take('<div id="bcast"','<div id="tools"'));

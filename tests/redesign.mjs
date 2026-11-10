@@ -8,7 +8,7 @@ const out=path.join(root,'ui-review');fs.mkdirSync(out,{recursive:true});
 fs.rmSync(path.join(out,'failure.png'),{force:true});
 fs.rmSync(path.join(out,'failure.json'),{force:true});
 const vendor=fileURLToPath(new URL('./vendor/',import.meta.url));
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 let releaseAssets;

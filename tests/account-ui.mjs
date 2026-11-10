@@ -1,6 +1,6 @@
 // Real presentation module, bounded same-origin auth responses; no provider/network writes.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {chromium} from 'playwright';
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
 const page=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'}),errors=[],requests=[];page.on('pageerror',error=>errors.push(error.message));
 let user=null,providers=[{id:'google',enabled:true},{id:'github',enabled:true},{id:'discord',enabled:false}],unavailable=false,logoutFails=false,usernameFailure=null,usernameDelay=0,releaseUsername=null;
 if(process.argv.includes('--built')){
