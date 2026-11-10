@@ -20,8 +20,8 @@ for(const robot of ['5829']){
   console.log(robot,JSON.stringify(r));
   if(!r||r.tent){ok(!!r,robot+': has a net');continue;}
   ok(r.over===0,robot+': no net drawn over the hood/shooter');
-  ok(r.front>0&&r.cells>r.full*0.4,robot+': the rest of the open top is still covered ('+r.cells+' of '+r.full+' cells)');
-  if(robot==='5829'){ok(!!r.k&&r.k.x0<r.z.x0&&r.k.x1>r.z.x0+0.1&&r.q.x<r.k.x1,'5829: the keep-out runs from the hood\'s front edge back toward the shooter exit');ok(r.cells<r.full,'5829: the net is cut back from the hood');}
+  ok(r.front>0&&r.cells>r.full*0.8,robot+': the rest of the open top is still covered ('+r.cells+' of '+r.full+' cells)');
+  if(robot==='5829'){ok(!!r.k&&r.k.x1>r.z.x0+0.02&&r.k.x1<-0.05&&r.q.x<r.k.x1,'5829: the net ends at the hood\'s top edge ('+(r.k&&r.k.x1.toFixed(3))+'), short of the shooter roller, and still reaches back over the hopper');ok(r.cells<r.full,'5829: the net is cut back from the hood');}
   await page.close();}
 await browser.close();
 console.log('ERRORS',JSON.stringify(errs));if(bad||errs.length)process.exit(1);

@@ -4861,16 +4861,22 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
     let h=z.rim;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
     const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e),-y);}
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
-// the drawn net leaves the shooter open: nothing is drawn over the hood (or turret) where it stands above the net, so the gap
-// between the hood and the shooter roller, where the fuel comes out, is clear. The keep-out is the hood's footprint in the robot
-// frame, measured once per model (a turret: the square its head sweeps about its axis).
+// the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
+// shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
+// the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
 function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot)return null;
   const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);if(!node)return null;
-  mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),bx=new THREE.Box3(),one=new THREE.Box3();
-  node.traverse(n=>{if(!n.isMesh||!n.geometry)return;if(!n.geometry.boundingBox)n.geometry.computeBoundingBox();one.copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld).applyMatrix4(inv);
-    if(Math.abs(one.min.x)<2&&Math.abs(one.max.x)<2&&Math.abs(one.min.z)<2&&Math.abs(one.max.z)<2)bx.union(one);});
-  if(bx.isEmpty()||bx.max.y<netRim()-0.03)return null;const m=0.02;let k={x0:bx.min.x-m,x1:bx.max.x+m,y0:-bx.max.z-m,y1:-bx.min.z+m};
-  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(k.x0-cx,k.y0-cy),Math.hypot(k.x1-cx,k.y0-cy),Math.hypot(k.x0-cx,k.y1-cy),Math.hypot(k.x1-cx,k.y1-cy));if(r>0.3)return null;k={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}
+  mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),v=new THREE.Vector3(),rim=netRim(),T={x0:9,x1:-9,y0:9,y1:-9};
+  node.traverse(n=>{if(!n.isMesh||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position,g=n.geometry;if(!g.boundingBox)g.computeBoundingBox();
+    // quantized models keep raw integers in the attribute: map its range onto the geometry's real bounds
+    const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<P.count;i++){const a=[P.getX(i),P.getY(i),P.getZ(i)];for(let k=0;k<3;k++){if(a[k]<lo[k])lo[k]=a[k];if(a[k]>hi[k])hi[k]=a[k];}}
+    const bb=g.boundingBox,mn=[bb.min.x,bb.min.y,bb.min.z],mx=[bb.max.x,bb.max.y,bb.max.z],f=(a,k)=>hi[k]>lo[k]?mn[k]+(a-lo[k])*(mx[k]-mn[k])/(hi[k]-lo[k]):mn[k];
+    for(let i=0;i<P.count;i++){v.set(f(P.getX(i),0),f(P.getY(i),1),f(P.getZ(i),2)).applyMatrix4(n.matrixWorld).applyMatrix4(inv);if(v.y<rim||Math.abs(v.x)>2||Math.abs(v.z)>2)continue;
+      if(v.x<T.x0)T.x0=v.x;if(v.x>T.x1)T.x1=v.x;if(-v.z<T.y0)T.y0=-v.z;if(-v.z>T.y1)T.y1=-v.z;}});
+  if(T.x1<T.x0)return null;let k;
+  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;if(r>0.3)return null;k={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}
+  else{const q=shooterSpot();if(!q)return null;const dx=q.x-(T.x0+T.x1)/2,dy=q.y-(T.y0+T.y1)/2;k={x0:-9,x1:9,y0:-9,y1:9};
+    if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x0;else k.x0=T.x1;}else{if(dy<0)k.y1=T.y0;else k.y0=T.y1;}}
   return U.netKeep=k;}
 function netHole(N,z,mesh){const k=netKeep(mesh),key=k?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3):'-';if(key===N.hole)return;N.hole=key;
   const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY;
