@@ -6562,7 +6562,11 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
           // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
           // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
           H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
-        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
+        /* how fast the difference is taken out depends on its size. A centimetre or two is timing noise (the host applies the
+           controls on its own 16 ms frames, so each snapshot's comparison is off by up to a frame of travel, with no bias):
+           pulled out at full rate it shook the robot, and the chase camera fixed to it, 30 times a second. Small differences
+           are averaged out slowly (1.5 a second); a real one (a hit, fuel, a wall: 12 cm or 0.15 rad) keeps the full rate. */
+        else{const en=Math.max(Math.hypot(ex,ey)/0.12,Math.abs(eth)/0.15),k=1-Math.exp(-dt*(1.5+8.5*clamp((en-0.2)/0.8,0,1))),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
           P.x+=dx;P.y+=dy;P.th+=dth;P.vx+=dvx;P.vy+=dvy;P.w+=dw;NETSTAT.corr+=Math.hypot(dx,dy);
           // Move the compared history into the corrected velocity frame too. Otherwise the same stale contact
           // error is added again on every render until that acknowledged input leaves the history.
