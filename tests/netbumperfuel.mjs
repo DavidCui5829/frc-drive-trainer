@@ -27,5 +27,6 @@ try{const page=await browser.newPage({viewport:{width:800,height:500}});page.on(
   ONL.ph=[];openMenu();netDraw(a,b,.5,0,99,now,1/60,[a,b]);const respawnFuel=balls[0].x;closeMenu();
   return {reports,respawnFuel};
  });
- console.log(JSON.stringify(result));for(const r of result.reports)assert.ok(r.maxPen<.012,'Moving local bumper must not swallow delayed loose fuel: '+JSON.stringify(r));assert.ok(Math.abs(result.respawnFuel-10.02)<.01,'A respawn cannot drag unrelated fuel across the field');assert.deepEqual(errors,[]);console.log('PASS multiplayer moving-bumper fuel contact, unchanged host snapshots and distant flight ERRORS []');
+ console.log(JSON.stringify(result));// at angle pi the bumper pins the fuel against the hub: there the foam squeezes 3 cm (PIN_SQ) as on the host; free fuel stays outside it
+ for(const r of result.reports)assert.ok(r.maxPen<(Math.abs(r.angle-Math.PI)<1e-9?.0301:.012),'Moving local bumper must not swallow delayed loose fuel: '+JSON.stringify(r));assert.ok(Math.abs(result.respawnFuel-10.02)<.01,'A respawn cannot drag unrelated fuel across the field');assert.deepEqual(errors,[]);console.log('PASS multiplayer moving-bumper fuel contact, unchanged host snapshots and distant flight ERRORS []');
 }finally{await browser.close();}

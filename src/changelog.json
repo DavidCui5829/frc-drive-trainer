@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-11-11",
+  "title": "Hub scoring like the real field",
+  "items": [
+   "Fuel is now counted about 2 seconds after it drops into the hub, when it reaches the counter at the bottom, like on a real field. The 3 seconds after auto, after a hub goes inactive and after the match still catch fuel on its way down.",
+   "You can watch fuel fall through the hub and roll out of the side; it no longer vanishes at the top. Other players online see it too.",
+   "Online rooms: the Fouls on/off control in the room lobby is now a clear button. The room leader sets it between matches.",
+   "Chase view: the driver-station laptops and panels, the scoring table and the people around the field go see-through when they are between the camera and your robot.",
+   "Online: fuel pinned between your robot and a wall now squeezes on your screen the same way it does for the host, so your robot is no longer tugged off the wall and back.",
+   "The hopper net covers the open top but leaves the shooter's opening clear."
+  ]
+ },
+ {
   "date": "2026-11-10",
   "title": "Robot Builder fixes",
   "items": [

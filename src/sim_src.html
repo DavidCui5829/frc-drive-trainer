@@ -1026,8 +1026,13 @@ function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const
 // use netZone (the fuel sits in the hopper); the cover is what fuel from above lands on and what is drawn.
 function topOpening(b){if(!b)return null;if(b.frameHX&&b.frameHY)return {x0:-b.frameHX,x1:b.frameHX,y0:-b.frameHY,y1:b.frameHY};
   let t=null;for(const p of b.parts||[])if(!t||p.z1>t.z1)t=p;return t?{x0:t.x0,x1:t.x1,y0:t.y0,y1:t.y1}:null;}
+// where the fuel leaves the robot (robot frame): the net never reaches over it
+function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'&&RP.turret)return {x:RP.turret.x||0,y:RP.turret.y||0};return {x:RP.dump?.x??sh.x??0,y:sh.y||0};}
 function netCover(slide){const z=netZone(slide);if(!z)return null;const u=topOpening(player);if(!u)return z;
-  return {x0:Math.min(z.x0,u.x0),x1:Math.max(z.x1,u.x1),y0:Math.min(z.y0,u.y0),y1:Math.max(z.y1,u.y1),rim:z.rim};}
+  const c={x0:Math.min(z.x0,u.x0),x1:Math.max(z.x1,u.x1),y0:Math.min(z.y0,u.y0),y1:Math.max(z.y1,u.y1),rim:z.rim},q=shooterSpot();
+  // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
+  if(q){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
+  return c;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
    side (slanted where the plate is lower or further out, nearly upright where the plate is right under the flopper's edge),
