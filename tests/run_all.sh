@@ -72,6 +72,7 @@ run tests/split.mjs "$D" 9995 blue
 run tests/netfill.mjs "$D" 5829
 run tests/netbar.mjs "$D"
 run tests/airfuel.mjs "$D"
+run tests/netshooter.mjs "$D"
 run tests/corral.mjs "$D"
 run tests/outpost.mjs "$D"
 run tests/pause.mjs "$D"
