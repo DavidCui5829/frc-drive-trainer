@@ -6451,7 +6451,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;
     // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
     // on the host until the 100 ms keep-alive
     if(key!==ONL.inKey)ONL.inRep=3;
-    if(ONL.inRep>0||now-(ONL.inSent||0)>=100){ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;const IT=ONL.inT||(ONL.inT=new Map());IT.set(q,now);if(IT.size>200)IT.delete(IT.keys().next().value);netFastSend(ONL.host,Object.assign({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(now)},cur));}}
+    if(ONL.inRep>0||now-(ONL.inSent||0)>=100){ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;const IT=ONL.inT||(ONL.inT=new Map());IT.set(q,now-dt*1000);   /* this page's robot has already been run through this frame (dt) with these controls: they took effect a frame before now. Stamped at now, every comparison with the host was a frame of travel ahead (measured: the host looked 12 ms behind, always along the direction of travel) */if(IT.size>200)IT.delete(IT.keys().next().value);netFastSend(ONL.host,Object.assign({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(now)},cur));}}
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */
