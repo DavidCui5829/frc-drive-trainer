@@ -5,8 +5,8 @@
   "items": [
    "The Robot Builder fills the window, and the Values step no longer draws labels and sliders on top of each other.",
    "The hopper net now covers the robot's whole open top, so fuel can't drop into the gaps between the hopper and the frame.",
-   "Parts that turn on their own axle (like a kicker bar) no longer swing around with the turret in the game.",
-   "A linear intake that slides out at an angle in CAD now slides at that angle in the game (re-import the robot to pick this up).",
+   "Parts that turn on their own axle (like a kicker bar) no longer swing around with the turret in the game, right from the first import. Only a hood rides on the turret.",
+   "A linear intake that slides out at an angle in CAD now slides at that angle in the builder preview and in the game (re-import the robot to pick this up).",
    "A shooter in the middle of the hopper (a dyerotor) keeps the whole hopper as storage, not just one side (re-import to pick this up)."
   ]
  },

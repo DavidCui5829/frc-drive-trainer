@@ -486,7 +486,7 @@ function finishGroups(groups, opts, notes) {
       // put. A kicker or roller turning on its own axle inside the turret's box stays where it is; a hood rides around.
       const at = (T, p) => { const r = qRot(T.q, p); return [r[0] + T.t[0], r[1] + T.t[1], r[2] + T.t[2]]; }, gc = at(g.T, c), pc = at(P.T, c);
       const carried = Math.hypot(gc[0] - pc[0], gc[1] - pc[1], gc[2] - pc[2]) < Math.hypot(gc[0] - c[0], gc[1] - c[1], gc[2] - c[2]);
-      if (onP && carried && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.parent = j; g.motion = d; g.T = rel; }
+      if (onP && carried && d.move === 'rot' && Math.abs(d.axis[1]) < 0.3) { g.own = { motion: g.motion, T: g.T }; g.parent = j; g.motion = d; g.T = rel; }
     });
   });
   return keep;

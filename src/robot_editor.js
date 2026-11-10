@@ -336,7 +336,10 @@ async function addPose(file,again){if(E.busy||!E.src)return;busy(true,'Comparing
     for(const gi of order){await yieldUI();const g=r.groups[gi],plan=RC.poseAddition(g,E.mechs.map((m,i)=>({count:counts[i],motion:m.poseMotion})),masks);
       const sel=[];for(const p of plan.parts){const e=base[p.mesh];let s=sel.find(x=>x.e===e);if(!s)sel.push(s={k:'tris',e,tris:[]});for(const t of p.tris)s.tris.push(t);}sel.forEach(x=>x.tris=Uint32Array.from(x.tris));
       if(plan.reuse!=null){const m=E.mechs[plan.reuse];if(sel.length){m.sel.push(...sel);m.ver++;assign(plan.parts,plan.reuse);}made[gi]=m;continue;}if(!sel.length)continue;
-      const parent=plan.parent!=null?E.mechs[plan.parent]:g.parent>=0?made[g.parent]:null,type=guessType(parent?{...g,parent:0}:g,taken),t=MT[type],mo=g.motion;taken[type]=1;
+      let parent=plan.parent!=null?E.mechs[plan.parent]:g.parent>=0?made[g.parent]:null;const type=guessType(parent?{...g,parent:0}:g,taken),t=MT[type];let mo=g.motion;taken[type]=1;
+      // only a hood rides on a turret (as the Mechanisms step shows it, and as changing a part's type keeps it): anything
+      // else found on the turret keeps its own motion in the robot frame, so it does not swing around with the turret
+      if(parent&&type!=='hood'){parent=null;if(g.own)mo=g.own.motion;}
       const m=addMech(type,sel,{pose:true,poseMotion:mo});let amount;
       if(mo.move==='rot'){const k='xyz'.indexOf(t.axis);amount=mo.angle;if(Math.abs(mo.axis[k])<0.85)warn.push(mechName(m)+' turns about a tilted axis: only its '+t.axis+' part is used');
         m.pivot=(type==='turret'?[mo.pivot[0],g.box[1],mo.pivot[2]]:mo.pivot).map(r4);}
@@ -636,7 +639,9 @@ let V3=null;
 // a mechanism's motion at u (0..1) in the robot frame, the way the sim will move it (riAnimate / animateComps)
 function motion(m,u){const t=MT[m.type],s=(t.sign||1)*(m.flip?-1:1),p=new THREE.Vector3(...m.pivot),R=new THREE.Matrix4();
   if(m.type==='turret')R.makeRotationY(u*Math.PI);else if(t.move==='rot'){const a=s*u*m.travel*DEG;R[t.axis==='x'?'makeRotationX':t.axis==='y'?'makeRotationY':'makeRotationZ'](a);}
-  else{const d=s*u*m.travel;R.makeTranslation(t.axis==='x'?d:0,t.axis==='y'?d:0,t.axis==='z'?d:0);}
+  else{const d=s*u*m.travel;R.makeTranslation(t.axis==='x'?d:0,t.axis==='y'?d:0,t.axis==='z'?d:0);
+    // a forward slide found from the two CAD poses at an angle also rises or drops as it goes (as the sim moves it: intake.rise)
+    const mo=m.poseMotion,k='xyz'.indexOf(t.axis);if(t.axis==='x'&&mo&&mo.move==='lin'&&Math.abs(mo.dir[0])>0.2)R.elements[13]=u*m.travel*mo.dir[1]/Math.abs(mo.dir[0]);}
   return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));}
 // a mechanism's triangles as one coloured mesh (robot frame), redrawn only when its selection changes
 function disposePreview(o){const geometries=new Set(),materials=new Set();o.traverse(n=>{if(n.geometry&&!(n.parent&&n.parent.type==='ArrowHelper'))geometries.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
