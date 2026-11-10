@@ -5,7 +5,8 @@
   "items": [
    "Online: the host now sends 60 updates a second instead of 30. Fuel and the other robots are drawn about 40 ms behind instead of 70, and move more finely. Each player downloads about twice as much (roughly 110 KB/s).",
    "Online: your own intake moves on your screen the moment you press the button, instead of about a tenth of a second later. The first press and retract in a room still show the host's picture; after that it is immediate.",
-   "Server rooms: the server computer needs about 1.3 Mbit/s of upload per player (was 0.7)."
+   "Server rooms: the server computer needs about 1.3 Mbit/s of upload per player (was 0.7).",
+   "Settings > Network stats: two new lines show how far your robot is from the host's copy and why (timing, speed, fuel or a wall nearby). A screenshot of the panel is the best way to report online lag."
   ]
  },
  {
