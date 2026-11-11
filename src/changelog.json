@@ -15,7 +15,8 @@
    "Online: driving into big piles of fuel costs far less work per frame (it was checking every ball in the pile against its neighbours every frame).",
    "Online rooms: rejoining from the same browser (a reload, a dropped connection) takes back your old seat instead of adding another copy of you. A driver whose connection has died is removed after 45 seconds; switching to another tab does not cost your seat.",
    "Server rooms no longer get stuck on an old version of the site: the leftover copies of drivers kept them from ever emptying, which is when they update. Server computers: update the server program (it now also notices dead connections every 15 seconds).",
-   "Online: the room list shows every room at once in a scrolling list, instead of one room per page."
+   "Online: the room list shows every room at once in a scrolling list, instead of one room per page.",
+   "Fuel piles are calmer: balls pushed into a pile no longer sink into each other (measured: 34 overlapping pairs while pushing into the middle pile, now none). Single player and online."
   ]
  },
  {
