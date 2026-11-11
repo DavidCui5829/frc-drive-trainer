@@ -6017,7 +6017,7 @@ function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)co
    Both ends open the lane with the same fixed id (negotiated), so it needs no extra signalling. Room, roster, match
    events and fuel keyframes stay on the PeerJS channel; models use a separate reliable stream. Each lane falls back
    to PeerJS when unavailable. */
-const NET_FAST_ID=1000,NET_BULK_ID=1001,NET_BIN=['b','h','bi','bp','bh','bytes'];
+const NET_FAST_ID=1000,NET_BULK_ID=1001,NET_BIN=['b','h','bi','bp','bh','bytes','fv','bv'];   // fv / bv: loose fuel speeds (cm/s), for the joiner's fuel rollback; older pages ignore them
 function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if(!pc||!pc.createDataChannel)return;
   try{const ch=pc.createDataChannel('fast',{negotiated:true,id:NET_FAST_ID,ordered:false,maxRetransmits:0});ch.binaryType='arraybuffer';
     ch.onmessage=e=>{NETSTAT.inM++;NETSTAT.inB+=typeof e.data==='string'?e.data.length:e.data.byteLength;let d;try{d=typeof e.data==='string'?JSON.parse(e.data):netUnpack(e.data);}catch(x){return;}onMsg(d);};conn.fast=ch;}catch(e){}
@@ -6244,32 +6244,34 @@ const snapId=c=>c.netId??c.i??0;   // online robots have a network id; splitscre
 function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   // fuel: world cm, except fuel held or feeding in a robot, which goes out in that robot's frame with the holder's id
   // (H = netId + 1), so every page draws it inside the robot where that page shows the robot
-  const n=balls.length,B=new Int16Array(n*3),H=new Uint16Array(n),hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
+  const n=balls.length,B=new Int16Array(n*3),H=new Uint16Array(n),V=new Int16Array(n*2),hold=new Map();for(const c of cs)hold.set(c.RS,snapId(c)+1);
   for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed'||ob.st==='intake')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
-    const st=ob.st||'floor';if(st==='hub'&&!ob.hubP||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);}
+    const st=ob.st||'floor';if(st==='hub'&&!ob.hubP||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
+    if(st==='floor'||st==='air'){V[i*2]=clamp(Math.round((ob.vx||0)*100),-32000,32000);V[i*2+1]=clamp(Math.round((ob.vy||0)*100),-32000,32000);}}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),tk:tick%80,n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
-  return {B,H,base};}
+  return {B,H,V,base};}
 /* a driver the host has not heard from for 45 s is gone (a live page sends its controls 10 times a second, a hidden tab at least
    once a minute is not expected to drive): seated forever, a dead link kept the room from ever emptying */
 const NET_SILENT_MS=45000;
 function netDropSilent(now){if(now-(ONL.silentAt||0)<2000)return;ONL.silentAt=now;
   for(const [conn,c] of [...ONL.conns]){const t=conn._heard||c.joinedAt||now;if(!c.joinedAt)c.joinedAt=now;if(now-t<NET_SILENT_MS)continue;
     try{conn.send({t:'bye',why:'The host stopped hearing from this page, so your seat was freed. Join again.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}}
-function netHostTick(now){netDropSilent(now);if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<15||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,base}=snapBuild();const n=base.n;   // every frame, up to 60 a second (30 until build 1.414: joiners drew fuel and the other robots a third further behind)
+function netHostTick(now){netDropSilent(now);if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<15||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,V,base}=snapBuild();const n=base.n;   // every frame, up to 60 a second (30 until build 1.414: joiners drew fuel and the other robots a third further behind)
   for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=r==='relay'&&['blocked','hidden','quiet'].includes(c.theirWhy)&&!['blocked','quiet'].includes(w)?c.theirWhy:w;}});}
   ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;
   // fuel: a keyframe (the whole table) once a second, when the fuel count changes and when a driver joins, sent on the
   // reliable channel; every other snapshot carries only the fuel that differs from the last keyframe, so a lost one
   // never leaves fuel wrong (the next is complete against the same keyframe)
-  if(!kf||kf.B.length!==B.length||ONL.seq-kf.k>=60||[...ONL.conns.keys()].some(c=>c.open&&c.needFull))kf=ONL.kf={k:ONL.seq,B,H};
-  if(kf.k===ONL.seq){for(const conn of ONL.conns.keys()){if(!conn.open)continue;conn.needFull=false;try{conn.send(Object.assign({},base,{full:1,b:B.buffer.slice(0),h:H.buffer.slice(0)}));}catch(e){}}return;}
-  const K=kf.B,KH=kf.H,ix=[];for(let i=0;i<n;i++)if(B[i*3]!==K[i*3]||B[i*3+1]!==K[i*3+1]||B[i*3+2]!==K[i*3+2]||H[i]!==KH[i])ix.push(i);
+  if(!kf||kf.B.length!==B.length||ONL.seq-kf.k>=60||[...ONL.conns.keys()].some(c=>c.open&&c.needFull))kf=ONL.kf={k:ONL.seq,B,H,V};
+  if(kf.k===ONL.seq){for(const conn of ONL.conns.keys()){if(!conn.open)continue;conn.needFull=false;try{conn.send(Object.assign({},base,{full:1,b:B.buffer.slice(0),h:H.buffer.slice(0),fv:V.buffer.slice(0)}));}catch(e){}}return;}
+  const K=kf.B,KH=kf.H,KV=kf.V,ix=[];for(let i=0;i<n;i++)if(B[i*3]!==K[i*3]||B[i*3+1]!==K[i*3+1]||B[i*3+2]!==K[i*3+2]||H[i]!==KH[i]||KV&&(V[i*2]!==KV[i*2]||V[i*2+1]!==KV[i*2+1]))ix.push(i);
   const bi=new Uint16Array(ix),bp=new Int16Array(ix.length*3),bh=new Uint16Array(ix.length);ix.forEach((i,j)=>{bp[j*3]=B[i*3];bp[j*3+1]=B[i*3+1];bp[j*3+2]=B[i*3+2];bh[j]=H[i];});
-  const msg=Object.assign({},base,{kf:kf.k,bi:bi.buffer,bp:bp.buffer,bh:bh.buffer});for(const conn of ONL.conns.keys())if(conn.open)netFastSend(conn,msg);}
+  const bv=new Int16Array(ix.length*2);ix.forEach((i,j)=>{bv[j*2]=V[i*2];bv[j*2+1]=V[i*2+1];});
+  const msg=Object.assign({},base,{kf:kf.k,bi:bi.buffer,bp:bp.buffer,bh:bh.buffer,bv:bv.buffer});for(const conn of ONL.conns.keys())if(conn.open)netFastSend(conn,msg);}
 /* a hidden or covered browser tab gets few or no animation frames, which would freeze the room. While hosting, a worker
    timer (and each joiner's controls arriving) runs the simulation and the snapshots without drawing when frames stop. */
 function netBgClock(on){if(on&&!ONL.bgW){try{const u=URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},25)'],{type:'text/javascript'}));ONL.bgW=new Worker(u);ONL.bgW.onmessage=netBgKick;}catch(e){ONL.bgW=null;}}
@@ -6433,10 +6435,11 @@ function netClientData(d,receivedAt){if(!d)return;
   if(d.t==='pins'){if(Array.isArray(d.p))REFUI.pins=d.p.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&/^n\d+$/.test(x[0])).slice(0,12).map(x=>[x[0],Math.max(1,Math.min(3,x[1]|0)),x[2]==='red'?'red':'blue']);return;}
   if(d.t==='s'&&ONL.role==='client'){let B,H;const arrived=receivedAt??performance.now(),KF=ONL.kfs||(ONL.kfs=new Map());
     const releaseWaiting=()=>{if(!d.full||!ONL.snapWait)return;const ready=[];for(const [k,q]of ONL.snapWait){if(q.d.kf===d.k){ready.push(q);ONL.snapWait.delete(k);}else if(ONL.lastK!=null&&k<=ONL.lastK)ONL.snapWait.delete(k);}ready.sort((a,b)=>a.d.k-b.d.k);for(const q of ready)netClientData(q.d,q.at);};
-    if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);KF.set(d.k,{B,H});if(KF.size>4)KF.delete(KF.keys().next().value);}
+    let V=null;
+    if(d.full){B=new Int16Array(d.b);H=d.h?new Uint16Array(d.h):new Uint16Array(d.n);V=d.fv?new Int16Array(d.fv):null;KF.set(d.k,{B,H,V});if(KF.size>4)KF.delete(KF.keys().next().value);}
     else{const K=KF.get(d.kf);
-      if(K&&K.B.length===d.n*3){B=K.B.slice();H=K.H.slice();const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=new Uint16Array(d.bh);
-        for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh[j];}}
+      if(K&&K.B.length===d.n*3){B=K.B.slice();H=K.H.slice();V=K.V&&d.bv?K.V.slice():null;const bi=new Uint16Array(d.bi),bp=new Int16Array(d.bp),bh=new Uint16Array(d.bh),bv=V?new Int16Array(d.bv):null;
+        for(let j=0;j<bi.length;j++){const i=bi[j];B[i*3]=bp[j*3];B[i*3+1]=bp[j*3+1];B[i*3+2]=bp[j*3+2];H[i]=bh[j];if(bv){V[i*2]=bv[j*2];V[i*2+1]=bv[j*2+1];}}}
       else{if(ONL.lastK!=null&&d.k<=ONL.lastK)return;const wait=ONL.snapWait||(ONL.snapWait=new Map());wait.set(d.k,{d,at:arrived});while(wait.size>32)wait.delete(wait.keys().next().value);return;}}
     // Fast deltas may beat their reliable keyframe. Never label old fuel coordinates as a newer authoritative
     // snapshot: retain a bounded set of deltas and decode them when their actual base arrives.
@@ -6459,7 +6462,7 @@ function netClientData(d,receivedAt){if(!d)return;
        for the next 3-9 s this page ran its own robot that much off the host's pace and had it dragged back all the while.
        A host never runs ahead of the clock: at most 1. */
     {const w=ONL.rw;if(!w||o-w.min>1500||w.min-o>1500)ONL.rw={at:now0,min:o,prev:null};else{if(o<w.min)w.min=o;if(now0-w.at>=2000){if(w.prev!=null){const r=1-(w.min-w.prev)/(now0-w.at);ONL.rateRaw=clamp((ONL.rateRaw||1)*0.5+r*0.5,0.1,1);ONL.rate=ONL.rateRaw>0.95?1:ONL.rateRaw;}ONL.rw={at:now0,min:o,prev:w.min};}}}
-    ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>32)ONL.snaps.shift();releaseWaiting();}}
+    ONL.snaps.push({at,s:d,B,H,V});if(ONL.snaps.length>32)ONL.snaps.shift();releaseWaiting();}}
 // joiner: send controls, then draw the host's state 60-350 ms behind (interpolated; more on a jittery link)
 /* client-side prediction (own robot only): the joiner runs the same drivetrain physics locally against the field, so its
    robot answers the sticks at once; each snapshot pulls the prediction toward the host's state, extrapolated by the
@@ -6609,6 +6612,53 @@ function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=
    to the host's copy over 0.3 s. Balls a claimed ball runs into are claimed too. The host still decides everything that
    counts (intake, scoring, where fuel ends up); only drawing and this page's robot use the local copy.
    (FRS, the browser sim, does the same: fuel your robot touches is drawn from your own prediction, then handed back.) */
+/* Fuel rollback (the netcode FRS calls 'rollback'): with each new snapshot, the fuel near this page's robot is taken as the host
+   had it at that moment (positions and speeds) and re-simulated, in the host's 4 ms steps and with the host's ball physics, along
+   the path this page's robot has driven since then (its prediction history, ONL.ph). The result is where that fuel is now if the
+   host sees the same driving. Simulated on its own (netFuelLocal) a pile drifted from the host's by metres within a second; restarted
+   from the host's state 60 times a second it cannot drift further than one re-run. Fuel further than 1.3 m from that path is a
+   solid obstacle at the host's place. Returns Map(ball index -> state), or null when there is nothing new or no history. */
+function netFuelRollback(P){
+  const Q=ONL.snaps,L0=Q[Q.length-1];if(!L0||L0===ONL.rbSnap)return null;ONL.rbSnap=L0;
+  const own=L0.s.rb.find(r=>r[0]===ONL.me);if(!own)return null;
+  const qT=own[31]&&ONL.inT?ONL.inT.get(own[31]):null,H=ONL.ph;if(qT==null||!H||H.length<2)return null;
+  const tS=qT+(own[32]||0)*1000/(ONL.rate||1),now=H[H.length-1].t,span=now-tS;if(!(span>=0&&span<700)||tS<H[0].t)return null;
+  const B=L0.B,HB=L0.H,n=balls.length;if(!B||B.length!==n*3)return null;
+  let j0=0;while(j0<H.length-2&&H[j0+1].t<=tS)j0++;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let j=j0;j<H.length;j++){const h=H[j];if(h.x<x0)x0=h.x;if(h.x>x1)x1=h.x;if(h.y<y0)y0=h.y;if(h.y>y1)y1=h.y;}
+  const R=1.3,M=1.7,L1=Q.length>1?Q[Q.length-2]:null,dts=L1?Math.max(1e-3,L0.s.st-L1.s.st):0,all=[];let live=0;
+  for(let i=0;i<n;i++){const zc=B[i*3+2];if(zc===-32768||HB[i])continue;const x=B[i*3]/100,y=B[i*3+1]/100;if(zc/100>bumpAt(x,y)+BALL_R+0.25)continue;
+    if(x<x0-M||x>x1+M||y<y0-M||y>y1+M)continue;const inB=x>x0-R&&x<x1+R&&y>y0-R&&y<y1+R;
+    let vx=0,vy=0;if(L0.V){vx=L0.V[i*2]/100;vy=L0.V[i*2+1]/100;}else if(L1&&L1.B.length===B.length&&!L1.H[i]&&L1.B[i*3+2]!==-32768){vx=(x-L1.B[i*3]/100)/dts;vy=(y-L1.B[i*3+1]/100)/dts;}
+    all.push({i,x,y,vx,vy,rvx:vx,rvy:vy,m:BALL_M,solid:!inB});if(inB)live++;}
+  const out=new Map();if(!live)return out;
+  const Rb={x:0,y:0,th:0,vx:0,vy:0,w:0,hx:P.hx,hy:P.hy,app:P.app,m:1e6,I:1e9},R0=SPLIT.c[0].RS,RP0=SPLIT.c[0].RP;let mouth=null;
+  if(R0&&RP0&&RP0.intake&&R0.rollersOn&&R0.deploy>0.85){const I=RP0.intake;mouth={cap:R0.held+(R0.intakeQ?R0.intakeQ.length:0)<RP0.cap,x0:P.hx+I.zoneX0,x1:Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0),hw:I.halfW||0.3};}
+  const A0=Rb.app,rr=Math.hypot(Math.max(Rb.hx,A0?Math.max(A0.x1,-A0.x0):0),Math.max(Rb.hy,A0?A0.hw:0))+BALL_R+0.01,rr2=rr*rr,
+    others=SPLIT.c.slice(1).map(c=>c.player).filter(b=>b.x>x0-M-1.5&&b.x<x1+M+1.5&&b.y>y0-M-1.5&&b.y<y1+M+1.5),sd=FMAP.sdfB,D2=4*BALL_R*BALL_R,steps=Math.min(175,Math.round(span/4)),h=steps?span/1000/steps:0,CELL=0.16;
+  // ball contacts through a small grid over the bubble (linked lists in typed arrays: nothing allocated per step)
+  const gx0=x0-M-0.2,gy0=y0-M-0.2,GWb=Math.ceil((x1-x0+2*M+0.4)/CELL)+1,GHb=Math.ceil((y1-y0+2*M+0.4)/CELL)+1,NA=all.length,
+    GHd=new Int32Array(GWb*GHb),GNx=new Int32Array(NA),GC=new Int32Array(NA),cellOf=q=>clamp(((q.x-gx0)/CELL)|0,0,GWb-1)*GHb+clamp(((q.y-gy0)/CELL)|0,0,GHb-1);
+  let j=j0;
+  for(let k=1;k<=steps;k++){const t=tS+k*h*1000;while(j<H.length-2&&H[j+1].t<t)j++;const a=H[j],b2=H[j+1],f=clamp((t-a.t)/Math.max(1e-6,b2.t-a.t),0,1);
+    Rb.x=a.x+(b2.x-a.x)*f;Rb.y=a.y+(b2.y-a.y)*f;Rb.th=a.th+wrapPi(b2.th-a.th)*f;Rb.vx=a.vx+(b2.vx-a.vx)*f;Rb.vy=a.vy+(b2.vy-a.vy)*f;Rb.w=a.w+(b2.w-a.w)*f;
+    const c=Math.cos(Rb.th),sn=Math.sin(Rb.th);
+    for(const q of all){if(q.solid)continue;fuelCarpet(q,h);q.x+=q.vx*h;q.y+=q.vy*h;
+      let mo=false;if(mouth){const dx=q.x-Rb.x,dy=q.y-Rb.y,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;mo=lx>mouth.x0&&lx<mouth.x1&&Math.abs(ly)<mouth.hw;}
+      if(mo&&!mouth.cap){const vf=(q.vx-Rb.vx)*c+(q.vy-Rb.vy)*sn;if(vf<1.2){const kk=Math.min(1.2-vf,8*h);q.vx+=c*kk;q.vy+=sn*kk;q.rvx=q.vx;q.rvy=q.vy;}}
+      const ddx=q.x-Rb.x,ddy=q.y-Rb.y;if(ddx*ddx+ddy*ddy<rr2){let r=circleVsBot(Rb,q.x,q.y,BALL_R);if(r)impulsePair(q,Rb,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);
+      if(Rb.app&&!(mo&&mouth.cap)){r=circleVsApp(Rb,q.x,q.y,BALL_R);if(r)impulsePair(q,Rb,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
+      for(const b of others){const r2=circleVsBot(b,q.x,q.y,BALL_R);if(r2){q.x-=r2.nx*r2.pen;q.y-=r2.ny*r2.pen;const vn=-(q.vx*r2.nx+q.vy*r2.ny);if(vn<0){q.vx+=1.12*vn*r2.nx;q.vy+=1.12*vn*r2.ny;}}}
+      floorWalls(q,false,sd,FUEL_WALL_GIVE);}
+    GHd.fill(-1);for(let u=0;u<NA;u++){const c2=cellOf(all[u]);GC[u]=c2;GNx[u]=GHd[c2];GHd[c2]=u;}
+    for(let pass=0;pass<3;pass++)for(let u=0;u<NA;u++){const A=all[u];if(A.solid)continue;const c0=GC[u],cx=(c0/GHb)|0,cy=c0-cx*GHb;
+      for(let ox=-1;ox<=1;ox++){const gx=cx+ox;if(gx<0||gx>=GWb)continue;for(let oy=-1;oy<=1;oy++){const gy=cy+oy;if(gy<0||gy>=GHb)continue;for(let v=GHd[gx*GHb+gy];v>=0;v=GNx[v]){if(v===u)continue;const Bq=all[v];if(!Bq.solid&&v<u)continue;
+        const dx=A.x-Bq.x,dy=A.y-Bq.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
+        if(Bq.solid){A.x+=nx*pen;A.y+=ny*pen;const vn=A.vx*nx+A.vy*ny;if(pass===0&&vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}
+        A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}}
+  for(const q of all)if(!q.solid)out.set(q.i,q);
+  if(window.__rbDbg){window.__rbDbg.n++;window.__rbDbg.live+=live;window.__rbDbg.steps+=steps;}
+  return out;}
 const NET_FUEL_CL=[];
 function netFuelClaim(o,P){if(o.lc||NET_FUEL_CL.length>=96)return false;const ok=o.pdF===NET_FUEL_F-1,vx=ok?(o.x-o.pdX)/Math.max(1/240,o.pdT||1/60):0,vy=ok?(o.y-o.pdY)/Math.max(1/240,o.pdT||1/60):0,sp=Math.hypot(vx,vy),k=sp>6?6/sp:1;
   o.lc={x:o.x,y:o.y,vx:vx*k,vy:vy*k,rvx:vx*k,rvy:vy*k,m:BALL_M,bw:1,touch:0};NET_FUEL_CL.push(o);return true;}
@@ -6648,13 +6698,30 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
         if(!o.lc&&!(near(o,1.0)&&netFuelClaim(o,P))){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d;A.x+=nx*(2*BALL_R-d);A.y+=ny*(2*BALL_R-d);const vn=A.vx*nx+A.vy*ny;if(pass===0&&vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}   // out of reach: a solid ball
         const Bq=o.lc,d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;
         const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}
-    // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m)
-    for(const o of C){const q=o.lc;q.touch+=dt;
+  }
+  /* rollback (netFuelRollback): on each host update the fuel around this page's robot restarts from the host's newest state and is
+     re-simulated along this page's driving, so the local pile cannot drift from the host's. Any ball there that the re-run moves
+     is simulated here from then on (shown at the same moment as this page's robot, not 0.1-0.3 s in the past as the host's copy is);
+     the jump a restart makes is drawn away over 0.1 s instead of in one frame */
+  {const t0r=performance.now(),RB=netFuelRollback(P);if(window.__rbDbg){const e=performance.now()-t0r;__rbDbg.ms=(__rbDbg.ms||0)+e;__rbDbg.mx=Math.max(__rbDbg.mx||0,e);}if(RB&&!window.__noRB){ONL.rbAt=performance.now();ONL.rbN=(ONL.rbN||0)+1;
+    for(const [i,r] of RB){const o=balls[i];if(!o||!loose(o))continue;
+      if(!o.lc){if(Math.hypot(r.x-o.x,r.y-o.y)<0.01&&Math.hypot(r.vx,r.vy)<0.05||!netFuelClaim(o,P))continue;o.lc.ox=o.x-r.x;o.lc.oy=o.y-r.y;o.lc.x=r.x;o.lc.y=r.y;}
+      const q=o.lc;if(window.__rbErr)window.__rbErr.push(Math.hypot(q.x-r.x,q.y-r.y));
+      q.ox=(q.ox||0)+q.x-r.x;q.oy=(q.oy||0)+q.y-r.y;q.x=r.x;q.y=r.y;q.vx=r.vx;q.vy=r.vy;q.rvx=r.rvx;q.rvy=r.rvy;q.rbN=ONL.rbN;}}
+   else if(RB&&window.__rbErr)for(const o of C){const r=RB.get(balls.indexOf(o));if(r)window.__rbErr.push(Math.hypot(o.lc.x-r.x,o.lc.y-r.y));}}
+  if(C.length){const D2=4*BALL_R*BALL_R;
+    reach.length=0;{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const o of C){const q=o.lc;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}const m=0.5;
+     for(const o of balls)if(o.x>x0-m&&o.x<x1+m&&o.y>y0-m&&o.y<y1+m&&loose(o)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)reach.push(o);}
+    // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m); while
+    // rollback runs, a ball inside the re-run goes back only once it has come to rest where the host has it
+    const rbLive=performance.now()-(ONL.rbAt||-1e9)<250,od=Math.exp(-dt/0.1);
+    for(const o of C){const q=o.lc;q.touch+=dt;if(q.ox){q.ox*=od;q.oy*=od;if(Math.abs(q.ox)+Math.abs(q.oy)<1e-4)q.ox=q.oy=0;}
       /* not being pushed by this page's robot right now: steered toward the host's copy all along (time constant 0.25 s), so a pile
          simulated on two machines cannot drift apart (it did, by metres); the ball the robot is pushing stays fully local */
-      if(q.touch>0.05){const k=1-Math.exp(-dt/0.25),hvx=o.pdF===NET_FUEL_F-1?(o.x-o.pdHX)/Math.max(1/240,dt):q.vx,hvy=o.pdF===NET_FUEL_F-1?(o.y-o.pdHY)/Math.max(1/240,dt):q.vy;q.x+=(o.x-q.x)*k;q.y+=(o.y-q.y)*k;q.vx+=(hvx-q.vx)*k;q.vy+=(hvy-q.vy)*k;}const far=Math.hypot(q.x-o.x,q.y-o.y)>0.9;
-      if(q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);if(window.__fhb)window.__fhb.push(hd);}   /* test hook: how far the two copies parted */q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
-      const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x-o.x)*sm;o.y+=(q.y-o.y)*sm;
+      if(!rbLive&&q.touch>0.05){const k=1-Math.exp(-dt/0.25),hvx=o.pdF===NET_FUEL_F-1?(o.x-o.pdHX)/Math.max(1/240,dt):q.vx,hvy=o.pdF===NET_FUEL_F-1?(o.y-o.pdHY)/Math.max(1/240,dt):q.vy;q.x+=(o.x-q.x)*k;q.y+=(o.y-q.y)*k;q.vx+=(hvx-q.vx)*k;q.vy+=(hvy-q.vy)*k;}const far=Math.hypot(q.x-o.x,q.y-o.y)>0.9;
+      const inRb=rbLive&&q.rbN===ONL.rbN;
+      if(inRb?q.touch>0.05&&Math.hypot(q.x+(q.ox||0)-o.x,q.y+(q.oy||0)-o.y)<0.015&&Math.hypot(q.vx,q.vy)<0.05:q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);if(window.__fhb)window.__fhb.push(hd);}   /* test hook: how far the two copies parted */q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
+      const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x+(q.ox||0)-o.x)*sm;o.y+=(q.y+(q.oy||0)-o.y)*sm;
       // gliding back to the host's copy (which at high ping can still sit inside this page's robot): drawn outside the bumper
       if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
     // as drawn (after steering and blending), a ball simulated here never sits inside another ball (draw only)
