@@ -28,7 +28,7 @@ try{
  const [A,B]=pages;
  await B.evaluate(()=>__conn.send({t:'hello',v:NET_V,...netInfo()}));
  await B.waitForFunction(()=>ONL.role==='client'&&SPLIT.c.length===2&&ONL.snaps.length>3,null,{timeout:30000});
- await A.evaluate(()=>{window.__hostB=new Map();const original=snapBuild;window.snapBuild=()=>{const s=original();__hostB.set(ONL.seq+1,Array.from(s.B));if(__hostB.size>600)__hostB.delete(__hostB.keys().next().value);return s;};
+ await A.evaluate(()=>{window.__hostB=new Map();const original=snapBuild;window.snapBuild=()=>{const s=original();__hostB.set(ONL.seq+1,Array.from(s.B));if(__hostB.size>3000)__hostB.delete(__hostB.keys().next().value);return s;};
   const c=SPLIT.c[0];netInCtx(c,()=>{player.x=7;player.y=2.4;player.th=player.vx=player.vy=player.w=0;});netInCtx(SPLIT.c[1],()=>{player.x=9.4;player.y=5.6;player.th=player.vx=player.vy=player.w=0;});
   window.__ap=()=>{const t=performance.now()/1000;RS.want=true;return {lx:.22*Math.sin(t*2.2),ly:.22*Math.cos(t*2.2),rx:0};};closeMenu();paused=false;
  });
@@ -40,6 +40,8 @@ try{
  await B.waitForFunction(()=>{const c=SPLIT.c.find(c=>c.netId===0);return c&&c.player.x>6;},null,{timeout:30000});
  await B.waitForTimeout(3000);
  const movement=await B.evaluate(async()=>{const c=SPLIT.c.find(c=>c.netId===0),steps=[];let before=null;await new Promise(ok=>{const start=performance.now();function frame(){const p=c.player;if(before)steps.push(Math.hypot(p.x-before[0],p.y-before[1]));before=[p.x,p.y];if(performance.now()-start<7000)requestAnimationFrame(frame);else ok();}frame();});const mean=steps.reduce((a,b)=>a+b,0)/steps.length;return {frames:steps.length,frozen:steps.filter(d=>d<mean*.1).length/steps.length,max:Math.max(...steps),mean,delay:ONL.delay,rtt:ONL.rtt,stats:__wire,ks:NETSTAT.ks.length,state:__rtc.connectionState};});
+ // the emulated link hands each packet between the two pages through Playwright, which at 60 snapshots a second falls ~8 s
+ // behind by this point: the host keeps 3000 (50 s) so every snapshot the joiner did accept can still be checked against it
  const snapshots=await B.evaluate(()=>__received),fuel=await A.evaluate(snapshots=>{let same=0,different=0,missing=0;for(const s of snapshots){const h=__hostB.get(s.k);if(!h){missing++;continue;}h.length===s.B.length&&h.every((v,i)=>v===s.B[i])?same++:different++;}return {same,different,missing};},snapshots);
  await B.evaluate(()=>{window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};});await B.waitForTimeout(600);
  const controls=await A.evaluate(()=>{const c=[...ONL.conns.values()][0];return {q:c.inQ,lx:c.netIn.lx,ly:c.netIn.ly,w:c.netIn.w,s:c.netIn.s};});
