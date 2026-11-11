@@ -6592,7 +6592,12 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
         let dx=a.x-b.x,dy=a.y-b.y;const dz=a.z-b.z;if(Math.abs(dx)>=diameter||Math.abs(dy)>=diameter||Math.abs(dz)>=diameter)continue;
         const target=Math.sqrt(diameter*diameter-dz*dz),d=Math.hypot(dx,dy);if(d>=target)continue;error=Math.max(error,target-d);
         if(d<1e-8){dx=a.nX-b.nX;dy=a.nY-b.nY;const len=Math.hypot(dx,dy);if(len<1e-8){dx=1;dy=0;}else{dx/=len;dy/=len;}}
-        else{dx/=d;dy/=d;}if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*.5;a.x+=dx*move;a.y+=dy*move;b.x-=dx*move;b.y-=dy*move;
+        else{dx/=d;dy/=d;}
+        /* two balls cannot pass through each other: a pushed ball that has been carried past the centre of the one in front (a
+           robot driven well ahead of the host's copy pushes hard) is separated back on the side it came from, as they sit on
+           the host. Separated along the new line between them, the two traded places for a frame and each jumped 16 cm */
+        {const hx=a.nX-b.nX,hy=a.nY-b.nY,hl=Math.hypot(hx,hy);if(hl>1e-6&&dx*hx+dy*hy<0){dx=hx/hl;dy=hy/hl;}}
+        if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*.5;a.x+=dx*move;a.y+=dy*move;b.x-=dx*move;b.y-=dy*move;
         a.nContactX=a.x-a.nX;a.nContactY=a.y-a.nY;b.nContactX=b.x-b.nX;b.nContactY=b.y-b.nY;
       }
     }
