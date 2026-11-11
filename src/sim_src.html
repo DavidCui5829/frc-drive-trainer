@@ -6437,7 +6437,12 @@ function netClientData(d,receivedAt){if(!d)return;
     {const LH=ONL.lateH||(ONL.lateH=[]);LH.push([now0,late]);while(LH.length&&now0-LH[0][0]>2000)LH.shift();const sl=LH.map(x=>x[1]).sort((p,q)=>p-q);ONL.lateMax=sl[Math.min(sl.length-1,Math.floor(sl.length*0.9))];}
     const pv=ONL.snaps[ONL.snaps.length-1],at=Math.max(d.st*1000+ONL.off,pv?pv.at+1:0);   // a paused host still sends: keep order
     // host sim speed vs real time, over 1 s windows (snapshot to snapshot it is mostly arrival jitter)
-    if(!ONL.rw)ONL.rw={at:now0,st:d.st};else if(now0-ONL.rw.at>=3000){const r=(d.st-ONL.rw.st)/((now0-ONL.rw.at)/1000);ONL.rateRaw=clamp((ONL.rateRaw||1)*0.5+r*0.5,0.1,1.2);ONL.rate=Math.abs(ONL.rateRaw-1)<0.05?1:ONL.rateRaw;ONL.rw={at:now0,st:d.st};}   // over 3 s, and a host within 5 % of real time is real time: bursty arrival made it wobble +-3 %, and the joiner's own robot ran that much fast or slow against the host's
+    /* host sim speed vs real time, from the EARLIEST arrivals of each 2 s window: a host that runs slow falls steadily behind the
+       clock, and that shows in the best case as much as in any other. Measured from first to last arrival of a window, one
+       stall on this page or the link (updates held back, then all at once) read as a host running 10-20 % fast or slow, and
+       for the next 3-9 s this page ran its own robot that much off the host's pace and had it dragged back all the while.
+       A host never runs ahead of the clock: at most 1. */
+    {const w=ONL.rw;if(!w||o-w.min>1500||w.min-o>1500)ONL.rw={at:now0,min:o,prev:null};else{if(o<w.min)w.min=o;if(now0-w.at>=2000){if(w.prev!=null){const r=1-(w.min-w.prev)/(now0-w.at);ONL.rateRaw=clamp((ONL.rateRaw||1)*0.5+r*0.5,0.1,1);ONL.rate=ONL.rateRaw>0.95?1:ONL.rateRaw;}ONL.rw={at:now0,min:o,prev:w.min};}}}
     ONL.snaps.push({at,s:d,B,H});if(ONL.snaps.length>32)ONL.snaps.shift();releaseWaiting();}}
 // joiner: send controls, then draw the host's state 60-350 ms behind (interpolated; more on a jittery link)
 /* client-side prediction (own robot only): the joiner runs the same drivetrain physics locally against the field, so its
