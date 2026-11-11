@@ -9,7 +9,8 @@
    "If a single-player 3-2-1 countdown was still on screen when you entered a room, the number stayed there and your robot was held back for the whole session. Fixed.",
    "When AUTO ends and when the match ends, your robot now stops on the clock instead of driving on for a moment and snapping back.",
    "The fuel you carry and the battery sag under hard acceleration are now part of how your page predicts your own robot, as they are on the host.",
-   "After a hitch, the host goes back to applying your controls promptly within a few seconds. It used to stay up to 150 ms late for over a minute."
+   "After a hitch, the host goes back to applying your controls promptly within a few seconds. It used to stay up to 150 ms late for over a minute.",
+   "Online: fuel pushed by your robot no longer jumps. Two touching balls could trade places for a frame and each jump up to half a metre; now they stay in order."
   ]
  },
  {
