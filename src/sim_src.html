@@ -6449,7 +6449,10 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;
   if(now-(ONL.drvAt||0)>1000&&ONL.host&&ONL.host.open&&SPLIT){ONL.drvAt=now;const k=JSON.stringify(netDrvOf(SPLIT.c[0].S));if(k!==ONL.drvSent){if(ONL.drvSent)netSend({t:'pref',drv:netDrvOf(SPLIT.c[0].S)});ONL.drvSent=k;}}
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
-  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
+  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){/* the fuel on board is weight here too, as on the host (stepMech): predicted empty, a full hopper (48 fuel, +10 kg on a 59 kg robot)
+       pulled away 15 % harder on this page than the host's copy on every start and turn */
+    {const P=player,n=hasMech()?(RS.held||0):0;P.m=S.mass+n*BALL_M;P.I=S.moi+n*BALL_M*0.07;}
+    const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++)netPredictStep();
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
   /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
      once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
