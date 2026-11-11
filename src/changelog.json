@@ -10,7 +10,9 @@
    "When AUTO ends and when the match ends, your robot now stops on the clock instead of driving on for a moment and snapping back.",
    "The fuel you carry and the battery sag under hard acceleration are now part of how your page predicts your own robot, as they are on the host.",
    "After a hitch, the host goes back to applying your controls promptly within a few seconds. It used to stay up to 150 ms late for over a minute.",
-   "Online: fuel pushed by your robot no longer jumps. Two touching balls could trade places for a frame and each jump up to half a metre; now they stay in order."
+   "Online: fuel pushed by your robot no longer jumps. Two touching balls could trade places for a frame and each jump up to half a metre; now they stay in order.",
+   "Online: fuel your robot touches is now simulated on your own screen, the way FRS does it, so it rolls away from your bumper with real speed instead of hanging there and sliding back. Once you let go, it glides back to the host's version. The host still decides where fuel ends up and what scores.",
+   "Online: driving into big piles of fuel costs far less work per frame (it was checking every ball in the pile against its neighbours every frame)."
   ]
  },
  {
