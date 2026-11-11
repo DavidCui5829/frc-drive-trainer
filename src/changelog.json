@@ -1,6 +1,19 @@
 [
  {
   "date": "2026-11-11",
+  "title": "Online: your robot stays where you drive it",
+  "items": [
+   "Online, your robot was being pulled back toward the host's copy all the time you drove. Several causes are fixed; in testing at 130 ms ping the pull went from about 21-33 cm a second to about 4-6.",
+   "A short stall in the connection used to make your page run your robot 10-20% too fast or slow for the next several seconds. It no longer does.",
+   "The host now drives your robot with your own driving settings: practice speed limit, turn rate, field- or robot-centric, auto-align and robot mass. Before, it used the host's settings for everyone.",
+   "If a single-player 3-2-1 countdown was still on screen when you entered a room, the number stayed there and your robot was held back for the whole session. Fixed.",
+   "When AUTO ends and when the match ends, your robot now stops on the clock instead of driving on for a moment and snapping back.",
+   "The fuel you carry and the battery sag under hard acceleration are now part of how your page predicts your own robot, as they are on the host.",
+   "After a hitch, the host goes back to applying your controls promptly within a few seconds. It used to stay up to 150 ms late for over a minute."
+  ]
+ },
+ {
+  "date": "2026-11-11",
   "title": "Smoother online play",
   "items": [
    "Online: the host now sends 60 updates a second instead of 30. Fuel and the other robots are drawn about 40 ms behind instead of 70, and move more finely. Each player downloads about twice as much (roughly 110 KB/s).",
