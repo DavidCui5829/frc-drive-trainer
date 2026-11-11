@@ -6652,6 +6652,8 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       else{netCurve(rA[4],rB[4],rA[24]||0,rB[24]||0,u,span,pose,'x','vx');
         netCurve(rA[5],rB[5],rA[25]||0,rB[25]||0,u,span,pose,'y','vy');
         netCurve(rA[6],rA[6]+turn,rA[26]||0,rB[26]||0,u,span,pose,'th','w');}
+      if(window.__rdbg&&c.__px!=null&&Math.hypot(pose.x-c.__px,pose.y-c.__py)>0.12)window.__rdbg.push({id,step:+Math.hypot(pose.x-c.__px,pose.y-c.__py).toFixed(3),reset,ak:a.s.k,bk:b.s.k,pak:c.__ak,pbk:c.__bk,u:+u.toFixed(3),pu:c.__u,span:+span.toFixed(4),ax:+rA[4].toFixed(3),bx:+rB[4].toFixed(3),ay:+rA[5].toFixed(3),by:+rB[5].toFixed(3),avx:rA[24],bvx:rB[24],px:+c.__px.toFixed(3),nx:+pose.x.toFixed(3),dl:+(ONL.delay||0).toFixed(1),q:Q.length});
+      if(window.__rdbg){c.__px=pose.x;c.__py=pose.y;c.__ak=a.s.k;c.__bk=b.s.k;c.__u=+u.toFixed(3);}
       P.x=pose.x;P.y=pose.y;P.th=pose.th;P.vx=P.vy=0;P.netVx=a===b?0:pose.vx;P.netVy=a===b?0:pose.vy;P.netW=a===b?0:pose.w;
       // Interpolated position corrections carry no extra kinetic energy into a predicted local contact.
       const contactSpeed=Math.hypot(P.netVx,P.netVy);if(contactSpeed>speed){const f=speed/contactSpeed;P.netVx*=f;P.netVy*=f;}
