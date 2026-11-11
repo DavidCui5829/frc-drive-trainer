@@ -6597,7 +6597,7 @@ const NET_FUEL_CL=[];
 function netFuelClaim(o,P){if(o.lc||NET_FUEL_CL.length>=96)return false;const ok=o.pdF===NET_FUEL_F-1,vx=ok?(o.x-o.pdX)/Math.max(1/240,o.pdT||1/60):0,vy=ok?(o.y-o.pdY)/Math.max(1/240,o.pdT||1/60):0,sp=Math.hypot(vx,vy),k=sp>6?6/sp:1;
   o.lc={x:o.x,y:o.y,vx:vx*k,vy:vy*k,rvx:vx*k,rvy:vy*k,m:BALL_M,bw:1,touch:0};NET_FUEL_CL.push(o);return true;}
 let NET_FUEL_F=0;
-function netFuelLocal(P,dt){NET_FUEL_F++;const C=NET_FUEL_CL,sd=FMAP.sdfB,others=SPLIT.c.slice(1).map(c=>c.player);C.length=0;
+function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for(const o of balls)o.lc=null;}const C=NET_FUEL_CL,sd=FMAP.sdfB,others=SPLIT.c.slice(1).map(c=>c.player);C.length=0;
   const hold=clamp((ONL.rtt||0)/1000+(ONL.delay||0)/1000+0.12,0.15,0.9),near=(o,r)=>Math.abs(o.x-P.x)<r&&Math.abs(o.y-P.y)<r,low=o=>o.z<=bumpAt(o.x,o.y)+BALL_R+0.06,loose=o=>o.st==='air'&&!o.own;
   // this page's intake mouth: fuel the rollers are taking in is left to the host to capture (not bounced off the intake)
   let mouth=null;{const R=SPLIT.c[0].RS,RPc=SPLIT.c[0].RP;if(R&&RPc&&RPc.intake&&R.rollersOn&&R.deploy>0.85){const I=RPc.intake;mouth={cap:R.held+(R.intakeQ?R.intakeQ.length:0)<RPc.cap&&simTime-(R.chanFull??-9)>=0.3,x0:P.hx+I.zoneX0,x1:Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0),hw:I.halfW||0.3,c:Math.cos(P.th),s:Math.sin(P.th)};}}
@@ -6611,7 +6611,8 @@ function netFuelLocal(P,dt){NET_FUEL_F++;const C=NET_FUEL_CL,sd=FMAP.sdfB,others
   const cand=[];for(const o of balls){if(!loose(o)){o.lc=null;continue;}if(o.lc||near(o,1.8)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)cand.push(o);if(o.lc){if(!low(o))o.lc.touch=Math.max(o.lc.touch,9);C.push(o);}}
   // claim: within 30 cm of this page's robot (or its intake frame) as drawn now, before it touches: claimed only once the robot
   // was already inside the host's (older) copy, the first push had to shove it up to 1.5 m out through the nearest face
-  for(const o of cand){if(o.lc||!near(o,2))continue;if(circleVsBot(P,o.x,o.y,BALL_R+0.3)||P.app&&circleVsApp(P,o.x,o.y,BALL_R+0.3))netFuelClaim(o,P);}
+  // never one already well inside the robot (a respawn or a snapped correction put the robot there: pushed out, it was dragged across the field)
+  for(const o of cand){if(o.lc||!near(o,2))continue;const r=circleVsBot(P,o.x,o.y,BALL_R+0.3)||P.app&&circleVsApp(P,o.x,o.y,BALL_R+0.3);if(r&&r.pen<0.35)netFuelClaim(o,P);}
   if(C.length){const n=Math.min(8,Math.max(1,Math.ceil(dt/0.004))),h=Math.min(dt,0.05)/n,D2=4*BALL_R*BALL_R;
     {let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const o of C){const q=o.lc;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}const m=0.5;
      for(const o of balls)if(o.x>x0-m&&o.x<x1+m&&o.y>y0-m&&o.y<y1+m&&loose(o)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)reach.push(o);}
@@ -6636,7 +6637,11 @@ function netFuelLocal(P,dt){NET_FUEL_F++;const C=NET_FUEL_CL,sd=FMAP.sdfB,others
       if(q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);}q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
       const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x-o.x)*sm;o.y+=(q.y-o.y)*sm;
       // gliding back to the host's copy (which at high ping can still sit inside this page's robot): drawn outside the bumper
-      if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}}
+      if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
+    // as drawn (after steering and blending), a ball simulated here never sits inside another ball (draw only)
+    for(let pass=0;pass<2;pass++)for(const o of C){if(!o.lc)continue;for(const b of reach){if(b===o)continue;const dx=o.x-b.x,dy=o.y-b.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-12)continue;const d=Math.sqrt(d2),pen=2*BALL_R-d;if(pen<0.01)continue;
+      const f=b.lc?0.5:1;o.x+=dx/d*pen*f;o.y+=dy/d*pen*f;if(b.lc){b.x-=dx/d*pen*0.5;b.y-=dy/d*pen*0.5;}}
+      {const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}}   // and never inside the bumper
   for(const o of cand){o.pdT=dt;o.pdX=o.x;o.pdY=o.y;o.pdHX=o.hX;o.pdHY=o.hY;o.pdF=NET_FUEL_F;}}
 function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let active=0;
   for(const o of balls)if(o.st==='air'&&!o.own&&!o.lc&&(o.z<=BALL_R+.03||o.z<=bumpAt(o.x,o.y)+BALL_R+.03)){loose.push(o);if(Math.abs(o.nContactX||0)+Math.abs(o.nContactY||0)>1e-6)active++;}   // fuel simulated here (netFuelLocal) is left to its own physics
@@ -6692,7 +6697,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(m&&!menuOpen){const ex=own[4]-m.x,ey=own[5]-m.y,eth=wrapPi(own[6]-m.th);if(S.netStats&&L0!==NETSTAT.dS){NETSTAT.dS=L0;const D=NETSTAT.d||(NETSTAT.d={n:0,e:0,al:0,aln:0,cr:0,th:0,fu:0,wa:0,hs:0,ls:0,ack:0,mx:0}),e=Math.hypot(ex,ey),v2=m.vx*m.vx+m.vy*m.vy;D.n++;D.e+=e;D.mx=Math.max(D.mx,e);D.th+=Math.abs(eth);
           if(v2>0.25){D.al+=(ex*m.vx+ey*m.vy)/v2*1000;D.cr+=Math.abs(-ex*m.vy+ey*m.vx)/Math.sqrt(v2);D.aln++;D.hs+=Math.hypot(vx,vy);D.ls+=Math.sqrt(v2);}
           let nb=0;for(const o of balls)if(o.z<0.3&&Math.abs(o.x-P.x)<0.75&&Math.abs(o.y-P.y)<0.75){nb=1;break;}D.fu+=nb;if(sdfAt(FMAP.sdfP,P.x,P.y)<0.7)D.wa++;D.ack+=qT!=null?now-qT:0;}if(window.__corrDbg)window.__corrDbg.push([own[31],qT!=null?Math.round(now-qT):-1,+(own[32]||0).toFixed(3),Math.round(now-tS),+ex.toFixed(4),+ey.toFixed(4),+eth.toFixed(4),+P.x.toFixed(2),+P.y.toFixed(2),balls.filter(o=>Math.hypot(o.x-P.x,o.y-P.y)<0.75&&o.z<0.3).length,+sdfAt(FMAP.sdfP,P.x,P.y).toFixed(2),+Math.hypot(vx,vy).toFixed(3),+Math.hypot(m.vx,m.vy).toFixed(3),+now.toFixed(1),+own[4].toFixed(4),+own[5].toFixed(4),L0.s.st,own[32]||0,qT]);   // test hook
-        if(window.__noCorr){}else if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x=own[4]+vx*age;P.y=own[5]+vy*age;P.th=own[6]+w*age;P.vx=vx;P.vy=vy;P.w=w;NETSTAT.snaps++;
+        if(window.__noCorr){}else if(Math.hypot(ex,ey)>1||Math.abs(eth)>1){P.x=own[4]+vx*age;P.y=own[5]+vy*age;P.th=own[6]+w*age;P.vx=vx;P.vy=vy;P.w=w;NETSTAT.snaps++;ONL.fuelDrop=true;   /* this page's robot jumped: fuel simulated here goes back to the host's */
           // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
           // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
           H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
@@ -6703,7 +6708,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
           for(const h of H){h.x+=dx;h.y+=dy;h.th+=dth;h.vx+=dvx;h.vy+=dvy;h.w+=dw;}}}
       else{   // no history yet (just joined) or a menu is open: follow the host's state carried forward, as before
         const tx=own[4]+vx*age,ty=own[5]+vy*age,tth=own[6]+w*age,ex=tx-P.x,ey=ty-P.y,eth=wrapPi(tth-P.th);
-        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
+        if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){if(Math.hypot(ex,ey)>0.3)ONL.fuelDrop=true;P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
       if(own[27]){if(m&&m.bv!=null&&ONL.voc){if(L0!==ONL.vocS){ONL.vocS=L0;if(Math.abs(own[27]-m.bv)<0.4&&own[27]>ONL.voc-0.5)ONL.voc=clamp(ONL.voc+(own[27]-m.bv)*0.02,8,K.Voc+0.5);   /* only while both idle: under load the two are compared a few ms apart and would drag the level about */if(window.__vDbg)window.__vDbg.push([+now.toFixed(0),+own[27].toFixed(2),+m.bv.toFixed(2)]);}}else{battery.V=own[27];if(!ONL.voc)ONL.voc=K.Voc;}}
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
