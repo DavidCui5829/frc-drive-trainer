@@ -6596,8 +6596,10 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
         /* two balls cannot pass through each other: a pushed ball that has been carried past the centre of the one in front (a
            robot driven well ahead of the host's copy pushes hard) is separated back on the side it came from, as they sit on
            the host. Separated along the new line between them, the two traded places for a frame and each jumped 16 cm */
-        {const hx=a.nX-b.nX,hy=a.nY-b.nY,hl=Math.hypot(hx,hy);if(hl>1e-6&&dx*hx+dy*hy<0){dx=hx/hl;dy=hy/hl;}}
-        if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*.5;a.x+=dx*move;a.y+=dy*move;b.x-=dx*move;b.y-=dy*move;
+        let held=false;{const hx=a.nX-b.nX,hy=a.nY-b.nY,hl=Math.hypot(hx,hy);if(hl>1e-6&&(dx*hx+dy*hy<0||(a.nContactX||0)*-hx+(a.nContactY||0)*-hy>0)){dx=hx/hl;dy=hy/hl;held=true;}}
+        // the pushed ball is held against the bumper (it is pushed toward the other, which sits in front of it on the host): the one
+        // in front takes the whole separation (half each, the bumper pushed the first straight back and a row never opened up)
+        if(a.nContactBlocked||b.nContactBlocked)a.nContactBlocked=b.nContactBlocked=true;const move=(target-d)*(held?1:.5);if(!held){a.x+=dx*move;a.y+=dy*move;}b.x-=dx*move;b.y-=dy*move;
         a.nContactX=a.x-a.nX;a.nContactY=a.y-a.nY;b.nContactX=b.x-b.nX;b.nContactY=b.y-b.nY;
       }
     }
