@@ -2825,10 +2825,12 @@ function stepBallsRebuilt(dt0,full){
     let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
     for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
     const R2=4*BALL_R*BALL_R;
-    for(const k of GACTIVE){const a0=GSTART[k],a1=GEND[k];
+    /* three passes over the touching pairs, always in the same (grid) order; the bounce on the first only. One pass left a pushed
+       pile overlapping by up to a centimetre and depended on small differences, so the same pile ran differently on two machines */
+    for(let pass=0;pass<3;pass++)for(const k of GACTIVE){const a0=GSTART[k],a1=GEND[k];
       for(let f=0;f<5;f++){const nk=k+GOFF[f],b1=GEND[nk];if(!b1)continue;const b0=GSTART[nk];
         for(let p=a0;p<a1;p++){const a=GL[GORD[p]];for(let q=(f===0?p+1:b0);q<b1;q++){const c=GL[GORD[q]];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
-          if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
+          if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
   // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
   // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
   if(full)for(const o of GL){if(Math.min(o.x,L-o.x,o.y,W-o.y)>0.35&&(!sd||sdfAt(sd,o.x,o.y)>0.35))continue;   // only near a wall or obstacle: a pile in the open gives way
@@ -6627,7 +6629,10 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
   // was already inside the host's (older) copy, the first push had to shove it up to 1.5 m out through the nearest face
   // never one already well inside the robot (a respawn or a snapped correction put the robot there: pushed out, it was dragged across the field)
   for(const o of cand){if(o.lc||!near(o,2))continue;const r=circleVsBot(P,o.x,o.y,BALL_R+0.3)||P.app&&circleVsApp(P,o.x,o.y,BALL_R+0.3);if(r&&r.pen<0.35)netFuelClaim(o,P);}
-  if(C.length){const n=Math.min(8,Math.max(1,Math.ceil(dt/0.004))),h=Math.min(dt,0.05)/n,D2=4*BALL_R*BALL_R;
+  /* stepped exactly as the host steps its fuel: whole 4 ms steps, the remainder carried to the next frame (frame-sized steps made the
+     same push come out a little differently here than on the host) */
+  const due=Math.min(0.05,dt)+(ONL.fuelCarry||0),n=Math.floor(due/0.004);ONL.fuelCarry=due-n*0.004;
+  if(C.length){const h=0.004,D2=4*BALL_R*BALL_R;
     {let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const o of C){const q=o.lc;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}const m=0.5;
      for(const o of balls)if(o.x>x0-m&&o.x<x1+m&&o.y>y0-m&&o.y<y1+m&&loose(o)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)reach.push(o);}
     for(let it=0;it<n;it++){
@@ -6639,16 +6644,16 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
         // the wall wins after the foam's 3 cm: a ball pinned there holds this page's robot off, as on the host (collidePinned)
         if(floorWalls(q,false,sd,FUEL_WALL_GIVE)){const r=circleVsBot(P,q.x,q.y,BALL_R);if(r&&r.pen>PIN_SQ)impulseStatic(P,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}
       // ball against ball (as the host's grid step); a claimed ball running into another claims it
-      for(let i=0;i<C.length;i++){const A=C[i].lc;for(const o of reach){if(o===C[i])continue;const B=o.lc||o,dx=A.x-B.x,dy=A.y-B.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;
-        if(!o.lc&&!(near(o,1.0)&&netFuelClaim(o,P))){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d;A.x+=nx*(2*BALL_R-d);A.y+=ny*(2*BALL_R-d);const vn=A.vx*nx+A.vy*ny;if(vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}   // out of reach: a solid ball
+      for(let pass=0;pass<3;pass++)for(let i=0;i<C.length;i++){const A=C[i].lc;for(const o of reach){if(o===C[i])continue;const B=o.lc||o,dx=A.x-B.x,dy=A.y-B.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;
+        if(!o.lc&&!(near(o,1.0)&&netFuelClaim(o,P))){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d;A.x+=nx*(2*BALL_R-d);A.y+=ny*(2*BALL_R-d);const vn=A.vx*nx+A.vy*ny;if(pass===0&&vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}   // out of reach: a solid ball
         const Bq=o.lc,d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;
-        const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}
+        const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}
     // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m)
     for(const o of C){const q=o.lc;q.touch+=dt;
       /* not being pushed by this page's robot right now: steered toward the host's copy all along (time constant 0.25 s), so a pile
          simulated on two machines cannot drift apart (it did, by metres); the ball the robot is pushing stays fully local */
       if(q.touch>0.05){const k=1-Math.exp(-dt/0.25),hvx=o.pdF===NET_FUEL_F-1?(o.x-o.pdHX)/Math.max(1/240,dt):q.vx,hvy=o.pdF===NET_FUEL_F-1?(o.y-o.pdHY)/Math.max(1/240,dt):q.vy;q.x+=(o.x-q.x)*k;q.y+=(o.y-q.y)*k;q.vx+=(hvx-q.vx)*k;q.vy+=(hvy-q.vy)*k;}const far=Math.hypot(q.x-o.x,q.y-o.y)>0.9;
-      if(q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);}q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
+      if(q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);if(window.__fhb)window.__fhb.push(hd);}   /* test hook: how far the two copies parted */q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
       const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x-o.x)*sm;o.y+=(q.y-o.y)*sm;
       // gliding back to the host's copy (which at high ping can still sit inside this page's robot): drawn outside the bumper
       if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
