@@ -6132,7 +6132,11 @@ function netFail(msg){const code=ONL.retryCode,re=ONL.pend==='join'&&code&&Date.
   const host=ONL.pend==='host';ONL.retryUntil=0;ONL.rehostUntil=0;netLeave(true);ONL.t0=0;netSay(msg);$('netRetryRow').hidden=!ONL.try;$('netRetry').textContent=host?'Try hosting again':'Try again';netUi();}
 // the online session is a splitscreen-style set of driver contexts drawn from one camera (driver 0 = this page)
 function netBegin(role){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
-  const A={i:0,netId:0,name:S.driverName||'Driver',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:role==='client'};CUR=A;ctxSave(A);ONL.role=role;ONL.pend=null;if(role==='client')ONL.autoHost=false;ONL.stage='';ONL.t0=0;}
+  const A={i:0,netId:0,name:S.driverName||'Driver',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:role==='client'};CUR=A;ctxSave(A);ONL.role=role;
+  /* a single-player 3-2-1 that was still counting when the room was entered never finished (its clock only runs in single player):
+     the digit stayed on screen and this page held its robot disabled for the whole online session while the host drove it,
+     so every metre driven arrived as a correction (a host in that state held every robot in the room still) */
+  CDOWN.t=0;CDOWN.goAt=0;cdownDraw();ONL.pend=null;if(role==='client')ONL.autoHost=false;ONL.stage='';ONL.t0=0;}
 function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCtx(p||SPLIT.c[0]);}}
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
