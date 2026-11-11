@@ -15,6 +15,7 @@ unit tests/cadquality.mjs || fail=1
 unit tests/cadimportgeometry.test.mjs || fail=1
 unit tests/fuelview.test.mjs || fail=1
 unit tests/fuelgrid.test.mjs || fail=1
+run tests/simpleshading.mjs "$D"
 unit tests/fuelphysics.test.mjs || fail=1
 unit tests/intakechannel.test.mjs || fail=1
 unit tests/intakephysics.test.mjs || fail=1
