@@ -5,7 +5,8 @@
 //     when they are changed in the room;
 //  3. the joiner's prediction carries the fuel on board as weight;
 //  4. the joiner's robot is disabled on the match clock, ahead of the snapshots (end of AUTO, the 3 s pause, end of match);
-//  5. driving hard at 130 ms ping, the corrections to the joiner's robot stay small.   node tests/netdrivesync.mjs [dist]
+//  5. driving hard at 130 ms ping, the corrections to the joiner's robot stay small;
+//  6. a stall in arriving updates does not make the page run its robot at the wrong pace.   node tests/netdrivesync.mjs [dist]
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -43,11 +44,15 @@ const run=async(secs)=>P.evaluate(async([secs,hs])=>{const host=new Function('re
   return {hostTop:+top.toFixed(2),myTop:+mine.toFixed(2),corrCmPerS:+((NETSTAT.corr-c0)/((performance.now()-t0)/1000)*100).toFixed(1)};},[secs,hostSpeed.toString()]);
 const lim=await run(1.3);console.log('50 % limit',JSON.stringify(lim));
 ok(lim.hostTop>2.2&&lim.hostTop<2.95&&lim.myTop<2.95,'2. the host holds the joiner to the joiner\'s own 50 % speed limit (host top '+lim.hostTop+' m/s, this page '+lim.myTop+'; 2.65 is 50 %)');
-ok(lim.corrCmPerS<25,'5. driving there and back at 130 ms ping: '+lim.corrCmPerS+' cm/s of corrections (53 with the host on its own settings)');
+ok(lim.corrCmPerS<12,'5. driving there and back at 130 ms ping: '+lim.corrCmPerS+' cm/s of corrections (53 with the host on its own settings)');
 await P.evaluate(()=>{SPLIT.c[0].S.speedLimit=100;});await P.waitForTimeout(1800);
 const full=await run(1.0);console.log('100 % limit',JSON.stringify(full));
 ok(full.hostTop>3.3,'2. changed in the room: at 100 % the host lets it reach '+full.hostTop+' m/s');
-ok(full.corrCmPerS<32,'5. full speed there and back at 130 ms ping: '+full.corrCmPerS+' cm/s of corrections');
+ok(full.corrCmPerS<12,'5. full speed there and back at 130 ms ping: '+full.corrCmPerS+' cm/s of corrections');
+// 6. a stall on this page (updates held back, then all at once) must not read as a host running fast or slow
+await P.evaluate(()=>{const t=performance.now();while(performance.now()-t<350){}});await P.waitForTimeout(2600);
+const stall=await run(1.0),rate=await P.evaluate(()=>[ONL.rate,+(ONL.rateRaw||1).toFixed(3)]);console.log('after a 350 ms stall',JSON.stringify(stall),JSON.stringify(rate));
+ok(rate[0]===1&&stall.corrCmPerS<15,'6. after a 350 ms stall the host still reads as running at real time ('+rate[1]+') and corrections stay at '+stall.corrCmPerS+' cm/s');
 const mass=await P.evaluate(()=>({m:+player.m.toFixed(3),want:+(S.mass+RS.held*BALL_M).toFixed(3),held:RS.held,base:S.mass}));
 ok(Math.abs(mass.m-mass.want)<1e-6&&Math.abs(mass.want-(mass.base+mass.held*0.215))<1e-6,'3. the fuel on board is weight in the prediction ('+mass.held+' fuel: '+mass.m+' kg)');
 const en=await P.evaluate(()=>{const keep=[ONL.tSSnap,ONL.tSL,match.on],f=(ph,left,ahead)=>{ONL.tSSnap={s:{m:[1,ph,left,0,0]}};ONL.tSL=ONL.pv-ahead*1000;return netOwnEnabled();};match.on=true;
