@@ -163,6 +163,7 @@ run tests/refsync.mjs "$D"
 run tests/stressroom.mjs "$D"
 run tests/serverroom.mjs "$D"
 run tests/netmechlead.mjs "$D"
+run tests/netdrivesync.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1
 unit tests/api/turn.test.cjs || fail=1
