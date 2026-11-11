@@ -2,7 +2,7 @@
 const roomBrowser=document.createElement('section');roomBrowser.id='roomDirectory';roomBrowser.className='inline-room-directory';
 roomBrowser.innerHTML='<header class="room-directory-heading"><div class="room-directory-title"><h3>Rooms</h3><div id="roomBrowserStatus" role="status"></div></div><button type="button" id="roomBrowserRefresh" aria-label="Refresh rooms" title="Refresh rooms"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 4v7h-7M20 11a8 8 0 1 0-2 6"/></svg></button></header><div id="roomBrowserList" class="room-card-list"></div><nav class="room-directory-pages" aria-label="Room pages"><span id="roomBrowserPage"></span><button type="button" id="roomBrowserPrevious" aria-label="Previous room page">Previous</button><button type="button" id="roomBrowserNext" aria-label="Next room page">Next</button></nav>';
 document.querySelector('#scr-online-menu .multiplayer-entry-body').prepend(roomBrowser);
-const roomBrowserGroupSize=1;
+const roomBrowserGroupSize=1000;   // every room at once in the scrolling list (one per page, with Previous / Next, was tiring with several rooms)
 const publicDirectoryRooms=rooms=>(Array.isArray(rooms)?rooms:[]).filter(room=>room.privacy!=='private');
 let roomBrowserPage=0,roomBrowserLoading=false,roomBrowserRefreshAt=0;
 function roomBrowserJoin(code){

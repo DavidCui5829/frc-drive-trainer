@@ -12,7 +12,10 @@
    "After a hitch, the host goes back to applying your controls promptly within a few seconds. It used to stay up to 150 ms late for over a minute.",
    "Online: fuel pushed by your robot no longer jumps. Two touching balls could trade places for a frame and each jump up to half a metre; now they stay in order.",
    "Online: fuel your robot touches is now simulated on your own screen, the way FRS does it, so it rolls away from your bumper with real speed instead of hanging there and sliding back. Once you let go, it glides back to the host's version. The host still decides where fuel ends up and what scores.",
-   "Online: driving into big piles of fuel costs far less work per frame (it was checking every ball in the pile against its neighbours every frame)."
+   "Online: driving into big piles of fuel costs far less work per frame (it was checking every ball in the pile against its neighbours every frame).",
+   "Online rooms: rejoining from the same browser (a reload, a dropped connection) takes back your old seat instead of adding another copy of you. A driver whose connection has died is removed after 45 seconds; switching to another tab does not cost your seat.",
+   "Server rooms no longer get stuck on an old version of the site: the leftover copies of drivers kept them from ever emptying, which is when they update. Server computers: update the server program (it now also notices dead connections every 15 seconds).",
+   "Online: the room list shows every room at once in a scrolling list, instead of one room per page."
   ]
  },
  {

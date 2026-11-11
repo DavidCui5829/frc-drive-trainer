@@ -32,17 +32,11 @@ try{
  assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room is absent even when older services return it');
  assert.doesNotMatch(await page.locator('#roomDirectory').innerText(),/Private host|In-match host|Private rooms|EFGH|QRST/,'No private names, codes or group are exposed');
  assert.match(await page.locator('#roomBrowserStatus').textContent(),/^3 rooms available/,'Private rooms do not contribute to the count');
- assert.equal(await page.locator('#roomBrowserList [data-room-code]').count(),1,'First page shows one complete public row');
- const seenRooms=new Set(await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>button.dataset.roomCode)));
- await page.locator('#roomBrowserNext').click();
- assert.ok(await page.locator('[data-room-code=IJKL]').isDisabled(),'Full public room remains disabled on its page');assert.equal(await page.locator('[data-room-code=QRST]').count(),0,'In-match private rooms are also absent');
- for(const code of await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>button.dataset.roomCode)))seenRooms.add(code);
- await page.locator('#roomBrowserNext').click();
- assert.equal(await page.locator('[data-room-code=MNOP]').textContent(),'Join','Legacy public room is reachable on the final page');
- seenRooms.add('MNOP');assert.ok(await page.locator('#roomBrowserNext').isDisabled(),'Final page disables Next');
- assert.deepEqual([...seenRooms].sort(),directory.filter(room=>room.privacy!=='private').map(room=>room.code).sort(),'Pagination reaches every public room');
- await page.locator('#roomBrowserPrevious').click();await page.locator('#roomBrowserPrevious').click();
- assert.ok(await page.locator('#roomBrowserPrevious').isDisabled(),'Previous returns to first page');
+ // every public room in one scrolling list (no pages)
+ assert.deepEqual((await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>button.dataset.roomCode))).sort(),directory.filter(room=>room.privacy!=='private').map(room=>room.code).sort(),'Every public room is listed at once');
+ assert.ok(await page.locator('.room-directory-pages').isHidden(),'No Previous / Next pages');
+ assert.ok(await page.locator('[data-room-code=IJKL]').isDisabled(),'Full public room is disabled');assert.equal(await page.locator('[data-room-code=QRST]').count(),0,'In-match private rooms are also absent');
+ assert.equal(await page.locator('[data-room-code=MNOP]').textContent(),'Join','Legacy public room is listed');
  assert.equal(await page.locator('[data-room-code=ABCD]').textContent(),'Join');assert.equal(await page.locator('[data-room-code=EFGH]').count(),0,'Private room is absent even when older services return it');
  await page.locator('[data-room-code=ABCD]').focus();await page.evaluate(()=>document.getElementById('roomBrowserRefresh').click());
  await page.waitForFunction(()=>!document.getElementById('roomBrowserRefresh').disabled);assert.equal(await page.evaluate(()=>document.activeElement.dataset.roomCode),'ABCD','Refresh retains focused room action');
@@ -51,7 +45,7 @@ try{
   const card=await page.locator('#scr-online-menu').evaluate(element=>({height:element.clientHeight,content:[...element.children].reduce((sum,child)=>sum+child.getBoundingClientRect().height,0),minimum:getComputedStyle(element).minHeight}));assert.equal(card.minimum,'0px');assert.ok(card.height<=card.content+18,'Online card follows content without empty minimum-height space');assert.ok(rect.height<=640+1,'Online card respects its bounded content height while keeping square code cells');
   const list=await page.locator('#roomBrowserList').boundingBox();assert.ok(list.height<=221,'Only room list is bounded to 220px');
   const rows=await page.locator('#roomBrowserList [data-room-code]').evaluateAll(buttons=>buttons.map(button=>{const row=button.closest('.room-browser-row').getBoundingClientRect(),action=button.getBoundingClientRect();return {top:row.top,bottom:row.bottom,actionTop:action.top,actionBottom:action.bottom};}));
-  assert.equal(rows.length,1,'The public row remains complete on '+label);for(const row of rows){assert.ok(row.top>=list.y-1&&row.bottom<=list.y+list.height+1,'Complete room row stays above pager at '+label);assert.ok(row.actionTop>=list.y-1&&row.actionBottom<=list.y+list.height+1,'Join buttons are never partially clipped at '+label);}
+  assert.equal(rows.length,3,'Every public row is listed on '+label);for(const row of rows.slice(0,1)){assert.ok(row.top>=list.y-1&&row.bottom<=list.y+list.height+1,'Complete room row stays above pager at '+label);assert.ok(row.actionTop>=list.y-1&&row.actionBottom<=list.y+list.height+1,'Join buttons are never partially clipped at '+label);}
   const driver=await page.locator('#onlineDriverName').boundingBox(),host=await page.locator('#onlineHostPrivate').boundingBox(),code=await page.locator('#netCodeIn').boundingBox(),footer=await page.locator('#scr-online-menu .multiplayer-entry-footer').boundingBox();for(const control of [driver,host,code,footer])assert.ok(control.y>=rect.y&&control.y+control.height<=rect.y+rect.height+1,'Connection control stays visible at '+label);
   await page.locator('#roomBrowserRefresh').click();await page.waitForFunction(()=>!document.getElementById('roomBrowserRefresh').disabled);assert.match(await page.locator('#roomBrowserStatus').textContent(),/available/,'Refresh is pointer reachable at '+label);
   assert.ok(await page.locator('.home-header').isVisible(),'Home identity remains visible');await page.screenshot({path:path.join(out,'rooms-'+label+'.png')});
