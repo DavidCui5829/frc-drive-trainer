@@ -937,15 +937,20 @@ async function withdraw(){const d=E.draft;if(!d||!d.sub||E.busy)return;busy(true
 function sane(o,d){if(d>5)return undefined;if(typeof o==='number')return isFinite(o)&&Math.abs(o)<=1e5?o:undefined;if(typeof o==='boolean')return o;if(typeof o==='string')return clean(o,24);
   if(Array.isArray(o))return o.slice(0,64).map(x=>sane(x,d+1)).filter(x=>x!==undefined);
   if(o&&typeof o==='object'){const r={};for(const k of Object.keys(o).slice(0,80)){if(!/^[A-Za-z][\w]{0,23}$/.test(k))continue;const v=sane(o[k],d+1);if(v!==undefined)r[k]=v;}return r;}return undefined;}
-let commAt=0;
-async function community(){if(Date.now()-commAt<60000)return;commAt=Date.now();
+let commAt=0,commLiteAt=0;
+/* lite (the online and splitscreen screens): the approved list only, for the robot buttons there; each model loads when a driver
+   picks that robot. The Robots screen (full) also adds them to the roster and loads their previews. */
+async function community(lite){if(lite){if(Date.now()-commLiteAt<60000)return;commLiteAt=Date.now();}else{if(Date.now()-commAt<60000)return;commAt=Date.now();}
   try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),5000);const r=await fetch(netApi('robots'),{signal:ac.signal});clearTimeout(t);if(!r.ok)return;const j=await r.json();
     const list=(j.robots||[]).filter(x=>x&&/^c[0-9a-f]{8}$/.test(x.id)&&['turret','dumper','none'].includes(x.kind)&&x.profile).slice(0,60)
       .map(x=>({id:x.id,team:clean(x.team,5),name:clean(x.name),kind:x.kind,profile:sane(x.profile,0),info:sane(x.info||{},0)}));
     const old=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};try{localStorage.setItem(RI_KEYS.community,JSON.stringify({robots:list,at:Date.now(),cached:(old.cached||[]).filter(id=>list.some(x=>x.id===id))}));}catch(e){}
-    for(const x of list)if(!ROBOTS[x.id]||ROBOTS[x.id]._community){await register(x.id,null,{profile:Object.assign(x.profile,{team:x.team,name:x.name,kind:x.kind}),info:{num:x.info.num||x.team,name:x.info.name||x.name,loc:'Community robot · team '+x.team,tags:x.info.tags||['Community']}});
+    for(const x of list)if(lite){if(!ROBOTS[x.id]){const P=Object.assign(JSON.parse(JSON.stringify(x.profile)),{team:x.team,name:x.name,kind:x.kind,key:x.id,model:'comm:'+x.id,_community:true});ROBOTS[x.id]=P;
+        RINFO[x.id]={num:clean(x.info.num||x.team,8),name:clean(x.info.name||x.name),loc:clean('Community robot · team '+x.team,60),tags:(x.info.tags||['Community']).map(t=>clean(t,24))};}}
+      else if(!ROBOTS[x.id]||ROBOTS[x.id]._community){await register(x.id,null,{profile:Object.assign(x.profile,{team:x.team,name:x.name,kind:x.kind}),info:{num:x.info.num||x.team,name:x.info.name||x.name,loc:'Community robot · team '+x.team,tags:x.info.tags||['Community']}});
       loadRobotGLB('comm:'+x.id,g=>{PV.models['comm:'+x.id]=prepRobotModel(g.scene,'comm:'+x.id);});}
-    for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(window.RI_REVIEW&&RI_REVIEW.id===k))unregister(k);
+    if(lite&&window.netRobotMenus)netRobotMenus();
+    for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c.some(c=>c.S.robot===k))&&!(window.RI_REVIEW&&RI_REVIEW.id===k))unregister(k);
     hidePublishedDrafts(list.map(x=>x.id));
     if(mScreen==='robots')syncMenu();}catch(e){}}
 // drafts already in this browser join the Robots screen (models from IndexedDB)
@@ -968,6 +973,7 @@ let lastScr='home';
 window.riNav=function(scr){buildScreen();const prev=lastScr;lastScr=scr;   // set first: the Robots screen's list refresh checks which screen is open
   if(prev==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
   if(prev==='rimport'&&scr!=='rimport'&&!E.testing&&!['online','multi'].includes(scr))restore();
+  if(scr==='online'||scr==='multi')community(true);
   if(scr==='robots'){drafts();hidePublishedDrafts(publishedIds());community();   // the published list saved by the last refresh: community() itself runs at most once a minute
     const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
   if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}};

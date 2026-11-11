@@ -1,7 +1,6 @@
 // Online room screen, end to end with real PeerJS between two browsers:
 // wrong code, invite link join, lobby slots, moving seats, starting spot, host switching alliance, renaming,
-// start match (joiners go to the field), robot change by a joiner (reload + rejoin), robot change by the host
-// (reload + same code + joiners reconnect), an older page refused with a clear message, and the host closing the room.
+// start match (joiners go to the field), robot change by a joiner and by the host (in place: no reload, no rejoin), an older page refused with a clear message, and the host closing the room.
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -40,11 +39,9 @@ await step('startMatch',async()=>{await A.evaluate(()=>document.getElementById('
 await step('seatLockedInMatch',async()=>{await B.evaluate(()=>netAskSeat('blue',1));await B.waitForTimeout(3000);return (await jctx()).al;});
 await step('endMatch',async()=>{await A.evaluate(()=>{openMenu();nav('online');document.getElementById('netFree').click();});await B.waitForFunction(()=>!match.on,null,{timeout:20000});return await A.evaluate(()=>match.on);});
 await step('joinerRobotChange',async()=>{await B.evaluate(()=>{openMenu();nav('online');});await B.evaluate(()=>document.querySelector('#lbyRobs [data-k="5829"]').click());
-  await B.waitForTimeout(2000);await ready(B);await B.waitForFunction(()=>ONL.role==='client'&&ONL.snaps.length>2,null,{timeout:150000});
-  await A.waitForFunction(()=>{const c=SPLIT.c.find(x=>x.remote);return c&&c.S.robot==='5829';},null,{timeout:30000});return {host:await jctx(),joiner:await B.evaluate(()=>[S.robot,ONL.code,S.alliance,S.station])};});
+  await A.waitForFunction(()=>{const c=SPLIT.c.find(x=>x.remote);return c&&c.S.robot==='5829';},null,{timeout:30000});return {host:await jctx(),joiner:await B.evaluate(()=>[S.robot,ONL.code,S.alliance,S.station,ONL.role])};});
 await step('hostRobotChange',async()=>{await A.evaluate(()=>document.querySelector('#lbyRobs [data-k="9995"]').click());
-  await A.waitForTimeout(2000);await ready(A);await A.waitForFunction(()=>ONL.role==='host',null,{timeout:150000});
-  await B.waitForFunction(c=>ONL.role==='client'&&ONL.code===c&&ONL.snaps.length>2&&SPLIT.c.some(x=>x.netId===0&&x.S.robot==='9995'),code,{timeout:180000});
+  await B.waitForFunction(c=>ONL.role==='client'&&ONL.code===c&&SPLIT.c.some(x=>x.netId===0&&x.S.robot==='9995'),code,{timeout:30000});
   return {hostCode:await A.evaluate(()=>[ONL.code,S.robot,SPLIT.c.length]),joiner:await B.evaluate(()=>[ONL.code,S.robot])};});
 await step('oldVersionRefused',async()=>B.evaluate(code=>new Promise(res=>{const p=new Peer(undefined,{debug:0,config:NET_ICE});p.on('open',()=>{const c=p.connect(netRoom(code),{reliable:true});c.on('open',()=>c.send({t:'hello',v:1,name:'Old',robot:'5829',alliance:'blue',station:1}));c.on('data',d=>{if(d.t==='bye'){res(d.why);p.destroy();}});});setTimeout(()=>res('timeout'),60000);}),code));
 await step('hostCloses',async()=>{await A.evaluate(()=>document.getElementById('netLeaveB').click());await B.waitForFunction(()=>!ONL.role&&!ONL.pend,null,{timeout:30000});
@@ -52,5 +49,5 @@ await step('hostCloses',async()=>{await A.evaluate(()=>document.getElementById('
 console.log('ERRORS',JSON.stringify(errs));
 const ok=R.host.lobby&&R.host.codeShown===code&&/\?room=/.test(R.host.link)&&/No room/.test(R.wrongCode.msg)&&R.wrongCode.retry&&R.linkJoin.search===''&&R.linkJoin.lobby&&R.linkJoin.slots.some(x=>/me:Joiner/.test(x))&&R.linkJoin.slots.some(x=>/Host/.test(x))&&
   R.moveSeat.host&&R.moveSeat.host.al==='red'&&R.startSpot.sy===2&&Array.isArray(R.hostSwitch)&&R.hostSwitch[0]==='red'&&R.rename==='Jo2'&&R.startMatch.on&&!R.startMatch.menu&&R.seatLockedInMatch==='red'&&R.endMatch===false&&
-  R.joinerRobotChange.host&&R.joinerRobotChange.host.robot==='5829'&&R.joinerRobotChange.host.al==='red'&&R.hostRobotChange.hostCode&&R.hostRobotChange.hostCode[0]===code&&/different versions/.test(R.oldVersionRefused)&&/closed the room/.test(R.hostCloses.msg)&&!errs.length;
+  R.joinerRobotChange.host&&R.joinerRobotChange.host.robot==='5829'&&R.joinerRobotChange.host.al==='red'&&R.joinerRobotChange.joiner[4]==='client'&&R.hostRobotChange.hostCode&&R.hostRobotChange.hostCode[0]===code&&/different versions/.test(R.oldVersionRefused)&&/closed the room/.test(R.hostCloses.msg)&&!errs.length;
 console.log(ok?'PASS':'FAIL');await HA.b.close();await HB.b.close();process.exit(ok?0:1);

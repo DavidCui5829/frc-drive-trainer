@@ -32,9 +32,19 @@ async function model(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot')
     await new Promise((ok,no)=>{const timer=setTimeout(()=>no(new Error('Robot model loading timed out')),30000);loadRobotGLB(p.model,g=>{clearTimeout(timer);PV.models[p.model]=prepRobotModel(g.scene,p.model);ok();});});})();loads.set(k,task);try{await task;}finally{loads.delete(k);}}
 G.netRobotMenus=function(){for(const [k,p]of Object.entries(ROBOTS)){if(!custom(p)||p._room)continue;for(const id of ['p1Rob','p2Rob','onRob','lbyRobs']){const box=$(id);if(!box||box.querySelector('[data-k="'+k+'"]'))continue;
     const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k]?.num||p.team||'Draft';b.title=(RINFO[k]?.name||p.name||'Robot')+(p._draft?' · draft':' · community');box.insertBefore(b,box.querySelector('[data-k="mk5n"]'));
-    b.onclick=()=>{S._riMultiplayer=true;if(id==='p2Rob'){S.p2=Object.assign({},S.p2,{robot:k});saveS();model(k).then(syncMenu).catch(say);syncMenu();}
-      else if(id==='p1Rob'){if(k===rkey())return;S.robot=k;S.mass=p.mass;S.moi=p.moi;S._mscr='multi';saveS();b.textContent='Loading…';setTimeout(()=>location.reload(),60);}
+    b.onclick=()=>{S._riMultiplayer=true;if(id==='p1Rob'||id==='p2Rob'){const i=id==='p2Rob'?1:0;model(k).then(()=>prepare(k)).then(()=>splitSetRobot(i,k)).catch(say);}
       else netChangeRobot(k);};}}};
+// a robot changed in the room (no reload): a draft or community robot is made a room robot first; the host sends its model to
+// every joiner before switching (a joiner's goes to the host when it asks, see netPref below)
+const change0=G.netChangeRobot;G.netChangeRobot=function(k,...rest){const p=ROBOTS[k];if(!custom(p)||rest.length)return change0(k,...rest);
+  S._riMultiplayer=true;model(k).then(()=>prepare(k)).then(async key=>{const a=assets.get(key);
+    if(a&&ONL.role==='host')await Promise.all([...ONL.conns.keys()].map(c=>channel(c).sendAsset(a).catch(()=>{})));change0(k);}).catch(say);};
+// the host, when a joiner changes robot in the room: fetch a room robot's model from that joiner first, pass it on to the others
+const pref0=G.netPref;G.netPref=function(c,d){if(!d||typeof d.robot!=='string'||!c||!c.conn||d.robot===c.S.robot)return pref0(c,d);
+  const conn=c.conn,k=d.robot;(async()=>{if(RR.isKey(k)){await channel(conn).wait(k);const a=assets.get(k);if(a)await Promise.all([...ONL.conns.keys()].filter(o=>o!==conn).map(o=>channel(o).sendAsset(a).catch(()=>{})));}
+      else if(ROBOTS[k])await model(k);else throw new Error('Unknown robot');})()
+    .then(()=>{if(ONL.conns.get(conn)===c)pref0(c,d);})
+    .catch(e=>{try{conn.send({t:'robotNo',robot:c.S.robot,why:'Could not share the robot: '+(e.message||e)});}catch(x){}const d2=Object.assign({},d);delete d2.robot;pref0(c,d2);});};
 const leave0=G.netLeave;G.netLeave=function(...args){begin++;epoch++;for(const c of channels.values())c.close();channels.clear();const result=leave0(...args);return result;};
 const drop0=G.netHostDrop;G.netHostDrop=function(conn){channels.get(conn)?.close();channels.delete(conn);return drop0(conn);};
 const start0=G.startSplit;G.startSplit=async function(mode){try{await model(rkey());await model(ROBOTS[S.p2?.robot]?S.p2.robot:'9995');await prepare(rkey());if(S.p2?.robot)await prepare(S.p2.robot);S._riMultiplayer=true;saveS();return start0(mode);}catch(e){say(e);}};

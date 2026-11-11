@@ -56,8 +56,25 @@ try{
   assert.equal(await A.evaluate(()=>__transferDone),false,'model transfer remains blocked while a new fuel keyframe gets through');
   await A.evaluate(async()=>{__bulkHeld=false;__roomConn.bulk.bufferedAmount=0;for(const m of __bulkQueue)await sendRoomMessage(m);__bulkQueue=[];await __secondTransfer;});
   assert.equal(await A.evaluate(()=>__transferDone),true,'blocked model transfer resumes and is acknowledged');}
+  // robots change in the room, in place (no reload, no rejoin): the joiner to a built-in robot and back to its community robot,
+  // the host to a built-in robot; everyone sees the new robots
+  await B.evaluate(()=>{window.__samePage=1;});
+  const hostRow=k=>A.waitForFunction(k=>{netHostTick(Math.max(performance.now(),ONL.lastSnap)+1000);const c=SPLIT.c.find(x=>x.remote);return c&&c.S.robot===k;},k,{timeout:30000});
+  await B.evaluate(()=>netChangeRobot('9995'));await hostRow('9995');
+  assert.equal(await B.evaluate(()=>[window.__samePage,ONL.role,SPLIT.c[0].S.robot,SPLIT.c[0].RP.key,!!SPLIT.c[0].mesh.parent].join()),'1,client,9995,9995,true','joiner changed robot in place');
+  const wireC=await B.evaluate(async()=>{await netPrepareRobot('c12345678');return netWireRobot('c12345678');});
+  await B.evaluate(()=>netChangeRobot('c12345678'));await hostRow(wireC);
+  assert.equal(await A.evaluate(k=>{const c=SPLIT.c.find(x=>x.remote);return c.RP.kind+','+!!c.ROBOT3D+','+(c.S.robot===k);},wireC),'none,true,true','the host drives the community robot the joiner switched to');
+  await A.evaluate(()=>netChangeRobot('5829'));await B.waitForFunction(()=>{const h=SPLIT.c.find(c=>c.netId===0);return h&&h.S.robot==='5829';},null,{timeout:30000});
+  assert.equal(await A.evaluate(()=>[ONL.role,SPLIT.c[0].S.robot,SPLIT.c.length].join()),'host,5829,2','host changed robot in place');
+  // no robot reset in a room (it moved every robot and put the fuel back)
+  for(const p of pages)assert.equal(await p.evaluate(()=>{let n=0;const o=window.resetAll;window.resetAll=(...a)=>{n++;return o(...a);};fullReset();userResetAll();window.resetAll=o;return n+','+$('b-reset').hidden+','+(menuOpen&&closeMenu(),openPause(),pmOpen&&$('pmRestart').hidden);}),'0,true,true','no robot reset online');
+  await A.evaluate(()=>{if(pmOpen)closePause();});await B.evaluate(()=>{if(pmOpen)closePause();});
   await A.evaluate(()=>netLeave(true));await B.waitForFunction(()=>!ONL.role,null,{timeout:10000});
-  for(const p of pages){const result=await p.evaluate(async()=>{S.p2={robot:S.robot,alliance:'red',station:3};await startSplit('free');return {keys:SPLIT.c.map(c=>c.S.robot),real:SPLIT.c.every(c=>c.ROBOT3D&&c.mesh.userData.comps)};});assert.ok(result.real&&result.keys[0]===result.keys[1]);await p.evaluate(()=>endSplit());}
+  for(const p of pages){const result=await p.evaluate(async()=>{S.p2={robot:S.robot,alliance:'red',station:3};await startSplit('free');return {keys:SPLIT.c.map(c=>c.S.robot),real:SPLIT.c.every(c=>c.ROBOT3D&&c.mesh.userData.comps)};});assert.ok(result.real&&result.keys[0]===result.keys[1]);
+    // splitscreen: player 2 changes robot while the split runs (in place)
+    const sw=await p.evaluate(async()=>{const s0=SPLIT;splitSetRobot(1,'9995');await new Promise(ok=>setTimeout(ok,1500));return [SPLIT===s0,SPLIT.c[1].S.robot,SPLIT.c[1].RP.key,!!SPLIT.c[1].mesh.parent].join();});assert.equal(sw,'true,9995,9995,true','splitscreen robot changed in place');
+    await p.evaluate(()=>endSplit());}
   // A fresh browser has neither draft nor room models; importing their replay must fail explicitly, not show 5829.
   const missing=await B.evaluate(async()=>{const k='n'+'0'.repeat(32);let msg='';const old=toast;window.toast=t=>{msg=t;};try{await repWatch({robots:[{robot:k,robotName:'Missing custom robot'}]});}finally{window.toast=old;}return msg;});assert.match(missing,/not available/);
   assert.deepEqual(errors,[]);console.log(JSON.stringify({transport:fallback?'reliable fallback':'isolated model stream',state,modelChunks:chunks.length,missing}));console.log('PASS private drafts/community robots: room transfer, exact models, split pickers and explicit missing replay ERRORS []');
