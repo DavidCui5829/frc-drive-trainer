@@ -46,6 +46,9 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 });
+// a player whose link died without closing (a laptop lid shut, Wi-Fi dropped, a tunnel that never passed the close on) stays
+// seated in its room for good: every 15 s each link is pinged, and one that did not answer the last ping is closed
+setInterval(() => { for (const ws of wss.clients) { if (ws.isAlive === false) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch {} } }, 15000).unref?.();
 server.on('upgrade', (req, sock, head) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname !== '/ws') { sock.destroy(); return; }
@@ -56,6 +59,7 @@ function playerJoined(ws, code) {
   if (!room || !room.ready || !room.link) { ws.close(4004, 'no such room'); return; }
   const id = nextPlayer++;
   room.players.set(id, ws);
+  ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
   room.link.send(JSON.stringify({ t: 'open', id }));
   ws.on('message', (data, binary) => {
     if (!binary || !room.link) return;
