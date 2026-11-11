@@ -6223,7 +6223,7 @@ function netInQueue(c,d){const now=performance.now();if(d.q!=null&&c.inQ!=null&&
   let lo=Infinity;for(const x of L)if(x[1]<lo)lo=x[1];const sp=L.map(x=>x[1]-lo).sort((a,b)=>a-b),jit=Math.min(150,sp[Math.min(sp.length-1,Math.floor(sp.length*0.9))]||0);
   /* Keep ordinary jitter changes steady, but a slow startup packet must not lock a faster connection to seconds of
      extra delay. lo includes the two pages' clock offset: bound only the additional margin, not the raw timestamp. */
-  const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+150,Math.max(tgt,c.inD-0.002*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;
+  const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+150,Math.max(tgt,c.inD-0.03*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;   /* back down at 30 ms a second (was 2: after one hitch the host replayed a joiner's controls up to 150 ms later than the link needed for over a minute, so their robot answered late on every screen and every difference took longer to show) */
   // Retiming just new arrivals leaves an older future entry blocking all of them at the front of the ordered queue.
   if(prev!==c.inD&&c.inBuf)for(const q of c.inBuf)q.at=(+q.d.ct)+c.inD;
   const at=(+d.ct)+c.inD,B=c.inBuf||(c.inBuf=[]);if(B.length&&B[B.length-1].d.q!=null&&d.q!=null&&d.q<=B[B.length-1].d.q)return;B.push({at,d});if(B.length>40)B.shift();if(paused||!SPLIT)netInFlush(c);}   // applied by the simulation at the step where it falls due (stepSplit)
