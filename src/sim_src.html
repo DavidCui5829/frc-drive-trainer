@@ -3969,6 +3969,10 @@ function step(){
    Rendering
    ========================================================================= */
 const stageEl=$('stage');
+/* simple shading for everyone: every MeshStandard / MeshPhysical material (the field, robots, fuel) is drawn with the Lambert
+   shader, lit per vertex, not with the physically based one (per pixel, per light: most of the cost of a frame on a laptop's
+   graphics). The materials stay what they are, so every colour, emissive and opacity change still works. */
+THREE.ShaderLib.physical.vertexShader=THREE.ShaderLib.lambert.vertexShader;THREE.ShaderLib.physical.fragmentShader=THREE.ShaderLib.lambert.fragmentShader;
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
@@ -3986,15 +3990,7 @@ Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40
 const fill=new THREE.DirectionalLight(0xbfd3ff,0.16);fill.position.set(6,9,-8);scene.add(fill);
 const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);scene.add(rim);
 for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
-/* image-based light: a dark hall with a grid of bright overhead point lights, baked once into an environment map (the Lexan reflects it) */
-{const es=new THREE.Scene();
- es.add(new THREE.Mesh(new THREE.BoxGeometry(70,26,50),new THREE.MeshBasicMaterial({color:new THREE.Color(0.03,0.034,0.04),side:THREE.BackSide})));
- const fl=new THREE.Mesh(new THREE.PlaneGeometry(70,50).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(0.11,0.115,0.12)}));fl.position.y=-1.2;es.add(fl);
- const lampM=new THREE.MeshBasicMaterial({color:new THREE.Color(8.5,8.0,7.2),side:THREE.DoubleSide});
- for(let i=-12;i<=12;i++)for(let j=-8;j<=8;j++){const l=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.55),lampM);l.rotation.x=Math.PI/2;l.position.set(i*2.6,10,j*2.6);es.add(l);}   // a grid of point lights, like the arena roof
- for(const [c,x] of [[new THREE.Color(0.05,0.12,0.5),-34.9],[new THREE.Color(0.5,0.06,0.07),34.9]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(30,6),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));b.rotation.y=Math.PI/2;b.position.set(x,3,0);es.add(b);}
- const scr=new THREE.Mesh(new THREE.PlaneGeometry(10,5.6),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.7,1.9),side:THREE.DoubleSide}));scr.rotation.y=Math.PI/2;scr.position.set(34.8,8,0);es.add(scr);
- const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(es,0.04).texture;pm.dispose();}
+// no environment map: the simple (Lambert) shading does not use one (and its cube-UV macros break that shader in three r128)
 
 function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
 let seedR=7;const rnd=()=>{seedR=(seedR*16807)%2147483647;return seedR/2147483647;};
@@ -4003,16 +3999,7 @@ const carpetTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5b6065';g.fillRect(0,0
   for(let i=0;i<46000;i++){const v=62+rnd()*70|0;g.fillStyle=`rgba(${v},${v+3},${v+7},${0.22+rnd()*0.4})`;const x=rnd()*w,y=rnd()*h;g.fillRect(x,y,1,1+rnd()*2.2);}
   for(let i=0;i<2500;i++){g.fillStyle=`rgba(20,22,26,${0.2+rnd()*0.3})`;g.fillRect(rnd()*w,rnd()*h,1,1);}},[30,15]);
 // FUEL: 5.91 in yellow foam ball, FIRST + AndyMark printed on one side, faint molding seam (equirectangular map)
-const ballTex=canvasTex(1024,512,(g,w,h)=>{g.fillStyle='#f2d40f';g.fillRect(0,0,w,h);
-  for(let i=0;i<9000;i++){const v=rnd();g.fillStyle=v>0.5?`rgba(255,250,190,${0.10*rnd()})`:`rgba(170,130,0,${0.10*rnd()})`;g.fillRect(rnd()*w,rnd()*h,2,2);}
-  g.fillStyle='rgba(150,115,0,.22)';for(let x=0;x<w;x++)g.fillRect(x,h/2+Math.sin(x/w*TAU*2)*3-1,1,2);
-  // print, centred on u=0.25 (one side of the ball)
-  const cx=w*0.25,cy=h*0.5;g.strokeStyle='#141414';g.fillStyle='#141414';g.lineWidth=4;g.lineJoin='round';
-  const lx=cx-78,ly=cy-34;g.beginPath();g.moveTo(lx,ly+18);g.lineTo(lx+22,ly-16);g.lineTo(lx+44,ly+18);g.closePath();g.stroke();
-  g.beginPath();g.arc(lx+38,ly+4,13,0,TAU);g.stroke();g.strokeRect(lx+50,ly-12,24,24);
-  g.font='italic 900 40px "Arial Black","Arial",sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillText('FIRST',lx+80,ly+3);g.font='700 9px Arial';g.fillText('®',lx+204,ly+16);
-  const ay=cy+30;g.beginPath();g.moveTo(lx+2,ay-10);g.lineTo(lx+10,ay+10);g.lineTo(lx+18,ay-4);g.lineTo(lx+26,ay+10);g.lineTo(lx+34,ay-10);g.lineTo(lx+30,ay+12);g.lineTo(lx+6,ay+12);g.closePath();g.lineWidth=3;g.stroke();
-  g.font='700 34px "Arial",sans-serif';g.fillText('AndyMark',lx+44,ay+1);g.fillRect(lx+44,ay+19,172,3);g.font='700 9px Arial';g.fillText('®',lx+220,ay+20);});
+// fuel is drawn as plain yellow balls (no printed logo or speckle texture: cheaper to draw and to load)
 const fabricTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#e4e4e4';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=2){g.fillStyle=`rgba(0,0,0,${0.06+0.05*((y/2)%2)})`;g.fillRect(0,y,w,1);}for(let x=0;x<w;x+=2){g.fillStyle='rgba(255,255,255,0.06)';g.fillRect(x,0,1,h);}for(let i=0;i<900;i++){g.fillStyle=`rgba(0,0,0,${rnd()*0.07})`;g.fillRect(rnd()*w,rnd()*h,1,1);}},[8,2]);
 const diamondTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#8b9298';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16)for(let x=0;x<w;x+=16){const ox=(y/16)%2?8:0;g.strokeStyle='#b9c0c6';g.lineWidth=2;g.beginPath();g.moveTo(x+ox+2,y+10);g.lineTo(x+ox+9,y+3);g.stroke();g.strokeStyle='#5f666c';g.beginPath();g.moveTo(x+ox+3,y+11);g.lineTo(x+ox+10,y+4);g.stroke();}},[8,1]);
 const glassTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);for(let i=0;i<140;i++){g.strokeStyle=`rgba(255,255,255,${0.05+rnd()*0.12})`;g.lineWidth=0.6;g.beginPath();const x=rnd()*w,y=rnd()*h,a=rnd()*TAU,l=10+rnd()*60;g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke();}for(let i=0;i<10;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*60;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,0.10)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}});
@@ -4683,7 +4670,8 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
       m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);return root;}
 /* CAD export colour -> real finish, matched against the team's Onshape renders: clear polycarbonate, raw and anodised
    aluminium, black plastics, rubber, compliant-wheel green, gold-anodised hardware, plywood bumper backing. */
-function clearSheen(sh){sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+function clearSheen(sh){if(!sh.fragmentShader.includes('vViewPosition'))return;   // the sheen needs a per-pixel normal (not in the simple shader)
+  sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
   'gl_FragColor = vec4( outgoingLight, diffuseColor.a );{float fr=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),2.2);gl_FragColor.rgb+=fr*0.32;gl_FragColor.a=min(gl_FragColor.a+fr*0.5,0.7);}');}
 function realFinish(o){const m=o.material,c=m.color,r=c.r,g=c.g,b=c.b,mx=Math.max(r,g,b),sat=mx-Math.min(r,g,b),lum=(r+g+b)/3;
   if(m.transparent){const tint=sat<0.2?new THREE.Color(0.80,0.83,0.86):c.clone().lerp(new THREE.Color(0.8,0.8,0.8),0.35);
@@ -5121,7 +5109,8 @@ function ghostPose(){if(mode==='targets'&&targetState.running){const tg=targetSt
   if(mode==='cycles'&&cycleState&&!cycleState.done&&cycleState.phase==='toScore')return {x:cycleState.score.x,y:cycleState.score.y,th:cycleState.score.th,ok:cycleState.inTol};return null;}
 /* balls */
 let ballMesh=null;
-function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(BALL_R,14,10),new THREE.MeshStandardMaterial({map:ballTex,roughness:0.86,metalness:0}),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
+const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8);   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
+function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0}),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),axis=new THREE.Vector3();
 
 /* ---------------- cameras ---------------- */
@@ -5380,6 +5369,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
+  if(LD.done&&frameN%30===0)simpleNormals(scene);   // after loading: the robot and field are final by then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   if(!window.__noDraw){refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
   adaptQuality(dt);
@@ -5387,6 +5377,10 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   requestAnimationFrame(frame);
 }
 const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4();let frameN=0;
+/* the simple shading lights each vertex from its stored normal: CAD meshes stored without normals (the per-pixel shader worked flat
+   normals out itself) get them, once, in place, or they draw black. (Split into separate flat-shaded triangles instead, the field
+   drew 40 times slower in software rendering.) */
+function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
 const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0};
@@ -6274,7 +6268,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
     const st=ob.st||'floor';if(st==='hub'&&!ob.hubP||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
-    if(st==='floor'||st==='air'){V[i*2]=clamp(Math.round((ob.vx||0)*100),-32000,32000);V[i*2+1]=clamp(Math.round((ob.vy||0)*100),-32000,32000);}}
+    if(st==='floor'||st==='air'){V[i*2]=Math.max(-32000,Math.min(32000,Math.round((ob.vx||0)*100)));V[i*2+1]=Math.max(-32000,Math.min(32000,Math.round((ob.vy||0)*100)));}}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),tk:tick%80,n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};

@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-11-11",
+  "title": "Lighter on your computer, robots change in the room",
+  "items": [
+   "Simpler shading everywhere: the field, robots and fuel are lit the simple way instead of the realistic way. In testing a frame took about half as long to draw.",
+   "Fuel is now plain yellow balls with fewer triangles (no printed logo or speckles).",
+   "The arena crowd, staff and big screen are now off by default (you can turn them back on in Settings).",
+   "Online and in splitscreen you can change robots without leaving the room: pick another robot in the room screen and it swaps in place, for everyone.",
+   "Community robots can be picked online and in splitscreen by anyone. You no longer have to open the Robots screen first.",
+   "Online rooms have no robot reset any more (R, Start, X and the pause menu). It used to move every robot in the room and put all the fuel back."
+  ]
+ },
+ {
+  "date": "2026-11-11",
   "title": "Online: your robot stays where you drive it",
   "items": [
    "Online, your robot was being pulled back toward the host's copy all the time you drove. Several causes are fixed; in testing at 130 ms ping the pull went from about 21-33 cm a second to about 4-6.",
