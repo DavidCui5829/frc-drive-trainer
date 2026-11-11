@@ -5369,7 +5369,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
-  if(LD.done&&frameN%30===0)simpleNormals(scene);   // after loading: the robot and field are final by then
+  if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   if(!window.__noDraw){refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
   adaptQuality(dt);
@@ -5380,6 +5380,7 @@ const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4();let frameN=0;
 /* the simple shading lights each vertex from its stored normal: CAD meshes stored without normals (the per-pixel shader worked flat
    normals out itself) get them, once, in place, or they draw black. (Split into separate flat-shaded triangles instead, the field
    drew 40 times slower in software rendering.) */
+let snFirst=false;
 function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
