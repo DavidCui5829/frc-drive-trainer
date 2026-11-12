@@ -1054,6 +1054,16 @@ function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netM
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+0.5)*G,y=y0+(j+0.5)*G;
     outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;break outer;}}
   const m=n?{x0,y0,G,nx,ny,b}:null;rpCache('_netMask',m);return m;}
+/* where an import's net is fixed: along each edge of its cover, the top of the solid part there (a side plate, the frame, the
+   intake's plates where they are now), or the rim where nothing is; inside, the net rises to the rim over 12 cm. The drawn net
+   and the fuel under it both follow it, so the net hangs from the robot and fuel cannot get out between a low wall and the net */
+function netEdges(c){const C=RS.cadContacts;if(!C||!C.length||!RP._interior)return null;const key=c.x0+','+c.x1+','+c.y0+','+c.y1+'|'+RS.cadKey,E=RS._netE;if(E&&E.key===key&&E.P===RP)return E;
+  const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=0.08;z-=0.01){for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
+    side=(ax,ay,bx,by,ox,oy)=>{const n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/S)+1),h=new Float32Array(n);for(let i=0;i<n;i++){const x=ax+(bx-ax)*i/(n-1),y=ay+(by-ay)*i/(n-1);h[i]=Math.max(top(x,y),top(x+ox,y+oy));}return h;};
+  const o=0.02,R2={key,P:RP,c:{...c},b:side(c.x0,c.y0,c.x0,c.y1,-o,0),f:side(c.x1,c.y0,c.x1,c.y1,o,0),l:side(c.x0,c.y0,c.x1,c.y0,0,-o),r:side(c.x0,c.y1,c.x1,c.y1,0,o)};RS._netE=R2;return R2;}
+function netBase(E,x,y){if(!E)return null;const c=E.c,at=(h,t)=>{const f=clamp(t,0,1)*(h.length-1),i=Math.min(h.length-2,Math.floor(f));return h[i]+(h[i+1]-h[i])*(f-i);},u=(x-c.x0)/(c.x1-c.x0),v=(y-c.y0)/(c.y1-c.y0);
+  const d=[[x-c.x0,at(E.b,v)],[c.x1-x,at(E.f,v)],[y-c.y0,at(E.l,u)],[c.y1-y,at(E.r,u)]];let b=c.rim;
+  for(const [dd,h] of d){if(h>=c.rim-1e-4)continue;const t=clamp(dd/0.12,0,1),s=t*t*(3-2*t),v2=h+(c.rim-h)*s;if(v2<b)b=v2;}return b;}
 const maskAt=(m,x,y)=>{const i=Math.floor((x-m.x0)/m.G),j=Math.floor((y-m.y0)/m.G);return i>=0&&j>=0&&i<m.nx&&j<m.ny&&m.b[j*m.nx+i]===1;};
 // the cover drawn back to the rows and columns of it that are mostly open (at least a quarter): a solid back or side of the
 // robot is left out of the net's outline, the solid cells still inside it are holes in the net (netHole)
@@ -1062,7 +1072,8 @@ function maskTrim(c,m){const key=c.x0+','+c.x1+','+c.y0+','+c.y1;if(m._k===key)r
   for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x0,c.x0+G,c.y0,c.y1)<0.25;k++)c.x0+=G;for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x1-G,c.x1,c.y0,c.y1)<0.25;k++)c.x1-=G;
   for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y0,c.y0+G)<0.25;k++)c.y0+=G;for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y1-G,c.y1)<0.25;k++)c.y1-=G;m._k=key;m._c={x0:c.x0,x1:c.x1,y0:c.y0,y1:c.y1};return c;}
 // The team's own robots (netPlain) keep their hand-set net: exactly the hopper's net zone, nothing added or cut.
-function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;const hf=netSlides()?hopFront():RP.hop.x1,u=topOpening(player)||{x0:RP.hop.x0,x1:hf,y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
+function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;if(RP._interior&&RP._netMask===undefined&&netMask()===null&&RP._netMask===undefined)return null;   /* an import's net appears once its open top is measured (first physics step): drawn before, it spread over the turret and the back */
+  const hf=netSlides()?hopFront():RP.hop.x1,u=topOpening(player)||{x0:RP.hop.x0,x1:hf,y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
   // at least the whole hopper (without a measured frame the top opening is the tallest part, which on 6995 was its slide-out:
   // the net covered only the front of the open top)
   const H=RP.hop,c={x0:Math.min(z.x0,u.x0,H.x0),x1:Math.max(z.x1,u.x1,hf),y0:Math.min(z.y0,u.y0,H.y0),y1:Math.max(z.y1,u.y1,H.y1),rim:z.rim},q=shooterSpot();
@@ -1096,8 +1107,9 @@ function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const sl
   if(!c)return null;const m=RP._netMask;return m&&maskAt(m,x,y)?null:c;}
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netCeilZone(x,y);let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
-    if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
-      cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
+    if(d>0){const NE=z===RS._ceilZ?.c&&!netPlain()?netEdges(z):null,b=NE?netBase(NE,x,y):z.rim,tp=NE?Math.min(top,b-R):top;   // an import: the net hangs from the robot's parts at its edges (netEdges)
+      const edge=d<R?b-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
+      cz=Math.max(tp,Math.min(edge,b-R+(R+netHeight())*dome));}}
   // an overhead bar (trench, tower supports) presses the fuel down (through the net, or in an open hopper): its underside
   // against the top of the ball, so the edge of the bar starts pushing a ball down as soon as it reaches it; foam fuel
   // squeezes by NET_SQ under it
@@ -4568,9 +4580,12 @@ function fieldEnv(){if(FIELD_ENV)return FIELD_ENV;const es=new THREE.Scene();
   const scr=new THREE.Mesh(new THREE.PlaneGeometry(10,5.6),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.7,1.9),side:THREE.DoubleSide}));scr.rotation.y=Math.PI/2;scr.position.set(34.8,8,0);es.add(scr);
   const pm=new THREE.PMREMGenerator(renderer);FIELD_ENV=pm.fromScene(es,0.04).texture;pm.dispose();return FIELD_ENV;}
 const FIELD_PBR=new WeakSet();
-function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))continue;FIELD_PBR.add(m);
+function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.material)?o.material:[o.material])matPBR(m);}
+/* one material drawn with the physically based shader, lit per pixel, with the arena's reflections: the field, the fuel (lit per
+   vertex, the 168-triangle balls looked blotchy in a hopper's shade) and the robots' clear plastic (its sheen needs it) */
+function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);
   const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;if(prev)prev.call(m,sh,r);};
-  m.userData.pbr=true;m.customProgramCacheKey=()=>'pbr';   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
+  const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk;   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
   if(!m.envMap)m.envMap=fieldEnv();m.needsUpdate=true;}}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
@@ -4828,7 +4843,7 @@ function realFinish(o){const m=o.material,c=m.color,r=c.r,g=c.g,b=c.b,mx=Math.ma
     // see-through; towards grazing angles it picks up opacity and a bright sheen (Fresnel), so the panels and their
     // edges stay visible the way real polycarbonate does instead of vanishing into the field behind them
     o.material=new THREE.MeshStandardMaterial({color:tint,transparent:true,opacity:sat<0.2?0.13:0.26,roughness:0.03,metalness:0,envMapIntensity:2.6,depthWrite:false,side:THREE.FrontSide});
-    o.material.onBeforeCompile=clearSheen;o.material.name=m.name;o.castShadow=false;o.renderOrder=2;return;}
+    o.material.onBeforeCompile=clearSheen;matPBR(o.material);o.material.name=m.name;o.castShadow=false;o.renderOrder=2;return;}
   let met=0.1,rough=0.55,col=null;
   if(sat<0.06){
     if(lum>=0.7){met=0.72;rough=0.34;}        // raw / brushed aluminium: frame tube, gussets, hopper rails
@@ -4995,12 +5010,12 @@ function buildNet(grp){const g=new THREE.Group(),NX=24,NY=20,geo=new THREE.Plane
   // soft alpha (no hard alpha test): far away the cords blend into a dark veil instead of vanishing
   const mat=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x15171a});
   const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:''};}
-function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(const o of RS.hb)if(o.hz+R>z.rim-0.01)up.push(o);
+function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[],NE=netPlain()?null:netEdges(z);for(const o of RS.hb)if(o.hz+R>(NE?0.1:z.rim-0.01))up.push(o);
   {const t=N.m.material.map;t.repeat.set(Math.max(0.5,(z.x1-z.x0)/0.24),Math.max(0.5,(z.y1-z.y0)/0.24));}  // ~6 cm diamonds
-  const key=z.x0.toFixed(3)+z.x1.toFixed(3)+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
+  const key=z.x0.toFixed(3)+z.x1.toFixed(3)+(NE?NE.key:'')+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
   for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
-    let h=z.rim;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
-    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e),-y);}
+    const base=NE?netBase(NE,x,y):z.rim;let h=base;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
+    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,base+Math.max(0,h-base)*e*e*(3-2*e),-y);}
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
 // the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
@@ -5266,8 +5281,8 @@ function ghostPose(){if(mode==='targets'&&targetState.running){const tg=targetSt
   if(mode==='cycles'&&cycleState&&!cycleState.done&&cycleState.phase==='toScore')return {x:cycleState.score.x,y:cycleState.score.y,th:cycleState.score.th,ok:cycleState.inTol};return null;}
 /* balls */
 let ballMesh=null;
-const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8);   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
-function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0}),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
+const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
+function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),axis=new THREE.Vector3();
 
 /* ---------------- cameras ---------------- */
