@@ -467,7 +467,8 @@ function step0(){const ds=draftIndex(),keys=Object.keys(ds);
     <p>The model builder includes local <b>Draco</b> compression and protects large plates and openings. Nothing is uploaded until you submit. For very large source exports, you can first use ${OGB}: <b>Weld</b>, <b>Prune</b> and <b>Deduplicate</b> on; <b>Flatten</b>, <b>Join</b>, <b>Instance</b> and <b>Simplify</b> off to keep the parts and thin panels intact. Shrink a moved export the same way.</p></div>
     <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbtn" id="riPickDir">Choose folder</button><button class="mbtn" id="riPickFile">Choose .glb file</button></div>
     ${E.src?`<p class="mhint">Loaded: <b>${h(E.src.name)}</b></p>`:''}
-    <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>`;}
+    <div class="mlab">Your drafts</div><div class="ri-drafts">${keys.length?keys.map(k=>{const d=ds[k];return `<div class="ri-d"><span><b>${h(d.info&&d.info.num||'')}</b> ${h(d.info&&d.info.name||k)} · <small>${h(subText(d.sub))}</small></span><span><button class="mbtn" data-open="${k}">Open</button> <button class="mbtn" data-exp="${k}" title="Save this draft as one file (model and settings) to share or attach">Export</button> <button class="mlink" data-del="${k}">Delete</button></span></div>`;}).join(''):'<div class="mhint">None yet.</div>'}</div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><button class="mbtn" id="riImpDraft">Import draft file</button><span class="mhint">a robot exported from this page in another browser</span><input type="file" id="riImpFile" accept=".json,application/json" hidden></div>`;}
 function subText(sub){return !sub?'draft, not submitted':sub.status==='approved'?'approved: everyone can drive it':sub.status==='rejected'?'not approved'+(sub.why?': '+sub.why:''):sub.status==='pending'?'waiting for approval':sub.status==='removed'?'removed'+(sub.why?': '+sub.why:''):'upload not finished';}
 function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing measurable in this file.</p>`;
   const o=s.type==='glb'?`<div class="mlab">Orientation</div><div class="mseg2 small" id="riUp"><span class="lb">Up axis</span><button data-up="y" aria-pressed="${E.orient.up==='y'}">Y</button><button data-up="z" aria-pressed="${E.orient.up==='z'}">Z</button></div>
@@ -524,7 +525,8 @@ const mOf=id=>E.mechs.find(m=>m.id===id);
 function wire(P){
   const q=(s,f)=>P.querySelectorAll(s).forEach(f);
   q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickPose',b=>b.onclick=()=>$('riPoseIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
-  q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));
+  q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));q('[data-exp]',b=>b.onclick=()=>exportDraft(b.dataset.exp));
+  {const ib=$('riImpDraft'),inp=$('riImpFile');if(ib&&inp){ib.onclick=()=>inp.click();inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.value='';if(f)importDraft(f);};}}
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
   q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;E.orient.userYaw=true;reframe();});
   q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
@@ -864,6 +866,27 @@ async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
   const buf=await riGet('glb','draft:'+d.key);await register(d.key,buf);status('Saved.');}
 async function openDraft(key){const d=await riGet('drafts',key).catch(()=>null);if(!d){status('That draft is not in this browser any more.',true);return;}
   E.src=null;E.mechs=[];E.draft=d;E.key=key;E.kindSet=d.kind;E.vals=Object.assign(defaults(),d.vals);const buf=await riGet('glb','draft:'+key);await register(key,buf);if(d.sub&&d.sub.id)refreshStatus();go(3);}
+/* a draft as one file (to keep, move to another browser, or attach to a bug report): the model and its settings. Never the
+   submission (its upload key) */
+const DRAFT_FILE='drivetrainer-draft';
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+const unb64=t=>{const s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;};
+async function draftFile(key){const d=await riGet('drafts',key).catch(()=>null),glb=await riGet('glb','draft:'+key).catch(()=>null);if(!d||!glb)throw new Error('That draft is not in this browser any more.');
+  const draft=Object.assign({},d,{sub:null,fromReview:undefined});return {format:DRAFT_FILE,v:1,at:Date.now(),draft,glb:b64(glb)};}
+async function exportDraft(key){try{const f=await draftFile(key),n=(f.draft.info&&(f.draft.info.num+'-'+f.draft.info.name)||key).replace(/[^A-Za-z0-9_-]+/g,'-').slice(0,40);
+    const url=URL.createObjectURL(new Blob([JSON.stringify(f)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=n+'.draft.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+    status('Exported <b>'+h(f.draft.info&&f.draft.info.name||key)+'</b> as '+h(n)+'.draft.json');}
+  catch(e){status('Could not export the draft: '+h(e.message||e),true);}}
+async function importDraft(file){try{if(file.size>12e6)throw new Error('the file is over 12 MB');const f=JSON.parse(await file.text());
+    if(!f||f.format!==DRAFT_FILE||!f.draft||typeof f.glb!=='string')throw new Error('this is not a robot draft file from this page');
+    const glb=unb64(f.glb);if(glb.byteLength>MAX_GLB)throw new Error('the model is over the size limit');await riParse(glb.slice(0));   // a model this page can load
+    const j=f.draft,kind=['turret','dumper','none'].includes(j.kind)?j.kind:'dumper',key='d'+Date.now().toString(36).slice(-6)+Math.floor(Math.random()*1296).toString(36),base=BASE[kind]||BASE.dumper;
+    const profile=Object.assign(sane(j.profile,0)||{},{kind}),info={num:clean(j.info&&j.info.num,8),name:clean(j.info&&j.info.name),loc:'Draft · not published',tags:((j.info&&j.info.tags)||['Imported']).map(t=>clean(t,24))};
+    const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris:+j.tris||0,size:glb.byteLength,at:Date.now(),sub:null,vals:j.vals?sane(j.vals,0):null,kind};
+    await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:null,vals:d.vals,kind,tris:d.tris,size:d.size};if(!saveIndex(ix))return;
+    await drafts();render();status('Imported <b>'+h(info.name||key)+'</b> into your drafts.');return key;}
+  catch(e){status('Could not import the draft: '+h(e.message||e),true);}}
+window.__riDraftIO={draftFile,importDraft};
 async function delDraft(key){const ix=draftIndex(),d=ix[key];if(d&&d.sub&&d.sub.id&&d.sub.status!=='approved')await fetch(netApi('robots?id='+d.sub.id+'&key='+encodeURIComponent(d.sub.upKey)),{method:'DELETE'}).catch(()=>{});
   delete ix[key];saveIndex(ix);await riDel('drafts',key).catch(()=>{});await riDel('glb','draft:'+key).catch(()=>{});
   if(rkey()===key)swapRobot((ROBOTS[key]&&ROBOTS[key]._from&&ROBOTS[key]._from.key)||'5829');unregister(key);if(E.key===key){E.draft=null;E.key=null;}render();}

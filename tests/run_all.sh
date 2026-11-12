@@ -52,6 +52,7 @@ run tests/netbumperwire.mjs "$D"
 run tests/intakefuelblock.mjs "$D" 5829 9995 c4b17c446
 run tests/trenchjam9128.mjs "$D"
 run tests/intakefull9128.mjs "$D"
+run tests/draftio.mjs "$D"
 run tests/countdownstart.mjs "$D"
 run tests/mousebinds.mjs "$D"
 run tests/roomrules.mjs "$D"
