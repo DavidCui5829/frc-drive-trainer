@@ -1296,7 +1296,8 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   const GRID_GIVE=0.01,BUMP_GIVE=GRID_GIVE+0.01;   // the 2 cm grid stands an obstacle about a centimetre proud of its CAD face (every part); bumpers squish a centimetre more   // the 2 cm field grid also stands walls ~1.5 cm proud of the CAD face (lowest point in a cell)
   // outline points within a 3 mm skin of the field count for where a flat side's push lands (not for how deep it is): a side a
   // hair off parallel had only its far end inside the wall, so the push landed on that corner and rocked the robot along the wall
-  const SKIN=0.003;for(let i=0;i<pts.length;i++){const [lx,ly]=pts[i],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py)+(i<nEdge?BUMP_GIVE:GRID_GIVE);if(d<SKIN)pen.push([d,lx,ly,sd]);}
+  const SKIN=0.003;let raw=9;for(let i=0;i<pts.length;i++){const [lx,ly]=pts[i],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d0=sdfAt(sd,px,py);if(d0<raw)raw=d0;const d=d0+(i<nEdge?BUMP_GIVE:GRID_GIVE);if(d<SKIN)pen.push([d,lx,ly,sd]);}
+  if(raw<0.004)b.fieldT=simTime;   // up against the field (the referee's pins): by the field's own surface, not how far the bumpers give
   // A hopper wall is a thin, elevated solid. Keep its open interior empty, and allow it over lower obstacles and
   // under higher bars. The field's min/top maps provide the vertical overlap; the SDF provides a stable normal.
   if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
