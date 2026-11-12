@@ -29,7 +29,10 @@
    "Fuel and robots' clear plastic are lit smoothly again. The simpler shading had made the balls look blotchy, especially inside a hopper.",
    "Imported robots: the hopper net rests on the robot's own top instead of floating a few centimetres above it. It ends at the stowed intake's inner edge and at the outer edge of the shooter assembly, and stays there when the intake slides out.",
    "Fuel waiting in the intake of a full robot, such as ITKAN 9128, stays in the intake while you shoot and goes into the hopper as soon as shooting frees room. Before, it rolled out of the intake onto the carpet when you started shooting.",
-   "Graphics: Low (fastest) now also uses the simpler shading for the field, fuel and clear plastic. Auto and High keep the original look. The hopper net is also cheaper to update every frame."
+   "Graphics: Low (fastest) now also uses the simpler shading for the field, fuel and clear plastic. Auto and High keep the original look. The hopper net is also cheaper to update every frame.",
+   "Fixed flashing: when Auto graphics changed the render resolution, it could show a blank frame. It now changes before drawing, and stops stepping the resolution up and down on a computer that is near the limit.",
+   "Graphics: Auto switches to the faster shading by itself if the game is still slow at its lowest resolution. Low no longer draws parts of the field black.",
+   "Imported robots: the net no longer drops down to the bottom of a slid-out intake. It only attaches to parts near the top of the robot."
   ]
  },
  {
