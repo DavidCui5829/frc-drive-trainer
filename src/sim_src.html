@@ -1284,6 +1284,14 @@ function terrainSolve(b){
           const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
           if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const val=l1*H[i]+l2*H[j]+l3*H[k];if(val<best-tol)continue;
           const t=[i,j,k,l1,l2,l3],pl=planeOf(t),tt=pl[0]*pl[0]+pl[1]*pl[1];if(tt<tilt&&feas(val,pl[0],pl[1])){tilt=tt;bt=t;a=pl[0];bb=pl[1];}}}}}
+  /* balanced on its belly on a bump crest, two supports (front wheels + belly, rear wheels + belly) are within a few mm of each
+     other and the choice flipped every few ms: the robot rocked +-10 degrees many times a second (the shake crossing a bump).
+     The support it is on is kept until the other is clearly higher (3 mm) or its centre of gravity has left it, so it tips
+     over the crest once */
+  if(b.suppT){const [pi,pj,pk]=b.suppT;if(pi<n&&pj<n&&pk<n&&!(pi===bt[0]&&pj===bt[1]&&pk===bt[2])){const ui=tp[pi].u,vi=tp[pi].v,uj=tp[pj].u,vj=tp[pj].v,uk=tp[pk].u,vk=tp[pk].v,det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);
+    if(Math.abs(det)>1e-9){const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
+      if(l1>-0.03&&l2>-0.03&&l3>-0.03){const val=l1*H[pi]+l2*H[pj]+l3*H[pk];const pl=planeOf([pi,pj,pk]);if(val>best-0.003&&feas(val,pl[0],pl[1]-0)||val>best-0.003&&feas(best,pl[0],pl[1])){bt=[pi,pj,pk,Math.max(0,l1),Math.max(0,l2),Math.max(0,l3)];best=Math.max(best,val);a=pl[0];bb=pl[1];}}}}}
+  b.suppT=[bt[0],bt[1],bt[2]];
   const [i,j,k,l1,l2,l3]=bt;
   const z0=best;const mg=b.m*GRAV;const lam=new Float64Array(n);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
   // every wheel touching the plane (within 3 mm) shares the load when no body point is in contact
@@ -1303,7 +1311,10 @@ function terrainSolve(b){
   // horizontal push from the sloped surface under each loaded contact
   let fx=0,fy=0;const supp=[];for(let q=0;q<4;q++)if(b.N[q]>0)supp.push([wx[q],wy[q],b.N[q]]);for(const bp of b.bodyPts)supp.push([bp.x,bp.y,bp.n]);
   for(const [x,y,N] of supp){const g=bumpGrad(x,y);fx-=N*g[0];fy-=N*g[1];}
-  b.slopeFx=fx;b.slopeFy=fy;b.tz=z0;b.pitch=Math.atan(a);b.roll=Math.atan(bb);
+  // tipping over a crest takes time (the robot rolls over its belly, about 0.1 s for 15 degrees): the tilt follows the support
+  // at most 3.5 rad/s, instead of flipping in one step
+  const dtT=clamp(simTime-(b.tiltT??simTime),0,0.05),mx=3.5*dtT,tp0=Math.atan(a),tr0=Math.atan(bb);b.tiltT=simTime;
+  b.slopeFx=fx;b.slopeFy=fy;b.tz=z0;b.pitch=dtT>0&&b.pitch!=null?b.pitch+clamp(tp0-b.pitch,-mx,mx):tp0;b.roll=dtT>0&&b.roll!=null?b.roll+clamp(tr0-b.roll,-mx,mx):tr0;
 }
 
 
