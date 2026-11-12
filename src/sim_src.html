@@ -1025,7 +1025,10 @@ const netOn=P=>S.net!==false&&!(P||RP).noNet;
    from the opening's front edge to the hopper's front, riding with the sliding hopper */
 function flopZone(){if(!RP.flopper||!RP.hop)return null;const H=RP.hop,z=netZone(),sl=RS.slide||0,x1=H.x1+(H.ext?H.ext.len*sl:0),x0=z?Math.min(z.x1,x1-0.1):H.x0;
   return {x0,x1,y0:H.y0,y1:H.y1};}
-function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=slide!=null?slide:(RS.slide||0);
+/* an imported robot's net stretches with the slide only if the hopper itself slides out (a CAD part 'comp_2': 9128, 2910);
+   a linear intake sliding out alone leaves the net on the robot (6995's stretched out over its intake, over the carpet) */
+function netSlides(){const F=RP._interior;return !F||F.some(f=>f.name==='comp_2');}   // (its CAD fields are on the profile once its model is built)
+function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=netSlides()?(slide!=null?slide:(RS.slide||0)):0;
   const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 // a net covers the robot's whole open top, not just the hopper: from the hopper's net zone out to the frame (or the robot's
@@ -1055,13 +1058,13 @@ function maskTrim(c,m){const key=c.x0+','+c.x1+','+c.y0+','+c.y1;if(m._k===key)r
   for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x0,c.x0+G,c.y0,c.y1)<0.25;k++)c.x0+=G;for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x1-G,c.x1,c.y0,c.y1)<0.25;k++)c.x1-=G;
   for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y0,c.y0+G)<0.25;k++)c.y0+=G;for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y1-G,c.y1)<0.25;k++)c.y1-=G;m._k=key;m._c={x0:c.x0,x1:c.x1,y0:c.y0,y1:c.y1};return c;}
 // The team's own robots (netPlain) keep their hand-set net: exactly the hopper's net zone, nothing added or cut.
-function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;const u=topOpening(player)||{x0:RP.hop.x0,x1:hopFront(),y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
+function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;const hf=netSlides()?hopFront():RP.hop.x1,u=topOpening(player)||{x0:RP.hop.x0,x1:hf,y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
   // at least the whole hopper (without a measured frame the top opening is the tallest part, which on 6995 was its slide-out:
   // the net covered only the front of the open top)
-  const H=RP.hop,c={x0:Math.min(z.x0,u.x0,H.x0),x1:Math.max(z.x1,u.x1,hopFront()),y0:Math.min(z.y0,u.y0,H.y0),y1:Math.max(z.y1,u.y1,H.y1),rim:z.rim},q=shooterSpot();
+  const H=RP.hop,c={x0:Math.min(z.x0,u.x0,H.x0),x1:Math.max(z.x1,u.x1,hf),y0:Math.min(z.y0,u.y0,H.y0),y1:Math.max(z.y1,u.y1,H.y1),rim:z.rim},q=shooterSpot();
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
   // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
-  if(q&&!(q.x>=H.x0&&q.x<=hopFront()&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
+  if(q&&!(q.x>=H.x0&&q.x<=hf&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
   const m=netMask();return m?maskTrim(c,m):c;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
@@ -4060,6 +4063,7 @@ const stageEl=$('stage');
 /* simple shading for everyone: every MeshStandard / MeshPhysical material (the field, robots, fuel) is drawn with the Lambert
    shader, lit per vertex, not with the physically based one (per pixel, per light: most of the cost of a frame on a laptop's
    graphics). The materials stay what they are, so every colour, emissive and opacity change still works. */
+const PBR_SHADER={v:THREE.ShaderLib.physical.vertexShader,f:THREE.ShaderLib.physical.fragmentShader};   // the field keeps it (fieldPBR)
 THREE.ShaderLib.physical.vertexShader=THREE.ShaderLib.lambert.vertexShader;THREE.ShaderLib.physical.fragmentShader=THREE.ShaderLib.lambert.fragmentShader;
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
@@ -4515,7 +4519,7 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){for(int ci=0;ci<8;ci++){if(float(ci)<uCutN&&all(greaterThan(vCutW,uCutA[ci]))&&all(lessThan(vCutW,uCutB[ci])))discard;}}');};
-  m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
+  m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr':'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
 for(const g of [...Object.values(dsGroups),arena])g.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});window.__cutReady=true;   // and the venue around the field: scoring table, screens, staff
@@ -4539,13 +4543,30 @@ function fieldNormals(o){const g=o.geometry,P=g.attributes.position,I=g.index;if
   for(const k in g.attributes){if(k==='position'||k==='normal')continue;const a=g.attributes[k],sz=a.itemSize,out=new a.array.constructor(src.length*sz);
     for(let i=0;i<src.length;i++)for(let c=0;c<sz;c++)out[i*sz+c]=a.array[src[i]*sz+c];n.setAttribute(k,new THREE.BufferAttribute(out,sz,a.normalized));}
   n.setIndex(new THREE.BufferAttribute(r.V.length/3<65536?Uint16Array.from(r.ix):r.ix,1));g.dispose();o.geometry=n;return true;}
+/* the field the owner gave is drawn as it was: its own physically based shader, its CAD faces flat-shaded (sharp edges), the
+   arena's light in its Lexan and metal. Only the robots and fuel use the simple shading: lit per vertex, the field's flat
+   CAD faces needed smoothed normals that rounded every edge (the trench and towers looked melted). */
+let FIELD_ENV=null;
+function fieldEnv(){if(FIELD_ENV)return FIELD_ENV;const es=new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.BoxGeometry(70,26,50),new THREE.MeshBasicMaterial({color:new THREE.Color(0.03,0.034,0.04),side:THREE.BackSide})));
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(70,50).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:new THREE.Color(0.11,0.115,0.12)}));fl.position.y=-1.2;es.add(fl);
+  const lampM=new THREE.MeshBasicMaterial({color:new THREE.Color(8.5,8.0,7.2),side:THREE.DoubleSide});
+  for(let i=-12;i<=12;i++)for(let j=-8;j<=8;j++){const l=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.55),lampM);l.rotation.x=Math.PI/2;l.position.set(i*2.6,10,j*2.6);es.add(l);}   // a grid of point lights, like the arena roof
+  for(const [c,x] of [[new THREE.Color(0.05,0.12,0.5),-34.9],[new THREE.Color(0.5,0.06,0.07),34.9]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(30,6),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));b.rotation.y=Math.PI/2;b.position.set(x,3,0);es.add(b);}
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(10,5.6),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.7,1.9),side:THREE.DoubleSide}));scr.rotation.y=Math.PI/2;scr.position.set(34.8,8,0);es.add(scr);
+  const pm=new THREE.PMREMGenerator(renderer);FIELD_ENV=pm.fromScene(es,0.04).texture;pm.dispose();return FIELD_ENV;}
+const FIELD_PBR=new WeakSet();
+function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))continue;FIELD_PBR.add(m);
+  const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;if(prev)prev.call(m,sh,r);};
+  m.userData.pbr=true;m.customProgramCacheKey=()=>'pbr';   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
+  if(!m.envMap)m.envMap=fieldEnv();m.needsUpdate=true;}}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
     if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
-  linearize(root);root.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});}
+  linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);cutMaterial(o.material);}});if(window.CARPET)fieldPBR(CARPET);}   // the carpet too, as it was
 function loadFieldModel(){if(FM!=='rebuilt')return;
   loadGLB('field',g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);hubLightsFromCAD();});}
 /* AprilTags at their CAD positions (pattern is illustrative) */
@@ -5505,7 +5526,7 @@ const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4();let frameN=0;
    normals out itself) get them, once, in place, or they draw black. (Split into separate flat-shaded triangles instead, the field
    drew 40 times slower in software rendering.) */
 let snFirst=false;
-function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
+function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||o.userData.fieldPBR||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
 const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0};

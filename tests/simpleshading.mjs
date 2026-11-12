@@ -1,5 +1,6 @@
-// Simple shading for everyone (performance): PBR materials draw with the Lambert shader, no environment map, every mesh has
-// normals (or it draws black), plain fuel balls without a texture, the arena crowd off by default, and no shader errors.
+// Simple shading (performance) for the robots and fuel: PBR materials draw with the Lambert shader, no scene environment map,
+// every mesh outside the field has normals (or it draws black); the field the owner gave keeps its own flat-shaded PBR look
+// (fieldPBR: sharp CAD edges, its own reflections), plain fuel balls without a texture, the arena crowd off by default, and no shader errors.
 //   node tests/simpleshading.mjs [dist]
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -12,11 +13,11 @@ await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min
 await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,askedName:true,arena:true}));});
 await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
 await page.evaluate(()=>startFromMenu('free'));await page.waitForTimeout(3000);
-const R=await page.evaluate(()=>{let noNormal=0,std=0;scene.traverse(o=>{if(o.isMesh&&o.geometry&&o.geometry.attributes.position&&!o.geometry.attributes.normal)noNormal++;const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)if(m&&m.isMeshStandardMaterial)std++;});
+const R=await page.evaluate(()=>{let noNormal=0,std=0,fieldN=0,fieldPbr=0;scene.traverse(o=>{if(o.isMesh&&!o.userData.fieldPBR&&o.geometry&&o.geometry.attributes.position&&!o.geometry.attributes.normal)noNormal++;if(o.isMesh&&o.userData.fieldPBR){fieldN++;const m=o.material;if(m&&m.isMeshStandardMaterial&&m.userData.pbr&&m.envMap)fieldPbr++;}const ms=o.material?(Array.isArray(o.material)?o.material:[o.material]):[];for(const m of ms)if(m&&m.isMeshStandardMaterial)std++;});
   return {lambert:THREE.ShaderLib.physical.fragmentShader===THREE.ShaderChunk.meshlambert_frag&&THREE.ShaderLib.physical.vertexShader===THREE.ShaderChunk.meshlambert_vert,
     env:scene.environment,noNormal,std,ballMap:ballMesh.material.map,ballTris:(ballMesh.geometry.index?ballMesh.geometry.index.count:ballMesh.geometry.attributes.position.count)/3,arena:S.arena,arenaVisible:arena.visible,
-    frames:frameN};});
+    frames:frameN,fieldN,fieldPbr,carpet:!!(CARPET.material.userData.pbr)};});
 await page.waitForTimeout(1500);const f2=await page.evaluate(()=>frameN);
 console.log(JSON.stringify(R),'framesAdvanced',f2-R.frames);
-const ok=R.lambert&&R.env==null&&R.noNormal===0&&R.std>0&&R.ballMap==null&&R.ballTris<=200&&R.arena===false&&R.arenaVisible===false&&f2>R.frames;
+const ok=R.lambert&&R.env==null&&R.noNormal===0&&R.std>0&&R.ballMap==null&&R.ballTris<=200&&R.arena===false&&R.arenaVisible===false&&f2>R.frames&&R.fieldN>=10&&R.fieldPbr>=R.fieldN-2&&R.carpet;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok&&!errs.length?'PASS':'FAIL');await browser.close();process.exit(ok&&!errs.length?0:1);
