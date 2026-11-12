@@ -1177,7 +1177,7 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
    behind the wall's front face (x 0.03 / 16.51 m, y 0.015 / 8.055 m) is solid for robots; fuel keeps the detailed wall */
 function flatPerimeter(occ){if(FM!=='rebuilt')return;const {NX,NY,RES}=FMAP,Z=FMAP.minz,at=(x,y)=>{const i=Math.floor((16.67-x)/RES),j=Math.floor((8.235-y)/RES);return i<0||j<0||i>=NX||j>=NY?0:Z[j*NX+i];};
   for(let j=0;j<NY;j++){const y=8.235-(j+.5)*RES,yo=y<0.015||y>8.055;
-    for(let i=0;i<NX;i++){const x=16.67-(i+.5)*RES,k=j*NX+i;if(yo||x<0.03||x>16.51){occ[k]=1;continue;}
+    for(let i=0;i<NX;i++){const x=16.67-(i+.5)*RES,k=j*NX+i;if(yo||x<0.015||x>16.525){occ[k]=1;continue;}   // the alliance walls where the CAD has them (1 cm), as the side walls (3 cm cost a wide robot the gap behind the tower)
       /* brackets on top of the guardrail stand 2-4 cm into the field at 0.51 m (x 2.25, 3.3, 13.25, 14.3): robot parts above
          that caught on them. Something raised within 6 cm of the wall that does not reach 10 cm further in is the wall face */
       if(!occ[k]||Z[k]<300)continue;const dy=y<0.075?0.1:y>7.995?-0.1:0,dx=x<0.09?0.1:x>16.45?-0.1:0;if(!dx&&!dy)continue;
@@ -1290,10 +1290,13 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   const jam=b.barJam&&b.barJam.size&&FMAP.sdfH?b.barJam:null;   // an enclosed pile jammed against a bar (barJamAdd)
   if(!jam&&sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
-  const pts=b.app?edgePoints(b).concat(appPoints(b)):edgePoints(b);
+  const ep=edgePoints(b),nEdge=ep.length,pts=b.app?ep.concat(appPoints(b)):ep;
+  /* foam bumpers give about a centimetre against a rigid field element (a robot 0.99 m wide passes the 0.99 m gap behind the tower);
+     only the bumper outline, not an intake or other parts */
+  const GRID_GIVE=0.01,BUMP_GIVE=GRID_GIVE+0.01;   // the 2 cm grid stands an obstacle about a centimetre proud of its CAD face (every part); bumpers squish a centimetre more   // the 2 cm field grid also stands walls ~1.5 cm proud of the CAD face (lowest point in a cell)
   // outline points within a 3 mm skin of the field count for where a flat side's push lands (not for how deep it is): a side a
   // hair off parallel had only its far end inside the wall, so the push landed on that corner and rocked the robot along the wall
-  const SKIN=0.003;for(const [lx,ly] of pts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py);if(d<SKIN)pen.push([d,lx,ly,sd]);}
+  const SKIN=0.003;for(let i=0;i<pts.length;i++){const [lx,ly]=pts[i],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;const d=sdfAt(sd,px,py)+(i<nEdge?BUMP_GIVE:GRID_GIVE);if(d<SKIN)pen.push([d,lx,ly,sd]);}
   // A hopper wall is a thin, elevated solid. Keep its open interior empty, and allow it over lower obstacles and
   // under higher bars. The field's min/top maps provide the vertical overlap; the SDF provides a stable normal.
   if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
