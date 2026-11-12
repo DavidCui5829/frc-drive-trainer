@@ -1035,6 +1035,25 @@ function topOpening(b){if(!b)return null;if(b.frameHX&&b.frameHY)return {x0:-b.f
   let t=null;for(const p of b.parts||[])if(!t||p.z1>t.z1)t=p;return t?{x0:t.x0,x1:t.x1,y0:t.y0,y1:t.y1}:null;}
 // where the fuel leaves the robot (robot frame): the net never reaches over it
 function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'&&RP.turret)return {x:RP.turret.x||0,y:RP.turret.y||0};return {x:RP.dump?.x??sh.x??0,y:sh.y||0};}
+/* where the robot's own parts fill the top of the hopper (an imported robot's CAD): a 2 cm grid in the robot frame, a cell
+   solid when a part is within 1.2 cm of it 3 to 14 cm under the rim. The net covers only the open cells: a net over the
+   shooter assembly or the solid back of the robot holds no fuel (6995's net reached over its turret and rear chassis).
+   Moving parts (the intake, a sliding hopper) are left out: they are not where they rest. Measured once per robot */
+function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netMask!==undefined&&RP._netMask.P===RP)return RP._netMask.m;
+  const C=RS.cadContacts;if(!C||!C.length||!RP._interior.includes(C[0].F))return null;   // the CAD fields are posed on the first physics step (until then, or still the last robot's: no mask yet)
+  const drv=new Set(intakeDrivenContacts().map(d=>d.c)),use=C.filter(c=>!drv.has(c)&&c.F.name!=='comp_1'&&c.F.name!=='comp_2');
+  const H=RP.hop,u=topOpening(player),rim=netRim(),G=0.02,x0=Math.min(H.x0,u?u.x0:H.x0)-G,x1=Math.max(hopFront(),H.x1+(H.ext?H.ext.len:0),u?u.x1:0)+G,
+    y0=Math.min(H.y0,u?u.y0:H.y0)-G,y1=Math.max(H.y1,u?u.y1:H.y1)+G,nx=Math.ceil((x1-x0)/G),ny=Math.ceil((y1-y0)/G),b=new Uint8Array(nx*ny);let n=0;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+0.5)*G,y=y0+(j+0.5)*G;
+    outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;break outer;}}
+  const m=n?{x0,y0,G,nx,ny,b}:null;RP._netMask={P:RP,m};return m;}
+const maskAt=(m,x,y)=>{const i=Math.floor((x-m.x0)/m.G),j=Math.floor((y-m.y0)/m.G);return i>=0&&j>=0&&i<m.nx&&j<m.ny&&m.b[j*m.nx+i]===1;};
+// the cover drawn back to the rows and columns of it that are mostly open (at least a quarter): a solid back or side of the
+// robot is left out of the net's outline, the solid cells still inside it are holes in the net (netHole)
+function maskTrim(c,m){const key=c.x0+','+c.x1+','+c.y0+','+c.y1;if(m._k===key)return Object.assign(c,m._c);   // called for fuel every step: kept per outline
+  const G=m.G,open=(xa,xb,ya,yb)=>{let o=0,t=0;for(let x=xa+G/2;x<xb;x+=G)for(let y=ya+G/2;y<yb;y+=G){t++;if(!maskAt(m,x,y))o++;}return t?o/t:1;};
+  for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x0,c.x0+G,c.y0,c.y1)<0.25;k++)c.x0+=G;for(let k=0;k<60&&c.x1-c.x0>0.1&&open(c.x1-G,c.x1,c.y0,c.y1)<0.25;k++)c.x1-=G;
+  for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y0,c.y0+G)<0.25;k++)c.y0+=G;for(let k=0;k<60&&c.y1-c.y0>0.1&&open(c.x0,c.x1,c.y1-G,c.y1)<0.25;k++)c.y1-=G;m._k=key;m._c={x0:c.x0,x1:c.x1,y0:c.y0,y1:c.y1};return c;}
 // The team's own robots (netPlain) keep their hand-set net: exactly the hopper's net zone, nothing added or cut.
 function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;const u=topOpening(player)||{x0:RP.hop.x0,x1:hopFront(),y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
   // at least the whole hopper (without a measured frame the top opening is the tallest part, which on 6995 was its slide-out:
@@ -1043,7 +1062,7 @@ function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
   // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
   if(q&&!(q.x>=H.x0&&q.x<=hopFront()&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
-  return c;}
+  const m=netMask();return m?maskTrim(c,m):c;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
    side (slanted where the plate is lower or further out, nearly upright where the plate is right under the flopper's edge),
@@ -4957,9 +4976,10 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
   else{const q=shooterSpot();if(!q)return null;const dx=q.x-(T.x0+T.x1)/2,dy=q.y-(T.y0+T.y1)/2;k={x0:-9,x1:9,y0:-9,y1:9};
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x1;else k.x0=T.x0;}else{if(dy<0)k.y1=T.y1;else k.y0=T.y0;}}   // from the hood's near edge: no net over the shooter
   return U.netKeep=k;}
-function netHole(N,z,mesh){const k=netKeep(mesh),key=k?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3):'-';if(key===N.hole)return;N.hole=key;
+function netHole(N,z,mesh){const k=netKeep(mesh),m=netMask(),key=k||m?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3)+(m?'m':''):'-';if(key===N.hole)return;N.hole=key;
   const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY;
   for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(k){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2;if(k.r!=null?Math.hypot(x-k.cx,y-k.cy)<k.r:x>k.x0&&x<k.x1&&y>k.y0&&y<k.y1)continue;}
+    if(m){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2,dx=(X(i+1)-X(i))/4,dy=(Y(j)-Y(j+1))/4;let n=0;for(const [a,c] of [[0,0],[-dx,-dy],[dx,-dy],[-dx,dy],[dx,dy]])if(maskAt(m,x+a,y+c))n++;if(n>=3)continue;}   // over a part of the robot: no net there
     const a=j*W+i,b=a+W,c=b+1,d=a+1;ix.push(a,b,d,b,c,d);}
   N.geo.setIndex(ix);}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;if(N.tent){const hb=RS.hb,sl=RS.slide;RS.hb=[];RS.slide=0;N.key='';tentShape(N);RS.hb=hb;RS.slide=sl;return;}const z=netCover(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);netHole(N,z,mesh);RS.hb=hb;}}
