@@ -1906,6 +1906,15 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H|
   for(const q of Q)if(Math.hypot(q.hx-x,q.hy-yc,q.hz-z)<2*BALL_R)return false;
   if(Q.length>=2*Math.max(2,Math.floor((T.y1-T.y0+2*BALL_R)/0.15))&&Q.some(q=>(q.stuckT||0)>0.25))return false;   // backed up against the hopper: at most two rows across the rollers (2910's channel filled with 12 fuel against a full hopper); fuel flowing through is not limited
   Object.assign(o,{st:'intake',own:RS,hp:null,hx:x,hy:yc,hz:z,hvx:((o.vx||0)-b.vx)*c+((o.vy||0)-b.vy)*s+(b.w||0)*y,hvy:-((o.vx||0)-b.vx)*s+((o.vy||0)-b.vy)*c-(b.w||0)*x,hvz:o.vz||0,stuckT:0,prBest:null,room:null,roomAt:null,noRoom:false,reject:false});Q.push(o);return true;}
+/* fuel in the intake that is already over the hopper (pushed there by the full pile, or the intake let go of it there) goes into
+   the hopper, not onto the carpet inside the robot: dropped there it fell out through the hopper's side plate (9128 intaking
+   near full: 17 of 26 let go at the side plate). Every robot, imports included. Not on an outtake: that fuel leaves at the front */
+function intakeStow(o){if(RS.eject)return false;const H=RP.hop,R=BALL_R;if(!H)return false;
+  if(!(o.hy>H.y0-R&&o.hy<H.y1+R&&o.hx<hopFront()+R&&o.hx>storageRear(o.hy,o.hz)-R&&o.hz>hopFloor(o.hx)))return false;
+  o.reject=false;o.stuckT=0;o.prBest=null;const spot=RS.hb.length<RP.cap?hopSpot(o.hy):null;
+  if(spot){o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=o.hvy=0;o.hvz=Math.min(0,o.hvz||0);o.st='held';RS.hb.push(o);heldSync();return true;}   // the free spot the pile has
+  // no room in it: set down in front of the intake's mouth (out of the robot, as the rollers reject fuel), never loose inside it
+  const I=RP.intake;o.hx=player.hx+(I?I.zoneX1:0.15)+R+0.02;o.hy=clamp(o.hy,-(I&&I.halfW||0.3),I&&I.halfW||0.3);o.hz=R-(player.tz||0);o.hvx=0.4;o.hvy=0;o.hvz=0;return false;}
 function intakeRelease(o){o.reject=false;o.stuckT=0;o.prBest=null;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
   {const v=Math.hypot(o.hvx||0,o.hvy||0,o.hvz||0);if(v>2.5){const k=2.5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}if((o.hvz||0)>1)o.hvz=1;}   // let go by the rollers: no launch
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry+(o.hvx||0)*c-(o.hvy||0)*s,vy:b.vy+(b.w||0)*rx+(o.hvx||0)*s+(o.hvy||0)*c,vz:o.hvz||0,from:b,fromT:simTime,sl:0});}   // rolled back out of the mouth like an outtake: it leaves the intake before it meets the robot again (released inside the arm, it was shoved out to the front and kicked up)
@@ -1923,7 +1932,7 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     // real robot: it feeds in once there is room (after shooting) and leaves only on an outtake or when the intake comes
     // in. Letting it all fall out made fuel drop out of the intake every time the driver let go
     const lodged=(o.stuckT||0)>0.25&&!o.reject&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);
-    if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){intakeRelease(o);Q.splice(i--,1);continue;}
+    if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){if(!intakeStow(o))intakeRelease(o);Q.splice(i--,1);continue;}
     // The intake and hopper share the robot frame: side acceleration, turning and bump tilt act on both.
     // Keep angular acceleration fixed across substeps; dividing the same change in yaw rate twice doubled it.
     const fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
@@ -1960,7 +1969,7 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
       // against a full hopper the rollers roll it back out of the mouth instead of keeping it wedged above the intake
       // (only when really full: from 80 % and a quarter second it also threw out fuel that would still have gone in)
       if(o.stuckT>1&&(RS.held>=RP.cap*0.9||noRoom))o.reject=true;}   // only a nearly full hopper: a fuel held up for a moment in an emptier one is not a full robot (it made the intake refuse fuel and push it)
-    if(!RobotIntake.near(o,T)&&!inside&&(o.hz<R+.01||Math.hypot(o.hx-T.ax,o.hz-T.az)>T.length+.4)){intakeRelease(o);Q.splice(i--,1);}
+    if(!RobotIntake.near(o,T)&&!inside&&(o.hz<R+.01||Math.hypot(o.hx-T.ax,o.hz-T.az)>T.length+.4)){if(!intakeStow(o))intakeRelease(o);Q.splice(i--,1);}
   }
 }
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
@@ -4430,10 +4439,17 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
    robot stays in view while the camera keeps its fixed place (it used to slide in toward the robot and
    back out, which was the camera "moving by itself"). The field is merged by colour into a few meshes that each span
    the whole field, so whole meshes cannot be faded; this works per pixel instead. */
-const CUT={on:{value:0},a:{value:new THREE.Vector3()},b:{value:new THREE.Vector3()},r:{value:0.9}};
+const CUT_MAX=8,CUT={on:{value:0},n:{value:0},a:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},b:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},r:{value:0.9}};
 // the structures the chase camera can lose the robot behind: [x0,x1,y0,y1,top of what blocks,top of what is left out]
-function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const e=0.05,B=[];for(const h of RB.hubs){const n=h.alliance==='blue'?1:-1,xa=h.x-n*(RB.hubHalf+e),xb=h.x+n*0.92;B.push([Math.min(xa,xb),Math.max(xa,xb),h.y-RB.hubHalf-e,h.y+RB.hubHalf+e,1.9,3.2]);}   // with the backstop net and its posts (to 0.87 m out on the neutral side, 3.06 m up)
-  for(const al of ['blue','red']){const t=ownTower(al);B.push([t.x0-e,t.x1+e,t.y0-e,t.y1+e,2.4,2.8]);}return cutBoxes.v=B;}
+function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const e=0.05,B=[],mir=b=>[L-b[1],L-b[0],W-b[3],W-b[2],b[4],b[5]];
+  for(const h of RB.hubs){const n=h.alliance==='blue'?1:-1,xa=h.x-n*(RB.hubHalf+e),xb=h.x+n*0.92;B.push([Math.min(xa,xb),Math.max(xa,xb),h.y-RB.hubHalf-e,h.y+RB.hubHalf+e,1.9,3.2]);}   // with the backstop net and its posts (to 0.87 m out on the neutral side, 3.06 m up)
+  const blue=[[RB.tower.x0-e,RB.tower.x1+e,RB.tower.y0-e,RB.tower.y1+e,2.4,2.8],   // tower
+    // the alliance wall with its driver stations, shelves and screens: full depth between the structures built against it, and
+    // only behind them where they stand (the wall's box sliced the back off the tower)
+    [-1.8,-0.03,-0.4,W+0.4,3,3.2,'W'],[-1.8,0.08,RB.outpost.y1+e,RB.tower.y0-e,3,3.2,'w'],[-1.8,0.08,RB.tower.y1+e,RB.depot.y0-e,3,3.2,'w'],[-1.8,0.08,RB.depot.y1+e,W+0.4,3,3.2,'w'],
+    [RB.trenchX[0]-e,RB.trenchX[1]+e,-0.1,RB.lane+e,1.2,1.4],[RB.trenchX[0]-e,RB.trenchX[1]+e,W-RB.lane-e,W+0.1,1.2,1.4],   // the trenches
+    [RB.outpost.x0-0.02,RB.outpost.x1+e,RB.outpost.y0-0.3,RB.outpost.y1+e,2.2,2.4],[RB.depot.x0-0.02,RB.depot.x1+e,RB.depot.y0-e,RB.depot.y1+e,1.2,1.4]];   // outpost, depot
+  for(const b of blue){const m=mir(b);if(b[6]){m[6]=b[6]+'r';b[6]+='b';}B.push(b,m);}return cutBoxes.v=B;}
 // camera c to robot p (field x, y, height): the first structure the sight line passes through is left out of the picture
 // everything on and around the field can be left out for the chase camera (cutMaterial), except the robots and the fuel
 function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
@@ -4441,18 +4457,22 @@ function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,
     // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
     const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
 function cutDepth(){if(!cutDepth.m){cutDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});cutMaterial(cutDepth.m);}return cutDepth.m;}
-function chaseCut(c,p){let hit=null;for(const b of cutBoxes()){if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower): leave it in
+function chaseCut(c,p){const hits=[];for(const b of cutBoxes()){if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower, under the trench): leave it in
     let t0=0,t1=1,ok=true;const lo=[b[0],b[2],0.006],hi=[b[1],b[3],b[5]];
     for(let k=0;k<3&&ok;k++){const d=p[k]-c[k];if(Math.abs(d)<1e-9){if(c[k]<lo[k]||c[k]>hi[k])ok=false;continue;}let u=(lo[k]-c[k])/d,v=(hi[k]-c[k])/d;if(u>v){const w=u;u=v;v=w;}t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)ok=false;}
-    if(ok){hit=b;break;}}
-  if(!hit){CUT.on.value=0;return;}const a=fp(hit[0],hit[3],0.006),z=fp(hit[1],hit[2],hit[5]);   // world corners (field y is world -z)
-  CUT.a.value.set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value.set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));CUT.on.value=1;}
+    if(ok)hits.push(b);}
+  // a wall taken out takes what is built against it too (whole), or the box cut a slice off the tower's back
+  for(const b of [...hits])if(b[6]&&b[6][0]==='W')for(const o of cutBoxes())if(o[6]==='w'+b[6][1]&&!hits.includes(o)&&!(p[0]>o[0]&&p[0]<o[1]&&p[1]>o[2]&&p[1]<o[3]))hits.push(o);
+  // every structure on the sight line (up to four) is left out of the picture, whole
+  const n=Math.min(CUT_MAX,hits.length);for(let i=0;i<n;i++){const h=hits[i],a=fp(h[0],h[3],0.006),z=fp(h[1],h[2],h[5]);   // world corners (field y is world -z)
+    CUT.a.value[i].set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value[i].set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));}
+  CUT.n.value=n;CUT.on.value=n?1:0;}
 const CUT_DONE=new WeakSet();
 function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
-  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
+  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutN=CUT.n;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\n')
-      .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5&&all(greaterThan(vCutW,uCutA))&&all(lessThan(vCutW,uCutB)))discard;');};
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
+      .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){for(int ci=0;ci<8;ci++){if(float(ci)<uCutN&&all(greaterThan(vCutW,uCutA[ci]))&&all(lessThan(vCutW,uCutB[ci])))discard;}}');};
   m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
@@ -4912,7 +4932,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
 // the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
 function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot||RP.netPlain)return null;
   const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);
-  if(!node&&tur){if(!RP.turret)return null;const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.2;return U.netKeep={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}   // turret part not found: an opening around its axis
+  if(!node&&tur){if(!RP.turret)return null;const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.15;return U.netKeep={cx,cy,r};}   // turret part not found: a round opening at its axis
   if(!node){const q=shooterSpot(),H=RP.hop;if(!q||!H||tur)return null;const cx=(H.x0+H.x1)/2,cy=(H.y0+H.y1)/2,dx=q.x-cx,dy=q.y-cy,k={x0:-9,x1:9,y0:-9,y1:9},m=0.12;   // no hood part found: from just before the shooter's exit
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
   mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),v=new THREE.Vector3(),rim=netRim(),T={x0:9,x1:-9,y0:9,y1:-9};
@@ -4923,16 +4943,17 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
     for(let i=0;i<P.count;i++){v.set(f(P.getX(i),0),f(P.getY(i),1),f(P.getZ(i),2)).applyMatrix4(n.matrixWorld).applyMatrix4(inv);if(v.y<rim||Math.abs(v.x)>2||Math.abs(v.z)>2)continue;
       if(v.x<T.x0)T.x0=v.x;if(v.x>T.x1)T.x1=v.x;if(-v.z<T.y0)T.y0=-v.z;if(-v.z>T.y1)T.y1=-v.z;}});
   let k;if(T.x1<T.x0){   // the shooter is all under the net: the net still leaves it open
-    if(tur){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.2;return U.netKeep={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}
+    if(tur){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.15;return U.netKeep={cx,cy,r};}
     const q=shooterSpot(),H=RP.hop;if(!q||!H)return null;const dx=q.x-(H.x0+H.x1)/2,dy=q.y-(H.y0+H.y1)/2,m=0.12;k={x0:-9,x1:9,y0:-9,y1:9};
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
-  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;r=Math.min(r,0.35);k={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}   // a wide turret: the opening is capped (it used to leave the whole net over it)
+  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;r=Math.min(r,0.25);k={cx,cy,r};}   /* a round opening just around the turret, at most 25 cm: the rest of the open top stays under the net
+    (a square one up to 70 cm wide left most of a hopper open, fuel heaped in plain view) */
   else{const q=shooterSpot();if(!q)return null;const dx=q.x-(T.x0+T.x1)/2,dy=q.y-(T.y0+T.y1)/2;k={x0:-9,x1:9,y0:-9,y1:9};
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x1;else k.x0=T.x0;}else{if(dy<0)k.y1=T.y1;else k.y0=T.y0;}}   // from the hood's near edge: no net over the shooter
   return U.netKeep=k;}
 function netHole(N,z,mesh){const k=netKeep(mesh),key=k?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3):'-';if(key===N.hole)return;N.hole=key;
   const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY;
-  for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(k){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2;if(x>k.x0&&x<k.x1&&y>k.y0&&y<k.y1)continue;}
+  for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(k){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2;if(k.r!=null?Math.hypot(x-k.cx,y-k.cy)<k.r:x>k.x0&&x<k.x1&&y>k.y0&&y<k.y1)continue;}
     const a=j*W+i,b=a+W,c=b+1,d=a+1;ix.push(a,b,d,b,c,d);}
   N.geo.setIndex(ix);}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;if(N.tent){const hb=RS.hb,sl=RS.slide;RS.hb=[];RS.slide=0;N.key='';tentShape(N);RS.hb=hb;RS.slide=sl;return;}const z=netCover(0);N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);netHole(N,z,mesh);RS.hb=hb;}}
