@@ -27,7 +27,9 @@
    "Imported robots: the hopper net now hangs from the robot's own parts along its edges, such as the side plates, the frame and the intake plates, instead of floating above them. Fuel can no longer escape between a low wall and the net.",
    "Imported robots: the net no longer shows briefly over the whole top before the robot is measured at startup.",
    "Fuel and robots' clear plastic are lit smoothly again. The simpler shading had made the balls look blotchy, especially inside a hopper.",
-   "Imported robots: the hopper net rests on the robot's own top instead of floating a few centimetres above it. It ends at the stowed intake's inner edge and at the outer edge of the shooter assembly, and stays there when the intake slides out."
+   "Imported robots: the hopper net rests on the robot's own top instead of floating a few centimetres above it. It ends at the stowed intake's inner edge and at the outer edge of the shooter assembly, and stays there when the intake slides out.",
+   "Fuel waiting in the intake of a full robot, such as ITKAN 9128, stays in the intake while you shoot and goes into the hopper as soon as shooting frees room. Before, it rolled out of the intake onto the carpet when you started shooting.",
+   "Graphics: Low (fastest) now also uses the simpler shading for the field, fuel and clear plastic. Auto and High keep the original look. The hopper net is also cheaper to update every frame."
   ]
  },
  {
