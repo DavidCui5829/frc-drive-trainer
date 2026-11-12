@@ -1,5 +1,5 @@
 // Chase camera: always the same offset behind the robot (3 m back, 2.7 m up), never moving in or out by itself. Where the
-// hub or the tower stands between the camera and the robot, that part of the field is drawn see-through (CUT, a soft
+// hub or the tower stands between the camera and the robot, that part of the field is left out of the picture whole (CUT, was a soft
 // screen-door window along the camera-robot line) so the robot stays in view: the pixels around the robot must look
 // much more like the robot with no field at all than like the field drawn solid. In the open nothing is cut.
 //   node tests/chasecam.mjs <dist>

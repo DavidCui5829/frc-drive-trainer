@@ -2678,10 +2678,15 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
 // exit: about HUB_TRANSIT seconds after it went in (as on the real field). It is counted there, at that moment (so the
 // 3 s after a hub goes inactive, after auto and after the match cover fuel still on its way down), then let out. It stays
 // visible the whole way: enterHub starts the trip, stepHubBall moves it, countHub scores it.
-const HUB_TRANSIT=2,HUB_RAMP_Z=1.05;
+/* The way down (drawn; the count time does not change): the ball falls freely through the funnel (it does not slow up at the
+   mouth) to the funnel's floor, rolls across it into one of four distribution columns by the exit side, where it is slowed,
+   sinks to the exit and rolls out. Fuel in the same column stacks on top of the one below it. */
+const HUB_TRANSIT=2,HUB_FUNNEL_Z=1.32,HUB_COL_TOP=1.2,HUB_ROLL_T=0.35,HUB_COLS=[-0.375,-0.125,0.125,0.375],HUB_COLQ=new Map();
 function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';o.al=h.alliance;
   o.hubT=o.t=clamp(HUB_TRANSIT-(simTime-(o.hubIn??simTime)),1.2,HUB_TRANSIT)+(Math.random()-0.5)*0.2;
-  o.hubP=[o.x,o.y,o.z,h.x+n*(RB.hubHalf+0.09),h.y+(Math.random()-0.5)*0.9];}
+  let col=0;for(let i=1;i<4;i++)if(Math.abs(o.y-h.y-HUB_COLS[i])<Math.abs(o.y-h.y-HUB_COLS[col]))col=i;   // the column under where it fell in
+  const v0=Math.min(0,o.vz||0),dz=Math.max(0,o.z-HUB_FUNNEL_Z),tf=Math.min(o.hubT*0.3,(v0+Math.sqrt(v0*v0+2*GRAV*dz))/GRAV);
+  o.hubP=[o.x,o.y,o.z,h.x+n*(RB.hubHalf+0.09),h.y+HUB_COLS[col],v0,tf,col,h.x+n*(RB.hubHalf-0.1)];}
 function countHub(o,h){GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
   if(o.hp){if(live)GAME.hpPts[h.alliance]++;if(HP[o.hp])HP[o.hp].made++;o.hp=null;}
   if(live){GAME.score[h.alliance]++;if(match.on&&(match.phase==='auto'||match.phase==='delay'))GAME.autoFuel[h.alliance]++;if(h.alliance===ownAl()&&o.shot)GAME.scoredByMe++;if(h.alliance===ownAl())blip(880,0.05,0.05,'sine');}
@@ -2726,12 +2731,19 @@ function stepAir(o,dt){
   if(o.z<gz){o.z=gz;o.lift=0;o.kd=0;o.hubF=false;if(o.vz<-0.7){o.vz=-o.vz*0.32;o.vx*=0.72;o.vy*=0.72;}else{o.vz=0;o.st='floor';o.shot=false;o.hp=null;}}
 }
 function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.hubP;
-  if(o.t>0&&P){   // down the funnel to the ramp (a fall), then along the ramp to the exit (rolling, picking up speed)
-    const u=clamp(1-o.t/o.hubT,0,1),px=o.x,py=o.y,pz=o.z,mx=P[0]+(h.x-P[0])*0.6,my=P[1]+(h.y-P[1])*0.6;
-    if(u<0.25){const w=u/0.25;o.x=P[0]+(mx-P[0])*w;o.y=P[1]+(my-P[1])*w;o.z=P[2]+(HUB_RAMP_Z-P[2])*w*w;}
-    else{const w=(u-0.25)/0.75,k=0.35*w+0.65*w*w;o.x=mx+(P[3]-mx)*k;o.y=my+(P[4]-my)*k;o.z=HUB_RAMP_Z+(RB.exitZ-HUB_RAMP_Z)*k;}
+  if(o.t>0&&P&&P.length<9){o.hubP=null;return;}   // a path from an older page (replay): drawn hidden, counted on time
+  if(o.t>0&&P){const el=o.hubT-o.t,tf=P[6],px=o.x,py=o.y,pz=o.z,key=o.al+P[7];
+    if(el<tf){o.x=P[0];o.y=P[1];o.z=Math.max(HUB_FUNNEL_Z,P[2]+P[5]*el-0.5*GRAV*el*el);}   // falling: gravity from the speed it came in with
+    else if(el<tf+HUB_ROLL_T){const w=(el-tf)/HUB_ROLL_T,sw=w*w*(3-2*w);   // rolling across the funnel's floor to its column
+      o.x=P[0]+(P[8]-P[0])*sw;o.y=P[1]+(P[4]-P[1])*sw;o.z=HUB_FUNNEL_Z+(HUB_COL_TOP-HUB_FUNNEL_Z)*sw;}
+    else{   // in the column: slowed, sinking evenly to the exit, resting on the ball below it
+      let q=HUB_COLQ.get(key);if(!q)HUB_COLQ.set(key,q=new Set());q.add(o);
+      const s=clamp((el-tf-HUB_ROLL_T)/Math.max(0.05,o.hubT-tf-HUB_ROLL_T),0,1);let z=HUB_COL_TOP+(RB.exitZ-HUB_COL_TOP)*s,below=-1;
+      for(const b of q){if(b.st!=='hub'){q.delete(b);continue;}if(b!==o&&b.t<o.t&&b.z>below)below=b.z;}   // the ball next out (lower in the column); one gone some other way (a reset) leaves the list
+      if(below>=0)z=Math.max(z,below+2*BALL_R*0.98);
+      o.x=P[8]+(P[3]-P[8])*clamp((s-0.85)/0.15,0,1);o.y=P[4];o.z=dt>0?Math.max(z,pz-1.5*dt):z;}   // the last stretch: rolling out of the column   // sinks at most 1.5 m/s when the ball below it leaves
     if(dt>0){o.vx=(o.x-px)/dt;o.vy=(o.y-py)/dt;o.vz=(o.z-pz)/dt;}return;}
-  if(o.t>0)return;countHub(o,h);
+  if(o.t>0)return;countHub(o,h);if(P&&P.length>=9){const q=HUB_COLQ.get(o.al+P[7]);if(q)q.delete(o);}
   o.hubF=true;o.ctlBy=null;o.ctlT=0;o.ctlF=false;   // G408: released by the hub, touched nothing yet
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=P?P[4]:h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;o.hubP=null;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
@@ -4395,18 +4407,35 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
   const D=diamondPlate(),metal=new THREE.MeshStandardMaterial({map:D.map,normalMap:D.normalMap,normalScale:new THREE.Vector2(1,1),roughnessMap:D.roughnessMap,color:0xffffff,metalness:0.85,roughness:1,side:THREE.DoubleSide,flatShading:true});
   o.material=[glass,metal];o.castShadow=false;return true;}
 // field polycarbonate (Lexan) is a little metallic and glossy so it picks up the roof lights from the environment map
-/* chase camera see-through: a soft window in the field along the line from the camera to the robot. Field parts above
-   bumper height inside it are drawn screen-door thin (most pixels skipped, a 4x4 ordered pattern), so the robot stays
-   in view behind the hub or the tower while the camera keeps its fixed place (it used to slide in toward the robot and
+/* chase camera see-through: when the hub or a tower stands between the camera and the robot, that whole structure is
+   left out of the picture (every field pixel inside its box), and comes back once the view is clear. It used to be a
+   window along the sight line drawn screen-door thin (a dither pattern), which left the hub half there; this way the
+   robot stays in view while the camera keeps its fixed place (it used to slide in toward the robot and
    back out, which was the camera "moving by itself"). The field is merged by colour into a few meshes that each span
    the whole field, so whole meshes cannot be faded; this works per pixel instead. */
 const CUT={on:{value:0},a:{value:new THREE.Vector3()},b:{value:new THREE.Vector3()},r:{value:0.9}};
+// the structures the chase camera can lose the robot behind: [x0,x1,y0,y1,top of what blocks,top of what is left out]
+function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const e=0.05,B=[];for(const h of RB.hubs){const n=h.alliance==='blue'?1:-1,xa=h.x-n*(RB.hubHalf+e),xb=h.x+n*0.92;B.push([Math.min(xa,xb),Math.max(xa,xb),h.y-RB.hubHalf-e,h.y+RB.hubHalf+e,1.9,3.2]);}   // with the backstop net and its posts (to 0.87 m out on the neutral side, 3.06 m up)
+  for(const al of ['blue','red']){const t=ownTower(al);B.push([t.x0-e,t.x1+e,t.y0-e,t.y1+e,2.4,2.8]);}return cutBoxes.v=B;}
+// camera c to robot p (field x, y, height): the first structure the sight line passes through is left out of the picture
+// everything on and around the field can be left out for the chase camera (cutMaterial), except the robots and the fuel
+function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
+  for(const ch of scene.children){if(skip.has(ch)||ch.isCamera||ch.isLight)continue;ch.traverse(o=>{if(!o.isMesh||!o.material)return;cutMaterial(o.material);
+    // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
+    const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
+function cutDepth(){if(!cutDepth.m){cutDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});cutMaterial(cutDepth.m);}return cutDepth.m;}
+function chaseCut(c,p){let hit=null;for(const b of cutBoxes()){if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower): leave it in
+    let t0=0,t1=1,ok=true;const lo=[b[0],b[2],0.006],hi=[b[1],b[3],b[5]];
+    for(let k=0;k<3&&ok;k++){const d=p[k]-c[k];if(Math.abs(d)<1e-9){if(c[k]<lo[k]||c[k]>hi[k])ok=false;continue;}let u=(lo[k]-c[k])/d,v=(hi[k]-c[k])/d;if(u>v){const w=u;u=v;v=w;}t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)ok=false;}
+    if(ok){hit=b;break;}}
+  if(!hit){CUT.on.value=0;return;}const a=fp(hit[0],hit[3],0.006),z=fp(hit[1],hit[2],hit[5]);   // world corners (field y is world -z)
+  CUT.a.value.set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value.set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));CUT.on.value=1;}
 const CUT_DONE=new WeakSet();
 function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
   m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\nfloat cutB2(vec2 a){a=floor(a);return fract(dot(a,vec2(0.5,a.y*0.75)));}')
-      .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){vec3 ab=uCutB-uCutA;float t=clamp(dot(vCutW-uCutA,ab)/dot(ab,ab),0.0,1.0);float d=length(vCutW-(uCutA+ab*t));\n  float k=(1.0-smoothstep(uCutR*0.55,uCutR,d))*(1.0-smoothstep(0.86,0.97,t))*step(0.35,vCutW.y);\n  if(k*0.85>cutB2(0.5*gl_FragCoord.xy)*0.25+cutB2(gl_FragCoord.xy))discard;}');};
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform vec3 uCutA;uniform vec3 uCutB;uniform float uCutR;\n')
+      .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5&&all(greaterThan(vCutW,uCutA))&&all(lessThan(vCutW,uCutB)))discard;');};
   m.customProgramCacheKey=()=>'cut';m.needsUpdate=true;}
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
@@ -5164,7 +5193,7 @@ function updateCamera(dt){topHide(camMode==='top');
     // always the same offset; when the hub or the tower is between the camera and the robot, that part of the field is
     // drawn see-through (CUT) instead of the camera moving
     camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
-    CUT.on.value=1;CUT.a.value.copy(camera.position);CUT.b.value.copy(fp(P.x,P.y,0.35));
+    chaseCut([P.x+bx*CHASE.back,P.y,CHASE.h],[P.x,P.y,0.35]);
     const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
@@ -5377,7 +5406,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
-  if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
+  if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   if(!window.__noDraw){refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
   adaptQuality(dt);
