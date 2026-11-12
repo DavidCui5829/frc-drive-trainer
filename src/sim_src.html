@@ -1048,8 +1048,10 @@ function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'
    Moving parts (the intake, a sliding hopper) are left out: they are not where they rest. Measured once per robot */
 function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netMask!==undefined)return RP._netMask;
   const C=RS.cadContacts;if(!C||!C.length||!RP._interior.includes(C[0].F))return null;   // the CAD fields are posed on the first physics step (until then, or still the last robot's: no mask yet)
-  const drv=new Set(intakeDrivenContacts().map(d=>d.c)),use=C.filter(c=>!drv.has(c)&&c.F.name!=='comp_1'&&c.F.name!=='comp_2');
-  const H=RP.hop,u=topOpening(player),rim=netRim(),G=0.02,x0=Math.min(H.x0,u?u.x0:H.x0)-G,x1=Math.max(hopFront(),H.x1+(H.ext?H.ext.len:0),u?u.x1:0)+G,
+  /* the intake and a sliding hopper count where they rest (stowed): the net ends at the stowed intake's inner edge and stays there
+     when it slides out (6995: the net ran out over the stowed intake to the frame's front); measured stowed only */
+  const rest=!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0),drv=new Set(intakeDrivenContacts().map(d=>d.c)),use=C.filter(c=>rest||!drv.has(c)&&c.F.name!=='comp_1'&&c.F.name!=='comp_2');
+  const H=RP.hop,u=topOpening(player),rim=netRim0(),G=0.02,x0=Math.min(H.x0,u?u.x0:H.x0)-G,x1=Math.max(hopFront(),H.x1+(H.ext?H.ext.len:0),u?u.x1:0)+G,
     y0=Math.min(H.y0,u?u.y0:H.y0)-G,y1=Math.max(H.y1,u?u.y1:H.y1)+G,nx=Math.ceil((x1-x0)/G),ny=Math.ceil((y1-y0)/G),b=new Uint8Array(nx*ny);let n=0;
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+0.5)*G,y=y0+(j+0.5)*G;
     outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;break outer;}}
@@ -1081,7 +1083,10 @@ function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())
   // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
   if(q&&!(q.x>=H.x0&&q.x<=hf&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
   const m=netMask();return m?maskTrim(c,m):c;}
-function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
+function netRim0(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
+/* an import's net rests on the robot's top (its measured body, netHeight's flat rest), not on the configured rim: 6995's
+   configured rim was its old CAD height with the stowed intake, 0.59 m, so the net floated 3.5 cm over the 0.555 m frame */
+function netRim(){const r=netRim0();return RP._interior&&RP._bodyTop!=null&&!netPlain()?Math.min(r,RP._bodyTop):r;}
 /* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
    side (slanted where the plate is lower or further out, nearly upright where the plate is right under the flopper's edge),
    like a tent over the hopper with the flopper as its roof. The flopper's real place comes from its CAD node (_flopGeo),
