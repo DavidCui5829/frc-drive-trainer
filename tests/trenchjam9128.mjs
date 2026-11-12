@@ -19,9 +19,14 @@ try{const o=await openCommunity(browser,srv.url,'cbef0544f');errors=o.errors;
     const stopX=P.x,kept=RS.held,squeezed=RS.squeezed,turn=Math.abs(wrapPi(P.th-Math.PI))*180/Math.PI;
     window.__ap=()=>({lx:0,ly:1,rx:0});run(2);const backX=P.x;window.__ap=()=>({lx:0,ly:0,rx:0});run(0.3);window.__ap=null;
     return {minAfter:+minAfter.toFixed(2),v0:+(v0||0).toFixed(2),minV:+minV.toFixed(2),firstX:firstX==null?null:+firstX.toFixed(3),firstV:firstV==null?null:+firstV.toFixed(2),stopDistCm:firstX==null?null:+((stopX-firstX)*100).toFixed(1),maxCrushCm:+(maxCrush*100).toFixed(1),maxSpringN:Math.round(maxF),maxJammed:maxN,peakDecel:+peakDecel.toFixed(1),hard:P.barJam?[...P.barJam.values()].filter(e=>e.r!=null).length:0,loaded,topCm:+(top*100).toFixed(1),maxX:+maxX.toFixed(3),stopX:+stopX.toFixed(3),frontFuelPastBarEdgeCm:+((front+BALL_R-barX)*100).toFixed(1),kept,squeezed,turnDeg:+turn.toFixed(1),backX:+backX.toFixed(3),heldAfter:RS.held};};
-  return {hx:P.hx,full:trial('full'),slight:trial('slight'),part:trial('part')};});
+  /* the full pile is filled five times from different seeds: how a pile lands decides how hard it pushes back on the bar
+     (peak deceleration 20-33 m/s2 from the seed alone, on the deployed build too), and every other part of the sim that draws
+     a random number shifts which pile a single seed gives. The typical stop must stay soft and none may be wall-like. */
+  const fulls=[5829,5830,5831,1234,777].map(sd=>{state=sd;return trial('full');});const pk=fulls.map(f=>f.peakDecel).sort((a,b)=>a-b);
+  const full=Object.assign({},fulls[0],{peakDecel:pk[2],peakDecelMax:pk[4],peakDecels:fulls.map(f=>f.peakDecel)});
+  return {hx:P.hx,full,fulls,slight:trial('slight'),part:trial('part')};});
  console.log(JSON.stringify(R));
 }finally{await browser.close();srv.close();}
 const f=R.full,sl=R.slight,p=R.part,through=c=>c.stopX>5.5&&c.squeezed===0&&c.kept===c.loaded&&c.turnDeg<5;
-const jam=through(f)&&f.firstX!=null&&f.minAfter<0.6*f.firstV&&f.peakDecel<30&&f.topCm>70&&through(sl)&&sl.topCm>57&&sl.peakDecel<30&&through(p)&&p.firstX===null&&!errors.length;
+const jam=R.fulls.every(x=>through(x)&&x.firstX!=null&&x.minAfter<0.6*x.firstV&&x.topCm>70)&&f.peakDecel<30&&f.peakDecelMax<40&&f.topCm>70&&through(sl)&&sl.topCm>57&&sl.peakDecel<30&&through(p)&&p.firstX===null&&!errors.length;
 console.log('ERRORS',JSON.stringify(errors));console.log(jam?'PASS 9128 enclosed pile: soft stop under the trench, squeezes through keeping all fuel; part-full unaffected':'FAIL');process.exit(jam?0:1);

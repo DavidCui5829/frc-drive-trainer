@@ -1011,8 +1011,8 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
 // how far the net's dome rises above the hopper rim at rest. An imported robot's net never stands above the robot's own tallest
-// part (its CAD height): a hopper whose rim is the top of the robot gets a flat net. The team's robots keep their hand-set net.
-function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(RP.netPlain||!RP.hop)return h;
+// part (its CAD height): a hopper whose rim is the top of the robot gets a flat net. The team's robots and floppers keep theirs.
+function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(RP.netPlain||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
   const top=RP._base?RP._base.height:RP.height;return Number.isFinite(top)?clamp(Math.min(h,top-netRim()),0.005,0.6):h;}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
