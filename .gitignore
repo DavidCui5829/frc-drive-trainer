@@ -20,3 +20,4 @@ server/bench.json
 !.env.example
 *.pem
 *.key
+work/
