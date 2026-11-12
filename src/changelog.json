@@ -1,11 +1,15 @@
 [
  {
   "date": "2026-11-12",
-  "title": "Fairer fouls",
+  "title": "Fairer fouls, smoother bump, clearer view",
   "items": [
    "Holding a robot on the bump is no longer a pin, and a pin count already running stops when either robot is on the bump.",
    "A pin count now resets once the pinning robot backs off about 1 ft (30 cm), or either robot moves 3 ft, for 1 second. It used to take 6 ft apart for 3 seconds.",
-   "Fouls are shown by name (Pin, Tower contact, Center line, Out of zone, Hub fuel) instead of rule numbers such as G418."
+   "Fouls are shown by name (Pin, Tower contact, Center line, Out of zone, Hub fuel) instead of rule numbers such as G418.",
+   "Fuel in the hub now drops straight through the funnel instead of hanging near the top, rolls into one of four exit columns, and slows down there before rolling out onto the field. Fuel waiting in the same column stacks up.",
+   "Chase camera: when the hub or a tower is between the camera and your robot, the whole structure disappears until the view is clear again, instead of showing half see-through.",
+   "Imported robots: the net no longer covers the shooter, and at rest it is never taller than the robot itself.",
+   "The robot no longer shakes going over the bump. Balanced on the crest it used to rock back and forth many times a second; now it tips over once, smoothly."
   ]
  },
  {
