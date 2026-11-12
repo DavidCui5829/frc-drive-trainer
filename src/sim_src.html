@@ -1062,7 +1062,8 @@ function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netM
 function netEdges(c){const C=RS.cadContacts;if(!C||!C.length||!RP._interior)return null;const key=c.x0+','+c.x1+','+c.y0+','+c.y1+'|'+RS.cadKey,E=RS._netE;if(E&&E.key===key&&E.P===RP)return E;
   const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=0.08;z-=0.01){for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
     side=(ax,ay,bx,by,ox,oy)=>{const n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/S)+1),h=new Float32Array(n);for(let i=0;i<n;i++){const x=ax+(bx-ax)*i/(n-1),y=ay+(by-ay)*i/(n-1);h[i]=Math.max(top(x,y),top(x+ox,y+oy));}return h;};
-  const o=0.02,R2={key,P:RP,c:{...c},b:side(c.x0,c.y0,c.x0,c.y1,-o,0),f:side(c.x1,c.y0,c.x1,c.y1,o,0),l:side(c.x0,c.y0,c.x1,c.y0,0,-o),r:side(c.x0,c.y1,c.x1,c.y1,0,o)};RS._netE=R2;return R2;}
+  const o=0.02,R2={key,P:RP,c:{...c},b:side(c.x0,c.y0,c.x0,c.y1,-o,0),f:side(c.x1,c.y0,c.x1,c.y1,o,0),l:side(c.x0,c.y0,c.x1,c.y0,0,-o),r:side(c.x0,c.y1,c.x1,c.y1,0,o)};
+  R2.min=Math.min(rim,...R2.b,...R2.f,...R2.l,...R2.r);RS._netE=R2;return R2;}   // min: the lowest point the net reaches (fuel below it never touches it)
 function netBase(E,x,y){if(!E)return null;const c=E.c,at=(h,t)=>{const f=clamp(t,0,1)*(h.length-1),i=Math.min(h.length-2,Math.floor(f));return h[i]+(h[i+1]-h[i])*(f-i);},u=(x-c.x0)/(c.x1-c.x0),v=(y-c.y0)/(c.y1-c.y0);
   const d=[[x-c.x0,at(E.b,v)],[c.x1-x,at(E.f,v)],[y-c.y0,at(E.l,u)],[c.y1-y,at(E.r,u)]];let b=c.rim;
   for(const [dd,h] of d){if(h>=c.rim-1e-4)continue;const t=clamp(dd/0.12,0,1),s=t*t*(3-2*t),v2=h+(c.rim-h)*s;if(v2<b)b=v2;}return b;}
@@ -1996,7 +1997,12 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     // fuel lodged against a full hopper (stuck 0.25 s) stays wedged between the rollers when they stop, as it does on a
     // real robot: it feeds in once there is room (after shooting) and leaves only on an outtake or when the intake comes
     // in. Letting it all fall out made fuel drop out of the intake every time the driver let go
-    const lodged=(o.stuckT||0)>0.25&&!o.reject&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);
+    const holding=!RS.rollersOn||RS.shoot&&!RS.want,lodged=((o.stuckT||0)>0.25||holding)&&!o.reject&&!RS.eject&&T&&RS.deploy>0.5&&RobotIntake.near(o,T);   // with the rollers stopped any fuel in the deployed intake stays on it (it was let out unless stuck 0.25 s)
+    /* wedged against a full hopper with the rollers stopped: it goes in as soon as the hopper has room (shooting frees some),
+       not held until the intake comes in and then dropped out of the front (9128: agitation brought the intake in while it
+       shot, and the fuel waiting in it fell out on the carpet though the hopper had room by then) */
+    if(lodged&&holding&&!RS.eject&&RS.hb.length<RP.cap){const sp=hopSpot(o.hy);if(sp){o.reject=false;o.stuckT=0;o.prBest=null;o.hx=sp[0];o.hy=sp[1];o.hz=sp[2];o.hvx=o.hvy=0;o.hvz=0;o.st='held';RS.hb.push(o);heldSync();Q.splice(i--,1);continue;}}
+    if(lodged&&holding){o.hvx=o.hvy=o.hvz=0;continue;}   // wedged between the rollers (stopped, or feeding while it shoots): it does not roll out when the robot brakes, turns or starts shooting
     if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){if(!intakeStow(o))intakeRelease(o);Q.splice(i--,1);continue;}
     // The intake and hopper share the robot frame: side acceleration, turning and bump tilt act on both.
     // Keep angular acceleration fixed across substeps; dividing the same change in yaw rate twice doubled it.
@@ -2033,7 +2039,9 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
       if(o.stuckT>0.6&&(RS.held>=RP.cap*0.9||noRoom))RS.chanFull=simTime;
       // against a full hopper the rollers roll it back out of the mouth instead of keeping it wedged above the intake
       // (only when really full: from 80 % and a quarter second it also threw out fuel that would still have gone in)
-      if(o.stuckT>1&&(RS.held>=RP.cap*0.9||noRoom))o.reject=true;}   // only a nearly full hopper: a fuel held up for a moment in an emptier one is not a full robot (it made the intake refuse fuel and push it)
+      // only while intaking: shooting runs the rollers to feed, and the fuel waiting in the intake goes in as the hopper empties
+      // (9128: it was rolled out onto the carpet in the second before the first shot)
+      if(o.stuckT>1&&RS.want&&(RS.held>=RP.cap*0.9||noRoom))o.reject=true;else if(o.reject&&!RS.want&&RobotIntake.progress(o,T)>=-0.02)o.reject=false;}   // only a nearly full hopper: a fuel held up for a moment in an emptier one is not a full robot (it made the intake refuse fuel and push it)
     if(!RobotIntake.near(o,T)&&!inside&&(o.hz<R+.01||Math.hypot(o.hx-T.ax,o.hz-T.az)>T.length+.4)){if(!intakeStow(o))intakeRelease(o);Q.splice(i--,1);}
   }
 }
@@ -4548,7 +4556,7 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){for(int ci=0;ci<8;ci++){if(float(ci)<uCutN&&all(greaterThan(vCutW,uCutA[ci]))&&all(lessThan(vCutW,uCutB[ci])))discard;}}');};
-  m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr':'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
+  m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr'+(pbrOn()?'1':'0'):'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
 for(const g of [...Object.values(dsGroups),arena])g.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});window.__cutReady=true;   // and the venue around the field: scoring table, screens, staff
@@ -4588,10 +4596,13 @@ const FIELD_PBR=new WeakSet();
 function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.material)?o.material:[o.material])matPBR(m);}
 /* one material drawn with the physically based shader, lit per pixel, with the arena's reflections: the field, the fuel (lit per
    vertex, the 168-triangle balls looked blotchy in a hopper's shade) and the robots' clear plastic (its sheen needs it) */
-function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);
-  const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;if(prev)prev.call(m,sh,r);};
-  const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk;   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
-  if(!m.envMap)m.envMap=fieldEnv();m.needsUpdate=true;}}
+/* Graphics: Low (fastest) draws these with the simple shading too; Auto and High with this one (switched live, pbrSync) */
+const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>S.quality!=='low';
+function pbrSync(){const on=pbrOn();if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}}   // the simple shader cannot take an environment map
+function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);PBR_MATS.push(m);
+  const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
+  const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
+  m.userData.env=m.envMap||fieldEnv();m.envMap=pbrOn()?m.userData.env:null;m.needsUpdate=true;}}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
     if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
@@ -5015,7 +5026,7 @@ function buildNet(grp){const g=new THREE.Group(),NX=24,NY=20,geo=new THREE.Plane
   // soft alpha (no hard alpha test): far away the cords blend into a dark veil instead of vanishing
   const mat=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x15171a});
   const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:''};}
-function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[],NE=netPlain()?null:netEdges(z);for(const o of RS.hb)if(o.hz+R>(NE?0.1:z.rim-0.01))up.push(o);
+function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[],NE=netPlain()?null:netEdges(z);for(const o of RS.hb)if(o.hz+R>(NE?(o.hz+R>NE.min-0.01?netBase(NE,o.hx,o.hy):9):z.rim)-0.01)up.push(o);   // fuel up against the net where it is (the rim inside, lower at a low edge)
   {const t=N.m.material.map;t.repeat.set(Math.max(0.5,(z.x1-z.x0)/0.24),Math.max(0.5,(z.y1-z.y0)/0.24));}  // ~6 cm diamonds
   const key=z.x0.toFixed(3)+z.x1.toFixed(3)+(NE?NE.key:'')+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
   for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
@@ -5286,7 +5297,7 @@ function ghostPose(){if(mode==='targets'&&targetState.running){const tg=targetSt
   if(mode==='cycles'&&cycleState&&!cycleState.done&&cycleState.phase==='toScore')return {x:cycleState.score.x,y:cycleState.score.y,th:cycleState.score.th,ok:cycleState.inTol};return null;}
 /* balls */
 let ballMesh=null;
-const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);BALL_MAT.m.envMap=null;   /* matte foam: no arena reflections (they washed the yellow out; measured against the original fuel's colour) */}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
+const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);BALL_MAT.m.envMap=null;BALL_MAT.m.userData.env=null;   /* matte foam: no arena reflections (they washed the yellow out; measured against the original fuel's colour) */}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
 function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),axis=new THREE.Vector3();
 
@@ -5543,7 +5554,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(mode==='gates')gateGroup.children.forEach((sub,i)=>{const on=i===gateState.i;sub.userData.line.material.opacity=on?0.95:0.25;sub.userData.sp.material.opacity=on?1:0.35;sub.userData.ar.visible=on;});
   // sound
   if(AC&&whineGain){let wsum=0,isum=0;for(const md of player.mods){wsum+=Math.abs(md.wr);isum+=Math.abs(md.I);}const rps=wsum/4/TAU;whine.frequency.setTargetAtTime(60+rps*5.5,AC.currentTime,0.03);whineGain.gain.setTargetAtTime(soundOn&&!paused?Math.min(0.06,0.004+rps*0.0004+isum*0.00008):0,AC.currentTime,0.05);}
-  arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
+  pbrSync();arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
