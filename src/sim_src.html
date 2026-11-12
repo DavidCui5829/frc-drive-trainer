@@ -1083,7 +1083,11 @@ function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
   // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
   if(q&&!(q.x>=H.x0&&q.x<=hf&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
-  const m=netMask();return m?maskTrim(c,m):c;}
+  const m=netMask(),r=m?maskTrim(c,m):c;
+  /* a sliding intake carries the net's front edge with it: fixed to the intake (its inner edge when stowed, measured above),
+     out and back in with it (6995: 0.30 m stowed, 0.61 m out) */
+  const I=RP.intake;if(RP._interior&&!netSlides()&&I&&I.type==='slide'&&I.reach>0){const sl=clamp(slide!=null?slide:(RS.slide||0),0,1);if(sl>0)return Object.assign({},r,{x1:r.x1+sl*I.reach});}
+  return r;}
 function netRim0(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* an import's net rests on the robot's top (its measured body, netHeight's flat rest), not on the configured rim: 6995's
    configured rim was its old CAD height with the stowed intake, 0.59 m, so the net floated 3.5 cm over the 0.555 m frame */
@@ -1108,7 +1112,7 @@ function tentFace(t,x,y){if(t.skip.b&&x<t.ix0||t.skip.f&&x>t.ix1)return -1;const
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 /* the net over the hopper for the fuel under it: an import's net is its cover (the whole open top, netCover), and it does not
    bulge where a part of the robot fills the top (netMask); the team's robots: their net zone. Kept per slide (every fuel, every step) */
-function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const sl=netSlides()?(RS.slide||0):0,C=RS._ceilZ;let c;
+function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const sl=RS.slide||0,C=RS._ceilZ;let c;
   if(C&&C.sl===sl&&C.P===RP&&C.m===(RP._netMask!==undefined))c=C.c;else{c=netCover();RS._ceilZ={sl,P:RP,c,m:RP._netMask!==undefined};}
   if(!c)return null;const m=RP._netMask;return m&&maskAt(m,x,y)?null:c;}
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netCeilZone(x,y);let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead

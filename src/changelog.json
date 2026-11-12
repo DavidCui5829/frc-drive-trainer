@@ -32,7 +32,8 @@
    "Graphics: Low (fastest) now also uses the simpler shading for the field, fuel and clear plastic. Auto and High keep the original look. The hopper net is also cheaper to update every frame.",
    "Fixed flashing: when Auto graphics changed the render resolution, it could show a blank frame. It now changes before drawing, and stops stepping the resolution up and down on a computer that is near the limit.",
    "Graphics: Auto switches to the faster shading by itself if the game is still slow at its lowest resolution. Low no longer draws parts of the field black.",
-   "Imported robots: the net no longer drops down to the bottom of a slid-out intake. It only attaches to parts near the top of the robot."
+   "Imported robots: the net no longer drops down to the bottom of a slid-out intake. It only attaches to parts near the top of the robot.",
+   "Imported robots with a sliding intake, such as 6995: the front edge of the hopper net is fixed to the intake and moves out and back in with it."
   ]
  },
  {
