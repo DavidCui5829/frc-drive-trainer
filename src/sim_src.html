@@ -1039,14 +1039,14 @@ function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'
    solid when a part is within 1.2 cm of it 3 to 14 cm under the rim. The net covers only the open cells: a net over the
    shooter assembly or the solid back of the robot holds no fuel (6995's net reached over its turret and rear chassis).
    Moving parts (the intake, a sliding hopper) are left out: they are not where they rest. Measured once per robot */
-function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netMask!==undefined&&RP._netMask.P===RP)return RP._netMask.m;
+function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netMask!==undefined)return RP._netMask;
   const C=RS.cadContacts;if(!C||!C.length||!RP._interior.includes(C[0].F))return null;   // the CAD fields are posed on the first physics step (until then, or still the last robot's: no mask yet)
   const drv=new Set(intakeDrivenContacts().map(d=>d.c)),use=C.filter(c=>!drv.has(c)&&c.F.name!=='comp_1'&&c.F.name!=='comp_2');
   const H=RP.hop,u=topOpening(player),rim=netRim(),G=0.02,x0=Math.min(H.x0,u?u.x0:H.x0)-G,x1=Math.max(hopFront(),H.x1+(H.ext?H.ext.len:0),u?u.x1:0)+G,
     y0=Math.min(H.y0,u?u.y0:H.y0)-G,y1=Math.max(H.y1,u?u.y1:H.y1)+G,nx=Math.ceil((x1-x0)/G),ny=Math.ceil((y1-y0)/G),b=new Uint8Array(nx*ny);let n=0;
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+0.5)*G,y=y0+(j+0.5)*G;
     outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;break outer;}}
-  const m=n?{x0,y0,G,nx,ny,b}:null;RP._netMask={P:RP,m};return m;}
+  const m=n?{x0,y0,G,nx,ny,b}:null;rpCache('_netMask',m);return m;}
 const maskAt=(m,x,y)=>{const i=Math.floor((x-m.x0)/m.G),j=Math.floor((y-m.y0)/m.G);return i>=0&&j>=0&&i<m.nx&&j<m.ny&&m.b[j*m.nx+i]===1;};
 // the cover drawn back to the rows and columns of it that are mostly open (at least a quarter): a solid back or side of the
 // robot is left out of the net's outline, the solid cells still inside it are holes in the net (netHole)
@@ -1151,6 +1151,8 @@ function bodyHeight(){if(RP.flopper)return RP.height;if(RP._interior&&RP._bodyTo
 /* an imported robot's body height leaves its intake out: the intake is checked where it is (intakeHiPts), so a robot whose
    stowed intake stands above the trench opening and whose extended one is below it drives under with it out (6995: intake
    0.595 m stowed, 0.536 m out; the rest of the robot 0.555 m). Measured from the CAD at rest on the first physics step */
+// measured once per robot from its model: kept on the profile, out of anything that copies or saves it
+function rpCache(k,v){Object.defineProperty(RP,k,{value:v,writable:true,configurable:true,enumerable:false});}
 function intakeHiPts(){return RP._interior&&RS.cadIntakeHi&&RS.cadIntakeHi.length?RS.cadIntakeHi:null;}
 /* a 'hopper flopper' (a Lexan sheet resting on the fuel, 9128): over a part-full hopper a trench bar pushes it and the fuel
    down; once the pile under it stands above the trench opening it cannot go down, so the robot is as tall as the pile,
@@ -2228,7 +2230,7 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
       const pts=P||(()=>{const B=c.F.bounds,o=[];for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]])o.push(x,y,z);return o;})();
       for(let i=0;i<pts.length;i+=3){const x=pts[i],y=pts[i+1],z=pts[i+2],px=e[0]*x+e[4]*y+e[8]*z+e[12];if(P&&px<fx)continue;const py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}
       if(Number.isFinite(A.x1)){if(!RS.cadIntake)RS.cadIntake=A;else for(const k of ['x0','y0','z0'])RS.cadIntake[k]=Math.min(RS.cadIntake[k],A[k]);if(RS.cadIntake!==A)for(const k of ['x1','y1','z1'])RS.cadIntake[k]=Math.max(RS.cadIntake[k],A[k]);}}
-  }RS.cadIntakeHi=hi;if(rest&&!miss&&bodyTop>0.1){RP._bodyTop=Math.min(bodyTop,RP._base?RP._base.height:RP.height);RP._intakeRestTop=inTop;}
+  }RS.cadIntakeHi=hi;if(rest&&!miss&&bodyTop>0.1){rpCache('_bodyTop',Math.min(bodyTop,RP._base?RP._base.height:RP.height));rpCache('_intakeRestTop',inTop);}
   RS.cadDeploy=RS.deploy;RS.cadPush=RS.push||0;RS.cadSlide=RS.slide||0;RS.cadKey=key;}
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
