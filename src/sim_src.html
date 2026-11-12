@@ -1010,7 +1010,10 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 /* ---------- hopper net: a taller net on top of the hopper holds more fuel, but the robot no longer fits under
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
-function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);}
+// how far the net's dome rises above the hopper rim at rest. An imported robot's net never stands above the robot's own tallest
+// part (its CAD height): a hopper whose rim is the top of the robot gets a flat net. The team's robots keep their hand-set net.
+function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(RP.netPlain||!RP.hop)return h;
+  const top=RP._base?RP._base.height:RP.height;return Number.isFinite(top)?clamp(Math.min(h,top-netRim()),0.005,0.6):h;}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
@@ -4894,7 +4897,10 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
 // the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
 function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot||RP.netPlain)return null;
-  const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);if(!node)return null;
+  const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);
+  if(!node&&tur){if(!RP.turret)return null;const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.2;return U.netKeep={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}   // turret part not found: an opening around its axis
+  if(!node){const q=shooterSpot(),H=RP.hop;if(!q||!H||tur)return null;const cx=(H.x0+H.x1)/2,cy=(H.y0+H.y1)/2,dx=q.x-cx,dy=q.y-cy,k={x0:-9,x1:9,y0:-9,y1:9},m=0.12;   // no hood part found: from just before the shooter's exit
+    if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
   mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),v=new THREE.Vector3(),rim=netRim(),T={x0:9,x1:-9,y0:9,y1:-9};
   node.traverse(n=>{if(!n.isMesh||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position,g=n.geometry;if(!g.boundingBox)g.computeBoundingBox();
     // quantized models keep raw integers in the attribute: map its range onto the geometry's real bounds
@@ -4902,10 +4908,13 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
     const bb=g.boundingBox,mn=[bb.min.x,bb.min.y,bb.min.z],mx=[bb.max.x,bb.max.y,bb.max.z],f=(a,k)=>hi[k]>lo[k]?mn[k]+(a-lo[k])*(mx[k]-mn[k])/(hi[k]-lo[k]):mn[k];
     for(let i=0;i<P.count;i++){v.set(f(P.getX(i),0),f(P.getY(i),1),f(P.getZ(i),2)).applyMatrix4(n.matrixWorld).applyMatrix4(inv);if(v.y<rim||Math.abs(v.x)>2||Math.abs(v.z)>2)continue;
       if(v.x<T.x0)T.x0=v.x;if(v.x>T.x1)T.x1=v.x;if(-v.z<T.y0)T.y0=-v.z;if(-v.z>T.y1)T.y1=-v.z;}});
-  if(T.x1<T.x0)return null;let k;
-  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;if(r>0.3)return null;k={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}
+  let k;if(T.x1<T.x0){   // the shooter is all under the net: the net still leaves it open
+    if(tur){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.2;return U.netKeep={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}
+    const q=shooterSpot(),H=RP.hop;if(!q||!H)return null;const dx=q.x-(H.x0+H.x1)/2,dy=q.y-(H.y0+H.y1)/2,m=0.12;k={x0:-9,x1:9,y0:-9,y1:9};
+    if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
+  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;r=Math.min(r,0.35);k={x0:cx-r,x1:cx+r,y0:cy-r,y1:cy+r};}   // a wide turret: the opening is capped (it used to leave the whole net over it)
   else{const q=shooterSpot();if(!q)return null;const dx=q.x-(T.x0+T.x1)/2,dy=q.y-(T.y0+T.y1)/2;k={x0:-9,x1:9,y0:-9,y1:9};
-    if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x0;else k.x0=T.x1;}else{if(dy<0)k.y1=T.y0;else k.y0=T.y1;}}
+    if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x1;else k.x0=T.x0;}else{if(dy<0)k.y1=T.y1;else k.y0=T.y0;}}   // from the hood's near edge: no net over the shooter
   return U.netKeep=k;}
 function netHole(N,z,mesh){const k=netKeep(mesh),key=k?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3):'-';if(key===N.hole)return;N.hole=key;
   const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY;
