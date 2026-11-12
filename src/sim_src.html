@@ -1161,7 +1161,8 @@ function intakeHiPts(){return RP._interior&&RS.cadIntakeHi&&RS.cadIntakeHi.lengt
    trench like the rest of the flopper: nothing counts above the robot's own height (which grows with the pile) */
 /* an import measured from its CAD: its hopper walls are part of that body (their height in the profile is the robot's old CAD
    height, stowed intake and all: 6995's slid-out walls stood 0.59 m, above the trench opening, and stopped it there) */
-function flopperClip(b,pts){if(!b.isPlayer||!(RP.flopper||RP._interior&&RP._bodyTop!=null))return pts;const h=bodyHeight();return pts.map(p=>p[3]>h?[p[0],p[1],p[2],Math.max(p[2],h),...p.slice(4)]:p);}
+function flopperClip(b,pts){if(!b.isPlayer||!(RP.flopper||RP._interior&&RP._bodyTop!=null))return pts;const h=bodyHeight(),C=b._clip;if(C&&C.pts===pts&&C.h===h)return C.out;   // every physics step: kept until the walls or the height change
+  const out=pts.map(p=>p[3]>h?[p[0],p[1],p[2],Math.max(p[2],h),...p.slice(4)]:p);b._clip={pts,h,out};return out;}
 /* the flopper as a floppy sheet/cage on springs (9128): its top lags the robot's acceleration, about three times more
    front to back than side to side (it is hinged and braced at the sides), rings down after a stop, and under a trench
    bar it is pressed down to the bar, never below the fuel under it */
