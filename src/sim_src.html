@@ -1012,7 +1012,10 @@ function startLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x
 const NET={h:0.24};
 // how far the net's dome rises above the hopper rim at rest. An imported robot's net never stands above the robot's own tallest
 // part (its CAD height): a hopper whose rim is the top of the robot gets a flat net. The team's robots and floppers keep theirs.
-function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(RP.netPlain||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
+// the team's own hand-set nets only: an imported robot copied the flag from the robot it was based on (6995's net then covered a
+// 13 cm strip of its hopper's open top)
+const netPlain=()=>!!RP.netPlain&&!(RP._draft||RP._community||RP._room);
+function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(netPlain()||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
   const top=RP._base?RP._base.height:RP.height;return Number.isFinite(top)?clamp(Math.min(h,top-netRim()),0.005,0.6):h;}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
@@ -1033,10 +1036,13 @@ function topOpening(b){if(!b)return null;if(b.frameHX&&b.frameHY)return {x0:-b.f
 // where the fuel leaves the robot (robot frame): the net never reaches over it
 function shooterSpot(){const sh=RP.shot;if(!sh)return null;if(RP.kind==='turret'&&RP.turret)return {x:RP.turret.x||0,y:RP.turret.y||0};return {x:RP.dump?.x??sh.x??0,y:sh.y||0};}
 // The team's own robots (netPlain) keep their hand-set net: exactly the hopper's net zone, nothing added or cut.
-function netCover(slide){const z=netZone(slide);if(!z)return null;if(RP.netPlain)return z;const u=topOpening(player);if(!u)return z;
-  const c={x0:Math.min(z.x0,u.x0),x1:Math.max(z.x1,u.x1),y0:Math.min(z.y0,u.y0),y1:Math.max(z.y1,u.y1),rim:z.rim},q=shooterSpot();
+function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())return z;const u=topOpening(player)||{x0:RP.hop.x0,x1:hopFront(),y0:RP.hop.y0,y1:RP.hop.y1};   // no frame or part measured: the hopper itself
+  // at least the whole hopper (without a measured frame the top opening is the tallest part, which on 6995 was its slide-out:
+  // the net covered only the front of the open top)
+  const H=RP.hop,c={x0:Math.min(z.x0,u.x0,H.x0),x1:Math.max(z.x1,u.x1,hopFront()),y0:Math.min(z.y0,u.y0,H.y0),y1:Math.max(z.y1,u.y1,H.y1),rim:z.rim},q=shooterSpot();
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
-  if(q){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
+  // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
+  if(q&&!(q.x>=H.x0&&q.x<=hopFront()&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
   return c;}
 function netRim(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* a flopper with nets (9128): separate nets run from each edge of the flopper down to the top of the hopper plate on that
@@ -4930,7 +4936,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[];for(cons
 // the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
 // the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
-function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot||RP.netPlain)return null;
+function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.netKeep;U.netKeep=null;if(!RP.shot||netPlain())return null;
   const tur=RP.kind==='turret',C=U.comps,node=tur?(C&&C.comp_0&&C.comp_0.node):hoodNode(mesh);
   if(!node&&tur){if(!RP.turret)return null;const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.15;return U.netKeep={cx,cy,r};}   // turret part not found: a round opening at its axis
   if(!node){const q=shooterSpot(),H=RP.hop;if(!q||!H||tur)return null;const cx=(H.x0+H.x1)/2,cy=(H.y0+H.y1)/2,dx=q.x-cx,dy=q.y-cy,k={x0:-9,x1:9,y0:-9,y1:9},m=0.12;   // no hood part found: from just before the shooter's exit

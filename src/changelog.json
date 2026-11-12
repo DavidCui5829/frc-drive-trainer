@@ -16,7 +16,8 @@
    "Chase camera: every field structure between the camera and your robot now disappears while it blocks the view: the alliance wall and driver stations, the trenches, the outpost and depot, besides the hub and towers.",
    "Imported robots: fuel no longer leaks out through the side of the hopper when intaking with the hopper almost full. Fuel the intake has carried over the hopper goes into the pile, or back out in front of the intake if there is no room. This applies to every robot.",
    "Imported turret robots: the net covers the open top again, with only a small round opening around the turret.",
-   "Robot editor: each draft has an Export button that saves it as one file (model and settings), and Import draft file loads one back, for example in another browser."
+   "Robot editor: each draft has an Export button that saves it as one file (model and settings), and Import draft file loads one back, for example in another browser.",
+   "Imported robots with a turret over the hopper (such as 6995): the net now covers the whole open top of the hopper, with a round opening only around the turret. Before, it covered just a strip at the front."
   ]
  },
  {
