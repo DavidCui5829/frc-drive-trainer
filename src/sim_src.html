@@ -6418,7 +6418,7 @@ function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
-  if(d.t==='in'){netInQueue(c,d);netBgKick();return;}
+  if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
   if(d.t==='pref'){netPref(c,d);return;}
   if(d.t==='lead'){if(ONL.server&&c===netLeader())netLeadDo(d.a,d);return;}   // a server room's leader: start / restart / end the match
   if(d.t==='bye'){try{conn.close();}catch(e){}netHostDrop(conn);}}
@@ -6483,10 +6483,12 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   return {B,H,V,base};}
 /* a driver the host has not heard from for 45 s is gone (a live page sends its controls 10 times a second, a hidden tab at least
    once a minute is not expected to drive): seated forever, a dead link kept the room from ever emptying */
-const NET_SILENT_MS=45000;
+const NET_SILENT_MS=45000,NET_IDLE_MS=10*60000;   // idle: connected but not touching the controls for 10 minutes outside a match (a tab left open)
 function netDropSilent(now){if(now-(ONL.silentAt||0)<2000)return;ONL.silentAt=now;
   for(const [conn,c] of [...ONL.conns]){const t=conn._heard||c.joinedAt||now;if(!c.joinedAt)c.joinedAt=now;if(now-t<NET_SILENT_MS)continue;
-    try{conn.send({t:'bye',why:'The host stopped hearing from this page, so your seat was freed. Join again.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}}
+    try{conn.send({t:'bye',why:'The host stopped hearing from this page, so your seat was freed. Join again.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}
+  if(!match.on)for(const [conn,c] of [...ONL.conns]){const a=c.activeAt||c.joinedAt||now;if(now-a<NET_IDLE_MS)continue;
+    try{conn.send({t:'bye',why:'You did not drive for 10 minutes, so your seat was freed for someone else. Join again any time.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}}
 function netHostTick(now){netDropSilent(now);if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<15||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,V,base}=snapBuild();const n=base.n;   // every frame, up to 60 a second (30 until build 1.414: joiners drew fuel and the other robots a third further behind)
   for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=r==='relay'&&['blocked','hidden','quiet'].includes(c.theirWhy)&&!['blocked','quiet'].includes(w)?c.theirWhy:w;}});}
   ONL.seq++;base.k=ONL.seq;let kf=ONL.kf;

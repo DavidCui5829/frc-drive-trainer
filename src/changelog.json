@@ -33,7 +33,10 @@
    "Fixed flashing: when Auto graphics changed the render resolution, it could show a blank frame. It now changes before drawing, and stops stepping the resolution up and down on a computer that is near the limit.",
    "Graphics: Auto switches to the faster shading by itself if the game is still slow at its lowest resolution. Low no longer draws parts of the field black.",
    "Imported robots: the net no longer drops down to the bottom of a slid-out intake. It only attaches to parts near the top of the robot.",
-   "Imported robots with a sliding intake, such as 6995: the front edge of the hopper net is fixed to the intake and moves out and back in with it."
+   "Imported robots with a sliding intake, such as 6995: the front edge of the hopper net is fixed to the intake and moves out and back in with it.",
+   "6995 (and imports like it) can start under the trench when its intake faces away from the trench arm. The game checks which parts stand above the trench opening (the stowed intake's lip) and lets the rest of the robot go under.",
+   "Imported robots: the front of the hopper net is fixed to the intake's back edge and moves with it. It stops at the frame when the intake is out, and no longer stretches over the carpet.",
+   "Online rooms: a player who hasn't touched the controls for 10 minutes outside a match loses their seat, with a message saying why, so tabs left open no longer fill rooms. Players whose connection died were already removed after 45 seconds."
   ]
  },
  {
