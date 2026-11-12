@@ -2609,7 +2609,7 @@ function stepShooter(dt){
   // it (after driving and stopping the first fuel went out at the edge of the tolerance while it was still turning)
   const settled=turret||Math.hypot(b.vx,b.vy)>0.3||Math.abs(b.w||0)<1.0;
   const ready=RS.shoot&&zoneOK&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg&&settled;
-  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':!zoneOK?'outside the alliance zone (G407)':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
+  SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':!zoneOK?'outside the alliance zone':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;
   // (9995 used to reverse its rollers to unjam; with a full hopper that cost more time than it saved, so it is gone)
   RS.feeding=RS.firing;
@@ -3066,7 +3066,7 @@ function stepPlanTimer(){if(planTask&&planTask.timer&&mode===planTask.mode&&simT
 const DEF_LV={easy:{react:0.35,look:0.2,lead:0.3,ram:1.2,guard:false,slack:0.6},
   normal:{react:0.15,look:0.5,lead:0.55,ram:2.0,guard:true,slack:0.3},
   hard:{react:0.05,look:0.9,lead:0.8,ram:2.6,guard:true,slack:0.1}};
-const PIN_SEP=1.83,PIN_T=3,FOUL_PTS={minor:5,major:15};
+const PIN_SEP=1.83,PIN_T=3,PIN_FREE=0.3,PIN_MOVE=0.9,PIN_FREE_T=1,FOUL_PTS={minor:5,major:15};
 const DEF={seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null,grid:null,gridSd:null,gridR:0};
 function defLv(){return DEF_LV[S.defLevel]||DEF_LV.normal;}
 function resetDefender(){Object.assign(DEF,{seen:null,seenT:-9,push:0,pin:null,ppin:null,path:null,pathT:-9,pathGoal:null});}
@@ -3183,22 +3183,29 @@ const refOf=b=>refBots().find(r=>r.b===b);
 // has no fouls (nothing called, shown or counted; the defender still keeps its pin count to back off in time).
 // window.__refSolo turns them on in single player for the referee tests.
 const refOn=()=>!!SPLIT&&!(SPLIT.online&&ONL.fouls===false)||!!window.__refSolo;   // an online room's host can turn fouls off (netSetFouls)
+// what each foul is called on screen (drivers do not know the manual's rule numbers; the numbers stay in the code and on the wire)
+const FOUL_NAME={G403:'Center line',G407:'Out of zone',G408:'Hub fuel',G418:'Pin',G420:'Tower contact'};
+const foulName=rule=>FOUL_NAME[rule]||'Foul';
 function foul(kind,rule,why,al,who,r){if(!refOn())return;const pts=FOUL_PTS[kind],to=al==='red'?'blue':'red',live=match.on&&!match.over;
   GAME.foulN[al]++;if(live)GAME.foulAl[to]+=pts;
-  const msg=(kind==='major'?'Major':'Minor')+' foul · '+rule+' '+why+' · '+who+(live?' · +'+pts+' '+to:'');REF.last=msg;
+  const msg=(kind==='major'?'Major':'Minor')+' foul · '+foulName(rule)+': '+why+' · '+who+(live?' · +'+pts+' '+to:'');REF.last=msg;
   // a referee's flag over the robot that committed it (in its alliance colour), instead of a text pop-up
   const k=r?refKey(r):null;if(k)refFlag(k,al,kind,rule);
   if(ONL.role==='host')netBroadcast({t:'foul',m:msg,k,al,kind,rule});}
 /* G418 PIN 3-count, one counter per pinning robot. A robot is PINNED when an opponent holds it still against the field
    (wall, hub, trench, tower: contact with the field in the last 0.25 s), not when it is merely shoved across the carpet.
-   The count pauses while the robots are 72 in (1.83 m) apart or either has moved 72 in from where the PIN started, and
-   ends once that has lasted 3 s. Over 3 s: MINOR FOUL, then a MAJOR FOUL for every further 3 s. */
+   The count pauses while the robots are 1 ft (PIN_FREE, 30 cm) apart or either has moved 3 ft (PIN_MOVE) from where the PIN
+   started, and ends once that has lasted 1 s (PIN_FREE_T). It used to take 72 in (1.83 m) apart for 3 s, so a pin barely
+   broken off kept counting. Over 3 s pinned: MINOR FOUL, then a MAJOR FOUL for every further 3 s. */
 function pinCount(pn,pinning,gap,A,B,dt,al,who,why,rec){
   if(!pn&&pinning)pn={t:0,px:A.x,py:A.y,dx:B.x,dy:B.y,sepT:0,movT:0,n:0,out:false};
-  if(!pn)return null;const sep=gap>=PIN_SEP,mov=Math.hypot(A.x-pn.px,A.y-pn.py)>=PIN_SEP||Math.hypot(B.x-pn.dx,B.y-pn.dy)>=PIN_SEP;
-  pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;if(pn.sepT>PIN_T||pn.movT>PIN_T)return null;
+  if(!pn)return null;const sep=gap>=PIN_FREE,mov=Math.hypot(A.x-pn.px,A.y-pn.py)>=PIN_MOVE||Math.hypot(B.x-pn.dx,B.y-pn.dy)>=PIN_MOVE;
+  pn.sepT=sep?pn.sepT+dt:0;pn.movT=mov?pn.movT+dt:0;if(pn.sepT>PIN_FREE_T||pn.movT>PIN_FREE_T)return null;
   if(!sep&&!mov){pn.t+=dt;const due=pn.t>PIN_T?1+Math.floor((pn.t-PIN_T)/PIN_T):0;while(pn.n<due){foul(pn.n?'major':'minor','G418',why,al,who,rec);pn.n++;}}
   return pn;}
+// any part of this robot's frame (centre or a corner) over a BUMP
+function onBump(b){if(!FMAP.ready)return false;if(bumpAt(b.x,b.y)>0.005)return true;const c=Math.cos(b.th),s=Math.sin(b.th);
+  for(const [sx,sy] of [[1,1],[1,-1],[-1,1],[-1,-1]]){const lx=sx*b.hx,ly=sy*b.hy;if(bumpAt(b.x+lx*c-ly*s,b.y+lx*s+ly*c)>0.005)return true;}return false;}
 // is this robot pushing toward B? the defender by its own command, a driver by its stick (field frame for its alliance)
 function pushingInto(r,B){if(r.def)return DEF.push>0.15;const st=r.c?r.c.stick:stick,op=r.al==='red'?Math.PI:0,sx=-st.ly,sy=-st.lx,
   fx=sx*Math.cos(op)-sy*Math.sin(op),fy=sx*Math.sin(op)+sy*Math.cos(op),ux=B.x-r.b.x,uy=B.y-r.b.y,ul=Math.hypot(ux,uy)||1;return (fx*ux+fy*uy)/ul>0.3;}
@@ -3210,7 +3217,8 @@ function refStep(dt){if(SPLIT&&(SPLIT.replay||SPLIT.client))return;const R=refBo
   for(const r of R){const across=auto&&acrossCenter(r.b,r.al);if(refEdge('x'+r.b.rid,across))foul('major','G403','crossed the center line in auto',r.al,r.who,r);}
   for(const A of R)for(const B of R){if(A===B||A.al===B.al)continue;const a=A.b,b=B.b,gap=botGap(a,b),touch=gap<0.04,k=a.rid+'>'+b.rid;
     // G418: A pins B (each ordered pair has its own count)
-    const pn=pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s',A);
+    // not on the BUMP: a robot held there (by a robot on or beside the bump) is not pinned, and a count already running stops
+    const pn=onBump(a)||onBump(b)?null:pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s',A);
     if(pn)REF.pins.set(k,pn);else REF.pins.delete(k);
     if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A,B};
     // G420: A touches B while B is on its own TOWER in the last 30 s, whoever started the contact
@@ -3250,7 +3258,7 @@ function refPinTex(n,al){return refSigTex('p'+n+al,g=>{g.beginPath();g.arc(128,1
   g.fillStyle='#141414';g.textAlign='center';g.textBaseline='middle';g.font='800 36px system-ui,sans-serif';g.fillText('PIN',128,62);g.font='800 136px system-ui,sans-serif';g.fillText(String(n),128,150);});}
 function refFlagTex(al,kind,rule){return refSigTex('f'+al+kind+rule,g=>{g.fillStyle='#e8e8e8';g.fillRect(22,8,13,240);g.fillStyle=REF_COL[al];
   g.beginPath();g.moveTo(35,14);g.bezierCurveTo(110,-6,170,40,246,18);g.lineTo(246,150);g.bezierCurveTo(170,172,110,126,35,146);g.closePath();g.fill();
-  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='800 44px system-ui,sans-serif';g.fillText(kind==='major'?'MAJOR':'MINOR',140,58);g.font='800 40px system-ui,sans-serif';g.fillText(rule,140,108);});}
+  g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='800 44px system-ui,sans-serif';g.fillText(kind==='major'?'MAJOR':'MINOR',140,58);const nm=foulName(rule).toUpperCase();let fs=40;g.font='800 '+fs+'px system-ui,sans-serif';while(fs>22&&g.measureText(nm).width>196){fs-=2;g.font='800 '+fs+'px system-ui,sans-serif';}g.fillText(nm,140,108);});}
 function refSprite(cx){const s=new THREE.Sprite(new THREE.SpriteMaterial({depthTest:false,depthWrite:false,transparent:true,sizeAttenuation:false}));s.renderOrder=999;s.center.set(cx,0);s.visible=false;REFUI.g.add(s);return s;}
 // the robot's height from its profile (the model's own bounds include far-away helper parts)
 function refTop(k){const P=k==='me'?(SPLIT?null:RP):k==='def'?null:(k[0]==='n'?SPLIT.c.find(x=>x.netId===+k.slice(1)):SPLIT.c[+k.slice(1)])?.RP;return P&&(P.heightCAD||P.height)||0.62;}
@@ -5212,7 +5220,7 @@ let fpsN=0,fpsT=performance.now();
 function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?null:REF.show;
   if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),me=R.A.me,them=R.B.me;
   el.className='hud panel'+(me?' me':'');
-  el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 6 ft (1.83 m)':'the pinning robot must back off by 3'}</small>`;el.hidden=false;}
+  el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
 function updateHud(now){pinHud();
   fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
   if(now-lastHud<80)return;lastHud=now;

@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-11-12",
+  "title": "Fairer fouls",
+  "items": [
+   "Holding a robot on the bump is no longer a pin, and a pin count already running stops when either robot is on the bump.",
+   "A pin count now resets once the pinning robot backs off about 1 ft (30 cm), or either robot moves 3 ft, for 1 second. It used to take 6 ft apart for 3 seconds.",
+   "Fouls are shown by name (Pin, Tower contact, Center line, Out of zone, Hub fuel) instead of rule numbers such as G418."
+  ]
+ },
+ {
   "date": "2026-11-11",
   "title": "Lighter on your computer, robots change in the room",
   "items": [
