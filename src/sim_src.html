@@ -6750,8 +6750,9 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
       const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x+(q.ox||0)-o.x)*sm;o.y+=(q.y+(q.oy||0)-o.y)*sm;
       // gliding back to the host's copy (which at high ping can still sit inside this page's robot): drawn outside the bumper
       if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
-    // as drawn (after steering and blending), a ball simulated here never sits inside another ball (draw only)
-    for(let pass=0;pass<2;pass++)for(const o of C){if(!o.lc)continue;for(const b of reach){if(b===o)continue;const dx=o.x-b.x,dy=o.y-b.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-12)continue;const d=Math.sqrt(d2),pen=2*BALL_R-d;if(pen<0.01)continue;
+    // as drawn (after steering and blending), a ball simulated here never sits inside another ball (draw only); six rounds, as
+    // a ball drawn with what is left of a rollback correction pushes along a whole row (two rounds left 9 cm overlaps there)
+    for(let pass=0;pass<6;pass++)for(const o of C){if(!o.lc)continue;for(const b of reach){if(b===o)continue;const dx=o.x-b.x,dy=o.y-b.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-12)continue;const d=Math.sqrt(d2),pen=2*BALL_R-d;if(pen<0.01)continue;
       const f=b.lc?0.5:1;o.x+=dx/d*pen*f;o.y+=dy/d*pen*f;if(b.lc){b.x-=dx/d*pen*0.5;b.y-=dy/d*pen*0.5;}}
       {const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}}   // and never inside the bumper
   for(const o of cand){o.pdT=dt;o.pdX=o.x;o.pdY=o.y;o.pdHX=o.hX;o.pdHY=o.hY;o.pdF=NET_FUEL_F;}}
