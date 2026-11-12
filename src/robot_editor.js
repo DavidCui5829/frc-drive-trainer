@@ -430,13 +430,15 @@ function turretOffset(exit,turret){if(Number.isFinite(exit.offset))return exit.o
   // -0.020 m; the hood's front edge gave 0.143)
   if(exit.method==='hood opening estimate')return 0;const d=exit.x-turret.pivot[0],s=Number.isFinite(exit.dirX)&&Math.abs(exit.dirX)>0.2?Math.sign(exit.dirX):1;return d*s;}
 const HUB_HALF=0.597;function hubGap(){return HUB_HALF+((E.M&&E.M.hx)||(E.draft&&E.draft.profile&&E.draft.profile.hx)||0.43);}
+// the robot has parts that move with the intake (a kicker bar, a hopper wall: 'Other' mechanisms): the CAD being edited, or a reopened draft's profile
+function intakeParts(){if(E.src)return E.mechs.some(m=>!MT[m.type].game&&m.drive==='intake');const P=E.draft&&E.draft.profile;return !!(P&&(P.mechs||[]).some(m=>m.drive==='intake'));}
 function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]],M=E.M||{},sh=T.shot||{},L=2*(M.hx||0.42),W=2*(M.hy||0.42),mass=E.vals&&E.vals.mass||T.mass,C=E.src&&E.hopperRegion,A=T.agitation||{};
   const H=T.hop||{},N=T.netZone||{},x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,closed=E.src?(E.topCover||0)>0.8&&!E.flopper:!!T.noNet&&!T.openTop,topMode=closed?'closed':E.src?(E.flopper?'flopper':'open'):(T.flopper?'flopper':T.openTop?'open':'net'),
     exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?turretOffset(exit,primary):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
-  return {top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+  return {kickOut:!!T.intakeLatch,top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
@@ -508,6 +510,7 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
     <div class="mhint">${v.top==='flopper'?(E.flopSolid!=null?`Flopper: the parts over the hopper above the trench opening (0.565 m) fold down; the robot is ${E.flopSolid.toFixed(3)} m tall without them${E.flopSolid>0.5652?' (still taller than the trench: something else sticks up)':''}. ${E.flopper?'Found in the CAD.':''}`:'Flopper: nothing stands above the trench opening over the hopper, so it never has to fold.'):v.top==='net'?'Net: fuel can pile above the rim into a net.':v.top==='open'?'Open: nothing over the fuel; a heaped pile can spill.':'Closed: a solid roof over the hopper.'}</div>
     ${v.top==='flopper'?`<div class="mseg2 small"><span class="lb">Nets from the flopper to the plates</span><button data-flopnet="0" aria-pressed="${!v.flopNet}">No</button><button data-flopnet="1" aria-pressed="${!!v.flopNet}" title="Nets from each edge of the flopper down to the top of the hopper plate on that side, slanted where the plate is lower or further out. No net on the shooter side.">Yes</button></div>`:''}
     <div class="mseg2 small"><span class="lb">Colours</span><button data-fin="1" aria-pressed="${v.finish}">Real finishes</button><button data-fin="0" aria-pressed="${!v.finish}">CAD colours</button></div>`+
+    (intakeParts()?`<div class="mseg2 small"><span class="lb">Parts that move with the intake</span><button data-kick="0" aria-pressed="${!v.kickOut}" title="They go out and back in with the intake">Follow the intake</button><button data-kick="1" aria-pressed="${!!v.kickOut}" title="A kicker bar or hopper wall: out after the first intake press and out for the rest of the match">Stay out after the first intake</button></div>`:'')+
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
     (k==='dumper'&&v.agitate&&slidingHopper()?`<div class="mseg2 small"><span class="lb">Sliding hopper</span><button data-agit-hopper="0" aria-pressed="${!v.agitHopper}">Stays out</button><button data-agit-hopper="1" aria-pressed="${!!v.agitHopper}">Agitates with the intake</button></div>`:'')+
@@ -526,7 +529,7 @@ function wire(P){
   const q=(s,f)=>P.querySelectorAll(s).forEach(f);
   q('#riPickDir',b=>b.onclick=()=>$('riDirIn').click());q('#riPickPose',b=>b.onclick=()=>$('riPoseIn').click());q('#riPickFile',b=>b.onclick=()=>$('riFileIn').click());
   q('[data-open]',b=>b.onclick=()=>openDraft(b.dataset.open));q('[data-del]',b=>b.onclick=()=>delDraft(b.dataset.del));q('[data-exp]',b=>b.onclick=()=>exportDraft(b.dataset.exp));
-  {const ib=$('riImpDraft'),inp=$('riImpFile');if(ib&&inp){ib.onclick=()=>inp.click();inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.value='';if(f)importDraft(f);};}}
+  {const ib=$('riImpDraft'),inp=$('riImpFile');if(ib&&inp){ib.onclick=()=>inp.click();inp.onchange=()=>{const f=inp.files&&inp.files[0];inp.value='';if(f)importDraft(f).then(k=>{if(k)openDraft(k);});};   /* imported: opened right away, as the Open button would */}}
   q('[data-up]',b=>b.onclick=()=>{E.orient.up=b.dataset.up;reframe();});
   q('[data-yaw]',b=>b.onclick=()=>{E.orient.yaw=+b.dataset.yaw;E.orient.userYaw=true;reframe();});
   q('input[data-m]',i=>i.onchange=()=>{const x=parseFloat(i.value);if(isFinite(x))E.over[i.dataset.m]=x;else delete E.over[i.dataset.m];view3d();});
@@ -555,6 +558,7 @@ function wire(P){
   q('[data-fin]',b=>b.onclick=()=>{E.vals.finish=b.dataset.fin==='1';render();});
   q('[data-top]',b=>b.onclick=()=>{E.vals.top=b.dataset.top;E.vals.closed=E.vals.top==='closed';render();});
   q('[data-flopnet]',b=>b.onclick=()=>{E.vals.flopNet=b.dataset.flopnet==='1';render();});
+  q('[data-kick]',b=>b.onclick=()=>{E.vals.kickOut=b.dataset.kick==='1';render();});
   q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
   q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
   q('[data-agit-hopper]',b=>b.onclick=()=>{E.vals.agitHopper=b.dataset.agitHopper==='1';render();});
@@ -827,6 +831,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   // everything else moves with the intake, the shooting hood or not at all
   const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
   if(gen.length)P.mechs=gen;
+  if(v.kickOut&&(P.mechs||[]).some(m=>m.drive==='intake'))P.intakeLatch=true;else delete P.intakeLatch;   // parts moved by the intake stay out once it has been out
   return P;}
 /* ---------------- drafts ---------------- */
 // Values-only edits reuse the processed geometry. Everything that changes its frame, ownership, hinges or materials
@@ -853,7 +858,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
-  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;if(P.flopper&&v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.kickOut&&(P.mechs||[]).some(m=>m.drive==='intake'))P.intakeLatch=true;else delete P.intakeLatch;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;if(P.flopper&&v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;
@@ -1022,6 +1027,7 @@ buildScreen();
 window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
   let C=mesh.userData.riN;if(!C){C=mesh.userData.riN={};mesh.traverse(o=>{if(/^(mech_\d+|tur_\d+(_hood)?)$/.test(o.name))C[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});}
   const sh=P.shot||{},u={intake:P.kind==='turret'?clamp(RS.slide||0,0,1):clamp(RS.deploy||0,0,1),shoot:clamp(RS.hood||0,0,1),static:0};
+  if(P.intakeLatch)u.intake=RS.intakeOut=Math.max(RS.intakeOut||0,u.intake);   // kicker bars and the like: out once the intake has been out, until the match is reset (resetMech)
   for(const m of P.mechs||[]){const c=C[m.n];if(!c)continue;const k=(u[m.drive]||0)*m.travel*(m.sign||1);
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}
   (P.turrets||[]).forEach((T,i)=>{if(!i)return;const st=RS.tur&&RS.tur[i-1],c=C['tur_'+i],hc=C['tur_'+i+'_hood'];

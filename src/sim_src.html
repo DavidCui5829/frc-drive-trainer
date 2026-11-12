@@ -1015,7 +1015,11 @@ const NET={h:0.24};
 // the team's own hand-set nets only: an imported robot copied the flag from the robot it was based on (6995's net then covered a
 // 13 cm strip of its hopper's open top)
 const netPlain=()=>!!RP.netPlain&&!(RP._draft||RP._community||RP._room);
-function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);if(netPlain()||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
+/* how far fuel stuffed into the hopper can push the net up above the rim. At rest the net lies flat on the rim (it is drawn over
+   the fuel), never above the robot; stuffed, it bulges like a real cargo net: that is what lets a robot hold 100+ (6995 held 66
+   with the net held flat at the rim of a robot whose rim is its top) */
+function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);return h;
+  if(netPlain()||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
   const top=RP._base?RP._base.height:RP.height;return Number.isFinite(top)?clamp(Math.min(h,top-netRim()),0.005,0.6):h;}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
@@ -1085,7 +1089,12 @@ function tentW(t,x,y){const g=Math.min(t.skip.b?9:(x-t.ox0)/Math.max(1e-3,t.ix0-
 function tentFace(t,x,y){if(t.skip.b&&x<t.ix0||t.skip.f&&x>t.ix1)return -1;const g=[t.skip.b?9:(x-t.ox0)/Math.max(1e-3,t.ix0-t.ox0),t.skip.f?9:(t.ox1-x)/Math.max(1e-3,t.ox1-t.ix1),(y-t.oy0)/Math.max(1e-3,t.iy0-t.oy0),(t.oy1-y)/Math.max(1e-3,t.oy1-t.iy1)];
   let k=-1,m=1;for(let i=0;i<4;i++)if(g[i]<m){m=g[i];k=i;}return k;}
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
-function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netZone();let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
+/* the net over the hopper for the fuel under it: an import's net is its cover (the whole open top, netCover), and it does not
+   bulge where a part of the robot fills the top (netMask); the team's robots: their net zone. Kept per slide (every fuel, every step) */
+function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const sl=netSlides()?(RS.slide||0):0,C=RS._ceilZ;let c;
+  if(C&&C.sl===sl&&C.P===RP&&C.m===(RP._netMask!==undefined))c=C.c;else{c=netCover();RS._ceilZ={sl,P:RP,c,m:RP._netMask!==undefined};}
+  if(!c)return null;const m=RP._netMask;return m&&maskAt(m,x,y)?null:c;}
+function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netCeilZone(x,y);let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
   if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
     if(d>0){const edge=d<R?z.rim-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(top,Math.min(edge,z.rim-R+(R+netHeight())*dome));}}
@@ -1920,7 +1929,7 @@ function hopSlap(o,F,th,w,last,loose=false,contactDt=.004){const rx=o.hx-F.px,rz
 // lane mouth is never waiting); 2910 (34/s over 4 lanes) inherited 5829's 1.8 m/s floor and starved at ~22/s
 function feedSpeed(){const n=RP.kind==='dumper'&&RP.dump?RP.dump.lanes.length:1;return (RP.shot?RP.shot.rate:12)/Math.max(1,n)*4*BALL_R;}
 function hopFloorNear(x){return Math.max(hopFloor(x-0.06),hopFloor(x),hopFloor(x+0.06));}
-function hopFloor(x){const H=RP.hop,f=(H.ext&&x>=H.ext.from)?H.ext.floor:H.floor,c=RS.cadHopper?.length?cadFloorAt(x):null;return c!=null&&c>f?c:f;}
+function hopFloor(x){const H=RP.hop,f=(H.ext&&x>=H.ext.from)?H.ext.floor:H.floor,c=RS.cadHopper?.length?cadFloorAt(x):null;return c!=null&&c>0?c:f;}   // an import's floor is its CAD's where it has one, higher or lower than the configured one
 function hopFree(x,y,z){const m=(2*BALL_R*0.92)**2;for(const o of RS.hb){const dx=o.hx-x,dy=o.hy-y,dz=o.hz-z;if(dx*dx+dy*dy+dz*dz<m)return false;}return true;}
 // A shared powered channel joins the deployed intake to the hopper. Its floor rises inward through the gap
 // between the outer intake and bumper/kicker; fuel keeps the same position and velocity across ownership changes.
@@ -2021,6 +2030,9 @@ function hopSpot(ly){const H=RP.hop,E=H.entry,R=BALL_R;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
   const zs=[E.z,zt];if(tentGeo())zs.push(zt+0.02,zt+0.04,zt+0.06);else if(netZone()||RP.openTop)zs.push(zt+0.08,zt+0.16,zt+0.24);   // under a flopper's nets: up to the flopper itself   // an open top heaps too (and the heap can spill)
   outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
+  /* an import full along the intake's row from the top: the fuel settles into the free space further in and down (the hopper
+     around and under a turret, 6995: it held 66 of the ~120 its CAD has room for). Checked against its CAD and the pile */
+  if(!spot&&cadWalls())deep:for(let z=zt-0.075;z>=H.floor-0.1;z-=0.05)for(let x=f-R;x>=H.x0+R;x-=0.05)for(let y=H.y0+R+0.01;y<=H.y1-R-0.01;y+=0.05){if(z<hopFloor(x)+R||x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!hopFree(x,y,z)||RS.cadHopper.some(c=>shooterFuelDistance(c,x,y,z)<R+0.004))continue;spot=[x,y,z];break deep;}
   return spot;}
 // fuel carried: in the hopper and staged in the shooter tower
 function heldSync(){let n=RS.hb.length;if(RS.feedQ)for(const o of RS.feedQ)if(o.staged)n++;RS.held=n;}
@@ -2226,10 +2238,10 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
        the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
        Only what reaches past the bumper counts */
     /* intake-driven parts: their surface above the trench opening, where they are now (intakeHiPts); the rest: the body height */
-    {const P=intakeSurface(c.F),e=c.pose.elements,driven=c.F.name==='comp_1'||!!c.intakeJoints?.length;if(!P&&rest)miss=true;   // a part without a measured surface: its height is unknown, the robot keeps its CAD height
+    {const P=intakeSurface(c.F),e=c.pose.elements,driven=c.F.name==='comp_1'||!!c.intakeJoints?.length,hv=(c.F.VS||0.008)/2;   // samples are voxel centres: a surface can stand half a voxel higherif(!P&&rest)miss=true;   // a part without a measured surface: its height is unknown, the robot keeps its CAD height
       if(P&&(driven||rest))for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];
-      if(!driven){if(pz>bodyTop)bodyTop=pz;continue;}if(pz>inTop)inTop=pz;if(pz<=TRENCH_CLEAR)continue;const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),k=Math.round(px/.025)*10000+Math.round(py/.025),o=hiCell.get(k);
-      if(o){if(pz>o[2])o[2]=pz;}else{const r=[px,py,pz];hiCell.set(k,r);hi.push(r);}}}
+      if(!driven){if(pz+hv>bodyTop)bodyTop=pz+hv;continue;}if(pz+hv>inTop)inTop=pz+hv;if(pz+hv<=TRENCH_CLEAR)continue;const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),k=Math.round(px/.025)*10000+Math.round(py/.025),o=hiCell.get(k);
+      if(o){if(pz+hv>o[2])o[2]=pz+hv;}else{const r=[px,py,pz+hv];hiCell.set(k,r);hi.push(r);}}}
     if(c.intakeJoints?.some(j=>j.m.rate!=='hopper')&&c.F.bounds){const e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity},P=intakeSurface(c.F),fx=(player.hx||RP.hx||0.4)-0.03;
       const pts=P||(()=>{const B=c.F.bounds,o=[];for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]])o.push(x,y,z);return o;})();
       for(let i=0;i<pts.length;i+=3){const x=pts[i],y=pts[i+1],z=pts[i+2],px=e[0]*x+e[4]*y+e[8]*z+e[12];if(P&&px<fx)continue;const py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}
@@ -2272,8 +2284,8 @@ function hopperCADContact(o){const C=RS.cadHopper;if(!C||!C.length||o.bag)return
 // the hopper floor along its length, from the same CAD (2 cm steps; the median of five points across, so a bar or a
 // roller gap does not count): where it is higher than the configured floor (an inclined feeder), that is the floor
 function cadFloorAt(x){const C=RS.cadHopper;if(!C||!C.length)return null;const H=RP.hop,key=RS.cadKey+'|'+H.floor+'|'+H.x0+'|'+hopFront();let P=RS.cadFloor;
-  if(!P||P.key!==key){const x0=H.x0,x1=hopFront(),n=Math.max(2,Math.round((x1-x0)/0.02)+1),z=new Float32Array(n),w=(H.y1-H.y0)/2,cy=(H.y0+H.y1)/2;
-    for(let i=0;i<n;i++){const xx=x0+(x1-x0)*i/(n-1),hits=[];for(const f of [-0.6,-0.3,0,0.3,0.6]){const yy=cy+f*w;for(let zz=H.floor+0.12;zz>=H.floor-0.02;zz-=0.005){let d=9;for(const c of C)d=Math.min(d,shooterFuelDistance(c,xx,yy,zz));if(d<0.006){if(zz<H.floor+0.115)hits.push(zz);break;}}}   // solid from the top of the scan: a wall or the shooter, not a floor
+  if(!P||P.key!==key){const x0=H.x0,x1=hopFront(),n=Math.max(2,Math.round((x1-x0)/0.02)+1),z=new Float32Array(n),w=(H.y1-H.y0)/2,cy=(H.y0+H.y1)/2,lo=Math.max((RP.belly||0.03)+0.02,H.floor-0.15);   // down to just above the belly: a floor lower than the configured one counts too (6995's at 0.11 m, configured 0.195 m)
+    for(let i=0;i<n;i++){const xx=x0+(x1-x0)*i/(n-1),hits=[];for(const f of [-0.6,-0.3,0,0.3,0.6]){const yy=cy+f*w;for(let zz=H.floor+0.12;zz>=lo;zz-=0.005){let d=9;for(const c of C)d=Math.min(d,shooterFuelDistance(c,xx,yy,zz));if(d<0.006){if(zz<H.floor+0.115)hits.push(zz);break;}}}   // solid from the top of the scan: a wall or the shooter, not a floor
       hits.sort((a,b)=>a-b);z[i]=hits.length>=3?hits[hits.length>>1]:-1;
       // no floor of its own here (2910's sliding front section: the intake fills the opening below it): the floor is
       // the lower edge of the side panels, so fuel never hangs below the walls
@@ -2407,7 +2419,7 @@ function hubLive(al){return hubPhase().active[al]||simTime-HUBDEACT[al]<3;}
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){if(player.barJam)player.barJam.clear();RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
+function resetMech(){if(player.barJam)player.barJam.clear();RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.intakeOut=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half

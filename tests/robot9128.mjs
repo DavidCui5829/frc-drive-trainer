@@ -7,13 +7,16 @@ const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendo
 const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--js-flags=--max-old-space-size=6144']});
 const page=await browser.newPage({viewport:{width:900,height:700}}),errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
-  await page.route('**/*',r=>{const u=r.request().url();if(u.includes('/cad-fixture/'))return r.fulfill({path:path.resolve('assets',u.endsWith('/rest')?'FRC V6.2 Worlds Retracted (1).glb':'FRC V6.2 Worlds Extended (1).glb'),contentType:'model/gltf-binary'});
-    for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});
+  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});
     return /^(file|blob|data):/.test(u)?r.continue():r.abort();});
   await page.addInitScript(()=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off'}));});
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
+  // the two CAD exports go in through the editor's file picker (a page opened from file:// cannot fetch() them)
+  await page.evaluate(()=>{nav('robots');$('rImport').click();});
+  await page.setInputFiles('#riFileIn',[['rest','FRC V6.2 Worlds Retracted (1).glb'],['moved','FRC V6.2 Worlds Extended (1).glb']].map(([n,f])=>({name:n+'.glb',mimeType:'model/gltf-binary',buffer:fs.readFileSync(path.resolve('assets',f))})));
+  await page.waitForFunction(()=>RI_EDITOR.pose&&!RI_EDITOR.busy&&RI_EDITOR.mechs.some(m=>m.pose),null,{timeout:900000});await page.waitForTimeout(2000);await page.waitForFunction(()=>!RI_EDITOR.busy,null,{timeout:600000});
   const result=await page.evaluate(async()=>{
- nav('robots');$('rImport').click();const files=await Promise.all(['rest','moved'].map(async n=>new File([await(await fetch('/cad-fixture/'+n)).arrayBuffer()],n+'.glb')));await __ri.readFiles(files);__ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);
+ __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);
  Object.assign(RI_EDITOR.vals,{team:'9128',name:'9128 containment regression',closed:false,top:'flopper',flopNet:true,cap:49,hubMin:1.6,hubMax:5});if(!await __ri.saveDraft())throw Error($('riStatus').textContent);await __ri.startTest();paused=true;closeMenu();
  const P=player;Object.assign(P,{x:8,y:4,th:0,vx:0,vy:0,w:0,tz:0,pitch:0,roll:0});resetMech();hopClear();balls=[];RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;updateApp();cadFuelPose();
  window.__exportProfile=JSON.parse(JSON.stringify(RP,(k,v)=>k.startsWith('_')?undefined:v));

@@ -18,5 +18,11 @@ try{
     await new Promise(ok=>swapRobot(key,ok));return {key,robot:S.robot,name:RINFO[key]&&RINFO[key].name,tris:(await riGet('drafts',key)).tris,model:!!(PV.models['draft:'+key]||ROBOT3D)};},file.json);
   assert.equal(got.robot,got.key);assert.equal(got.name,'Exported draft');assert.equal(got.tris,file.tris);assert.ok(got.model);
   const bad=await B.evaluate(async()=>{const k=await __riDraftIO.importDraft(new File(['{"format":"nope"}'],'x.json'));return [k===undefined,$('riStatus').textContent];});assert.ok(bad[0]&&/not a robot draft/.test(bad[1]));
+  // picked with the Import draft file button: imported and opened in the editor right away
+  const tmp=path.resolve('tests/.draftio-pick.draft.json');await fs.writeFile(tmp,file.json);
+  try{await B.evaluate(()=>{nav('robots');$('rImport').click();});await B.waitForSelector('#riImpFile',{state:'attached',timeout:30000});
+    await B.setInputFiles('#riImpFile',tmp);await B.waitForFunction(()=>RI_EDITOR.draft&&RI_EDITOR.step===3&&/Exported draft/.test(RINFO[RI_EDITOR.key]?.name||RI_EDITOR.vals?.name||''),null,{timeout:60000});
+    const opened=await B.evaluate(()=>({step:RI_EDITOR.step,key:RI_EDITOR.key,name:RI_EDITOR.vals&&RI_EDITOR.vals.name}));assert.equal(opened.step,3);assert.ok(opened.key&&opened.key!==got.key,'a new draft, opened');}
+  finally{await fs.rm(tmp,{force:true});}
   assert.deepEqual(errors,[]);console.log(JSON.stringify({bytes:file.json.length,got}));console.log('PASS draft export/import between browsers ERRORS []');
 }finally{await browser.close();}

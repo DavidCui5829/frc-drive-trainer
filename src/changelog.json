@@ -20,7 +20,10 @@
    "Imported robots: the hopper net now covers only the open part of the top, the places where fuel could actually fall out. It leaves out anything solid there, such as a turret assembly or the robot's solid back. On 6995 the net now covers the front of the hopper and the open channels beside the turret, instead of just a strip at the front.",
    "Imported robots: a robot whose intake is the only part too tall for the trench now drives under it with the intake extended. A stowed intake still hits the trench bar, and a robot still can't start a match under the trench with its intake stowed. Example: 6995's intake stands 0.595 m stowed but only 0.536 m extended, and the rest of the robot is 0.555 m, under the 0.565 m trench.",
    "The field looks like the original again: sharp edges on the trench, towers, walls and hub, and the arena lights reflecting in the Lexan and metal. The simpler shading now applies only to robots and fuel. Earlier it had rounded off the field's edges.",
-   "Imported robots: the hopper net no longer stretches out over a sliding intake unless the hopper itself slides out with it. On 6995 the net now stops at the frame."
+   "Imported robots: the hopper net no longer stretches out over a sliding intake unless the hopper itself slides out with it. On 6995 the net now stops at the frame.",
+   "Importing a draft file now opens the robot straight away.",
+   "Imported robots hold much more fuel. The hopper floor is now read from the CAD, and fuel fills free space deeper in the hopper, such as under a turret. A stuffed net bulges up like a real one. 6995 now holds its full 120 instead of 66.",
+   "Robot builder: a new setting, \"Parts that move with the intake: Stay out after the first intake\", for kicker bars and hopper walls that deploy once and stay out for the rest of the match. It also works on reopened and imported drafts."
   ]
  },
  {

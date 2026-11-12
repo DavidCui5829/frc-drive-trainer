@@ -45,8 +45,10 @@ R.drive = await page.evaluate(() => { const P = player, f = v => +(+v).toFixed(3
   return o; });
 R.capacity=await page.evaluate(()=>{hopClear();balls=[];RS.deploy=1;RS.slide=0;RS.rollersOn=false;RS.feeding=false;RS.nearBar=false;
   for(let i=0;i<800&&RS.held<55;i++){const o={st:'floor',q:new THREE.Quaternion()};if(hopAdd(o,(i%7-3)*.08))balls.push(o);for(let k=0;k<25;k++)stepHopper(.002);}
-  return {held:RS.held,inside:RS.hb.every(o=>o.hz<=RP.hop.top-BALL_R+.005&&o.hz>=RP.hop.floor+BALL_R-.005),bounds:RP.hop};});
-assert.equal(R.capacity.held,55,'the measured closed 2910 hopper must hold its configured 55 fuel');assert.ok(R.capacity.inside,'fuel must fit inside the measured CAD floor and roof');
+  // the floor is the hopper's own (hopFloor: its CAD floor along its length); in the shooter's ball path foam fuel squeezes 1 cm
+  // into the feeder rollers' gap (hopperCADContact), so fuel resting there sits up to ~1.5 cm lower
+  return {held:RS.held,inside:RS.hb.every(o=>o.hz<=RP.hop.top-BALL_R+.005&&o.hz>=hopFloor(o.hx)+BALL_R-(inShooterPath(o.hy,o.hz)?.02:.005)),low:RS.hb.filter(o=>o.hz<hopFloor(o.hx)+BALL_R-.005).map(o=>[+o.hx.toFixed(3),+o.hy.toFixed(3),+o.hz.toFixed(3),inShooterPath(o.hy,o.hz)]),bounds:RP.hop};});
+assert.equal(R.capacity.held,55,'the measured closed 2910 hopper must hold its configured 55 fuel');assert.ok(R.capacity.inside,'fuel must fit inside the measured CAD floor and roof: '+JSON.stringify(R.capacity.low));
 clearInterval(tick);console.log(JSON.stringify(R));
 const I = R.import, D = R.drive, T = t => I.mechs.filter(m => m.type === t);
 // Automatic front detection turns the intake toward +X (yaw 1), swapping the wheel axes from the raw export.
