@@ -2695,6 +2695,7 @@ function autoAlignReq(MaxSpeed,MaxAng){const b=player;if(RS.shot.mode==='none')r
 /* The way down (drawn; the count time does not change): the ball falls freely through the funnel (it does not slow up at the
    mouth) to the funnel's floor, rolls across it into one of four distribution columns by the exit side, where it is slowed,
    sinks to the exit and rolls out. Fuel in the same column stacks on top of the one below it. */
+const s0HubHide=(el,tf,T)=>(el-tf-HUB_ROLL_T)/Math.max(0.05,T-tf-HUB_ROLL_T)<0.85;
 const HUB_TRANSIT=2,HUB_FUNNEL_Z=1.32,HUB_COL_TOP=1.2,HUB_ROLL_T=0.35,HUB_COLS=[-0.375,-0.125,0.125,0.375],HUB_COLQ=new Map();
 function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';o.al=h.alliance;
   o.hubT=o.t=clamp(HUB_TRANSIT-(simTime-(o.hubIn??simTime)),1.2,HUB_TRANSIT)+(Math.random()-0.5)*0.2;
@@ -2750,14 +2751,16 @@ function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.
     if(el<tf){o.x=P[0];o.y=P[1];o.z=Math.max(HUB_FUNNEL_Z,P[2]+P[5]*el-0.5*GRAV*el*el);}   // falling: gravity from the speed it came in with
     else if(el<tf+HUB_ROLL_T){const w=(el-tf)/HUB_ROLL_T,sw=w*w*(3-2*w);   // rolling across the funnel's floor to its column
       o.x=P[0]+(P[8]-P[0])*sw;o.y=P[1]+(P[4]-P[1])*sw;o.z=HUB_FUNNEL_Z+(HUB_COL_TOP-HUB_FUNNEL_Z)*sw;}
-    else{   // in the column: slowed, sinking evenly to the exit, resting on the ball below it
+    else{   // in the column: slowed, sinking evenly to the exit, resting on the ball below it; out of sight inside the hub (the
+            // queue stood in a visible line) until it rolls out at the exit
+      o.hubHide=s0HubHide(el,tf,o.hubT);
       let q=HUB_COLQ.get(key);if(!q)HUB_COLQ.set(key,q=new Set());q.add(o);
       const s=clamp((el-tf-HUB_ROLL_T)/Math.max(0.05,o.hubT-tf-HUB_ROLL_T),0,1);let z=HUB_COL_TOP+(RB.exitZ-HUB_COL_TOP)*s,below=-1;
       for(const b of q){if(b.st!=='hub'){q.delete(b);continue;}if(b!==o&&b.t<o.t&&b.z>below)below=b.z;}   // the ball next out (lower in the column); one gone some other way (a reset) leaves the list
       if(below>=0)z=Math.max(z,below+2*BALL_R*0.98);
       o.x=P[8]+(P[3]-P[8])*clamp((s-0.85)/0.15,0,1);o.y=P[4];o.z=dt>0?Math.max(z,pz-1.5*dt):z;}   // the last stretch: rolling out of the column   // sinks at most 1.5 m/s when the ball below it leaves
     if(dt>0){o.vx=(o.x-px)/dt;o.vy=(o.y-py)/dt;o.vz=(o.z-pz)/dt;}return;}
-  if(o.t>0)return;countHub(o,h);if(P&&P.length>=9){const q=HUB_COLQ.get(o.al+P[7]);if(q)q.delete(o);}
+  if(o.t>0)return;o.hubHide=false;countHub(o,h);if(P&&P.length>=9){const q=HUB_COLQ.get(o.al+P[7]);if(q)q.delete(o);}
   o.hubF=true;o.ctlBy=null;o.ctlT=0;o.ctlF=false;   // G408: released by the hub, touched nothing yet
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=P?P[4]:h.y+(Math.random()-0.5)*0.9;o.z=RB.exitZ;o.vx=n*(1.4+Math.random()*1.3);o.vy=(Math.random()-0.5)*0.9;o.vz=0.2;o.hubP=null;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
@@ -5407,7 +5410,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{const st=o.st||'floor';
-      if(st==='hub'&&!o.hubP){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
+      if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
@@ -6325,7 +6328,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
   for(let i=0;i<n;i++){const ob=balls[i],hd=(ob.st==='held'||ob.st==='feed'||ob.st==='intake')&&ob.own?hold.get(ob.own)||0:0;
     if(hd){let x=ob.hx,y=ob.hy,z=ob.hz;if(ob.st==='feed'){const u=Math.min(1,ob.ft/ob.fd),A0=ob.f0,A1=ob.f1;x=A0[0]+(A1[0]-A0[0])*u;y=A0[1]+(A1[1]-A0[1])*u;z=A0[2]+(A1[2]-A0[2])*u;}
       if(x===undefined){B[i*3+2]=-32768;continue;}H[i]=hd;B[i*3]=Math.round(x*100);B[i*3+1]=Math.round(y*100);B[i*3+2]=Math.round(z*100);continue;}
-    const st=ob.st||'floor';if(st==='hub'&&!ob.hubP||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
+    const st=ob.st||'floor';if(st==='hub'&&(!ob.hubP||ob.hubHide)||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
     if(st==='floor'||st==='air'){V[i*2]=Math.max(-32000,Math.min(32000,Math.round((ob.vx||0)*100)));V[i*2+1]=Math.max(-32000,Math.min(32000,Math.round((ob.vy||0)*100)));}}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
   const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
@@ -6795,6 +6798,9 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
   if(C.length){const D2=4*BALL_R*BALL_R;
     reach.length=0;{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const o of C){const q=o.lc;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}const m=0.5;
      for(const o of balls)if(o.x>x0-m&&o.x<x1+m&&o.y>y0-m&&o.y<y1+m&&loose(o)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)reach.push(o);}
+    // and every ball simulated here: chosen by the host's copy (o.x), a claimed ball the rollback carried ahead of it was left out,
+    // so claimed balls were never kept apart from each other as drawn
+    for(const o of C)if(o.lc&&o.lc.bw>=0.999&&!reach.includes(o))reach.push(o);   // (not one gliding back to the host's copy)
     // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m); while
     // rollback runs, a ball inside the re-run goes back only once it has come to rest where the host has it
     const rbLive=performance.now()-(ONL.rbAt||-1e9)<250,od=Math.exp(-dt/0.1);
@@ -6811,7 +6817,10 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
     // a ball drawn with what is left of a rollback correction pushes along a whole row (two rounds left 9 cm overlaps there)
     for(let pass=0;pass<6;pass++)for(const o of C){if(!o.lc)continue;for(const b of reach){if(b===o)continue;const dx=o.x-b.x,dy=o.y-b.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-12)continue;const d=Math.sqrt(d2),pen=2*BALL_R-d;if(pen<0.01)continue;
       const f=b.lc?0.5:1;o.x+=dx/d*pen*f;o.y+=dy/d*pen*f;if(b.lc){b.x-=dx/d*pen*0.5;b.y-=dy/d*pen*0.5;}}
-      {const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}}   // and never inside the bumper
+      {const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
+    // and never inside the bumper: again for every ball simulated here once all rounds are done (a ball moved by a later
+    // neighbour's separation was left inside the robot)
+    for(const o of C){if(!o.lc)continue;const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
   for(const o of cand){o.pdT=dt;o.pdX=o.x;o.pdY=o.y;o.pdHX=o.hX;o.pdHY=o.hY;o.pdF=NET_FUEL_F;}}
 function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let active=0;
   for(const o of balls)if(o.st==='air'&&!o.own&&!o.lc&&(o.z<=BALL_R+.03||o.z<=bumpAt(o.x,o.y)+BALL_R+.03)){loose.push(o);if(Math.abs(o.nContactX||0)+Math.abs(o.nContactY||0)>1e-6)active++;}   // fuel simulated here (netFuelLocal) is left to its own physics

@@ -9,7 +9,10 @@
    "Fuel in the hub now drops straight through the funnel instead of hanging near the top, rolls into one of four exit columns, and slows down there before rolling out onto the field. Fuel waiting in the same column stacks up.",
    "Chase camera: when the hub or a tower is between the camera and your robot, the whole structure disappears until the view is clear again, instead of showing half see-through.",
    "Imported robots: the net no longer covers the shooter, and at rest it is never taller than the robot itself.",
-   "The robot no longer shakes going over the bump. Balanced on the crest it used to rock back and forth many times a second; now it tips over once, smoothly."
+   "The robot no longer shakes going over the bump. Balanced on the crest it used to rock back and forth many times a second; now it tips over once, smoothly.",
+   "Online: when you push another robot, your robot no longer looks like it drives up to 18 cm into it. A robot touching yours is now drawn where your screen's physics has it.",
+   "Online: fuel pushed in a row in front of your robot no longer shows balls sitting inside each other or inside your robot.",
+   "Fuel waiting at the hub's exit is now hidden inside the hub until it rolls out, instead of showing as a stacked column."
   ]
  },
  {
