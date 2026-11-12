@@ -996,7 +996,13 @@ function startCfg(){return Object.assign({y:8.07/2,th:0,x:null,free:false,under:
 // this checks the starting height, not whatever the hopper holds right now (a full hopper from earlier play used to
 // make the starting spot refuse the trench)
 function startHeight(){return Math.max(bodyHeight(),RP._interior&&RP._intakeRestTop!=null?RP._intakeRestTop:0);}   // a match starts with the intake stowed   // a flat net lies on the hopper rim, which is part of the body height
-function canUnder(th,y){const ey=extY(th,player);return startHeight()<=TRENCH_CLEAR+1e-4&&((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01));}
+function canUnder(th,y){const ey=extY(th,player);if(!((y-ey>=0.01&&y+ey<=1.285-0.005)||(y-ey>=6.785+0.005&&y+ey<=8.07-0.01)))return false;
+  /* an import that knows which of its parts stand above the trench opening (its stowed intake): only those must not be under the
+     trench's overhead structure where it starts; the rest of it goes under (6995 facing the alliance wall: its intake's lip stays
+     in front of the trench arm) */
+  const hi=RP._interior&&RP._intakeRestHi;if(hi&&bodyHeight()<=TRENCH_CLEAR+1e-4){if(!FMAP.ready)return false;const x=START_LINE[0]+0.01+extX(th,player),c=Math.cos(th),s=Math.sin(th);
+    for(const [lx,ly,h] of hi){const px=x+lx*c-ly*s,py=y+lx*s+ly*c;if(overheadAt(px,py)<h+0.005)return false;}return true;}
+  return startHeight()<=TRENCH_CLEAR+1e-4;}
 const extX=(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY=(th,b)=>Math.abs(b.hx*Math.sin(th))+Math.abs(b.hy*Math.cos(th));
 // onLine: put the front of the bumper footprint 1 cm short of the far edge of the line, 4 cm clear of the bump
 function startPose(onLine){const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,player),ey=extY(th,player),y=clamp(c.y,ey+0.01,8.07-ey-0.01);
@@ -1086,7 +1092,8 @@ function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())
   const m=netMask(),r=m?maskTrim(c,m):c;
   /* a sliding intake carries the net's front edge with it: fixed to the intake (its inner edge when stowed, measured above),
      out and back in with it (6995: 0.30 m stowed, 0.61 m out) */
-  const I=RP.intake;if(RP._interior&&!netSlides()&&I&&I.type==='slide'&&I.reach>0){const sl=clamp(slide!=null?slide:(RS.slide||0),0,1);if(sl>0)return Object.assign({},r,{x1:r.x1+sl*I.reach});}
+  const I=RP.intake;if(RP._interior&&!netSlides()&&I&&I.type==='slide'&&I.reach>0){const sl=clamp(slide!=null?slide:(RS.slide||0),0,1),fx=Math.min(r.x1,RP._intakeBack!=null?RP._intakeBack:r.x1)+sl*I.reach;
+    if(fx!==r.x1)return Object.assign({},r,{x1:Math.max(r.x0+0.1,fx)});}   /* to the intake's back edge, which it slides out with (stowed 0.02 m, out 0.32 m on 6995: never over the carpet) */
   return r;}
 function netRim0(){return RP.netZone&&RP.netZone.rim!=null?RP.netZone.rim:(RP._base?RP._base.top:RP.hop.top);}
 /* an import's net rests on the robot's top (its measured body, netHeight's flat rest), not on the configured rim: 6995's
@@ -2261,7 +2268,7 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     // Shooter parts have their own contact; the slapdown its own field (hopSlap) where it has one
     RS.cadHopper=RS.cadContacts.filter(c=>!RS.cadShooters.includes(c)&&!(c.F.name==='comp_1'&&slapField()));RS.cadFloor=null;}
   animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
-  const rootInv=RS._cadRootInv||(RS._cadRootInv=new THREE.Matrix4());rootInv.copy(root).invert();RS.cadTop=0;RS.cadIntake=null;const hi=[],hiCell=new Map(),rest=RP._bodyTop==null&&!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0);let bodyTop=0,inTop=0,miss=false;for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();cadIntakeJoints(c,rootInv);
+  const rootInv=RS._cadRootInv||(RS._cadRootInv=new THREE.Matrix4());rootInv.copy(root).invert();RS.cadTop=0;RS.cadIntake=null;const hi=[],hiCell=new Map(),rest=RP._bodyTop==null&&!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0);let bodyTop=0,inTop=0,miss=false;const inPts=[];for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();cadIntakeJoints(c,rootInv);
     {const B=c.F.bounds,e=c.pose.elements;if(B)for(let k=0;k<8;k++)RS.cadTop=Math.max(RS.cadTop,e[1]*B[k&1?3:0]+e[5]*B[k&2?4:1]+e[9]*B[k&4?5:2]+e[13]);}
     /* the deployed intake's outline from its real surface (sampled once from the CAD field), not its box turned with it:
        the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
@@ -2269,13 +2276,15 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     /* intake-driven parts: their surface above the trench opening, where they are now (intakeHiPts); the rest: the body height */
     {const P=intakeSurface(c.F),e=c.pose.elements,driven=c.F.name==='comp_1'||!!c.intakeJoints?.length,hv=(c.F.VS||0.008)/2;   // samples are voxel centres: a surface can stand half a voxel higherif(!P&&rest)miss=true;   // a part without a measured surface: its height is unknown, the robot keeps its CAD height
       if(P&&(driven||rest))for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];
-      if(!driven){if(pz+hv>bodyTop)bodyTop=pz+hv;continue;}if(pz+hv>inTop)inTop=pz+hv;if(pz+hv<=TRENCH_CLEAR)continue;const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),k=Math.round(px/.025)*10000+Math.round(py/.025),o=hiCell.get(k);
+      if(!driven){if(pz+hv>bodyTop)bodyTop=pz+hv;continue;}if(pz+hv>inTop)inTop=pz+hv;if(rest&&pz>0.3)inPts.push(e[0]*x+e[4]*y+e[8]*z+e[12],pz+hv);if(pz+hv<=TRENCH_CLEAR)continue;const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),k=Math.round(px/.025)*10000+Math.round(py/.025),o=hiCell.get(k);
       if(o){if(pz+hv>o[2])o[2]=pz+hv;}else{const r=[px,py,pz+hv];hiCell.set(k,r);hi.push(r);}}}
     if(c.intakeJoints?.some(j=>j.m.rate!=='hopper')&&c.F.bounds){const e=c.pose.elements,A={x0:Infinity,x1:-Infinity,y0:Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity},P=intakeSurface(c.F),fx=(player.hx||RP.hx||0.4)-0.03;
       const pts=P||(()=>{const B=c.F.bounds,o=[];for(const x of [B[0],B[3]])for(const y of [B[1],B[4]])for(const z of [B[2],B[5]])o.push(x,y,z);return o;})();
       for(let i=0;i<pts.length;i+=3){const x=pts[i],y=pts[i+1],z=pts[i+2],px=e[0]*x+e[4]*y+e[8]*z+e[12];if(P&&px<fx)continue;const py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz=e[1]*x+e[5]*y+e[9]*z+e[13];A.x0=Math.min(A.x0,px);A.x1=Math.max(A.x1,px);A.y0=Math.min(A.y0,py);A.y1=Math.max(A.y1,py);A.z0=Math.min(A.z0,pz);A.z1=Math.max(A.z1,pz);}
       if(Number.isFinite(A.x1)){if(!RS.cadIntake)RS.cadIntake=A;else for(const k of ['x0','y0','z0'])RS.cadIntake[k]=Math.min(RS.cadIntake[k],A[k]);if(RS.cadIntake!==A)for(const k of ['x1','y1','z1'])RS.cadIntake[k]=Math.max(RS.cadIntake[k],A[k]);}}
-  }RS.cadIntakeHi=hi;if(rest&&!miss&&bodyTop>0.1){rpCache('_bodyTop',Math.min(bodyTop,RP._base?RP._base.height:RP.height));rpCache('_intakeRestTop',inTop);}
+  }RS.cadIntakeHi=hi;if(rest&&!miss&&bodyTop>0.1){rpCache('_bodyTop',Math.min(bodyTop,RP._base?RP._base.height:RP.height));rpCache('_intakeRestTop',inTop);
+    rpCache('_intakeRestHi',hi.map(p=>p.slice()));   // the stowed intake's points above the trench opening (canUnder)
+    let back=9;for(let i=0;i<inPts.length;i+=2)if(inPts[i+1]>inTop-0.06&&inPts[i]<back)back=inPts[i];if(back<9)rpCache('_intakeBack',back);}   // the back (inner) edge of the stowed intake's top: where the net ends
   RS.cadDeploy=RS.deploy;RS.cadPush=RS.push||0;RS.cadSlide=RS.slide||0;RS.cadKey=key;}
 // Imported dumpers can have a fixed shooter occupying the rear of their measured frame box.
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
@@ -5887,7 +5896,7 @@ $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false})
     // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
     const th=c.th*Math.PI/180,ey=extY(th,player),lane=yy<1.285?0:yy>6.785?1:-1;
     if(lane>=0&&x>START_LINE[0]-0.35){const yc=lane===0?clamp(yy,ey+0.011,1.28-ey):clamp(yy,6.79+ey,8.059-ey);
-      if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(startHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
+      if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(RP._interior&&RP._intakeRestHi&&bodyHeight()<=TRENCH_CLEAR?'The stowed intake stands above the trench opening here: turn the robot so the intake faces away from the trench':startHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
     setStart({y:yy,under:false});};
   cv.addEventListener('pointerdown',e=>{drag={warned:0};cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
   cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
