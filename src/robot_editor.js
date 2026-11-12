@@ -438,7 +438,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
     exit=shooterExit(T),primary=E.mechs.find(m=>m.type==='turret'),shotX=(E.draft&&!E.src?E.draft.kind:kind())==='turret'?(exit.method&&primary?turretOffset(exit,primary):T.turret?.muzzle||.1):exit.x,shotZ=exit.z,
     clear=cadColors().filter(([,n,auto])=>auto&&n>0).map(([k])=>k);
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
-  return {kickOut:!!T.intakeLatch,top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
+  return {drive:driveSpec(T.drive),kickOut:!!T.intakeLatch,top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
     belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
@@ -500,6 +500,31 @@ function mechCard(m,i){const t=MT[m.type],on=m.id===E.act,n=selCount(m),col='#'+
     ${m.type==='hood'&&turrets.length>1?seg('On turret','data-ht',turrets.map(x=>[x.id,mechName(x)]),m.parent||''):''}
     <div class="sx-row"><div class="sx-lab">Try it</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-try="${m.id}" min="0" max="1" step="0.01" value="${m.tryV||0}"></div></div></div>
     <button class="mlink" data-delm="${m.id}">Remove ${h(mechName(m))}</button></div>`;}
+/* ---------------- drivetrain ----------------
+   Swerve module or tank chassis, its gear ratio (or a custom one), drive and steering motors, wheels and how the robot
+   code drives it. The sim's catalogue (DT_MOD, DT_TANK, DT_MOT) and physics (dtBuild) turn it into the robot's driving. */
+function driveSpec(d){const sp=Object.assign({},DT_DEF,d||{}),tank=sp.type==='tank';sp.type=tank?'tank':'swerve';
+  const C=tank?DT_TANK:DT_MOD;if(!C[sp.mod])sp.mod=tank?'kitbot':'mk5n';const T=C[sp.mod];
+  if(!(+sp.ratio>0)&&!T.r.some(r=>r[0]===sp.ratio))sp.ratio=T.d;
+  if(!T.dm.includes(sp.dm))sp.dm=T.dm[0];
+  if(tank){delete sp.sm;sp.n=clamp(Math.round(+sp.n||T.n),1,3);sp.wheel=[3,3.5,4,5,6,8].includes(+sp.wheel)?+sp.wheel:T.w;sp.ctl='duty';}
+  else{if(!T.sm.includes(sp.sm))sp.sm=T.sm[0];delete sp.n;delete sp.wheel;if(!['auto','voltage','velocity'].includes(sp.ctl))sp.ctl='auto';}
+  if(!DT_TREAD[sp.tread])sp.tread='grip';return sp;}
+function driveUI(v){const sp=v.drive=driveSpec(v.drive),tank=sp.type==='tank',T=(tank?DT_TANK:DT_MOD)[sp.mod],D=dtBuild(sp),custom=+sp.ratio>0;
+  const sel=(k,l,opts,cur,hint)=>`<label>${l}</label><select data-dt="${k}" aria-label="${h(l)}">${opts.map(([x,t])=>`<option value="${h(x)}"${String(x)===String(cur)?' selected':''}>${h(t)}</option>`).join('')}</select><small>${hint||''}</small>`;
+  const mot=k=>[k,DT_MOT[k][0]],fts=x=>(x*3.2808).toFixed(1);
+  const rows=[sel('mod',tank?'Chassis':'Module',Object.entries(tank?DT_TANK:DT_MOD).map(([k,o])=>[k,o.l]),sp.mod),
+    sel('ratio','Drive ratio',[...T.r.map(([l,g])=>[l,l+' ('+(+g).toFixed(2)+':1)']),['custom','Custom']],custom?'custom':sp.ratio),
+    custom?`<label>Custom ratio</label><input data-dt="ratioN" value="${(+sp.ratio).toFixed(3)}" inputmode="decimal"><small>:1</small>`:'',
+    sel('dm','Drive motor'+(tank?'s':''),T.dm.map(mot),sp.dm),
+    tank?sel('n','Motors per side',[[1,'1'],[2,'2'],[3,'3']],sp.n):sel('sm','Steering motor',T.sm.map(mot),sp.sm),
+    tank?sel('wheel','Wheel diameter',[3,3.5,4,5,6,8].map(x=>[x,x+' in']),sp.wheel):'',
+    sel('tread','Wheels',Object.entries(DT_TREAD).map(([k,o])=>[k,o[0]+' (μ '+o[1].toFixed(2)+')']),sp.tread),
+    tank?'':sel('ctl','Robot code',[['auto','Default for '+(DT_MOT[sp.dm][5]==='rev'?'REV (MAXSwerve template)':'CTRE (Phoenix 6 swerve)')],['voltage','Open-loop voltage (CTRE teleop)'],['velocity','Closed-loop velocity (REV, YAGSL)']],sp.ctl)].join('');
+  const lim=D.ven==='ctre'?'current limits 120 A stator, 40 A supply':D.ven==='rev'?'50 A smart current limit':'no current limit (40 A breakers)';
+  return `<div class="sx-gh">Drivetrain</div><div class="mseg2 small"><span class="lb">Type</span><button data-dt-type="swerve" aria-pressed="${!tank}">Swerve</button><button data-dt-type="tank" aria-pressed="${tank}" title="Skid steer: West Coast Drive or the kit chassis">Tank</button></div>
+    <div class="ri-kv ri-dt">${rows}</div>
+    <p class="mhint">Free speed ${fts(D.vfree)} ft/s (${D.vfree.toFixed(2)} m/s)${D.ctl==='velocity'?`, driven up to ${fts(D.vmax)} ft/s (90%, as the MAXSwerve template)`:''}. ${tank?`${sp.n} ${D.motor} a side, ${sp.wheel} in wheels, 6-wheel drop centre; arcade drive (left stick drives, right stick turns), duty cycle`:`${D.motor} drive, ${D.steerMotor} steering at ${D.steerRatio.toFixed(2)}:1, ${T.w} in wheels; ${D.ctl==='velocity'?'closed-loop velocity':'open-loop voltage'}`}; ${lim}.${sp.mod==='mk5n'&&sp.ratio==='R2'&&sp.dm==='krakenX60'&&sp.sm==='krakenX44'?' This is 5829’s drivetrain, with its measured motor and steering values.':''}</p>`;}
 function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=E.draft&&!E.src?E.draft.kind:kind(),nt=E.mechs.filter(m=>m.type==='turret').length;
   const sl=(key,l,u,mn,mx,st,hint)=>{mx=Math.max(mn,typeof mx==='function'?mx():mx);const x=+v[key];const p=Math.round(((x-mn)/(mx-mn))*100);return `<div class="sx-row"><div class="sx-lab">${l}${hint?`<small>${hint}</small>`:''}</div><div class="sx-ctl"><div class="sx-box"><input type="range" data-v="${key}" min="${mn}" max="${mx}" step="${st}" value="${x}" style="--p:${clamp(p,0,100)}%"><output id="riO-${key}">${fmtNum(x,st)} ${u}</output></div></div></div>`;};
   clampNetValues(v);
@@ -514,6 +539,7 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
     `<div class="mseg2 small"><span class="lb">Agitation while shooting</span><button data-agit="0" aria-pressed="${!v.agitate}">Off</button><button data-agit="1" aria-pressed="${!!v.agitate}">On</button></div>`+
     (v.agitate?`<div class="mseg2 small"><span class="lb">Agitation cycle</span><button data-agit-repeat="0" aria-pressed="${!v.agitRepeat}">Retract once</button><button data-agit-repeat="1" aria-pressed="${!!v.agitRepeat}">Repeat</button></div>`:'')+
     (k==='dumper'&&v.agitate&&slidingHopper()?`<div class="mseg2 small"><span class="lb">Sliding hopper</span><button data-agit-hopper="0" aria-pressed="${!v.agitHopper}">Stays out</button><button data-agit-hopper="1" aria-pressed="${!!v.agitHopper}">Agitates with the intake</button></div>`:'')+
+    driveUI(v)+
     VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&(v.top==='net'||v.top==='flopper')?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
     `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`;}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
@@ -560,6 +586,11 @@ function wire(P){
   q('[data-flopnet]',b=>b.onclick=()=>{E.vals.flopNet=b.dataset.flopnet==='1';render();});
   q('[data-kick]',b=>b.onclick=()=>{E.vals.kickOut=b.dataset.kick==='1';render();});
   q('[data-agit]',b=>b.onclick=()=>{E.vals.agitate=b.dataset.agit==='1';render();});
+  q('[data-dt-type]',b=>b.onclick=()=>{const t=b.dataset.dtType;if(E.vals.drive.type!==t)E.vals.drive=driveSpec({type:t,mod:t==='tank'?'kitbot':'mk5n'});render();});
+  q('[data-dt]',el=>el.onchange=()=>{const k=el.dataset.dt,d=Object.assign({},E.vals.drive);
+    if(k==='ratioN'){const x=parseFloat(el.value);if(x>=2&&x<=30)d.ratio=x;}else if(k==='ratio'&&el.value==='custom')d.ratio=dtRatio(d);else d[k]=el.value;
+    if(k==='mod'){delete d.ratio;delete d.dm;delete d.sm;delete d.wheel;delete d.n;}
+    E.vals.drive=driveSpec(d);render();});
   q('[data-agit-repeat]',b=>b.onclick=()=>{E.vals.agitRepeat=b.dataset.agitRepeat==='1';render();});
   q('[data-agit-hopper]',b=>b.onclick=()=>{E.vals.agitHopper=b.dataset.agitHopper==='1';render();});
   q('[data-clear]',b=>b.onclick=()=>{const L=E.vals.clear||(E.vals.clear=[]),k=b.dataset.clear,i=L.indexOf(k);if(i>=0)L.splice(i,1);else L.push(k);render();});
@@ -832,6 +863,7 @@ function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JS
   const gen=[];E.mechs.forEach((x,i)=>{const s=S[i];if(!s||!s.generic)return;const t=MT[x.type];gen.push({n:s.name,move:t.move,axis:t.axis,travel:r4(t.move==='rot'?x.travel*DEG:x.travel),sign:(t.sign||1)*(x.flip?-1:1),drive:x.drive});});
   if(gen.length)P.mechs=gen;
   if(v.kickOut&&(P.mechs||[]).some(m=>m.drive==='intake'))P.intakeLatch=true;else delete P.intakeLatch;   // parts moved by the intake stay out once it has been out
+  P.drive=driveSpec(v.drive);
   return P;}
 /* ---------------- drafts ---------------- */
 // Values-only edits reuse the processed geometry. Everything that changes its frame, ownership, hinges or materials
@@ -858,7 +890,7 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
 function tagsFor(){const k=kind(),n=E.mechs.filter(m=>m.type==='turret').length;return ['Imported',...(k==='turret'?[n>1?n+' turrets':'Turret']:['Aims with the chassis'])];}
 // values-only edit of a reopened draft (its CAD is not kept): rebuild the profile around the stored model
 async function updateDraftValues(){const d=E.draft,v=E.vals;const P=d.profile;
-  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH});if(v.finish)P.finish='real';else delete P.finish;if(v.kickOut&&(P.mechs||[]).some(m=>m.drive==='intake'))P.intakeLatch=true;else delete P.intakeLatch;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;if(P.flopper&&v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;
+  Object.assign(P,{name:v.name,team:v.team,mass:v.mass,moi:v.moi,cgH:v.cgH,drive:driveSpec(v.drive)});if(v.finish)P.finish='real';else delete P.finish;if(v.kickOut&&(P.mechs||[]).some(m=>m.drive==='intake'))P.intakeLatch=true;else delete P.intakeLatch;if(v.closed||v.top==='open')P.noNet=true;else delete P.noNet;if(v.top==='open')P.openTop=true;else delete P.openTop;if(P.flopper&&v.top==='flopper'&&v.flopNet)P.flopperNet=true;else delete P.flopperNet;
   applyInterior(P,v);P.agitation=agitationProfile(v);
   if(P.kind!=='none'){if(P.intake)P.intake.rate=v.intakeRate;P.cap=Math.round(v.cap);if(P.hop)P.hop.belt=v.belt;P.netHeight=v.netHeight;
     if(P.netZone&&P.hop){const H=P.hop,N=P.netZone,x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0):H.x1,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1,cx=(x0+x1)/2,cy=(y0+y1)/2;

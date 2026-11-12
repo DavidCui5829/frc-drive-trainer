@@ -37,7 +37,8 @@
    "6995 (and imports like it) can start under the trench when its intake faces away from the trench arm. The game checks which parts stand above the trench opening (the stowed intake's lip) and lets the rest of the robot go under.",
    "Imported robots: the front of the hopper net is fixed to the intake's back edge and moves with it. It stops at the frame when the intake is out, and no longer stretches over the carpet.",
    "Online rooms: a player who hasn't touched the controls for 10 minutes outside a match loses their seat, with a message saying why, so tabs left open no longer fill rooms. Players whose connection died were already removed after 45 seconds.",
-   "6995 (and any robot) can now drive behind the tower intake-first: field walls allow for the 2 cm collision grid and a little bumper give, and the alliance walls sit where the field CAD has them. Pins and fouls are still judged from real contact with the field."
+   "6995 (and any robot) can now drive behind the tower intake-first: field walls allow for the 2 cm collision grid and a little bumper give, and the alliance walls sit where the field CAD has them. Pins and fouls are still judged from real contact with the field.",
+   "Robot Builder: pick your drivetrain on the Values step. Swerve: SDS MK5n, MK4n, MK4i, MK4, WCP Swerve X2, X2S and XS, or REV MAXSwerve, with each module's real gear ratios (or a custom one), drive and steering motors (Kraken X60/X44, Falcon 500, Minion, NEO, NEO Vortex, NEO 550) and wheels. Tank: the AndyMark kit chassis or a West Coast Drive, with CIMs, NEOs, Krakens and more. The robot then drives from those motors and gears: top speed, acceleration, steering and pushing all follow, and tank robots use arcade drive (left stick drives, right stick turns). 5829's own drivetrain drives exactly as before."
   ]
  },
  {

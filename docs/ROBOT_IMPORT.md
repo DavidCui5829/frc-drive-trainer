@@ -143,3 +143,29 @@ physically fits), agitation delay, hub range (measured from the hub's side to th
 the bumper box), CG height (CAD), belt speed, flywheel spin-up and idle, hood speed and the agitation stroke, speed and
 pause are no longer in the editor: they use working defaults (too many settings confused people). Built-in
 robots (5829, 9995) keep their hand-tuned team-code values.
+
+## Drivetrain (Robot Builder, Values step)
+
+Every builder robot picks its drivetrain; drafts made before this default to 5829's MK5n R2 (Kraken X60 drive,
+Kraken X44 steer), which drives exactly like the built-in robots. Saved as `profile.drive`
+(`{type, mod, ratio, dm, sm | n, wheel, tread, ctl}`); the sim's `dtBuild` turns it into the physics constants.
+
+- **Swerve modules** (drive ratios and steering ratio from the vendors): SDS MK5n (R1 7.03, R2 6.03, R3 5.27; steer
+  287:11), MK4n (L1+ 7.13, L2+ 5.90, L3+ 5.36; 18.75:1), MK4i (L1 8.14, L2 6.75, L3 6.12; 150/7:1), MK4 (+ L4 5.14;
+  12.8:1), WCP Swerve X2/X2i/X2t (X1–X4 with 10/11/12t pinions, 7.67–4.73; 12.1:1), X2S (3.5 in wheel, 6.00–3.71;
+  25.9:1), XS (3 in, 6.00–4.13; 41.25:1), REV MAXSwerve (3 in; Low 5.50, Mid 5.08, High 4.71; 9424:203). A custom ratio
+  covers anything else (MAXSwerve extra-high kits, other pinions).
+- **Tank**: AndyMark AM14U6 kit chassis (Toughbox Mini S 5.95–12.75, 8.45 included, 6 in wheels) and West Coast Drive,
+  1–3 motors a side, 6-wheel drop centre (contacts half way out, so turning scrub is μ·mg·wheelbase/4).
+- **Motors**: WPILib DCMotor constants (Kraken X60/X44 trapezoidal and FOC, Falcon 500 and FOC, Minion, NEO, NEO
+  Vortex, NEO 550, CIM, Mini CIM). The Kraken X60 uses 5829's measured kV (0.1145 V per rev/s).
+- **Robot code**: CTRE motors run Phoenix 6 swerve (open-loop voltage to kSpeedAt12Volts = free speed, Motion Magic
+  steer, 120 A stator / 40 A supply drive, 60 A / 35 A steer). REV motors run the MAXSwerve template (SPARK velocity
+  PID, P 0.04 + feedforward 1/free speed, max speed 90% of free; steer position P 1 per radian, no profile; 50 A drive,
+  20 A steer). Tank: WPILib DifferentialDrive.arcadeDrive as duty cycle (left stick drives, right stick turns).
+- **Estimates, not measurements**: steering azimuth inertia for non-5829 modules (0.002 kg·m² plus the rotor through
+  the steer ratio, rotor inertias estimated from motor size), the steer profile's share of free speed/torque (taken
+  from 5829's fit), tread μ (1.15 grippy tread, 1.0 Colson) and the carpet rolling resistance (5829's). There is no
+  gearbox efficiency term and the 40 A breakers are not modelled.
+- Checks: `node tests/drivetrains.mjs` (top speed, 0–3 m/s, spin, steering time, straight driving for each kind;
+  builder MK5n R2 equals the built-in robot) and `node tests/drivetrainbuilder.mjs dist` (UI, save, drive, export).

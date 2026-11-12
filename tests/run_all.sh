@@ -27,6 +27,7 @@ unit tests/fuelcadcontact.test.mjs || fail=1
 unit tests/cadsides.test.mjs || fail=1
 unit tests/intakemotionlimit.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
+unit tests/drivetrains.mjs || fail=1
 unit tests/stickshape.test.mjs || fail=1
 unit tests/interior.test.mjs || fail=1
 unit tests/shotcalibration.test.mjs || fail=1
@@ -53,6 +54,7 @@ run tests/intakefuelblock.mjs "$D" 5829 9995 c4b17c446
 run tests/trenchjam9128.mjs "$D"
 run tests/intakefull9128.mjs "$D"
 run tests/draftio.mjs "$D"
+run tests/drivetrainbuilder.mjs "$D"
 run tests/countdownstart.mjs "$D"
 run tests/mousebinds.mjs "$D"
 run tests/roomrules.mjs "$D"

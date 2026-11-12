@@ -919,6 +919,77 @@ const K={driveRatio:6.026785714285714,wheelR:2*IN,modX:10.875*IN,modY:10.875*IN,
   R:12/366, kT:7.09/366, ke:0.1145/TAU, Jr:1.0e-4, Jwheel:4e-4, fricV:0.04, Crr:0.05,
   Cl:2600, Ct:2600, steerA:110*TAU, steerD:40*TAU, steerV:4.1*TAU, steerDelay:0.001, steerR:0.043, steerKV:2.46, steerKS:0.1, steerKVm:2.46, steerKAm:0.013, steerFric:0.07, steerScrub:0.25,
   baseLoad:2.5, Voc:12.65};
+/* ---------------- drivetrains (picked in the Robot Builder; a robot without one drives as 5829's MK5n above) ----------------
+   Motors, as WPILib DCMotor (2026.2.1), the Kraken X44 and Minion from CTRE's dyno data: [name, stall torque N·m, stall A,
+   free A, free rpm, controller, measured V per rotor rev/s (5829's SysId on its Kraken X60s, used in place of the datasheet's
+   free speed), rotor inertia kg·m² (estimated from the motor's size: not published)].
+   Swerve modules, vendor ratio tables: SDS product pages and YAGSL's presets (SDS publishes its drive ratios as images);
+   WCP's Swerve X2, X2S and XS ratio tables (the X2S wheel, 3.5 in, follows from WCP's free speeds); REV MAXSwerve: drive
+   45 x 22 / (15 x pinion) on a 3 in wheel, azimuth 9424:203. A Custom ratio covers kits not listed (MAXSwerve extra high).
+   Tank: the AndyMark AM14U6 kit chassis (Toughbox Mini S, 6 in wheels, 8.45:1 included, 2 motors a side) and a West Coast
+   Drive. Both are 6-wheel drop centre: the robot rocks on its centre wheels, so in a turn the wheels scrub sideways about
+   half as far as on a flat 4-wheel base. */
+const DT_MOT={krakenX60:['Kraken X60',7.09,366,2,6000,'ctre',0.1145,1e-4],krakenX60FOC:['Kraken X60, FOC (Phoenix Pro)',9.37,483,2,5800,'ctre',0,1e-4],
+  krakenX44:['Kraken X44',4.11,279,2,7758,'ctre',0,2.4e-5],krakenX44FOC:['Kraken X44, FOC (Phoenix Pro)',5.01,329,2,7368,'ctre',0,2.4e-5],
+  falcon500:['Falcon 500',4.69,257,1.5,6380,'ctre',0,1e-4],falcon500FOC:['Falcon 500, FOC (Phoenix Pro)',5.84,304,1.5,6080,'ctre',0,1e-4],
+  minion:['Minion',3.17,211,2,7704,'ctre',0,2.4e-5],vortex:['NEO Vortex',3.6,211,3.6,6784,'rev',0,1e-4],neo:['NEO',2.6,105,1.8,5676,'rev',0,1e-4],
+  neo550:['NEO 550',0.97,100,1.4,11000,'rev',0,1.5e-5],cim:['CIM',2.42,133,2.7,5310,'brushed',0,7.8e-5],miniCIM:['Mini CIM',1.41,89,3,5840,'brushed',0,5e-5]};
+const DT_SDS=['krakenX60','krakenX60FOC','falcon500','falcon500FOC','neo','vortex'];
+const DT_MOD={mk5n:{l:'SDS MK5n',w:4,st:287/11,r:[['R1',7.03],['R2',6.026785714285714],['R3',5.27]],d:'R2',dm:['krakenX60','krakenX60FOC','neo','vortex'],sm:['krakenX44','krakenX44FOC']},
+  mk4n:{l:'SDS MK4n',w:4,st:18.75,r:[['L1+',7.13],['L2+',5.9],['L3+',5.36]],d:'L2+',dm:DT_SDS,sm:DT_SDS},
+  mk4i:{l:'SDS MK4i',w:4,st:150/7,r:[['L1',8.14],['L2',6.75],['L3',6.12]],d:'L2',dm:DT_SDS,sm:DT_SDS},
+  mk4:{l:'SDS MK4',w:4,st:12.8,r:[['L1',8.14],['L2',6.75],['L3',6.12],['L4',5.14]],d:'L2',dm:DT_SDS,sm:DT_SDS},
+  x2:{l:'WCP Swerve X2 (X2i, X2t)',w:4,st:12.1,r:[['X1 10t',7.67],['X1 11t',6.98],['X1 12t',6.39],['X2 10t',6.82],['X2 11t',6.2],['X2 12t',5.68],['X3 10t',6.48],['X3 11t',5.89],['X3 12t',5.4],['X4 10t',5.67],['X4 11t',5.15],['X4 12t',4.73]],d:'X2 11t',
+    dm:['krakenX60','krakenX60FOC','falcon500','falcon500FOC','vortex','neo'],sm:['krakenX60','krakenX44','falcon500','minion','vortex','neo','neo550']},
+  x2s:{l:'WCP Swerve X2S',w:3.5,st:25.9,r:[['X1 15t',6],['X1 16t',5.63],['X1 17t',5.29],['X2 17t',4.94],['X2 18t',4.67],['X2 19t',4.42],['X3 19t',4.11],['X3 20t',3.9],['X3 21t',3.71]],d:'X1 17t',dm:['krakenX60','krakenX60FOC','vortex'],sm:['krakenX44','krakenX44FOC','neo550']},
+  xs:{l:'WCP Swerve XS',w:3,st:41.25,r:[['X1 12t',6],['X1 13t',5.54],['X1 14t',5.14],['X2 14t',4.71],['X2 15t',4.4],['X2 16t',4.13]],d:'X1 14t',dm:['krakenX60','krakenX60FOC','falcon500','vortex','neo'],sm:['neo550']},
+  maxswerve:{l:'REV MAXSwerve',w:3,st:9424/203,r:[['Low (12T)',5.5],['Mid (13T)',66/13],['High (14T)',33/7]],d:'Mid (13T)',dm:['vortex','neo','krakenX60','krakenX60FOC'],sm:['neo550']}};
+const DT_TANK={kitbot:{l:'AndyMark AM14U6 kit chassis (Toughbox Mini S)',w:6,r:[['5.95',5.95],['7.31',7.31],['8.45 (included)',8.45],['10.71',10.71],['12.75',12.75]],d:'8.45 (included)',dm:['cim','miniCIM','neo','vortex','falcon500','krakenX60'],n:2},
+  wcd:{l:'West Coast Drive',w:4,r:[['6.0',6],['7.0',7],['8.0',8],['9.0',9]],d:'7.0',dm:['krakenX60','krakenX60FOC','falcon500','vortex','neo','cim','miniCIM'],n:2}};
+const DT_TREAD={grip:['Grippy tread (traction, spike grip, neoprene)',1.15],colson:['Colson',1.0]};
+const DT_DEF={type:'swerve',mod:'mk5n',ratio:'R2',dm:'krakenX60',sm:'krakenX44',tread:'grip',ctl:'auto'};
+// the drive ratio a spec names (a Custom ratio is a number)
+function dtRatio(sp){const T=sp.type==='tank'?DT_TANK[sp.mod]||DT_TANK.kitbot:DT_MOD[sp.mod]||DT_MOD.mk5n;if(+sp.ratio>0)return +sp.ratio;
+  const r=T.r.find(q=>q[0]===sp.ratio)||T.r.find(q=>q[0]===T.d)||T.r[0];return r[1];}
+/* The constants the physics and the robot code use for one drivetrain. 5829's MK5n (R2, Kraken X60 drive, Kraken X44
+   steer) keeps the values measured on the real robot (K above); anything else comes from the motor, gearing and wheel.
+   Steering: the azimuth's inertia (fitted to 5829's SysId: 0.0185 kg·m², mostly the X44's rotor through 26:1) is the
+   module's ~0.002 kg·m² plus the rotor through the steer ratio; the profile runs at the same share of the free speed and
+   of the current-limited torque as 5829's (0.83 and 0.55). CTRE motors: Phoenix 6 swerve (open-loop voltage drive,
+   Motion Magic steer, 120 A slip / 40 A supply drive, 60 A / 35 A steer, 5829's gains). REV: the MAXSwerve template
+   (velocity PID on the SPARK, P 0.04 and feedforward 1/free speed, max speed 90% of free; steer position P 1 per radian
+   without a profile; 50 A drive, 20 A steer). Brushed CIMs on a tank: duty cycle, no current limit (the 40 A breakers
+   are not modelled). */
+// every drivetrain object has this one shape (an object literal: Object.assign of ~45 keys onto {} leaves a slow
+// dictionary object, and the physics reads these fields thousands of times a second)
+function dtObj(o){const D={spec:null,tank:false,n:1,driveRatio:0,wheelR:0,R:0,kT:0,ke:0,Jr:0,Jwheel:0,fricV:0,Crr:0,Cl:0,Ct:0,
+  steerA:0,steerD:0,steerV:0,steerDelay:0,steerR:0,steerKV:0,steerKS:0,steerKVm:0,steerKAm:0,steerFric:0,steerScrub:0,
+  mu:0,slip:0,supply:0,sSlip:0,sSupply:0,sProf:true,sKP:0,sKD:0,vKP:0,vfree:0,vmax:0,ctl:'',drop:false,motor:'',ven:'',steerMotor:'',steerRatio:0,sven:''};
+  for(const k in D)if(o[k]!==undefined&&o[k]!==null)D[k]=o[k];return D;}
+function dtBuild(sp){sp=Object.assign({},DT_DEF,sp||{});const tank=sp.type==='tank',T=tank?DT_TANK[sp.mod]||DT_TANK.kitbot:DT_MOD[sp.mod]||DT_MOD.mk5n;
+  const dmK=T.dm.includes(sp.dm)?sp.dm:T.dm[0],m=DT_MOT[dmK],G=dtRatio(sp),n=tank?clamp(Math.round(+sp.n||T.n||2),1,3):1;
+  const wIn=tank?clamp(+sp.wheel||T.w,3,8):T.w,wheelR=wIn/2*IN,R=12/m[2],kT=m[1]/m[2],ws=m[4]/60*TAU,ke=m[6]?m[6]/TAU:(12-R*m[3])/ws;
+  const ven=m[5],ctl=sp.ctl&&sp.ctl!=='auto'?sp.ctl:tank?'duty':ven==='rev'?'velocity':'voltage';
+  const vfree=m[4]/60/G*TAU*wheelR;   // CTRE's kSpeedAt12Volts: free speed through the gearing
+  const D=Object.assign({},K,{spec:sp,tank,n,driveRatio:G,wheelR,R,kT,ke,Jr:m[7],motor:m[0],ven,ctl,vfree,vmax:ctl==='velocity'?0.9*vfree:vfree,
+    mu:(DT_TREAD[sp.tread]||DT_TREAD.grip)[1],slip:ven==='ctre'?120:ven==='rev'?50:m[2],supply:ven==='ctre'?40:1e9,vKP:ctl==='velocity'?0.04*12:0,
+    drop:tank,modX:tank?null:K.modX,Jwheel:tank?K.Jwheel*3*(wIn/4)**2:K.Jwheel*(wIn/4)**2});
+  if(tank)return dtObj(D);
+  const smK=T.sm.includes(sp.sm)?sp.sm:T.sm[0],s=DT_MOT[smK],Gs=T.st;D.steerMotor=s[0];D.steerRatio=Gs;D.sven=s[5];
+  const ref=sp.mod==='mk5n'&&smK==='krakenX44';
+  D.sSlip=s[5]==='ctre'?60:20;D.sSupply=s[5]==='ctre'?35:1e9;D.sProf=s[5]==='ctre';
+  D.sKP=s[5]==='ctre'?0:12;D.sKD=0;   // REV: position P, duty per radian (x 12 V); CTRE steering uses the Settings' steer kP/kD
+  if(!ref){const sR=12/s[2],skT=s[1]/s[2],free=s[4]/60/Gs,J=0.002+s[7]*Gs*Gs;
+    D.steerR=sR;D.steerKVm=(12-sR*s[3])/free;D.steerKAm=sR*J*TAU/(skT*Gs);D.steerKV=D.sProf?D.steerKVm:0;D.steerKS=D.sProf?0.1:0;
+    D.steerV=0.83*free*TAU;D.steerA=Math.min(0.55*skT*Gs*D.sSlip/J,400*TAU);D.steerD=D.steerA*40/110;}
+  return dtObj(D);}
+// the drivetrain a robot drives with: the player's robot profile's (Robot Builder), or the default one (5829's MK5n,
+// with the Settings' speed). One object per profile, built once.
+const DT0=dtObj(Object.assign({},K,{spec:null,tank:false,n:1,ctl:'voltage',vKP:0,sSlip:60,sSupply:35,sProf:true,drop:false,motor:'Kraken X60',ven:'ctre',steerMotor:'Kraken X44',steerRatio:287/11,sven:'ctre',mu:1.15,slip:120,supply:40,vmax:5.3,vfree:5.3}));
+const DT_CACHE=new WeakMap();
+function dtOf(b){const sp=b&&b.isPlayer&&RP&&RP.drive;
+  if(!sp){if(DT0.vmax!==S.speedAt12||DT0.mu!==S.mu||DT0.slip!==S.slipCurrent||DT0.supply!==S.supplyLimit){DT0.vmax=DT0.vfree=S.speedAt12;DT0.mu=S.mu;DT0.slip=S.slipCurrent;DT0.supply=S.supplyLimit;}return DT0;}
+  let D=DT_CACHE.get(sp);if(!D){D=dtBuild(sp);DT_CACHE.set(sp,D);}return D;}
 const FIELD={L:16.54,W:8.07,cx:1.0,cy:1.0};
 const L=FIELD.L,W=FIELD.W;
 /* =========================================================================
@@ -1219,7 +1290,9 @@ function flopperTop(){return RS.fuelTop?RS.fuelTop-0.03:0;}   // the pile's own 
 function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight()+0.03:0;}
 /* how fast the driver can spin the robot. 'drive' = what the MK5n can physically do (kSpeedAt12 / module radius,
    the same full rate YAGSL gave Goldfire4 and Offseason-Kraken); 'code' = the MK5n RobotContainer's 0.75 rot/s */
-function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;let r=0;for(const m of b.mods)r=Math.max(r,Math.hypot(m.px,m.py));return S.speedAt12/Math.max(0.2,r);}
+function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;const D=dtOf(b);let r=0;for(const m of b.mods)r=Math.max(r,D.tank?Math.abs(m.py):Math.hypot(m.px,m.py));return D.vmax/Math.max(0.2,r);}
+// the top speed a robot's code asks for (kSpeedAt12Volts, or its drivetrain's)
+const vMax=b=>dtOf(b||player).vmax;
 // the trench as a solid block (1.194 m deep x 1.279 m from the wall, both hubs, both sides): what a raised 5829 hood hits.
 // (The CAD grid only has the trench's crossbar below hood height, so the hood would get halfway under before touching.)
 // what a raised hood hits: the overhead parts of the field whose underside is above the robot's body but below a raised
@@ -1429,7 +1502,10 @@ function mirrorGate(g){const m=p=>[L-p[0],W-p[1]];return {c:m(g.c),dir:[-g.dir[0
 
 /* ---------------- physics: robot ---------------- */
 function makeBot(isPlayer){
-  const mX=isPlayer&&RP.modX?RP.modX:K.modX,mY=isPlayer&&RP.modY?RP.modY:K.modY,pX=isPlayer&&RP.modX?RP.modX:K.physX,pY=isPlayer&&RP.modY?RP.modY:K.physY;
+  const mX=isPlayer&&RP.modX?RP.modX:K.modX,mY=isPlayer&&RP.modY?RP.modY:K.modY,pY=isPlayer&&RP.modY?RP.modY:K.physY,D=dtOf({isPlayer});
+  // a 6-wheel drop centre rests on its centre wheels and one end pair: the end wheels it rocks onto are the ones that
+  // scrub in a turn, so each side's two contacts sit half way out (same turning resistance, mu·mg·wheelbase/4)
+  const pX=(isPlayer&&RP.modX?RP.modX:K.physX)*(D.drop?0.5:1);
   const mods=[[1,1],[1,-1],[-1,1],[-1,-1]].map(([sx,sy])=>({mx:sx*mX,my:sy*mY,px:sx*pX,py:sy*pY,az:0,azv:0,pp:0,pv:0,tgt:0,meas:0,measV:0,vsteer:0,wr:0,vcmd:0,I:0,Isup:0,sI:0,sIsup:0,spin:0,fl:0,ft:0,hold:0,cmdSpeed:0}));
   return {isPlayer,x:0,y:0,th:0,vx:0,vy:0,w:0,m:S.mass,I:S.moi,hx:0.42,hy:0.42,mods,offset:0,req:{type:'field',vx:0,vy:0,w:0},hist:[],disabled:false,contact:-9,lastHit:-9};
 }
@@ -1471,14 +1547,15 @@ function towerLane(b,vx,vy,w){if(FM!=='rebuilt')return null;
   return [nfx*c+fy*s,-nfx*s+fy*c,nw];}
 /* CTRE SwerveRequest application (runs at module-update rate) */
 function applyRequest(b){
-  const r=b.req;
+  const r=b.req,D=dtOf(b);
+  if(D.tank){tankRequest(b,D);return;}
   if(r.type==='brake'){for(const md of b.mods)setModule(b,md,Math.atan2(md.my,md.mx),0);return;}
   if(r.type==='point'){for(const md of b.mods)setModule(b,md,r.angle,0);return;}
   if(r.type==='orbit'){for(const md of b.mods)setModule(b,md,Math.atan2(md.mx,-md.my),r.w*Math.hypot(md.mx,md.my));return;}  // wheels tangential, turning only
   let vx=r.vx,vy=r.vy,w=r.w;
   if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
-    const ms=S.speedAt12;
+    const ms=D.vmax;
     if(!b.isPlayer){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}   // a driven robot's deadzone is in teleopShape
     if(S.fieldCentric||!b.isPlayer){
       const op=b.isPlayer?(S.alliance==='red'?Math.PI:0)+(camMode==='chase'&&look.chaseFront?Math.PI:0):0;   // the chase view flipped to face the robot: field-oriented driving flips with it, so pushing up still drives away from the camera
@@ -1494,7 +1571,7 @@ function applyRequest(b){
   const zero=Math.abs(vx)<1e-6&&Math.abs(vy)<1e-6&&Math.abs(w)<1e-6;
   const st=b.mods.map(md=>{const mvx=vx-w*md.my,mvy=vy+w*md.mx;return {s:Math.hypot(mvx,mvy),a:Math.atan2(mvy,mvx)};});
   let mx=0;for(const s of st)mx=Math.max(mx,s.s);
-  const lim=S.speedAt12; if(mx>lim)for(const s of st)s.s*=lim/mx;
+  const lim=D.vmax; if(mx>lim)for(const s of st)s.s*=lim/mx;
   b.mods.forEach((md,i)=>{if(zero)setModule(b,md,null,0);else setModule(b,md,st[i].a,st[i].s);});
 }
 function setModule(b,md,angle,speed){
@@ -1504,11 +1581,31 @@ function setModule(b,md,angle,speed){
   if(Math.abs(d)>Math.PI/2){d=wrapPi(d+Math.PI);speed=-speed;}
   md.tgt=cur+d;
   md.cmdSpeed=speed*Math.cos(d);
-  md.vcmd=md.cmdSpeed/S.speedAt12*12;
+  md.vcmd=md.cmdSpeed/dtOf(b).vfree*12;   // open-loop voltage (a velocity loop replaces it every 1 ms in steerControl)
 }
+/* Tank drive. The driver's sticks go through WPILib DifferentialDrive.arcadeDrive (left stick forward/back, right stick
+   turn; its IK: left = x - z, right = x + z, scaled down by (|greater| + |lesser|) / |greater| when they add past full),
+   as duty cycle: the motors get that share of the battery voltage, so a sagging battery drives slower. Chassis-speed
+   requests (autos, aiming) go out as voltage for robot-relative speed and turn; a tank cannot strafe, so the sideways
+   part turns the robot toward it instead. */
+function tankRequest(b,D){const r=b.req;let x=0,z=0,duty=false;
+  const wmax=D.vmax/Math.max(0.2,Math.abs(b.mods[0].my));
+  if(r.type==='tank'){x=r.fwd;z=r.turn;duty=true;}
+  else if(r.type==='field'||r.type==='auto'){let vx=r.vx||0,vy=r.vy||0,w=r.w||0;
+    if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);}
+    else if(!b.isPlayer||S.fieldCentric){const op=b.isPlayer?(S.alliance==='red'?Math.PI:0):0,fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op),h=b.th-b.offset;vx=fx*Math.cos(h)+fy*Math.sin(h);vy=-fx*Math.sin(h)+fy*Math.cos(h);}
+    if(Math.abs(vy)>0.05)w+=clamp(3*Math.atan2(vy,Math.max(Math.abs(vx),0.5))*(vx<0?-1:1),-wmax,wmax);
+    x=clamp(vx/D.vmax,-1,1);z=clamp(w/wmax,-1,1);}
+  let l=x-z,rr=x+z;const g=Math.max(Math.abs(x),Math.abs(z)),k=Math.min(Math.abs(x),Math.abs(z));if(g>0){const sat=(g+k)/g;l/=sat;rr/=sat;}
+  const V=duty?clamp(battery.V,0,13):12;
+  for(const md of b.mods){const u=md.my>0?l:rr;md.tgt=md.az;md.cmdSpeed=u*D.vmax;md.vcmd=u*V;}}
 
 /* steer controller at 1 kHz: Motion-Magic-like profile, then Slot0 kS/kV/kP/kD on stale CANcoder feedback */
 function steerControl(b,md,dt){
+  const K=dtOf(b);
+  if(K.tank)return;
+  if(K.vKP)md.vcmd=md.cmdSpeed/K.vfree*12+K.vKP*(md.cmdSpeed-md.wr/K.driveRatio*K.wheelR);   // SPARK velocity PID: feedforward + P (MAXSwerve template)
+  if(!K.sProf){md.pp=md.tgt;md.pv=0;const e=md.tgt-md.meas;md.vsteer=clamp(K.sKP*e-K.sKD*md.measV,-battery.V,battery.V);return;}   // REV: position P on the absolute encoder, no profile
   const vb=clamp(battery.V/11.5,0.3,1);
   const vmax=K.steerV*vb, amax=K.steerA;
   const e=md.tgt-md.pp;
@@ -1540,10 +1637,32 @@ function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
 }
 // height above the carpet where a bumper hit or a push lands (about the middle of an FRC bumper)
 const BUMPER_H=0.09;
+/* tank drive (one physics tick): each side is one gearbox (n motors) driving its wheels through a chain; no steering.
+   Adds the wheel forces into TANK_F (x, y, torque) and returns the battery current. */
+const TANK_F=new Float64Array(3);
+function tankDrive(b,K,dt,Vbus,enabled,c,s,mu){let Fx=0,Fy=0,Tz=0,isum=0;
+    for(let side=0;side<2;side++){const A=b.mods[side],B=b.mods[side+2];
+      let Vapp=enabled?clamp(A.vcmd,-Vbus,Vbus):0;
+      const emf=K.ke*A.wr,dir=Vapp>=0?1:-1,vs=emf+dir*K.slip*K.R,ed=emf*dir,vsup=dir*(ed+Math.sqrt(Math.max(0,ed*ed+4*K.supply*K.R*Vbus)))/2;
+      if(dir>0)Vapp=Math.min(Vapp,vs,vsup);else Vapp=Math.max(Vapp,vs,vsup);
+      const I=clamp((Vapp-emf)/K.R,-K.slip,K.slip),Isup=I*Vapp/Math.max(Vbus,1);   // per motor
+      const vsurf=A.wr/K.driveRatio*K.wheelR;let FlSum=0;
+      for(let j=0;j<2;j++){const mi=side+2*j,md=b.mods[mi],N=b.Nw[mi];
+        md.az=0;md.azv=0;md.sI=0;md.sIsup=0;md.I=I*K.n/2;md.Isup=Isup*K.n/2;
+        const rfx=md.px*c-md.py*s,rfy=md.px*s+md.py*c,vcx=b.vx-b.w*rfy,vcy=b.vy+b.w*rfx,ux=c,uy=s,nx=-uy,ny=ux;
+        const vlong=vcx*ux+vcy*uy,vlat=vcx*nx+vcy*ny;
+        let Fl=K.Cl*(vsurf-vlong),Ft=-K.Ct*vlat;const Fm=Math.hypot(Fl,Ft),lim0=mu*N;
+        if(Fm>lim0){const sv=Math.hypot(vsurf-vlong,vlat),lim=lim0*(1-(S.tireFade??0.08)*Math.min(1,sv/1.5));Fl*=lim/Fm;Ft*=lim/Fm;}
+        const Frr=-K.Crr*N*Math.tanh(vlong/0.05);md.fl=Fl;md.ft=Ft;FlSum+=Fl;
+        const fx=(Fl+Frr)*ux+Ft*nx,fy=(Fl+Frr)*uy+Ft*ny;Fx+=fx;Fy+=fy;Tz+=rfx*fy-rfy*fx;md.spin+=vsurf/K.wheelR*dt;}
+      const tau=K.n*(K.kT*I-K.kT*(K.fricV/K.R)*Math.tanh(A.wr/3))-FlSum*K.wheelR/K.driveRatio;
+      A.wr+=tau/(K.n*K.Jr+K.Jwheel/(K.driveRatio*K.driveRatio))*dt;B.wr=A.wr;
+      isum+=K.n*Math.max(0,Isup);}
+  TANK_F[0]=Fx;TANK_F[1]=Fy;TANK_F[2]=Tz;return isum;}
 /* one physics tick for a robot (4 kHz) */
 function physBot(b,dt,Vbus,enabled){
   const c=Math.cos(b.th),s=Math.sin(b.th);
-  const mu=S.mu;
+  const K=dtOf(b),mu=K.mu;
   // weight transfer: the CG sits cgH above the carpet, so pushes below it move load between the wheels.
   // The ground pushes at floor level (the wheels; on the bump also its slope and the belly) and a stiff robot shifts its
   // weight within a few ms, so that part follows the previous step's ground forces (0.25 ms) with no smoothing. It used
@@ -1560,7 +1679,8 @@ function physBot(b,dt,Vbus,enabled){
    b.alx=clamp(ax*c+ay*s,-16,16);b.aly=clamp(-ax*s+ay*c,-16,16);}
   wheelLoads(b,cgH);
   let Fx=0,Fy=0,Tz=0,isum=0;
-  for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi];
+  if(K.tank){isum=tankDrive(b,K,dt,Vbus,enabled,c,s,mu);Fx=TANK_F[0];Fy=TANK_F[1];Tz=TANK_F[2];}
+  else for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi];
     // steer physics: Kraken X44 through 287:11, voltage-driven with back-EMF and current limits
     const rfx=md.px*c-md.py*s, rfy=md.px*s+md.py*c;
     const vcx=b.vx-b.w*rfy, vcy=b.vy+b.w*rfx;
@@ -1569,11 +1689,11 @@ function physBot(b,dt,Vbus,enabled){
     const wRot=md.azv/TAU;
     let Vs=enabled?md.vsteer:0;
     const bemf=K.steerKVm*wRot, sd=Vs>=0?1:-1;
-    const vlimS=bemf+sd*60*K.steerR, ebd=bemf*sd, vlimP=sd*(ebd+Math.sqrt(Math.max(0,ebd*ebd+4*35*K.steerR*Math.max(Vbus,1))))/2;
+    const vlimS=bemf+sd*K.sSlip*K.steerR, ebd=bemf*sd, vlimP=sd*(ebd+Math.sqrt(Math.max(0,ebd*ebd+4*K.sSupply*K.steerR*Math.max(Vbus,1))))/2;
     Vs=sd>0?Math.min(Vs,vlimS,vlimP):Math.max(Vs,vlimS,vlimP);
     // A zero/forward voltage can still brake a faster motor. Limit torque in both current directions, then use
     // that same limited current for the effective voltage, acceleration and battery power accounting.
-    const sI=clamp((Vs-bemf)/K.steerR,-60,60);Vs=bemf+sI*K.steerR;
+    const sI=clamp((Vs-bemf)/K.steerR,-K.sSlip,K.sSlip);Vs=bemf+sI*K.steerR;
     let drive=Vs-bemf;
     if(Math.abs(wRot)>0.01)drive-=sgn(wRot)*fricV;
     else if(Math.abs(drive)<fricV){drive=0;md.azv=0;}
@@ -1583,10 +1703,10 @@ function physBot(b,dt,Vbus,enabled){
     // VoltageOut with Talon current limiting: stator and supply limits both act by lowering the applied voltage
     let Vapp=enabled?clamp(md.vcmd,-Vbus,Vbus):0;
     const emf=K.ke*md.wr, dir=Vapp>=0?1:-1;
-    const vs=emf+dir*S.slipCurrent*K.R;                       // stator-limit voltage
-    const ed=emf*dir, vsup=dir*(ed+Math.sqrt(Math.max(0,ed*ed+4*S.supplyLimit*K.R*Vbus)))/2; // supply-limit voltage
+    const vs=emf+dir*K.slip*K.R;                       // stator-limit voltage
+    const ed=emf*dir, vsup=dir*(ed+Math.sqrt(Math.max(0,ed*ed+4*K.supply*K.R*Vbus)))/2; // supply-limit voltage
     if(dir>0){Vapp=Math.min(Vapp,vs,vsup);}else{Vapp=Math.max(Vapp,vs,vsup);}
-    let I=clamp((Vapp-emf)/K.R,-S.slipCurrent,S.slipCurrent);
+    let I=clamp((Vapp-emf)/K.R,-K.slip,K.slip);
     const Isup=I*Vapp/Math.max(Vbus,1);
     md.I=I;md.Isup=Isup;
     // tire
@@ -3886,7 +4006,7 @@ function ppaStart(){const name=PPA.sel||S.ppAuto;let cfg;
 function placeBot(b,x,y,th){b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;b.offset=0;for(const md of b.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
 function ppaPeriodic(){const R=PPA.run;if(!R||R.over)return;AM.shoot=false;AM.aim=false;
   if(R.cmd&&R.finished==null){R.cmd.exec();if(R.cmd.fin()){R.cmd.end(false);R.finished=PPCLK()-R.t0;R.log.push({t:+R.finished.toFixed(2),what:'auto done'});}}
-  if(AM.aim&&RP.kind==='dumper'){const sv=[stick.lx,stick.ly,stick.rx];stick.lx=stick.ly=stick.rx=0;const A=autoAlignReq(S.speedAt12,maxAngRate(player));[stick.lx,stick.ly,stick.rx]=sv;if(A)player.req=A;}
+  if(AM.aim&&RP.kind==='dumper'){const sv=[stick.lx,stick.ly,stick.rx];stick.lx=stick.ly=stick.rx=0;const A=autoAlignReq(vMax(player),maxAngRate(player));[stick.lx,stick.ly,stick.rx]=sv;if(A)player.req=A;}
   RS.want=RS.retract=RS.eject=false;RS.shoot=AM.shoot;if(!R.trail.length||PPCLK()-R.trail[R.trail.length-1][2]>=0.1)R.trail.push([player.x,player.y,PPCLK()]);
   if((player.fieldT??-9)>R.t0&&simTime-player.fieldT<0.03){if(!R.inHit){R.hits++;R.hitAt.push([+(PPCLK()-R.t0).toFixed(2),+player.x.toFixed(2),+player.y.toFixed(2)]);const st=R.paths[R.paths.length-1];if(st&&st.actual==null)st.hits.push(+(PPCLK()-R.t0).toFixed(2));}R.inHit=true;}else R.inHit=false;}
 function ppaStop(){const R=PPA.run;if(!R||R.over)return;R.over=true;const tEnd=+(PPCLK()-R.t0).toFixed(2);
@@ -4058,7 +4178,11 @@ function robotPeriodic(){
   if(match.on&&match.phase==='auto'&&(stick.lx||stick.ly||stick.rx||stick.a||stick.b||RS.want||RS.shoot||RS.eject||RS.retract))RS.autoTaken=true;
   RS.autoShooting=false;
   // RobotContainer bindings
-  const MaxSpeed=S.speedAt12*(S.speedLimit||100)/100, MaxAng=maxAngRate(player);
+  const MaxSpeed=vMax(player)*(S.speedLimit||100)/100, MaxAng=maxAngRate(player);
+  if(dtOf(player).tank){   // tank: arcade drive (left stick forward/back, right stick turn), robot-relative; A holds still
+    const k=(S.speedLimit||100)/100;player.req=stick.a?{type:'brake'}:{type:'tank',fwd:-stick.ly*k,turn:-stick.rx*k};
+    RS.aligning=false;if(FM==='rebuilt'&&RS.shoot&&S.autoAlign!==false&&RP.kind==='dumper'&&!stick.a){const A=autoAlignReq(MaxSpeed,MaxAng);if(A){player.req=A;RS.aligning=true;}}
+    return;}
   if(stick.a)player.req={type:'brake'};
   else if(stick.b)player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)+(S.alliance==='red'?Math.PI:0)-(player.th-player.offset)+((S.alliance==='red')?0:0)};
   else player.req={type:'field',vx:-stick.ly*MaxSpeed,vy:-stick.lx*MaxSpeed,w:-stick.rx*MaxAng};
@@ -5404,7 +5528,7 @@ function drawModView(){
   mg.fillStyle='rgba(52,211,153,.8)';mg.beginPath();mg.moveTo(0,-r-10);mg.lineTo(-7,-r+2);mg.lineTo(7,-r+2);mg.fill();
   for(const md of player.mods){
     const px=-md.my*s*1.3,py=-md.mx*s*1.3;
-    const sp=md.wr/K.driveRatio*K.wheelR,len=clamp(sp/5.5,-1,1)*44;
+    const D=dtOf(player),sp=md.wr/D.driveRatio*D.wheelR,len=clamp(sp/5.5,-1,1)*44;
     const a=md.az;const dx=-Math.sin(a),dy=-Math.cos(a);
     mg.strokeStyle='rgba(255,255,255,.25)';mg.beginPath();mg.arc(px,py,16,0,TAU);mg.stroke();
     mg.strokeStyle='#ffd21f';mg.lineWidth=3;mg.beginPath();mg.moveTo(px,py);mg.lineTo(px+dx*len,py+dy*len);mg.stroke();
@@ -5433,7 +5557,7 @@ function updateHud(now){pinHud();
   const flags=[];if(full||!S.fieldCentric)flags.push(S.fieldCentric?'<span class="chip">Field-centric</span>':'<span class="chip warn">Robot-centric</span>');
   if(battery.brown)flags.push('<span class="chip bad">Brownout</span>');
   if(full&&simTime-player.contact<0.4)flags.push('<span class="chip warn">Contact</span>');
-  let slip=false;for(const md of player.mods)if(Math.hypot(md.fl,md.ft)>=S.mu*player.m*GRAV/4*0.86-1)slip=true;if(slip&&full)flags.push('<span class="chip warn">Wheel slip</span>');
+  let slip=false;for(const md of player.mods)if(Math.hypot(md.fl,md.ft)>=dtOf(player).mu*player.m*GRAV/4*0.86-1)slip=true;if(slip&&full)flags.push('<span class="chip warn">Wheel slip</span>');
   if(stick.a)flags.push('<span class="chip">X-brake</span>');
   if(S.pro&&full)flags.push('<span class="chip ok">Pro sim</span>');
   $('tFlags').innerHTML=flags.join('');
@@ -5476,7 +5600,7 @@ function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, ra
 
 function drawDrill(){
   const el=$('drill');let h='';
-  if(mode==='free'){h=FM==='rebuilt'?freeRebuiltHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces into the hubs, thread the trenches, work the stage legs.</p><div class="rows"><span>Top speed</span><span>${S.speedAt12.toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
+  if(mode==='free'){h=FM==='rebuilt'?freeRebuiltHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces into the hubs, thread the trenches, work the stage legs.</p><div class="rows"><span>Top speed</span><span>${vMax(player).toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
   else if(mode==='targets'){const T=targetState,tg=T.list[T.i],tol=tolerance();
     if(T.done)h=`<h2>Target drill</h2><p>Finished 10 targets.</p><div class="big">${(T.t/10).toFixed(2)} s</div><p>average per target · total ${T.t.toFixed(1)} s</p><div class="btnrow"><button class="btn solid pe" id="again">Run again</button></div>`;
     else h=`<h2>Target ${T.i+1} of 10</h2><p>${tg?tg.label:''}. Park inside the yellow outline, facing the arrow, and hold still.</p><div class="rows"><span>Distance</span><span>${T.dp!==undefined?T.dp.toFixed(2):'—'} m <em class="chip ${T.dp<tol.p?'ok':''}">${(tol.p*100).toFixed(0)} cm</em></span><span>Angle</span><span>${T.da!==undefined?T.da.toFixed(1):'—'}° <em class="chip ${T.da<tol.a?'ok':''}">${tol.a}°</em></span><span>Splits</span><span>${T.splits.slice(-4).map(x=>x.toFixed(1)).join(' · ')||'—'}</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
@@ -5502,7 +5626,7 @@ let toastT=0;function toast(msg,warn){const t=$('toast');t.textContent=msg;t.sty
 function syncBotMesh(bot,mesh){
   {const k=bot._tv===undefined?1:0.25;bot._tv=1;bot.vz=(bot.vz||0)+((bot.tz||0)-(bot.vz||0))*k;bot.vp=(bot.vp||0)+((bot.pitch||0)-(bot.vp||0))*k;bot.vr=(bot.vr||0)+((bot.roll||0)-(bot.vr||0))*k;}mesh.position.copy(fp(bot.x,bot.y,bot.vz));mesh.rotation.set(bot.vr,bot.th,bot.vp,'YZX');if(bot.isPlayer)animateComps(mesh);
   mesh.userData.mods.forEach((mg2,i)=>{const md=bot.mods[i];mg2.steer.rotation.y=md.az;mg2.wheel.rotation.z=-md.spin;
-    mg2.arrow.visible=S.vectors;if(S.vectors){const l=clamp(Math.abs(md.cmdSpeed)/S.speedAt12,0.02,1)*0.5;mg2.arrow.setLength(l,0.06,0.04);mg2.arrow.setDirection(new THREE.Vector3(md.cmdSpeed>=0?1:-1,0,0));}});
+    mg2.arrow.visible=S.vectors;if(S.vectors){const l=clamp(Math.abs(md.cmdSpeed)/vMax(player),0.02,1)*0.5;mg2.arrow.setLength(l,0.06,0.04);mg2.arrow.setDirection(new THREE.Vector3(md.cmdSpeed>=0?1:-1,0,0));}});
   if(mesh.userData.front)mesh.userData.front.visible=S.frontMark;
   if(mesh.userData.rsl){const en=!battery.brown&&robotsEnabled()&&!paused;mesh.userData.rsl.emissiveIntensity=(!en||(simTime*2)%1<0.5)?1.2:0.03;}
 }
@@ -5721,12 +5845,16 @@ const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
   const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
-  return [['Speed',(S.speedAt12*3.2808).toFixed(1)+' ft/s',S.speedAt12/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
+  const D=P.drive?dtBuild(P.drive):null,sp=D?D.vmax:S.speedAt12;
+  return [['Speed',(sp*3.2808).toFixed(1)+' ft/s',sp/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
 // the note under a robot's spec: what drives it and where its mechanism numbers come from
+// what drives a robot, in a sentence (its Robot Builder drivetrain, or 5829's MK5n)
+function dtNote(sp){if(!sp)return 'Drives on the MK5n swerve model.';const D=dtBuild(sp),T=(D.tank?DT_TANK:DT_MOD)[D.spec.mod];
+  return D.tank?`Tank drive: ${T.l}, ${D.n} ${D.motor} a side at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`:`${T.l} swerve, ${D.motor} at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`;}
 function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerve drive base on its own, with no mechanisms.';
   const imported=!!(P._draft||P._community)||!['5829','9995'].includes(k);
-  return 'Drives on the MK5n swerve model. '+(imported?'Its mechanisms use the settings it was imported with.':'Its mechanisms follow the team\'s robot code.')+
+  return dtNote(P.drive)+' '+(imported?'Its mechanisms use the settings it was imported with.':'Its mechanisms follow the team\'s robot code.')+
     (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
@@ -5970,7 +6098,7 @@ const SCHEMA=[
   {k:'batDrain',l:'Battery drains',t:'check',hint:'Off: the battery stays fully charged, so it drives the same all match; the voltage still dips while the motors pull hard. On: the battery runs down as you drive (about 0.18 V for every amp-hour used), as a real one does. Every match starts on a fresh battery either way.'},
   {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (when Battery drains is on).'},
   {g:'Drivetrain',tab:'robot'},
-  {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V.'},
+  {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V. For 5829, 9995 and the MK5n base; a robot made in the Robot Builder uses its own drivetrain\'s speed.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
   {k:'maxRot',l:'MaxAngularRate (custom)',t:'range',min:0.25,max:2.5,step:0.05,u:'rot/s'},
   {g:'Keyboard',tab:'keyboard'},
