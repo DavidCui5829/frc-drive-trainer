@@ -1060,7 +1060,7 @@ function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netM
    intake's plates where they are now), or the rim where nothing is; inside, the net rises to the rim over 12 cm. The drawn net
    and the fuel under it both follow it, so the net hangs from the robot and fuel cannot get out between a low wall and the net */
 function netEdges(c){const C=RS.cadContacts;if(!C||!C.length||!RP._interior)return null;const key=c.x0+','+c.x1+','+c.y0+','+c.y1+'|'+RS.cadKey,E=RS._netE;if(E&&E.key===key&&E.P===RP)return E;
-  const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=0.08;z-=0.01){for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
+  const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=rim-0.15;z-=0.01){   /* a part near the top (15 cm): nothing there, the net stays at the rim (it ran down to the bottom of 6995's slid-out intake) */for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
     side=(ax,ay,bx,by,ox,oy)=>{const n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/S)+1),h=new Float32Array(n);for(let i=0;i<n;i++){const x=ax+(bx-ax)*i/(n-1),y=ay+(by-ay)*i/(n-1);h[i]=Math.max(top(x,y),top(x+ox,y+oy));}return h;};
   const o=0.02,R2={key,P:RP,c:{...c},b:side(c.x0,c.y0,c.x0,c.y1,-o,0),f:side(c.x1,c.y0,c.x1,c.y1,o,0),l:side(c.x0,c.y0,c.x1,c.y0,0,-o),r:side(c.x0,c.y1,c.x1,c.y1,0,o)};
   R2.min=Math.min(rim,...R2.b,...R2.f,...R2.l,...R2.r);RS._netE=R2;return R2;}   // min: the lowest point the net reaches (fuel below it never touches it)
@@ -4597,8 +4597,9 @@ function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.mat
 /* one material drawn with the physically based shader, lit per pixel, with the arena's reflections: the field, the fuel (lit per
    vertex, the 168-triangle balls looked blotchy in a hopper's shade) and the robots' clear plastic (its sheen needs it) */
 /* Graphics: Low (fastest) draws these with the simple shading too; Auto and High with this one (switched live, pbrSync) */
-const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>S.quality!=='low';
-function pbrSync(){const on=pbrOn();if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}}   // the simple shader cannot take an environment map
+const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>PBR_STATE!==false;   // decided once a frame (pbrSync) from the main player's setting, not whichever driver's context is current
+function pbrSync(){const M=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c&&SPLIT.c[0]&&typeof CUR!=='undefined'&&CUR!==SPLIT.c[0]?SPLIT.c[0].S:S,on=(M&&M.quality)!=='low'&&!(QUAL.simple&&(M&&M.quality||'auto')==='auto');   /* Auto: simple shading once the lowest resolution still is not fast enough */if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}
+  if(!on)scene.traverse(o=>{const g=o.isMesh&&o.userData.fieldPBR&&o.geometry;if(g&&!g.attributes.normal&&g.attributes.position)g.computeVertexNormals();});}   /* the simple shading lights per vertex from stored normals: the field's flat CAD meshes have none (black without) */   // the simple shader cannot take an environment map
 function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);PBR_MATS.push(m);
   const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
   const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
@@ -5559,8 +5560,8 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
+  adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
   if(!window.__noDraw){refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}  // __noDraw: tests that only check the netcode
-  adaptQuality(dt);
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
@@ -5569,14 +5570,19 @@ const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4();let frameN=0;
    normals out itself) get them, once, in place, or they draw black. (Split into separate flat-shaded triangles instead, the field
    drew 40 times slower in software rendering.) */
 let snFirst=false;
-function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||o.userData.fieldPBR||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
+function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||o.userData.fieldPBR&&pbrOn()||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
 const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0};
 function applyPR(pr){QUAL.pr=pr;renderer.setPixelRatio(pr);resize();}
 function adaptQuality(dt){if(!LD.done||performance.now()-LD.doneT<3000)return;const q=S.quality||'auto';if(q==='high'){if(QUAL.pr!==QUAL.max)applyPR(QUAL.max);return;}if(q==='low'){if(QUAL.pr!==Math.min(1,QUAL.max*0.75))applyPR(Math.min(1,QUAL.max*0.75));return;}
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
-  if(fps<48&&QUAL.pr>0.6){applyPR(Math.max(0.6,+(QUAL.pr-0.25).toFixed(2)));QUAL.good=0;}else if(fps>57){if(++QUAL.good>=3&&QUAL.pr<QUAL.max){applyPR(Math.min(QUAL.max,+(QUAL.pr+0.25).toFixed(2)));QUAL.good=0;}}else QUAL.good=0;}
+  // a step up that drops the frame rate again within 8 s does not happen again (the resolution see-sawed every few seconds
+  // on a machine near the limits, and each change flashed the picture)
+  const now2=performance.now();
+  if(fps<45&&QUAL.pr<=0.61&&!QUAL.simple){QUAL.simple=true;QUAL.good=0;return;}
+  if(fps<48&&QUAL.pr>0.6){if(QUAL.upT&&now2-QUAL.upT<8000)QUAL.lock=true;applyPR(Math.max(0.6,+(QUAL.pr-0.25).toFixed(2)));QUAL.good=0;}
+  else if(fps>57){if(++QUAL.good>=3&&QUAL.pr<QUAL.max&&!QUAL.lock){applyPR(Math.min(QUAL.max,+(QUAL.pr+0.25).toFixed(2)));QUAL.upT=now2;QUAL.good=0;}}else QUAL.good=0;}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);
 
