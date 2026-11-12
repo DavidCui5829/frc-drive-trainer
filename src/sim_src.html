@@ -5281,7 +5281,7 @@ function ghostPose(){if(mode==='targets'&&targetState.running){const tg=targetSt
   if(mode==='cycles'&&cycleState&&!cycleState.done&&cycleState.phase==='toScore')return {x:cycleState.score.x,y:cycleState.score.y,th:cycleState.score.th,ok:cycleState.inTol};return null;}
 /* balls */
 let ballMesh=null;
-const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
+const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);BALL_MAT.m.envMap=null;   /* matte foam: no arena reflections (they washed the yellow out; measured against the original fuel's colour) */}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
 function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),axis=new THREE.Vector3();
 
