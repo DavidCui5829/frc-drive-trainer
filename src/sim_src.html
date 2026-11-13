@@ -897,7 +897,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={netStats:false,perfStats:false,netPresent:true,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -1915,7 +1915,7 @@ function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
 // be applied again by reconciliation; the client projects solid contacts and receives the host's velocity/spin.
 const NET_CONTACT_OPTIONS={kinematicB:true,positionOnly:true};
 function netPredictContacts(dt=0){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
-  for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}
+  for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i];if(c.rbRow){RobotContacts.collide(A,c.player,NET_RB_PAIR);continue;}const b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}
     const push=c.netContact&&!c.netBlk&&S.netPush!==false,bx=b.x,by=b.y;RobotContacts.collide(A,b,push?NET_PUSH_OPTIONS:NET_CONTACT_OPTIONS);
     if(push&&(b.x!==bx||b.y!==by)){const dx=b.x-bx,dy=b.y-by;c.netPushX=(c.netPushX||0)+dx;c.netPushY=(c.netPushY||0)+dy;if(c.player!==b){c.player.x+=dx;c.player.y+=dy;}}}}
 /* Pushing another robot (2026-11-13): it gives way on this page at once, shared by the two robots' masses, as on the field. It was
@@ -1929,7 +1929,35 @@ const NET_PUSH_OPTIONS={kinematicB:false,positionOnly:true};
    toward it at that drivetrain's acceleration (0.87 mu g at a standstill, falling off toward top speed: the measured drive
    gives 9.9 m/s^2 and 0.39 s to 3 m/s for the 5829; this model 0.44 s), as FRS's rollback does by holding the other
    driver's last input. It was carried at constant velocity: a robot braking or starting showed up to ~10 cm off. */
-const NET_CMD_MARK=7777;
+const NET_CMD_MARK=7777,NET_SP_MARK=7779;
+/* Rollback for the other robots (2026-11-13, experimental: Settings -> Rollback other robots). Each robot's row also carries its
+   four swerve modules' commands (target angle, speed, voltage: what its robot code asked for). On each host update this page
+   puts every other robot back to the host's state at that moment and re-runs it to now through the real drivetrain physics
+   (steering, motors, tyres, walls, bumps) with those commands held, against this page's robot where it was at each moment;
+   between updates it keeps running it. What a re-run moves the robot by is drawn away over 120 ms (FRS's other-robot offset,
+   at most 25 cm). This page's robot and a re-run robot push each other apart by position only, shared by mass: with full momentum
+   exchange, two drivers pushing head-on made the joiner's robot spin (netcollisions). */
+function netRbOn(c,Q){const L=Q&&Q[Q.length-1],row=L&&L.s.rb.find(r=>r[0]===c.netId),n=row?row.length:0;
+  const on=S.netRollback===true&&ONL.role==='client'&&!!row&&row[n-1]===NET_CMD_MARK&&row[n-5]===NET_SP_MARK;if(!on&&c.rbRow){c.rbRow=null;c.player.rbOx=c.player.rbOy=c.player.rbOt=0;}return on;}
+const NET_RB_OWN={kinematicB:true,restitution:.15,friction:.5},NET_RB_PAIR={kinematicB:false,positionOnly:true},NET_RB_ME={x:0,y:0,th:0,vx:0,vy:0,w:0,hx:0,hy:0,m:1,I:1,parts:null,contactReach:0};
+function netRbMe(t){const A=SPLIT.c[0].player,H=ONL.ph,b=NET_RB_ME;b.hx=A.hx;b.hy=A.hy;b.m=A.m;b.I=A.I;b.parts=A.parts;b.contactReach=A.contactReach;b.tz=A.tz;b.pitch=A.pitch;b.roll=A.roll;
+  let p=null;if(H&&H.length>1&&t<H[H.length-1].t){let j=1;while(j<H.length-1&&H[j].t<t)j++;const a=H[j-1],q=H[j],f=clamp((t-a.t)/Math.max(1e-6,q.t-a.t),0,1);p={x:a.x+(q.x-a.x)*f,y:a.y+(q.y-a.y)*f,th:a.th+wrapPi(q.th-a.th)*f,vx:a.vx+(q.vx-a.vx)*f,vy:a.vy+(q.vy-a.vy)*f,w:a.w+(q.w-a.w)*f};}
+  const s=p||A;b.x=s.x;b.y=s.y;b.th=s.th;b.vx=s.vx;b.vy=s.vy;b.w=s.w;b._contactWorld=null;return b;}
+function netRbRun(c,P,n,t0,V){const tStep=PH*1000/(ONL.rate||1);for(let i=0;i<n;i++){c.rbTick=(c.rbTick||0)+1;const k=c.rbTick;
+    if(k%4===0)for(const md of P.mods)steerControl(P,md,0.001);physBot(P,PH,V,true);
+    if(k%4===0){collideBot(P);RobotContacts.collide(P,netRbMe(t0+i*tStep),NET_RB_OWN);}if(k%40===0)terrainSolve(P);}}
+function netRbRemote(c,Q,now,dt){const L=Q[Q.length-1],row=L.s.rb.find(r=>r[0]===c.netId),P=c.player,n=row.length,D=dtOf(P),V=row[27]||12.4;
+  if(row!==c.rbRow){const ox=P.x,oy=P.y,oth=P.th,had=!!c.rbRow;c.rbRow=row;
+    P.x=row[4];P.y=row[5];P.th=row[6];P.tz=row[7];P.pitch=row[8];P.roll=row[9];P.vx=row[24]||0;P.vy=row[25]||0;P.w=row[26]||0;
+    const co=Math.cos(P.th),si=Math.sin(P.th);
+    P.mods.forEach((md,j)=>{md.az=md.meas=md.pp=row[10+j];md.azv=md.pv=md.measV=0;md.spin=row[14+j];const sp=n-17+j*3;md.tgt=row[sp];md.cmdSpeed=row[sp+1];md.vcmd=row[sp+2];
+      const wx=md.mx*co-md.my*si,wy=md.mx*si+md.my*co,vx=P.vx-P.w*wy,vy=P.vy+P.w*wx,h=P.th+md.az;md.wr=(vx*Math.cos(h)+vy*Math.sin(h))/Math.max(1e-3,D.wheelR||K.wheelR)*(D.driveRatio||K.driveRatio);});
+    const age=clamp(((now-L.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),0,0.25),steps=Math.round(age/PH);netRbRun(c,P,steps,now-age*1000,V);
+    if(had&&Math.hypot(P.x-ox,P.y-oy)<1&&Math.abs(wrapPi(oth-P.th))<1){P.rbOx=(P.rbOx||0)+ox-P.x;P.rbOy=(P.rbOy||0)+oy-P.y;P.rbOt=clamp((P.rbOt||0)+wrapPi(oth-P.th),-0.2,0.2);const m=Math.hypot(P.rbOx,P.rbOy);if(m>0.25){P.rbOx*=0.25/m;P.rbOy*=0.25/m;}}
+    else P.rbOx=P.rbOy=P.rbOt=0;}
+  else if(dt>0){netRbRun(c,P,Math.round(Math.min(dt,0.05)/PH),now,V);}
+  if(dt>0&&(P.rbOx||P.rbOy||P.rbOt)){const d=Math.exp(-dt/0.12);P.rbOx*=d;P.rbOy*=d;P.rbOt*=d;}
+  P.netVx=P.vx;P.netVy=P.vy;P.netW=P.w;}
 function botCmd(b){let sx=0,sy=0,num=0,den=0;for(const md of b.mods){const v=md.cmdSpeed||0,a=md.tgt||0,vx=v*Math.cos(a),vy=v*Math.sin(a);sx+=vx;sy+=vy;num+=md.mx*vy-md.my*vx;den+=md.mx*md.mx+md.my*md.my;}
   const n=b.mods.length||1,rx=sx/n,ry=sy/n,c=Math.cos(b.th),s=Math.sin(b.th);return [rx*c-ry*s,rx*s+ry*c,den>0?num/den:0];}
 function botAccel(c){const P=c.player,D=dtOf(P),a0=clamp(0.87*(D.mu||1.15)*GRAV,4,12),r=Math.max(0.2,...P.mods.map(m=>Math.hypot(m.mx,m.my))),k2=Math.max(0.02,(P.I||7)/(P.m||55));
@@ -1947,6 +1975,16 @@ function netPredict(c,row,t,out=NET_PRED){let x=row[4],y=row[5],th=row[6],vx=row
     const dw=cw-w,up2=Math.abs(cw)>Math.abs(w)&&cw*w>=0,dW=(up2?A.al*Math.max(0.25,1-Math.abs(w)/A.wtop):A.al)*h;w+=clamp(dw,-dW,dW);
     x+=vx*h;y+=vy*h;th+=w*h;}
   out.x=x;out.y=y;out.th=th;out.vx=vx;out.vy=vy;out.w=w;return out;}
+/* This page's robot online (2026-11-13, FRS's DrawnOffset): a correction from the host moves its physics at once (contacts,
+   fuel and the next prediction all start from the right place) and the drawn robot and camera ease over it: what was corrected
+   is held as an offset on the drawn pose that fades with a 60 ms time constant, at most 10 cm and 0.08 rad (beyond that the
+   rest shows at once). It used to ease the physics itself over ~0.1 s, so for that long this page drove a robot that the
+   host already had somewhere else. Settings -> FRS-style corrections to my robot, off by default: measured, the physics jump it makes in a pushing match
+   (up to 4.4 cm in one frame, against 2.1 cm easing the physics) jolted contacts; driving alone both drew equally smooth. */
+const NET_DOFF={x:0,y:0,th:0};
+function netDrawnOffsetAdd(dx,dy,dth){const o=NET_DOFF;o.x-=dx;o.y-=dy;o.th-=dth;const m=Math.hypot(o.x,o.y);if(m>0.10){o.x*=0.10/m;o.y*=0.10/m;}o.th=clamp(o.th,-0.08,0.08);}
+function netDrawnOffsetDecay(dt){const o=NET_DOFF;if(dt<=0)return;const d=Math.exp(-dt/0.06);o.x*=d;o.y*=d;o.th*=d;if(Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.th)<1e-5)o.x=o.y=o.th=0;}
+function netDrawnOn(){return ONL.role==='client'&&SPLIT&&(NET_DOFF.x||NET_DOFF.y||NET_DOFF.th);}
 function netContactPose(c,row,age,dt=0){const P=c.player,b=c.netContact||(c.netContact={x:0,y:0,th:0}),t=clamp(age,0,.25),fresh=age<=.25;
   // Copy the small collision descriptor once per draw; physics can read direct properties at 1 kHz without
   // prototype lookups, allocating bodies, or sharing the displayed robot's mutable prepared-shape cache.
@@ -5593,7 +5631,8 @@ function topHideList(){const L2=L/2+1.5,W2=W/2+1.5,out=[],b=new THREE.Box3(),v=n
     else{b.setFromObject(o);lo=b.min.y;x0=b.min.x;x1=b.max.x;z0=b.min.z;z1=b.max.z;}
     if(lo>2.5&&x1>-L2&&x0<L2&&z1>-W2&&z0<W2)out.push(o);});return out;}
 function topHide(on){if(on===TOPHIDE.on)return;if(!TOPHIDE.list)TOPHIDE.list=topHideList();for(const o of TOPHIDE.list)o.visible=!on;TOPHIDE.on=on;}
-function updateCamera(dt){topHide(camMode==='top');
+function updateCamera(dt){const dO=netDrawnOn()?NET_DOFF:null,P0=player;if(dO){P0.x+=dO.x;P0.y+=dO.y;P0.th+=dO.th;}try{updateCameraInner(dt);}finally{if(dO){P0.x-=dO.x;P0.y-=dO.y;P0.th-=dO.th;}}}
+function updateCameraInner(dt){topHide(camMode==='top');
   if(window.__camHold)return;
   const P=player;CUT.on.value=0;
   if(camMode==='ds'){
@@ -5753,7 +5792,7 @@ let toastT=0;function toast(msg,warn){const t=$('toast');t.textContent=msg;t.sty
 
 /* ---------------- render loop ---------------- */
 function syncBotMesh(bot,mesh){
-  {const k=bot._tv===undefined?1:0.25;bot._tv=1;bot.vz=(bot.vz||0)+((bot.tz||0)-(bot.vz||0))*k;bot.vp=(bot.vp||0)+((bot.pitch||0)-(bot.vp||0))*k;bot.vr=(bot.vr||0)+((bot.roll||0)-(bot.vr||0))*k;}mesh.position.copy(fp(bot.x,bot.y,bot.vz));mesh.rotation.set(bot.vr,bot.th,bot.vp,'YZX');if(bot.isPlayer)animateComps(mesh);
+  {const k=bot._tv===undefined?1:0.25;bot._tv=1;bot.vz=(bot.vz||0)+((bot.tz||0)-(bot.vz||0))*k;bot.vp=(bot.vp||0)+((bot.pitch||0)-(bot.vp||0))*k;bot.vr=(bot.vr||0)+((bot.roll||0)-(bot.vr||0))*k;}const dO=SPLIT&&bot===SPLIT.c[0].player&&netDrawnOn()?NET_DOFF:null,ox=(dO?dO.x:0)+(bot.rbOx||0),oy=(dO?dO.y:0)+(bot.rbOy||0),ot=(dO?dO.th:0)+(bot.rbOt||0);mesh.position.copy(fp(bot.x+ox,bot.y+oy,bot.vz));mesh.rotation.set(bot.vr,bot.th+ot,bot.vp,'YZX');if(bot.isPlayer)animateComps(mesh);
   mesh.userData.mods.forEach((mg2,i)=>{const md=bot.mods[i];mg2.steer.rotation.y=md.az;mg2.wheel.rotation.z=-md.spin;
     mg2.arrow.visible=S.vectors;if(S.vectors){const l=clamp(Math.abs(md.cmdSpeed)/vMax(player),0.02,1)*0.5;mg2.arrow.setLength(l,0.06,0.04);mg2.arrow.setDirection(new THREE.Vector3(md.cmdSpeed>=0?1:-1,0,0));}});
   if(mesh.userData.front)mesh.userData.front.visible=S.frontMark;
@@ -6238,6 +6277,8 @@ const SCHEMA=[
   {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
   {k:'perfStats',l:'Performance stats',t:'check',hint:'A small panel at the top left: frame rate, frame time (average and worst in the last second), simulation and drawing time per frame, draw calls, triangles and render resolution.'},
   {k:'netPresent',l:'Other robots where they are now (online)',t:'check',hint:'On: every other robot is drawn where it is now, carried forward from the host by what its driver is asking for (small corrections are smoothed). Off: robots away from yours are drawn a moment in the past, between two updates from the host (smoother, a little behind).'},
+  {k:'netSnapCorr',l:'FRS-style corrections to my robot (online, to try)',t:'check',hint:'On (FRS): when the host corrects your robot, its physics moves at once and only the drawn robot eases over. Off (default): the physics eases over about 0.1 s. Measured: on, pushing another robot made your robot jump up to 4.4 cm in one frame (off: 2.1 cm); driving alone both look the same.'},
+  {k:'netRollback',l:'Rollback other robots (online, experimental)',t:'check',hint:'On: every other robot is re-run from each host update to now through the full drivetrain physics with what its robot code is commanding, and it pushes back on your robot on your screen (as FRS does). Off (default): other robots are carried to now by a simpler model. Measured with one other robot: on, the worst 5 % of drawn positions were 18 cm off instead of 31-43 cm, the typical one about the same (5-6 cm); it costs 2-3 ms of each frame per other robot instead of 0.4 ms for all of them, with a 50-60 ms hitch now and then.'},
   {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel at the bottom left in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {g:'Robot',tab:'robot'},
@@ -6757,7 +6798,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
     const st=ob.st||'floor';if(st==='hub'&&(!ob.hubP||ob.hubHide)||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
     if(st==='floor'||st==='air'){V[i*2]=Math.max(-32000,Math.min(32000,Math.round((ob.vx||0)*100)));V[i*2+1]=Math.max(-32000,Math.min(32000,Math.round((ob.vy||0)*100)));}}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
-  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)]),...botCmd(P).map(r4),NET_CMD_MARK];});   // 31-32: last controls applied (for the joiner's correction)
+  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)]),...P.mods.flatMap(md=>[r4(md.tgt||0),r4(md.cmdSpeed||0),r4(md.vcmd||0)]),NET_SP_MARK,...botCmd(P).map(r4),NET_CMD_MARK];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),tk:tick%80,n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
   return {B,H,V,base};}
 /* a driver the host has not heard from for 45 s is gone (a live page sends its controls 10 times a second, a hidden tab at least
@@ -7011,7 +7052,7 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
   for(let i=1;i<Q.length;i++){const gap=(Q[i].s.st-Q[i-1].s.st)*1000;if(gap>0)spans.push(clamp(gap,16,200));}
   spans.sort((a,b)=>a-b);state.spanMs=spans.length?spans[Math.min(spans.length-1,Math.floor(spans.length*.9))]:17;}
   return clamp(2*(state.spanMs||17)+(late||0),40,350);}   // two snapshot spans plus how late they come: 40-45 ms on a steady link at 60 a second, 66 at 30
-function netClientTick(now,dt){pollInput(dt);simTime+=dt;
+function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt);
   if(now-(ONL.drvAt||0)>1000&&ONL.host&&ONL.host.open&&SPLIT){ONL.drvAt=now;const k=JSON.stringify(netDrvOf(SPLIT.c[0].S));if(k!==ONL.drvSent){if(ONL.drvSent)netSend({t:'pref',drv:netDrvOf(SPLIT.c[0].S)});ONL.drvSent=k;}}
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){/* the fuel on board is weight here too, as on the host (stepMech): predicted empty, a full hopper (48 fuel, +10 kg on a 59 kg robot)
@@ -7335,7 +7376,8 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
           // A respawn/large correction starts a new prediction history. Reusing the old coordinate frame after a
           // no-history fallback applied the same multi-metre correction twice on the next acknowledged input.
           H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}
-        else{const k=1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
+        else{const snapC=S.netSnapCorr===true,k=snapC?1:1-Math.exp(-dt*10),dx=ex*k,dy=ey*k,dth=eth*k,dvx=(vx-m.vx)*k*.5,dvy=(vy-m.vy)*k*.5,dw=(w-m.w)*k*.5;
+          if(snapC)netDrawnOffsetAdd(dx,dy,dth);   // FRS's way: physics corrected at once, the drawn robot eases over (netDrawnOffset)
           P.x+=dx;P.y+=dy;P.th+=dth;P.vx+=dvx;P.vy+=dvy;P.w+=dw;NETSTAT.corr+=Math.hypot(dx,dy);
           // Move the compared history into the corrected velocity frame too. Otherwise the same stale contact
           // error is added again on every render until that acknowledged input leaves the history.
@@ -7346,6 +7388,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       if(own[27]){if(m&&m.bv!=null&&ONL.voc){if(L0!==ONL.vocS){ONL.vocS=L0;if(Math.abs(own[27]-m.bv)<0.4&&own[27]>ONL.voc-0.5)ONL.voc=clamp(ONL.voc+(own[27]-m.bv)*0.02,8,K.Voc+0.5);   /* only while both idle: under load the two are compared a few ms apart and would drag the level about */if(window.__vDbg)window.__vDbg.push([+now.toFixed(0),+own[27].toFixed(2),+m.bv.toFixed(2)]);}}else{battery.V=own[27];if(!ONL.voc)ONL.voc=K.Voc;}}
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
       if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
+    else if(netRbOn(c,Q))netRbRemote(c,Q,now,dt);
     else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st),turn=wrapPi(rB[6]-rA[6]),speed=Math.max(Math.hypot(rA[24]||0,rA[25]||0),Math.hypot(rB[24]||0,rB[25]||0));
       const reset=Math.hypot(rB[4]-rA[4],rB[5]-rA[5])>Math.max(.5,2*speed*span+.15)||Math.abs(turn)>Math.max(1,2*Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0))*span+.2);
       // A respawn is a discontinuity, not a robot sweeping across the field at hundreds of metres per second.
@@ -7362,7 +7405,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
     RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);if(c===SPLIT.c[0]&&me>=0&&ONL.role==='client')netMechLead(now,dt);updateApp();
-    if(c!==SPLIT.c[0]&&me>=0&&ONL.role==='client'){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB,b=netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),dt);
+    if(c!==SPLIT.c[0]&&me>=0&&ONL.role==='client'&&!c.rbRow){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB,b=netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),dt);
       /* near this page's robot, another robot is drawn where this page's physics has it (its newest state carried on to now, the
          pose this page's robot collides with), not ~0.1 s in the past with the rest: pushing a robot, this page's robot was drawn
          up to 18 cm inside it. Eased in as they close up and back out as they part (0.12 s) */

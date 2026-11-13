@@ -9,6 +9,7 @@ const balls=[{st:'floor',x:3.21,y:2.34,z:.075},{st:'air',x:4.56,y:1.23,z:1.25},{
 const ctx=vm.createContext({Math,Int16Array,Uint16Array,Map,SPLIT:null,balls,ballMesh:{instanceMatrix:{array:new Float32Array(6*16)}},
   BALL_R:.075,tick:0,snapCtxs:()=>[c],simTime:2,SHOT_MODES:['none','hub','ferry'],match:{on:false,phase:'free',t:0,ph:0},autoModeNow:()=>'',SHIFT:{first:'blue'},
   GAME:Object.fromEntries(['score','hpPts','fuel','autoFuel','foulAl'].map(k=>[k,{blue:0,red:0}]))});
+vm.runInContext(s.match(/const NET_CMD_MARK=[^;]*;/)[0].replace('const ','var ')+s.slice(s.indexOf('function botCmd('),s.indexOf('function botAccel(')),ctx);
 vm.runInContext(s.slice(s.indexOf('const snapId='),s.indexOf('function netHostTick(')),ctx);
 const snapshot=ctx.snapBuild();
 assert.equal(snapshot.base.n,balls.length,'simulation fuel count is independent of render geometry');

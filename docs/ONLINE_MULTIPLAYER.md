@@ -58,6 +58,22 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
   (`NET_PUSH_OPTIONS`, position only); the other robot's share is kept as an offset on its pose (`netPushX/Y`, at most
   0.4 m) that fades over about one round trip, when the host's snapshots carry the push. Blocked robots stay kinematic.
   Measured (netcollisions, joiner's largest one-frame correction): straight 4.1 -> 3.0 cm, head-on 3.5 -> 1.9 cm.
+- **Two FRS ideas tried and measured (2026-11-13), both shipped as settings, off by default:**
+  - *FRS-style corrections to my robot* (`netSnapCorr`, FRS `DrawnOffset`: the physics takes the host's correction at
+    once and only the drawn robot eases over 60 ms, at most 10 cm / 0.08 rad). Driving alone under jitter both look the
+    same (largest drawn step 0.2-0.4 mm a frame); in a pushing match (netcollisions) the joiner's robot jumped up to
+    4.4 cm in one frame against 2.1 cm with the default blend, outside the test's bound.
+  - *Rollback other robots* (`netRollback`): each host row also carries the robot's four module commands (target angle,
+    speed, voltage; `NET_SP_MARK`), and the joiner restores every other robot to the host's state, re-runs it to now
+    through the full drivetrain (`netRbRun`: steering, motors, tyres, walls, bumps, this page's robot from its history),
+    keeps running it between updates and draws the jump away over 120 ms (FRS's other-robot offset, at most 25 cm).
+    Full momentum exchange with this page's robot made two drivers pushing head-on spin the joiner (netcollisions), so
+    the contact is position only, shared by mass. Measured with one other robot (two-browser probe, two runs):
+    drawn error p95 18 cm (off: 31-43 cm), median 4.7-6.4 cm (off: 4.6-5.1); cost 2.1-2.9 ms a frame per other robot
+    (off: 0.4 ms for the whole of `netDraw`), worst frame 54-63 ms when a re-run covers a long gap. netcollisions,
+    contactflow, netbumperwire, netjitter, netloss, netbar, netice, netfill and netdrivesync pass with it on;
+    netinteractions does not (it edits a row in place, which rollback reads once per new row). Not clearly better, and
+    with five other robots it would cost ~10-15 ms a frame, so it stays a setting for drivers to try.
 - **Known gap:** fuel the joiner knocks follows the host's copy, where the joiner's controls arrive about a trip late:
   measured, the knocked ball's path runs ~35 cm off the host's and comes to rest ~30 cm away, then glides back. Fixing it
   needs the host to compensate the joiner's lag (rewind its contacts to the joiner's time), the next step.

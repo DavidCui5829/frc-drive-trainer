@@ -28,7 +28,7 @@ checked for anything worth taking. Two copies were read: the bundle the owner up
 | 2849, 93734 rules | Scoring periods, `FoulJudge`, `Scoreboard`, pins, G408 | Ours was checked line by line against the manual and Q&A; the pin reset distances are the owner's. Their G408 escalation does not match the manual's "per instance" wording. Nothing taken |
 | 8607 human player | Outpost throws with an accuracy bar | We have throw / dump / corral; an accuracy bar is a possible future option |
 | 40932, 54491 driving | Stick deadzone (12 %) and a "fine" cubic blend; push force from motors | Our drive model is motor-based too. The stick curve setting exists already |
-| 3n_loy 4415, 24908, 26744, 20349; 1n9yyu 75995, 97934, 96208; 05rz76 5693, 45057 | Wire format, clocks, pose blending, rollback client glue, fuel claims, push fields | Architecture recorded above. Our binary snapshots, 16-bit fuel and adaptive delay already match theirs. The separate visual correction offset is a candidate for our own-robot smoothing |
+| 3n_loy 4415, 24908, 26744, 20349; 1n9yyu 75995, 97934, 96208; 05rz76 5693, 45057 | Wire format, clocks, pose blending, rollback client glue, fuel claims, push fields | Architecture recorded above. Our binary snapshots, 16-bit fuel and adaptive delay already match theirs. The separate visual correction offset was tried for our own robot (Settings, off by default: measured worse in pushing) |
 | 42251, 76576 graphics | Graphics levels, shadow-only layer for small objects | **Taken (earlier today):** a shadow-only fuel layer and per-view fuel drawing, keeping fuel shadows |
 | 44492 `perfStats` | On-screen frame / step / draws / triangles panel | **Taken:** Settings → Performance stats |
 | 31791, 89968 | Hopper net height grid, chamfer give | Our nets come from CAD per robot; nothing taken |
@@ -51,6 +51,10 @@ checked for anything worth taking. Two copies were read: the bundle the owner up
 - Not from FRS, found while measuring the cost of the above: the fuel contact passes now start only from awake fuel.
   Robot driving through fuel, SwiftShader: contact passes 60.5 -> 17.7 ms per simulated second; whole simulation
   178.5 -> 118.6 ms against the build deployed before these changes.
+- Two FRS ideas built and measured, both left as settings that are off by default (details in
+  `docs/ONLINE_MULTIPLAYER.md`): the own-robot visual correction offset (no visible gain driving; worse in a pushing
+  match, 4.4 vs 2.1 cm largest one-frame jump) and rollback for other robots (worst-case drawn error 18 vs 31-43 cm, but
+  5-7 times the frame cost and occasional 50-60 ms hitches).
 - Codex's browser-sim research (branch `codex/browser-sim-research`): its frame-clock finding was fixed (whole 0.25 ms
   steps with the remainder carried; the sim ran 0.8 % fast at 144 Hz and 0.25 % slow at 30 Hz).
 
