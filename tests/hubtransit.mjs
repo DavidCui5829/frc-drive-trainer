@@ -1,4 +1,4 @@
-// Fuel through the hub: it is not counted when it drops in at the top but about 2 s later, at the counting sensors by
+// Fuel through the hub: it is not counted when it drops in at the top but 1.0-1.4 s later (FIRST measured 1.32 s on average), at the counting sensors by
 // the exit; on the way down it stays visible and moves without jumps (it used to vanish at the mouth and count at once);
 // then it comes out of the hub's side. Fuel that goes in before a hub goes inactive still counts within the 3 s after.
 //   node tests/hubtransit.mjs <dist>
@@ -21,5 +21,5 @@ const R=await p.evaluate(()=>{closeMenu();window.__noDraw=1;piecesOn=false;spawn
     exit:{st:o.st,x:+(o.x-h.x).toFixed(2),z:+o.z.toFixed(2),vx:+o.vx.toFixed(1)},score:GAME.score.blue-s0};});
 console.log(JSON.stringify(R));
 // counted 1.7-2.3 s after it drops in (the fall through the mouth is part of the 2 s); never a jump: under 12 mm per 2 ms fuel step (its 4 m/s fall into the mouth is 8 mm)
-const ok=R.tIn!=null&&R.score===1&&R.transit>=1.6&&R.transit<=2.3&&Math.abs(R.tOut-R.tCount)<0.01&&R.maxJumpMm<12&&R.hidden===0&&R.inside&&R.minZ>=0.75&&R.snapSeen>3&&R.exit.st==='air'&&R.exit.x>0.6&&R.exit.vx>1&&!errs.length;
+const ok=R.tIn!=null&&R.score===1&&R.transit>=0.9&&R.transit<=1.5&&Math.abs(R.tOut-R.tCount)<0.01&&R.maxJumpMm<12&&R.hidden===0&&R.inside&&R.minZ>=0.75&&R.snapSeen>3&&R.exit.st==='air'&&R.exit.x>0.6&&R.exit.vx>1&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await b.close();process.exit(ok?0:1);

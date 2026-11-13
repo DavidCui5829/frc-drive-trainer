@@ -1,11 +1,14 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist');   // the deployed copy (separate asset files) on a free port
 const out='dist/ui-review';fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
-await page.route('**/*',route=>{const name=route.request().url().split('/').pop();if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return route.fulfill({path:'tests/vendor/'+name,contentType:'application/javascript'});return route.continue();});
-await page.goto('http://127.0.0.1:8000');await page.waitForFunction(()=>typeof window.nav==='function');
+page.setDefaultTimeout(120000);await page.addInitScript(()=>{window.__noDraw=true;});   // a UI review: the 3D field is not drawn (software rendering made screenshots time out)
+await page.route('**/*',route=>{const name=route.request().url().split('/').pop();if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return route.fulfill({path:'tests/vendor/'+name,contentType:'application/javascript'});{const u=route.request().url();return (u.startsWith(SITE.origin)||/^(data:|blob:)/.test(u))?route.continue():route.abort();}});   // outside requests (fonts, CDNs) never reach the network: a blocked one would stall the page's load event
+await page.goto(SITE.origin,{waitUntil:'domcontentloaded',timeout:180000});   // the page's own readiness checks follow; software rendering can hold the load event past 30 s
+await page.waitForFunction(()=>typeof window.nav==='function');
 await page.waitForFunction(()=>!document.getElementById('loader')||document.getElementById('loader').hidden,{},{timeout:120000});
 await page.evaluate(()=>{S.askedName=true;closeNameDlg();openMenu();});
 const results=[];

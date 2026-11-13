@@ -1,14 +1,16 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist');   // the deployed copy (separate asset files) on a free port
 const out='dist/ui-review';fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const libs=['three.min.js','GLTFLoader.js','GLTFExporter.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'];
-await page.route('**/*',route=>{const name=route.request().url().split('/').pop();if(libs.includes(name))return route.fulfill({path:'tests/vendor/'+name,contentType:name.endsWith('.wasm')?'application/wasm':'application/javascript'});return route.continue();});
+await page.route('**/*',route=>{const name=route.request().url().split('/').pop();if(libs.includes(name))return route.fulfill({path:'tests/vendor/'+name,contentType:name.endsWith('.wasm')?'application/wasm':'application/javascript'});{const u=route.request().url();return (u.startsWith(SITE.origin)||/^(data:|blob:)/.test(u))?route.continue():route.abort();}});   // outside requests (fonts, CDNs) never reach the network: a blocked one would stall the page's load event
 await page.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',quality:'low',arena:false,askedName:true,driverName:'Driver'})));
-await page.goto('http://127.0.0.1:8000');await page.waitForFunction(()=>window.__menuPresentation?.ready,null,{timeout:120000});
+await page.goto(SITE.origin,{waitUntil:'domcontentloaded',timeout:180000});   // the page's own readiness checks follow; software rendering can hold the load event past 30 s
+await page.waitForFunction(()=>window.__menuPresentation?.ready,null,{timeout:120000});
 await page.waitForFunction(()=>!document.getElementById('loader'),null,{timeout:120000});await page.evaluate(()=>{openMenu();closeNameDlg();});
 assert.equal(await page.evaluate(()=>window.__menuPresentation.mode),'image');assert.deepEqual(await page.evaluate(()=>window.__menuPresentation.imageDimensions),{width:1920,height:1080});assert.equal(await page.locator('canvas#homeShowcase').count(),0);assert.equal(await page.locator('.showcase-info').count(),0);
 await page.mouse.move(1300,30);assert.equal(await page.locator('.home-menu .home-input-active:visible').count(),0);
@@ -31,7 +33,7 @@ assert.ok(await page.locator('#riNext').isDisabled());assert.ok(await page.locat
 await page.locator('#builderTeamNumber').fill('0');await page.locator('#builderRobotName').fill('Test robot');assert.equal(await page.locator('#builderTeamNumber').getAttribute('aria-invalid'),'true');
 await page.locator('#builderTeamNumber').fill('9128');assert.ok(await page.locator('#riNext').isDisabled());
 await page.locator('#builderStowedFile').setInputFiles({name:'broken.glb',mimeType:'model/gltf-binary',buffer:Buffer.from('invalid glb')});await page.waitForFunction(()=>document.getElementById('builderStowedStatus').textContent.includes('Stowed CAD:'));assert.ok(await page.locator('#riNext').isDisabled());
-await page.addScriptTag({url:'http://127.0.0.1:8000/GLTFExporter.js'});
+await page.addScriptTag({url:SITE.origin+'/GLTFExporter.js'});
 const files=await page.evaluate(async()=>{const root=new THREE.Group();root.name='Robot';const material=new THREE.MeshStandardMaterial({color:0x4488aa});const base=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.6,3,3,3),material);base.name='chassis';base.position.y=.1;root.add(base);const arm=new THREE.Mesh(new THREE.BoxGeometry(.4,.08,.2,3,3,3),material);arm.name='intake';arm.position.set(.1,.3,0);root.add(arm);const write=()=>new Promise(resolve=>new THREE.GLTFExporter().parse(root,b=>resolve(Array.from(new Uint8Array(b))),{binary:true}));const stowed=await write();arm.position.x+=.3;arm.position.y+=.15;const extended=await write();return {stowed,extended};});
 const payload=(name,key)=>({name,mimeType:'model/gltf-binary',buffer:Buffer.from(files[key])});
 await page.locator('#builderStowedFile').setInputFiles(payload('stowed.glb','stowed'));await page.waitForFunction(()=>!window.__ri.E.busy&&!!window.__ri.E.src&&!document.getElementById('builderExtendedUpload').disabled,null,{timeout:120000});assert.equal(await page.evaluate(()=>window.__ri.E.step),0);assert.ok(await page.locator('#riNext').isDisabled());
