@@ -1,6 +1,6 @@
 // Fuel vs drivetrain: drive straight into a single fuel ball on open carpet (full and half stick), let go of the stick
-// the moment the bumper touches it, and measure how far the ball rolls from where it was hit. A foam ball knocked by a bumper should roll a few
-// metres at most, not across the field.
+// the moment the bumper touches it, and measure how far the ball rolls from where it was hit. Rolling follows the measured
+// deceleration of fuel on field carpet (0.128 m/s^2, 0.11-0.15 between balls; see fuelCarpet), so a hard knock can carry to a wall.
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -21,5 +21,5 @@ const R=await page.evaluate(()=>{closeMenu();const P=player;const run=(sec,f)=>{
     P.x=3;P.y=4;P.vx=P.vy=P.w=0;window.__ap=()=>({lx:0,ly:0,rx:0});run(4);window.__ap=null;return {rolled:+(o.x-8.6).toFixed(2)};};
   return {full:hit(1),half:hit(0.5),slow:roll()};});
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
-// foam on nylon carpet (see fuelCarpet): a full-speed knock slides, then rolls several metres; a 1 m/s roll carries ~0.5 m
-const ok=R.full.peak>3.5&&R.full.peak<10.5&&R.half.peak>1&&R.half.peak<4.5&&R.slow.rolled>0.35&&R.slow.rolled<1.0&&!errs.length;console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);
+// a 1 m/s roll for 4 s at 0.11-0.15 m/s^2 covers 4 - a*8 = 2.8-3.1 m; knocks slide first (foam on nylon), then roll far but stay on the field
+const ok=R.full.peak>5&&R.full.x0+R.full.peak<16.55&&R.half.peak>3&&R.half.peak<R.full.peak&&R.slow.rolled>2.75&&R.slow.rolled<3.15&&!errs.length;console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);

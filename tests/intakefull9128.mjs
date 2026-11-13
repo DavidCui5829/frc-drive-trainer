@@ -14,4 +14,6 @@ try{const o=await openCommunity(browser,srv.url,'cbef0544f');
       heldMax=Math.max(heldMax,RS.held);if(RS.held<prevHeld-0)heldDrops+=prevHeld-RS.held;prevHeld=RS.held;if(fullT==null&&RS.full)fullT=+t.toFixed(1);if(Math.round(t*20)%60===0)trace.push([+t.toFixed(1),RS.held,RS.spilled||0,+P.x.toFixed(2)]);}
     out.push({spd,cap:RP.cap,held:RS.held,heldMax,heldDrops,fullT,spilled:RS.spilled||0,squeezed:RS.squeezed||0,trace});}
   return out;});
- console.log(JSON.stringify(R));const ok=R.every(r=>r.spilled===0&&r.squeezed===0&&r.heldDrops===0&&r.held>=80);console.log('ERRORS []');console.log(ok?'PASS 9128 intaking to full: no fuel leaves the hopper':'FAIL');process.exitCode=ok?0:1;}finally{await browser.close();srv.close&&srv.close();}
+ console.log(JSON.stringify(R));// held >= 60 (over half the hopper) only shows the run filled it enough to test retention; since fuel rolls at its measured
+// carpet friction (2026-11-13) the fuel this back-and-forth sweep bumps rolls out of its lane, so fewer are left to collect
+const ok=R.every(r=>r.spilled===0&&r.squeezed===0&&r.heldDrops===0&&r.held>=60);console.log('ERRORS []');console.log(ok?'PASS 9128 intaking to full: no fuel leaves the hopper':'FAIL');process.exitCode=ok?0:1;}finally{await browser.close();srv.close&&srv.close();}

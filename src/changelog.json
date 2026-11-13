@@ -1,17 +1,22 @@
 [
  {
   "date": "2026-11-13",
-  "title": "Countdown fix, hub timing, smoother online and splitscreen",
+  "title": "Hub timing, fuel piles, smoother online and splitscreen",
   "items": [
    "The 3-2-1 countdown no longer gets stuck. Opening Controls from the pause menu and then quitting to the main menu used to leave the controls page switched on behind the menu, so the next match sat on \"3\" forever. The countdown number is also hidden while a menu, the pause menu or the controls page is open.",
    "Home screen: Leaderboard, Replays and Settings now have an outline like the three big buttons.",
    "Home screen: 5829 and 9128 are shown with their intakes deployed and hoppers slid out.",
    "6995: the net covers the whole open top again. It ended at the intake's thin slide rails, 2 cm in front of the robot's centre, which left the front half of the hopper open; it now ends at the intake's top bar (0.29 m stowed, 0.60 m with the intake out).",
    "Hub: fuel still scores if it reaches the counter up to 3 seconds after your hub turns off, and up to 3 seconds after the match timer hits 0:00, as in the game manual. Fuel that gets there later does not count.",
-   "Hub: fuel now takes 1.0 to 1.4 seconds to get through the hub (FIRST's Week 0 data averaged 1.3 s), and comes out of all four exits instead of one at a time, so up to four can roll out together. The two outer exits throw fuel out at an angle.",
+   "Hub: fuel now takes 1.0 to 1.4 seconds to get through the hub (FIRST's Week 0 data averaged 1.32 s), and comes out of all four exits instead of one at a time, so up to four can roll out together. Every exit sends fuel straight out: FIRST took the deflector plates off the outer exits after Week 0 (Team Update 15).",
    "Online: your screen no longer freezes for a moment when your robot drives into a big pile of fuel. It used to check every nearby ball against every other one (up to 0.16 s for one frame); now it only checks balls that are next to each other.",
    "Online: on a slow connection, catching the fuel around your robot up to the host costs a fixed amount of work at most, and fuel that is sitting still is skipped, so a lag spike no longer makes one long frame.",
-   "Splitscreen and online: each view now draws only the fuel it can see, with a simpler ball for fuel more than 6 m away. Fuel still casts shadows. Splitscreen used to draw every fuel twice, including fuel behind the camera."
+   "Splitscreen and online: each view now draws only the fuel it can see, with a simpler ball for fuel more than 6 m away. Fuel still casts shadows. Splitscreen used to draw every fuel twice, including fuel behind the camera.",
+   "Fuel now piles up. Fuel landing on other fuel bounces off it and settles on top instead of being pushed down to the carpet, where it used to shove every ball around it aside (dropping 40 fuel onto a crowd moved 155 balls; now none). A ball resting in the hollow between others stays; one balanced on a single ball rolls off.",
+   "Fuel rolls as far as real fuel does. How quickly a rolling ball slows down now comes from a measurement of fuel on field carpet in match footage (0.128 m/s²) instead of a guess, so a knocked ball can roll across the field and fuel spreads further from the hub.",
+   "New setting: Performance stats (Settings). A small panel with the frame rate, frame time, simulation and drawing time, draw calls and triangles.",
+   "The game clock no longer runs slightly fast or slow depending on your screen's refresh rate (0.8 % fast on a 144 Hz screen).",
+   "Robot Builder: the Hood speed setting is back (Values, Shooter), for robots with a hood."
   ]
  },
  {

@@ -30,7 +30,8 @@ const fuel=(overrides={})=>({x:8,y:4,z:1,vx:0,vy:0,vz:0,m:.215,w:0,st:'air',...o
 const carpetEnergy=o=>.5*.215*(o.vx**2+o.vy**2)+.2*.215*((o.rvx||0)**2+(o.rvy||0)**2);
 for(const [vx,vy,rvx,rvy] of [[1,0,1,0],[5,-2,0,0],[0,0,3,1],[-1,2,5,-4]]){
   const o=fuel({vx,vy,rvx,rvy});let e=carpetEnergy(o);
-  for(let i=0;i<4000;i++){api.carpet(o,.004);const after=carpetEnergy(o);assert.ok(after<=e+1e-10,'passive carpet cannot add energy');e=after;}
+  for(let i=0;i<15000;i++){api.carpet(o,.004);   // 60 s: at the measured 0.128 m/s^2 a 3.9 m/s roll takes ~30 s to stop on open carpet
+    const after=carpetEnergy(o);assert.ok(after<=e+1e-10,'passive carpet cannot add energy');e=after;}
   assert.ok(Math.hypot(o.vx,o.vy)<.001,'carpet rolling/sliding settles');
 }
 // In one flight step, drag and gravity act with the same units and semi-implicit integration as the shot solver.

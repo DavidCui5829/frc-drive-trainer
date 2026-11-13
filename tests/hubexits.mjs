@@ -26,8 +26,8 @@ try{const page=await browser.newPage({viewport:{width:800,height:500}});page.on(
     angle:[+Math.min(...angles).toFixed(1),+Math.max(...angles).toFixed(1)],transit:[Math.min(...tr),Math.max(...tr),+(tr.reduce((a,b)=>a+b,0)/tr.length).toFixed(2)]};
   console.log(JSON.stringify(summary));
   assert.equal(R.exits.length,60,'every fuel comes out');
-  assert.equal(Object.keys(lanes).length,4,'four exits');for(const k in lanes)assert.ok(lanes[k].length>=5,`exit ${k} used ${lanes[k].length} times of 60`);
+  assert.equal(Object.keys(lanes).length,4,'four exits');{const ys=Object.keys(lanes).map(Number).sort((a,b)=>a-b),mid=(ys[0]+ys[3])/2,off=ys.map(y=>+(y-mid).toFixed(3));assert.ok([-0.418,-0.134,0.134,0.418].every((v,i)=>Math.abs(off[i]-v)<0.012),'exit lanes at the field CAD positions: '+off);}for(const k in lanes)assert.ok(lanes[k].length>=5,`exit ${k} used ${lanes[k].length} times of 60`);
   assert.ok(maxTogether<=4&&maxTogether>=2,`at most four at a time (${maxTogether})`);assert.ok(minGap>=0.119,`one at a time per exit lane (${minGap})`);
-  assert.ok(Math.max(...angles)>15&&Math.min(...angles)<-15,'the outer exits spread fuel outward');
+  assert.ok(Math.max(...angles.map(Math.abs))<=10.5,`every exit sends fuel straight out (no deflector plates since Team Update 15): ${Math.min(...angles).toFixed(1)}..${Math.max(...angles).toFixed(1)} deg`);
   assert.deepEqual(errors,[]);console.log('PASS hub exits: four exits at random, at most four at a time, spread across the neutral zone ERRORS []');
 }finally{await browser.close();}
