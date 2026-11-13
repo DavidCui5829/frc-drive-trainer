@@ -8,7 +8,9 @@ const base=process.env.BASE_URL||'http://127.0.0.1:5829';
 const keys=(process.env.ROBOT_KEYS||'5829,9128').split(',').map(x=>x.trim()).filter(Boolean);
 assert.ok(keys.length&&keys.every(k=>['5829','9128','9995'].includes(k)),'Supported capture keys:5829,9128,9995');
 const itkanBase=process.env.ITKAN_CAPTURE_DIR||'/workspace/frc-drive-trainer/work/fuel-surfaces-2026-11-05';
-const itkanModel=path.join(itkanBase,'9128-model.glb'),itkanProfile=path.join(itkanBase,'9128-published.json');
+const itkanModel=path.join(itkanBase,'9128-model.glb'),itkanPublished=path.join(itkanBase,'9128-published.json'),itkanProfile=fs.existsSync(itkanPublished)?itkanPublished:path.join(itkanBase,'9128-profile.json');
+// EXTEND=0 renders the robots stowed; by default the intake is deployed and the hopper slid out (owner, 2026-11-12)
+const extend=process.env.EXTEND!=='0';
 const sourceHash=keys.includes('9128')?createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'):null;
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -20,12 +22,17 @@ try{
  const captures=[];
  for(const key of keys){
   if(key==='9128'){
-   const profile=JSON.parse(fs.readFileSync(itkanProfile,'utf8')).profile;assert.equal(profile.team,'9128');assert.equal(profile.nativeBumpers,true);
+   const raw=JSON.parse(fs.readFileSync(itkanProfile,'utf8')),profile=raw.profile||raw;assert.equal(profile.team,'9128');assert.equal(profile.nativeBumpers,true);
    await page.evaluate(async profile=>{await riDracoReady();const buffer=await(await fetch('/__home-authoring/9128.glb')).arrayBuffer(),g=await new Promise((ok,no)=>GLL.parse(buffer,'',ok,no));const P=Object.assign({},profile,{key:'9128',name:'ITKAN',model:'home9128'});ROBOTS['9128']=P;PV.models[P.model]=prepRobotModel(g.scene,P.model);},profile);
   }else await page.evaluate(k=>new Promise(ok=>swapRobot(k,ok)),key);
-  const result=await page.evaluate(key=>{
+  const result=await page.evaluate(([key,extend])=>{
    const T=THREE;if(key!=='9128')PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;const source=pvObj(key);if(!source)throw Error("Stock preview assembly unavailable");
    const fingerprint=root=>{const out=[];root.traverse(o=>{if(o.isMesh)out.push([o.uuid,o.geometry.uuid,o.geometry.attributes.position?.count,...o.position.toArray(),...o.quaternion.toArray()]);});return JSON.stringify(out);};
+   // extended: intake out, hopper slid out and its net stretched over it, posed by the sim's own mechanism code
+   if(extend){const P=ROBOTS[key],sv=[RP,ROBOT3D,CAD],keep={deploy:RS.deploy,slide:RS.slide,push:RS.push,intakeOut:RS.intakeOut},hb=RS.hb;
+     RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();RS.deploy=1;RS.slide=1;RS.intakeOut=1;if(P.push)RS.push=P.push.ext;RS.hb=[];
+     try{window.__capDbg=window.__capDbg||{};window.__capDbg[key]={comps:Object.keys(source.userData.comps||{}),slap:typeof slapAngle==='function'?slapAngle():null,kind:P.kind,intake:P.intake&&P.intake.type,hs:P.hopperSlide};animateMechanisms(source);const N=source.userData.net;if(N){N.key='';if(N.tent)tentShape(N);else{const z=netCover(1);N.g.visible=!!z;if(z){netShape(N,z);netHole(N,z,source);netSkirts(N,z);}}}source.updateMatrixWorld(true);}
+     finally{RS.hb=hb;Object.assign(RS,keep);[RP,ROBOT3D,CAD]=sv;applyNet();}}
    const before=fingerprint(source),copy=source.clone(true);copy.position.set(0,0,0);copy.quaternion.identity();copy.scale.set(1,1,1);copy.updateMatrixWorld(true);
    const world=new T.Scene();world.add(copy);world.add(new T.HemisphereLight(0xffffff,0x54745b,1.1));
    for(const [color,power,xyz] of [[0xffffff,2,[3,5,4]],[0xc4e6ff,1.1,[-4,3,-2]],[0xf2d291,.65,[0,2,-4]]]){const l=new T.DirectionalLight(color,power);l.position.set(...xyz);world.add(l);}
@@ -35,8 +42,8 @@ try{
    const camera=new T.OrthographicCamera(-radius*.92,radius*.92,radius*.92,-radius*.92,.01,30);camera.position.copy(center).add(new T.Vector3(key==='5829'?2.4:-2.4,1.6,2.7).normalize().multiplyScalar(4));camera.lookAt(center);
    const view=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});view.setClearColor(0,0);view.setPixelRatio(1);view.setSize(960,960);view.outputEncoding=T.sRGBEncoding;view.toneMapping=T.ACESFilmicToneMapping;view.toneMappingExposure=1.05;view.render(world,camera);
    const gl=view.getContext(),pixels=new Uint8Array(960*960*4);gl.readPixels(0,0,960,960,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let visiblePixels=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>64)visiblePixels++;if(visiblePixels<30000)throw Error('Capture is empty or improperly framed');const png=view.domElement.toDataURL('image/png');view.dispose();assertUnchanged();function assertUnchanged(){if(before!==fingerprint(source))throw Error('Authoring changed source assembly');}
-   return {png,key,visiblePixels,meshes:JSON.parse(before).length,size:size.toArray(),sourceUnchanged:true};
-  },key);
+   return {dbg:window.__capDbg&&window.__capDbg[key],png,key,visiblePixels,meshes:JSON.parse(before).length,size:size.toArray(),sourceUnchanged:true};
+  },[key,extend]);
   const file='assets/home-robot-'+key+'.png';fs.writeFileSync(file,Buffer.from(result.png.split(',')[1],'base64'));delete result.png;captures.push({...result,file,bytes:fs.statSync(file).size});
  }
  assert.deepEqual(errors,[]);fs.mkdirSync('dist/ui-review',{recursive:true});if(sourceHash)assert.equal(createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'),sourceHash,'9128 GLB file remains untouched');fs.writeFileSync('dist/ui-review/home-robot-capture-'+keys.join('-')+'.json',JSON.stringify({captures,errors,sourceHash,itkanModel:sourceHash?itkanModel:null},null,2));console.log('PASS original CAD assemblies rendered as static transparent artwork',JSON.stringify(captures));

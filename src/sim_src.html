@@ -87,6 +87,7 @@ body:not(.tele-full) #tele canvas,body:not(.tele-full) #tele .det{display:none}b
 #pad i{width:8px;height:8px;border-radius:50%;background:var(--bad);display:inline-block}
 #pad.on i{background:var(--ok)}
 /* toast */
+body.menu-on #cdown,body.pm-on #cdown,body.help-on #cdown{visibility:hidden}
 #cdown{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);font:800 min(22vw,180px) var(--f-display);color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.6);pointer-events:none;z-index:40;font-variant-numeric:tabular-nums}
 #toast{top:calc(84px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font:700 22px var(--f-display);letter-spacing:.05em;text-transform:uppercase;padding:6px 16px;opacity:0;transition:opacity .25s}
 #toast.show{opacity:1}
@@ -5795,8 +5796,8 @@ function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=t
   $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':'Free drive';
   const live=online&&match.on&&!match.over;$('pmRestart').hidden=netRoomOn();$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
   $('pmEnd').hidden=!(live&&(ONL.role==='host'||netAmLead()));$('pmEnd').title='Ends the match for everyone and brings the room back';
-  $('pauseMenu').hidden=false;pmSel(0);}
-function closePause(){if(!pmOpen)return;pmOpen=false;$('pauseMenu').hidden=true;paused=false;$('pausedTag').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+  $('pauseMenu').hidden=false;document.body.classList.add('pm-on');pmSel(0);}
+function closePause(){if(!pmOpen)return;pmOpen=false;$('pauseMenu').hidden=true;document.body.classList.remove('pm-on');paused=false;$('pausedTag').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
 function pmDo(a){if(a==='resume')closePause();else if(a==='restart'){closePause();fullReset();}else if(a==='settings')openSettings();else if(a==='controls')openHelp();
   else if(a==='menu'){closePause();openMenu();}
   else if(a==='end'){closePause();netEndMatch();}}
@@ -5888,9 +5889,9 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
     $('mpP1').classList.toggle('r',al==='red');$('mpP2').classList.toggle('r',a2==='red');
     splitInputs().forEach((x,i)=>{const e=$('p'+(i+1)+'In');e.textContent=x.t;e.classList.toggle('warn',x.miss);});}
   drawStart();}
-function openMenu(){menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
+function openMenu(){if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
-function startFromMenu(m){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
+function startFromMenu(m){if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
 function mMove(dx,dy){const L=mFocusables();if(!L.length)return;let cur=L.find(b=>b.classList.contains('gpf'))||document.activeElement;
@@ -6035,8 +6036,8 @@ $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false})
   cv.addEventListener('wheel',e=>{e.preventDefault();const c=startCfg();setStart({th:c.th+(e.deltaY>0?-5:5)});},{passive:false});
   addEventListener('resize',()=>{if(menuOpen)drawStart();});}
 if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)nav(sc);},0);}
-function openHelp(){helpOpen=true;$('help').hidden=false;}
-function closeHelp(){helpOpen=false;$('help').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
+function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
   let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat

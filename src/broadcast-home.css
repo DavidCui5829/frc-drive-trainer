@@ -31,6 +31,10 @@ body.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-fi
 #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer],[data-nav=robot]){grid-column:span 1;justify-content:space-between;min-height:112px;padding:16px;border:1px solid #3e5b49;border-radius:12px;background:#193629;color:#f5f5ef;font-size:20px;font-weight:600;letter-spacing:-.03em;text-align:left}
 #menu .broadcast-home #homeList [data-nav=multiplayer]{background:#162c40;border-color:#37526b}
 #menu .broadcast-home #homeList [data-nav=robot]{background:#332e1e;border-color:#776239}
+/* the secondary links: a quiet outline in the same style as the three launch cards */
+#menu .broadcast-home #homeList :is([data-nav=leader],[data-nav=replays],[data-nav=settings]){border:1px solid #3b4a42;border-radius:8px}
+#menu .broadcast-home #homeList :is([data-nav=leader],[data-nav=replays],[data-nav=settings]):hover{border-color:#5d7466;color:#f5f5ef}
+#menu .broadcast-home .home-menu[data-home-input] #homeList :is([data-nav=leader],[data-nav=replays],[data-nav=settings]).home-input-active{border-color:#75a282}
 #menu .broadcast-home #homeList :is([data-nav=solo],[data-nav=multiplayer],[data-nav=robot])::after{content:none}
 #menu .broadcast-home .home-launch-arrow{width:20px;height:20px;flex:none;fill:none;stroke:#d8c581;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #menu .broadcast-home [data-nav=multiplayer] .home-launch-arrow{stroke:#83cfff}
