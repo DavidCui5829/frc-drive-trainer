@@ -24,12 +24,15 @@ await A.evaluate(()=>document.getElementById('netMatch').click());
 await B.waitForFunction(()=>match.on&&!menuOpen,null,{timeout:30000});await A.waitForTimeout(3000);
 R.lobbyHidesRestart=await A.evaluate(()=>{openMenu();nav('online');const h=document.getElementById('netMatch').hidden;closeMenu();return h;});
 R.rIgnored=await A.evaluate(()=>{const t=match.t;fullReset();return match.on&&Math.abs(match.t-t)<1;});
+// Back to the room (2026-11-13): the joiner's pause menu opens the room screen while the match goes on; Back to the match returns
+R.toRoom=await B.evaluate(()=>{openPause();const b=document.getElementById('pmRoom'),shown=!b.hidden;b.click();return {shown,menu:menuOpen,screen:mScreen,on:match.on,pause:pmOpen,back:document.getElementById('netDrive').textContent};});
+R.backIn=await B.evaluate(()=>{document.getElementById('netDrive').click();return {menu:menuOpen,on:match.on};});
 R.clientNoEnd=await B.evaluate(()=>{openPause();const h=document.getElementById('pmEnd').hidden;closePause();return h;});
 R.hostMenu=await A.evaluate(()=>{openPause();const b=document.getElementById('pmEnd');return {shown:!b.hidden,items:[...document.querySelectorAll('#pmList .pm-item')].filter(x=>!x.hidden).map(x=>x.textContent)};});
 await A.evaluate(()=>document.getElementById('pmEnd').click());
 await B.waitForFunction(()=>!match.on&&menuOpen&&mScreen==='online',null,{timeout:20000}).catch(()=>{});
 R.after={host:await A.evaluate(()=>({on:match.on,menu:menuOpen,screen:mScreen,pause:pmOpen})),joiner:await B.evaluate(()=>({on:match.on,menu:menuOpen,screen:mScreen,role:ONL.role}))};
 console.log(JSON.stringify(R));
-const ok=R.lobbyHidesRestart&&R.rIgnored&&R.clientNoEnd&&R.hostMenu.shown&&!R.after.host.on&&R.after.host.menu&&R.after.host.screen==='online'&&!R.after.host.pause&&
+const ok=R.toRoom.shown&&R.toRoom.menu&&R.toRoom.screen==='online'&&R.toRoom.on&&!R.toRoom.pause&&R.toRoom.back==='Back to the match'&&!R.backIn.menu&&R.backIn.on&&R.lobbyHidesRestart&&R.rIgnored&&R.clientNoEnd&&R.hostMenu.shown&&!R.after.host.on&&R.after.host.menu&&R.after.host.screen==='online'&&!R.after.host.pause&&
   !R.after.joiner.on&&R.after.joiner.menu&&R.after.joiner.screen==='online'&&R.after.joiner.role==='client'&&!errs.length;
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');for(const b of browsers)await b.close();process.exit(ok?0:1);

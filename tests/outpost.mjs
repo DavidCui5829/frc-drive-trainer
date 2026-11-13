@@ -4,7 +4,8 @@
 // - the hub inactive (shift 1, blue off): blue throws none, red keeps throwing
 // - an own robot waiting near the outpost (not lined up): the chute is dumped out onto the floor in front of it, a row at
 //   a time across the full width of the 80.8 cm opening
-// - the robot's outtake spits fuel out of the intake mouth across its width (low, forward, moving away)
+// - the robot's outtake spits fuel out of the intake mouth across its width (low, forward, moving away; checked on clear carpet:
+//   since fuel piles (2026-11-13) fuel spat into the field's fuel knocks it, which this check is not about)
 // - lined up against the chute with the intake running: fed straight into the hopper, nothing spilled
 // - the chute's fuel is drawn in the chute (CAD positions, about 0.8-1.0 m up)      node tests/outpost.mjs <dist>
 import { chromium } from 'playwright';
@@ -33,7 +34,7 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;S.hpThrow=true
   fresh(1.25,0.75,0,false);const n0=HP.blue.chute.length;const take0=hpChuteTake,lanes=[];hpChuteTake=al=>{const o=take0(al);if(o&&HP[al].dump)lanes.push(+hpLoc(al,o.x,o.y)[1].toFixed(3));return o;};run(5);hpChuteTake=take0;
   const spilled=balls.filter(o=>o.st==='floor'&&o.x>0&&o.x<2.2&&o.y<2.2).length;out.dump={from:n0,left:HP.blue.chute.length,onFloorNear:spilled,throws:HP.blue.throws,held:RS.held,lanes:[...new Set(lanes)].length,spread:lanes.length?+(Math.max(...lanes)-Math.min(...lanes)).toFixed(2):0};
   // robot outtake: fuel leaves through the intake mouth across its width, low, forward of the bumper
-  fresh(8,4,0,false);preloadFuel(16);const ej=new Set(RS.hb),pts=[];window.__ap=()=>{RS.want=false;RS.shoot=false;RS.eject=true;return {lx:0,ly:0,rx:0};};
+  fresh(8,4,0,false);balls=balls.filter(o=>o.st!=='floor'||Math.hypot(o.x-P.x,o.y-P.y)>2.5);rebuildBallMesh();preloadFuel(16);const ej=new Set(RS.hb),pts=[];window.__ap=()=>{RS.want=false;RS.shoot=false;RS.eject=true;return {lx:0,ly:0,rx:0};};
   for(let i=0;i<4000*1.2;i++){__sim.step();for(const o of ej)if(o.st!=='held'){ej.delete(o);const c=Math.cos(P.th),s=Math.sin(P.th),dx=o.x-P.x,dy=o.y-P.y;pts.push([dx*c+dy*s,-dx*s+dy*c,o.z,o.vx*c+o.vy*s]);}}
   window.__ap=null;const ys=pts.map(p=>p[1]);out.eject={n:pts.length,spread:pts.length?+(Math.max(...ys)-Math.min(...ys)).toFixed(2):0,front:pts.every(p=>p[0]>P.hx),low:pts.every(p=>p[2]<0.2),out:pts.every(p=>p[3]>0.5),halfW:RP.intake.halfW};
   // lined up against the chute, intake running: straight into the hopper

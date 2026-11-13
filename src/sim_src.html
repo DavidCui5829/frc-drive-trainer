@@ -3128,7 +3128,13 @@ function fuelOnFuel(u,l,pass){const dx=u.x-l.x,dy=u.y-l.y,dz=u.z-l.z,d2=dx*dx+dy
 function airOnFloorFuel(o){if(!GLP.length)return;const gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1));
   for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const k=(gx+ox)*GH+gy+oy,e=GEND[k];if(!e)continue;
     for(let p=GSTART[k];p<e;p++){const c=GLP[GORD[p]];if(!c||c===o||c.st!=='floor')continue;const dx=o.x-c.x,dy=o.y-c.y,dz=o.z-c.z;if(dz<0.03)continue;const d2=dx*dx+dy*dy+dz*dz;if(d2>=4*BALL_R*BALL_R||d2<1e-10)continue;
-      const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;o.x+=nx*(2*BALL_R-d);o.y+=ny*(2*BALL_R-d);o.z+=nz*(2*BALL_R-d);const vn=o.vx*nx+o.vy*ny+o.vz*nz;
+      const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;
+      /* hit from the side (less than 30 deg above level), e.g. fuel spat out of an outtake at 11.5 cm into fuel on the carpet: two
+         equal balls, both move (the ball on the carpet is knocked and wakes). Only a ball coming down on top lands on it: treating
+         every contact as a support stopped outtake fuel dead and threw it up (outpost test, 2026-11-13). */
+      if(nz<0.5){const pen=(2*BALL_R-d)/2;o.x+=nx*pen;o.y+=ny*pen;o.z+=nz*pen;c.x-=nx*pen;c.y-=ny*pen;c.sl=0;const vr=(o.vx-c.vx)*nx+(o.vy-c.vy)*ny+o.vz*nz;
+        if(vr<0){const j=-1.4*vr/2;o.vx+=j*nx;o.vy+=j*ny;o.vz+=j*nz;c.vx-=j*nx;c.vy-=j*ny;}continue;}
+      o.x+=nx*(2*BALL_R-d);o.y+=ny*(2*BALL_R-d);o.z+=nz*(2*BALL_R-d);const vn=o.vx*nx+o.vy*ny+o.vz*nz;
       if(vn<0){const e2=vn<-0.7?0.3:0;o.vx-=(1+e2)*vn*nx;o.vy-=(1+e2)*vn*ny;o.vz-=(1+e2)*vn*nz;o.lift=0;o.kd=0;o.hubF=false;
         if(vn>=-0.7&&nz>0.35){o.st='floor';o.shot=false;o.hp=null;o.sl=0;}}}}}
 const FUEL_WALL_GIVE=0.03;   // a robot can push fuel 3 cm into the perimeter wall (it gets as close to the wall with fuel there every time)
