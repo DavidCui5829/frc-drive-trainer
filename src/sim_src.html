@@ -4273,6 +4273,7 @@ const fp=(x,y,h)=>new THREE.Vector3(x-L/2,h,-(y-W/2));
 scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2d33,0.30));
 const sun=new THREE.DirectionalLight(0xfff0dc,1.12);sun.position.set(-4,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40});sun.shadow.bias=-0.0006;scene.add(sun);
+const FUEL_SHADOW_LAYER=5;sun.shadow.camera.layers.enable(FUEL_SHADOW_LAYER);   // the fuel's shadow set (rebuildBallMesh): seen by the sun's shadow camera only
 const fill=new THREE.DirectionalLight(0xbfd3ff,0.16);fill.position.set(6,9,-8);scene.add(fill);
 const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);scene.add(rim);
 for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
@@ -4472,7 +4473,7 @@ function updateBroadcast(dt){
   // fixed wide shot from high above the scoring-table side: blue on the left, red on the right
   bcam.position.copy(fp(L/2,-6.4,7.2));bcam.lookAt(fp(L/2,W/2+0.35,0.0));
   drawOverlay();
-  const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(screenRT);renderer.render(scene,bcam);
+  const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(screenRT);fuelView(bcam);renderer.render(scene,bcam);
   const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(ovScene,ovCam);renderer.autoClear=ac;
   renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=au;}
 // overhead truss with light cans
@@ -4692,7 +4693,7 @@ function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const e=0.05,B=[],mir=b=>[L-
   for(const b of blue){const m=mir(b);if(b[6]){m[6]=b[6]+'r';b[6]+='b';}B.push(b,m);}return cutBoxes.v=B;}
 // camera c to robot p (field x, y, height): the first structure the sight line passes through is left out of the picture
 // everything on and around the field can be left out for the chase camera (cutMaterial), except the robots and the fuel
-function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
+function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,fuelNear,fuelFar,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
   for(const ch of scene.children){if(skip.has(ch)||ch.isCamera||ch.isLight)continue;ch.traverse(o=>{if(!o.isMesh||!o.material)return;cutMaterial(o.material);
     // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
     const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
@@ -5456,7 +5457,28 @@ function ghostPose(){if(mode==='targets'&&targetState.running){const tg=targetSt
 /* balls */
 let ballMesh=null;
 const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.m){BALL_MAT.m=new THREE.MeshStandardMaterial({color:0xf2d40f,roughness:0.86,metalness:0});matPBR(BALL_MAT.m);BALL_MAT.m.envMap=null;BALL_MAT.m.userData.env=null;   /* matte foam: no arena reflections (they washed the yellow out; measured against the original fuel's colour) */}return BALL_MAT.m;};   // one material for all fuel, lit per pixel (matPBR)   // plain balls: 168 triangles each (252 with the old 14 x 10 sphere), ~456 on the field
-function rebuildBallMesh(){if(ballMesh){scene.remove(ballMesh);ballMesh=null;}if(!balls.length)return;ballMesh=new THREE.InstancedMesh(BALL_GEO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=true;{const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}scene.add(ballMesh);linearize(ballMesh);}
+/* Fuel drawing (after FRS's graphics levels and per-view work): ballMesh holds every fuel's pose (written each frame, by index)
+   and casts the fuel's shadows from a dedicated layer only the sun's shadow camera sees, with a low-poly ball (a 15 cm shadow
+   needs no more). What each view draws comes from fuelView(camera) just before that view renders: only fuel inside its view,
+   the full ball within 6 m and a lighter one beyond. Every one of the ~460 fuel used to be drawn in full (168 triangles) in
+   every view, behind the camera, hidden in a hopper or not; splitscreen drew all of them twice. */
+const BALL_GEO_LO=new THREE.SphereGeometry(BALL_R,7,5),FUEL_NEAR2=6*6,FUEL_FRUSTUM=new THREE.Frustum(),FUEL_PV=new THREE.Matrix4(),FUEL_SPH=new THREE.Sphere(new THREE.Vector3(),BALL_R*1.2);
+let fuelNear=null,fuelFar=null;
+function rebuildBallMesh(){for(const m of [ballMesh,fuelNear,fuelFar])if(m)scene.remove(m);ballMesh=fuelNear=fuelFar=null;if(!balls.length)return;
+  ballMesh=new THREE.InstancedMesh(BALL_GEO_LO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=false;ballMesh.layers.set(FUEL_SHADOW_LAYER);
+  {const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}
+  scene.add(ballMesh);linearize(ballMesh);
+  const c0=new THREE.Color(1,1,1);
+  for(const geo of [BALL_GEO,BALL_GEO_LO]){const m=new THREE.InstancedMesh(geo,BALL_MAT(),balls.length);m.castShadow=false;m.receiveShadow=true;m.frustumCulled=false;for(let i=0;i<balls.length;i++)m.setColorAt(i,c0);m.count=0;scene.add(m);if(geo===BALL_GEO)fuelNear=m;else fuelFar=m;}}
+// the fuel this camera sees: from ballMesh's poses (a hidden fuel has a zero scale) into the near / far draw sets, colours with them
+function fuelView(cam){if(!ballMesh||!fuelNear)return;cam.updateMatrixWorld();FUEL_PV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FUEL_FRUSTUM.setFromProjectionMatrix(FUEL_PV);
+  const src=ballMesh.instanceMatrix.array,col=ballMesh.instanceColor.array,n=ballMesh.count,cx=cam.matrixWorld.elements[12],cy=cam.matrixWorld.elements[13],cz=cam.matrixWorld.elements[14],
+    A=fuelNear.instanceMatrix.array,B=fuelFar.instanceMatrix.array,AC=fuelNear.instanceColor.array,BC=fuelFar.instanceColor.array;let na=0,nb=0;
+  for(let i=0;i<n;i++){const o=i*16;if(src[o]===0&&src[o+5]===0&&src[o+10]===0)continue;const x=src[o+12],y=src[o+13],z=src[o+14];
+    FUEL_SPH.center.set(x,y,z);if(!FUEL_FRUSTUM.intersectsSphere(FUEL_SPH))continue;
+    const near=(x-cx)*(x-cx)+(y-cy)*(y-cy)+(z-cz)*(z-cz)<FUEL_NEAR2,M=near?A:B,C=near?AC:BC,k=near?na++:nb++;
+    for(let j=0;j<16;j++)M[k*16+j]=src[o+j];C[k*3]=col[i*3];C[k*3+1]=col[i*3+1];C[k*3+2]=col[i*3+2];}
+  fuelNear.count=na;fuelFar.count=nb;fuelNear.instanceMatrix.needsUpdate=fuelFar.instanceMatrix.needsUpdate=true;fuelNear.instanceColor.needsUpdate=fuelFar.instanceColor.needsUpdate=true;}
 const tmpM=new THREE.Matrix4(),tmpQ=new THREE.Quaternion(),tmpV=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),axis=new THREE.Vector3();
 
 /* ---------------- cameras ---------------- */
@@ -6251,7 +6273,7 @@ function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
   for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
   document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});}
-function renderMain(){if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}
+function renderMain(){fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}
 
 /* ---------------- local splitscreen: two drivers, one screen ----------------
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
@@ -6318,7 +6340,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];
   if(tick%4===0)for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)if(!C[i].ghost&&!C[j].ghost)collideBots(C[i].player,C[j].player);  // every pair of drivers
   if(tick%8===0&&balls.length&&FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full){for(const c of C){if(c.ghost)continue;useCtx(c);stepHopper(0.004);}useCtx(A);}}}
 function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2);renderer.setScissorTest(true);
-  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);renderer.render(scene,camera);});
+  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);renderer.render(scene,camera);});
   useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);}
 /* ---------------- online multiplayer: one driver hosts, the others join with a room code ----------------
    WebRTC data channels through PeerJS (its public signalling server and default STUN/TURN; nothing for us to run).
@@ -7013,12 +7035,12 @@ function netFuelRollback(P){
   for(let i=0;i<n;i++){const zc=B[i*3+2];if(zc===-32768||HB[i])continue;const x=B[i*3]/100,y=B[i*3+1]/100;if(zc/100>bumpAt(x,y)+BALL_R+0.25)continue;
     if(x<x0-M||x>x1+M||y<y0-M||y>y1+M)continue;const inB=x>x0-R&&x<x1+R&&y>y0-R&&y<y1+R;
     let vx=0,vy=0;if(L0.V){vx=L0.V[i*2]/100;vy=L0.V[i*2+1]/100;}else if(L1&&L1.B.length===B.length&&!L1.H[i]&&L1.B[i*3+2]!==-32768){vx=(x-L1.B[i*3]/100)/dts;vy=(y-L1.B[i*3+1]/100)/dts;}
-    all.push({i,x,y,vx,vy,rvx:vx,rvy:vy,m:BALL_M,solid:!inB});if(inB)live++;}
+    all.push({i,x,y,vx,vy,rvx:vx,rvy:vy,m:BALL_M,solid:!inB,awake:true,mv:false});if(inB)live++;}
   const out=new Map();if(!live)return out;
   const Rb={x:0,y:0,th:0,vx:0,vy:0,w:0,hx:P.hx,hy:P.hy,app:P.app,m:1e6,I:1e9},R0=SPLIT.c[0].RS,RP0=SPLIT.c[0].RP;let mouth=null;
   if(R0&&RP0&&RP0.intake&&R0.rollersOn&&R0.deploy>0.85){const I=RP0.intake;mouth={cap:R0.held+(R0.intakeQ?R0.intakeQ.length:0)<RP0.cap,x0:P.hx+I.zoneX0,x1:Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0),hw:I.halfW||0.3};}
   const A0=Rb.app,rr=Math.hypot(Math.max(Rb.hx,A0?Math.max(A0.x1,-A0.x0):0),Math.max(Rb.hy,A0?A0.hw:0))+BALL_R+0.01,rr2=rr*rr,
-    others=SPLIT.c.slice(1).map(c=>c.player).filter(b=>b.x>x0-M-1.5&&b.x<x1+M+1.5&&b.y>y0-M-1.5&&b.y<y1+M+1.5),sd=FMAP.sdfB,D2=4*BALL_R*BALL_R,steps=Math.min(175,Math.round(span/4)),h=steps?span/1000/steps:0,CELL=0.16;
+    others=SPLIT.c.slice(1).map(c=>c.player).filter(b=>b.x>x0-M-1.5&&b.x<x1+M+1.5&&b.y>y0-M-1.5&&b.y<y1+M+1.5),sd=FMAP.sdfB,D2=4*BALL_R*BALL_R,steps=Math.min(90,Math.round(span/4)),h=steps?span/1000/steps:0,CELL=0.16;   // 4 ms steps up to 360 ms behind; further behind (a laggy link), the same 90 steps a little longer each, so one update never costs more than 90 steps
   // ball contacts through a small grid over the bubble (linked lists in typed arrays: nothing allocated per step)
   const gx0=x0-M-0.2,gy0=y0-M-0.2,GWb=Math.ceil((x1-x0+2*M+0.4)/CELL)+1,GHb=Math.ceil((y1-y0+2*M+0.4)/CELL)+1,NA=all.length,
     GHd=new Int32Array(GWb*GHb),GNx=new Int32Array(NA),GC=new Int32Array(NA),cellOf=q=>clamp(((q.x-gx0)/CELL)|0,0,GWb-1)*GHb+clamp(((q.y-gy0)/CELL)|0,0,GHb-1);
@@ -7026,19 +7048,27 @@ function netFuelRollback(P){
   for(let k=1;k<=steps;k++){const t=tS+k*h*1000;while(j<H.length-2&&H[j+1].t<t)j++;const a=H[j],b2=H[j+1],f=clamp((t-a.t)/Math.max(1e-6,b2.t-a.t),0,1);
     Rb.x=a.x+(b2.x-a.x)*f;Rb.y=a.y+(b2.y-a.y)*f;Rb.th=a.th+wrapPi(b2.th-a.th)*f;Rb.vx=a.vx+(b2.vx-a.vx)*f;Rb.vy=a.vy+(b2.vy-a.vy)*f;Rb.w=a.w+(b2.w-a.w)*f;
     const c=Math.cos(Rb.th),sn=Math.sin(Rb.th);
-    for(const q of all){if(q.solid)continue;fuelCarpet(q,h);q.x+=q.vx*h;q.y+=q.vy*h;
+    for(const q of all){if(q.solid)continue;const px=q.x,py=q.y;
+      /* a ball at rest that nothing touched last step stays exactly where it is (carpet friction leaves v = 0 alone; walls and the
+         other robots, which hold still in the re-run, already let it be): only this page's robot and the intake can wake it */
+      const still=!q.awake&&q.vx===0&&q.vy===0&&q.rvx===0&&q.rvy===0;q.mv=false;
+      if(!still){fuelCarpet(q,h);q.x+=q.vx*h;q.y+=q.vy*h;}
       let mo=false;if(mouth){const dx=q.x-Rb.x,dy=q.y-Rb.y,lx=dx*c+dy*sn,ly=-dx*sn+dy*c;mo=lx>mouth.x0&&lx<mouth.x1&&Math.abs(ly)<mouth.hw;}
       if(mo&&!mouth.cap){const vf=(q.vx-Rb.vx)*c+(q.vy-Rb.vy)*sn;if(vf<1.2){const kk=Math.min(1.2-vf,8*h);q.vx+=c*kk;q.vy+=sn*kk;q.rvx=q.vx;q.rvy=q.vy;}}
       const ddx=q.x-Rb.x,ddy=q.y-Rb.y;if(ddx*ddx+ddy*ddy<rr2){let r=circleVsBot(Rb,q.x,q.y,BALL_R);if(r)impulsePair(q,Rb,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);
       if(Rb.app&&!(mo&&mouth.cap)){r=circleVsApp(Rb,q.x,q.y,BALL_R);if(r)impulsePair(q,Rb,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
-      for(const b of others){const r2=circleVsBot(b,q.x,q.y,BALL_R);if(r2){q.x-=r2.nx*r2.pen;q.y-=r2.ny*r2.pen;const vn=-(q.vx*r2.nx+q.vy*r2.ny);if(vn<0){q.vx+=1.12*vn*r2.nx;q.vy+=1.12*vn*r2.ny;}}}
-      floorWalls(q,false,sd,FUEL_WALL_GIVE);}
+      if(!still){for(const b of others){const r2=circleVsBot(b,q.x,q.y,BALL_R);if(r2){q.x-=r2.nx*r2.pen;q.y-=r2.ny*r2.pen;const vn=-(q.vx*r2.nx+q.vy*r2.ny);if(vn<0){q.vx+=1.12*vn*r2.nx;q.vy+=1.12*vn*r2.ny;}}}
+        floorWalls(q,false,sd,FUEL_WALL_GIVE);}
+      if(q.x!==px||q.y!==py||q.vx!==0||q.vy!==0)q.mv=true;}
     GHd.fill(-1);for(let u=0;u<NA;u++){const c2=cellOf(all[u]);GC[u]=c2;GNx[u]=GHd[c2];GHd[c2]=u;}
-    for(let pass=0;pass<3;pass++)for(let u=0;u<NA;u++){const A=all[u];if(A.solid)continue;const c0=GC[u],cx=(c0/GHb)|0,cy=c0-cx*GHb;
-      for(let ox=-1;ox<=1;ox++){const gx=cx+ox;if(gx<0||gx>=GWb)continue;for(let oy=-1;oy<=1;oy++){const gy=cy+oy;if(gy<0||gy>=GHb)continue;for(let v=GHd[gx*GHb+gy];v>=0;v=GNx[v]){if(v===u)continue;const Bq=all[v];if(!Bq.solid&&v<u)continue;
+    // ball against ball: only from a ball that moved this step (two resting balls that did not touch last step still do not); a
+    // pair with one resting ball is taken from the moving side, a pair of moving balls once, from the lower index as before
+    for(let pass=0;pass<3;pass++)for(let u=0;u<NA;u++){const A=all[u];if(A.solid||!A.mv)continue;const c0=GC[u],cx=(c0/GHb)|0,cy=c0-cx*GHb;
+      for(let ox=-1;ox<=1;ox++){const gx=cx+ox;if(gx<0||gx>=GWb)continue;for(let oy=-1;oy<=1;oy++){const gy=cy+oy;if(gy<0||gy>=GHb)continue;for(let v=GHd[gx*GHb+gy];v>=0;v=GNx[v]){if(v===u)continue;const Bq=all[v];if(!Bq.solid&&Bq.mv&&v<u)continue;
         const dx=A.x-Bq.x,dy=A.y-Bq.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
         if(Bq.solid){A.x+=nx*pen;A.y+=ny*pen;const vn=A.vx*nx+A.vy*ny;if(pass===0&&vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}
-        A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}}
+        A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;Bq.mv=true;const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}}
+    for(const q of all)if(!q.solid)q.awake=q.mv;   // awake next step: moved (or was pushed) this step
   for(const q of all)if(!q.solid)out.set(q.i,q);
   if(window.__rbDbg){window.__rbDbg.n++;window.__rbDbg.live+=live;window.__rbDbg.steps+=steps;}
   return out;}
@@ -7046,6 +7076,20 @@ const NET_FUEL_CL=[];
 function netFuelClaim(o,P){if(o.lc||NET_FUEL_CL.length>=96)return false;const ok=o.pdF===NET_FUEL_F-1,vx=ok?(o.x-o.pdX)/Math.max(1/240,o.pdT||1/60):0,vy=ok?(o.y-o.pdY)/Math.max(1/240,o.pdT||1/60):0,sp=Math.hypot(vx,vy),k=sp>6?6/sp:1;
   o.lc={x:o.x,y:o.y,vx:vx*k,vy:vy*k,rvx:vx*k,rvy:vy*k,m:BALL_M,bw:1,touch:0};NET_FUEL_CL.push(o);return true;}
 let NET_FUEL_F=0;
+/* Ball-against-ball contacts in the joiner's local fuel step through a grid over the reachable balls (0.2 m cells: wider than a
+   contact, 0.15 m, with room for what a ball moves within one pass), instead of testing every claimed ball against every
+   reachable one: pushing into a pile of 150 fuel tested ~700,000 pairs a frame and froze the joiner's screen for up to 0.16 s.
+   Each ball's neighbours come back in the reach list's order, so contacts resolve in the same order as the full scan did. */
+let NET_FUEL_MARK=0;const NFG={cell:0.2,x0:0,y0:0,w:0,h:0,head:new Int32Array(0),next:new Int32Array(0),out:{u:new Int32Array(64),n:0}};
+function netFuelGrid(reach){const n=reach.length,G=NFG;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(let i=0;i<n;i++){const o=reach[i],q=o.lc||o;if(q.x<x0)x0=q.x;if(q.x>x1)x1=q.x;if(q.y<y0)y0=q.y;if(q.y>y1)y1=q.y;}
+  G.x0=x0-G.cell;G.y0=y0-G.cell;G.w=Math.max(1,Math.ceil((x1-G.x0)/G.cell)+2);G.h=Math.max(1,Math.ceil((y1-G.y0)/G.cell)+2);
+  const cells=G.w*G.h;if(G.head.length<cells)G.head=new Int32Array(cells*2);if(G.next.length<n)G.next=new Int32Array(n*2);G.head.fill(-1,0,cells);
+  for(let i=n-1;i>=0;i--){const q=reach[i].lc||reach[i],c=clamp(((q.x-G.x0)/G.cell)|0,0,G.w-1)*G.h+clamp(((q.y-G.y0)/G.cell)|0,0,G.h-1);G.next[i]=G.head[c];G.head[c]=i;}}
+function netFuelNear(x,y){const G=NFG,o=G.out;o.n=0;const cx=((x-G.x0)/G.cell)|0,cy=((y-G.y0)/G.cell)|0;
+  for(let gx=Math.max(0,cx-1);gx<=Math.min(G.w-1,cx+1);gx++)for(let gy=Math.max(0,cy-1);gy<=Math.min(G.h-1,cy+1);gy++)for(let v=G.head[gx*G.h+gy];v>=0;v=G.next[v]){if(o.n>=o.u.length){const u=new Int32Array(o.u.length*2);u.set(o.u);o.u=u;}o.u[o.n++]=v;}
+  for(let i=1;i<o.n;i++){const v=o.u[i];let j=i-1;while(j>=0&&o.u[j]>v){o.u[j+1]=o.u[j];j--;}o.u[j+1]=v;}   // in reach order
+  return o;}
 function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for(const o of balls)o.lc=null;}const C=NET_FUEL_CL,sd=FMAP.sdfB,others=SPLIT.c.slice(1).map(c=>c.player);C.length=0;
   const hold=clamp((ONL.rtt||0)/1000+(ONL.delay||0)/1000+0.12,0.15,0.9),near=(o,r)=>Math.abs(o.x-P.x)<r&&Math.abs(o.y-P.y)<r,low=o=>o.z<=bumpAt(o.x,o.y)+BALL_R+0.06,loose=o=>o.st==='air'&&!o.own;
   // this page's intake mouth: fuel the rollers are taking in is left to the host to capture (not bounced off the intake)
@@ -7077,10 +7121,10 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
         // the wall wins after the foam's 3 cm: a ball pinned there holds this page's robot off, as on the host (collidePinned)
         if(floorWalls(q,false,sd,FUEL_WALL_GIVE)){const r=circleVsBot(P,q.x,q.y,BALL_R);if(r&&r.pen>PIN_SQ)impulseStatic(P,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}
       // ball against ball (as the host's grid step); a claimed ball running into another claims it
-      for(let pass=0;pass<3;pass++)for(let i=0;i<C.length;i++){const A=C[i].lc;for(const o of reach){if(o===C[i])continue;const B=o.lc||o,dx=A.x-B.x,dy=A.y-B.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;
+      for(let pass=0;pass<3;pass++){netFuelGrid(reach);for(let i=0;i<C.length;i++){const A=C[i].lc,nb=netFuelNear(A.x,A.y);for(let t=0;t<nb.n;t++){const o=reach[nb.u[t]];if(o===C[i])continue;const B=o.lc||o,dx=A.x-B.x,dy=A.y-B.y,d2=dx*dx+dy*dy;if(d2>=D2||d2<1e-10)continue;
         if(!o.lc&&!(near(o,1.0)&&netFuelClaim(o,P))){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d;A.x+=nx*(2*BALL_R-d);A.y+=ny*(2*BALL_R-d);const vn=A.vx*nx+A.vy*ny;if(pass===0&&vn<0){A.vx-=1.4*vn*nx;A.vy-=1.4*vn*ny;}continue;}   // out of reach: a solid ball
         const Bq=o.lc,d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;
-        const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}
+        const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}
   }
   /* rollback (netFuelRollback): on each host update the fuel around this page's robot restarts from the host's newest state and is
      re-simulated along this page's driving, so the local pile cannot drift from the host's. Any ball there that the re-run moves
@@ -7097,7 +7141,7 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
      for(const o of balls)if(o.x>x0-m&&o.x<x1+m&&o.y>y0-m&&o.y<y1+m&&loose(o)&&o.z<=bumpAt(o.x,o.y)+BALL_R+0.25)reach.push(o);}
     // and every ball simulated here: chosen by the host's copy (o.x), a claimed ball the rollback carried ahead of it was left out,
     // so claimed balls were never kept apart from each other as drawn
-    for(const o of C)if(o.lc&&o.lc.bw>=0.999&&!reach.includes(o))reach.push(o);   // (not one gliding back to the host's copy)
+    {const mk=++NET_FUEL_MARK;for(const o of reach)o.rkM=mk;for(const o of C)if(o.lc&&o.lc.bw>=0.999&&o.rkM!==mk){o.rkM=mk;reach.push(o);}}   // (not one gliding back to the host's copy)
     // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m); while
     // rollback runs, a ball inside the re-run goes back only once it has come to rest where the host has it
     const rbLive=performance.now()-(ONL.rbAt||-1e9)<250,od=Math.exp(-dt/0.1);

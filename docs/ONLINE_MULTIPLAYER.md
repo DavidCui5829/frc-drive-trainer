@@ -55,6 +55,26 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
   `tests/online_tabs.mjs` (host in a background tab), `tests/lobby.mjs` (wrong code, invite link, seats, start spot,
   rename, start/end match, robot changes by a joiner and by the host, older page refused, host closing the room).
 
+**Performance notes (2026-11-13), compared against FRS.** The owner obtained permission to reference the FRS
+(rebuilt.frsim.com) client code, and we read it while chasing lag reports in online and splitscreen play. FRS runs its sim in
+a Web Worker at a fixed 60 Hz step, caps the catch-up work per frame (at most 6 steps, at most 0.25 s of frame time),
+sends packed binary snapshots (keyframes plus deltas, fuel as 16-bit positions), smooths remote motion with an
+adaptive playback delay, and has graphics levels where small objects stop casting shadows below "high". We already had
+the binary snapshots, 16-bit fuel and the adaptive delay. What we took from it:
+
+- *Bounded catch-up work:* the joiner's fuel rollback (`netFuelRollback`) re-runs at most 90 steps per host update
+  (4 ms steps up to 360 ms behind; longer steps beyond that), so a lag spike cannot turn into one long frame. Fuel
+  at rest that nothing touched last step is skipped.
+- *Cheaper small objects, same features:* every fuel's pose lives in one shadow-only mesh (a low-poly ball on its own
+  layer, `FUEL_SHADOW_LAYER`, seen only by the sun's shadow camera). Each view, including each splitscreen half and
+  the arena screen, draws only the fuel inside it (`fuelView`): the full ball within 6 m, a lighter one beyond. Unlike
+  FRS's lower levels, fuel keeps its shadows.
+
+And one fix of our own, found while profiling: the joiner's local fuel step tested every claimed ball against every
+reachable one (about 700,000 pairs a frame when pushing into a pile of 150). It now uses a grid (`netFuelGrid` /
+`netFuelNear`). We did not move the sim into a Worker: that would be a large rewrite of a single-file sim whose
+rendering, splitscreen and netcode share state directly.
+
 Why not the MoSim model (each player simulates its own robot and the fuel it touches, the host settles ownership)?
 Measured here, a 6-driver room costs the host about 0.2 s of CPU per second of play (1 robot: 0.04 s), so the host is
 not the bottleneck; that model sends more (robots 50/s and fuel 25/s, relayed through the host, against 20/s here) and
