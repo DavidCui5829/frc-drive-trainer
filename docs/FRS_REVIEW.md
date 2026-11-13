@@ -23,7 +23,7 @@ checked for anything worth taking. Two copies were read: the bundle the owner up
 | FRS modules | What they are | Verdict |
 | --- | --- | --- |
 | 2960 field constants | Field, hub, tower, trench, outpost, timings, points, robot rules | **Taken:** hub exit lane centres (±0.418 / ±0.134 m). Checked: phase timings and tower points match ours. Their foul values (15 / 30) are wrong: the manual and Team Update 15 give 5 / 15, as we have |
-| 85744 physics constants | Fuel aero (drag, Magnus, spin decay), materials, motors, solver, shot spread | **Taken:** fuel rolling deceleration as FRS plays it: twice the 0.128 m/s² measured from match footage (the bare measurement, tried first, rolled hard knocks the length of the field; the owner found it too far). Shot spread: ours already matches their best tier. Carpet bounce 0.61-0.67 has no stated source: not taken |
+| 85744 physics constants | Fuel aero (drag, Magnus, spin decay), materials, motors, solver, shot spread | Tried both FRS rolling values (the 0.128 m/s² footage measurement and their played value, twice that); fuel rolled and crept too far in play, online it read as fuel sliding. The owner chose Crr 0.07 (0.49 m/s²) between those and our earlier 0.98 m/s². Shot spread: ours already matches their best tier. Carpet bounce 0.61-0.67 has no stated source: not taken |
 | 80693 battery | Fresh/used/tired battery, brownout 6.75 V, recovery | Ours models the battery from cells and current already; their battery kinds are a possible future option |
 | 2849, 93734 rules | Scoring periods, `FoulJudge`, `Scoreboard`, pins, G408 | Ours was checked line by line against the manual and Q&A; the pin reset distances are the owner's. Their G408 escalation does not match the manual's "per instance" wording. Nothing taken |
 | 8607 human player | Outpost throws with an accuracy bar | We have throw / dump / corral; an accuracy bar is a possible future option |
@@ -42,7 +42,7 @@ checked for anything worth taking. Two copies were read: the bundle the owner up
 
 ## What was changed here because of this review (2026-11-13)
 
-- Fuel rolls at FRS's played rate (Crr 0.0344: twice the footage measurement less air drag; was 0.14, chosen by feel).
+- Fuel rolling: Crr 0.07, the owner's choice after trying FRS's two values (was 0.14).
 - Hub exits at the CAD lane positions, all straight out: the outer deflector plates were removed after Week 0
   (FIRST's fuel counter assessment, Team Update 15).
 - Performance stats panel.

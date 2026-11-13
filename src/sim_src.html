@@ -3050,14 +3050,13 @@ function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.
    - sliding: a bumper hits a ball at its equator, so it leaves with no spin and slides; kinetic friction of foam on
      nylon pile (mu_k 0.5) slows the centre at mu_k g and spins the ball up (5/2 mu_k g at the contact) until it rolls,
      at 5/7 of the speed it left with. This is what keeps a hard knock from carrying across the field
-   - rolling: FRS's numbers. Fuel rolling on field carpet slows by 0.128 m/s^2 on average between 1.1 and 0.1 m/s in match
-     footage (SD 0.019 between balls, standard error 0.005); FRS plays it at twice that (their 'feel' factor). The footage
-     covers slow rolls only; carried to a hard knock (3-4 m/s) the measured value rolled fuel the length of the field, which
-     the owner found too far (2026-11-13), so we use FRS's played value: rolling part 2 x (0.128 - air share) = 0.241 m/s^2,
-     Crr 0.0344 (5/7 Crr g), plus air drag (1/2 rho Cd A v^2, Cd 0.47 at Re ~ 5e4, on the rolling mass 7/5 m). Earlier the
-     same day Crr 0.0172 (the bare measurement); before that Crr 0.14 (0.98 m/s^2), chosen by feel
+   - rolling: Crr 0.07 (5/7 Crr g = 0.49 m/s^2), plus air drag (1/2 rho Cd A v^2, Cd 0.47 at Re ~ 5e4, on the rolling mass
+     7/5 m): a 1 m/s roll stops after ~1 m, a hard knock (3.6 m/s) after ~11 m. The owner's choice (2026-11-13) between
+     what was tried that day, all measured in play: Crr 0.14 (0.98 m/s^2, chosen by feel earlier: a pushed pile stays
+     together), FRS's footage measurement 0.128 m/s^2 (slow rolls, 0.1-1.1 m/s only: hard knocks rolled the length of the
+     field) and FRS's played value, twice that (pushed fuel kept creeping for seconds, which online read as fuel sliding)
    o.rvx / o.rvy: the speed the ball's spin alone would roll it at (omega x r); equal to (vx, vy) once it rolls */
-const FUEL_E=0.12,FUEL_MU=0.5,FUEL_CRR=0.0344,FUEL_A0=5/7*FUEL_CRR*9.81,FUEL_KD=0.5*1.204*0.47*Math.PI*0.075**2/(1.4*0.215);
+const FUEL_E=0.12,FUEL_MU=0.5,FUEL_CRR=0.07,FUEL_A0=5/7*FUEL_CRR*9.81,FUEL_KD=0.5*1.204*0.47*Math.PI*0.075**2/(1.4*0.215);
 function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-ry,sl=Math.hypot(sx,sy);
   if(sl>1e-3){const dv=Math.min(FUEL_MU*9.81*dt,sl/3.5),ux=sx/sl,uy=sy/sl;o.vx-=ux*dv;o.vy-=uy*dv;rx+=ux*dv*2.5;ry+=uy*dv*2.5;}else{rx=o.vx;ry=o.vy;}
   const sp=Math.hypot(o.vx,o.vy);if(sp>1e-4){const k=Math.max(0,1-Math.min(sp,(FUEL_A0+FUEL_KD*sp*sp)*dt)/sp);o.vx*=k;o.vy*=k;rx*=k;ry*=k;}
