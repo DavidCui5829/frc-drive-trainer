@@ -897,7 +897,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={netStats:false,perfStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={netStats:false,perfStats:false,netPresent:true,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -1928,8 +1928,12 @@ function botCmd(b){let sx=0,sy=0,num=0,den=0;for(const md of b.mods){const v=md.
 function botAccel(c){const P=c.player,D=dtOf(P),a0=clamp(0.87*(D.mu||1.15)*GRAV,4,12),r=Math.max(0.2,...P.mods.map(m=>Math.hypot(m.mx,m.my))),k2=Math.max(0.02,(P.I||7)/(P.m||55));
   return {a0,top:Math.max(1,D.vmax||K.vmax||5),al:clamp(a0*r/k2,5,60),wtop:Math.max(1,maxAngRate(P))};}
 const NET_PRED={x:0,y:0,th:0,vx:0,vy:0,w:0};
+// a robot whose driver asks for speed it does not get, in two snapshots running, is blocked (a wall, a robot it pushes against):
+// it is carried at its own (near-zero) speed, not driven into the obstacle
+function netBlocked(c,row){if(c.netBlkRow===row)return c.netBlk;const n=row.length,cs=row[n-1]===NET_CMD_MARK?Math.hypot(row[n-4],row[n-3]):0,v=Math.hypot(row[24]||0,row[25]||0),
+    now=cs>1&&v<0.35*cs&&v<1;c.netBlk=now&&!!c.netBlkPrev;c.netBlkPrev=now;c.netBlkRow=row;return c.netBlk;}
 function netPredict(c,row,t,out=NET_PRED){let x=row[4],y=row[5],th=row[6],vx=row[24]||0,vy=row[25]||0,w=row[26]||0;const n=row.length;
-  if(row[n-1]!==NET_CMD_MARK||t<=0){out.x=x+vx*t;out.y=y+vy*t;out.th=th+w*t;out.vx=vx;out.vy=vy;out.w=w;return out;}
+  if(row[n-1]!==NET_CMD_MARK||t<=0||netBlocked(c,row)){out.x=x+vx*t;out.y=y+vy*t;out.th=th+w*t;out.vx=vx;out.vy=vy;out.w=w;return out;}
   const cx=row[n-4],cy=row[n-3],cw=row[n-2],A=c.netAcc||(c.netAcc=botAccel(c)),N=Math.max(1,Math.ceil(t/0.01)),h=t/N;
   for(let i=0;i<N;i++){let dx=cx-vx,dy=cy-vy;const d=Math.hypot(dx,dy),sp=Math.hypot(vx,vy),up=cx*vx+cy*vy>=0&&Math.hypot(cx,cy)>sp,
       dv=(up?A.a0*Math.max(0.25,1-sp/A.top):A.a0)*h;if(d>dv){dx*=dv/d;dy*=dv/d;}vx+=dx;vy+=dy;
@@ -1943,7 +1947,7 @@ function netContactPose(c,row,age,dt=0){const P=c.player,b=c.netContact||(c.netC
   const F=netPredict(c,row,t),x=F.x,y=F.y,th=F.th;
   // A changed velocity at impact revises extrapolation. Apply that small revision continuously rather than moving
   // the contact surface by an entire packet interval in one frame. Respawns/long pauses remain discontinuities.
-  const smooth=b._contactReady&&dt>0&&dt<.15&&Math.hypot(x-b.x,y-b.y)<.5&&Math.abs(wrapPi(th-b.th))<1,k=smooth?1-Math.exp(-dt/.03):1;
+  const smooth=b._contactReady&&dt>0&&dt<.15&&Math.hypot(x-b.x,y-b.y)<.5&&Math.abs(wrapPi(th-b.th))<1,k=smooth?1-Math.exp(-dt/((c.netGap??0)<0.8?.03:.12)):1;
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.th+=wrapPi(th-b.th)*k;b._contactReady=true;
   b.vx=fresh?F.vx:0;b.vy=fresh?F.vy:0;b.w=fresh?F.w:0;b.netVx=b.netVy=b.netW=undefined;
   b.tz=row[7];b.pitch=row[8];b.roll=row[9];return b;}
@@ -6224,6 +6228,7 @@ const SCHEMA=[
   {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
   {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
   {k:'perfStats',l:'Performance stats',t:'check',hint:'A small panel at the top left: frame rate, frame time (average and worst in the last second), simulation and drawing time per frame, draw calls, triangles and render resolution.'},
+  {k:'netPresent',l:'Other robots where they are now (online)',t:'check',hint:'On: every other robot is drawn where it is now, carried forward from the host by what its driver is asking for (small corrections are smoothed). Off: robots away from yours are drawn a moment in the past, between two updates from the host (smoother, a little behind).'},
   {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel at the bottom left in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
   {g:'Robot',tab:'robot'},
@@ -7347,7 +7352,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
       /* near this page's robot, another robot is drawn where this page's physics has it (its newest state carried on to now, the
          pose this page's robot collides with), not ~0.1 s in the past with the rest: pushing a robot, this page's robot was drawn
          up to 18 cm inside it. Eased in as they close up and back out as they part (0.12 s) */
-      const g=botGap(SPLIT.c[0].player,b),want=g<0.25?1:g>0.8?0:1-(g-0.25)/0.55;c.nearW=c.nearW==null?want:c.nearW+(want-c.nearW)*(1-Math.exp(-Math.max(0,dt)/0.12));
+      const g=botGap(SPLIT.c[0].player,b);c.netGap=g;const want=row[row.length-1]===NET_CMD_MARK&&S.netPresent!==false?1:g<0.25?1:g>0.8?0:1-(g-0.25)/0.55;c.nearW=c.nearW==null?want:c.nearW+(want-c.nearW)*(1-Math.exp(-Math.max(0,dt)/0.12));   // every other robot where it is now (2026-11-13); an older host's rows: only near this page's robot
       if(c.nearW>1e-3){const w=c.nearW;P.x+=(b.x-P.x)*w;P.y+=(b.y-P.y)*w;P.th+=wrapPi(b.th-P.th)*w;}}
     if(RP.turrets&&rB.length>34)RS.tur=RP.turrets.slice(1).map((t,i)=>({turret:La(rA[34+i*2]??rB[34+i*2],rB[34+i*2]),hoodDeg:Lr(rA[35+i*2]??rB[35+i*2],rB[35+i*2])}));
     if(RP.shot)RS.hood=clamp((RS.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1);}

@@ -47,6 +47,13 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
   commanding (`botCmd`, from the module targets the robot code set, field coordinates) and a marker (7777). The joiner carries
   the host's state forward to now toward that command at the drivetrain's acceleration (`netPredict`), as FRS's rollback
   holds the other driver's last input; rows without the marker (older pages, replays) are carried at constant velocity.
+  Every other robot is drawn at that present pose (Settings -> Other robots where they are now; off restores the old
+  view: only robots within 0.8 m of yours in the present, the rest ~0.17 s in the past). A robot whose driver asks for
+  speed it does not get in two snapshots running (a wall, a pushing match) is carried at its own speed (`netBlocked`).
+  Revisions are smoothed over 30 ms within 0.8 m of this page's robot (it is also the collision pose) and 120 ms elsewhere
+  (FRS's other-player offset). Measured (tests/_remotedraw.mjs, simulated 130 ms round trip, 1/7 loss, jitter): drawn
+  lag 160-180 ms -> -30 to -40 ms; distance from the true position at the same moment, median ~20 cm -> 4.6-5.9 cm;
+  netjitter frozen frames 5.4 % -> 0.2 %.
 - **Your own robot:** the same drivetrain and field contacts run locally so the controls answer immediately.
   Reconciliation compares the host's last acknowledged input with the matching prediction history. Large corrections
   reset that history, preventing the same correction from being applied twice. Remote robots are kinematic contacts
