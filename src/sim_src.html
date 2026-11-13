@@ -897,7 +897,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -6262,6 +6262,7 @@ const SCHEMA=[
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Graphics',tab:'display'},
   {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
+  {k:'shadows',l:'Shadows',t:'check',rebuild:11,hint:'Off: nothing casts a shadow (robots, fuel, field). Faster on weak computers and Chromebooks.'},
   {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
   {k:'arena',l:'Arena crowd, staff & big screen',t:'check',hint:'Turn off on slower laptops.'},
   {g:'Driver station view',tab:'display'},
@@ -6418,6 +6419,9 @@ function buildPP(){// render targets with a 24-bit depth buffer (depth+stencil);
   PP={c,sao,bloom,fx,vig};ppResize();}
 function ppResize(){if(!PP)return;const w=innerWidth,h=innerHeight,pr=renderer.getPixelRatio();PP.c.setPixelRatio(pr);PP.c.setSize(w,h);PP.fx.uniforms.resolution.value.set(1/(w*pr),1/(h*pr));}
 function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
+  /* Shadows off (Settings -> Shadows): the sun stops casting, so no shadow map is drawn or sampled (three.js rebuilds the
+     shaders when the number of shadow-casting lights changes) and its texture is freed. */
+  const sh=S.shadows!==false;if(sun.castShadow!==sh){sun.castShadow=sh;if(!sh&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}renderer.shadowMap.enabled=sh;
   if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   sun.shadow.bias=on?-0.0002:-0.0006;sun.shadow.normalBias=on?0.02:0;  // finer shadow map: normal offset instead of a big depth bias (no acne stripes)
   renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
