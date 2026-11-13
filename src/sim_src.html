@@ -1916,16 +1916,36 @@ function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
 const NET_CONTACT_OPTIONS={kinematicB:true,positionOnly:true};
 function netPredictContacts(dt=0){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
   for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}RobotContacts.collide(A,b,NET_CONTACT_OPTIONS);}}
+/* Another driver's robot carried from the host's state to now (2026-11-13). The host sends what each robot's driver is asking
+   for (botCmd: the chassis velocity its swerve modules are commanded to, in field coordinates, from the module targets the
+   robot code set, so stick, field-oriented driving, auto-align and brake all come out the same); this page moves the robot
+   toward it at that drivetrain's acceleration (0.87 mu g at a standstill, falling off toward top speed: the measured drive
+   gives 9.9 m/s^2 and 0.39 s to 3 m/s for the 5829; this model 0.44 s), as FRS's rollback does by holding the other
+   driver's last input. It was carried at constant velocity: a robot braking or starting showed up to ~10 cm off. */
+const NET_CMD_MARK=7777;
+function botCmd(b){let sx=0,sy=0,num=0,den=0;for(const md of b.mods){const v=md.cmdSpeed||0,a=md.tgt||0,vx=v*Math.cos(a),vy=v*Math.sin(a);sx+=vx;sy+=vy;num+=md.mx*vy-md.my*vx;den+=md.mx*md.mx+md.my*md.my;}
+  const n=b.mods.length||1,rx=sx/n,ry=sy/n,c=Math.cos(b.th),s=Math.sin(b.th);return [rx*c-ry*s,rx*s+ry*c,den>0?num/den:0];}
+function botAccel(c){const P=c.player,D=dtOf(P),a0=clamp(0.87*(D.mu||1.15)*GRAV,4,12),r=Math.max(0.2,...P.mods.map(m=>Math.hypot(m.mx,m.my))),k2=Math.max(0.02,(P.I||7)/(P.m||55));
+  return {a0,top:Math.max(1,D.vmax||K.vmax||5),al:clamp(a0*r/k2,5,60),wtop:Math.max(1,maxAngRate(P))};}
+const NET_PRED={x:0,y:0,th:0,vx:0,vy:0,w:0};
+function netPredict(c,row,t,out=NET_PRED){let x=row[4],y=row[5],th=row[6],vx=row[24]||0,vy=row[25]||0,w=row[26]||0;const n=row.length;
+  if(row[n-1]!==NET_CMD_MARK||t<=0){out.x=x+vx*t;out.y=y+vy*t;out.th=th+w*t;out.vx=vx;out.vy=vy;out.w=w;return out;}
+  const cx=row[n-4],cy=row[n-3],cw=row[n-2],A=c.netAcc||(c.netAcc=botAccel(c)),N=Math.max(1,Math.ceil(t/0.01)),h=t/N;
+  for(let i=0;i<N;i++){let dx=cx-vx,dy=cy-vy;const d=Math.hypot(dx,dy),sp=Math.hypot(vx,vy),up=cx*vx+cy*vy>=0&&Math.hypot(cx,cy)>sp,
+      dv=(up?A.a0*Math.max(0.25,1-sp/A.top):A.a0)*h;if(d>dv){dx*=dv/d;dy*=dv/d;}vx+=dx;vy+=dy;
+    const dw=cw-w,up2=Math.abs(cw)>Math.abs(w)&&cw*w>=0,dW=(up2?A.al*Math.max(0.25,1-Math.abs(w)/A.wtop):A.al)*h;w+=clamp(dw,-dW,dW);
+    x+=vx*h;y+=vy*h;th+=w*h;}
+  out.x=x;out.y=y;out.th=th;out.vx=vx;out.vy=vy;out.w=w;return out;}
 function netContactPose(c,row,age,dt=0){const P=c.player,b=c.netContact||(c.netContact={x:0,y:0,th:0}),t=clamp(age,0,.25),fresh=age<=.25;
   // Copy the small collision descriptor once per draw; physics can read direct properties at 1 kHz without
   // prototype lookups, allocating bodies, or sharing the displayed robot's mutable prepared-shape cache.
   b.hx=P.hx;b.hy=P.hy;b.m=P.m;b.I=P.I;b.parts=P.parts;b.contactReach=P.contactReach;
-  const x=row[4]+(row[24]||0)*t,y=row[5]+(row[25]||0)*t,th=row[6]+(row[26]||0)*t;
+  const F=netPredict(c,row,t),x=F.x,y=F.y,th=F.th;
   // A changed velocity at impact revises extrapolation. Apply that small revision continuously rather than moving
   // the contact surface by an entire packet interval in one frame. Respawns/long pauses remain discontinuities.
   const smooth=b._contactReady&&dt>0&&dt<.15&&Math.hypot(x-b.x,y-b.y)<.5&&Math.abs(wrapPi(th-b.th))<1,k=smooth?1-Math.exp(-dt/.03):1;
   b.x+=(x-b.x)*k;b.y+=(y-b.y)*k;b.th+=wrapPi(th-b.th)*k;b._contactReady=true;
-  b.vx=fresh?row[24]||0:0;b.vy=fresh?row[25]||0:0;b.w=fresh?row[26]||0:0;b.netVx=b.netVy=b.netW=undefined;
+  b.vx=fresh?F.vx:0;b.vy=fresh?F.vy:0;b.w=fresh?F.w:0;b.netVx=b.netVy=b.netW=undefined;
   b.tz=row[7];b.pitch=row[8];b.roll=row[9];return b;}
 
 
@@ -6723,7 +6743,7 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
     const st=ob.st||'floor';if(st==='hub'&&(!ob.hubP||ob.hubHide)||st==='held'||st==='feed'||st==='intake'){B[i*3+2]=-32768;continue;}B[i*3]=Math.round(ob.x*100);B[i*3+1]=Math.round(ob.y*100);B[i*3+2]=Math.round((st==='air'||st==='hub'?ob.z:(ob.z||BALL_R))*100);
     if(st==='floor'||st==='air'){V[i*2]=Math.max(-32000,Math.min(32000,Math.round((ob.vx||0)*100)));V[i*2+1]=Math.max(-32000,Math.min(32000,Math.round((ob.vy||0)*100)));}}
   const r4=v=>Math.round((+v||0)*1e4)/1e4;
-  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)])];});   // 31-32: last controls applied (for the joiner's correction)
+  const rb=cs.map(c=>{const P=c.player,R=c.RS;return [snapId(c),c.S.robot,c.S.alliance,c.S.station,r4(P.x),r4(P.y),r4(P.th),r4(P.tz),r4(P.pitch),r4(P.roll),...P.mods.map(m=>r4(m.az)),...P.mods.map(m=>r4(m.spin)),r4(R.deploy),r4(R.slide),r4(R.hoodDeg),r4(R.turret),R.held|0,c.battery.brown?1:0,r4(P.vx),r4(P.vy),r4(P.w),r4(c.battery.V),r4(R.aimX||0),r4(R.aimY||0),SHOT_MODES.indexOf(R.shot&&R.shot.mode),c.inQ||0,c.inQAt!=null?r4(simTime-c.inQAt):0,r4(R.push),...(R.tur||[]).flatMap(t=>[r4(t.turret),r4(t.hoodDeg)]),...botCmd(P).map(r4),NET_CMD_MARK];});   // 31-32: last controls applied (for the joiner's correction)
   const base={t:'s',st:r4(simTime),tk:tick%80,n,rb,m:[match.on?1:0,match.phase,r4(match.t),match.ph|0,match.over?1:0,autoModeNow()],sh:SHIFT.first,sc:[GAME.score.blue,GAME.score.red],hp:[GAME.hpPts.blue,GAME.hpPts.red],fu:[GAME.fuel.blue,GAME.fuel.red],af:[GAME.autoFuel.blue,GAME.autoFuel.red],fo:[GAME.foulAl.blue,GAME.foulAl.red]};
   return {B,H,V,base};}
 /* a driver the host has not heard from for 45 s is gone (a live page sends its controls 10 times a second, a hidden tab at least
