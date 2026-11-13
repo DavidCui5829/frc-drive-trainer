@@ -1,3 +1,10 @@
+> **November 13 research / deployment instruction:** the owner now wants changes committed/pushed to GitHub
+> without deploying the websites. This supersedes older direct-production instructions. Research branch:
+> `codex/browser-sim-research`, based on November 13 main `abe31d7`. Read
+> [the browser-sim research](research/BROWSER_SIM_RESEARCH_2026-11-13.md) for source revisions, actual current
+> architecture, collision/network recommendations and verification limits. This task changes documentation only.
+> Earlier unmerged `codex/swerve-ground-review` experiments remain separate; do not overwrite newer main changes.
+
 > **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
 > Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.
 > Release verification and a browser image are saved under `work/centerline-2026-11-06/` after checks/deployment.
