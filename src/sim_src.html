@@ -1915,7 +1915,14 @@ function collideBots(a,b){hit(a,RobotContacts.collide(a,b));}
 // be applied again by reconciliation; the client projects solid contacts and receives the host's velocity/spin.
 const NET_CONTACT_OPTIONS={kinematicB:true,positionOnly:true};
 function netPredictContacts(dt=0){if(!SPLIT||!SPLIT.client||SPLIT.c.length<2)return;const A=SPLIT.c[0].player;
-  for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}RobotContacts.collide(A,b,NET_CONTACT_OPTIONS);}}
+  for(let i=1;i<SPLIT.c.length;i++){const c=SPLIT.c[i],b=c.netContact||c.player;if(c.netContact&&dt){b.x+=b.vx*dt;b.y+=b.vy*dt;b.th+=b.w*dt;}
+    const push=c.netContact&&!c.netBlk&&S.netPush!==false,bx=b.x,by=b.y;RobotContacts.collide(A,b,push?NET_PUSH_OPTIONS:NET_CONTACT_OPTIONS);
+    if(push&&(b.x!==bx||b.y!==by)){const dx=b.x-bx,dy=b.y-by;c.netPushX=(c.netPushX||0)+dx;c.netPushY=(c.netPushY||0)+dy;if(c.player!==b){c.player.x+=dx;c.player.y+=dy;}}}}
+/* Pushing another robot (2026-11-13): it gives way on this page at once, shared by the two robots' masses, as on the field. It was
+   an immovable wall here until the host's answer came back a round trip later (the joiner's robot stopped dead, then was pulled
+   on). What this page pushed it by is kept as an offset on its pose that fades over about one round trip: by then the host's
+   snapshots carry the push themselves. A robot that is blocked (netBlocked: against a wall or pushing back) stays solid. */
+const NET_PUSH_OPTIONS={kinematicB:false,positionOnly:true};
 /* Another driver's robot carried from the host's state to now (2026-11-13). The host sends what each robot's driver is asking
    for (botCmd: the chassis velocity its swerve modules are commanded to, in field coordinates, from the module targets the
    robot code set, so stick, field-oriented driving, auto-align and brake all come out the same); this page moves the robot
@@ -1944,7 +1951,9 @@ function netContactPose(c,row,age,dt=0){const P=c.player,b=c.netContact||(c.netC
   // Copy the small collision descriptor once per draw; physics can read direct properties at 1 kHz without
   // prototype lookups, allocating bodies, or sharing the displayed robot's mutable prepared-shape cache.
   b.hx=P.hx;b.hy=P.hy;b.m=P.m;b.I=P.I;b.parts=P.parts;b.contactReach=P.contactReach;
-  const F=netPredict(c,row,t),x=F.x,y=F.y,th=F.th;
+  if(dt>0&&(c.netPushX||c.netPushY)){const d=Math.exp(-dt/clamp((ONL.rtt||100)/1000+0.05,0.08,0.6)),m=Math.hypot(c.netPushX,c.netPushY),cap=m>0.4?0.4/m:1;
+    c.netPushX*=d*cap;c.netPushY*=d*cap;if(Math.abs(c.netPushX)+Math.abs(c.netPushY)<1e-4)c.netPushX=c.netPushY=0;}
+  const F=netPredict(c,row,t),x=F.x+(c.netPushX||0),y=F.y+(c.netPushY||0),th=F.th;
   // A changed velocity at impact revises extrapolation. Apply that small revision continuously rather than moving
   // the contact surface by an entire packet interval in one frame. Respawns/long pauses remain discontinuities.
   const smooth=b._contactReady&&dt>0&&dt<.15&&Math.hypot(x-b.x,y-b.y)<.5&&Math.abs(wrapPi(th-b.th))<1,k=smooth?1-Math.exp(-dt/((c.netGap??0)<0.8?.03:.12)):1;

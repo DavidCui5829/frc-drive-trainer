@@ -56,6 +56,6 @@ try{
   assert.ok(!R.hopper.intake&&R.hopper.wallCount===3&&R.hopper.bumpBefore===0&&R.hopper.wallBefore>.005&&R.hopper.wallAfter<.0001,'a stowed intake must leave the extended hopper wall solid');
   assert.ok(R.field.stopped<7.94&&Math.abs(R.field.overLowObstacle-8)<1e-8&&Math.abs(R.field.underRoof-8)<1e-8,'hopper walls stop at field geometry while clearing lower obstacles and higher roofs');
   assert.ok(Math.abs(R.snapshot.push-R.snapshot.expected)<1e-6,'the pushout position must survive the snapshot binary codec');
-  assert.ok(R.client.before>.1&&R.client.after<.0001&&Math.abs(R.client.remoteMovement)<1e-8&&R.client.remoteVelocity===0&&Math.abs(R.client.historyX-R.client.localX)<1e-8,'client prediction must stop phasing without changing the remote');
+  assert.ok(R.client.before>.1&&R.client.after<.0001&&Math.abs(R.client.remoteMovement)<=R.client.before*0.6+1e-6&&R.client.remoteVelocity===0&&Math.abs(R.client.historyX-R.client.localX)<1e-8,'client prediction must stop phasing; the remote gives way on this page by at most its mass share of the overlap (pushing, 2026-11-13) and gets no velocity: '+JSON.stringify(R.client));
   console.log('PASS host contacts, sliding hopper, snapshot pushout and client prediction ERRORS []');
 }finally{await browser.close();}

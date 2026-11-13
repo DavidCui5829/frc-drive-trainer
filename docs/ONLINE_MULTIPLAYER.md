@@ -54,6 +54,13 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
   (FRS's other-player offset). Measured (tests/_remotedraw.mjs, simulated 130 ms round trip, 1/7 loss, jitter): drawn
   lag 160-180 ms -> -30 to -40 ms; distance from the true position at the same moment, median ~20 cm -> 4.6-5.9 cm;
   netjitter frozen frames 5.4 % -> 0.2 %.
+- **Pushing another robot (2026-11-13):** this page's contact with another robot shares the overlap by mass
+  (`NET_PUSH_OPTIONS`, position only); the other robot's share is kept as an offset on its pose (`netPushX/Y`, at most
+  0.4 m) that fades over about one round trip, when the host's snapshots carry the push. Blocked robots stay kinematic.
+  Measured (netcollisions, joiner's largest one-frame correction): straight 4.1 -> 3.0 cm, head-on 3.5 -> 1.9 cm.
+- **Known gap:** fuel the joiner knocks follows the host's copy, where the joiner's controls arrive about a trip late:
+  measured, the knocked ball's path runs ~35 cm off the host's and comes to rest ~30 cm away, then glides back. Fixing it
+  needs the host to compensate the joiner's lag (rewind its contacts to the joiner's time), the next step.
 - **Your own robot:** the same drivetrain and field contacts run locally so the controls answer immediately.
   Reconciliation compares the host's last acknowledged input with the matching prediction history. Large corrections
   reset that history, preventing the same correction from being applied twice. Remote robots are kinematic contacts

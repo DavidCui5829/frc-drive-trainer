@@ -19,7 +19,8 @@
    "The game clock no longer runs slightly fast or slow depending on your screen's refresh rate (0.8 % fast on a 144 Hz screen).",
    "Robot Builder: the Hood speed setting is back (Values, Shooter), for robots with a hood.",
    "Online: every other robot is now drawn where it is right now, not about 0.17 s in the past. Your screen knows what each driver is asking their robot to do and carries it forward from the host at that robot's real acceleration, with small corrections smoothed out (as FRS does). Measured on a simulated 130 ms connection: robots drawn 4-6 cm from where they really are (typical), instead of about 20 cm, and smoother than before. A robot pushing against a wall or another robot is not drawn going through it. You can switch back to the old smooth-but-behind view in Settings (Other robots where they are now).",
-   "Online: on a slow or relayed connection, fuel is no longer drawn inside another robot's bumper when updates arrive late."
+   "Online: on a slow or relayed connection, fuel is no longer drawn inside another robot's bumper when updates arrive late.",
+   "Online: pushing another robot no longer feels like hitting a wall. On your screen the other robot now gives way straight away, shared by the two robots' weights, instead of standing still until the host's answer came back and then pulling your robot on. A robot pinned against a wall or pushing back still holds firm."
   ]
  },
  {
