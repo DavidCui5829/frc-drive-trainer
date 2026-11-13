@@ -26,6 +26,7 @@ unit tests/cadsides.test.mjs || fail=1
 unit tests/intakemotionlimit.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
 unit tests/steeringground.test.mjs || fail=1
+unit tests/mk5nmechanics.test.mjs || fail=1
 unit tests/interior.test.mjs || fail=1
 unit tests/shotcalibration.test.mjs || fail=1
 unit tests/feederrelease.test.mjs || fail=1

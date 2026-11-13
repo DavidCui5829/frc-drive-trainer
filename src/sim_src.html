@@ -899,12 +899,15 @@ const $=id=>document.getElementById(id);
 const DEFAULTS={netStats:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:true,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
-  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
+  eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'code',net:true,autoMode:'drive',battR:20,brownout:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
 if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
+// Stock driving follows the real MK5n RobotContainer, including existing installs that inherited the old default.
+// Full wheel-limited/custom rotation remains selectable after this one-time migration.
+if(S._mk5nRef!==1){if(S.rotCap==='drive')S.rotCap='code';S._mk5nRef=1;}
 // expert tuning taken out of Settings (it confused drivers): these stay at the tested values; moi follows the robot
 for(const k of ['bumperIn','mu','battR','supplyLimit','slipCurrent','steerKP','steerKD','pro','vectors','defSpeed'])if(k in DEFAULTS)S[k]=DEFAULTS[k];   // Robot auto, Hold still and Skip AUTO are gone: you drive AUTO, or your PathPlanner auto does
 if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
@@ -915,10 +918,16 @@ try{const b=localStorage.getItem('drivetrainer5829best');if(b)Object.assign(BEST
 function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}if(typeof lbSyncBest==='function')lbSyncBest();}
 
 /* ---------------- constants ---------------- */
-const K={driveRatio:6.026785714285714,wheelR:2*IN,modX:10.875*IN,modY:10.875*IN,physX:10.875*IN,physY:10.875*IN,
+const K={driveRatio:6.026785714285714,steerRatio:287/11,coupling:54/14,steerKT:4.11/279,wheelR:2*IN,modX:10.875*IN,modY:10.875*IN,physX:10.875*IN,physY:10.875*IN,
   R:12/366, kT:7.09/366, ke:0.1145/TAU, Jr:1.0e-4, Jwheel:4e-4, fricV:0.04, Crr:0.05,
   Cl:2600, Ct:2600, steerA:110*TAU, steerD:40*TAU, steerV:4.1*TAU, steerDelay:0.001, steerR:0.043, steerKV:2.46, steerKS:0.1, steerKVm:2.46, steerKAm:0.013, steerFric:0.07, steerScrub:0.25,
   baseLoad:2.5, Voc:12.65};
+// MK5n gearing: wheel speed = (drive rotor speed - coupling * azimuth speed) / drive reduction.
+// Reciprocal inertia and tire-reaction terms are necessary too; a velocity-only correction creates energy.
+const MK5N=(()=>{const a=K.Jr+K.Jwheel/(K.driveRatio*K.driveRatio),b=-K.Jwheel*K.coupling/(K.driveRatio*K.driveRatio);
+  const steerTorquePerVolt=K.steerKT*K.steerRatio/K.steerR,J=K.steerKAm*steerTorquePerVolt/TAU;
+  const d=J+K.Jwheel*K.coupling*K.coupling/(K.driveRatio*K.driveRatio);
+  return {a,b,d,inv:1/(a*d-b*b),wheelRotorInertia:K.Jwheel/(K.driveRatio*K.driveRatio),steerTorquePerVolt};})();
 const FIELD={L:16.54,W:8.07,cx:1.0,cy:1.0};
 const L=FIELD.L,W=FIELD.W;
 /* =========================================================================
@@ -1321,7 +1330,7 @@ function mirrorGate(g){const m=p=>[L-p[0],W-p[1]];return {c:m(g.c),dir:[-g.dir[0
 /* ---------------- physics: robot ---------------- */
 function makeBot(isPlayer){
   const mX=isPlayer&&RP.modX?RP.modX:K.modX,mY=isPlayer&&RP.modY?RP.modY:K.modY,pX=isPlayer&&RP.modX?RP.modX:K.physX,pY=isPlayer&&RP.modY?RP.modY:K.physY;
-  const mods=[[1,1],[1,-1],[-1,1],[-1,-1]].map(([sx,sy])=>({mx:sx*mX,my:sy*mY,px:sx*pX,py:sy*pY,az:0,azv:0,pp:0,pv:0,tgt:0,meas:0,measV:0,vsteer:0,wr:0,vcmd:0,I:0,Isup:0,sI:0,sIsup:0,spin:0,fl:0,ft:0,hold:0,cmdSpeed:0}));
+  const mods=[[1,1],[1,-1],[-1,1],[-1,-1]].map(([sx,sy])=>({mx:sx*mX,my:sy*mY,px:sx*pX,py:sy*pY,coupling:sy*K.coupling,az:0,azv:0,pp:0,pv:0,tgt:0,meas:0,measV:0,vsteer:0,wr:0,vcmd:0,I:0,Isup:0,sI:0,sIsup:0,spin:0,fl:0,ft:0,hold:0,cmdSpeed:0}));
   return {isPlayer,x:0,y:0,th:0,vx:0,vy:0,w:0,m:S.mass,I:S.moi,hx:0.42,hy:0.42,mods,offset:0,req:{type:'field',vx:0,vy:0,w:0},hist:[],disabled:false,contact:-9,lastHit:-9};
 }
 function sizeBot(b){const h=S.bumperIn*IN/2;b.hx=h;b.hy=h;b.m=b.isPlayer?S.mass:55;b.I=b.isPlayer?S.moi:5.5;b.belly=0.038;b.bumperBottom=0.03;b.frameHX=null;b.frameHY=null;
@@ -1370,7 +1379,7 @@ function applyRequest(b){
   if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
     const ms=S.speedAt12;
-    if(!b.isPlayer||RP.kind==='none'){if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;}
+    if(Math.hypot(vx,vy)<ms*S.deadband/100){vx=0;vy=0;}if(Math.abs(w)<maxAngRate(b)*S.deadband/100)w=0;
     if(S.fieldCentric||!b.isPlayer){
       const op=b.isPlayer?(S.alliance==='red'?Math.PI:0)+(camMode==='chase'&&look.chaseFront?Math.PI:0):0;   // the chase view flipped to face the robot: field-oriented driving flips with it, so pushing up still drives away from the camera
       const fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op);
@@ -1390,12 +1399,14 @@ function applyRequest(b){
 }
 function setModule(b,md,angle,speed){
   const cur=md.meas;
-  if(angle===null){md.cmdSpeed=0;md.vcmd=0;return;} // hold last angle at zero speed
+  // Like CTRE's open-loop request, back out the drive speed caused by turning the real geared module.
+  const backout=(md.coupling??K.coupling)*md.measV/K.driveRatio*K.wheelR;
+  if(angle===null){md.cmdSpeed=0;md.vcmd=backout/S.speedAt12*12;return;} // hold last angle at zero wheel speed
   let d=wrapPi(angle-cur);
   if(Math.abs(d)>Math.PI/2){d=wrapPi(d+Math.PI);speed=-speed;}
   md.tgt=cur+d;
   md.cmdSpeed=speed*Math.cos(d);
-  md.vcmd=md.cmdSpeed/S.speedAt12*12;
+  md.vcmd=(md.cmdSpeed+backout)/S.speedAt12*12;
 }
 
 /* steer controller at 1 kHz: Motion-Magic-like profile, then Slot0 kS/kV/kP/kD on stale CANcoder feedback */
@@ -1429,17 +1440,32 @@ function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
   // Terrain support already assigns the belly's share. Airborne wheels cannot gain traction from load transfer.
   if(sum>1e-9){const k=total/sum;for(let i=0;i<4;i++)out[i]*=k;}else for(let i=0;i<4;i++)out[i]=b.N[i]||0;
 }
+// Two generalized coordinates: drive rotor and module azimuth. Solve the real gear constraint reciprocally.
+// Exact constant-torque zero crossings preserve dissipation without reversing a module through passive friction.
+function moduleRotors(md,dt,driveTorque,steerTorque,frictionTorque){
+  const {a,d,inv}=MK5N,C=md.coupling??K.coupling,b=-MK5N.wheelRotorInertia*C,w0=md.azv,r0=md.wr,acc=(a*steerTorque-b*driveTorque)*inv,drag=a*frictionTorque*inv;
+  const delta=(acc-(w0>0?drag:w0<0?-drag:0))*dt,trial=w0+delta;let w1,theta;
+  if(w0===0||w0>0&&trial<0||w0<0&&trial>0){
+    const remaining=w0===0?dt:dt*(1+w0/delta),stop=dt-remaining;
+    w1=acc>drag?(acc-drag)*remaining:acc< -drag?(acc+drag)*remaining:0;
+    theta=.5*w0*stop+.5*w1*remaining;
+  }else{w1=trial;theta=.5*(w0+w1)*dt;}
+  const freeD=(d*driveTorque-b*steerTorque)*inv*dt,freeS=acc*dt;
+  md.wr=r0+freeD-b/a*(w1-w0-freeS);md.azv=w1;
+  const rotorAngle=r0*dt+.5*driveTorque/a*dt*dt-b/a*(theta-w0*dt);
+  md.az+=theta;md.spin+=(rotorAngle-C*theta)/K.driveRatio;
+}
 /* one physics tick for a robot (4 kHz) */
 function physBot(b,dt,Vbus,enabled){
   const c=Math.cos(b.th),s=Math.sin(b.th);
-  const mu=S.mu,scrubPerN=K.steerScrub*mu/(55*GRAV/4*1.15),steerImpulsePerV=TAU*dt/K.steerKAm;
+  const mu=S.mu,scrubPerN=K.steerScrub*mu/(55*GRAV/4*1.15);
   // weight transfer: the CG sits cgH above the carpet, so accelerating, braking and turning move load between the wheels
   if(b._pvx===undefined){b._pvx=b.vx;b._pvy=b.vy;b.alx=0;b.aly=0;b.Nw=[0,0,0,0];}
   {const awx=(b.vx-b._pvx)/dt,awy=(b.vy-b._pvy)/dt,kf=Math.min(1,dt/0.02);b._pvx=b.vx;b._pvy=b.vy;
    b.alx+=(clamp(awx*c+awy*s,-16,16)-b.alx)*kf;b.aly+=(clamp(-awx*s+awy*c,-16,16)-b.aly)*kf;}
   const cgH=b.isPlayer?(RP.cgH||0.2):0.2;wheelLoads(b,cgH);
   let Fx=0,Fy=0,Tz=0,isum=0;
-  for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi];
+  for(let mi=0;mi<4;mi++){const md=b.mods[mi],N=b.Nw[mi],coupling=md.coupling??K.coupling;
     // steer physics: Kraken X44 through 287:11, voltage-driven with back-EMF and current limits
     const rfx=md.px*c-md.py*s, rfy=md.px*s+md.py*c;
     const vcx=b.vx-b.w*rfy, vcy=b.vy+b.w*rfx;
@@ -1455,15 +1481,6 @@ function physBot(b,dt,Vbus,enabled){
     // A zero/forward voltage can still brake a faster motor. Limit torque in both current directions, then use
     // that same limited current for the effective voltage, acceleration and battery power accounting.
     const sI=clamp((Vs-bemf)/K.steerR,-60,60);Vs=bemf+sI*K.steerR;
-    // Piecewise-constant motor torque and Coulomb friction: if velocity crosses zero, spend only the
-    // remaining fraction of this tick accelerating the other way. Passive friction cannot reverse it.
-    const motorDV=(Vs-bemf)*steerImpulsePerV, frictionDV=fricV*steerImpulsePerV, oldV=md.azv;
-    const delta=motorDV-(oldV>0?frictionDV:oldV<0?-frictionDV:0), nextV=oldV+delta;
-    if(oldV===0||oldV>0&&nextV<0||oldV<0&&nextV>0){
-      const remaining=oldV===0?1:1+oldV/delta;
-      md.azv=motorDV>frictionDV?(motorDV-frictionDV)*remaining:motorDV< -frictionDV?(motorDV+frictionDV)*remaining:0;
-    }else md.azv=nextV;
-    md.az+=md.azv*dt;
     md.sI=sI;md.sIsup=Math.max(0,sI*Vs/Math.max(Vbus,1));
     // VoltageOut with Talon current limiting: stator and supply limits both act by lowering the applied voltage
     let Vapp=enabled?clamp(md.vcmd,-Vbus,Vbus):0;
@@ -1476,7 +1493,7 @@ function physBot(b,dt,Vbus,enabled){
     md.I=I;md.Isup=Isup;
     // tire
     const ang=b.th+md.az, ux=Math.cos(ang), uy=Math.sin(ang), nx=-uy, ny=ux;
-    const vsurf=md.wr/K.driveRatio*K.wheelR;
+    const vsurf=(md.wr-coupling*md.azv)/K.driveRatio*K.wheelR;
     const vlong=vcx*ux+vcy*uy, vlat=vcx*nx+vcy*ny;
     // tread on carpet: elastic up to the friction circle, then sliding friction that only falls off gently with slip speed
     let Fl=K.Cl*(vsurf-vlong), Ft=-K.Ct*vlat;
@@ -1485,9 +1502,8 @@ function physBot(b,dt,Vbus,enabled){
     const Frr=-K.Crr*N*Math.tanh(vlong/0.05);
     md.fl=Fl;md.ft=Ft;
     const tau=K.kT*I-K.kT*(K.fricV/K.R)*Math.tanh(md.wr/3)-Fl*K.wheelR/K.driveRatio;
-    const Jeff=K.Jr+K.Jwheel/(K.driveRatio*K.driveRatio);
-    md.wr+=tau/Jeff*dt;
-    md.spin+=vsurf/K.wheelR*dt;
+    const steerTorque=MK5N.steerTorquePerVolt*(Vs-bemf)+Fl*K.wheelR*coupling/K.driveRatio;
+    moduleRotors(md,dt,tau,steerTorque,MK5N.steerTorquePerVolt*fricV);
     const fx=(Fl+Frr)*ux+Ft*nx, fy=(Fl+Frr)*uy+Ft*ny;
     Fx+=fx;Fy+=fy;Tz+=rfx*fy-rfy*fx;
     isum+=Math.max(0,Isup)+md.sIsup;
@@ -3319,7 +3335,7 @@ function pollInput(dt){
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
   if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
-  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;
+  setDriveStick(lx,ly,rx,a,b);
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
@@ -3878,8 +3894,11 @@ function robotPeriodic(){
     player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)};
   }
 }
-// YAGSL SwerveInputStream.deadband (team robots): per axis, rescaled so output starts at 0 at the band edge (no jump, no drift)
-function dbAxis(v){if(RP.kind==='none')return v;const d=(S.deadband||10)/100,a=Math.abs(v);return a<=d?0:Math.sign(v)*(a-d)/(1-d);}
+// Match the real MK5n CTRE request: a translation-vector deadband and a rotation deadband, without rescaling.
+// Apply it before mechanism/assist decisions too, so controller centre noise never becomes a movement command.
+function setDriveStick(lx,ly,rx,a,b){const d=(S.deadband||10)/100;lx=clamp(lx,-1,1);ly=clamp(ly,-1,1);rx=clamp(rx,-1,1);
+  if(Math.hypot(lx,ly)<d)lx=ly=0;if(Math.abs(rx)<d)rx=0;
+  stick.lx=lx;stick.ly=ly;stick.rx=rx;stick.a=a;stick.b=b;}
 function seed(){const op=S.alliance==='red'?Math.PI:0;player.offset=player.th-op;toast('Heading reset');}
 
 /* ---------------- simulation loop ---------------- */
@@ -5669,7 +5688,7 @@ const SCHEMA=[
   {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (resets sag).'},
   {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V.'},
-  {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
+  {k:'rotCap',l:'Max rotation rate',t:'select',o:[['code','Real MK5n robot code (0.75 rot/s)'],['drive','Physical wheel-speed limit (~2 rot/s)'],['custom','Custom (slider below)']],hint:'Stock driving follows the real AwtyBots MK5n code: 0.75 rot/s. The wheel-speed limit and custom rate are optional tuning settings.'},
   {k:'maxRot',l:'MaxAngularRate (custom)',t:'range',min:0.25,max:2.5,step:0.05,u:'rot/s'},
   {g:'Keyboard',tab:'keyboard'},
   {k:'_keys',t:'keys'},
@@ -5853,7 +5872,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
     const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
     const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)resetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
-  stick.lx=dbAxis(clamp(lx,-1,1));stick.ly=dbAxis(clamp(ly,-1,1));stick.rx=dbAxis(clamp(rx,-1,1));stick.a=a;stick.b=b;}
+  setDriveStick(lx,ly,rx,a,b);}
 function stepSplit(){const C=SPLIT.c,A=C[0];
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
