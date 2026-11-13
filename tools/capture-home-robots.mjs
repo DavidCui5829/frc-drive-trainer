@@ -9,8 +9,9 @@ const keys=(process.env.ROBOT_KEYS||'5829,9128').split(',').map(x=>x.trim()).fil
 assert.ok(keys.length&&keys.every(k=>['5829','9128','9995'].includes(k)),'Supported capture keys:5829,9128,9995');
 const itkanBase=process.env.ITKAN_CAPTURE_DIR||'/workspace/frc-drive-trainer/work/fuel-surfaces-2026-11-05';
 const itkanModel=path.join(itkanBase,'9128-model.glb'),itkanPublished=path.join(itkanBase,'9128-published.json'),itkanProfile=fs.existsSync(itkanPublished)?itkanPublished:path.join(itkanBase,'9128-profile.json');
-// EXTEND=0 renders the robots stowed; by default the intake is deployed and the hopper slid out (owner, 2026-11-12)
-const extend=process.env.EXTEND!=='0';
+// EXTEND=0 renders the robots stowed; by default the intake is deployed and the hopper slid out (owner, 2026-11-12).
+// DEPLOY / SLIDE (0-1) set each part on its own; OUT_DIR writes somewhere other than assets/.
+const extend=process.env.EXTEND==='0'?null:{deploy:+(process.env.DEPLOY??1),slide:+(process.env.SLIDE??1)};
 const sourceHash=keys.includes('9128')?createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'):null;
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try{
@@ -30,8 +31,8 @@ try{
    const fingerprint=root=>{const out=[];root.traverse(o=>{if(o.isMesh)out.push([o.uuid,o.geometry.uuid,o.geometry.attributes.position?.count,...o.position.toArray(),...o.quaternion.toArray()]);});return JSON.stringify(out);};
    // extended: intake out, hopper slid out and its net stretched over it, posed by the sim's own mechanism code
    if(extend){const P=ROBOTS[key],sv=[RP,ROBOT3D,CAD],keep={deploy:RS.deploy,slide:RS.slide,push:RS.push,intakeOut:RS.intakeOut},hb=RS.hb;
-     RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();RS.deploy=1;RS.slide=1;RS.intakeOut=1;if(P.push)RS.push=P.push.ext;RS.hb=[];
-     try{window.__capDbg=window.__capDbg||{};window.__capDbg[key]={comps:Object.keys(source.userData.comps||{}),slap:typeof slapAngle==='function'?slapAngle():null,kind:P.kind,intake:P.intake&&P.intake.type,hs:P.hopperSlide};animateMechanisms(source);const N=source.userData.net;if(N){N.key='';if(N.tent)tentShape(N);else{const z=netCover(1);N.g.visible=!!z;if(z){netShape(N,z);netHole(N,z,source);netSkirts(N,z);}}}source.updateMatrixWorld(true);}
+     RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();RS.deploy=extend.deploy;RS.slide=extend.slide;RS.intakeOut=extend.deploy;if(P.push)RS.push=P.push.ext;RS.hb=[];
+     try{animateMechanisms(source);const N=source.userData.net;if(N){N.key='';if(N.tent)tentShape(N);else{const z=netCover(1);N.g.visible=!!z;if(z){netShape(N,z);netHole(N,z,source);netSkirts(N,z);}}}source.updateMatrixWorld(true);}
      finally{RS.hb=hb;Object.assign(RS,keep);[RP,ROBOT3D,CAD]=sv;applyNet();}}
    const before=fingerprint(source),copy=source.clone(true);copy.position.set(0,0,0);copy.quaternion.identity();copy.scale.set(1,1,1);copy.updateMatrixWorld(true);
    const world=new T.Scene();world.add(copy);world.add(new T.HemisphereLight(0xffffff,0x54745b,1.1));
@@ -40,11 +41,16 @@ try{
    // Decode only for camera framing; keep the original geometry/materials for the renderer.
    const bounds=new T.Box3(),point=new T.Vector3();copy.traverseVisible(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,a=p.isInterleavedBufferAttribute?p.data.array:p.array;const scale=p.normalized?(a instanceof Int16Array?32767:a instanceof Uint16Array?65535:a instanceof Int8Array?127:a instanceof Uint8Array?255:1):1;for(let i=0;i<p.count;i++){point.set(p.getX(i)/scale,p.getY(i)/scale,p.getZ(i)/scale).applyMatrix4(o.matrixWorld);bounds.expandByPoint(point);}o.frustumCulled=false;});const center=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3()),radius=size.length()/2;if(Math.max(...size.toArray())>3)throw Error("Unexpected stock preview dimensions: "+size.toArray());
    const camera=new T.OrthographicCamera(-radius*.92,radius*.92,radius*.92,-radius*.92,.01,30);camera.position.copy(center).add(new T.Vector3(key==='5829'?2.4:-2.4,1.6,2.7).normalize().multiplyScalar(4));camera.lookAt(center);
+   // fit the view to the robot's outline as seen from the camera (the bounding sphere crops a long, extended robot)
+   {camera.updateMatrixWorld(true);const inv=camera.matrixWorldInverse,lo=new T.Vector2(1e9,1e9),hi=new T.Vector2(-1e9,-1e9);
+    for(let i=0;i<8;i++){const c=new T.Vector3(i&1?bounds.max.x:bounds.min.x,i&2?bounds.max.y:bounds.min.y,i&4?bounds.max.z:bounds.min.z).applyMatrix4(inv);lo.min(new T.Vector2(c.x,c.y));hi.max(new T.Vector2(c.x,c.y));}
+    const half=Math.max(hi.x-lo.x,hi.y-lo.y)/2*1.06,mid=lo.clone().add(hi).multiplyScalar(0.5),right=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0),up=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+    camera.position.addScaledVector(right,mid.x).addScaledVector(up,mid.y);camera.left=-half;camera.right=half;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);}
    const view=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});view.setClearColor(0,0);view.setPixelRatio(1);view.setSize(960,960);view.outputEncoding=T.sRGBEncoding;view.toneMapping=T.ACESFilmicToneMapping;view.toneMappingExposure=1.05;view.render(world,camera);
    const gl=view.getContext(),pixels=new Uint8Array(960*960*4);gl.readPixels(0,0,960,960,gl.RGBA,gl.UNSIGNED_BYTE,pixels);let visiblePixels=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>64)visiblePixels++;if(visiblePixels<30000)throw Error('Capture is empty or improperly framed');const png=view.domElement.toDataURL('image/png');view.dispose();assertUnchanged();function assertUnchanged(){if(before!==fingerprint(source))throw Error('Authoring changed source assembly');}
-   return {dbg:window.__capDbg&&window.__capDbg[key],png,key,visiblePixels,meshes:JSON.parse(before).length,size:size.toArray(),sourceUnchanged:true};
+   return {png,key,visiblePixels,meshes:JSON.parse(before).length,size:size.toArray(),sourceUnchanged:true};
   },[key,extend]);
-  const file='assets/home-robot-'+key+'.png';fs.writeFileSync(file,Buffer.from(result.png.split(',')[1],'base64'));delete result.png;captures.push({...result,file,bytes:fs.statSync(file).size});
+  const file=(process.env.OUT_DIR||'assets')+'/home-robot-'+key+'.png';fs.writeFileSync(file,Buffer.from(result.png.split(',')[1],'base64'));delete result.png;captures.push({...result,file,bytes:fs.statSync(file).size});
  }
  assert.deepEqual(errors,[]);fs.mkdirSync('dist/ui-review',{recursive:true});if(sourceHash)assert.equal(createHash('sha256').update(fs.readFileSync(itkanModel)).digest('hex'),sourceHash,'9128 GLB file remains untouched');fs.writeFileSync('dist/ui-review/home-robot-capture-'+keys.join('-')+'.json',JSON.stringify({captures,errors,sourceHash,itkanModel:sourceHash?itkanModel:null},null,2));console.log('PASS original CAD assemblies rendered as static transparent artwork',JSON.stringify(captures));
 }finally{await browser.close();}

@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-11-13",
+  "title": "Countdown fix, extended robots on the home screen",
+  "items": [
+   "The 3-2-1 countdown no longer gets stuck. Opening Controls from the pause menu and then quitting to the main menu used to leave the controls page switched on behind the menu, so the next match sat on \"3\" forever. The countdown number is also hidden while a menu, the pause menu or the controls page is open.",
+   "Home screen: Leaderboard, Replays and Settings now have an outline like the three big buttons.",
+   "Home screen: 5829 and 9128 are shown with their intakes deployed and hoppers slid out.",
+   "6995: the net covers the whole open top again. It ended at the intake's thin slide rails, 2 cm in front of the robot's centre, which left the front half of the hopper open; it now ends at the intake's top bar (0.29 m stowed, 0.60 m with the intake out)."
+  ]
+ },
+ {
   "date": "2026-11-12",
   "title": "Fairer fouls, smoother bump, clearer view",
   "items": [
