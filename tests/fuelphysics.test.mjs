@@ -17,7 +17,7 @@ ${section('function circleVsBot(','function collideBots(')}
 ${section('function impulsePair(','function polyContainsDepth(')}
 ${section('const APP_TOP=','/* OUTPOST lower opening')}
 ${section('function stepAir(','function stepHubBall(')}
-${section('const FUEL_E=','const GCELL=')}
+${section('const FUEL_E=','const FUEL_WALL_GIVE=')}
 ${section('function stepBallsRebuilt(','function spawnBalls(')}
 globalThis.api={carpet:fuelCarpet,air:stepAir,contact:impulsePair,player,
   airborne(o,h,tz=0){height=h;player.tz=tz;balls=[o];stepBallsRebuilt(.002,false);},

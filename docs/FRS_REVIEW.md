@@ -47,6 +47,12 @@ checked for anything worth taking. Two copies were read: the bundle the owner up
   (FIRST's fuel counter assessment, Team Update 15).
 - Performance stats panel.
 - Earlier the same day: shadow-only fuel layer, per-view fuel drawing, bounded rollback catch-up.
+- Fuel piles (the owner's suggestion): fuel lands on fuel and rests on top instead of shoving the crowd aside.
+- Not from FRS, found while measuring the cost of the above: the fuel contact passes now start only from awake fuel.
+  Robot driving through fuel, SwiftShader: contact passes 60.5 -> 17.7 ms per simulated second; whole simulation
+  178.5 -> 118.6 ms against the build deployed before these changes.
+- Codex's browser-sim research (branch `codex/browser-sim-research`): its frame-clock finding was fixed (whole 0.25 ms
+  steps with the remainder carried; the sim ran 0.8 % fast at 144 Hz and 0.25 % slow at 30 Hz).
 
 ## The main finding
 

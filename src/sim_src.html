@@ -5044,7 +5044,27 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
-      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);return root;}
+      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);window.__shadowR=robotShadowProxies(root);return root;}
+/* Robot shadows from a lighter copy (2026-11-13): a robot's CAD mesh (the 5829 chassis alone is 87k triangles) was drawn twice
+   a frame, once for the picture and once into the sun's shadow map. Each mesh over 2,000 triangles now casts its shadow from
+   a copy with its corners snapped together on a 1.5 cm grid (vertex clustering): about the size of one shadow-map texel
+   (22 m over 2,048), so the shadow looks the same. The copy is a child of the mesh (it moves with every mechanism) on the
+   shadow-only layer that only the sun's shadow camera draws (as the fuel's); the full mesh still receives shadows. */
+const SHADOW_CELL=0.015,SHADOW_MAT=new THREE.MeshBasicMaterial({color:0});
+function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=pa.count,map=new Map(),cid=new Int32Array(n),sum=[];
+  for(let i=0;i<n;i++){const x=pa.getX(i)/dq,y=pa.getY(i)/dq,z=pa.getZ(i)/dq,k=Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell);
+    let c=map.get(k);if(c===undefined){c=sum.length/4;map.set(k,c);sum.push(0,0,0,0);}cid[i]=c;sum[c*4]+=x;sum[c*4+1]+=y;sum[c*4+2]+=z;sum[c*4+3]++;}
+  const I=g.index?g.index.array:null,nt=I?I.length/3:n/3,out=[],seen=new Set();
+  for(let t=0;t<nt;t++){const a=cid[I?I[3*t]:3*t],b=cid[I?I[3*t+1]:3*t+1],c=cid[I?I[3*t+2]:3*t+2];if(a===b||b===c||a===c)continue;
+    const lo=Math.min(a,b,c),hi=Math.max(a,b,c),key=lo*4294967296+hi*65536+(a+b+c-lo-hi);if(seen.has(key))continue;seen.add(key);out.push(a,b,c);}
+  const nc=sum.length/4,pos=new Float32Array(nc*3);for(let c=0;c<nc;c++){const w=sum[c*4+3];pos[c*3]=sum[c*4]/w;pos[c*3+1]=sum[c*4+1]/w;pos[c*3+2]=sum[c*4+2]/w;}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setIndex(new THREE.BufferAttribute(nc>65535?new Uint32Array(out):new Uint16Array(out),1));G.computeBoundingSphere();return G;}
+function robotShadowProxies(root){root.updateMatrixWorld(true);const list=[];root.traverse(o=>{if(o.isMesh&&o.castShadow&&!o.userData.shadowProxy&&o.geometry&&o.geometry.attributes.position){const g=o.geometry,nt=g.index?g.index.count/3:g.attributes.position.count/3;if(nt>2000)list.push([o,nt]);}});
+  let before=0,after=0;const sc=new THREE.Vector3();
+  for(const [o,nt] of list){o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);const s=Math.max(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z))||1;
+    const G=clusterGeometry(o.geometry,SHADOW_CELL/s),m=new THREE.Mesh(G,SHADOW_MAT);m.castShadow=true;m.receiveShadow=false;m.layers.set(FUEL_SHADOW_LAYER);m.userData.shadowProxy=true;m.frustumCulled=o.frustumCulled;
+    o.add(m);o.castShadow=false;before+=nt;after+=G.index.count/3;}
+  return {meshes:list.length,before,after};}
 /* CAD export colour -> real finish, matched against the team's Onshape renders: clear polycarbonate, raw and anodised
    aluminium, black plastics, rubber, compliant-wheel green, gold-anodised hardware, plywood bumper backing. */
 function clearSheen(sh){if(!sh.fragmentShader.includes('vViewPosition'))return;   // the sheen needs a per-pixel normal (not in the simple shader)
