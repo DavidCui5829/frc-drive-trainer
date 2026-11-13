@@ -3041,13 +3041,14 @@ function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.
    - sliding: a bumper hits a ball at its equator, so it leaves with no spin and slides; kinetic friction of foam on
      nylon pile (mu_k 0.5) slows the centre at mu_k g and spins the ball up (5/2 mu_k g at the contact) until it rolls,
      at 5/7 of the speed it left with. This is what keeps a hard knock from carrying across the field
-   - rolling: measured, not tuned. Fuel rolling on field carpet slows by 0.128 m/s^2 on average between 1.1 and 0.1 m/s
-     (SD 0.019 between balls, standard error 0.005; FRS's measurement from match footage, which FRS itself then doubles for
-     feel; we use the measurement). Less the air drag over that range (1/2 rho Cd A v^2, Cd 0.47 at Re ~ 5e4, on the rolling
-     mass 7/5 m: ~0.007 m/s^2) that is rolling resistance Crr 0.0172 (5/7 Crr g = 0.121 m/s^2). Until 2026-11-13 this was
-     Crr 0.14 (0.98 m/s^2), chosen by feel
+   - rolling: FRS's numbers. Fuel rolling on field carpet slows by 0.128 m/s^2 on average between 1.1 and 0.1 m/s in match
+     footage (SD 0.019 between balls, standard error 0.005); FRS plays it at twice that (their 'feel' factor). The footage
+     covers slow rolls only; carried to a hard knock (3-4 m/s) the measured value rolled fuel the length of the field, which
+     the owner found too far (2026-11-13), so we use FRS's played value: rolling part 2 x (0.128 - air share) = 0.241 m/s^2,
+     Crr 0.0344 (5/7 Crr g), plus air drag (1/2 rho Cd A v^2, Cd 0.47 at Re ~ 5e4, on the rolling mass 7/5 m). Earlier the
+     same day Crr 0.0172 (the bare measurement); before that Crr 0.14 (0.98 m/s^2), chosen by feel
    o.rvx / o.rvy: the speed the ball's spin alone would roll it at (omega x r); equal to (vx, vy) once it rolls */
-const FUEL_E=0.12,FUEL_MU=0.5,FUEL_CRR=0.0172,FUEL_A0=5/7*FUEL_CRR*9.81,FUEL_KD=0.5*1.204*0.47*Math.PI*0.075**2/(1.4*0.215);
+const FUEL_E=0.12,FUEL_MU=0.5,FUEL_CRR=0.0344,FUEL_A0=5/7*FUEL_CRR*9.81,FUEL_KD=0.5*1.204*0.47*Math.PI*0.075**2/(1.4*0.215);
 function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-ry,sl=Math.hypot(sx,sy);
   if(sl>1e-3){const dv=Math.min(FUEL_MU*9.81*dt,sl/3.5),ux=sx/sl,uy=sy/sl;o.vx-=ux*dv;o.vy-=uy*dv;rx+=ux*dv*2.5;ry+=uy*dv*2.5;}else{rx=o.vx;ry=o.vy;}
   const sp=Math.hypot(o.vx,o.vy);if(sp>1e-4){const k=Math.max(0,1-Math.min(sp,(FUEL_A0+FUEL_KD*sp*sp)*dt)/sp);o.vx*=k;o.vy*=k;rx*=k;ry*=k;}
@@ -7092,6 +7093,11 @@ function netBumperFuel(o,local,reference,decay){
   // and each one made the pair pass check every ball near it (12-18 ms a frame in a pile)
   if(Math.abs(o.nContactX)+Math.abs(o.nContactY)<0.001){o.x=bx;o.y=by;o.nContactX=o.nContactY=0;}
 }
+/* Updates late (over 250 ms: a slow or relayed link): the other robots are still drawn where they are now, the fuel where the
+   host last had it. Floor fuel is drawn pushed out of the other robots' bumpers, not inside them (drawing only; the host owns it). */
+function netFuelApart(o){if(o.z>bumpAt(o.x,o.y)+BALL_R+0.06)return;
+  for(let i=1;i<SPLIT.c.length;i++){const p=SPLIT.c[i].player,reach=p.hx+p.hy+BALL_R;if(Math.abs(o.x-p.x)>reach||Math.abs(o.y-p.y)>reach)continue;
+    const r=circleVsBot(p,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
 function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=bx,y=by;
   for(let pass=0;pass<2;pass++)for(const c of SPLIT.c){const p=c.player,reach=p.hx+p.hy+BALL_R;
     if(Math.abs(x-p.x)>reach||Math.abs(y-p.y)>reach||o.z+BALL_R<=(p.tz||0)+(p.bumperBottom??.03)||o.z-BALL_R>=(p.tz||0)+(p.bumperBottom??.03)+.127)continue;
@@ -7382,7 +7388,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
     // without that lead. This also holds safely at the newest snapshot during a packet gap. Fast shots stay unfiltered.
     netFuelPose(o,o.x,o.y,o.z,0,o.z>BALL_R+0.03?2:speed,dt,ft);
     if(fuelPredict&&!o.lc)netBumperFuel(o,SPLIT.c[0].player,SPLIT.c[0].netFuelBase,fuelDecay);
-    else o.nContactX=o.nContactY=0;}
+    else{o.nContactX=o.nContactY=0;if(!o.lc&&me>=0)netFuelApart(o);}}
   if(me>=0&&ONL.role==='client'){if(fuelPredict){netFuelLocal(SPLIT.c[0].player,dt);netBumperFuelPairs(SPLIT.c[0].player);}else for(const o of balls)o.lc=null;netPredictContacts();const H=ONL.ph,p=H&&H[H.length-1];if(p&&Math.abs(now-p.t)<100){p.x=player.x;p.y=player.y;p.vx=player.vx;p.vy=player.vy;p.w=player.w;}}
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}

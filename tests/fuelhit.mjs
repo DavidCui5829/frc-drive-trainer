@@ -1,6 +1,6 @@
 // Fuel vs drivetrain: drive straight into a single fuel ball on open carpet (full and half stick), let go of the stick
 // the moment the bumper touches it, and measure how far the ball rolls from where it was hit. Rolling follows the measured
-// deceleration of fuel on field carpet (0.128 m/s^2, 0.11-0.15 between balls; see fuelCarpet), so a hard knock can carry to a wall.
+// deceleration of fuel on field carpet as FRS plays it (twice the 0.128 m/s^2 measured from match footage; see fuelCarpet).
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -21,5 +21,5 @@ const R=await page.evaluate(()=>{closeMenu();const P=player;const run=(sec,f)=>{
     P.x=3;P.y=4;P.vx=P.vy=P.w=0;window.__ap=()=>({lx:0,ly:0,rx:0});run(4);window.__ap=null;return {rolled:+(o.x-8.6).toFixed(2)};};
   return {full:hit(1),half:hit(0.5),slow:roll()};});
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
-// a 1 m/s roll for 4 s at 0.11-0.15 m/s^2 covers 4 - a*8 = 2.8-3.1 m; knocks slide first (foam on nylon), then roll far but stay on the field
-const ok=R.full.peak>5&&R.full.x0+R.full.peak<16.55&&R.half.peak>3&&R.half.peak<R.full.peak&&R.slow.rolled>2.75&&R.slow.rolled<3.15&&!errs.length;console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);
+// a 1 m/s roll at FRS's played rate, 2 x (0.11-0.15 m/s^2 measured) less air, stops after 1/(2a) = 1.7-2.4 m; knocks slide first (foam on nylon), then roll and stay on the field
+const ok=R.full.peak>3&&R.full.x0+R.full.peak<16.55&&R.half.peak>1.5&&R.half.peak<R.full.peak&&R.slow.rolled>1.65&&R.slow.rolled<2.4&&!errs.length;console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);
