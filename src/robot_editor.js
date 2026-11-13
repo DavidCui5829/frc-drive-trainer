@@ -440,7 +440,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
   const length=C?C.x1-C.x0:H.x1-H.x0,width=C?C.y1-C.y0:H.y1-H.y0,floor=C?C.floor:H.floor,top=C?C.top:H.top,O=C&&C.opening;
   return {drive:driveSpec(T.drive),kickOut:!!T.intakeLatch,top:topMode,hopAuto:!!E.src,netAuto:!!E.src,exitMethod:exit.method||'hinge estimate',name:E.src?E.src.name:T.name||'Robot',team:T.team||'',mass,moi:+(mass*(L*L+W*W)/12).toFixed(2),cgH:+(M.cgH||T.cgH||0.2).toFixed(3),finish:true,
     intakeRate:T.intake?T.intake.rate:40,cap:T.cap||48,
-    belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate||60,
+    belt:T.hop?T.hop.belt:1.8,fireRate:E.src&&kind()==='dumper'&&exit.width?Math.round(lanesFor(exit.width,0).length*8.5):sh.rate||12,fwAccel:sh.fwAccel||8000,idle:sh.idle||1500,hoodRate:sh.hoodRate&&sh.hoodRate!==60?sh.hoodRate:120,
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
     agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:kind()==='turret'?!A.once:!!A.repeat,agitHopper:!!A.hopper,flopNet:!!T.flopperNet,

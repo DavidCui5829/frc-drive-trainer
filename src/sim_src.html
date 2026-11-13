@@ -564,6 +564,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
   <div class="pm-list" id="pmList">
     <button class="pm-item" data-pm="resume">Resume</button>
     <button class="pm-item" data-pm="restart" id="pmRestart">Restart match</button>
+    <button class="pm-item" data-pm="room" id="pmRoom" hidden>Back to the room</button>
     <button class="pm-item" data-pm="end" id="pmEnd" hidden>End match</button>
     <button class="pm-item" data-pm="settings">Settings</button>
     <button class="pm-item" data-pm="controls">Controls</button>
@@ -2661,6 +2662,11 @@ function hubLive(al){if(match.on&&match.over)return false;   // the 3 s post-mat
          turret -360..+60 deg (7 deg cable margin), 2 deg tolerance; hub LUT 1-8 m, ferry LUT 1-13 m; shooting scales drive 0.8 / turn 0.5. */
 const lut=(T,d)=>{if(d<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(d<=T[i][0]){const a=T[i-1],b=T[i],u=(d-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u;}return T[T.length-1][1];};
 const PUSH_M_PER_ROT=0.305/18.497;
+/* Imported robots (2026-11-13, owner): the intake moves faster than the 5829 / 9995 robot-code timings they borrowed. A linear
+   intake deploys and retracts at twice the speed (0.30 m: ~0.95 s -> ~0.48 s), a slapdown in 0.20 s instead of 0.28 s, and a hood
+   left at the old default speed (60 deg/s, or none saved) turns at 120 deg/s. 5829 and 9995 keep their own robot code's values. */
+const importedRobot=()=>S.robot!=='5829'&&S.robot!=='9995',IMPORT_PUSH_X=2,IMPORT_SLAP_T=0.20;
+const slapRateNow=()=>1/(importedRobot()?IMPORT_SLAP_T:0.28),hoodRateOf=SH=>importedRobot()&&(!SH.hoodRate||SH.hoodRate===60)?120:SH.hoodRate;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
 function resetMech(){if(player.barJam)player.barJam.clear();RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.intakeOut=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
@@ -2769,7 +2775,7 @@ function stepMech(dt){
       if(there||RS.agitStall>0.15){RS.agitWait+=dt;if(RS.agitWait>agPause||RS.agitStall>0.15){if(!(AG.once&&RS.agit===1))RS.agit=RS.agit===1?2:1;RS.agitWait=0;RS.agitStall=0;}}}   // AG.once (import: Retract once): pushes in once and stays there
     else if(RS.agit){RS.agit=0;RS.pushT=P.ext;}
     // agitating moves faster (120 rot/s, 320 rot/s^2: about 0.66 s in and out) than deploying and retracting
-    const ag=RS.agit>0,err=RS.pushT-RS.push,vmax=(ag?120*agSpeed:80)*PUSH_M_PER_ROT,amax=(ag?320*agSpeed:80)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
+    const ag=RS.agit>0,err=RS.pushT-RS.push,pk=ag||!importedRobot()?1:IMPORT_PUSH_X,vmax=(ag?120*agSpeed:80*pk)*PUSH_M_PER_ROT,amax=(ag?320*agSpeed:80*pk*pk)*PUSH_M_PER_ROT,vt=Math.sign(err)*Math.min(vmax,Math.sqrt(2*amax*Math.abs(err)));
     let nv=RS.pushV+clamp(vt-RS.pushV,-amax*dt,amax*dt);if(nv<0&&RS.jam>0.004)nv=0; // compliant: stalls against packed fuel
     // the hopper's front wall moves with it: it stops where the fuel already inside would no longer fit (room in
     // proportion to the hopper's length). The wall only ever pushed balls a little at a time, so the check above never
@@ -2779,7 +2785,7 @@ function stepMech(dt){
     RS.deploy=RS.push/P.ext;RS.slide=RS.deploy;RS.rollersOn=(AM.on?AM.roll:RS.want||RS.shoot)&&RS.push>0.2;}
   else{ // 5829 slapdown: LT puts it down and it stays down; LB retracts; shooting > 3 s slow-retracts it
     if(AM.on){if(AM.slapT!=null){RS.slapT=AM.slapT;RS.slapRate=AM.slapRate;}}   // an auto's slapdown commands (the robot code's own timing)
-    else{if(RS.want){RS.slapT=1;RS.slapRate=1/0.28;}if(RS.retract){RS.slapT=0;RS.slapRate=1/0.28;}}
+    else{if(RS.want){RS.slapT=1;RS.slapRate=slapRateNow();}if(RS.retract){RS.slapT=0;RS.slapRate=slapRateNow();}}
     // agitation (team code: slow retract while shooting, slot-0 MAXMotion, about 2.5 s end to end): 1.5 s after RT the
     // slapdown starts in and comes in as far as the fuel lets it (see hopSlap), so how far it goes
     // follows how much fuel is left, and the plate keeps the fuel packed toward the shooter as it empties
@@ -2902,7 +2908,7 @@ function stepShooter(dt){
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is
   // pushed down), so pressing shoot half under the trench never shoves the robot out sideways
-  {const step=clamp(hoodT-RS.hoodDeg,-SH.hoodRate*dt,SH.hoodRate*dt);let blocked=false;
+  {const hr=hoodRateOf(SH),step=clamp(hoodT-RS.hoodDeg,-hr*dt,hr*dt);let blocked=false;
     // the trench bar stops the hood from rising into it; a raised hood pressed against the bar (driven or shoved into it)
     // holds where it is: it is a hard stop and does not fold down to let the robot under
     if(FMAP.sdfTr&&b.isPlayer&&step!==0&&hoodDepth(b,RS.hoodDeg+step)<Math.min(-0.002,hoodDepth(b,RS.hoodDeg)))blocked=true;
@@ -5978,11 +5984,12 @@ function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=t
   if(!online)paused=true;$('pausedTag').hidden=true;
   $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':'Free drive';
   const live=online&&match.on&&!match.over;$('pmRestart').hidden=netRoomOn();$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
-  $('pmEnd').hidden=!(live&&(ONL.role==='host'||netAmLead()));$('pmEnd').title='Ends the match for everyone and brings the room back';
+  $('pmRoom').hidden=!online;$('pmRoom').title='The room screen: robots, seats and players. The match keeps going; Back to the match returns you to it';$('pmEnd').hidden=!(live&&(ONL.role==='host'||netAmLead()));$('pmEnd').title='Ends the match for everyone and brings the room back';
   $('pauseMenu').hidden=false;document.body.classList.add('pm-on');pmSel(0);}
 function closePause(){if(!pmOpen)return;pmOpen=false;$('pauseMenu').hidden=true;document.body.classList.remove('pm-on');paused=false;$('pausedTag').hidden=true;lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
 function pmDo(a){if(a==='resume')closePause();else if(a==='restart'){closePause();fullReset();}else if(a==='settings')openSettings();else if(a==='controls')openHelp();
   else if(a==='menu'){closePause();openMenu();}
+  else if(a==='room'){closePause();toRoom();}
   else if(a==='end'){closePause();netEndMatch();}}
 /* online: the host ends the match early for everyone and the whole room goes back to the room screen (the only way to end a
    match early online) */
