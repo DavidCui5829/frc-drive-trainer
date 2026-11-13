@@ -4,6 +4,10 @@
 > [the browser-sim research](research/BROWSER_SIM_RESEARCH_2026-11-13.md) for source revisions, actual current
 > architecture, collision/network recommendations and verification limits. This task changes documentation only.
 > Earlier unmerged `codex/swerve-ground-review` experiments remain separate; do not overwrite newer main changes.
+> Research complete: approximately 8,900 words with 2026 source pins, five passing numerical suites, a successful
+> v1.495 baseline build and one CPU/performance fixture (no FPS/WAN/engine-comparison claim). The JSON verification
+> record is committed beside the report. Earlier unfinished drivetrain edits are saved separately at `a4a7128`
+> with `docs/SWERVE_WIP_CHECKPOINT_2026-11-13.md`; they remain unvalidated and must not be deployed.
 
 > **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
 > Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.
