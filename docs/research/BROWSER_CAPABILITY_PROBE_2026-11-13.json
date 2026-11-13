@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "observedAt": "2026-11-13T07:29:00.744Z",
+  "browser": "154.0.8037.57",
+  "mode": "local Chromium/SwiftShader capability checks; not an FPS benchmark",
+  "app": {
+    "build": "d1113573f39f",
+    "version": {
+      "v": "1.495",
+      "date": "2026-11-13"
+    },
+    "secureContext": true,
+    "crossOriginIsolated": false,
+    "threeRevision": "128",
+    "webgl2": true,
+    "contextAttributes": {
+      "alpha": false,
+      "antialias": true,
+      "depth": true,
+      "desynchronized": false,
+      "failIfMajorPerformanceCaveat": false,
+      "powerPreference": "high-performance",
+      "premultipliedAlpha": true,
+      "preserveDrawingBuffer": false,
+      "stencil": true,
+      "xrCompatible": false
+    },
+    "extensions": {
+      "KHR_parallel_shader_compile": false,
+      "EXT_disjoint_timer_query_webgl2": false,
+      "WEBGL_multi_draw": true,
+      "WEBGL_compressed_texture_s3tc": true,
+      "WEBGL_compressed_texture_etc": true,
+      "WEBGL_compressed_texture_astc": true,
+      "EXT_texture_compression_bptc": true,
+      "WEBGL_provoking_vertex": false
+    },
+    "operations": {
+      "parallelShaderCompile": {
+        "extension": false,
+        "completed": false,
+        "linked": false
+      },
+      "gpuTimer": {
+        "extension": false,
+        "completed": false,
+        "disjoint": null,
+        "resultNanoseconds": null
+      },
+      "fence": {
+        "api": true,
+        "completed": true
+      },
+      "workerTransfer": {
+        "offscreen": true,
+        "webgl2": true,
+        "canvas2d": true,
+        "originalBufferDetached": true,
+        "returnedBytes": 1048576,
+        "returnedMarker": 42
+      }
+    },
+    "apis": {
+      "schedulerYield": true,
+      "schedulerPostTask": true,
+      "requestIdleCallback": true,
+      "offscreenCanvas": true,
+      "sharedArrayBuffer": false,
+      "wasmSimdValidated": true,
+      "performanceEntryTypes": [
+        "element",
+        "event",
+        "first-input",
+        "interaction-contentful-paint",
+        "largest-contentful-paint",
+        "layout-shift",
+        "long-animation-frame",
+        "longtask",
+        "mark",
+        "measure",
+        "navigation",
+        "paint",
+        "resource",
+        "soft-navigation",
+        "visibility-state"
+      ],
+      "measureMemory": false,
+      "compressionStream": true,
+      "decompressionStream": true,
+      "createImageBitmap": true,
+      "indexedDB": true,
+      "opfs": true,
+      "storageEstimate": true,
+      "caches": true,
+      "serviceWorker": true,
+      "videoEncoder": true,
+      "contentVisibility": true,
+      "fetchPriority": true
+    },
+    "webgpu": {
+      "api": true,
+      "adapter": false
+    },
+    "glError": 0
+  },
+  "isolatedBlankPage": {
+    "secureContext": true,
+    "crossOriginIsolated": true,
+    "sharedArrayBuffer": true,
+    "measureMemory": true
+  },
+  "pageErrors": []
+}

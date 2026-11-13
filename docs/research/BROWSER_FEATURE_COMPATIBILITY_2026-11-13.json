@@ -1,0 +1,472 @@
+{
+  "checked_on": "2026-11-13",
+  "repository": "mdn/browser-compat-data",
+  "revision": "0fe8bd2ccd3b58cbdee961370609f491299a7a4a",
+  "revision_date": "2026-11-13T06:42:08Z",
+  "notes": [
+    "Desktop records only; mirror aliases and mobile platforms are outside this extract.",
+    "Data is compatibility documentation, not proof of hardware/driver/API availability in every browsing mode.",
+    "Preserve flags, partial implementation and platform notes. Runtime detection and actual operations remain necessary."
+  ],
+  "features": [
+    {
+      "file": "api/Scheduler.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/Scheduler.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "94"
+        },
+        "firefox": {
+          "version_added": "142"
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "api/Scheduler.json",
+      "member": "yield",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/Scheduler.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "129"
+        },
+        "firefox": {
+          "version_added": "142"
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "api/Scheduler.json",
+      "member": "postTask",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/Scheduler.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "94"
+        },
+        "firefox": {
+          "version_added": "142"
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "api/OffscreenCanvas.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/OffscreenCanvas.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "69"
+        },
+        "firefox": {
+          "version_added": "105"
+        },
+        "safari": {
+          "version_added": "16.4"
+        }
+      }
+    },
+    {
+      "file": "api/GPU.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/GPU.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": [
+          {
+            "version_added": "144",
+            "notes": "Supported on ChromeOS, macOS, Windows, and Linux (Intel Gen12+ GPUs only)."
+          },
+          {
+            "version_added": "113",
+            "version_removed": "144",
+            "partial_implementation": true,
+            "notes": "Supported on ChromeOS, macOS, and Windows."
+          }
+        ],
+        "firefox": {
+          "version_added": "141",
+          "partial_implementation": true,
+          "notes": [
+            "Supports all contexts except service workers. See [bug 1942431](https://bugzil.la/1942431).",
+            "Supports Windows since Firefox 141. See [bug 1972486](https://bugzil.la/1972486).",
+            "Supports macOS Tahoe on Apple silicon since Firefox 145. See [bug 1992212](https://bugzil.la/1992212).",
+            "Supports older macOS versions on Apple silicon since Firefox 147. See [bug 1993341](https://bugzil.la/1993341).",
+            "Does not support macOS on Intel CPUs. See [bug 2004105](https://bugzil.la/2004105).",
+            "Does not support Linux. See [bug 2006676](https://bugzil.la/2006676)."
+          ]
+        },
+        "safari": {
+          "version_added": "26"
+        }
+      }
+    },
+    {
+      "file": "api/KHR_parallel_shader_compile.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/KHR_parallel_shader_compile.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "76"
+        },
+        "firefox": {
+          "version_added": false
+        },
+        "safari": {
+          "version_added": "14.1"
+        }
+      }
+    },
+    {
+      "file": "api/EXT_disjoint_timer_query_webgl2.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/EXT_disjoint_timer_query_webgl2.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": [
+          {
+            "version_added": "70"
+          },
+          {
+            "version_added": "56",
+            "version_removed": "62"
+          }
+        ],
+        "firefox": {
+          "version_added": false
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "api/WEBGL_multi_draw.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/WEBGL_multi_draw.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "86"
+        },
+        "firefox": {
+          "version_added": false
+        },
+        "safari": {
+          "version_added": "15"
+        }
+      }
+    },
+    {
+      "file": "api/PerformanceLongAnimationFrameTiming.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/PerformanceLongAnimationFrameTiming.json",
+      "status": {
+        "experimental": true,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "123"
+        },
+        "firefox": {
+          "version_added": false
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "api/Window.json",
+      "member": "requestIdleCallback",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/Window.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "47"
+        },
+        "firefox": {
+          "version_added": "55"
+        },
+        "safari": {
+          "version_added": "preview",
+          "flags": [
+            {
+              "type": "preference",
+              "name": "requestIdleCallback",
+              "value_to_set": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "api/HTMLCanvasElement.json",
+      "member": "transferControlToOffscreen",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/HTMLCanvasElement.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "69"
+        },
+        "firefox": {
+          "version_added": "105"
+        },
+        "safari": {
+          "version_added": "16.4"
+        }
+      }
+    },
+    {
+      "file": "css/properties/content-visibility.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/css/properties/content-visibility.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "85"
+        },
+        "firefox": {
+          "version_added": "125"
+        },
+        "safari": {
+          "version_added": "18"
+        }
+      }
+    },
+    {
+      "file": "api/StorageManager.json",
+      "member": "getDirectory",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/StorageManager.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "86"
+        },
+        "firefox": {
+          "version_added": "111"
+        },
+        "safari": {
+          "version_added": "15.2"
+        }
+      }
+    },
+    {
+      "file": "api/StorageManager.json",
+      "member": "estimate",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/StorageManager.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "61"
+        },
+        "firefox": {
+          "version_added": "57"
+        },
+        "safari": {
+          "version_added": "17"
+        }
+      }
+    },
+    {
+      "file": "api/Performance.json",
+      "member": "measureUserAgentSpecificMemory",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/Performance.json",
+      "status": {
+        "experimental": true,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "89"
+        },
+        "firefox": {
+          "version_added": false
+        },
+        "safari": {
+          "version_added": false
+        }
+      }
+    },
+    {
+      "file": "javascript/builtins/SharedArrayBuffer.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/javascript/builtins/SharedArrayBuffer.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "68"
+        },
+        "firefox": {
+          "version_added": "79"
+        },
+        "safari": {
+          "version_added": "15.2"
+        }
+      }
+    },
+    {
+      "file": "api/HTMLImageElement.json",
+      "member": "fetchPriority",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/HTMLImageElement.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": [
+          {
+            "version_added": "102"
+          },
+          {
+            "alternative_name": "fetchpriority",
+            "version_added": "101",
+            "version_removed": "102"
+          }
+        ],
+        "firefox": {
+          "version_added": "132",
+          "impl_url": "https://bugzil.la/1797715"
+        },
+        "safari": {
+          "version_added": "17.2"
+        }
+      }
+    },
+    {
+      "file": "api/IDBTransaction.json",
+      "member": "durability",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/IDBTransaction.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "83"
+        },
+        "firefox": {
+          "version_added": "126"
+        },
+        "safari": {
+          "version_added": "15"
+        }
+      }
+    },
+    {
+      "file": "api/VideoEncoder.json",
+      "member": null,
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/VideoEncoder.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "94"
+        },
+        "firefox": {
+          "version_added": "130"
+        },
+        "safari": {
+          "version_added": "16.4"
+        }
+      }
+    },
+    {
+      "file": "api/WebGL2RenderingContext.json",
+      "member": "invalidateFramebuffer",
+      "url": "https://github.com/mdn/browser-compat-data/blob/0fe8bd2ccd3b58cbdee961370609f491299a7a4a/api/WebGL2RenderingContext.json",
+      "status": {
+        "experimental": false,
+        "standard_track": true,
+        "deprecated": false
+      },
+      "support": {
+        "chrome": {
+          "version_added": "56"
+        },
+        "firefox": {
+          "version_added": "51"
+        },
+        "safari": {
+          "version_added": "15"
+        }
+      }
+    }
+  ]
+}

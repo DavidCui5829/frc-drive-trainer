@@ -1,5 +1,7 @@
 # Simulation research
 
+- [Underused browser capabilities — November 13, 2026](BROWSER_FEATURES_2026-11-13.md): actual source usage,
+  current browser support, local capability probe and optimization priorities.
 - [Browser performance, multiplayer and realistic collision — November 13, 2026](BROWSER_SIM_RESEARCH_2026-11-13.md):
   current source audit, pinned 2026 implementation references, baseline measurements, collision/CAD architecture,
   engine comparison and ordered development plan.
