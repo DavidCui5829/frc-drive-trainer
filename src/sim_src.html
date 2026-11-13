@@ -3029,13 +3029,20 @@ function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-r
   const sp=Math.hypot(o.vx,o.vy);if(sp>1e-4){const k=Math.max(0,1-Math.min(sp,(FUEL_A0+FUEL_KD*sp*sp)*dt)/sp);o.vx*=k;o.vy*=k;rx*=k;ry*=k;}
   o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
+const GOFF9_=[0,-GH-1,-GH,-GH+1,-1,1,GH-1,GH,GH+1];
 const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32Array(GW*GH+1),GACTIVE=[],GBITS=new Int32Array(Math.ceil((GW*GH+1)/32));let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
 /* Fuel piles (2026-11-13). Floor fuel used to be one flat layer at carpet height: fuel landing in a crowd was put on the carpet
    under it and every neighbour was shoved aside, ball by ball. Now fuel coming down onto fuel bounces off it (foam on foam) and
    settles on top: in a hollow between balls it stays; balanced on one ball it rolls off. A ball above another rests on it in 3D;
    the one below is held by the carpet (only the ball on top moves). FUEL_STACK_Z: height above its level at which a ball counts
    as on top of another (level pairs stay in the plane, as before). */
-const FUEL_STACK_Z=0.02,GLP=[];
+const FUEL_STACK_Z=0.02,GLP=[],STK_O=[],STK_P=[];
+const GAWK=[],GOFF9=GOFF9_;
+function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
+  const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a;if(d2<R2)fuelOnFuel(U,Lo,pass);
+    if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<(2*BALL_R+0.02)**2)U.sl=0;   // the fuel under it moved: wake up
+    return;}
+  if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)return;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}   // (stacked fuel's positions before the contact passes live here, not on the fuel objects: extra properties on some fuel slowed every loop over fuel)
 const FUEL_PILE_UP=0.10;   // a joiner predicts loose fuel up to 10 cm above the carpet; fuel resting on other fuel (12-13 cm up) follows the host
 function fuelOnFuel(u,l,pass){const dx=u.x-l.x,dy=u.y-l.y,dz=u.z-l.z,d2=dx*dx+dy*dy+dz*dz,R2=4*BALL_R*BALL_R;if(d2>=R2||d2<1e-10)return;
   const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=2*BALL_R-d;u.x+=nx*pen;u.y+=ny*pen;u.z+=nz*pen;if(pen>0.004)u.sl=0;
@@ -3116,7 +3123,7 @@ function stepBallsRebuilt(dt0,full){
     // far, the fuel is a solid block for the robot: it squeezes 3 cm (foam) and then holds the robot off
     if(!cor&&!o.wg&&fuelInWall(o,sd))o.wg=1;
     if(floorWalls(o,cor,sd,FUEL_WALL_GIVE)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>PIN_SQ)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
-    if(o.z>hz+BALL_R+FUEL_STACK_Z){o._sx=o.x;o._sy=o.y;o._sz=o.z;}GL.push(o);
+    if(o.z>hz+BALL_R+FUEL_STACK_Z){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}GL.push(o);
   }
   if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}
     // Visit occupied cells in bitset order, preserving the dense grid's exact contact order without sorting.
@@ -3126,15 +3133,16 @@ function stepBallsRebuilt(dt0,full){
     for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];   // the list this grid indexes (GL is refilled during the next step)
     const R2=4*BALL_R*BALL_R;
     /* three passes over the touching pairs, always in the same (grid) order; the bounce on the first only. One pass left a pushed
-       pile overlapping by up to a centimetre and depended on small differences, so the same pile ran differently on two machines */
-    for(let pass=0;pass<3;pass++)for(const k of GACTIVE){const a0=GSTART[k],a1=GEND[k];
-      for(let f=0;f<5;f++){const nk=k+GOFF[f],b1=GEND[nk];if(!b1)continue;const b0=GSTART[nk];
-        for(let p=a0;p<a1;p++){const a=GL[GORD[p]];for(let q=(f===0?p+1:b0);q<b1;q++){const c=GL[GORD[q]];const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
-          const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a;if(d2<R2)fuelOnFuel(U,Lo,pass);
-            if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<(2*BALL_R+0.02)**2)U.sl=0;   // the fuel under it moved: wake up
-            continue;}
-          if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}}}}}
-  if(full){const idt=1/(dt0*2);for(const o of GL)if(o._sx!==undefined){const cz=o.z-o._sz;o.vx+=(o.x-o._sx)*idt*0.5;o.vy+=(o.y-o._sy)*idt*0.5;if(cz>0&&o.vz<0)o.vz=0;o._sx=undefined;}}
+       pile overlapping by up to a centimetre and depended on small differences, so the same pile ran differently on two machines.
+       Only from fuel that is awake (2026-11-13): each awake ball takes the 3x3 cells around it; a pair of awake balls is taken
+       once, from the one earlier in grid order; two sleeping balls are never visited (they were checked and then skipped: this
+       was ~40 % of all physics time with a robot driving through fuel) */
+    GAWK.length=0;for(let p=0;p<n;p++){const a=GL[GORD[p]];if(!(a.sl>0.4))GAWK.push(p);}
+    for(let pass=0;pass<3;pass++)for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
+      for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
+        for(let q=GSTART[nk];q<b1;q++){if(q===p)continue;const c=GL[GORD[q]];if(!(c.sl>0.4)&&q<p)continue;   // both awake: the earlier one takes it
+          if(q<p)fuelPair(c,a,pass,R2);else fuelPair(a,c,pass,R2);}}}}
+  if(full){const idt=1/(dt0*2);for(let i=0;i<STK_O.length;i++){const o=STK_O[i],cz=o.z-STK_P[i*3+2];o.vx+=(o.x-STK_P[i*3])*idt*0.5;o.vy+=(o.y-STK_P[i*3+1])*idt*0.5;if(cz>0&&o.vz<0)o.vz=0;}STK_O.length=0;STK_P.length=0;}
   // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
   // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
   if(full)for(const o of GL){if(Math.min(o.x,L-o.x,o.y,W-o.y)>0.35&&(!sd||sdfAt(sd,o.x,o.y)>0.35))continue;   // only near a wall or obstacle: a pile in the open gives way
