@@ -9,6 +9,14 @@
 > record is committed beside the report. Earlier unfinished drivetrain edits are saved separately at `a4a7128`
 > with `docs/SWERVE_WIP_CHECKPOINT_2026-11-13.md`; they remain unvalidated and must not be deployed.
 
+> **November 13 browser-capability follow-up:** read
+> [BROWSER_FEATURES_2026-11-13.md](research/BROWSER_FEATURES_2026-11-13.md). It audits existing API use and ranks
+> underused browser capabilities with November 13 MDN compatibility data. The committed local probe confirms
+> WebGL2, worker OffscreenCanvas, buffer transfer, SIMD validation and GPU fences. GPU timer/parallel compile
+> extensions were absent and WebGPU exposed no adapter on SwiftShader; no FPS gain or whole-app isolation
+> compatibility is claimed. `tools/research/browser-capabilities.mjs` is research tooling only. No runtime or
+> hosting change was made; continue GitHub-branch delivery without deployment.
+
 > **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
 > Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.
 > Release verification and a browser image are saved under `work/centerline-2026-11-06/` after checks/deployment.

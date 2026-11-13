@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "observedAt": "2026-11-13T07:29:00.744Z",
+  "observedAt": "2026-11-13T07:40:29.030Z",
   "browser": "154.0.8037.57",
   "mode": "local Chromium/SwiftShader capability checks; not an FPS benchmark",
   "app": {
@@ -99,7 +99,8 @@
     },
     "webgpu": {
       "api": true,
-      "adapter": false
+      "adapter": false,
+      "status": "null-adapter"
     },
     "glError": 0
   },

@@ -77,11 +77,12 @@ try{
       workerResult={offscreen:r.offscreen,webgl2:r.webgl2,canvas2d:r.canvas2d,originalBufferDetached:detached,
         returnedBytes:r.buffer.byteLength,returnedMarker:r.byte};
     }catch(e){workerResult={error:e.message};}finally{worker?.terminate();URL.revokeObjectURL(url);}
-    let webgpu={api:!!navigator.gpu,adapter:false};
+    let webgpu={api:!!navigator.gpu,adapter:false,status:'api-unavailable'};
     if(navigator.gpu){let t;try{
-      const adapter=await Promise.race([navigator.gpu.requestAdapter(),new Promise(resolve=>{t=setTimeout(()=>resolve(null),2500);})]);
-      webgpu.adapter=!!adapter;
-    }catch(e){webgpu.error=e.name;}finally{clearTimeout(t);}}
+      const result=await Promise.race([navigator.gpu.requestAdapter().then(adapter=>({adapter})),
+        new Promise(resolve=>{t=setTimeout(()=>resolve({timeout:true}),2500);})]);
+      webgpu.adapter=!!result.adapter;webgpu.status=result.timeout?'timeout':result.adapter?'adapter-returned':'null-adapter';
+    }catch(e){webgpu.status='request-error';webgpu.error=e.name;}finally{clearTimeout(t);}}
     const glError=gl.getError();
     return {build:window.BUILD||null,version:window.VERSION||null,secureContext:isSecureContext,crossOriginIsolated,
       threeRevision:THREE.REVISION,webgl2:renderer.capabilities.isWebGL2,contextAttributes:gl.getContextAttributes(),
