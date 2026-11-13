@@ -43,6 +43,10 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
   velocity without overshooting collision endpoints; there is no separate robot-only latency lead. Fuel ownership
   transitions blend in world coordinates before attaching to the new owner. Slow-fuel noise filtering cannot trail
   its sample by more than 1 cm. These are visual operations; the host still owns physical contacts and scoring.
+- **Other robots near yours (2026-11-13):** each robot's row in a snapshot ends with the chassis velocity its driver is
+  commanding (`botCmd`, from the module targets the robot code set, field coordinates) and a marker (7777). The joiner carries
+  the host's state forward to now toward that command at the drivetrain's acceleration (`netPredict`), as FRS's rollback
+  holds the other driver's last input; rows without the marker (older pages, replays) are carried at constant velocity.
 - **Your own robot:** the same drivetrain and field contacts run locally so the controls answer immediately.
   Reconciliation compares the host's last acknowledged input with the matching prediction history. Large corrections
   reset that history, preventing the same correction from being applied twice. Remote robots are kinematic contacts

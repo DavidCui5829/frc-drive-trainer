@@ -17,7 +17,8 @@
    "Fuel rolls as far as real fuel does. How quickly a rolling ball slows down now comes from a measurement of fuel on field carpet in match footage (0.128 m/s²) instead of a guess, so a knocked ball can roll across the field and fuel spreads further from the hub.",
    "New setting: Performance stats (Settings). A small panel with the frame rate, frame time, simulation and drawing time, draw calls and triangles.",
    "The game clock no longer runs slightly fast or slow depending on your screen's refresh rate (0.8 % fast on a 144 Hz screen).",
-   "Robot Builder: the Hood speed setting is back (Values, Shooter), for robots with a hood."
+   "Robot Builder: the Hood speed setting is back (Values, Shooter), for robots with a hood.",
+   "Online: other robots near yours are placed where they really are now more accurately. Your screen used to carry them forward at the speed they last had; it now knows what each driver is asking their robot to do and moves it there at that robot's real acceleration, so a robot starting or braking is no longer shown up to about 10 cm off when you push against it."
   ]
  },
  {
