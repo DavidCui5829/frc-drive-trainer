@@ -6,7 +6,8 @@
    "Community robots (6995, 2910, 9128 and any newly approved one) now load as soon as the site opens, so they are ready on the Robots screen and in every room. In multiplayer they are no longer sent from one driver to another (no more \"Sending 6995\" wait): every browser has its own copy. Robot Builder drafts are still shared in the room, because only their maker has them.",
    "Community robot previews always show up now. The decoder those models need came from an outside website when the first one loaded; on a slow or filtered network it could fail, and the preview stayed on \"Loading 3D preview\" until you reloaded. The site now ships the decoder itself, retries a failed download, and replaces a damaged saved copy.",
    "Fuel waiting in the intake when you let go of the intake button now rolls into the hopper along the intake (about 0.15 s) instead of jumping 37 cm into it in a single frame.",
-   "Online: everyone in a room needs this version (older pages are asked to refresh)."
+   "Online: everyone in a room needs this version (older pages are asked to refresh).",
+   "Online: pushing a big pile of fuel on a joining screen shakes about a third less (measured: 23 -> 15 mm of jerk per frame on a 120-fuel pile, 2 mm on the host's own screen). The fuel pushed by your robot was corrected to the host's answer 30 times a second in one snap each time; now each correction is spread over a few updates and drawn without a kink. The pile still ends where the host has it (within 0.4 cm)."
   ]
  },
  {

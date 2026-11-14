@@ -7199,6 +7199,7 @@ function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=
    host sees the same driving. Simulated on its own (netFuelLocal) a pile drifted from the host's by metres within a second; restarted
    from the host's state 60 times a second it cannot drift further than one re-run. Fuel further than 1.3 m from that path is a
    solid obstacle at the host's place. Returns Map(ball index -> state), or null when there is nothing new or no history. */
+const NET_FUEL_SPRING=14,NET_FUEL_RB_K=0.4;   // 1/s: a rollback correction of the drawn fuel is gone in ~0.3 s, with no kink in its path
 function netFuelRollback(P){
   const Q=ONL.snaps,L0=Q[Q.length-1];if(!L0||L0===ONL.rbSnap)return null;ONL.rbSnap=L0;
   const own=L0.s.rb.find(r=>r[0]===ONL.me);if(!own)return null;
@@ -7310,7 +7311,11 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
     for(const [i,r] of RB){const o=balls[i];if(!o||!loose(o))continue;
       if(!o.lc){if(Math.hypot(r.x-o.x,r.y-o.y)<0.01&&Math.hypot(r.vx,r.vy)<0.05||!netFuelClaim(o,P))continue;o.lc.ox=o.x-r.x;o.lc.oy=o.y-r.y;o.lc.x=r.x;o.lc.y=r.y;}
       const q=o.lc;if(window.__rbErr)window.__rbErr.push(Math.hypot(q.x-r.x,q.y-r.y));
-      q.ox=(q.ox||0)+q.x-r.x;q.oy=(q.oy||0)+q.y-r.y;q.x=r.x;q.y=r.y;q.vx=r.vx;q.vy=r.vy;q.rvx=r.rvx;q.rvy=r.rvy;q.rbN=ONL.rbN;}}
+      /* moved 40 % of the way to the re-run's answer each update (about 30 a second), not snapped there: snapping one ball left its
+         neighbours where they were, overlapping it, and the contact pushes that followed shook a pushed pile. Measured (120-ball pile,
+         joiner pushing): local fuel jerk 27-28 -> 19-21 mm per frame; settled 0.4-0.5 cm from the host either way */
+      {const k=NET_FUEL_RB_K,nx=q.x+(r.x-q.x)*k,ny=q.y+(r.y-q.y)*k,nvx=q.vx+(r.vx-q.vx)*k,nvy=q.vy+(r.vy-q.vy)*k;
+        q.ox=(q.ox||0)+q.x-nx;q.oy=(q.oy||0)+q.y-ny;q.ovx=clamp((q.ovx||0)+q.vx-nvx,-2,2);q.ovy=clamp((q.ovy||0)+q.vy-nvy,-2,2);q.x=nx;q.y=ny;q.vx=nvx;q.vy=nvy;}q.rvx=r.rvx;q.rvy=r.rvy;q.rbN=ONL.rbN;}}
    else if(RB&&window.__rbErr)for(const o of C){const r=RB.get(balls.indexOf(o));if(r)window.__rbErr.push(Math.hypot(o.lc.x-r.x,o.lc.y-r.y));}}
   if(C.length){const D2=4*BALL_R*BALL_R;
     reach.length=0;{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const o of C){const q=o.lc;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}const m=0.5;
@@ -7321,13 +7326,20 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
     // hand back: once the robot has let go for as long as the host takes to see it (or the two copies part by 0.9 m); while
     // rollback runs, a ball inside the re-run goes back only once it has come to rest where the host has it
     const rbLive=performance.now()-(ONL.rbAt||-1e9)<250,od=Math.exp(-dt/0.1);
-    for(const o of C){const q=o.lc;q.touch+=dt;if(q.ox){q.ox*=od;q.oy*=od;if(Math.abs(q.ox)+Math.abs(q.oy)<1e-4)q.ox=q.oy=0;}
+    for(const o of C){const q=o.lc;q.touch+=dt;
+      /* the jump a restart makes, drawn away with the speed kept too (2026-11-14): a restart also swaps the ball's speed, and the
+         position-only fade (which adds a speed of its own) bent every drawn path up to 30 times a second, the shaking when
+         pushing a big pile (joiner jerk 24 mm per frame, the host's 2). A critically damped spring carries offset and speed */
+      if(q.ox||q.oy||q.ovx||q.ovy){const w=NET_FUEL_SPRING,ax=-w*w*q.ox-2*w*(q.ovx||0),ay=-w*w*q.oy-2*w*(q.ovy||0);q.ovx=(q.ovx||0)+ax*dt;q.ovy=(q.ovy||0)+ay*dt;q.ox+=q.ovx*dt;q.oy+=q.ovy*dt;
+        {const m=Math.hypot(q.ox,q.oy);if(m>0.15){q.ox*=0.15/m;q.oy*=0.15/m;}}if(Math.abs(q.ox)+Math.abs(q.oy)<1e-4&&Math.abs(q.ovx)+Math.abs(q.ovy)<1e-3)q.ox=q.oy=q.ovx=q.ovy=0;}
       /* not being pushed by this page's robot right now: steered toward the host's copy all along (time constant 0.25 s), so a pile
          simulated on two machines cannot drift apart (it did, by metres); the ball the robot is pushing stays fully local */
       if(!rbLive&&q.touch>0.05){const k=1-Math.exp(-dt/0.25),hvx=o.pdF===NET_FUEL_F-1?(o.x-o.pdHX)/Math.max(1/240,dt):q.vx,hvy=o.pdF===NET_FUEL_F-1?(o.y-o.pdHY)/Math.max(1/240,dt):q.vy;q.x+=(o.x-q.x)*k;q.y+=(o.y-q.y)*k;q.vx+=(hvx-q.vx)*k;q.vy+=(hvy-q.vy)*k;}const far=Math.hypot(q.x-o.x,q.y-o.y)>0.9;
       const inRb=rbLive&&q.rbN===ONL.rbN;
       if(inRb?q.touch>0.05&&Math.hypot(q.x+(q.ox||0)-o.x,q.y+(q.oy||0)-o.y)<0.015&&Math.hypot(q.vx,q.vy)<0.05:q.touch>hold||far&&q.touch>0.05){   /* never while this page's robot is still pushing it (drawn halfway to the host's copy, it sat inside the robot) */if(q.bd==null){const hd=Math.hypot(q.x-o.x,q.y-o.y);q.bd=clamp(hd/1.5,0.3,0.9);if(window.__fhb)window.__fhb.push(hd);}   /* test hook: how far the two copies parted */q.bw-=dt/q.bd;if(q.bw<=0){o.lc=null;continue;}}   /* the further the two copies have parted, the slower the glide back (at most ~1.5 m/s) */else{q.bw=Math.min(1,q.bw+dt/0.15);q.bd=null;}
-      const sm=q.bw*q.bw*(3-2*q.bw);o.x+=(q.x+(q.ox||0)-o.x)*sm;o.y+=(q.y+(q.oy||0)-o.y)*sm;
+      /* drawn where the ball is now: the local steps are whole 4 ms, so a frame advanced it 4 steps, then 5 (60 Hz): a stutter in every
+         moving ball. The time not yet stepped (ONL.fuelCarry) is added at its speed, for drawing only */
+      const sm=q.bw*q.bw*(3-2*q.bw),fc=ONL.fuelCarry||0;o.x+=(q.x+(q.vx||0)*fc+(q.ox||0)-o.x)*sm;o.y+=(q.y+(q.vy||0)*fc+(q.oy||0)-o.y)*sm;
       // gliding back to the host's copy (which at high ping can still sit inside this page's robot): drawn outside the bumper
       if(q.bw<1){const r=circleVsBot(P,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
     // as drawn (after steering and blending), a ball simulated here never sits inside another ball (draw only); six rounds, as
