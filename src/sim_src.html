@@ -2217,15 +2217,17 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     /* wedged against a full hopper with the rollers stopped: it goes in as soon as the hopper has room (shooting frees some),
        not held until the intake comes in and then dropped out of the front (9128: agitation brought the intake in while it
        shot, and the fuel waiting in it fell out on the carpet though the hopper had room by then) */
-    if(lodged&&holding&&!RS.eject&&RS.hb.length<RP.cap){const sp=hopSpot(o.hy);if(sp){o.reject=false;o.stuckT=0;o.prBest=null;o.hx=sp[0];o.hy=sp[1];o.hz=sp[2];o.hvx=o.hvy=0;o.hvz=0;o.st='held';RS.hb.push(o);heldSync();Q.splice(i--,1);continue;}}
-    if(lodged&&holding){o.hvx=o.hvy=o.hvz=0;continue;}   // wedged between the rollers (stopped, or feeding while it shoots): it does not roll out when the robot brakes, turns or starts shooting
+    /* (2026-11-14) it rides the intake channel in, as fuel does when intaking, instead of being put on its hopper spot in one
+       step (a 37 cm jump on 5829): the channel carries it (feed) and the usual hand-off at the hopper takes it */
+    const feed=lodged&&holding&&!RS.eject&&RS.hb.length<RP.cap;if(feed){o.reject=false;o.fed=true;}
+    if(lodged&&holding&&!feed){o.hvx=o.hvy=o.hvz=0;continue;}   // wedged between the rollers (stopped, or feeding while it shoots): it does not roll out when the robot brakes, turns or starts shooting
     if(!RS.rollersOn&&!lodged||RS.eject||!T||!RobotIntake.near(o,T)&&!intakeWithinHopper(o)){if(!intakeStow(o))intakeRelease(o);Q.splice(i--,1);continue;}
     // The intake and hopper share the robot frame: side acceleration, turning and bump tilt act on both.
     // Keep angular acceleration fixed across substeps; dividing the same change in yaw rate twice doubled it.
     const fx=gx-alx+w*w*o.hx+2*w*o.hvy+aw*o.hy,fy=gy-aly+w*w*o.hy-2*w*o.hvx-aw*o.hx;
     o.hvx+=fx*dt;o.hvy+=fy*dt;o.hvz+=gz*dt;
     o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;
-    RobotIntake.contact(o,T,dt,RS.rollersOn,o.reject?-1.5:intakeSurfaceSpeed());
+    RobotIntake.contact(o,T,dt,RS.rollersOn||feed,o.reject?-1.5:feed&&!RS.rollersOn?Math.min(2.5,intakeSurfaceSpeed()):intakeSurfaceSpeed());   // fed with the rollers stopped: eased in (at roller speed it was thrown off a half-raised intake)
     if(o.reject&&RobotIntake.progress(o,T)<-0.02){intakeRelease(o);Q.splice(i--,1);continue;}   // out of the mouth onto the carpet
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
     shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
@@ -2241,7 +2243,7 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     // stranded balls that the growing pile had already lifted into usable storage space.
     // into the hopper at 5 m/s at most: it kept the rollers' speed (up to ~10 m/s) and ricocheted
     // around the hopper, knocking the pile about
-    if(handoff&&canIn){{const v=Math.hypot(o.hvx,o.hvy,o.hvz);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}}o.st='held';o.justIntaked=true;RS.hb.push(o);heldSync();RS.capTok--;Q.splice(i--,1);onIntake();continue;}
+    if(handoff&&canIn){{const v=Math.hypot(o.hvx,o.hvy,o.hvz);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}}o.st='held';o.justIntaked=true;RS.hb.push(o);heldSync();RS.capTok--;Q.splice(i--,1);if(o.fed)o.fed=false;else onIntake();continue;}   // fed in after the rollers stopped (often while shooting): no rumble
     // A stalled inlet is full only if the capacity is reached or the hopper has no usable space. Backpressure stops
     // accepting fuel (RS.chanFull); it pushes the rest along the floor. Before, the channel counted toward the capacity number, so with the hopper physically full at 49
     // of 55 (2910) the intake held six more fuel and dropped them all when it stopped
@@ -6167,7 +6169,7 @@ function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,pr
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
 function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
-  for(const k of ROSTER){const P=ROBOTS[k];if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
+  for(const k of ROSTER){const P=ROBOTS[k];if(P._community&&window.commModel){commModel(k).catch(()=>{});continue;}if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
 function pvClear(){for(const o of Object.values(PV.objs))if(PV.scene)PV.scene.remove(o);PV.objs={};}
 function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(robotUsesCad(P)?!PV.cad:!PV.models[P.model]))return null;pvInit();
   const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
@@ -6175,7 +6177,9 @@ function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||
   PV.scene.add(g);PV.objs[k]=g;return g;}
 // render at the canvas's own shape and frame the whole robot (bounding sphere fits both the width and the height)
 function pvWait(cv){if(cv.dataset.wait==='1')return;cv.dataset.wait='1';const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 '+Math.round(cv.height*0.085)+'px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Loading 3D preview…',cv.width/2,cv.height/2);}
-function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o){pvWait(cv);return;}cv.dataset.wait='0';for(const v of Object.values(PV.objs))v.visible=v===o;o.rotation.y=0;
+// a community robot whose model failed (three tries) is asked for again every 20 s while its preview is on screen
+const PV_RETRY={};function pvRetry(k){const P=ROBOTS[k];if(!P||!P._community||!window.commModel||PV.models[P.model])return;const now=performance.now();if(now-(PV_RETRY[k]||-1e9)<20000)return;PV_RETRY[k]=now;commModel(k).catch(()=>{});}
+function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o){pvRetry(k);pvWait(cv);return;}cv.dataset.wait='0';for(const v of Object.values(PV.objs))v.visible=v===o;o.rotation.y=0;
   if(!o.userData.pvR){o.updateMatrixWorld(true);const bs=new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());o.userData.pvR=Math.max(0.45,bs.radius);o.userData.pvY=bs.center.y;}
   o.rotation.y=ang;const w=cv.width,h=cv.height,da=w/h;if(PV.r.domElement.width!==w||PV.r.domElement.height!==h)PV.r.setSize(w,h,false);
   const cam=PV.cam,fv=cam.fov*Math.PI/180,fh=2*Math.atan(Math.tan(fv/2)*da),dist=o.userData.pvR/Math.sin(Math.min(fv,fh)/2)*1.04,dir=new THREE.Vector3(2.15,1.25,2.15).normalize();
@@ -6518,7 +6522,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=7;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=8;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};

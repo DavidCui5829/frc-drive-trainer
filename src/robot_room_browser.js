@@ -4,6 +4,10 @@
 const RR=G.RobotRoom,assets=new Map(),wire=new Map(),channels=new Map(),loads=new Map();let epoch=0,begin=0;
 const CACHE='drivetrainer5829roomrobots';
 const custom=p=>!!(p&&(p._draft||p._community||p._room));
+/* Community robots (approved, on the server) are not sent between drivers (2026-11-14): every browser loads them itself
+   (commModel, preloaded when the site opens), so a room only names them. Only a draft, which exists in one browser, is
+   still shared as a room robot. */
+const community=p=>!!(p&&p._community&&!p._room),commId=k=>/^c[0-9a-f]{8}$/.test(String(k||''));
 const ready=k=>{const p=ROBOTS[k];return !!(p&&(robotUsesCad(p)?CAD||PV.cad:PV.models[p.model]||(p.model===RP.model&&ROBOT3D)));};
 const say=e=>toast('Could not load the robot: '+(e.message||e),true);
 function alias(asset,model,source){const k=asset.manifest.key,p=Object.assign({},JSON.parse(JSON.stringify(asset.manifest.profile)),{key:k,model,_room:true,_draft:true});if(source?._interior)p._interior=source._interior;ROBOTS[k]=p;RINFO[k]=asset.manifest.info;return k;}
@@ -16,7 +20,7 @@ async function install(asset,guard=()=>true){const k=asset.manifest.key;if(ready
   alias(asset,'room:'+k);PV.models['room:'+k]=prepRobotModel(parsed.scene,'room:'+k);assets.set(k,asset);return k;}
 async function cached(k,guard){let a=assets.get(k);if(!a){const meta=await riGet('drafts','room:'+k).catch(()=>null),b=meta&&await riGet('glb','room:'+k).catch(()=>null);if(!b)return null;a=await RR.makeAsset(meta.profile,meta.info,b);if(a.manifest.key!==k)throw new Error('Cached robot identity does not match');assets.set(k,a);}await install(a,guard);return a;}
 async function sourceBytes(k){const p=ROBOTS[k];let b=await riGet('glb',p.model).catch(()=>null);if(!b&&p._community){const r=await fetch(netApi('robots?model='+k));if(!r.ok)throw new Error('Community robot is unavailable');b=await r.arrayBuffer();await riPut('glb',p.model,b).catch(()=>{});}if(!b)throw new Error('The draft model is no longer in this browser. Save it again in the robot editor.');return b;}
-async function prepare(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot');if(p._room){const a=await cached(k);if(!a)throw new Error('The room robot model is unavailable');return k;}if(!custom(p))return k;
+async function prepare(k){let p=ROBOTS[k];if(!p&&commId(k)&&G.communityRefresh){await G.communityRefresh();p=ROBOTS[k];}if(!p)throw new Error('Unknown robot');if(community(p)){await model(k);await prepareImportedShooter(ROBOTS[k]);return k;}if(p._room){const a=await cached(k);if(!a)throw new Error('The room robot model is unavailable');return k;}if(!custom(p))return k;
   await prepareImportedShooter(p);const a=await RR.makeAsset(p,RINFO[k]||{},await sourceBytes(k));assets.set(a.manifest.key,a);wire.set(k,a.manifest.key);alias(a,p.model,p);await saveAsset(a).catch(()=>{});return a.manifest.key;}
 G.netWireRobot=k=>wire.get(k)||k;
 G.netPrepareRobot=prepare;
@@ -28,7 +32,7 @@ function channel(conn){if(channels.has(conn))return channels.get(conn);const tok
     onProgress:(m,n,direction)=>{if(ONL.pend==='join'){const now=performance.now();ONL.stageT=now;if(now-(ONL.assetUiAt||0)<100&&n<m.size)return;ONL.assetUiAt=now;ONL.stageMsg=(direction==='send'?'Sending ':'Receiving ')+(m.info.name||'robot')+' · '+Math.floor(n/m.size*100)+'%';netShowWait();}}});channels.set(conn,c);return c;}
 G.netRoomBulkLost=conn=>{channels.get(conn)?.close();channels.delete(conn);};
 async function model(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot');if(ready(k))return;if(loads.has(k))return loads.get(k);
-  const task=(async()=>{if(custom(p)){const g=await riParse(await sourceBytes(k));PV.models[p.model]=prepRobotModel(g.scene,p.model);return;}
+  const task=(async()=>{if(community(p)&&G.commModel){await G.commModel(k);return;}if(custom(p)){const g=await riParse(await sourceBytes(k));PV.models[p.model]=prepRobotModel(g.scene,p.model);return;}
     await new Promise((ok,no)=>{const timer=setTimeout(()=>no(new Error('Robot model loading timed out')),30000);loadRobotGLB(p.model,g=>{clearTimeout(timer);PV.models[p.model]=prepRobotModel(g.scene,p.model);ok();});});})();loads.set(k,task);try{await task;}finally{loads.delete(k);}}
 G.netRobotMenus=function(){for(const [k,p]of Object.entries(ROBOTS)){if(!custom(p)||p._room)continue;for(const id of ['p1Rob','p2Rob','onRob','lbyRobs']){const box=$(id);if(!box||box.querySelector('[data-k="'+k+'"]'))continue;
     const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k]?.num||p.team||'Draft';b.title=(RINFO[k]?.name||p.name||'Robot')+(p._draft?' · draft':' · community');box.insertBefore(b,box.querySelector('[data-k="mk5n"]'));
@@ -57,14 +61,16 @@ const hello0=G.netHello;G.netHello=async function(conn,d){if(ONL.conns.has(conn)
   // Preparing models for the other drivers can outlast the page's join watchdog, even after this joiner's own
   // upload finished. Keep the handshake alive while the bounded model transfers are still running.
   const pulse=setInterval(()=>{if(ONL.role!=='host'||ONL.peer!==peer||!conn.open){clearInterval(pulse);return;}try{conn.send({t:'wait',keep:true});}catch(e){}},5000);
-  try{conn.send({t:'wait',why:'Sharing the robots used in this room…'});await netBulkReady(conn);const ch=channel(conn);if(RR.isKey(d.robot))await ch.wait(d.robot);else if(!ROBOTS[d.robot])throw new Error('Unknown robot');
+  try{conn.send({t:'wait',why:'Sharing the robots used in this room…'});await netBulkReady(conn);const ch=channel(conn);if(RR.isKey(d.robot))await ch.wait(d.robot);else{if(!ROBOTS[d.robot]&&commId(d.robot)&&G.communityRefresh)await G.communityRefresh();if(!ROBOTS[d.robot])throw new Error('Unknown robot');if(community(ROBOTS[d.robot]))await prepare(d.robot);}
     for(const c of SPLIT.c){const key=await prepare(c.S.robot),a=assets.get(key);if(a)await ch.sendAsset(a);}
     const incoming=assets.get(d.robot);if(incoming)await Promise.all([...ONL.conns.keys()].map(async other=>{try{await channel(other).sendAsset(incoming);}catch(e){if(other.open)throw e;}}));
     if(ONL.role==='host'&&ONL.peer===peer&&conn.open)hello0(conn,d);
   }catch(e){try{conn.send({t:'bye',why:'Could not share the robot: '+e.message});setTimeout(()=>conn.close(),300);}catch(x){}}finally{clearInterval(pulse);conn._roomAdding=false;}};
 const hostData0=G.netHostData;G.netHostData=function(conn,d){if(d?.t==='robot'){if(conn._roomAuthorized||ONL.conns.has(conn))channel(conn).receive(d).catch(()=>{});return;}return hostData0(conn,d);};
 const clientData0=G.netClientData;G.netClientData=function(d,at){if(d?.t==='robot'){if(ONL.host)channel(ONL.host).receive(d).catch(()=>{});return;}return clientData0(d,at);};
-const add0=G.netAddCtx;G.netAddCtx=function(info,id){if(!ROBOTS[info.robot])return null;return add0(info,id);};
+const add0=G.netAddCtx;G.netAddCtx=function(info,id){const k=info.robot,p=ROBOTS[k];
+  if(!p){if(commId(k)&&G.communityRefresh&&!loads.has(k)){const t=G.communityRefresh().catch(()=>{});loads.set(k,t);t.finally(()=>loads.delete(k));}return null;}
+  if(community(p)&&!ready(k)){model(k).catch(()=>{});return null;}return add0(info,id);};
 const roster0=G.netRosterNow;G.netRosterNow=function(){return roster0().map(r=>Object.assign({},r,{robot:netWireRobot(r.robot)}));};
 const snap0=G.snapBuild;G.snapBuild=function(){const s=snap0();if(SPLIT?.online)for(const row of s.base.rb)row[1]=netWireRobot(row[1]);return s;};
 const nav0=G.riNav;G.riNav=function(scr){if((scr==='online'||scr==='multi')&&custom(RP)){S._riMultiplayer=true;saveS();}const r=nav0(scr);netRobotMenus();return r;};

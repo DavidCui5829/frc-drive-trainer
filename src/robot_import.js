@@ -38,9 +38,18 @@ window.robotImportMenu=function(RINFO,ROSTER){
    are fetched from the robots API the first time. */
 let dbp=null;
 let dracoPromise=null;
+/* the Draco decoder (compressed community and draft models): the site's own copy first (assets draco_*), the CDN only if that
+   fails. It came from the CDN alone, when the first compressed model loaded: on a slow or filtered network those models and
+   their previews never appeared (2026-11-14). */
+const DRACO_CDN='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/',dracoAsset=k=>typeof assetURL==='function'?assetURL(k):null;
+const addScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('could not load the Draco decoder'));};document.head.appendChild(s);});
 window.riDracoReady=function(){return dracoPromise||(dracoPromise=(async()=>{
-  if(!THREE.DRACOLoader)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js';s.onload=ok;s.onerror=()=>no(new Error('could not load the Draco decoder'));document.head.appendChild(s);});
-  const d=new THREE.DRACOLoader();d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');d.setWorkerLimit(Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-1)));GLL.setDRACOLoader(d);return d;
+  if(!THREE.DRACOLoader){const own=dracoAsset('draco_loader');try{await addScript(own||DRACO_CDN+'loaders/DRACOLoader.js');}catch(e){if(!own)throw e;await addScript(DRACO_CDN+'loaders/DRACOLoader.js');}}
+  const d=new THREE.DRACOLoader();d.setDecoderPath(DRACO_CDN+'libs/draco/gltf/');
+  const mine={'draco_wasm_wrapper.js':'draco_wrapper','draco_decoder.wasm':'draco_wasm'},cdn=d._loadLibrary.bind(d);
+  d._loadLibrary=(name,type)=>{const u=mine[name]&&dracoAsset(mine[name]);if(!u)return cdn(name,type);
+    return fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return type==='arraybuffer'?r.arrayBuffer():r.text();}).catch(()=>cdn(name,type));};
+  d.setWorkerLimit(Math.max(1,Math.min(8,(navigator.hardwareConcurrency||4)-1)));GLL.setDRACOLoader(d);return d;
 })().catch(e=>{dracoPromise=null;throw e;}));};
 window.riParse=async function(buf){const b=ArrayBuffer.isView(buf)?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf;
   if(b.byteLength>=20){const v=new DataView(b),n=v.getUint32(12,true);if(n<=b.byteLength-20&&new TextDecoder().decode(new Uint8Array(b,20,n)).includes('KHR_draco_mesh_compression'))await riDracoReady();}

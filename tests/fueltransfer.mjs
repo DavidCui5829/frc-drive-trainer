@@ -22,18 +22,18 @@ try{
       while(o.st==='intake'&&n++<1000){const x=o.hx,y=o.hy,z=o.hz;stepHopper(.002);maxStep=Math.max(maxStep,Math.hypot(o.hx-x,o.hy-y,o.hz-z));}
       const handed=o.st==='held'&&RS.hb[0]===o&&RS.held===1&&RS.intakeQ.length===0;
       hopClear();balls=[];const q=make();intakeCapture(q,0);stepIntake(.02);
-      const before=[P.x+q.hx*c-q.hy*s,P.y+q.hx*s+q.hy*c,q.hz];RS.rollersOn=false;stepIntake(.002);
-      const releaseJump=Math.hypot(P.x+q.hx*c-q.hy*s-before[0],P.y+q.hx*s+q.hy*c-before[1],q.hz-before[2]),released=q.st==='held'&&RS.hb.includes(q)&&RS.held===1&&RS.intakeQ.length===0;   // rollers stopped (since 2026-11-12): fuel no longer rolls out of the intake; with room in the hopper it goes in (releaseJump: that hand-off is a jump today, reported, not asserted)
+      const before=[P.x+q.hx*c-q.hy*s,P.y+q.hx*s+q.hy*c,q.hz];RS.rollersOn=false;let feedStep=0,feedN=0;while(q.st==='intake'&&feedN++<250){const x=q.hx,y=q.hy,z=q.hz;stepIntake(.002);feedStep=Math.max(feedStep,Math.hypot(q.hx-x,q.hy-y,q.hz-z));}
+      const releaseJump=feedStep,feedSeconds=feedN*.002,released=q.st==='held'&&RS.hb.includes(q)&&RS.held===1&&RS.intakeQ.length===0;   // rollers stopped: fuel does not roll out of the intake; with room in the hopper it rides the channel in (largest 2 ms step: releaseJump; it was put there in one 37 cm step)
       hopClear();balls=[];
       RS.rollersOn=true;RP.cap=1;const a=make(),accepted=intakeCapture(a,0),blocked=!intakeCapture(make(),.2);
       // A packed entrance exchanges force with the waiting fuel; it cannot ignore or teleport through it.
       const blocker={hx:a.hx-.14,hy:a.hy,hz:a.hz+.02,hvx:0,hvy:0,hvz:0};RS.hb.push(blocker);const prior=[a.hx,a.hy,a.hz];stepIntake(.002);
       const stalled=Math.hypot(a.hx-prior[0],a.hy-prior[1],a.hz-prior[2])<.015&&blocker.hvx<0&&balls.includes(a)&&RS.intakeQ.includes(a);
       RS.hb.length=0;hopClear();
-      return {surfaceSpeed:intakeSurfaceSpeed(),caught,captureJump,maxStep,seconds:n*.002,handed,owner,released,releaseJump,accepted,blocked,stalled};
+      return {surfaceSpeed:intakeSurfaceSpeed(),caught,captureJump,maxStep,seconds:n*.002,handed,owner,released,releaseJump,feedSeconds,accepted,blocked,stalled};
     });
     const r=results[key];assert.ok(r.caught&&r.handed&&r.owner===1&&r.released&&r.accepted&&r.blocked&&r.stalled,JSON.stringify(r));
-    assert.ok(r.captureJump<1e-8&&r.maxStep<.002*r.surfaceSpeed&&r.seconds>.05&&r.seconds<1.5,JSON.stringify(r));
+    assert.ok(r.captureJump<1e-8&&r.releaseJump<.002*r.surfaceSpeed&&r.feedSeconds<.5&&r.maxStep<.002*r.surfaceSpeed&&r.seconds>.05&&r.seconds<1.5,JSON.stringify(r));
   }
   await page.evaluate(()=>swapRobot('5829'));await page.waitForFunction(()=>RP.key==='5829');
   const settings=await page.evaluate(()=>{

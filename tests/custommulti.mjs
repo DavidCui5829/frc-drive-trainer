@@ -6,11 +6,13 @@ import path from 'node:path';
 import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor'),slowJoin=process.argv.includes('--slow-join'),fallback=process.argv.includes('--fallback');
 const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
-const pages=[],contexts=[],errors=[],packets=[];const queues=Array.from({length:4},()=>Promise.resolve());
+const pages=[],contexts=[],errors=[],packets=[];let commFix=null;/* the approved community robot the robots API serves to both browsers */const queues=Array.from({length:4},()=>Promise.resolve());
 try{
   for(let i=0;i<2;i++){
     const context=await browser.newContext({viewport:{width:640,height:420}}),page=await context.newPage();contexts.push(context);pages.push(page);page.on('pageerror',e=>errors.push(i+': '+e.message));
-    await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','GLTFExporter.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
+    await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','GLTFExporter.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});
+      {const m=/\/api\/robots(\?model=(c[0-9a-f]{8}))?$/.exec(u.split('&')[0]);if(m){if(!commFix)return r.fulfill({status:503,body:''});return m[2]?r.fulfill({body:commFix.glb,contentType:'model/gltf-binary'}):r.fulfill({contentType:'application/json',body:JSON.stringify({robots:[commFix.row]})});}}
+      return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
     await page.addInitScript(i=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off',driverName:i?'Joiner':'Host'}));},i);
     await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
     await page.exposeFunction('sendRoomMessage',m=>{
@@ -29,7 +31,9 @@ try{
   }
   const [A,B]=pages,fixture=(await fs.readFile('tests/fixtures/optimizeglb/twin.glb')).toString('base64');
   const draft=await A.evaluate(async b=>{nav('robots');$('rImport').click();await __ri.readFiles([new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],'twin.glb')]);__ri.go(3);Object.assign(RI_EDITOR.vals,{team:'7777',name:'Private room draft'});if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);const d=RI_EDITOR.draft,p=JSON.parse(JSON.stringify(d.profile)),buf=await riGet('glb','draft:'+d.key);ROBOTS[d.key]._token='PRIVATE_UPLOAD_KEY';await new Promise(ok=>swapRobot(d.key,ok));nav('online');let s='';for(const x of new Uint8Array(buf))s+=String.fromCharCode(x);return {key:d.key,profile:p,bytes:btoa(s)};},fixture);
-  await B.evaluate(async d=>{const key='c12345678',buf=Uint8Array.from(atob(d.bytes),c=>c.charCodeAt(0)).buffer,p=Object.assign({},d.profile,{team:'1706',name:'Community drive base',kind:'none',mass:56,moi:6.2,noNet:true});await riPut('glb','comm:'+key,buf);await __ri.register(key,buf,{profile:p,info:{num:'1706',name:p.name,tags:['Community']}});await new Promise(ok=>swapRobot(key,ok));nav('online');},draft);
+  // the joiner's community robot comes from the robots API, as for every driver (2026-11-14: it is no longer sent between drivers)
+  commFix={row:{id:'c12345678',team:'1706',name:'Community drive base',kind:'none',info:{num:'1706',name:'Community drive base',tags:['Community']},profile:Object.assign({},draft.profile,{mass:56,moi:6.2,noNet:true})},glb:Buffer.from(draft.bytes,'base64')};
+  await B.evaluate(async()=>{await communityRefresh();await commModel('c12345678');await new Promise(ok=>swapRobot('c12345678',ok));nav('online');});
   const buttons=await Promise.all(pages.map(async p=>{return p.evaluate(()=>['p1Rob','p2Rob','onRob','lbyRobs'].every(id=>!!$(id).querySelector('[data-k="'+S.robot+'"]'))); }));assert.ok(buttons.every(Boolean),'custom robots appear in all player/online pickers');
   await A.evaluate(()=>{window.__roomSide='host';netBegin('host');ONL.peer={};ONL.code='TEST';});
   if(slowJoin){
@@ -43,7 +47,8 @@ try{
   if(slowJoin){assert.ok(Date.now()-joinStarted>=11000);assert.ok(packets.filter(m=>m.t==='wait'&&m.keep).length>=2,'model preparation keeps a live join from timing out');}
   await A.evaluate(()=>netHostTick(performance.now()+1000));await B.waitForFunction(()=>SPLIT.c.length===2,null,{timeout:30000});
   const state=await Promise.all(pages.map(p=>p.evaluate(()=>({own:S.robot,contexts:SPLIT.c.map(c=>({key:c.S.robot,kind:c.RP.kind,model:c.RP.model,real:!!c.ROBOT3D,components:!!c.mesh.userData.comps})),wire:snapBuild().base.rb.map(r=>r[1])}))));
-  assert.equal(state[0].own,draft.key);assert.equal(state[1].own,'c12345678');assert.ok(state.every(s=>s.contexts.length===2&&s.contexts.every(c=>c.real&&c.components)),'remote custom drive base and shooter use their actual CAD');assert.ok(state[0].wire.every(k=>RobotKey(k)));
+  assert.equal(state[0].own,draft.key);assert.equal(state[1].own,'c12345678');assert.ok(state.every(s=>s.contexts.length===2&&s.contexts.every(c=>c.real&&c.components)),'remote custom drive base and shooter use their actual CAD');assert.ok(state[0].wire.includes('c12345678')&&state[0].wire.filter(k=>k!=='c12345678').every(k=>RobotKey(k)),'the draft travels as a room robot, the community robot by its id');
+  assert.ok(!JSON.stringify(packets.filter(m=>m&&m.t==='robot')).includes('Community drive base'),'the community robot model is never sent between drivers');
   for(const p of pages){const intact=await p.evaluate(()=>{const k=snapBuild().base.rb.map(r=>r[1]).find(k=>ROBOTS[k]?.shot&&ROBOTS[k].kind!=='none'),a=netRoomAsset(k),P=ROBOTS[k],before=JSON.stringify(a.manifest),angle=P.shot.hoodMin,top=P.hop.top;
     P.shot.hoodMin+=.01;P.hop.top+=.01;const same=JSON.stringify(a.manifest)===before;P.shot.hoodMin=angle;P.hop.top=top;return same;});assert.ok(intact,'runtime tuning/net geometry must not mutate the hashed room manifest');}
   assert.ok(!JSON.stringify(packets).includes('PRIVATE_UPLOAD_KEY'),'private fields never leave the browser');const chunks=packets.filter(m=>m.op==='chunk');assert.ok(chunks.length>0&&chunks.every(m=>m.bytes.$ab.length<=16384));

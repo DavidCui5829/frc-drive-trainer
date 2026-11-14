@@ -998,22 +998,45 @@ async function withdraw(){const d=E.draft;if(!d||!d.sub||E.busy)return;busy(true
 function sane(o,d){if(d>5)return undefined;if(typeof o==='number')return isFinite(o)&&Math.abs(o)<=1e5?o:undefined;if(typeof o==='boolean')return o;if(typeof o==='string')return clean(o,24);
   if(Array.isArray(o))return o.slice(0,64).map(x=>sane(x,d+1)).filter(x=>x!==undefined);
   if(o&&typeof o==='object'){const r={};for(const k of Object.keys(o).slice(0,80)){if(!/^[A-Za-z][\w]{0,23}$/.test(k))continue;const v=sane(o[k],d+1);if(v!==undefined)r[k]=v;}return r;}return undefined;}
-let commAt=0,commLiteAt=0;
-/* lite (the online and splitscreen screens): the approved list only, for the robot buttons there; each model loads when a driver
-   picks that robot. The Robots screen (full) also adds them to the roster and loads their previews. */
-async function community(lite){if(lite){if(Date.now()-commLiteAt<60000)return;commLiteAt=Date.now();}else{if(Date.now()-commAt<60000)return;commAt=Date.now();}
-  try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),5000);const r=await fetch(netApi('robots'),{signal:ac.signal});clearTimeout(t);if(!r.ok)return;const j=await r.json();
-    const list=(j.robots||[]).filter(x=>x&&/^c[0-9a-f]{8}$/.test(x.id)&&['turret','dumper','none'].includes(x.kind)&&x.profile).slice(0,60)
-      .map(x=>({id:x.id,team:clean(x.team,5),name:clean(x.name),kind:x.kind,profile:sane(x.profile,0),info:sane(x.info||{},0)}));
-    const old=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};try{localStorage.setItem(RI_KEYS.community,JSON.stringify({robots:list,at:Date.now(),cached:(old.cached||[]).filter(id=>list.some(x=>x.id===id))}));}catch(e){}
-    for(const x of list)if(lite){if(!ROBOTS[x.id]){const P=Object.assign(JSON.parse(JSON.stringify(x.profile)),{team:x.team,name:x.name,kind:x.kind,key:x.id,model:'comm:'+x.id,_community:true});ROBOTS[x.id]=P;
-        RINFO[x.id]={num:clean(x.info.num||x.team,8),name:clean(x.info.name||x.name),loc:clean('Community robot · team '+x.team,60),tags:(x.info.tags||['Community']).map(t=>clean(t,24))};}}
-      else if(!ROBOTS[x.id]||ROBOTS[x.id]._community){await register(x.id,null,{profile:Object.assign(x.profile,{team:x.team,name:x.name,kind:x.kind}),info:{num:x.info.num||x.team,name:x.info.name||x.name,loc:'Community robot · team '+x.team,tags:x.info.tags||['Community']}});
-      loadRobotGLB('comm:'+x.id,g=>{PV.models['comm:'+x.id]=prepRobotModel(g.scene,'comm:'+x.id);});}
-    if(lite&&window.netRobotMenus)netRobotMenus();
-    for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c.some(c=>c.S.robot===k))&&!(window.RI_REVIEW&&RI_REVIEW.id===k))unregister(k);
+let commAt=0,commBusy=null;
+const COMM_LOADS=new Map(),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* Every approved community robot is loaded when the site opens (owner, 2026-11-14), so its preview is ready on the Robots
+   screen and a room never has to send its model from one driver to another: each browser has it (IndexedDB after the first
+   visit, else the robots API). One model at a time, so the loads do not all compete with the game. It used to load only
+   when the Robots screen was open (60 s apart), give the list 5 s, fetch every model at once with no retry, and keep a
+   cached model that would not parse forever: a preview stuck on "Loading 3D preview" until the page was reloaded. */
+async function commBytes(id,fresh){const key='comm:'+id;let b=fresh?null:await riGet('glb',key).catch(()=>null);if(b)return b;
+  const ac=new AbortController(),t=setTimeout(()=>ac.abort(),60000);try{const r=await fetch(netApi('robots?model='+id),{signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);b=await r.arrayBuffer();}finally{clearTimeout(t);}
+  await riPut('glb',key,b).catch(()=>{});try{const c=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};c.cached=[...new Set([...(c.cached||[]),id])];localStorage.setItem(RI_KEYS.community,JSON.stringify(c));}catch(e){}return b;}
+// the model of community robot id, ready in PV.models (three tries; a retry downloads it again instead of using the saved copy)
+window.commModel=function(id){const key='comm:'+id;if(PV.models[key])return Promise.resolve(PV.models[key]);if(COMM_LOADS.has(id))return COMM_LOADS.get(id);
+  const task=(async()=>{let last=null;for(let i=0;i<3;i++){try{const g=await riParse(await commBytes(id,i>0));window.__assets[key]='ok';return PV.models[key]=prepRobotModel(g.scene,key);}
+    catch(e){last=e;if(i<2)await sleep(1500*(i+1));}}window.__assets[key]='error';throw last;})();
+  COMM_LOADS.set(id,task);task.then(()=>COMM_LOADS.delete(id),()=>COMM_LOADS.delete(id));return task;};
+function commCached(){try{const c=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};return Array.isArray(c.robots)?c.robots:[];}catch(e){return [];}}
+// the approved list (the server's, else the one saved by the last visit), every robot registered, then the models one by one
+async function community(){if(commBusy)return commBusy;if(Date.now()-commAt<60000)return;commAt=Date.now();
+  commBusy=(async()=>{let list=null;
+    try{const ac=new AbortController(),t=setTimeout(()=>ac.abort(),15000);const r=await fetch(netApi('robots'),{signal:ac.signal});clearTimeout(t);if(r.ok){const j=await r.json();
+      list=(j.robots||[]).filter(x=>x&&/^c[0-9a-f]{8}$/.test(x.id)&&['turret','dumper','none'].includes(x.kind)&&x.profile).slice(0,60)
+        .map(x=>({id:x.id,team:clean(x.team,5),name:clean(x.name),kind:x.kind,profile:sane(x.profile,0),info:sane(x.info||{},0)}));
+      const old=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};try{localStorage.setItem(RI_KEYS.community,JSON.stringify({robots:list,at:Date.now(),cached:(old.cached||[]).filter(id=>list.some(x=>x.id===id))}));}catch(e){}}}catch(e){}
+    const fresh=!!list;if(!list){list=commCached().filter(x=>x&&/^c[0-9a-f]{8}$/.test(x.id)&&x.profile);commAt=Date.now()-50000;}   // offline or slow: the saved list now, the server again in 10 s
+    let changed=false;
+    for(const x of list){const prof=Object.assign(JSON.parse(JSON.stringify(x.profile)),{team:x.team,name:x.name,kind:x.kind}),cur=ROBOTS[x.id];
+      if(cur&&!cur._community)continue;
+      // registered again only when the server's profile changed (re-registering every minute replaced the robot and cleared its preview)
+      const sig=JSON.stringify(prof);if(cur&&cur._commSig===sig&&ROSTER.includes(x.id))continue;
+      await register(x.id,null,{profile:prof,info:{num:(x.info||{}).num||x.team,name:(x.info||{}).name||x.name,loc:'Community robot · team '+x.team,tags:(x.info||{}).tags||['Community']}});
+      ROBOTS[x.id]._commSig=sig;changed=true;}
+    if(fresh)for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c.some(c=>c.S.robot===k))&&!(window.RI_REVIEW&&RI_REVIEW.id===k)){unregister(k);changed=true;}
     hidePublishedDrafts(list.map(x=>x.id));
-    if(mScreen==='robots')syncMenu();}catch(e){}}
+    if(window.netRobotMenus)netRobotMenus();if(changed&&mScreen==='robots')syncMenu();
+    for(const x of list)if(ROBOTS[x.id]&&ROBOTS[x.id]._community)await commModel(x.id).catch(e=>console.warn('community robot model',x.id,e));
+  })().finally(()=>{commBusy=null;});return commBusy;}
+window.communityRefresh=()=>{commAt=0;return community();};
+// once the site has loaded (the loading screen waits for the roster only), then every 10 minutes for newly approved robots
+{const boot=setInterval(()=>{if(typeof LD!=='undefined'&&LD.done){clearInterval(boot);community();setInterval(()=>{commAt=0;community();},600000);}},500);}
 // drafts already in this browser join the Robots screen (models from IndexedDB)
 // a draft whose submission the owner approved is listed once, as the published robot (the draft stays in the editor)
 function publishedIds(){try{const c=JSON.parse(localStorage.getItem(RI_KEYS.community)||'{}')||{};return (c.robots||[]).map(r=>r.id);}catch(e){return [];}}
@@ -1034,7 +1057,7 @@ let lastScr='home';
 window.riNav=function(scr){buildScreen();const prev=lastScr;lastScr=scr;   // set first: the Robots screen's list refresh checks which screen is open
   if(prev==='rimport'&&scr!=='rimport'&&E.processorCancel)E.processorCancel();
   if(prev==='rimport'&&scr!=='rimport'&&!E.testing&&!['online','multi'].includes(scr))restore();
-  if(scr==='online'||scr==='multi')community(true);
+  if(scr==='online'||scr==='multi')community();
   if(scr==='robots'){drafts();hidePublishedDrafts(publishedIds());community();   // the published list saved by the last refresh: community() itself runs at most once a minute
     const k=document.querySelector('#scr-robots .mlab kbd');if(k)k.textContent=ROSTER.length;}
   if(scr==='rimport'){render();if(E.draft&&E.draft.sub)refreshStatus();}};

@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-11-14",
+  "title": "Community robots ready at once, smoother intake",
+  "items": [
+   "Community robots (6995, 2910, 9128 and any newly approved one) now load as soon as the site opens, so they are ready on the Robots screen and in every room. In multiplayer they are no longer sent from one driver to another (no more \"Sending 6995\" wait): every browser has its own copy. Robot Builder drafts are still shared in the room, because only their maker has them.",
+   "Community robot previews always show up now. The decoder those models need came from an outside website when the first one loaded; on a slow or filtered network it could fail, and the preview stayed on \"Loading 3D preview\" until you reloaded. The site now ships the decoder itself, retries a failed download, and replaces a damaged saved copy.",
+   "Fuel waiting in the intake when you let go of the intake button now rolls into the hopper along the intake (about 0.15 s) instead of jumping 37 cm into it in a single frame.",
+   "Online: everyone in a room needs this version (older pages are asked to refresh)."
+  ]
+ },
+ {
   "date": "2026-11-13",
   "title": "Hub timing, fuel piles, smoother online and splitscreen",
   "items": [

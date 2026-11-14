@@ -31,6 +31,11 @@ FILES = {
     'r5829':     ('r5829.glb',     'model/gltf-binary'),  # team 5829 robot (comp_0 hood, comp_1 slapdown, comp_2 hopper)
     'r9995_x':   ('r9995_x.glb',   'model/gltf-binary'),  # 9995 add-on: hopper floor rollers + belts (black), robot frame
     'r5829_x':   ('r5829_x.glb',   'model/gltf-binary'),  # 5829 add-on: indexer belts + pulleys toward the shooter (black)
+    # Draco decoder for compressed community / draft robot models (three r128 copies, identical to the jsdelivr files): served
+    # with the site so a slow or filtered CDN cannot stop those models (and their previews) from loading
+    'draco_loader':  ('draco/DRACOLoader.js',        'application/javascript'),
+    'draco_wrapper': ('draco/draco_wasm_wrapper.js', 'application/javascript'),
+    'draco_wasm':    ('draco/draco_decoder.wasm',    'application/wasm'),
     # match audio (FRC field sounds supplied by the team)
     'a_start':   ('audio/start.mp3',        'audio/mpeg'),    # match start
     'a_end':     ('audio/end.mp3',          'audio/mpeg'),    # end of auto, end of match
