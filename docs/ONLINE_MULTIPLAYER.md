@@ -74,6 +74,12 @@ How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
     contactflow, netbumperwire, netjitter, netloss, netbar, netice, netfill and netdrivesync pass with it on;
     netinteractions does not (it edits a row in place, which rollback reads once per new row). Not clearly better, and
     with five other robots it would cost ~10-15 ms a frame, so it stays a setting for drivers to try.
+- **Watching a room (2026-11-16):** a joiner's hello with `watch:1` gets a driverless seat on the host (`ghost`, as the server
+  room's own slot: not simulated, not in snapshots or the roster, no driver station, not counted toward the six drivers; at
+  most `NET_WATCH_MAX` = 6). The watcher's page draws every robot from snapshots (`netDraw` with me = -1), sends pings but no
+  controls, keeps its own robot off the field and hidden, and its camera follows a driver (`netWatched`, Tab for the next).
+  `tests/netwatch.mjs`.
+- **New netcode (rollback):** plan and progress in `docs/NETCODE_REWRITE.md`.
 - **Known gap:** fuel the joiner knocks follows the host's copy, where the joiner's controls arrive about a trip late:
   measured, the knocked ball's path runs ~35 cm off the host's and comes to rest ~30 cm away, then glides back. Fixing it
   needs the host to compensate the joiner's lag (rewind its contacts to the joiner's time), the next step.

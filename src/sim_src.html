@@ -411,6 +411,8 @@ body.bc-on #tools,body.bc-on #drill{top:calc(var(--bch,104px) + 18px + env(safe-
 @media (max-width:560px){#callBanner{font-size:34px;top:80px}#plan .task{grid-template-columns:22px 1fr auto}#plan .task .bt{display:none}}
 #pinTag{top:calc(128px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:baseline;gap:10px;padding:6px 14px;border-radius:var(--r-2);font:700 17px var(--f-body);color:var(--fg)}
 #pinTag b{font:800 26px/1 var(--f-display);color:var(--warn)}#pinTag.me b{color:var(--danger)}#pinTag small{color:var(--fg-2);font-weight:600}
+#watchTag{top:96px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 16px;font:600 15px/1.2 var(--f-ui,system-ui);z-index:6}#watchTag[hidden]{display:none}#watchTag small{opacity:.75;font-size:11px}
+body.net-watch #tele,body.net-watch #hint,body.net-watch #tools,body.net-watch #drill{display:none!important}
 #pausedTag{top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;font:800 40px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;padding:16px 28px;border-radius:var(--r-3)}
 #pauseMenu{--mY:var(--gold);position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:16px;background:rgba(4,8,6,.6);backdrop-filter:blur(3px)}
 #pauseMenu[hidden]{display:none}
@@ -558,6 +560,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <button id="uiShow" class="panel pe" title="Show the on-screen panels (U or Y)">Show UI</button>
 <div id="pinTag" class="hud panel" hidden role="status"></div>
 <div id="ppRep" class="panel" hidden><div class="pprh"><b>Auto report</b><button class="mbtn" id="ppRepX">Close</button></div><div id="ppRepBody"></div></div>
+<div id="watchTag" class="hud panel" hidden></div>
 <div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> pause menu</small></div>
 <div id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pmTitle" hidden><div class="pm-card">
   <h2 id="pmTitle">Paused</h2><p class="pm-note" id="pmNote"></p>
@@ -725,7 +728,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div id="onSetup">
         <div class="pcard" id="netCard" style="margin-bottom:18px"><h3>Play online</h3><p>Host a room, or join one with its 4-letter code or invite link. Up to six drivers; the host's computer runs the match.</p>
         <div class="netrow"><span class="mlab">Driving as</span><b id="netName"></b><button class="mlink" id="netRename">Change</button></div>
-        <div class="mseg2" id="netIdle"><button id="netHost">Host a room</button><input id="netCodeIn" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="netJoin">Join</button></div>
+        <div class="mseg2" id="netIdle"><button id="netHost">Host a room</button><input id="netCodeIn" maxlength="4" placeholder="CODE" aria-label="Room code" autocomplete="off" spellcheck="false"><button id="netJoin">Join</button><button id="netWatch" title="Watch the room without a robot">Watch</button></div>
         <div class="netwait" id="netWait" hidden role="status"><span class="spin" aria-hidden="true"></span><span id="netWaitT"></span><button class="mlink" id="netCancel">Cancel</button></div>
         <div class="mhint" id="netStatus" role="status"></div>
         <div class="mseg2" id="netRetryRow" hidden><button id="netRetry">Try again</button></div>
@@ -898,7 +901,7 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
-const DEFAULTS={shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -1930,7 +1933,7 @@ const NET_PUSH_OPTIONS={kinematicB:false,positionOnly:true};
    toward it at that drivetrain's acceleration (0.87 mu g at a standstill, falling off toward top speed: the measured drive
    gives 9.9 m/s^2 and 0.39 s to 3 m/s for the 5829; this model 0.44 s), as FRS's rollback does by holding the other
    driver's last input. It was carried at constant velocity: a robot braking or starting showed up to ~10 cm off. */
-const NET_CMD_MARK=7777,NET_SP_MARK=7779;
+const NET_WATCH_MAX=6,NET_CMD_MARK=7777,NET_SP_MARK=7779;
 /* Rollback for the other robots (2026-11-13, experimental: Settings -> Rollback other robots). Each robot's row also carries its
    four swerve modules' commands (target angle, speed, voltage: what its robot code asked for). On each host update this page
    puts every other robot back to the host's state at that moment and re-runs it to now through the real drivetrain physics
@@ -4821,7 +4824,7 @@ function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,
     // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
     const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
 function cutDepth(){if(!cutDepth.m){cutDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});cutMaterial(cutDepth.m);}return cutDepth.m;}
-function chaseCut(c,p){const hits=[];for(const b of cutBoxes()){if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower, under the trench): leave it in
+function chaseCut(c,p,noWalls){const hits=[];if(S.seeThru==='off'){CUT.n.value=0;CUT.on.value=0;return;}for(const b of cutBoxes()){if(noWalls&&b[6])continue;if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower, under the trench): leave it in
     let t0=0,t1=1,ok=true;const lo=[b[0],b[2],0.006],hi=[b[1],b[3],b[5]];
     for(let k=0;k<3&&ok;k++){const d=p[k]-c[k];if(Math.abs(d)<1e-9){if(c[k]<lo[k]||c[k]>hi[k])ok=false;continue;}let u=(lo[k]-c[k])/d,v=(hi[k]-c[k])/d;if(u>v){const w=u;u=v;v=w;}t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)ok=false;}
     if(ok)hits.push(b);}
@@ -5645,7 +5648,11 @@ function topHideList(){const L2=L/2+1.5,W2=W/2+1.5,out=[],b=new THREE.Box3(),v=n
     else{b.setFromObject(o);lo=b.min.y;x0=b.min.x;x1=b.max.x;z0=b.min.z;z1=b.max.z;}
     if(lo>2.5&&x1>-L2&&x0<L2&&z1>-W2&&z0<W2)out.push(o);});return out;}
 function topHide(on){if(on===TOPHIDE.on)return;if(!TOPHIDE.list)TOPHIDE.list=topHideList();for(const o of TOPHIDE.list)o.visible=!on;TOPHIDE.on=on;}
-function updateCamera(dt){const dO=netDrawnOn()?NET_DOFF:null,P0=player;if(dO){P0.x+=dO.x;P0.y+=dO.y;P0.th+=dO.th;}try{updateCameraInner(dt);}finally{if(dO){P0.x-=dO.x;P0.y-=dO.y;P0.th-=dO.th;}}}
+function netWatched(){if(!ONL.watch||!SPLIT)return null;const L=SPLIT.c.slice(1);if(!L.length)return null;return L.find(c=>c.netId===ONL.view)||(ONL.view=L[0].netId,L[0]);}
+function netWatchNext(){if(!ONL.watch||!SPLIT)return;const L=SPLIT.c.slice(1);if(!L.length)return;const i=L.findIndex(c=>c.netId===ONL.view);ONL.view=L[(i+1)%L.length].netId;netWatchUi();}
+function netWatchUi(){const el=$('watchTag');if(!el)return;const c=netWatched();el.hidden=!ONL.watch||menuOpen;if(ONL.watch)el.innerHTML='Watching '+(c?'<b>'+esc(c.name||'Driver')+'</b>':'the room (no drivers yet)')+'<small><kbd>Tab</kbd> next driver · <kbd>C</kbd> camera · <kbd>Esc</kbd> menu</small>';}
+function updateCamera(dt){const wc=netWatched();if(ONL.watch){const keep=player,keepS=S;netWatchUi();if(wc){player=wc.player;S=Object.assign({},keepS,{alliance:wc.S.alliance,station:wc.S.station});}try{updateCameraInner(dt);}finally{player=keep;S=keepS;}return;}
+  const dO=netDrawnOn()?NET_DOFF:null,P0=player;if(dO){P0.x+=dO.x;P0.y+=dO.y;P0.th+=dO.th;}try{updateCameraInner(dt);}finally{if(dO){P0.x-=dO.x;P0.y-=dO.y;P0.th-=dO.th;}}}
 function updateCameraInner(dt){topHide(camMode==='top');
   if(window.__camHold)return;
   const P=player;CUT.on.value=0;
@@ -5657,6 +5664,9 @@ function updateCameraInner(dt){topHide(camMode==='top');
     const Y=e.fwd+look.yaw+look.dragYaw,Pt=look.pitch+look.dragPitch;
     const tgt=fp(e.x+Math.cos(Y)*Math.cos(Pt)*10,e.y+Math.sin(Y)*Math.cos(Pt)*10,S.eye+Math.sin(Pt)*10);
     camera.up.set(0,1,0);camera.lookAt(tgt);
+    // Settings -> See through what is in the way: All views. From the driver station too, the hub, tower, trench, outpost or depot
+    // standing between your eyes and your robot is left out of the picture (never your own driver station wall)
+    if(S.seeThru==='all')chaseCut([e.x,e.y,S.eye],[P.x,P.y,0.35],true);
   }else if(camMode==='top'){
     const red=S.alliance==='red';camera.position.set(0,17.5,0.001);camera.up.set(red?-1:1,0,0);camera.lookAt(0,0,0);
   }else{
@@ -6280,6 +6290,7 @@ const SCHEMA=[
   {g:'Graphics',tab:'display'},
   {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
   {k:'shadows',l:'Shadows',t:'check',rebuild:11,hint:'Off: nothing casts a shadow (robots, fuel, field). Faster on weak computers and Chromebooks.'},
+  {k:'seeThru',l:'See through what is in the way',t:'select',o:[['chase','Chase view (default)'],['all','All views (driver station too)'],['off','Off']],hint:'A hub, tower, trench, outpost or depot standing between the camera and your robot is left out of the picture so the robot always shows. All views: also from the driver station, where the real field would block your view.'},
   {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
   {k:'arena',l:'Arena crowd, staff & big screen',t:'check',hint:'Turn off on slower laptops.'},
   {g:'Driver station view',tab:'display'},
@@ -6555,7 +6566,11 @@ function netCid(){try{let c=localStorage.getItem('drivetrainer5829cid');if(!c){c
    side, and a robot that did not drive the way its driver had set it). Checked and clamped by the host. */
 function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLimit:clamp(+s.speedLimit||100,30,100),speedAt12:clamp(+s.speedAt12||DEFAULTS.speedAt12,3,6.5),autoAlign:s.autoAlign!==false,rotCap:['drive','code','custom'].includes(s.rotCap)?s.rotCap:'drive',maxRot:clamp(+s.maxRot||0.75,0.25,2.5),
   ...(isFinite(+s.mass)&&+s.mass>0?{mass:clamp(+s.mass,25,70)}:{}),...(isFinite(+s.moi)&&+s.moi>0?{moi:clamp(+s.moi,2,15)}:{})};}   // mass (the Robot mass slider) and its inertia: the host used the robot's stock weight whatever the driver had set
-function netInfo(){const c=startCfg();return {drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+/* Watching a room (2026-11-16): a joiner with no robot. The host keeps it as a driverless seat (ghost: not simulated, not in
+   snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
+   snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
+function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
+  return {drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){for(const conn of ONL.conns.keys()){try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6744,15 +6759,17 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   if(conn._cid)for(const [old,c] of [...ONL.conns]){if(old===conn||old._cid!==conn._cid)continue;try{old.send({t:'bye',why:'You joined this room again from another tab or a reload.'});}catch(e){}try{old.close();}catch(e){}netHostDrop(old);}
   const no=why=>{try{conn.send({t:'bye',why});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);};
   if(d.v!==NET_V){no("Your page and the host's page are different versions of the sim. Both reload the page, then join again.");return;}
-  if(SPLIT.c.filter(c=>!c.ghost).length>=NET_MAX){no('The room is full (6 drivers).');return;}
+  const watch=!!d.watch;if(watch&&[...ONL.conns.values()].filter(c=>c.watch).length>=NET_WATCH_MAX){no('This room already has '+NET_WATCH_MAX+' people watching.');return;}
+  if(!watch&&SPLIT.c.filter(c=>!c.ghost).length>=NET_MAX){no('The room is full (6 drivers).');return;}
   conn._adding=true;const t0=performance.now();try{conn.send({t:'wait',why:'Found the room. The host is setting up your robot…'});}catch(e){}
   const add=()=>{if(ONL.role!=='host'||!conn.open){conn._adding=false;return;}
-    const seat=netSeat(d);if(!seat){conn._adding=false;no('No free driver station (3 per alliance).');return;}
+    const seat=watch?[d.alliance==='red'?'red':'blue',clamp(d.station|0||2,1,3)]:netSeat(d);if(!seat){conn._adding=false;no('No free driver station (3 per alliance).');return;}
     let c=null;try{c=netAddCtx(Object.assign({},d,{askedAl:d.alliance,alliance:seat[0],station:seat[1]}),ONL.nextId);}
     catch(e){console.error(e);conn._adding=false;no("The host's sim hit an error adding your robot ("+(e.message||e)+'). The host should reload the page.');return;}
     if(!c){if(performance.now()-t0<30000){setTimeout(add,250);return;}conn._adding=false;no("The host's page couldn't load the "+(d.robot||'')+' robot. The host should reload the page.');return;}
     conn._adding=false;ONL.nextId++;c.conn=conn;ONL.conns.set(conn,c);conn.needFull=true;
-    try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0});}catch(e){}netRoster();toast(c.name+' joined');};
+    if(watch){c.ghost=true;c.watch=true;netInCtx(c,()=>spawnPlayer());}   // off the field, hidden (spawnPlayer for a ghost)
+    try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();
   if(d.t==='hello'){conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
@@ -6828,7 +6845,7 @@ const NET_SILENT_MS=45000,NET_IDLE_MS=10*60000;   // idle: connected but not tou
 function netDropSilent(now){if(now-(ONL.silentAt||0)<2000)return;ONL.silentAt=now;
   for(const [conn,c] of [...ONL.conns]){const t=conn._heard||c.joinedAt||now;if(!c.joinedAt)c.joinedAt=now;if(now-t<NET_SILENT_MS)continue;
     try{conn.send({t:'bye',why:'The host stopped hearing from this page, so your seat was freed. Join again.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}
-  if(!match.on)for(const [conn,c] of [...ONL.conns]){const a=c.activeAt||c.joinedAt||now;if(now-a<NET_IDLE_MS)continue;
+  if(!match.on)for(const [conn,c] of [...ONL.conns]){if(c.watch)continue;const a=c.activeAt||c.joinedAt||now;if(now-a<NET_IDLE_MS)continue;
     try{conn.send({t:'bye',why:'You did not drive for 10 minutes, so your seat was freed for someone else. Join again any time.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}}
 function netHostTick(now){netDropSilent(now);if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}if(now-ONL.lastSnap<15||!ONL.conns.size)return;ONL.lastSnap=now;const {B,H,V,base}=snapBuild();const n=base.n;   // every frame, up to 60 a second (30 until build 1.414: joiners drew fuel and the other robots a third further behind)
   for(const conn of ONL.conns.keys())if(conn.open&&now-(conn.routeAt||0)>3000){conn.routeAt=now;netRoute(conn.peerConnection,(r,w)=>{const c=ONL.conns.get(conn);if(c){c.route=r;c.why=r==='relay'&&['blocked','hidden','quiet'].includes(c.theirWhy)&&!['blocked','quiet'].includes(w)?c.theirWhy:w;}});}
@@ -6994,9 +7011,9 @@ function netChangeRobot(k,tries=0){if(!ROBOTS[k]||k===rkey())return;
 function netClientData(d,receivedAt){if(!d)return;
   if(d.t==='robotNo'){toast(String(d.why||'The host kept your robot').slice(0,80),true);const k=ROBOTS[d.robot]?d.robot:ROBOTS[ONL.robotWas]?ONL.robotWas:null;if(k&&SPLIT&&SPLIT.online&&k!==SPLIT.c[0].S.robot&&ctxSetRobot(SPLIT.c[0],k)){saveS();if(typeof syncMenu==='function')syncMenu();netUi();}return;}
   if(d.t==='wait'){if(ONL.pend){if(d.keep&&ONL.stage==='hello')ONL.stageT=performance.now();else netStage('hello',d.why||'Joining…');}return;}
-  if(d.t==='welcome'){try{netBegin('client');ONL.retryUntil=0;ONL.me=d.id;ONL.code=d.code;ONL.hostName=d.host||'Host';const A=SPLIT.c[0];A.netId=d.id;A.name=S.driverName||'Driver';
+  if(d.t==='welcome'){try{netBegin('client');ONL.retryUntil=0;ONL.watch=!!d.watch;ONL.view=null;document.body.classList.toggle('net-watch',ONL.watch);ONL.me=d.id;ONL.code=d.code;ONL.hostName=d.host||'Host';const A=SPLIT.c[0];A.netId=d.id;A.name=S.driverName||'Driver';
       if(S.alliance!==d.al||S.station!==d.st){const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;saveS();if(ch)rebuildRobots();ctxSave(A);}netSay('');netUi();syncMenu();
-      if(d.m){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
+      if(d.m||ONL.watch){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
   if(d.t==='bye'){const m=d.why||'The host refused the connection.';ONL.retryUntil=0;const live=netLive();netLeave(true);netSay(m);if(live){toast(m,true);if(!menuOpen)openMenu();nav('online');}return;}
   if(d.t==='brb'){ONL.retryUntil=Date.now()+120000;ONL.retryCode=ONL.code;toast((ONL.hostName||'The host')+' is changing robots. Reconnecting…');return;}
   if(d.t==='roster'){ONL.roster=d.r||[];ONL.fouls=d.fouls!==false;if(SPLIT)for(const c of SPLIT.c.slice(1)){const r=ONL.roster.find(x=>x.id===c.netId);if(r)c.name=r.name;}netUi();return;}
@@ -7076,7 +7093,8 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt);
   if(now-(ONL.drvAt||0)>1000&&ONL.host&&ONL.host.open&&SPLIT){ONL.drvAt=now;const k=JSON.stringify(netDrvOf(SPLIT.c[0].S));if(k!==ONL.drvSent){if(ONL.drvSent)netSend({t:'pref',drv:netDrvOf(SPLIT.c[0].S)});ONL.drvSent=k;}}
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
-  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length){/* the fuel on board is weight here too, as on the host (stepMech): predicted empty, a full hopper (48 fuel, +10 kg on a 59 kg robot)
+  if(ONL.watch){const A=SPLIT&&SPLIT.c[0];if(A){A.player.x=A.player.y=-40;A.player.vx=A.player.vy=A.player.w=0;if(A.mesh)A.mesh.visible=false;}}
+  if(SPLIT&&!menuOpen&&!paused&&ONL.snaps.length&&!ONL.watch){/* the fuel on board is weight here too, as on the host (stepMech): predicted empty, a full hopper (48 fuel, +10 kg on a 59 kg robot)
        pulled away 15 % harder on this page than the host's copy on every start and turn */
     {const P=player,n=hasMech()?(RS.held||0):0;P.m=S.mass+n*BALL_M;P.I=S.moi+n*BALL_M*0.07;}
     const n=Math.round(dt*ONL.rate/PH);for(let i=0;i<n;i++){ONL.pv=now-(n-1-i)*PH*1000;netPredictStep();}
@@ -7085,7 +7103,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt)
      once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
      13 cm off and the robot was pulled back (rubber-banding). Small stick movements keep the 33 ms rhythm */
   const jump=(()=>{const z0=menuOpen&&!window.__ap,L=ONL.inLast;if(z0||!L)return false;return Math.abs(stick.lx-L[0])>0.05||Math.abs(stick.ly-L[1])>0.05||Math.abs(stick.rx-L[2])>0.05||(+!!stick.a)!==L[3]||(+!!stick.b)!==L[4]||(+!!RS.want)!==L[5]||(+!!RS.shoot)!==L[6]||(+!!RS.eject)!==L[7]||(+!!RS.retract)!==L[8];})();
-  if(ONL.host&&ONL.host.open&&(now-ONL.lastIn>33||jump)){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
+  if(ONL.host&&ONL.host.open&&!ONL.watch&&(now-ONL.lastIn>33||jump)){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
     // rounded to 0.001 and sent when they change, else every 100 ms to keep the host's copy fresh
     const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0,cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
     // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
@@ -7100,7 +7118,7 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt)
   // Remote robots and loose fuel share one buffered host timeline. Leading robots alone predicted them through
   // fuel/walls and made a later contact snapshot pull them back. Local drivetrain prediction remains immediate.
   const ext=0;
-  netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.me,now,dt,Q);}
+  netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.watch?-1:ONL.me,now,dt,Q);if(ONL.watch){const A=SPLIT.c[0];if(A.mesh)A.mesh.visible=false;}}
 /* this page's own intake answers the button at once. The host moves it (and everything it touches); its picture here is
    the host's, ~100-150 ms late. So when the intake button is pressed or let go, the intake starts moving on this screen
    right away at the speed the host last moved it, and the host's own motion takes over as it arrives. What a press and a
@@ -7477,7 +7495,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
-function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;
+function netLeave(quiet){const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
   if(ONL.lookup){clearTimeout(ONL.lookup.timer);ONL.lookup=null;}
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
@@ -7668,7 +7686,8 @@ document.querySelectorAll('#onRob button').forEach(b=>b.onclick=()=>{if(ONL.pend
 document.querySelectorAll('#lbyRobs button').forEach(b=>b.onclick=()=>netChangeRobot(b.dataset.k));
 document.querySelectorAll('#onAll button').forEach(b=>b.onclick=()=>{if(ONL.pend||netLive())return;const t=document.querySelector('#spAll [data-al="'+b.dataset.al+'"]');if(t)t.click();syncMenu();drawStart();});
 document.querySelectorAll('#onSt [data-st]').forEach(b=>b.onclick=()=>{if(ONL.pend||netLive())return;setStation(+b.dataset.st);syncMenu();drawStart();});
-$('netHost').onclick=()=>netHostAuto();$('netJoin').onclick=()=>netJoin($('netCodeIn').value);
+$('netHost').onclick=()=>netHostAuto();$('netJoin').onclick=()=>{ONL.wantWatch=false;netJoin($('netCodeIn').value);};$('netWatch').onclick=()=>{ONL.wantWatch=true;netJoin($('netCodeIn').value);};
+addEventListener('keydown',e=>{if(e.key==='Tab'&&ONL.watch&&!menuOpen){e.preventDefault();netWatchNext();}});
 $('netCodeIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')netJoin($('netCodeIn').value);});
 $('netCodeIn').addEventListener('input',e=>{const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(v!==e.target.value)e.target.value=v;});
 $('netCancel').onclick=()=>{netLeave();netSay('Stopped.');};
@@ -7778,7 +7797,7 @@ function roomsUi(){const el=$('netRooms');if(!el)return;const L=ROOMS.list;
   if(!L){el.innerHTML=`<div class="mhint">${ROOMS.err?'Could not load the room list. You can still join with a code.':'Looking for rooms…'}</div>`;return;}
   if(!L.length){el.innerHTML='<div class="mhint">No open rooms right now. Host one, or join with a code.</div>';return;}
   el.innerHTML=L.map(r=>{const full=r.drivers>=r.max,c=esc(String(r.code).slice(0,4));return `<div class="netroom" role="listitem"><b class="c">${c}</b><span class="h">${esc(r.host)}${r.ws?' · server':''}</span><span class="d">${+r.drivers}/${+r.max} drivers${r.match?' · match running':''}</span><button data-code="${c}"${full?' disabled':''}>${full?'Full':'Join'}</button></div>`;}).join('');
-  el.querySelectorAll('button[data-code]').forEach(b=>b.onclick=()=>{$('netCodeIn').value=b.dataset.code;netJoin(b.dataset.code);});}
+  el.querySelectorAll('button[data-code]').forEach(b=>b.onclick=()=>{$('netCodeIn').value=b.dataset.code;ONL.wantWatch=false;netJoin(b.dataset.code);});}
 function roomsPublish(force){if(ONL.role!=='host'||!ONL.code)return;
   if(!roomsPubOn()){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
   const n=netRosterNow().length,sig=[ONL.code,S.driverName,n,match.on].join('|'),now=performance.now();
@@ -7870,5 +7889,31 @@ if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA
 loadRobotModels();
 setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
+/* ---- Netcode rewrite, stage 1 (docs/NETCODE_REWRITE.md): save and restore the whole simulation ----
+   Rollback netcode re-runs the last moments of the match whenever another driver's controls arrive late, so the whole simulated
+   state must be captured and put back exactly. simSave() copies everything the physics reads (robot, mechanisms, battery,
+   stick, every fuel, the clocks), keeping shared references (a fuel held by the robot is the same object in both lists);
+   simLoad() puts it back into the live objects. Meshes, materials and the DOM are not state (they are redrawn from it).
+   tests/determinism.mjs: after simLoad, the same controls give the same match bit for bit (robots and fuel). Single player
+   only so far; the per-driver contexts of a room (SPLIT) come in stage 2. */
+const simPlain=o=>{const p=Object.getPrototypeOf(o);return p===Object.prototype||p===null;};
+function simClone(v,seen){if(v===null||typeof v!=='object')return typeof v==='function'?undefined:v;const h=seen.get(v);if(h!==undefined)return h;
+  if(Array.isArray(v)){const a=new Array(v.length);seen.set(v,a);for(let i=0;i<v.length;i++)a[i]=simClone(v[i],seen);return a;}
+  if(ArrayBuffer.isView(v)){const a=v.slice();seen.set(v,a);return a;}
+  if(v instanceof Map){const m=new Map();seen.set(v,m);for(const [k,x] of v)m.set(k,simClone(x,seen));return m;}
+  if(v instanceof Set){const m=new Set(v);seen.set(v,m);return m;}
+  if(v.isQuaternion||v.isVector3){const q=v.clone();seen.set(v,q);return q;}
+  if(!simPlain(v))return v;const o={};seen.set(v,o);for(const k in v)o[k]=simClone(v[k],seen);return o;}
+// objects restored in place (the code holds on to them), then lists and typed arrays restored in place: the fuel contact grid keeps
+// working lists between its steps (GLP: the fuel as the last step left it, read by fuel in the air), and the hub its lane timers
+const simRoots=()=>({player,RS,battery,stick,GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T});
+const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
+function simSave(){const seen=new Map();return {r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,seedR,rem:SIM_REM};}
+function simLoad(s){const seen=new Map(),c=simClone(s.r,seen),R0=simRoots();for(const k in R0){const t=R0[k];for(const q of Object.keys(t))delete t[q];Object.assign(t,c[k]);}
+  balls=simClone(s.balls,seen);   // before the lists: they point at the same fuel
+  {const L=simLists(),cl=simClone(s.l,seen);for(const k in L){const t=L[k],src=cl[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}}
+  {const T=simTyped();for(const k in T)T[k].set(s.t[k]);}GORD=s.gord.slice();GKEY=s.gkey.slice();
+  {const h=simClone(s.hub,seen);HUB_COLQ.clear();for(const [q,v] of h)HUB_COLQ.set(q,v);}
+  simTime=s.simTime;tick=s.tick;seedR=s.seedR;SIM_REM=s.rem;}
 window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>

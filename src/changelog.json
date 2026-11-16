@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-11-16",
+  "title": "Watch a room, see-through camera setting",
+  "items": [
+   "Watch a room without a robot: type the room code and press Watch (next to Join). You take no driver station and do not count toward the six drivers. Your camera follows a driver: Tab switches driver, C switches camera. Up to six people can watch a room.",
+   "New setting: See through what is in the way (Settings, Graphics). Chase view (as before), All views (from the driver station too, the hub, tower, trench, outpost or depot between you and your robot is left out of the picture), or Off.",
+   "Online play: work has started on new netcode like FRS's, where every computer runs the same match and only the controls travel. First step done under the hood (the whole match can now be saved and put back exactly, and re-runs come out identical). Nothing changes in how online plays yet."
+  ]
+ },
+ {
   "date": "2026-11-14",
   "title": "Community robots ready at once, smoother intake",
   "items": [
