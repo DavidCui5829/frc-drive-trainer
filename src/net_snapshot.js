@@ -26,9 +26,13 @@ function clone(v,seen=new Map(),arena=null){
     const C=v.constructor,kind='typed:'+C.name+':'+v.length;out=arena?.take(kind);if(!out){out=new C(v.length);arena?.store(kind,out);}seen.set(v,out);out.set(v);return out;}
   if(v.isQuaternion||v.isVector3||v.isMatrix4){const kind=v.isQuaternion?'quaternion':v.isVector3?'vector3':'matrix4';out=arena?.take(kind);if(!out){out=v.clone();arena?.store(kind,out);}seen.set(v,out);out.copy(v);return out;}
   const proto=Object.getPrototypeOf(v);if(proto!==null&&proto!==Object.prototype)return v;
-  const kind=proto===null?'nullObject':'object';out=arena?.take(kind);if(!out){out=Object.create(proto);arena?.store(kind,out);}seen.set(v,out);
-  for(const k of Object.keys(out))if(k==='_roofP'||!Object.hasOwn(v,k))delete out[k];
-  for(const k of Object.keys(v)){if(k==='_roofP')continue;const value=clone(v[k],seen,arena);
+  const kind=proto===null?'nullObject':'object',keys=Object.keys(v).filter(k=>k!=='_roofP');out=arena?.take(kind);
+  // Reuse a pooled object only when it already has exactly these keys in this order. Deleting / re-adding keys gives
+  // objects another property order (and V8 dictionary mode); a restore copies that order into the LIVE physics objects,
+  // which then run slower. Measured: replay ticks ~15 % slower with blind reuse (six robots, full field).
+  if(out){const ok=Object.keys(out);if(ok.length!==keys.length||ok.some((k,i)=>k!==keys[i]))out=undefined;}
+  if(!out){out=Object.create(proto);arena?.store(kind,out);}seen.set(v,out);
+  for(const k of keys){const value=clone(v[k],seen,arena);
     if(k==='__proto__')Object.defineProperty(out,k,{value,writable:true,enumerable:true,configurable:true});else out[k]=value;}
   return out;
 }

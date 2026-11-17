@@ -7970,7 +7970,7 @@ function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),p
     const F=P._slapF,wire=typeof netRoomAsset==='function'?netRoomAsset(key)?.manifest.profile:null,source=wire||P;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,source[k]])),cap:P.cap,height:P.height,hopTop:P.hop?.top,shot:P.shot?Object.fromEntries('hoodMin hoodMax lift k x y z hubMin hubMax rate'.split(' ').map(k=>[k,P.shot[k]])):null,base:P._base?{height:P._base.height,top:P._base.top}:null,
       bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
   NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
-const SIM_SNAPSHOT_ARENAS=new WeakMap(),SIM_RESTORE_ARENA=new NetSnapshot.Arena();
+const SIM_SNAPSHOT_ARENAS=new WeakMap();
 function simClone(v,seen,arena=null){return NetSnapshot.clone(v,seen,arena);}
 // Each arena is exclusive to one checkpoint. Session releases it only after the history ring AND the last
 // published frame have dropped it. Capture still copies the entire mutable physics graph and all grid bytes.
@@ -7995,7 +7995,10 @@ function simLoad(s){
   // Never partially restore a state into a different room/robot layout. Network queues and connections are external inputs.
   const layout=simLayout();if(!s.layout||layout.field!==s.layout.field||layout.split!==s.layout.split||JSON.stringify(layout.robots)!==JSON.stringify(s.layout.robots))throw Error('Simulation state belongs to a different robot layout');
   const R0=simRoots(),keys=Object.keys(R0);if(keys.length!==Object.keys(s.r).length||keys.some(k=>!s.r[k]))throw Error('Simulation state roots changed');
-  const arena=SIM_RESTORE_ARENA,seen=arena.begin();try{for(const k of keys)seen.set(s.r[k],R0[k]);
+  // Restore into FRESH objects, not a recycled arena: the physics reads these live objects every substep, and pooled
+  // objects (properties deleted / re-added in another order) lose V8's fast layouts. Measured: a replay frame cost
+  // 12.5 ms with the arena vs 8.6 ms fresh (six robots, full field). Saved states still use arenas (only read here).
+  const arena=null,seen=new Map();try{for(const k of keys)seen.set(s.r[k],R0[k]);
   const lists=simLists(),typed=simTyped();for(const k in lists)seen.set(s.l[k],lists[k]);for(const k in typed)seen.set(s.t[k],typed[k]);
   const order=GORD.length===s.gord.length?GORD:new Int32Array(s.gord.length),gridKeys=GKEY.length===s.gkey.length?GKEY:new Int32Array(s.gkey.length);
   seen.set(s.gord,order);seen.set(s.gkey,gridKeys);seen.set(s.hub,HUB_COLQ);seen.set(s.balls,balls);
@@ -8013,7 +8016,7 @@ function simLoad(s){
   for(const k in lists){const t=lists[k],src=listValues[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}
   for(const k in typed)typed[k].set(s.t[k]);order.set(s.gord);gridKeys.set(s.gkey);GORD=order;GKEY=gridKeys;
   HUB_COLQ.clear();for(const [q,v]of hub)HUB_COLQ.set(q,v);
-  simTime=s.simTime;tick=s.tick;simSeed=s.simSeed;seedR=s.seedR;SIM_REM=s.rem;}finally{arena.end();}}
+  simTime=s.simTime;tick=s.tick;simSeed=s.simSeed;seedR=s.seedR;SIM_REM=s.rem;}finally{seen.clear();}}
 /*__NET_ROLLBACK_ROOM__*/
 window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>

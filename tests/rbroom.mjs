@@ -35,13 +35,14 @@ const drive=i=>{window.__ap=()=>{const t=performance.now()/1000+i;RS.want=true;R
 for(let i=0;i<P.length;i++)await P[i].page.evaluate(drive,i);
 await H.page.evaluate(()=>{if(!match.on)document.getElementById('netMatch')?.click();if(!match.on)$('b-match').click();if(menuOpen)closeMenu();});
 
+for(const x of P)await x.page.evaluate(()=>{window.__rbDebug=true;});   // keep packed copies of checked states, to diff a mismatch
 for(const x of P)await x.page.waitForFunction(()=>NETROOM?.phase==='running'&&NETROOM.session.head>20,null,{timeout:120000});
 for(const x of P)await x.page.evaluate(()=>{window.__stops=[];const fail=window.netRoomFail,stop=window.netRoomStop;
   window.netRoomFail=w=>{__stops.push('fail:'+w);return fail(w);};
   window.netRoomStop=()=>{const R=NETROOM;if(R)__stops.push(JSON.stringify({head:R.session?.head,clock:Math.floor((performance.now()-R.startAt)/20),slow:R.slowSince?Math.round(performance.now()-R.slowSince):null,worst:R.session?.stats.worstMs|0,yields:R.session?.stats.yields,rew:R.session?.stats.rewinds,busy:R.session?+(R.session.stats.totalMs/(performance.now()-R.startAt)).toFixed(2):null,conf:R.session?.confirmed,hidden:document.hidden}));return stop();};});
 const t0=Date.now();await H.page.waitForTimeout(SECS*1000);
-{const mm=await J[0].page.evaluate(()=>{const m=NETROOM?.firstMismatch;return m?{f:m.f,wire:NetState.pack(m.state)}:null;});
- if(mm){const hw=await H.page.evaluate(f=>{const st=NETROOM?.sentChecks?.get(f);return st?NetState.pack(st):null;},mm.f);
+{const mm=await J[0].page.evaluate(()=>{const m=NETROOM?.firstMismatch;return m?{f:m.f,wire:m.wire}:null;});
+ if(mm){const hw=await H.page.evaluate(f=>{return NETROOM?.sentChecks?.get(f)||null;},mm.f);
   const dec=w=>JSON.parse(w),a=dec(mm.wire),b=hw&&dec(hw);console.log('MISMATCH frame',mm.f,'host state',!!b);
   if(b){const out=[];const walk=(x,y,p,d)=>{if(out.length>25||d>40)return;if(JSON.stringify(x)===JSON.stringify(y))return;
       if(Array.isArray(x)&&Array.isArray(y)&&x.length===y.length&&typeof x[0]!=='string'){for(let i=0;i<x.length;i++)walk(x[i],y[i],p+'['+i+']',d+1);return;}
