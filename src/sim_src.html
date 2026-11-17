@@ -1935,7 +1935,7 @@ const NET_PUSH_OPTIONS={kinematicB:false,positionOnly:true};
    toward it at that drivetrain's acceleration (0.87 mu g at a standstill, falling off toward top speed: the measured drive
    gives 9.9 m/s^2 and 0.39 s to 3 m/s for the 5829; this model 0.44 s), as FRS's rollback does by holding the other
    driver's last input. It was carried at constant velocity: a robot braking or starting showed up to ~10 cm off. */
-const NET_WATCH_MAX=6,NET_CMD_MARK=7777,NET_SP_MARK=7779;
+const NET_WATCH_MAX=6;const NET_CMD_MARK=7777,NET_SP_MARK=7779;
 /* Rollback for the other robots (2026-11-13, experimental: Settings -> Rollback other robots). Each robot's row also carries its
    four swerve modules' commands (target angle, speed, voltage: what its robot code asked for). On each host update this page
    puts every other robot back to the host's state at that moment and re-runs it to now through the real drivetrain physics
