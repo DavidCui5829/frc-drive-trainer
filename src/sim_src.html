@@ -2237,7 +2237,7 @@ function intakeRelease(o){o.reject=false;o.stuckT=0;o.prBest=null;const b=player
   Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry+(o.hvx||0)*c-(o.hvy||0)*s,vy:b.vy+(b.w||0)*rx+(o.hvx||0)*s+(o.hvy||0)*c,vz:o.hvz||0,from:b,fromT:simTime,sl:0});}   // rolled back out of the mouth like an outtake: it leaves the intake before it meets the robot again (released inside the arm, it was shoved out to the front and kicked up)
 function intakeLooseContact(o){if(!RS.intakeQ.length)return;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,x=dx*c+dy*s,y=-dx*s+dy*c,w=b.w||0;
   const a={hx:x,hy:y,hz:o.z-(b.tz||0),hvx:(o.vx-b.vx)*c+(o.vy-b.vy)*s+w*y,hvy:-(o.vx-b.vx)*s+(o.vy-b.vy)*c-w*x,hvz:o.vz||0};let hit=false;
-  for(const q of RS.intakeQ)hit=RobotIntake.fuelContact(a,q,o.st==='floor')||hit;if(!hit)return;
+  const T=intakeThroat();for(const q of RS.intakeQ)if(RobotIntake.fuelContact(a,q,o.st==='floor')){hit=true;if(T)RobotIntake.confine(q,T);}if(!hit)return;
   const rx=a.hx*c-a.hy*s,ry=a.hx*s+a.hy*c;o.x=b.x+rx;o.y=b.y+ry;o.z=(b.tz||0)+a.hz;o.vx=b.vx-w*ry+a.hvx*c-a.hvy*s;o.vy=b.vy+w*rx+a.hvx*s+a.hvy*c;o.vz=a.hvz;o.sl=0;
 }
 function intakeStorageClear(o){return slapClear(o.hx,o.hy,o.hz);}
@@ -2266,7 +2266,8 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     if(o.reject&&RobotIntake.progress(o,T)<-0.02){intakeRelease(o);Q.splice(i--,1);continue;}   // out of the mouth onto the carpet
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
     shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
-    for(let j=i+1;j<Q.length;j++)RobotIntake.fuelContact(o,Q[j]);
+    for(let j=i+1;j<Q.length;j++)if(RobotIntake.fuelContact(o,Q[j]))RobotIntake.confine(Q[j],T);
+    RobotIntake.confine(o,T);   // pile/channel contacts cannot push a captured ball through its lower guide
     const inside=intakeWithinHopper(o),canIn=inside&&o.hx<T.ax-R&&RS.capTok>=1&&intakeStorageClear(o);
     // The channel is one fuel high (the upper roller above it) and ends at the hopper: fuel lifted by the fuel behind it
     // stays under the roller, and fuel that cannot be handed in (hopper full or the spot taken) waits at the end. Both
@@ -3271,7 +3272,10 @@ function stepBallsRebuilt(dt0,full){
             if(q<p)fuelPair(c,a,pass,R2);else fuelPair(a,c,pass,R2);}}}}
     // Airborne fuel queries this grid between full steps. It must index the final, separated floor positions.
     fuelGrid(n,true);}
-  if(full){const idt=1/(dt0*2);for(let i=0;i<STK_O.length;i++){const o=STK_O[i],cz=o.z-STK_P[i*3+2];o.vx+=(o.x-STK_P[i*3])*idt*0.5;o.vy+=(o.y-STK_P[i*3+1])*idt*0.5;if(cz>0&&o.vz<0)o.vz=0;}STK_O.length=0;STK_P.length=0;}
+  // Position projection repairs penetration; it is not another impulse. Converting that repair into velocity
+  // after fuelOnFuel already solved the contact pumped energy into crowded stacks (and back out of an intake).
+  // Gravity's tangential component in fuelOnFuel still rolls supported fuel off a slope naturally.
+  if(full){for(let i=0;i<STK_O.length;i++){const o=STK_O[i],cz=o.z-STK_P[i*3+2];if(cz>0&&o.vz<0)o.vz=0;}STK_O.length=0;STK_P.length=0;}
   // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
   // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
   if(full)for(const o of GL){if(Math.min(o.x,L-o.x,o.y,W-o.y)>0.35&&(!sd||sdfAt(sd,o.x,o.y)>0.35))continue;   // only near a wall or obstacle: a pile in the open gives way
@@ -6594,7 +6598,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const NET_RB_CAP=6;   // 6: fuel contact wake scheduling / refreshed contact grid; never mix different physics in rollback
+const NET_RB_CAP=7;   // 7: passive stacked-fuel projection; never mix different contact physics in rollback
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay

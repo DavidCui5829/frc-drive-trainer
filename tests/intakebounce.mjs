@@ -3,7 +3,7 @@
 // end stop: fuel released from the channel at the rollers' speed went up 6.5 m/s over a full 5829's net and 3 m/s in
 // front of 9995's intake.                                                        node tests/intakebounce.mjs <dist>
 import { chromium } from 'playwright';
-const VENDOR=new URL('./vendor',import.meta.url).pathname,dir=(await import('node:path')).resolve(process.argv[2]||'dist');const R={},errs=[];for(const robot of ['5829','9995']){
+const VENDOR=new URL('./vendor',import.meta.url).pathname,dir=(await import('node:path')).resolve(process.argv[2]||'dist');const R={},errs=[];for(const robot of (process.argv[3]||'5829,9995').split(',')){
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:600,height:400}});
 p.on('pageerror',e=>errs.push(robot+': '+e.message));
 const LIBS=['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'];

@@ -11,6 +11,17 @@ for(const [bx,bz] of [[.343,.45],[.349,.315],[.322,.3]]){
 }
 const loose={hx:.51,hy:0,hz:.075,hvx:-.6,hvy:0,hvz:0},waiting={hx:.46,hy:0,hz:.195,hvx:0,hvy:0,hvz:0};assert.ok(I.fuelContact(loose,waiting,true));assert.equal(loose.hz,.075);assert.equal(loose.hvz,0);assert.ok(waiting.hx<.46&&waiting.hz>.195&&waiting.hvx<0&&waiting.hvz>0);
 const a={hx:0,hy:0,hz:0,hvx:1,hvy:0,hvz:0},b={hx:.14,hy:0,hz:0,hvx:0,hvy:0,hvz:0};I.fuelContact(a,b);assert.ok(Math.abs(a.hvx+b.hvx-1)<1e-12);assert.ok(Math.abs(b.hx-a.hx-.15)<1e-12);
+// Actual 9995 regression: contact pressure put admitted fuel 3.5 cm below its sloping guide. It was then
+// classified as outside and released halfway up the intake. Repair only normal penetration/closing speed.
+{
+ const T=I.channel({ax:.64175,az:.075,bx:.322,bz:.3,y0:-.265,y1:.265}),o={hx:.4204489919129706,hy:.08248729208260147,hz:.1876981436626908,hvx:-5.1880769408079095,hvy:.12832843553374346,hvz:.9425798528625446};
+ assert.equal(I.near(o,T),false);const p=I.progress(o,T),along=o.hvx*T.ux+o.hvz*T.uz,energy=o.hvx**2+o.hvy**2+o.hvz**2;
+ assert.ok(I.confine(o,T));assert.ok(I.near(o,T),'pressure cannot become a false channel exit');
+ assert.ok(Math.abs(I.height(o,T)+I.SQUEEZE)<1e-12);assert.ok(Math.abs(I.progress(o,T)-p)<1e-12,'guide correction cannot teleport along the intake');
+ assert.ok(Math.abs(o.hvx*T.ux+o.hvz*T.uz-along)<1e-12,'roller-direction velocity is preserved');
+ assert.ok(o.hvx**2+o.hvy**2+o.hvz**2<=energy+1e-12,'passive guide cannot add energy');
+ const escaped={hx:T.ax+.2,hy:0,hz:.075,hvx:1,hvy:0,hvz:0},before={...escaped};assert.equal(I.confine(escaped,T),false);assert.deepEqual(escaped,before,'fuel physically past the mouth remains free');
+}
 // Roller traction converges to surface speed, with finite acceleration; it must also brake fuel faster than the roller.
 for(const drive of [4,5.3,6.5])for(const initial of [0,2*drive+3]){
  const T=I.channel({ax:1,az:.075,bx:0,bz:.075,y0:-.24,y1:.24}),o={hx:.9,hy:0,hz:.075,hvx:-initial,hvy:0,hvz:0};

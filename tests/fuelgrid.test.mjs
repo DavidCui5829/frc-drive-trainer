@@ -23,18 +23,29 @@ function reference(rows,steps){const c=vm.createContext({});vm.runInContext('con
 function create(block){const c=vm.createContext({});vm.runInContext('const BALL_R=.075;'+globals+`;const trace=[],pair=fuelPair;
 fuelPair=(a,b,pass,r)=>{if(a.id!==undefined&&b.id!==undefined)trace.push([a.id,b.id,pass]);return pair(a,b,pass,r);};
 function contacts(){const full=true,dt0=0.002;`+block+`};globalThis.run=(rows,steps)=>{trace.length=0;GL.length=0;GL.push(...rows);for(let i=0;i<steps;i++)contacts();return JSON.stringify(GL);};
-globalThis.trace=trace;globalThis.finalGrid=()=>GL.every((o,i)=>GKEY[i]===Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1))*GH+Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)))&&GLP.every((o,i)=>o===GL[i]);`,c);
-  c.run.trace=c.trace;c.run.finalGrid=c.finalGrid;return c.run;}
+globalThis.trace=trace;globalThis.finalGrid=()=>GL.every((o,i)=>GKEY[i]===Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1))*GH+Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)))&&GLP.every((o,i)=>o===GL[i]);
+globalThis.stack=rows=>{STK_O.length=STK_P.length=0;for(const o of rows)if(o.z>.095){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}return run(rows,1);};
+globalThis.support=fuelOnFuel;`,c);
+  c.run.trace=c.trace;c.run.finalGrid=c.finalGrid;c.run.stack=c.stack;c.run.support=c.support;return c.run;}
 const actual=create(block);
 // A sleeping ball earlier in cell order wakes when the moving rightmost ball hits it. On pass 1 it must
 // contact the sleeping ball on its left, without waiting for the next fuel step. The previous schedule missed it.
 const wake=[{id:0,x:1.01,y:1,z:.075,vx:0,vy:0,sl:1},{id:1,x:1.15,y:1,z:.075,vx:0,vy:0,sl:1},{id:2,x:1.29,y:1,z:.075,vx:-1,vy:0,sl:0}];
 const awake=JSON.parse(actual(wake,1));assert.ok(actual.trace.some(([a,b,pass])=>a===0&&b===1&&pass===1),'newly woken earlier ball must contact its other neighbour in the next pass');
 assert.equal(awake[0].sl,0,'the contact chain wakes the next sleeping ball');assert.ok(awake[0].vx<0,'normal impulse reaches the next ball during this solve');assert.ok(actual.finalGrid(),'final grid indexes separated positions');
+// No forces or initial velocities: resolving an overlapping supported pile must not manufacture kinetic energy.
+// The removed position/dt feedback gave a resting upper ball horizontal speed solely from the penetration repair.
+const resting=JSON.parse(actual.stack([{x:1,y:1,z:.18,vx:0,vy:0,vz:0,sl:0},{x:1.1,y:1,z:.075,vx:0,vy:0,vz:0,sl:0}]));
+assert.ok(resting.some(o=>o.x!==1&&o.x!==1.1),'fixture exercises position repair');
+assert.ok(resting.every(o=>o.vx===0&&o.vy===0&&o.vz===0),'position-only stack repair must add no velocity');
+// Removing that feedback must preserve gravity-driven rolling off a ball, rather than freezing the supported fuel.
+const lower={x:0,y:0,z:.075,vx:0,vy:0,vz:0},upper={x:.035,y:0,z:.075+Math.sqrt(.15**2-.035**2),vx:0,vy:0,vz:0};
+for(let i=0;i<50;i++){upper.vz-=9.81*.004;upper.x+=upper.vx*.004;upper.z+=upper.vz*.004;actual.support(upper,lower,0);}
+assert.ok(upper.x>.045&&upper.vx>0,'tangential gravity still rolls fuel off its support');
 let seed=34821;const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;};
 let cases=0;
 for(const n of [0,1,2,4,40,456,1400,0,8,456])for(let trial=0;trial<6;trial++){
  const rows=[];for(let i=0;i<n;i++){const crowded=trial%2===0;rows.push({x:random()*(crowded?1.2:17)-.2,y:random()*(crowded?1.2:8.5)-.2,vx:(random()-.5)*3,vy:(random()-.5)*3,sl:random()>.5?1:0});}
  const expected=reference(structuredClone(rows),4),result=actual(structuredClone(rows),4);assert.equal(result,expected,`sparse grid differs from the plain reference for ${n} fuel, trial ${trial}`);assert.ok(actual.finalGrid(),`stale grid after ${n} fuel, trial ${trial}`);cases++;
 }
-console.log(`PASS sparse fuel grid: wake-chain regression, final-position indexing and ${cases} exact per-pass reference comparisons, including empty/reset/growth ERRORS []`);
+console.log(`PASS sparse fuel grid: passive stack projection, gravity-driven roll-off, wake chain, final indexing and ${cases} exact reference comparisons ERRORS []`);

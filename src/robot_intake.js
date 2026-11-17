@@ -23,6 +23,14 @@ function contact(o,T,dt,active,surfaceSpeed){const p=progress(o,T),h=height(o,T)
   const gripped=active&&h<R;if(gripped){const v=o.hvx*T.ux+o.hvz*T.uz,dv=Math.max(-PULL_ACCEL*dt,Math.min(PULL_ACCEL*dt,surfaceSpeed-v));o.hvx+=T.ux*dv;o.hvz+=T.uz*dv;}
   return h<=.003||gripped;
 }
+// Neighbour fuel can press a captured ball through the channel between integrator steps. Reapply its
+// real lower/upper guide immediately after those contacts; otherwise near() mistakes penetration for
+// an exit and releases a ball halfway up the intake. Only the blocked normal changes, never progress.
+function confine(o,T){const p=progress(o,T);if(p<-.035||p>T.length+.025||o.hy<T.y0-R||o.hy>T.y1+R)return false;
+  const h=height(o,T),roof=R+.02,low=h<=-SQUEEZE,high=h>=roof;if(!low&&!high)return false;
+  const d=(low?-SQUEEZE:roof)-h;o.hx+=T.nx*d;o.hz+=T.nz*d;
+  const vn=(o.hvx||0)*T.nx+(o.hvz||0)*T.nz;if(low&&vn<0||high&&vn>0){o.hvx-=T.nx*vn;o.hvz-=T.nz*vn;}return true;
+}
 // Loose fuel still pushes fuel waiting at the entrance. The carpet removes the grounded ball's vertical degree of
 // freedom from contact mass and correction, so it transmits pressure without being pushed below the floor.
 function fuelContact(a,b,grounded=false,pile=false){const dx=a.hx-b.hx,dy=a.hy-b.hy,dz=a.hz-b.hz,d=Math.hypot(dx,dy,dz),D=2*R;if(d>=D||d<1e-8)return false;
@@ -38,5 +46,5 @@ function fuelContact(a,b,grounded=false,pile=false){const dx=a.hx-b.hx,dy=a.hy-b
 function limitMotion(travel,depthAt){const base=depthAt(0,Infinity),limit=Math.max(base,.001),steps=Math.max(1,Math.ceil(Math.abs(travel)/.01));let safe=0;
   for(let i=1;i<=steps;i++){const u=i/steps;if(depthAt(u,limit)<=limit){safe=u;continue;}let lo=safe,hi=u;for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(depthAt(mid,limit)<=limit)lo=mid;else hi=mid;}return lo;}return 1;
 }
-G.RobotIntake={channel,progress,height,atInlet,near,contact,fuelContact,limitMotion,R,SQUEEZE};
+G.RobotIntake={channel,progress,height,atInlet,near,contact,confine,fuelContact,limitMotion,R,SQUEEZE};
 })(globalThis);
