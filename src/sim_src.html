@@ -3141,11 +3141,23 @@ const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32
    as on top of another (level pairs stay in the plane, as before). */
 const FUEL_STACK_Z=0.02,GLP=[],STK_O=[],STK_P=[];
 const GAWK=[],GOFF9=GOFF9_;
+// Scratch membership is rebuilt at the start of EVERY pass, before any contact can wake a neighbour.
+// Mutable sleep timers cannot tell us whether that neighbour already had a turn in the current pass.
+let GWAKE=new Uint8Array(1024);
+function fuelGrid(n,reuse=false){if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);reuse=false;}
+  let changed=!reuse;for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;if(k!==GKEY[i])changed=true;GKEY[i]=k;}
+  if(!changed)return;
+  // Contacts move fuel across cell boundaries. Reindex only when a key changed; keep deterministic cell/index order.
+  for(const k of GACTIVE){GCUR[k]=0;GEND[k]=0;}GACTIVE.length=0;GBITS.fill(0);
+  for(let i=0;i<n;i++){const k=GKEY[i];GCUR[k]++;GBITS[k>>>5]|=1<<(k&31);}
+  let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
+  for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
+}
 function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
   const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a;if(d2<R2)fuelOnFuel(U,Lo,pass);
     if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<(2*BALL_R+0.02)**2)U.sl=0;   // the fuel under it moved: wake up
     return;}
-  if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)return;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(pass===0&&vn<0){const j2=-1.4*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;}}}   // (stacked fuel's positions before the contact passes live here, not on the fuel objects: extra properties on some fuel slowed every loop over fuel)
+  if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)return;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;if(a.sl>0.4)a.sl=0;if(c.sl>0.4)c.sl=0;}}}   // Later passes remove inward velocity passed on by neighbours, without applying restitution again.
 const FUEL_PILE_UP=0.10;   // a joiner predicts loose fuel up to 10 cm above the carpet; fuel resting on other fuel (12-13 cm up) follows the host
 function fuelOnFuel(u,l,pass){const dx=u.x-l.x,dy=u.y-l.y,dz=u.z-l.z,d2=dx*dx+dy*dy+dz*dz,R2=4*BALL_R*BALL_R;if(d2>=R2||d2<1e-10)return;
   const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=2*BALL_R-d;u.x+=nx*pen;u.y+=ny*pen;u.z+=nz*pen;if(pen>0.004)u.sl=0;
@@ -3237,23 +3249,18 @@ function stepBallsRebuilt(dt0,full){
     if(floorWalls(o,cor,sd,FUEL_WALL_GIVE)){PINNED.push(o);for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>PIN_SQ)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
     if(o.z>hz+BALL_R+FUEL_STACK_Z){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}GL.push(o);
   }
-  if(full){const n=GL.length;if(GORD.length<n){GORD=new Int32Array(n*2);GKEY=new Int32Array(n*2);}
-    // Visit occupied cells in bitset order, preserving the dense grid's exact contact order without sorting.
-    for(const k of GACTIVE){GCUR[k]=0;GEND[k]=0;}GACTIVE.length=0;GBITS.fill(0);
-    for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;GKEY[i]=k;GCUR[k]++;GBITS[k>>>5]|=1<<(k&31);}
-    let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
-    for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];   // the list this grid indexes (GL is refilled during the next step)
-    const R2=4*BALL_R*BALL_R;
-    /* three passes over the touching pairs, always in the same (grid) order; the bounce on the first only. One pass left a pushed
-       pile overlapping by up to a centimetre and depended on small differences, so the same pile ran differently on two machines.
-       Only from fuel that is awake (2026-11-13): each awake ball takes the 3x3 cells around it; a pair of awake balls is taken
-       once, from the one earlier in grid order; two sleeping balls are never visited (they were checked and then skipped: this
-       was ~40 % of all physics time with a robot driving through fuel) */
-    GAWK.length=0;for(let p=0;p<n;p++){const a=GL[GORD[p]];if(!(a.sl>0.4))GAWK.push(p);}
-    for(let pass=0;pass<3;pass++)for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
-      for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
-        for(let q=GSTART[nk];q<b1;q++){if(q===p)continue;const c=GL[GORD[q]];if(!(c.sl>0.4)&&q<p)continue;   // both awake: the earlier one takes it
-          if(q<p)fuelPair(c,a,pass,R2);else fuelPair(a,c,pass,R2);}}}}
+  if(full){const n=GL.length;fuelGrid(n);GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];
+    if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
+    // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
+    // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
+    for(let pass=0;pass<3;pass++){if(pass)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;
+      for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK.push(p);}
+      for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
+        for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
+          for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]];
+            if(q<p)fuelPair(c,a,pass,R2);else fuelPair(a,c,pass,R2);}}}}
+    // Airborne fuel queries this grid between full steps. It must index the final, separated floor positions.
+    fuelGrid(n,true);}
   if(full){const idt=1/(dt0*2);for(let i=0;i<STK_O.length;i++){const o=STK_O[i],cz=o.z-STK_P[i*3+2];o.vx+=(o.x-STK_P[i*3])*idt*0.5;o.vy+=(o.y-STK_P[i*3+1])*idt*0.5;if(cz>0&&o.vz<0)o.vz=0;}STK_O.length=0;STK_P.length=0;}
   // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
   // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
@@ -6583,7 +6590,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const NET_RB_CAP=5;   // 5: checkpoint v2, canonical CAD references, owned snapshot arenas (Codex) + per-room input delay in rbBoot (Claude)
+const NET_RB_CAP=6;   // 6: fuel contact wake scheduling / refreshed contact grid; never mix different physics in rollback
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
