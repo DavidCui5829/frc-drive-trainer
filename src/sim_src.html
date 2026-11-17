@@ -903,7 +903,7 @@ const $=id=>document.getElementById(id);
 /* ---------------- settings ---------------- */
 let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
-const simConfigOf=v=>Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));
+const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
 const DEFAULTS={robotShadow:'block',netRoomRollback:false,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
@@ -7944,12 +7944,12 @@ function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),p
   for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
   const contexts=SPLIT?[...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
   const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
-  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(c.S.robot),prefix='profile:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(prefix+':mechs',P.mechs);
+  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(prefix+':mechs',P.mechs);
     for(const [i,m]of (P.mechs||[]).entries())add(prefix+':mech:'+i,m);
     add(prefix+':hood',P._hoodProf);add(prefix+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
     const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=prefix+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
       if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
-    const F=P._slapF;if(hash)physical.push({id,config:simConfigOf(c.S),profile:Object.fromEntries(fields.map(k=>[k,P[k]])),base:P._base?{height:P._base.height,top:P._base.top}:null,
+    const F=P._slapF;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,P[k]])),base:P._base?{height:P._base.height,top:P._base.top}:null,
       bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
   NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
 const SIM_SNAPSHOT_ARENAS=new WeakMap(),SIM_RESTORE_ARENA=new NetSnapshot.Arena();
@@ -7966,7 +7966,7 @@ function simRelease(R,state){if(SIM_SNAPSHOT_ARENAS.has(state))(R.freeStates||(R
 function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T};
   if(SPLIT){ctxSave(CUR);for(const c of [...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i))){const id=c.netId??c.i;r['player:'+id]=c.player;r['RS:'+id]=c.RS;r['battery:'+id]=c.battery;r['stick:'+id]=c.stick;}}
   else Object.assign(r,{player,RS,battery,stick});return r;}
-const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S))])});
+const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S,!!SPLIT?.online))])});
 const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
 function simWriteState(out,seen,arena=null,layout=null){out.layout=layout||simLayout();out.roof=SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP};
   out.r=simClone(simRoots(),seen,arena);out.l=simClone(simLists(),seen,arena);out.t=simClone(simTyped(),seen,arena);out.hub=simClone(HUB_COLQ,seen,arena);

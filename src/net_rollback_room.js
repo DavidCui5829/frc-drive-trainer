@@ -24,13 +24,27 @@ function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map
   for(const id of R.session.players)for(let f=0;f<NET_ROOM_DELAY;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
   R.identities=new Map(SPLIT.c.map(c=>[c.netId,c.player]));
 }
+function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide:RS.slide,hoodDeg:RS.hoodDeg,turret:RS.turret},tur=(RS.tur||[]).map(t=>[t,t.hoodDeg,t.turret]);
+  // A host may already have an extended robot; a joiner starts stowed. Derive immutable geometry from the
+  // same canonical pose before binding asset IDs, then put every live actuator back exactly where it was.
+  try{RS.deploy=RS.push=RS.slide=0;RS.hoodDeg=RP.shot?.hoodMin??RS.hoodDeg;RS.turret=0;for(const [t]of tur){t.hoodDeg=RS.hoodDeg;t.turret=0;}
+    if(reset){delete RP._hoodProf;if(RP._interior||ROBOT3D?._riFields){delete RP._bodyTop;delete RP._intakeRestTop;delete RP._netMask;}}
+    RS.cadKey=null;cadFuelPose();slapField();hoodProfile(playerMesh);if(RP._interior)netMask();
+  }finally{Object.assign(RS,saved);for(const [t,h,r]of tur){t.hoodDeg=h;t.turret=r;}RS.cadKey=null;cadFuelPose();hoodPts();delete RS._roofP;RS._roofK=null;animateMechanisms(playerMesh);}
+  FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;
+}
+async function netRoomYield(){if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
+  return new Promise(resolve=>{if(typeof MessageChannel!=='function'){setTimeout(resolve,0);return;}const q=new MessageChannel();q.port1.onmessage=()=>{q.port1.close();q.port2.close();resolve();};q.port2.postMessage(0);});}
 async function netRoomPrepare(R){
-  // Build collision fields for each actual robot height on every participant, including clients that formerly only drew it.
-  for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){netInCtx(c,()=>{cadFuelPose();FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;slapField();hoodProfile(playerMesh);});}
   for(const c of SPLIT.c){if(NETROOM!==R)return;if(importedShooter(c.RP))await prepareImportedShooter(c.RP);if(NETROOM!==R)return;}
+  for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){if(NETROOM!==R)return;netInCtx(c,()=>{
+    // applyNet changes cap/hopper data. Give each driver its own mutable configuration, including drivers
+    // using the same robot with different legal practice settings. Geometry fields themselves stay shared.
+    const P=RP;RP={...P};if(P.hop)RP.hop={...P.hop};if(P.shot)RP.shot={...P.shot};if(P._base)RP._base={...P._base};ctxSave(c);applyNet();netRoomGeometry(true);
+  });await netRoomYield();}
   const q=[],seen=new Set();for(const c of SPLIT.c){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}
-  let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await new Promise(requestAnimationFrame);t=performance.now();}}
+  let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await netRoomYield();t=performance.now();}}
   if(NETROOM!==R)return;shotTable(.86,0,HP_SH);R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
 }
 function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;
@@ -45,7 +59,7 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   const R=netRoomCreate('r'+Date.now().toString(36)+'-'+(ONL.rbEpoch=(ONL.rbEpoch||0)+1));
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
     R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));netRoomSession(R);
-    const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S)}));
+    const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S,true)}));
     const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,roster,wire,initial:R.initial,fouls:ONL.fouls!==false});}
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not prepare');return false;}}
@@ -57,7 +71,7 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     const ids=new Set();for(const row of d.roster){if(!Number.isSafeInteger(row.id)||row.id<0||ids.has(row.id)||!row.config||!ROBOTS[row.config.robot])throw Error('Invalid rollback robot');ids.add(row.id);}
     for(const c of SPLIT.c.slice(1))if(!ids.has(c.netId))netDropCtx(c);
     for(const row of d.roster){let c=SPLIT.c.find(c=>c.netId===row.id);if(!c){pvLoadAll();const until=performance.now()+15000;while(!c&&performance.now()<until){if(NETROOM!==R)return;c=netAddCtx({robot:row.config.robot,name:row.name,alliance:row.config.alliance,station:row.station},row.id);if(!c)await new Promise(ok=>setTimeout(ok,50));}}
-      if(!c)throw Error('Robot is not loaded');if(c.S.robot!==row.config.robot&&!ctxSetRobot(c,row.config.robot))throw Error('Robot could not change');
+      if(!c)throw Error('Robot is not loaded');if(c.S.robot!==row.config.robot){const until=performance.now()+15000;while(!ctxSetRobot(c,row.config.robot)){if(NETROOM!==R)return;if(performance.now()>=until)throw Error('Robot could not change');await new Promise(ok=>setTimeout(ok,50));}}
       Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
     if(typeof d.assets!=='string'||d.assets!==R.assetHash)throw Error('Robot collision assets or physical configuration differ');

@@ -4,7 +4,7 @@
 class Arena{
   constructor(){this.pools=new Map();this.next=new Map();this.seen=new Map();this.allocations=0;this.reuses=0;}
   begin(){this.next.clear();this.seen.clear();return this.seen;}
-  end(){this.seen.clear();}
+  end(){this.seen.clear();for(const kind of this.pools.keys())if(!this.next.has(kind))this.pools.delete(kind);}
   take(kind){let pool=this.pools.get(kind);if(!pool)this.pools.set(kind,pool=[]);const i=this.next.get(kind)||0;this.next.set(kind,i+1);
     if(i<pool.length){this.reuses++;return pool[i];}return undefined;}
   store(kind,value){this.pools.get(kind)[this.next.get(kind)-1]=value;this.allocations++;return value;}
