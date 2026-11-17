@@ -1,0 +1,2 @@
+PASS conserved tire load, diagonal load moments, support limits, airborne wheels, no-lag weight shift
+PASS drivetrain/steering current budgets, bounded braking and disabled rest ERRORS []

@@ -1,0 +1,13 @@
+record {"rec":true,"frames":236,"x":3.6728505113837993,"shots":8,"score":[12,6]}
+saved {"n":1,"mode":"single","robots":[["5829","blue","Rec"]],"score":{"blue":12,"red":6},"dur":13.9}
+list {"text":"Singleplayer11:05 PM582912-6No robotsWatch replayVideoFile","buttons":["Watch replay","Video","File"]}
+watch {"menu":false,"robots":1,"robot":"5829","ownHidden":true,"t":3.05,"err":0.0001,"moved":3.41,"balls":true,"match":true,"bar":true,"teams":["","5829",""]}
+seek {"t":5,"err":0,"clock":"0:16"}
+mouse {"speed":2,"cam":"top","playing":true,"frac":0.5,"paused":true}
+keys {"cam0":"top","cam":"ds","playing":true,"stillReplay":true}
+file {"name":"drivetrainer-2026-11-17-23-05.dtreplay","size":26386,"same":{"frames":[236,236],"diff":0,"id":true},"opened":{"on":true,"robots":2}}
+video {"name":"drivetrainer-2026-11-17-23-05.webm","size":41477,"back":true}
+split {"meta":{"mode":"split","robots":[[0,"5829","blue"],[1,"9995","red"]]},"w":{"robots":[["5829","blue"],["9995","red"]],"blue":["5829"],"red":["9995"],"bot":"5829 · Player 1"}}
+after {"split":false,"own":true,"match":false,"replayClass":false,"rec":false}
+ERRORS []
+PASS

@@ -1,6 +1,6 @@
 # Multiplayer fuel-pile handoff — 2026-11-17
 
-> **Current verification supersedes the original implementation-only status below:** the owner split testing between Codex and Claude. See [Codex's latest results](CODEX_TEST_RESULTS_2026-11-17.md) and [Claude's published results](CLAUDE_TEST_RESULTS_2026-11-17.md). Capability is now 7 after the pressure-guide/stack fix in `7ec6026`; keep older cap6 receipts distinct.
+> **Current verification supersedes the original implementation-only status below:** the owner split testing between Codex and Claude. See [Codex's latest results](CODEX_TEST_RESULTS_2026-11-17.md) and [Claude's published results](CLAUDE_TEST_RESULTS_2026-11-17.md). Capability is now 8 after the pressure-guide/stack fix in `7ec6026` and position-preserving intake transitions in `61180c9`; keep older cap6/cap7 receipts distinct.
 
 **Implementation only. The owner assigned testing to Claude. Codex ran build and syntax checks only: no unit, gameplay, browser, network or performance tests. No measured FPS, latency or shimmer improvement is claimed.**
 

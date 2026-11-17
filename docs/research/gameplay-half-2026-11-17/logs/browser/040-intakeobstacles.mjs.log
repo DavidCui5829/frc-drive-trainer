@@ -1,0 +1,2 @@
+{"wall":{"deploy":0.7639290432528163,"x":8,"y":4,"blocked":true,"after":0.7639290432528163},"freed":{"deploy":1,"x":8,"y":4},"disabled":{"deploy":0,"push":0,"rollers":false},"enabled":1,"auto":{"deploy":0.7639290432528163,"blocked":true},"cpuMs":12.600000001490116,"other":{"deploy":0.7360654787587108,"x":8,"otherX":8.95,"blocked":true,"freed":1}}
+PASS driver/auto intake sweeps, disable, obstacle release, other robots and stationary chassis ERRORS []

@@ -1,0 +1,2280 @@
+{
+  "schema": 2,
+  "tested_builds": {
+    "cap7": {
+      "code_commit": "7ec6026",
+      "integrated_main": "73ab024",
+      "build_head": "e7edd65",
+      "capability": 7,
+      "build": "passed",
+      "generated_script_syntax": 6,
+      "standalone_syntax": "passed",
+      "diff_check": "passed",
+      "deployed": false,
+      "source_sha256": {
+        "src/sim_src.html": "bd8465ec63e80e595a26b7ae7d68048b18a972069b789970bd041468a8fde4fd",
+        "src/robot_intake.js": "f1dca72d96370be953d40269c75325f0e88e211814bace8dbe08fc8f0a24952f",
+        "src/net_rollback_room.js": "417ff5b87d063c96a03fdef658d8a766722a0b3cc5482f2289bc27702a8eafcf"
+      }
+    },
+    "cap8": {
+      "build_head": "35caa2a89cc273ee2d5142ae8e90a7a9082a9bfd",
+      "capability": 8,
+      "integrated_main": "73ab024",
+      "build": "passed",
+      "generated_script_syntax": 6,
+      "standalone_syntax": "passed",
+      "deployed": false,
+      "source_sha256": {
+        "src/sim_src.html": "5ffd76cd51fbf42dbb7da5b9047b8b5c07c4b8c9df30498ddba47daa2631421b",
+        "src/robot_intake.js": "f1dca72d96370be953d40269c75325f0e88e211814bace8dbe08fc8f0a24952f",
+        "src/net_rollback_room.js": "417ff5b87d063c96a03fdef658d8a766722a0b3cc5482f2289bc27702a8eafcf"
+      },
+      "code_commit": "61180c9115fdd99c3bd7053e300a66628dda9460",
+      "build_worktree_note": "Built before the implementation commit; exact committed source hashes verified below."
+    },
+    "baseline": {
+      "commit": "4d4d7e5cbd89416ab42ba460a0b764e0c10ed367",
+      "purpose": "same fixed fixtures on old main",
+      "source_sha256": {
+        "src/sim_src.html": "49c6c340ebfead397e0fdf567dad95b39867185d4ecba59952a2e24eefb40feb",
+        "src/robot_intake.js": "41d9b0106b9ab39f992974621fb08bc39f4377c7b77c9be6eeffa84cc46f8ba6",
+        "src/net_rollback_room.js": "7eeda2a862b7d9e09dffb6e6913ec75f4760bc28fd1efd7b16abb38229ed9c8d"
+      }
+    }
+  },
+  "lane_builds": {
+    "final": "cap7",
+    "cap8-units": "cap8",
+    "cap8-focused": "cap8",
+    "cap8-affected": "cap8",
+    "integration": "cap8",
+    "feeder-seed-branch": "cap8",
+    "feeder-seed-main": "baseline",
+    "intakebounce-main": "baseline"
+  },
+  "historical_note": "Initial lanes and diagnostic variants are retained attempts, not additional current-build passes. Final is the cap7 82-case sweep, including its two failures. Cap8 validation is scoped to its recorded lanes.",
+  "recorded_head": "61180c9115fdd99c3bd7053e300a66628dda9460",
+  "attempts": [
+    {
+      "lane": "initial-units",
+      "sequence": 1,
+      "command": "tests/runner.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/001-runner.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 2,
+      "command": "tests/fuelview.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/002-fuelview.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 3,
+      "command": "tests/fuelgrid.test.mjs",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/initial-units/003-fuelgrid.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 4,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/004-fuelphysics.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 5,
+      "command": "tests/intakechannel.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/005-intakechannel.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 6,
+      "command": "tests/intakephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/006-intakephysics.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 7,
+      "command": "tests/hopperphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/007-hopperphysics.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 8,
+      "command": "tests/fuelsurface.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/008-fuelsurface.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 9,
+      "command": "tests/fuelstorage.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/009-fuelstorage.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 10,
+      "command": "tests/fuelcadcontact.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/010-fuelcadcontact.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 11,
+      "command": "tests/cadsides.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/011-cadsides.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 12,
+      "command": "tests/intakemotionlimit.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/012-intakemotionlimit.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 13,
+      "command": "tests/collisionhotpath.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/013-collisionhotpath.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 14,
+      "command": "tests/drivephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/014-drivephysics.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 15,
+      "command": "tests/stickshape.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/015-stickshape.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 16,
+      "command": "tests/interior.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/016-interior.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 17,
+      "command": "tests/shotcalibration.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/017-shotcalibration.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 18,
+      "command": "tests/feederrelease.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/018-feederrelease.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 19,
+      "command": "tests/poseaddition.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/019-poseaddition.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 20,
+      "command": "tests/robotcontacts.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/020-robotcontacts.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 21,
+      "command": "tests/contactcache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/021-contactcache.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 22,
+      "command": "tests/outlinecache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/022-outlinecache.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 23,
+      "command": "tests/robotcoordinates.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/023-robotcoordinates.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 24,
+      "command": "tests/posediff.test.mjs",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/initial-units/024-posediff.test.mjs.log"
+    },
+    {
+      "lane": "initial-units",
+      "sequence": 25,
+      "command": "tests/drivetrains.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/initial-units/025-drivetrains.mjs.log"
+    },
+    {
+      "lane": "followup-units",
+      "sequence": 1,
+      "command": "tests/fuelgrid.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/followup-units/001-fuelgrid.test.mjs.log"
+    },
+    {
+      "lane": "followup-units",
+      "sequence": 2,
+      "command": "tests/posediff.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/followup-units/002-posediff.mjs.log"
+    },
+    {
+      "lane": "final-physics-unit",
+      "sequence": 1,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final-physics-unit/001-fuelphysics.test.mjs.log"
+    },
+    {
+      "lane": "browser-smoke",
+      "sequence": 1,
+      "command": "tests/straightcoast.mjs dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/browser-smoke/001-straightcoast.mjs.log"
+    },
+    {
+      "lane": "browser-smoke-network",
+      "sequence": 1,
+      "command": "tests/straightcoast.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser-smoke-network/001-straightcoast.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 1,
+      "command": "tests/intakeflow.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/001-intakeflow.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 2,
+      "command": "tests/intakespeed.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/002-intakespeed.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 3,
+      "command": "tests/intakebounce.mjs /workspace/frc-frs-netcode/dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/browser/003-intakebounce.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 4,
+      "command": "tests/intakerelease.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/004-intakerelease.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 5,
+      "command": "tests/intakecapture.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/005-intakecapture.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 6,
+      "command": "tests/intakegeneric.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/006-intakegeneric.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 7,
+      "command": "tests/intakemotion.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/007-intakemotion.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 8,
+      "command": "tests/fuelsupport.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/008-fuelsupport.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 9,
+      "command": "tests/fueltransfer.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/009-fueltransfer.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 10,
+      "command": "tests/hopagit.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/010-hopagit.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 11,
+      "command": "tests/feed9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/011-feed9995.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 12,
+      "command": "tests/jam9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/012-jam9995.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 13,
+      "command": "tests/hopshoot.mjs /workspace/frc-frs-netcode/dist",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/013-hopshoot.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 14,
+      "command": "tests/stopshoot.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/014-stopshoot.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 15,
+      "command": "tests/trenchstop.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/015-trenchstop.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 16,
+      "command": "tests/trenchrt.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/016-trenchrt.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 17,
+      "command": "tests/outpost.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/017-outpost.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 18,
+      "command": "tests/airfuel.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/018-airfuel.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 19,
+      "command": "tests/matchflow.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/019-matchflow.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 20,
+      "command": "tests/results.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/020-results.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 21,
+      "command": "tests/pause.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/021-pause.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 22,
+      "command": "tests/lbscore.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/022-lbscore.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 23,
+      "command": "tests/lbview.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/023-lbview.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 24,
+      "command": "tests/lbsettings.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/024-lbsettings.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 25,
+      "command": "tests/replay.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/025-replay.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 26,
+      "command": "tests/lbreplay.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/026-lbreplay.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 27,
+      "command": "tests/countdownstart.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/027-countdownstart.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 28,
+      "command": "tests/mousebinds.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/028-mousebinds.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 29,
+      "command": "tests/settings.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/029-settings.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 30,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 5829 rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/030-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 31,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 5829 practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/031-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 32,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 9995 rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/032-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 33,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 9995 practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/033-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 34,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist mk5n rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/034-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 35,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist mk5n practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/035-full.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 36,
+      "command": "tests/intk.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/036-intk.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 37,
+      "command": "tests/intakeobstacles.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/037-intakeobstacles.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 38,
+      "command": "tests/hubwall.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/038-hubwall.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 39,
+      "command": "tests/intk.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/039-intk.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 40,
+      "command": "tests/intakeobstacles.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/040-intakeobstacles.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 41,
+      "command": "tests/hubwall.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/041-hubwall.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 42,
+      "command": "tests/shoot.mjs /workspace/frc-frs-netcode/dist 5829 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":6.5,\"y\":2.0,\"th\":0,\"n\":20}]",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/042-shoot.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 43,
+      "command": "tests/shoot.mjs /workspace/frc-frs-netcode/dist 9995 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":3.0,\"y\":5.6,\"th\":0,\"n\":24,\"strafe\":0.15}]",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/043-shoot.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 44,
+      "command": "tests/hopret.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/044-hopret.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 45,
+      "command": "tests/fuelhit.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/045-fuelhit.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 46,
+      "command": "tests/appcol.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/browser/046-appcol.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 47,
+      "command": "tests/start.mjs /workspace/frc-frs-netcode/dist blue",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/047-start.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 48,
+      "command": "tests/start.mjs /workspace/frc-frs-netcode/dist red",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/048-start.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 49,
+      "command": "tests/fouls.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/049-fouls.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 50,
+      "command": "tests/pin.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/050-pin.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 51,
+      "command": "tests/hood.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/051-hood.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 52,
+      "command": "tests/trench9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/052-trench9995.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 53,
+      "command": "tests/importinterior.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/053-importinterior.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 54,
+      "command": "tests/importimprovements.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/054-importimprovements.mjs.log"
+    },
+    {
+      "lane": "browser",
+      "sequence": 55,
+      "command": "tests/robot2910.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/browser/055-robot2910.mjs.log"
+    },
+    {
+      "lane": "intakebounce-fixed",
+      "sequence": 1,
+      "command": "tests/intakebounce.mjs dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/intakebounce-fixed/001-intakebounce.mjs.log"
+    },
+    {
+      "lane": "intakebounce-main",
+      "sequence": 1,
+      "command": "tests/intakebounce.mjs /workspace/frc-frs-main-check/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/intakebounce-main/001-intakebounce.mjs.log"
+    },
+    {
+      "lane": "passive-stack",
+      "sequence": 1,
+      "command": "tests/fuelgrid.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/passive-stack/001-fuelgrid.test.mjs.log"
+    },
+    {
+      "lane": "passive-stack",
+      "sequence": 2,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/passive-stack/002-fuelphysics.test.mjs.log"
+    },
+    {
+      "lane": "passive-stack",
+      "sequence": 3,
+      "command": "tests/intakebounce.mjs dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/passive-stack/003-intakebounce.mjs.log"
+    },
+    {
+      "lane": "guide-fix",
+      "sequence": 1,
+      "command": "tests/intakechannel.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/guide-fix/001-intakechannel.test.mjs.log"
+    },
+    {
+      "lane": "guide-fix",
+      "sequence": 2,
+      "command": "tests/intakephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/guide-fix/002-intakephysics.test.mjs.log"
+    },
+    {
+      "lane": "guide-fix",
+      "sequence": 3,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/guide-fix/003-fuelphysics.test.mjs.log"
+    },
+    {
+      "lane": "guide-fix",
+      "sequence": 4,
+      "command": "tests/intakebounce.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/guide-fix/004-intakebounce.mjs.log"
+    },
+    {
+      "lane": "final",
+      "sequence": 1,
+      "command": "tests/runner.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/001-runner.test.mjs.log",
+      "test_sha256": "cdb5fb415a8cb6d72751b44f201b1ffae5c50678d52979b772ce0218b81aa677"
+    },
+    {
+      "lane": "final",
+      "sequence": 2,
+      "command": "tests/fuelview.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/002-fuelview.test.mjs.log",
+      "test_sha256": "b749c79aebea0e685cb3c8b7d3b6ac619932dfd788b459a7a19652bfa80ff462"
+    },
+    {
+      "lane": "final",
+      "sequence": 3,
+      "command": "tests/fuelgrid.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/003-fuelgrid.test.mjs.log",
+      "test_sha256": "af456b18f83fabdc63b1bb447013e3e5a841f51e67f0d768fd3f68738288ff88"
+    },
+    {
+      "lane": "final",
+      "sequence": 4,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/004-fuelphysics.test.mjs.log",
+      "test_sha256": "f4f5db9140872dbfda1a6d19eed6acc927f1c6dd23272cb21ab350b2fa635ee8"
+    },
+    {
+      "lane": "final",
+      "sequence": 5,
+      "command": "tests/intakechannel.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/005-intakechannel.test.mjs.log",
+      "test_sha256": "4b61bdc38112600a2115416bc4cdfc6d368dfcb8106fe9408e03542db4993a45"
+    },
+    {
+      "lane": "final",
+      "sequence": 6,
+      "command": "tests/intakephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/006-intakephysics.test.mjs.log",
+      "test_sha256": "aa27770bca32270719752227d0851354fa1b07bf88e1f4e166d84fc1f2db4f68"
+    },
+    {
+      "lane": "final",
+      "sequence": 7,
+      "command": "tests/hopperphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/007-hopperphysics.test.mjs.log",
+      "test_sha256": "4c8ce38cddbfc5693e8f9bcbb30511676a26b54f1b8cf9175ddd0fad7ccf80a2"
+    },
+    {
+      "lane": "final",
+      "sequence": 8,
+      "command": "tests/fuelsurface.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/008-fuelsurface.test.mjs.log",
+      "test_sha256": "ee2cbff5d85540770855d75e44e0abf5b1ef3fb88509d7ca48b40680da3fb866"
+    },
+    {
+      "lane": "final",
+      "sequence": 9,
+      "command": "tests/fuelstorage.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/009-fuelstorage.test.mjs.log",
+      "test_sha256": "ebbb2f78b5e0b9bf8b37344af846976b908c0026fab98d73c2f25252b1ad8845"
+    },
+    {
+      "lane": "final",
+      "sequence": 10,
+      "command": "tests/fuelcadcontact.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/010-fuelcadcontact.test.mjs.log",
+      "test_sha256": "f53dba8edbda4a12130d89de3a99646b1a5023c4faf4e196f1e9eeba73088e24"
+    },
+    {
+      "lane": "final",
+      "sequence": 11,
+      "command": "tests/cadsides.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/011-cadsides.test.mjs.log",
+      "test_sha256": "322530d9df440cf0c2bc0f2d5ab15277b2afed39d1e5af58797ae52458897b41"
+    },
+    {
+      "lane": "final",
+      "sequence": 12,
+      "command": "tests/intakemotionlimit.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/012-intakemotionlimit.test.mjs.log",
+      "test_sha256": "a859c5571a9460283121ce5023c91cb27ef617120a06c38e9de3022a7a36c1b3"
+    },
+    {
+      "lane": "final",
+      "sequence": 13,
+      "command": "tests/collisionhotpath.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/013-collisionhotpath.test.mjs.log",
+      "test_sha256": "0880b9f7f1e39d5898c5a093f0be2a4860ed871d62b97eaf97183704eb8f2bbb"
+    },
+    {
+      "lane": "final",
+      "sequence": 14,
+      "command": "tests/drivephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/014-drivephysics.test.mjs.log",
+      "test_sha256": "612e7da7d59af405fe02dadfa6556878abe899bf4e9bb13acd21d3d3cbdcfcbc"
+    },
+    {
+      "lane": "final",
+      "sequence": 15,
+      "command": "tests/stickshape.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/015-stickshape.test.mjs.log",
+      "test_sha256": "2debbc63dac34e877f47f9c2fcc4dd2709236caaffe809884fd6ed6de260bce1"
+    },
+    {
+      "lane": "final",
+      "sequence": 16,
+      "command": "tests/interior.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/016-interior.test.mjs.log",
+      "test_sha256": "00faa186cce44c1f41da1da6392aba633ff59821f552d9f6979105de982842c1"
+    },
+    {
+      "lane": "final",
+      "sequence": 17,
+      "command": "tests/shotcalibration.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/017-shotcalibration.test.mjs.log",
+      "test_sha256": "32ae19395cf5f6ecadee40d23912d2b0b5bccc6d137f405922fc7f2872e72e34"
+    },
+    {
+      "lane": "final",
+      "sequence": 18,
+      "command": "tests/feederrelease.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/018-feederrelease.test.mjs.log",
+      "test_sha256": "ece572f7a532792012a8f7f655c0f1983c2a8f9a0897203aa54252d3065397bd"
+    },
+    {
+      "lane": "final",
+      "sequence": 19,
+      "command": "tests/poseaddition.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/019-poseaddition.test.mjs.log",
+      "test_sha256": "bccba009439b4d93ad81bf60aec1276f3daa1fc7e9327c3f08839e37e58cb4f6"
+    },
+    {
+      "lane": "final",
+      "sequence": 20,
+      "command": "tests/robotcontacts.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/020-robotcontacts.test.mjs.log",
+      "test_sha256": "932edd6b2b771e92c7a49fe1ce4df6655778ef996d31e5fc6c055a1d10608f3e"
+    },
+    {
+      "lane": "final",
+      "sequence": 21,
+      "command": "tests/contactcache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/021-contactcache.test.mjs.log",
+      "test_sha256": "8e8634b7224fb93f19947c87c5e77f372242c35ea3ee981bb9579b6a252aea36"
+    },
+    {
+      "lane": "final",
+      "sequence": 22,
+      "command": "tests/outlinecache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/022-outlinecache.test.mjs.log",
+      "test_sha256": "8d8320cea6081904edd24a9e87fa88dd11e43c5869c11788884eeb97382156b5"
+    },
+    {
+      "lane": "final",
+      "sequence": 23,
+      "command": "tests/robotcoordinates.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/023-robotcoordinates.test.mjs.log",
+      "test_sha256": "94345b02649a24bae238dfbeafc77bd4cb2d24e42b33b44387963b44382151af"
+    },
+    {
+      "lane": "final",
+      "sequence": 24,
+      "command": "tests/drivetrains.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/024-drivetrains.mjs.log",
+      "test_sha256": "fabe8e65b2b6c15f6b0394d97a1552a8e7512b556d22b1ea113b095cf8f40ac0"
+    },
+    {
+      "lane": "final",
+      "sequence": 25,
+      "command": "tests/posediff.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/025-posediff.mjs.log",
+      "test_sha256": "9b35c8d60d7cf945a67c019746526c05bdfb8bf4eb1fba8b6584f445f401e4e2"
+    },
+    {
+      "lane": "final",
+      "sequence": 26,
+      "command": "tests/straightcoast.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/026-straightcoast.mjs.log",
+      "test_sha256": "20b7fcd6ce771a58cf88035023465e1b51db46062db47b1baf0e71f91b253bea"
+    },
+    {
+      "lane": "final",
+      "sequence": 27,
+      "command": "tests/chasecam.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/027-chasecam.mjs.log",
+      "test_sha256": "16f512afb50ac3023f1363ed16f14b6a841fed6d00ba1ee2878a66a4e148a322"
+    },
+    {
+      "lane": "final",
+      "sequence": 28,
+      "command": "tests/intakeflow.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/028-intakeflow.mjs.log",
+      "test_sha256": "f99cdbfa8f20de62616d74a695df615ae1cb795dfd68388e408972dd9cee0bb4"
+    },
+    {
+      "lane": "final",
+      "sequence": 29,
+      "command": "tests/intakespeed.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/029-intakespeed.mjs.log",
+      "test_sha256": "e29cd69ddccfa53c37192bb45b0e0bdd325a7cf684cb0b9c950f12aab4c2a065"
+    },
+    {
+      "lane": "final",
+      "sequence": 30,
+      "command": "tests/intakebounce.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/030-intakebounce.mjs.log",
+      "test_sha256": "f50373af02d17e22cd4d5a3e733ad9ce55b2aadb4a469369794b6d3cf4a0f149"
+    },
+    {
+      "lane": "final",
+      "sequence": 31,
+      "command": "tests/intakerelease.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/031-intakerelease.mjs.log",
+      "test_sha256": "95ec655833d6c34dbb04c296e2a0ddd875307df7670a2f4429db6e7f46ad82a6"
+    },
+    {
+      "lane": "final",
+      "sequence": 32,
+      "command": "tests/intakecapture.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/032-intakecapture.mjs.log",
+      "test_sha256": "0d00f8517b71eda14a7f4d74f8183cc4cc6423088b0cfdbba4bdbcaa8c0269fe"
+    },
+    {
+      "lane": "final",
+      "sequence": 33,
+      "command": "tests/intakegeneric.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/033-intakegeneric.mjs.log",
+      "test_sha256": "f8a273b59c0010e3372a4669f72f93dcf84dd490bf320f5ed28e2ae6cb14b76a"
+    },
+    {
+      "lane": "final",
+      "sequence": 34,
+      "command": "tests/intakemotion.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/034-intakemotion.mjs.log",
+      "test_sha256": "2905e4f9b95da9f2dc50db83a59bc600779ab86f18880ea76596bff10b37d5a8"
+    },
+    {
+      "lane": "final",
+      "sequence": 35,
+      "command": "tests/fuelsupport.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/035-fuelsupport.mjs.log",
+      "test_sha256": "138bfe3f2fe634b2491876bb5053fc15f1eac4e10f931f632cb4c338475f8295"
+    },
+    {
+      "lane": "final",
+      "sequence": 36,
+      "command": "tests/fueltransfer.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/036-fueltransfer.mjs.log",
+      "test_sha256": "e481ab0444774bc978d92fb1f5c6e11291f6f238d1a2684c08090bf8c6d5039e"
+    },
+    {
+      "lane": "final",
+      "sequence": 37,
+      "command": "tests/hopagit.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/037-hopagit.mjs.log",
+      "test_sha256": "7268dc297fdbbb658fd36b98711feea63e3b345e4352bc4b003b6c50e8af2d99"
+    },
+    {
+      "lane": "final",
+      "sequence": 38,
+      "command": "tests/feed9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/final/038-feed9995.mjs.log",
+      "test_revision": "e7edd65 (before simulation-seed fixture correction)",
+      "test_sha256": "1ecaaf7008e80476d9b24d2ec0ce0af794057520025ad5dfdb616d7902115e5f"
+    },
+    {
+      "lane": "final",
+      "sequence": 39,
+      "command": "tests/jam9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/039-jam9995.mjs.log",
+      "test_sha256": "dc7ed7b454af1ec56b7db80b9f830a23d2509b2a17d47e0d8ddaf221304e97f4"
+    },
+    {
+      "lane": "final",
+      "sequence": 40,
+      "command": "tests/hopshoot.mjs /workspace/frc-frs-netcode/dist",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/040-hopshoot.mjs.log",
+      "test_sha256": "539997997d52ab20d583fbb483113d4ffd997f8f0c20ce04a396a221a2df6a0e"
+    },
+    {
+      "lane": "final",
+      "sequence": 41,
+      "command": "tests/stopshoot.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/041-stopshoot.mjs.log",
+      "test_sha256": "7333ac631073ad81fa23fc58c354617a2c3ecedd2980d78e3c00a50ed851c739"
+    },
+    {
+      "lane": "final",
+      "sequence": 42,
+      "command": "tests/trenchstop.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/042-trenchstop.mjs.log",
+      "test_sha256": "34b7c5ff0c0016bf68705c098ea54d6d70b99accd0f45491f80ff8af20243b97"
+    },
+    {
+      "lane": "final",
+      "sequence": 43,
+      "command": "tests/trenchrt.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/043-trenchrt.mjs.log",
+      "test_sha256": "67cb19ced4682dc79199843dbce6dc09d6fcabbdfb6a62cad368c2bdb27a00bf"
+    },
+    {
+      "lane": "final",
+      "sequence": 44,
+      "command": "tests/outpost.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/044-outpost.mjs.log",
+      "test_sha256": "b796c5884cf68f120098e41c1a435db23edd48b8ea78db1d6e3bdf3cc9eaa0ff"
+    },
+    {
+      "lane": "final",
+      "sequence": 45,
+      "command": "tests/airfuel.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/045-airfuel.mjs.log",
+      "test_sha256": "cdde4936a2d8e76f2b1e87526f909e691761440475c8319bbf5f01010d3ef9e5"
+    },
+    {
+      "lane": "final",
+      "sequence": 46,
+      "command": "tests/matchflow.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/046-matchflow.mjs.log",
+      "test_sha256": "0abc0d770754c0c24b7b7262277da70489f082f6a8b0a6dacd5a018187a767f0"
+    },
+    {
+      "lane": "final",
+      "sequence": 47,
+      "command": "tests/results.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/047-results.mjs.log",
+      "test_sha256": "9b7a28bea7f57ce1296d84e4707726d98a75680e3e105d55e60c7e10a5d795c6"
+    },
+    {
+      "lane": "final",
+      "sequence": 48,
+      "command": "tests/pause.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/048-pause.mjs.log",
+      "test_sha256": "a3c1b84e18add7287f40c8edd8bfd41af8c78a3237d1e6bc8fc6b64c4ded3159"
+    },
+    {
+      "lane": "final",
+      "sequence": 49,
+      "command": "tests/lbscore.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/049-lbscore.mjs.log",
+      "test_sha256": "475861830f2bf3cfa8093131ac3f348b6decceedba756dfa69ab25b494abf36b"
+    },
+    {
+      "lane": "final",
+      "sequence": 50,
+      "command": "tests/lbview.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/050-lbview.mjs.log",
+      "test_sha256": "bf87d3b200543c52adc8b6dfa541b423519ad0deb69d4977d05c7f057f3ae92e"
+    },
+    {
+      "lane": "final",
+      "sequence": 51,
+      "command": "tests/lbsettings.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/051-lbsettings.mjs.log",
+      "test_sha256": "830ad275a94f9a68ebcd74fabaa8fb7ab2bc4a0f97116f64d0d191e0bf7f2078"
+    },
+    {
+      "lane": "final",
+      "sequence": 52,
+      "command": "tests/replay.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/052-replay.mjs.log",
+      "test_sha256": "b7554438f7dc2cedbb5efa51166e87ad9eb970eb0a3d37075c222d9202650c52"
+    },
+    {
+      "lane": "final",
+      "sequence": 53,
+      "command": "tests/lbreplay.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/053-lbreplay.mjs.log",
+      "test_sha256": "09f96a3bc9e01d8ae4db21eba383ba2fe6596134b4e9e5d542c0affab01312a9"
+    },
+    {
+      "lane": "final",
+      "sequence": 54,
+      "command": "tests/countdownstart.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/054-countdownstart.mjs.log",
+      "test_sha256": "f39c0df15ac8caa30a1eb43b7c39b1a18c06a59470cd106f9975f20213d0f12c"
+    },
+    {
+      "lane": "final",
+      "sequence": 55,
+      "command": "tests/mousebinds.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/055-mousebinds.mjs.log",
+      "test_sha256": "64249dcdab61c6054fc234ee3f50f6c09d06a463af63648386db16c8ddcd32c5"
+    },
+    {
+      "lane": "final",
+      "sequence": 56,
+      "command": "tests/settings.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/056-settings.mjs.log",
+      "test_sha256": "c05abe2c9bc2ed995ab30966f9f0583d57d35ae8f7351421eab0f4c25b124da3"
+    },
+    {
+      "lane": "final",
+      "sequence": 57,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 5829 rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/057-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 58,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 5829 practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/058-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 59,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 9995 rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/059-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 60,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist 9995 practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/060-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 61,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist mk5n rebuilt",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/061-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 62,
+      "command": "tests/full.mjs /workspace/frc-frs-netcode/dist mk5n practice",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/062-full.mjs.log",
+      "test_sha256": "6b4fb3e58a092fd3f3dee65dbbbebbc755d804253d77f68bd3234ce71fe540c8"
+    },
+    {
+      "lane": "final",
+      "sequence": 63,
+      "command": "tests/intk.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/063-intk.mjs.log",
+      "test_sha256": "6623b6884e5118d9fdc1e4961b2f7bc4e3eee6631bb13a1fa6cdb613fb707b16"
+    },
+    {
+      "lane": "final",
+      "sequence": 64,
+      "command": "tests/intakeobstacles.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/064-intakeobstacles.mjs.log",
+      "test_sha256": "204193aecb315afddec1886950fb4c60147fe96ebbcef4c700028236ad70732b"
+    },
+    {
+      "lane": "final",
+      "sequence": 65,
+      "command": "tests/hubwall.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/065-hubwall.mjs.log",
+      "test_sha256": "1f23e3155283b63e90279591bc12ed84255302f9409ba61c0e4d3e89825420ee"
+    },
+    {
+      "lane": "final",
+      "sequence": 66,
+      "command": "tests/intk.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/066-intk.mjs.log",
+      "test_sha256": "6623b6884e5118d9fdc1e4961b2f7bc4e3eee6631bb13a1fa6cdb613fb707b16"
+    },
+    {
+      "lane": "final",
+      "sequence": 67,
+      "command": "tests/intakeobstacles.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/067-intakeobstacles.mjs.log",
+      "test_sha256": "204193aecb315afddec1886950fb4c60147fe96ebbcef4c700028236ad70732b"
+    },
+    {
+      "lane": "final",
+      "sequence": 68,
+      "command": "tests/hubwall.mjs /workspace/frc-frs-netcode/dist 9995",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/068-hubwall.mjs.log",
+      "test_sha256": "1f23e3155283b63e90279591bc12ed84255302f9409ba61c0e4d3e89825420ee"
+    },
+    {
+      "lane": "final",
+      "sequence": 69,
+      "command": "tests/shoot.mjs /workspace/frc-frs-netcode/dist 5829 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":6.5,\"y\":2.0,\"th\":0,\"n\":20}]",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/069-shoot.mjs.log",
+      "test_sha256": "e093db93ad52bcd552d8a90f3abf35ee27e4f217b732d094513f76eab1ef35df"
+    },
+    {
+      "lane": "final",
+      "sequence": 70,
+      "command": "tests/shoot.mjs /workspace/frc-frs-netcode/dist 9995 [{\"x\":2.6,\"y\":4.0,\"th\":0,\"n\":24},{\"x\":3.0,\"y\":5.6,\"th\":0,\"n\":24,\"strafe\":0.15}]",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/070-shoot.mjs.log",
+      "test_sha256": "e093db93ad52bcd552d8a90f3abf35ee27e4f217b732d094513f76eab1ef35df"
+    },
+    {
+      "lane": "final",
+      "sequence": 71,
+      "command": "tests/hopret.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/071-hopret.mjs.log",
+      "test_sha256": "d15296df89e5465df62898b037b2b2ea63585210885f3242a50a800e0470f148"
+    },
+    {
+      "lane": "final",
+      "sequence": 72,
+      "command": "tests/fuelhit.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/072-fuelhit.mjs.log",
+      "test_sha256": "1698c975bb704ce31e3af250dd5186f41aa5ba535f73a2d188c332929fd0a3c7"
+    },
+    {
+      "lane": "final",
+      "sequence": 73,
+      "command": "tests/appcol.mjs /workspace/frc-frs-netcode/dist 5829",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/final/073-appcol.mjs.log",
+      "test_sha256": "76dd78a2c227ce25507e7158664bce7c536caa3a5bc286a84c756f64d0e6845d"
+    },
+    {
+      "lane": "final",
+      "sequence": 74,
+      "command": "tests/start.mjs /workspace/frc-frs-netcode/dist blue",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/074-start.mjs.log",
+      "test_sha256": "bf6394260be0bada59a08edd23ecbf6e714a96b456d8ff44a172fb0ba76ab9a9"
+    },
+    {
+      "lane": "final",
+      "sequence": 75,
+      "command": "tests/start.mjs /workspace/frc-frs-netcode/dist red",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/075-start.mjs.log",
+      "test_sha256": "bf6394260be0bada59a08edd23ecbf6e714a96b456d8ff44a172fb0ba76ab9a9"
+    },
+    {
+      "lane": "final",
+      "sequence": 76,
+      "command": "tests/fouls.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/076-fouls.mjs.log",
+      "test_sha256": "d605726393e5f35a0b76fd6d798b376294c2a29d068f56bcb38c7da4fc301415"
+    },
+    {
+      "lane": "final",
+      "sequence": 77,
+      "command": "tests/pin.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/077-pin.mjs.log",
+      "test_sha256": "9832c51dee4445ea58532fa654cfc63c44e2f0a9e9aa3f991ae596f150750f6a"
+    },
+    {
+      "lane": "final",
+      "sequence": 78,
+      "command": "tests/hood.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/078-hood.mjs.log",
+      "test_sha256": "884e5be0280c56e4dc78ff8686eb6896800bd40a02e3ad2c64dcd654168a8e4a"
+    },
+    {
+      "lane": "final",
+      "sequence": 79,
+      "command": "tests/trench9995.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/079-trench9995.mjs.log",
+      "test_sha256": "3836dc8c4d963aa8dc4a70f3e831f9447ae5cd94686c8532e1b47e813c5aee8b"
+    },
+    {
+      "lane": "final",
+      "sequence": 80,
+      "command": "tests/importinterior.mjs /workspace/frc-frs-netcode/dist",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/final/080-importinterior.mjs.log",
+      "test_sha256": "faf66b758aa95eaa758519183a5287cf8217a4d4a38b9ed7680c46c8c5757324"
+    },
+    {
+      "lane": "final",
+      "sequence": 81,
+      "command": "tests/importimprovements.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/081-importimprovements.mjs.log",
+      "test_sha256": "228eb6be927925ee709628d1546a05b82a2b1a74d9d701e4c08d6c6e44d1c06f"
+    },
+    {
+      "lane": "final",
+      "sequence": 82,
+      "command": "tests/robot2910.mjs /workspace/frc-frs-netcode/dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/final/082-robot2910.mjs.log",
+      "test_sha256": "801654c4470609e853686ffd52ab9554fe5711a24f8315b864ba1ac9ba719f5c"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 1,
+      "command": "tests/runner.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/001-runner.test.mjs.log",
+      "test_sha256": "cdb5fb415a8cb6d72751b44f201b1ffae5c50678d52979b772ce0218b81aa677"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 2,
+      "command": "tests/fuelview.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/002-fuelview.test.mjs.log",
+      "test_sha256": "b749c79aebea0e685cb3c8b7d3b6ac619932dfd788b459a7a19652bfa80ff462"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 3,
+      "command": "tests/fuelgrid.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/003-fuelgrid.test.mjs.log",
+      "test_sha256": "af456b18f83fabdc63b1bb447013e3e5a841f51e67f0d768fd3f68738288ff88"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 4,
+      "command": "tests/fuelphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/004-fuelphysics.test.mjs.log",
+      "test_sha256": "f4f5db9140872dbfda1a6d19eed6acc927f1c6dd23272cb21ab350b2fa635ee8"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 5,
+      "command": "tests/intakechannel.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/005-intakechannel.test.mjs.log",
+      "test_sha256": "4b61bdc38112600a2115416bc4cdfc6d368dfcb8106fe9408e03542db4993a45"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 6,
+      "command": "tests/intakephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/006-intakephysics.test.mjs.log",
+      "test_sha256": "aa27770bca32270719752227d0851354fa1b07bf88e1f4e166d84fc1f2db4f68"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 7,
+      "command": "tests/intakestow.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/007-intakestow.test.mjs.log",
+      "test_sha256": "2607bf9c83ec232191820ef334bc9a99888bb9740deeb13f839d4a637ffa8911"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 8,
+      "command": "tests/hopperphysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/008-hopperphysics.test.mjs.log",
+      "test_sha256": "4c8ce38cddbfc5693e8f9bcbb30511676a26b54f1b8cf9175ddd0fad7ccf80a2"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 9,
+      "command": "tests/fuelsurface.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/009-fuelsurface.test.mjs.log",
+      "test_sha256": "ee2cbff5d85540770855d75e44e0abf5b1ef3fb88509d7ca48b40680da3fb866"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 10,
+      "command": "tests/fuelstorage.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/010-fuelstorage.test.mjs.log",
+      "test_sha256": "ebbb2f78b5e0b9bf8b37344af846976b908c0026fab98d73c2f25252b1ad8845"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 11,
+      "command": "tests/fuelcadcontact.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/011-fuelcadcontact.test.mjs.log",
+      "test_sha256": "f53dba8edbda4a12130d89de3a99646b1a5023c4faf4e196f1e9eeba73088e24"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 12,
+      "command": "tests/cadsides.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/012-cadsides.test.mjs.log",
+      "test_sha256": "322530d9df440cf0c2bc0f2d5ab15277b2afed39d1e5af58797ae52458897b41"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 13,
+      "command": "tests/intakemotionlimit.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/013-intakemotionlimit.test.mjs.log",
+      "test_sha256": "a859c5571a9460283121ce5023c91cb27ef617120a06c38e9de3022a7a36c1b3"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 14,
+      "command": "tests/collisionhotpath.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/014-collisionhotpath.test.mjs.log",
+      "test_sha256": "0880b9f7f1e39d5898c5a093f0be2a4860ed871d62b97eaf97183704eb8f2bbb"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 15,
+      "command": "tests/drivephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/015-drivephysics.test.mjs.log",
+      "test_sha256": "612e7da7d59af405fe02dadfa6556878abe899bf4e9bb13acd21d3d3cbdcfcbc"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 16,
+      "command": "tests/stickshape.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/016-stickshape.test.mjs.log",
+      "test_sha256": "2debbc63dac34e877f47f9c2fcc4dd2709236caaffe809884fd6ed6de260bce1"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 17,
+      "command": "tests/interior.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/017-interior.test.mjs.log",
+      "test_sha256": "00faa186cce44c1f41da1da6392aba633ff59821f552d9f6979105de982842c1"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 18,
+      "command": "tests/shotcalibration.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/018-shotcalibration.test.mjs.log",
+      "test_sha256": "32ae19395cf5f6ecadee40d23912d2b0b5bccc6d137f405922fc7f2872e72e34"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 19,
+      "command": "tests/feederrelease.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/019-feederrelease.test.mjs.log",
+      "test_sha256": "ece572f7a532792012a8f7f655c0f1983c2a8f9a0897203aa54252d3065397bd"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 20,
+      "command": "tests/poseaddition.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/020-poseaddition.test.mjs.log",
+      "test_sha256": "bccba009439b4d93ad81bf60aec1276f3daa1fc7e9327c3f08839e37e58cb4f6"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 21,
+      "command": "tests/robotcontacts.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/021-robotcontacts.test.mjs.log",
+      "test_sha256": "932edd6b2b771e92c7a49fe1ce4df6655778ef996d31e5fc6c055a1d10608f3e"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 22,
+      "command": "tests/contactcache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/022-contactcache.test.mjs.log",
+      "test_sha256": "8e8634b7224fb93f19947c87c5e77f372242c35ea3ee981bb9579b6a252aea36"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 23,
+      "command": "tests/outlinecache.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/023-outlinecache.test.mjs.log",
+      "test_sha256": "8d8320cea6081904edd24a9e87fa88dd11e43c5869c11788884eeb97382156b5"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 24,
+      "command": "tests/robotcoordinates.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/024-robotcoordinates.test.mjs.log",
+      "test_sha256": "94345b02649a24bae238dfbeafc77bd4cb2d24e42b33b44387963b44382151af"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 25,
+      "command": "tests/drivetrains.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/025-drivetrains.mjs.log",
+      "test_sha256": "fabe8e65b2b6c15f6b0394d97a1552a8e7512b556d22b1ea113b095cf8f40ac0"
+    },
+    {
+      "lane": "cap8-units",
+      "sequence": 26,
+      "command": "tests/posediff.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-units/026-posediff.mjs.log",
+      "test_sha256": "9b35c8d60d7cf945a67c019746526c05bdfb8bf4eb1fba8b6584f445f401e4e2"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 1,
+      "command": "tests/intakestow.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/001-intakestow.test.mjs.log",
+      "test_sha256": "2607bf9c83ec232191820ef334bc9a99888bb9740deeb13f839d4a637ffa8911"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 2,
+      "command": "tests/intakephysics.test.mjs",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/002-intakephysics.test.mjs.log",
+      "test_sha256": "aa27770bca32270719752227d0851354fa1b07bf88e1f4e166d84fc1f2db4f68"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 3,
+      "command": "tests/importinterior.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/003-importinterior.mjs.log",
+      "test_sha256": "faf66b758aa95eaa758519183a5287cf8217a4d4a38b9ed7680c46c8c5757324"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 4,
+      "command": "tests/intakebounce.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/004-intakebounce.mjs.log",
+      "test_sha256": "f50373af02d17e22cd4d5a3e733ad9ce55b2aadb4a469369794b6d3cf4a0f149"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 5,
+      "command": "tests/intakeflow.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/005-intakeflow.mjs.log",
+      "test_sha256": "f99cdbfa8f20de62616d74a695df615ae1cb795dfd68388e408972dd9cee0bb4"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 6,
+      "command": "tests/intakerelease.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/006-intakerelease.mjs.log",
+      "test_sha256": "95ec655833d6c34dbb04c296e2a0ddd875307df7670a2f4429db6e7f46ad82a6"
+    },
+    {
+      "lane": "cap8-focused",
+      "sequence": 7,
+      "command": "tests/fuelsupport.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-focused/007-fuelsupport.mjs.log",
+      "test_sha256": "138bfe3f2fe634b2491876bb5053fc15f1eac4e10f931f632cb4c338475f8295"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 1,
+      "command": "tests/intakespeed.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/001-intakespeed.mjs.log",
+      "test_sha256": "e29cd69ddccfa53c37192bb45b0e0bdd325a7cf684cb0b9c950f12aab4c2a065"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 2,
+      "command": "tests/intakecapture.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/002-intakecapture.mjs.log",
+      "test_sha256": "0d00f8517b71eda14a7f4d74f8183cc4cc6423088b0cfdbba4bdbcaa8c0269fe"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 3,
+      "command": "tests/intakegeneric.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/003-intakegeneric.mjs.log",
+      "test_sha256": "f8a273b59c0010e3372a4669f72f93dcf84dd490bf320f5ed28e2ae6cb14b76a"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 4,
+      "command": "tests/intakemotion.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/004-intakemotion.mjs.log",
+      "test_sha256": "2905e4f9b95da9f2dc50db83a59bc600779ab86f18880ea76596bff10b37d5a8"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 5,
+      "command": "tests/fueltransfer.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/005-fueltransfer.mjs.log",
+      "test_sha256": "e481ab0444774bc978d92fb1f5c6e11291f6f238d1a2684c08090bf8c6d5039e"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 6,
+      "command": "tests/hopagit.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/006-hopagit.mjs.log",
+      "test_sha256": "7268dc297fdbbb658fd36b98711feea63e3b345e4352bc4b003b6c50e8af2d99"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 7,
+      "command": "tests/jam9995.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/007-jam9995.mjs.log",
+      "test_sha256": "dc7ed7b454af1ec56b7db80b9f830a23d2509b2a17d47e0d8ddaf221304e97f4"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 8,
+      "command": "tests/hopshoot.mjs dist",
+      "status": "diagnostic-complete",
+      "kind": "diagnostic",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/008-hopshoot.mjs.log",
+      "test_sha256": "539997997d52ab20d583fbb483113d4ffd997f8f0c20ce04a396a221a2df6a0e"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 9,
+      "command": "tests/stopshoot.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/009-stopshoot.mjs.log",
+      "test_sha256": "7333ac631073ad81fa23fc58c354617a2c3ecedd2980d78e3c00a50ed851c739"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 10,
+      "command": "tests/trenchstop.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/010-trenchstop.mjs.log",
+      "test_sha256": "34b7c5ff0c0016bf68705c098ea54d6d70b99accd0f45491f80ff8af20243b97"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 11,
+      "command": "tests/trenchrt.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/011-trenchrt.mjs.log",
+      "test_sha256": "67cb19ced4682dc79199843dbce6dc09d6fcabbdfb6a62cad368c2bdb27a00bf"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 12,
+      "command": "tests/airfuel.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/012-airfuel.mjs.log",
+      "test_sha256": "cdde4936a2d8e76f2b1e87526f909e691761440475c8319bbf5f01010d3ef9e5"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 13,
+      "command": "tests/importimprovements.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/013-importimprovements.mjs.log",
+      "test_sha256": "228eb6be927925ee709628d1546a05b82a2b1a74d9d701e4c08d6c6e44d1c06f"
+    }
+  ],
+  "totals": {
+    "initial-units": {
+      "passed": 23,
+      "diagnostic-complete": 0,
+      "failed": 2,
+      "skipped": 0
+    },
+    "followup-units": {
+      "passed": 2,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "final-physics-unit": {
+      "passed": 1,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser-smoke": {
+      "passed": 0,
+      "diagnostic-complete": 0,
+      "failed": 1,
+      "skipped": 0
+    },
+    "browser-smoke-network": {
+      "passed": 1,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "browser": {
+      "passed": 47,
+      "diagnostic-complete": 7,
+      "failed": 1,
+      "skipped": 0
+    },
+    "intakebounce-fixed": {
+      "passed": 0,
+      "diagnostic-complete": 0,
+      "failed": 1,
+      "skipped": 0
+    },
+    "intakebounce-main": {
+      "passed": 1,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "passive-stack": {
+      "passed": 2,
+      "diagnostic-complete": 0,
+      "failed": 1,
+      "skipped": 0
+    },
+    "guide-fix": {
+      "passed": 4,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "final": {
+      "passed": 73,
+      "diagnostic-complete": 7,
+      "failed": 2,
+      "skipped": 0
+    },
+    "cap8-units": {
+      "passed": 26,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cap8-focused": {
+      "passed": 7,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "cap8-affected": {
+      "passed": 12,
+      "diagnostic-complete": 1,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "limitations": [
+    "No host/joiner moving-pile video/jerk measurement",
+    "No 4\u20136 real-computer performance run",
+    "No Firefox/Safari run",
+    "No real on-carpet drivetrain calibration",
+    "No deployment"
+  ]
+}

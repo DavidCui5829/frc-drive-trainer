@@ -1,0 +1,16 @@
+{
+  "build_head": "35caa2a89cc273ee2d5142ae8e90a7a9082a9bfd",
+  "capability": 8,
+  "integrated_main": "73ab024",
+  "build": "passed",
+  "generated_script_syntax": 6,
+  "standalone_syntax": "passed",
+  "deployed": false,
+  "source_sha256": {
+    "src/sim_src.html": "5ffd76cd51fbf42dbb7da5b9047b8b5c07c4b8c9df30498ddba47daa2631421b",
+    "src/robot_intake.js": "f1dca72d96370be953d40269c75325f0e88e211814bace8dbe08fc8f0a24952f",
+    "src/net_rollback_room.js": "417ff5b87d063c96a03fdef658d8a766722a0b3cc5482f2289bc27702a8eafcf"
+  },
+  "code_commit": "61180c9115fdd99c3bd7053e300a66628dda9460",
+  "build_worktree_note": "Built before the implementation commit; exact committed source hashes verified below."
+}

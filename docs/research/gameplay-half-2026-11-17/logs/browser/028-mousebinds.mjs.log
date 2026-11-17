@@ -1,0 +1,3 @@
+{"shoot":{"code":"Mouse2","label":"Right click","waiting":false},"intake":{"code":"Mouse1","label":"Middle click","waiting":false},"view":{"code":"Mouse3","label":"Mouse back","waiting":false},"cancel":{"eject":"KeyO","waiting":false},"hints":"Keys: WASD drive · Q/E turn · Middle click intake · Right click shoot · O outtake · G retract · X brake · Z slow · F hea","idle":{"shoot":false,"intake":false,"cam":"ds"},"rightDown":{"shoot":true,"intake":false,"cam":"ds"},"menuPrevented":true,"rightUp":{"shoot":false,"intake":false,"cam":"ds"},"midDown":{"shoot":false,"intake":true,"cam":"ds"},"midUp":{"shoot":false,"intake":false,"cam":"ds"},"viewChanged":{"from":"ds","to":"top"},"overMenu":{"shoot":false,"intake":false,"cam":"top"}}
+ERRORS []
+PASS mouse buttons as keybinds

@@ -21,7 +21,7 @@ Initial broad run (before these last fixes): 25 numerical/CAD cases passed, plus
 
 Post-fix focused checks passed: intake channel/pressure/passivity, intake integrator, fuel pair physics and the actual two-robot intake-bounce scenario. The new stack-energy regression is red on the previous code and green on the new code. Final build succeeded.
 
-The cap7 combined sweep completed: **80/82 passed** (25 numerical/CAD, 57 browser invocations). The two failures are retained: the feeder rate outlier below and imported 2910 intake continuity. All other cases passed, including drive/coast, camera, intake pressure, hopper/shot cycles, supports/contacts, trench behavior, match/results/reset, controls/settings, DS-only stock eligibility/replays, six robot/field mode-smoke combinations and both start alliances.
+The cap7 combined sweep completed: **80/82 passed** (25 numerical/CAD, 57 browser invocations). The two failures are retained: the feeder rate outlier below and imported 2910 intake continuity. Of the 80 successful runner invocations, seven (`hopshoot`, two `intk`, two `shoot`, `hopret`, `appcol`) only record diagnostic traces and absence of runtime errors; they do not assert the reported mechanics. The other 73 include behavioral or smoke checks. Covered cases include drive/coast, camera, intake pressure, hopper/shot cycles, supports/contacts, trench behavior, match/results/reset, controls/settings, DS-only stock eligibility/replays, six robot/field mode-smoke combinations and both start alliances.
 
 ### Cap8: imported handoff continuity
 
@@ -29,7 +29,7 @@ The cap7 combined sweep completed: **80/82 passed** (25 numerical/CAD, 57 browse
 
 The focused cap8 lane passed all seven checks: in-place stow/release unit, intake integrator, real imported 2910 CAD, two-robot intake pressure, intake flow, release and fuel support. Imported 2910 maximum step is **0.03970 m** (limit 0.0424 m), conservation is true, shooter overlap is zero, all tested calibrated ranges score. Both built-in pressure cases record zero rising-air samples (5829:61/61 held;9995:52/54 held). No assertions were relaxed.
 
-Capability **8** prevents mixing these transitions with older rollback physics. Current-source numerical checks, affected-system browser checks and two shared-state/six-driver determinism checks are running. The full cap7 sweep is historical coverage, not an 82-case cap8 pass.
+Capability **8** prevents mixing these transitions with older rollback physics. All 26 current-source numerical/CAD checks pass. Affected-system browser checks and two shared-state/six-driver determinism checks are running. The full cap7 sweep is historical coverage, not an 82-case cap8 pass.
 
 The cap7 sweep recorded a `feed9995` failure: 324/324 loaded fuel fired, zero left, no off-path feeding,
 0.4 cm maximum plate penetration, but pooled rate 11.13/s was below the 11.4/s test bound. Reported seed
@@ -38,6 +38,14 @@ The original failure is retained. Controlled branch/main comparison is still pen
 outlier resolved just because an unrelated rerun passes. Claude also recorded a feeder flake on the prior build.
 
 `tests/start.mjs` and `tests/full.mjs` now print explicit verdicts and return failure on failed checks. The mode smoke test additionally verifies requested mode and finite state. This prevents exit-zero output alone from being mistaken for behavioral validation; smoke coverage still does not prove every rule in a mode.
+
+## Raw evidence
+
+[Case ledger and source hashes](research/gameplay-half-2026-11-17/results.json),
+[cap7 build receipt](research/gameplay-half-2026-11-17/final-build-receipt.json),
+[cap8 build receipt](research/gameplay-half-2026-11-17/cap8-build-receipt.json),
+[logs and interpretation](research/gameplay-half-2026-11-17/README.md).
+Historical failures are retained. The current affected-system lane is still running; missing entries are not passes.
 
 ## Remaining scope
 

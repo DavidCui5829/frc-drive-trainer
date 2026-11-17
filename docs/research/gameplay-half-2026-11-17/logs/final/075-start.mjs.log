@@ -1,0 +1,5 @@
+5829 net false [["Under left trench",4.43,7.43,true,true],["Left trench",3.58,7.41,true,false],["Left bump",3.58,5.67,true,false],["Hub",3.58,4.04,true,false],["Right bump",3.58,2.4,true,false],["Right trench",3.58,0.66,true,false],["Under right trench",4.43,0.64,true,true]]
+5829 net true [["Under left trench",4.43,7.43,true,true],["Left trench",3.58,7.41,true,false],["Left bump",3.58,5.67,true,false],["Hub",3.58,4.04,true,false],["Right bump",3.58,2.4,true,false],["Right trench",3.58,0.66,true,false],["Under right trench",4.43,0.64,true,true]]
+9995 net false [["Under left trench",4.4,7.43,true,true],["Left trench",3.61,7.41,true,false],["Left bump",3.61,5.67,true,false],["Hub",3.61,4.04,true,false],["Right bump",3.61,2.4,true,false],["Right trench",3.61,0.66,true,false],["Under right trench",4.4,0.64,true,true]]
+ERRORS []
+PASS starting-position legality and trench-fit presets

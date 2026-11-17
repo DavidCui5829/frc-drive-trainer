@@ -1,0 +1,8 @@
+match {"failed":{"tries":3,"uploaded":false,"pending":1,"msg":"Leaderboard · new best for 5829: 1 pts · #1 · replay not posted yet (offline?): it retries automatically","rv":3},"uploaded":9900,"q":{"board":"match","robot":"5829","name":"Lea","ts":"123","key":"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"},"pendingAft
+file {"frames":106,"robots":["5829"],"keep":true}
+board {"row":"1Lea ▶ Replay582940","href":"http://127.0.0.1:36201/workspace/frc-frs-netcode/dist/index.html?replay=match/5829_4c6561_123","links":1}
+play {"robots":1,"menu":false,"back":true}
+link {"on":true,"robots":1,"url":""}
+refused "Leaderboard · not saved: a newer version of the trainer is out. Reload the page to save scores"
+ERRORS []
+PASS

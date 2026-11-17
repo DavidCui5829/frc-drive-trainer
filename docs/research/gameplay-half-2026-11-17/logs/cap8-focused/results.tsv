@@ -1,0 +1,7 @@
+1	0	0	tests/intakestow.test.mjs	logs/cap8-focused/001-intakestow.test.mjs.log
+2	0	0	tests/intakephysics.test.mjs	logs/cap8-focused/002-intakephysics.test.mjs.log
+3	0	0	tests/importinterior.mjs dist	logs/cap8-focused/003-importinterior.mjs.log
+4	0	0	tests/intakebounce.mjs dist	logs/cap8-focused/004-intakebounce.mjs.log
+5	0	0	tests/intakeflow.mjs dist	logs/cap8-focused/005-intakeflow.mjs.log
+6	0	0	tests/intakerelease.mjs dist	logs/cap8-focused/006-intakerelease.mjs.log
+7	0	0	tests/fuelsupport.mjs dist	logs/cap8-focused/007-fuelsupport.mjs.log

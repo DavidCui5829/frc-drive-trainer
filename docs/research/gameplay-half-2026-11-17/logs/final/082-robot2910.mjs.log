@@ -1,0 +1,4 @@
+PROGRESS {"step":0,"busy":true,"pose":true,"mechs":2,"yaw":1,"status":"Building the robot model… (large CAD can take a minute) Cancel"}
+{"import":{"height":0.556,"modX":0.283,"modY":0.276,"notes":[],"mechs":[{"type":"slap","travel":114},{"type":"hopper","travel":0.298}],"cover":0.792,"yaw":1},"vals":{"closed":true},"preview":{"calls":77,"parts":93925,"geometries":77,"after":77},"build":{"ok":true,"ms":10083.69999999553,"frames":412,"maxGap":900.8999999985099,"tris":345760,"size":3255332,"status":"Saved 2910 test: 346 k triangles, 3.26 MB. Test it, then submit it."},"drive":{"noNet":true,"netTop":0,"body":0.55,"hopTop":0.546,"modX":0.283,"modY":0.276,"trenchX":7.511,"spin1s":8.454},"capacity":{"held":55,"inside":true,"low":[],"bounds":{"x0":-0.3393,"x1":0.3393,"y0":-0.333,"y1":0.333,"floor":0.155,"top":0.546,"ext":{"len":0.298,"from":0.3215,"floor":0.155},"entry":{"dx":-0.1,"z":0.315,"vx":-1.6,"vz":0.3},"feedDepth":0.14,"belt":1.8}}}
+ERRORS []
+PASS

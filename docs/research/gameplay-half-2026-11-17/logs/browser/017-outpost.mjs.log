@@ -1,0 +1,8 @@
+chute     {"n":24,"z":[0.81,0.96],"x":[-0.64,-0.07]}
+throw     {"blue":{"throws":24,"made":15,"pts":15,"left":0},"red":{"throws":24,"made":20,"pts":20,"left":0}}
+inactive  {"phase":"Shift 1","blue":0,"red":4}
+dump      {"from":24,"left":0,"onFloorNear":21,"throws":0,"held":0,"lanes":5,"spread":0.61}
+eject     {"n":8,"spread":0.31,"front":true,"low":true,"out":true,"halfW":0.3}
+catch     {"held":24,"left":0,"atOutpost":true,"spilled":0,"throws":0}
+make rate 0.73
+PASS ERRORS []

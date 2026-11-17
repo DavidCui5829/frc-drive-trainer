@@ -1,0 +1,2 @@
+{"blocked":{"u":0.5268823885771741,"angle":-0.8276249206299464,"motionBlocked":true},"held":0.5268823885771741,"free":{"u":1,"angle":-1.5707963267948966,"x":8,"y":4},"ground":{"u":0.7787855186085036,"tipHeight":-0.00723024367201891,"blocked":true}}
+PASS generic imported intake axes, swept obstruction, no creep and obstacle release ERRORS []

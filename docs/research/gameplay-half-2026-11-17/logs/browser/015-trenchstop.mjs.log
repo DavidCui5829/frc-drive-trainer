@@ -1,0 +1,2 @@
+{"barX":4.535,"shooting":{"xmax":4.286,"gap":0.004,"modes":["hub"],"shots":8,"hood":32.3},"pushOn":{"xmax":4.301,"gap":0.004,"modes":["hub"],"shots":8,"hood":32.31},"driving":{"xmax":14.967,"gap":13.535,"modes":[],"shots":0,"hood":22.53},"shoved":{"xmax":4.22,"gap":0}}
+PASS ERRORS []

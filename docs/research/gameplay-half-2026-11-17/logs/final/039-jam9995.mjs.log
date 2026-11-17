@@ -1,0 +1,12 @@
+seed 3954911975
+a_still      {"filled":54,"shots":54,"left":0,"gapMax":0.13,"gap5":0.13,"stuck":null}
+a_drive      {"filled":54,"shots":54,"left":0,"gapMax":0.61,"gap5":0.61,"stuck":null}
+a_spin       {"filled":54,"shots":54,"left":0,"gapMax":0.47,"gap5":0.47,"stuck":null}
+a_spinslow   {"filled":54,"shots":54,"left":0,"gapMax":0.67,"gap5":0.67,"stuck":null}
+a_bumpy      {"filled":54,"shots":62,"left":0,"gapMax":2.71,"gap5":0.23,"stuck":{"t":7.24,"held":1,"push":0.305,"pushT":0.305,"agit":2,"jam":0,"feeding":true,"nearFeed":[]}}
+b_still      {"filled":54,"shots":54,"left":0,"gapMax":0.19,"gap5":0.15,"stuck":null}
+b_drive      {"filled":54,"shots":54,"left":0,"gapMax":0.59,"gap5":0.59,"stuck":null}
+b_spin       {"filled":54,"shots":54,"left":0,"gapMax":0.51,"gap5":0.51,"stuck":null}
+b_spinslow   {"filled":54,"shots":54,"left":0,"gapMax":0.59,"gap5":0.59,"stuck":null}
+b_bumpy      {"filled":54,"shots":63,"left":0,"gapMax":2.53,"gap5":0.17,"stuck":{"t":7.26,"held":1,"push":0.305,"pushT":0.305,"agit":2,"jam":0,"feeding":false,"nearFeed":[]}}
+PASS ERRORS []

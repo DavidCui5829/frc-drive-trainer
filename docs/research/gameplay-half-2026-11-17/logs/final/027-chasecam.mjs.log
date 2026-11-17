@@ -1,0 +1,2 @@
+{"atWall":{"back":1.4,"z":3.9,"blocked":false,"camX":-0.6},"open":{"back":3,"z":2.7,"blocked":false,"cutVsBare":0,"solidVsBare":0},"behindHub":{"back":3,"z":2.7,"blocked":true,"cutVsBare":10.5,"solidVsBare":59.2},"pastHub":{"back":3,"z":2.7,"blocked":true,"cutVsBare":0,"solidVsBare":157.3},"offsets":[3,2.7]}
+PASS ERRORS []

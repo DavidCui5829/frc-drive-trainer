@@ -1,0 +1,9 @@
+{"startHop":false,"slide1":0,"autoMoved":2.05,"taken":true,"phaseAfterAuto":"delay","slideAfterIntake":1,"minSlideRT":1,"deployAfterRT":1,"over":true,"log":["a_start","a_end+a_resume","a_shift","a_shift","a_shift","a_shift","a_warning","a_end","a_result"],"afterReset":{"on":true,"phase":"auto","t":20,"score":{"blue":0,"red":0},"held":8,"slide":0,"log":"a_result"}}
+ok  audio sequence a_start > a_end+a_resume > a_shift > a_shift > a_shift > a_shift > a_warning > a_end > a_result
+ok  5829 hopper stays in at match start
+ok  hopper slides out with the intake
+ok  hopper stays out while shooting
+ok  driver can move in auto
+ok  match ends
+ok  Start restarts the match
+ERRORS []

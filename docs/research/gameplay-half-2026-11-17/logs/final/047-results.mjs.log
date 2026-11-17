@@ -1,0 +1,9 @@
+1280 blue {"on":true,"banB":"Winner","banR":"","scB":"46","scR":"25","teamsB":"5829","teamsR":"","tab":"Auto6Fuel3Teleop40Fuel223Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+1280 red {"on":true,"banB":"","banR":"Winner","scB":"12","scR":"39","teamsB":"5829","teamsR":"","tab":"Auto2Fuel8Teleop10Fuel313Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+1280 tie {"on":true,"banB":"Tie","banR":"Tie","scB":"24","scR":"24","teamsB":"5829","teamsR":"","tab":"Auto4Fuel4Teleop20Fuel203Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+after reset {"on":false,"score":{"blue":0,"red":0},"phase":"auto"}
+820 blue {"on":true,"banB":"Winner","banR":"","scB":"46","scR":"25","teamsB":"5829","teamsR":"","tab":"Auto6Fuel3Teleop40Fuel223Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+820 red {"on":true,"banB":"","banR":"Winner","scB":"12","scR":"39","teamsB":"5829","teamsR":"","tab":"Auto2Fuel8Teleop10Fuel313Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+820 tie {"on":true,"banB":"Tie","banR":"Tie","scB":"24","scR":"24","teamsB":"5829","teamsR":"","tab":"Auto4Fuel4Teleop20Fuel203Inactive hub (0 pts)0No fouls this match · Tower climbs are not simulated","overflow":false}
+after reset {"on":false,"score":{"blue":0,"red":0},"phase":"auto"}
+ERRORS []

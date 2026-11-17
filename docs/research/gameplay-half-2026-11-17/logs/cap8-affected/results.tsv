@@ -1,0 +1,13 @@
+1	0	0	tests/intakespeed.mjs dist	logs/cap8-affected/001-intakespeed.mjs.log
+2	0	0	tests/intakecapture.mjs dist	logs/cap8-affected/002-intakecapture.mjs.log
+3	0	0	tests/intakegeneric.mjs dist	logs/cap8-affected/003-intakegeneric.mjs.log
+4	0	0	tests/intakemotion.mjs dist	logs/cap8-affected/004-intakemotion.mjs.log
+5	0	0	tests/fueltransfer.mjs dist	logs/cap8-affected/005-fueltransfer.mjs.log
+6	0	0	tests/hopagit.mjs dist	logs/cap8-affected/006-hopagit.mjs.log
+7	0	0	tests/jam9995.mjs dist	logs/cap8-affected/007-jam9995.mjs.log
+8	0	0	tests/hopshoot.mjs dist	logs/cap8-affected/008-hopshoot.mjs.log
+9	0	0	tests/stopshoot.mjs dist	logs/cap8-affected/009-stopshoot.mjs.log
+10	0	0	tests/trenchstop.mjs dist	logs/cap8-affected/010-trenchstop.mjs.log
+11	0	0	tests/trenchrt.mjs dist	logs/cap8-affected/011-trenchrt.mjs.log
+12	0	0	tests/airfuel.mjs dist	logs/cap8-affected/012-airfuel.mjs.log
+13	0	0	tests/importimprovements.mjs dist	logs/cap8-affected/013-importimprovements.mjs.log
