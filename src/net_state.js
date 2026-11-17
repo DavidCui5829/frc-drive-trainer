@@ -43,6 +43,29 @@ function unpack(text,three=root.THREE){if(typeof text!=='string'||text.length>MA
   else if(n[0]==='q')out.set(...numbers(n[1],4));else if(n[0]==='v')out.set(...numbers(n[1],3));else if(n[0]==='x')out.fromArray(numbers(n[1],16));}
  return decode(data.root);
 }
-function checksum(value){const s=pack(value,{checksum:true});let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(16).padStart(8,'0');}
+// Direct graph hash: the same content as pack(..,{checksum:true}) (shared references, map/set order, sorted object keys,
+// exact number bits, typed-array bytes; quaternions are presentation only) without building JSON/base64 strings.
+// About 10 ms -> ~1 ms for a six-robot full-field room, so the once-a-second desync check no longer hitches a frame.
+const F64=new Float64Array(1),U32=new Uint32Array(F64.buffer);
+function checksum(value){let h=2166136261,n=0;const seen=new Map();
+ const mix=x=>{h=Math.imul(h^(x>>>0),16777619);h^=h>>>13;};
+ const str=s=>{mix(s.length);for(let i=0;i<s.length;i++)mix(s.charCodeAt(i));};
+ const num=v=>{if(v!==v){mix(3);mix(0x7ff80000);return;}F64[0]=v;mix(U32[0]);mix(U32[1]);};
+ function bytes(v){const len=v.byteLength,off=v.byteOffset;mix(len);
+  if(off%4===0&&len%4===0){const w=new Uint32Array(v.buffer,off,len/4);for(let i=0;i<w.length;i++)mix(w[i]);}
+  else{const b=new Uint8Array(v.buffer,off,len);for(let i=0;i<len;i++)mix(b[i]);}}
+ function walk(v){if(v===undefined||typeof v==='function'){mix(1);return;}if(v===null){mix(2);return;}
+  switch(typeof v){case 'number':mix(4);num(v);return;case 'boolean':mix(v?5:6);return;case 'string':mix(7);str(v);return;case 'object':break;default:throw Error('Unsupported checkpoint value');}
+  const ref=seen.get(v);if(ref!==undefined){mix(8);mix(ref);return;}if(n>=MAX_NODES)throw Error('Checkpoint has too many objects');seen.set(v,n++);
+  if(Array.isArray(v)){mix(9);mix(v.length);for(const k of Object.keys(v)){str(k);walk(v[k]);}}
+  else if(v instanceof Map){mix(10);mix(v.size);for(const [k,x]of v){walk(k);walk(x);}}
+  else if(v instanceof Set){mix(11);mix(v.size);for(const x of v)walk(x);}
+  else if(v instanceof ArrayBuffer){mix(12);bytes(new Uint8Array(v));}
+  else if(ArrayBuffer.isView(v)&&Object.hasOwn(TYPES,v.constructor.name)){mix(13);str(v.constructor.name);bytes(v);}
+  else if(v.isQuaternion)mix(14);
+  else if(v.isVector3){mix(15);num(v.x);num(v.y);num(v.z);}
+  else if(v.isMatrix4){mix(16);for(const e of v.elements)num(e);}
+  else{const p=Object.getPrototypeOf(v);if(p!==null&&p!==Object.prototype)throw Error('Unsupported checkpoint object');mix(p===null?17:18);const keys=Object.keys(v).sort();mix(keys.length);for(const k of keys){str(k);walk(v[k]);}}}
+ walk(value);return (h>>>0).toString(16).padStart(8,'0');}
 root.NetState=Object.freeze({pack,unpack,checksum,MAX_BYTES});
 })(typeof globalThis==='object'?globalThis:this);

@@ -1,5 +1,9 @@
 # Claude handoff: rollback netcode and blocky robot shadows
 
+> **Done by Claude, 2026-11-17:** the resume failure is fixed, six-driver correctness and cost measured, the checksum
+> made ~2x cheaper, and the work merged to main and deployed on the owner's request (rollback stays opt-in).
+> Current status: the end of [NETCODE_REWRITE.md](NETCODE_REWRITE.md). The text below is Codex's handoff as written.
+
 **Owner requested this checkpoint now. This is not a production release.**
 
 ## Latest resumed checkpoint — read before older results below

@@ -146,8 +146,28 @@ Online PathPlanner was already single-player-only (`autoModeNow`); a stored sing
 needlessly disables rollback. This does not add or remove PathPlanner functionality. Cross-engine math and
 production performance remain validation gates; keep opt-in and GitHub-only until supported by measurements.
 
-**Latest live-test blocker:** the neutral-input deadline keeps the room moving during a blackout, but
-the driver failed to resume when delivery returned (`netrollbackroom.mjs:53`, 15 s timeout). The pure
-resume test passes; the real protocol test fails. Owner requested an immediate checkpoint and Claude
-handoff. See the top of `CLAUDE_NETCODE_HANDOFF_2026-11-17.md` for evidence and the suspected
-neutral/sampling-frontier starvation. Keep off by default; no deployment.
+**Resume fixed (Claude, 2026-11-17).** Cause confirmed: while a driver was suspended the host neutralised its
+frames up to its own `head+1` every tick, and the driver's fresh input (sampled at its own `head+1`, arriving a
+few frames later) always conflicted. Now the first newer packet from a suspended driver sets an agreed resume
+frame `head + delay + 2 + ping/20`; neutral stops before it, the driver's input there is accepted and the driver
+resumes. If nothing arrives by the grace deadline, neutral filling continues (no stall). `netrollbackroom.mjs`
+passes: 1.6 s blackout, 83 neutral frames, resume, matching confirmed hashes. A blackout longer than the
+32-frame window is repaired by a checkpoint (seen as 2 recoveries on the joiner), as designed.
+`netroomdeadline.test.mjs` covers the handshake.
+
+### Status after the Claude pass (2026-11-17)
+
+- **Six drivers** (`tests/netroomsix.mjs`): 3x 5829 + 3x 9995, 456 fuel, sticks changing every frame, five drivers
+  1-9 frames late: 217 rewinds / 1,041 replayed frames, final hash identical to the on-time run.
+- **Cost (this sandbox CPU, physics only, no drawing):** one 20 ms frame of 6 robots + 456 fuel = 14.6 ms
+  (8.3 ms without fuel; 4.0 ms for 1 robot + fuel). Save 1.2 ms, load 1.5 ms. Checksum was 9.9 ms (JSON + base64
+  + string hash); now a direct graph hash, 4.2 ms, once a second. With replays a six-driver tick costs 90-180 ms
+  here: **a full six-driver room cannot run rollback in real time on this CPU**, which is why the mode stays
+  opt-in. The normal snapshot mode is unchanged and remains the default.
+- **Seeds:** `simSeed` again starts random per page load (as on main). A fixed start seed made every test run
+  replay one random sequence, which happened to fail `intakebounce` and `feed9995` (both pass with random seeds,
+  and on main). Rooms still share the host's seed through the boot state; `netroomstate.mjs` now seeds itself.
+- **Not done / not verifiable here:** Firefox and Safari (only Chromium is installed; V8's fdlibm-based Math is
+  the same on every CPU, other engines are untested, and a mismatch is repaired by checkpoint, not hidden);
+  real-hardware frame times; fuel sleeping to cut the per-frame cost (stage 3), which changes single-player
+  physics and needs its own validation; PathPlanner inside rollback; making rollback the default (stage 4).

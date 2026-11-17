@@ -129,6 +129,7 @@ run tests/netcollisions.mjs "$D"
 run tests/netwatch.mjs "$D"
 run tests/determinism.mjs "$D"
 run tests/lockstep.mjs "$D"
+run tests/netroomsix.mjs "$D"
 run tests/custommulti.mjs "$D" --slow-join
 run tests/custommulti.mjs "$D" --fallback
 run tests/replay.mjs "$D"

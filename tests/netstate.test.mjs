@@ -5,3 +5,9 @@ assert.ok(c.result.same);assert.ok(c.result.numbers);assert.deepEqual(Array.from
 for(const wire of ['{}','{"v":1,"root":["r",9],"nodes":[]}','{"v":1,"root":["r",0],"nodes":[["t","Function","AAAA"]]}','{"v":1,"root":["r",0],"nodes":[["a",900000000,[]]]}'])assert.throws(()=>c.NetState.unpack(wire));
 assert.throws(()=>c.NetState.pack(new Date()));assert.throws(()=>c.NetState.unpack('x'.repeat(c.NetState.MAX_BYTES+1)));
 console.log('PASS checkpoint graph codec: live aliases, maps/sets, typed arrays, IEEE values, checksums, type and size bounds ERRORS []');
+// The direct graph hash must notice any physical change: a number bit, a typed-array byte, a re-pointed reference, key order is ignored.
+{const c=vm.createContext({});vm.runInContext(fs.readFileSync(new URL('../src/net_state.js',import.meta.url),'utf8'),c);
+ vm.runInContext(`const mk=()=>{const o={a:1,b:[2,3],t:new Float32Array([1,2,3]),m:new Map([['k',{x:0}]])};o.r=o.b;return o;};const H=NetState.checksum,base=H(mk());
+  const d1=mk();d1.b[1]=3+1e-12;const d2=mk();d2.t[2]=3.0001;const d3=mk();d3.r=[2,3];const d4=mk();d4.m.get('k').x=-0;const same={b:[2,3],a:1,t:new Float32Array([1,2,3]),m:new Map([['k',{x:0}]])};same.r=same.b;
+  globalThis.sens=[H(d1)!==base,H(d2)!==base,H(d3)!==base,H(d4)!==base,H(same)===base];`,c);
+ assert.equal(JSON.stringify(c.sens),'[true,true,true,true,true]','checksum sensitivity');console.log('PASS checksum sensitivity ERRORS []');}

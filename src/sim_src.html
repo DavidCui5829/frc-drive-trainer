@@ -2088,7 +2088,7 @@ function stepHP(dt){if(!HP.blue)hpReset();if(CDOWN.t>0)return;   // human player
 // an overhead throw from the outpost area, released above the alliance wall, at the middle of the hub opening; a person
 // misses by about 5% of speed and 2 degrees of direction: 78% go in (300 throws; a practiced human player makes about 80%)
 // Simulation randomness is separate from textures, audio and room IDs. Save the stream with a rollback state.
-let simSeed=0x9e3779b9;
+let simSeed=(Math.random()*4294967296)>>>0;   // per page load, as before; rollback rooms carry their own seed in the saved state
 function simRandom(){simSeed=(Math.imul(simSeed,1664525)+1013904223)>>>0;return simSeed/4294967296;}
 function gauss(){let u=0,v=0;while(!u)u=simRandom();while(!v)v=simRandom();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function hpThrow(al,o){const h=hubOf(al);if(!h)return false;const [x0,y0]=hpLoc(al,0.2,0.67),z0=Math.max(HP_ARM,fieldTop(x0,y0)+BALL_R+0.05);

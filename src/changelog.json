@@ -1,8 +1,12 @@
 [
  {
   "date": "2026-11-17",
-  "title": "New netcode: the rewind engine",
+  "title": "New netcode you can try, blocky shadows",
   "items": [
+   "New online mode to try: Full-room rollback. The room host (or server-room leader) turns it on in Settings before a match. Every driver's computer then runs the whole match (robots and fuel) from everyone's controls, and rewinds and re-runs it when a driver's controls arrive late, so other robots react without the usual delay. It is off by default: the normal online mode is unchanged.",
+   "If a driver's connection freezes during a rollback match, their robot stops and the match keeps going for everyone else. When the connection comes back, they get control again right away.",
+   "If two computers ever disagree, the room notices within a second and copies the host's match to the other computer.",
+   "Robot shadows: a new setting with Blocky (default, faster) or Detailed. Blocky draws simple box shadows under each robot and its moving parts.",
    "New online netcode, step 2 of 4 (nothing changes in how online plays yet): the engine that rewinds and re-runs the match when another driver's controls arrive late now works. In our test, two robots drive through the fuel for 6 seconds while one driver's controls arrive up to 9 frames late; after 197 rewinds the match comes out exactly the same as with controls on time. Next: connecting it to the network between two computers."
   ]
  },

@@ -12,7 +12,7 @@ try{
  await page.addInitScript(()=>{window.__noDraw=1;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off',arena:false}));});
  await page.goto(site.origin);await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  const result=await page.evaluate(async()=>{
-  netBegin('host');closeMenu();paused=true;CDOWN.t=0;
+  netBegin('host');closeMenu();paused=true;CDOWN.t=0;simSeed=0x9e3779b9;   // a room's pages share the host's seed through the boot state
   const B=netAddCtx({robot:'5829',name:'Second driver',alliance:'blue',station:1,auto:'off'},7);if(!B)throw Error('Second robot did not load');
   // External network queues remain outside a physics restore. Script controls directly at the real 20 ms polling points.
   B.remote=false;const contexts=SPLIT.c,anchors=contexts.map(c=>[c.player,c.RS,c.battery,c.stick]);
