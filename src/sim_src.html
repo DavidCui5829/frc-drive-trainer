@@ -7990,18 +7990,23 @@ function simLoad(s){
   const layout=simLayout();if(!s.layout||layout.field!==s.layout.field||layout.split!==s.layout.split||JSON.stringify(layout.robots)!==JSON.stringify(s.layout.robots))throw Error('Simulation state belongs to a different robot layout');
   const R0=simRoots(),keys=Object.keys(R0);if(keys.length!==Object.keys(s.r).length||keys.some(k=>!s.r[k]))throw Error('Simulation state roots changed');
   const arena=SIM_RESTORE_ARENA,seen=arena.begin();try{for(const k of keys)seen.set(s.r[k],R0[k]);
+  const lists=simLists(),typed=simTyped();for(const k in lists)seen.set(s.l[k],lists[k]);for(const k in typed)seen.set(s.t[k],typed[k]);
+  const order=GORD.length===s.gord.length?GORD:new Int32Array(s.gord.length),gridKeys=GKEY.length===s.gkey.length?GKEY:new Int32Array(s.gkey.length);
+  seen.set(s.gord,order);seen.set(s.gkey,gridKeys);seen.set(s.hub,HUB_COLQ);seen.set(s.balls,balls);
   // Bind snapshot roots to LIVE roots before cloning any children. Fuel.own / from and contact lists must point at the
   // actual robot and hopper, not at detached clones that merely have the same values.
   const values={};for(const k of keys){const v=values[k]={};for(const q of Object.keys(s.r[k]))v[q]=simClone(s.r[k][q],seen,arena);}
+  const listValues={};for(const k in lists)listValues[k]=Array.from(s.l[k],v=>simClone(v,seen,arena));
+  const fuel=Array.from(s.balls,v=>simClone(v,seen,arena)),hub=Array.from(s.hub,([k,v])=>[simClone(k,seen,arena),simClone(v,seen,arena)]);
   // Keep the live roots and their existing property layout. Deleting every property on each rewind forces
   // dictionary objects through the physics hot path; only fields absent from the saved state need deletion.
   for(const k of keys){const t=R0[k],v=values[k];for(const q of Object.keys(t))if(!Object.hasOwn(v,q))delete t[q];Object.assign(t,v);}
   // Restore the identity-only roof cache key without copying an entire immutable CAD/profile into every frame.
   if(SPLIT){for(const c of SPLIT.c)if(s.roof?.[c.netId??c.i])c.RS._roofP=c.RP;}else if(s.roof?.[0])RS._roofP=RP;
-  balls=simClone(s.balls,seen,arena);
-  {const L=simLists(),cl=simClone(s.l,seen,arena);for(const k in L){const t=L[k],src=cl[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}}
-  {const T=simTyped();for(const k in T)T[k].set(s.t[k]);}GORD=simClone(s.gord,seen,arena);GKEY=simClone(s.gkey,seen,arena);
-  {const h=simClone(s.hub,seen,arena);HUB_COLQ.clear();for(const [q,v] of h)HUB_COLQ.set(q,v);}
+  balls.length=0;for(const o of fuel)balls.push(o);
+  for(const k in lists){const t=lists[k],src=listValues[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}
+  for(const k in typed)typed[k].set(s.t[k]);order.set(s.gord);gridKeys.set(s.gkey);GORD=order;GKEY=gridKeys;
+  HUB_COLQ.clear();for(const [q,v]of hub)HUB_COLQ.set(q,v);
   simTime=s.simTime;tick=s.tick;simSeed=s.simSeed;seedR=s.seedR;SIM_REM=s.rem;}finally{arena.end();}}
 /*__NET_ROLLBACK_ROOM__*/
 window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
