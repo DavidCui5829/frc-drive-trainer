@@ -21,6 +21,12 @@ this closes it). Rumble only follows your own robot: another driver's intake nev
 
 How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
 
+Integration branch note (2026-11-16; not deployed): controls carry bounded,
+acknowledged history to recover lost transitions within the host's playout buffer,
+and joiner physics preserves fractional tick time across render frames. Exact room
+save/restore is tested as groundwork for rollback. The playing mode below remains
+host authoritative; see `NETCODE_REWRITE.md` for the remaining input-only rollback work.
+
 - **Transport:** WebRTC data channels via [PeerJS](https://peerjs.com) 1.5.4 (cdnjs, jsdelivr as fallback), its free
   public signalling server, Google and Cloudflare STUN and the PeerJS TURN relays. Room code `ABCD` = peer id
   `awtybots5829-rebuilt-abcd`. Nothing to run or pay for. Protocol version 7: a page of another version is refused

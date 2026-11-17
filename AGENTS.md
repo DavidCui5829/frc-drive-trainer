@@ -1,3 +1,6 @@
+@CLAUDE.md
+@README.md
+
 # Owner delivery instructions
 
 - Work from current main and preserve newer gameplay changes.

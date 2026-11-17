@@ -9,12 +9,13 @@ The current mode stays the default until the new one is measured better; the new
 
 | Need | State |
 | --- | --- |
-| The whole match state can be saved and restored exactly | **Done (stage 1), single player.** `simSave()` / `simLoad()` |
+| The whole match state can be saved and restored exactly | **Single player and fixed room rosters tested.** `simSave()` / `simLoad()`; live robot/hopper references preserved |
 | Same state + same controls = same result, bit for bit, on one computer | **Done (stage 1).** `tests/determinism.mjs` |
 | The same on two different computers (browsers, CPUs) | Not yet. Risk: `Math.sin/cos/atan2/exp/pow/hypot` may differ in the last bit between engines (FRS ships its own math for this). Stage 3 |
 | Every lazily built table exists before the match starts | Not yet. Found in stage 1: the first shot of a page builds shot tables, and a run before and after that differ. Stage 2 |
 | Re-running N frames fits in one frame | Measured, stage 1: 5 s of match with 456 fuel takes 1.04 s here (no GPU), so 100 ms of rewind costs ~21 ms. Too slow for the full field every frame: stage 4 limits what is re-run |
-| Controls relayed with a frame number; input delay; late-input rewind | Stage 2 |
+| Recover lost control transitions before their host deadline | **Done on the integration branch:** numbered history, original timestamps, snapshot acknowledgements, bounded queues |
+| Controls relayed with a shared frame number; input delay; late-input rewind | Still required for full input-only rollback. Current online path remains host authoritative |
 | Desync detection (state checksums) and recovery (resend state) | Stage 3 |
 
 ## Stage 1 (done 2026-11-16): save, restore, repeat
@@ -40,6 +41,52 @@ The current mode stays the default until the new one is measured better; the new
    applies its own after a small input delay (2-3 frames), predicts the others' as "same as last", and on a late or different
    control rewinds to that tick and re-runs. Robots only; fuel still from the host.
 5. Test with two browsers under delay, loss and jitter: positions equal on both pages at the same tick.
+
+### Integration branch, 2026-11-16
+
+`codex/frs-netcode-integration`, based on `b4022ed`. GitHub only, not deployed.
+
+- Fixed a stage 1 reference bug: `simLoad` cloned `fuel.own` into a detached hopper.
+  Restores now bind saved root objects to the live objects **before** cloning any
+  child. Held/feed/intake fuel and fuel-grid lists retain the correct shared fuel
+  references. Set contents and ArrayBuffers are cloned too.
+- Snapshots include every room driver's player, mechanisms, battery and stick.
+  They reject changed robot/seat layouts before mutating any state. Connection,
+  input-delivery and rendering state are deliberately outside the physics save.
+  These remain in-memory snapshots, not a network serialization format.
+- Physical randomness (shooting, feed timing, intake, human players, hub exits and
+  shift tiebreak) uses its own saved integer PRNG. Drawing, audio and room IDs do
+  not advance it. Distributions and physics constants are unchanged.
+- `tests/netroomstate.mjs` runs actual two-robot room physics, carried and loose
+  fuel, steering and 16 shots. Cold/warm runs and a mid-match rewind agree exactly;
+  a second isolated Chromium page produces the same trace hash. This is **same
+  browser/CPU** evidence, not proof of Chrome/Firefox/Safari equivalence. The
+  scripted test does not implement input relay or late-input rollback.
+- `NetInputs.Journal` sends at most 12 numbered control samples (one second of
+  history), retaining their original timestamps. Snapshot acknowledgements prune
+  them. The host inserts recovered entries in sequence order instead of dropping
+  every entry older than the newest queued one. Already applied older controls
+  never reactivate an old stick/button. History can repair loss while a control
+  is still inside the playout buffer; it **cannot** undo an input that arrived
+  after physics already used a newer one. That requires the shared-tick rollback
+  scheduler in steps 4–5 above. No artificial extra input delay was added.
+- Joiner drivetrain prediction carries fractional 0.25 ms tick time, as the host
+  already did. At 144 Hz, rounding every frame previously ran 4,032 ticks/sec
+  instead of 4,000. The new clock tests cover 30–240 Hz and a fractional host pace.
+
+The uploaded client archive does not include FRS's rollback WASM engine or its
+worker dependency chunks. Its visible interfaces confirm a worker, recycled
+buffers, input delay and a default 8 ms work budget. They do not expose the engine
+implementation. See `docs/research/FRS_UPLOAD_REVIEW_2026-11-16.json` for hashes,
+observed files and source limits, and `docs/FRS_NETCODE_HANDOFF.md` for validation.
+
+**Do not enable full-room rollback yet.** Still needed: canonical room config and
+input ticks, deterministic input sampling, all lazy-table readiness, simulation
+side-effect isolation (audio/rumble/events must not repeat during rewind), bounded
+replay scheduling, portable state transfer/checksums, recovery on mismatch, and
+cross-engine/performance tests. Fuel remains host authoritative; the dedicated
+host has not been replaced by a relay. Existing `netRollback`/`netSnapCorr`
+experiments remain at their prior defaults.
 
 ## Stage 3: fuel, checksums, different computers
 

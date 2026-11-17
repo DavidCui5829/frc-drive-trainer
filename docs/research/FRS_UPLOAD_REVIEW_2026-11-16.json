@@ -1,0 +1,42 @@
+{
+  "archive": "rebuilt-frsim-com.zip",
+  "sha256": "36c8edb9a0a6d6ac6aba3b8718d9c5bc6e29e4b813dbe57cef7f2d7ca39760b8",
+  "reviewed": "2026-11-16",
+  "execution": "Static string/module inspection only; never executed uploaded bundles",
+  "files": [
+    {
+      "file": "3_puzhpllwxii.js",
+      "sha256": "4f7e7c221ec3c66261d8d828aeb48790740531bc8cc18703e71b65851e702c84",
+      "bytes": 44716
+    },
+    {
+      "file": "06b5gjh-q8je9.js",
+      "sha256": "70c39db4d70fac24cd0ac45a5ff5579f4b127cf1432987e8450f8b04b02b198b",
+      "bytes": 31163
+    },
+    {
+      "file": "0whlq73ds5ik0.js",
+      "sha256": "37c528163cfd159054e587d0c6dbb95893f526e00a4c8230effd6d7d308f6f4e",
+      "bytes": 21538
+    }
+  ],
+  "observations": [
+    {
+      "chunk": "3_puzhpllwxii.js",
+      "evidence": "Worker module 68031 references additional worker chunks absent from archive; rebuilt-sim worker receives rollback start and recycled ArrayBuffers; default budgetMs is 8."
+    },
+    {
+      "chunk": "06b5gjh-q8je9.js",
+      "evidence": "WebTransport path attempts datagram transport with WebSocket fallback; epoch, ackTick, bounded snapshot ring (64) and dropped-datagram handling are visible. This also contains the older snapshot transport: do not mistake it for the hidden rollback implementation."
+    },
+    {
+      "chunk": "0whlq73ds5ik0.js",
+      "evidence": "Input delay is a persisted setting, default 0."
+    }
+  ],
+  "limits": [
+    "No frs_match.wasm or frs_client.wasm in the upload. Worker dependency chunks are also absent.",
+    "Public worker fetch attempts were blocked by this environment proxy (403); no server-side source is supplied.",
+    "Only client interfaces are visible. These cannot establish the hidden rollback algorithm, checksum format or cross-platform determinism."
+  ]
+}

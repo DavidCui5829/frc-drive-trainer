@@ -46,6 +46,9 @@ unit tests/cfroomlink.test.mjs || fail=1
 unit tests/netcontacts.test.mjs || fail=1
 unit tests/netbumperfuel.test.mjs || fail=1
 unit tests/netinputbuffer.test.mjs || fail=1
+unit tests/netinputhistory.test.mjs || fail=1
+unit tests/netpredictionclock.test.mjs || fail=1
+run tests/netroomstate.mjs "$D"
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/netbumperfuel.mjs "$D"
