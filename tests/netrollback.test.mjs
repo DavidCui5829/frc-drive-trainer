@@ -13,3 +13,14 @@ for(let f=20;f<100;f++){for(const w of [a,b]){w.session.submit(1,f,{});w.session
 assert.ok(b.session.states.size<=33);assert.ok(b.session.inputs.get(1).size<=32);assert.equal(b.session.submit(2,1,{}),'expired');assert.deepEqual(a.state,b.state);
 const stalled=world();assert.equal(stalled.session.advance(100,{budgetMs:100,maxSteps:100}).head,12,'prediction cannot run beyond the bounded unknown-input window');
 console.log('PASS rollback scheduler: late inputs, exact replay, bounded work, atomic presentation, immutable confirmed inputs, history and prediction bounds ERRORS []');
+
+// A host deadline may replace the driver's locally submitted control. Peers must replay that authoritative
+// decision even though they already know their own original input. An ordinary conflicting input stays rejected.
+const canonical=world(),timedOut=world();for(let f=0;f<20;f++)for(const id of [1,2]){
+ canonical.session.submit(id,f,{lx:id===2&&f===8?0:.5});timedOut.session.submit(id,f,{lx:.5});}
+for(const w of [canonical,timedOut])w.session.advance(20,{budgetMs:100,maxSteps:30});
+assert.equal(timedOut.session.submit(2,8,{}),'conflict');assert.equal(timedOut.session.correct(2,8,{}),'accepted');
+while(!timedOut.session.advance(20,{budgetMs:2,maxSteps:2}).ready){}
+assert.deepEqual(timedOut.state,canonical.state,'host neutral override replays identically to receiving neutral on time');
+assert.equal(timedOut.session.correct(99,8,{}),'invalid');assert.equal(timedOut.session.correct(2,-1,{}),'invalid');
+console.log('PASS authoritative input correction preserves ordinary input immutability and exact replay ERRORS []');

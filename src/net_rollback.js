@@ -15,6 +15,10 @@ class Session{
     this.stats={rewinds:0,replayed:0,advanced:0,expired:0,yields:0,worstMs:0,totalMs:0,calls:0};
   }
   get confirmed(){return Math.min(...this.known.values());}
+  // Only the host's deadline policy may revise an already journalled input. Ordinary peer submissions remain
+  // immutable. Reuse submit's invalidation so an authoritative neutral replaces prediction AND local input.
+  correct(id,frame,value){const m=this.inputs.get(id);if(!m||!Number.isSafeInteger(frame)||frame<this.oldest||frame>this.head+this.history*2)return 'invalid';
+    const v=control(value),old=m.get(frame);if(old&&same(old,v))return 'duplicate';if(old)m.delete(frame);return this.submit(id,frame,v);}
   submit(id,frame,value){const m=this.inputs.get(id);if(!m||!Number.isSafeInteger(frame)||frame<0||frame>this.head+this.history*2)return 'invalid';
     if(frame<this.oldest){this.stats.expired++;return 'expired';}const v=control(value),old=m.get(frame);
     if(old)return same(v,old)?'duplicate':'conflict'; // a confirmed driver's input is immutable

@@ -49,6 +49,7 @@ unit tests/netinputbuffer.test.mjs || fail=1
 unit tests/netinputhistory.test.mjs || fail=1
 unit tests/netpredictionclock.test.mjs || fail=1
 unit tests/netrollback.test.mjs || fail=1
+unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/netroomstate.mjs "$D"
@@ -127,6 +128,7 @@ run tests/netstable.mjs "$D"
 run tests/netcollisions.mjs "$D"
 run tests/netwatch.mjs "$D"
 run tests/determinism.mjs "$D"
+run tests/lockstep.mjs "$D"
 run tests/custommulti.mjs "$D" --slow-join
 run tests/custommulti.mjs "$D" --fallback
 run tests/replay.mjs "$D"

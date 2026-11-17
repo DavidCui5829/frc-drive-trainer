@@ -1,0 +1,27 @@
+// Real room deadline and correction handlers, with a small deterministic world. No browser/socket timing noise.
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const packets=[],peer={open:true,_rbReady:true,send:d=>packets.push(d)},driver={netId:2,ping:80};
+const g=vm.createContext({performance,console,ONL:{role:'host',conns:new Map([[peer,driver]])},NETROOM:null,clamp:(x,a,b)=>Math.max(a,Math.min(b,x))});
+for(const f of ['net_rollback.js','net_rollback_room.js'])vm.runInContext(fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),g);
+function world(){let s={x:0,v:0};return new g.NetRollback.Session({players:[1,2],save:()=>({...s}),load:q=>s={...q},advance:(f,c)=>{s.v+=(c.get(2)[0]-s.v)*.2;s.x+=s.v;}});}
+const host=world(),client=world(),R={epoch:'test',session:host,startAt:0};
+for(let f=0;f<60;f++){host.submit(1,f,{});client.submit(1,f,{});client.submit(2,f,{lx:.8});}
+host.submit(2,0,{lx:.8});for(const s of [host,client])s.advance(12,{budgetMs:Infinity,maxSteps:100});
+g.netRoomDeadlines(R,1000);assert.equal(packets.length,0,'host load/late start alone cannot expire unobserved input');
+g.netRoomDeadlines(R,1299);assert.equal(packets.length,0,'allow the full grace period');
+g.netRoomDeadlines(R,1301);assert.ok(packets.length>0);assert.ok(R.suspended.has(2));assert.ok(R.neutralFrames>=12);
+assert.equal(host.inputs.get(2).get(0)[0],.8,'a received input is never overwritten by a timeout');
+// The host keeps running a neutral robot after the first timeout, rather than stalling every prediction window.
+for(let i=0;i<4;i++){host.advance(14+i,{budgetMs:Infinity,maxSteps:100});g.netRoomDeadlines(R,1321+20*i);}
+assert.equal(host.head,17);assert.ok(host.known.get(2)>=host.head);
+// The owner already journalled different controls for those frames. Host corrections must override and replay them.
+g.ONL.role='client';g.NETROOM={epoch:'test',session:client,lastRecovery:0};
+for(const p of packets)g.netRoomClientData(p);
+while(client.head<host.head||client.dirty!=null||client.work)client.advance(host.head,{budgetMs:Infinity,maxSteps:100});assert.equal(client.head,host.head);
+assert.deepEqual(client.present,host.present,'late authoritative neutral produces the exact same world');
+// A late packet cannot resurrect the timed-out command; a fresh frame resumes the driver.
+g.ONL.role='host';const old=host.known.get(2);g.netRoomAccept(R,2,[[2,.8,0,0,0,0,0,0,0,0,0]]);
+assert.equal(host.inputs.get(2).get(2)[0],0);assert.ok(R.suspended.has(2));
+g.netRoomAccept(R,2,[[old+1,.5,0,0,0,0,0,0,0,0,0]]);assert.equal(R.suspended.has(2),false);
+assert.equal(host.inputs.get(2).get(old+1)[0],.5);assert.ok(R.missing.get(2).size<=host.history);
+console.log('PASS room deadlines: stalled open socket, busy-host grace, continuous neutral, host override replay and fresh-input resume ERRORS []');

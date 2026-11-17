@@ -1936,7 +1936,7 @@ const NET_PUSH_OPTIONS={kinematicB:false,positionOnly:true};
    toward it at that drivetrain's acceleration (0.87 mu g at a standstill, falling off toward top speed: the measured drive
    gives 9.9 m/s^2 and 0.39 s to 3 m/s for the 5829; this model 0.44 s), as FRS's rollback does by holding the other
    driver's last input. It was carried at constant velocity: a robot braking or starting showed up to ~10 cm off. */
-const NET_WATCH_MAX=6,NET_CMD_MARK=7777,NET_SP_MARK=7779;
+const NET_WATCH_MAX=6;const NET_CMD_MARK=7777,NET_SP_MARK=7779;
 /* Rollback for the other robots (2026-11-13, experimental: Settings -> Rollback other robots). Each robot's row also carries its
    four swerve modules' commands (target angle, speed, voltage: what its robot code asked for). On each host update this page
    puts every other robot back to the host's state at that moment and re-runs it to now through the real drivetrain physics
@@ -4413,6 +4413,9 @@ for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.
 // no environment map: the simple (Lambert) shading does not use one (and its cube-UV macros break that shader in three r128)
 
 function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
+/* the simulation's own random numbers (netcode stage 2): one seeded generator, saved and restored with the state, so a re-run
+   draws the same numbers (shot spread, feeder timing, hub exits, human player). Seeded differently on every page load, as before;
+   a lockstep room gives every page the same seed. Practice drills and decoration keep Math.random. */
 let seedR=7;const rnd=()=>{seedR=(seedR*16807)%2147483647;return seedR/2147483647;};
 const carpetTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5b6065';g.fillRect(0,0,w,h);
   for(let i=0;i<60;i++){g.fillStyle=`rgba(${rnd()>0.5?'255,255,255':'0,0,0'},${0.012+rnd()*0.02})`;g.fillRect(0,rnd()*h,w,2+rnd()*10);}
@@ -6332,7 +6335,7 @@ const SCHEMA=[
   {k:'robotShadow',l:'Robot shadows',t:'select',o:[['block','Blocky (faster)'],['detailed','Detailed']],rebuild:15,hint:'Blocky uses a few solid shadow shapes for the chassis and moving mechanisms. The robot model and fuel shadows stay detailed.'},
   {k:'netPresent',l:'Other robots where they are now (online)',t:'check',hint:'On: every other robot is drawn where it is now, carried forward from the host by what its driver is asking for (small corrections are smoothed). Off: robots away from yours are drawn a moment in the past, between two updates from the host (smoother, a little behind).'},
   {k:'netSnapCorr',l:'FRS-style corrections to my robot (online, to try)',t:'check',hint:'On (FRS): when the host corrects your robot, its physics moves at once and only the drawn robot eases over. Off (default): the physics eases over about 0.1 s. Measured: on, pushing another robot made your robot jump up to 4.4 cm in one frame (off: 2.1 cm); driving alone both look the same.'},
-  {k:'netRoomRollback',l:'Full-room rollback (experimental, host / room leader)',t:'check',hint:'For the next online match: every driver simulates the robots and fuel from numbered controls, replaying late inputs. Uses the existing room connection. Off keeps host snapshots. PathPlanner rooms use host snapshots while auto execution is added to rollback.'},
+  {k:'netRoomRollback',l:'Full-room rollback (experimental, host / room leader)',t:'check',hint:'For the next online match: every driver simulates the robots and fuel from numbered controls, replaying late inputs. Uses the existing room connection. Off keeps host snapshots. Online AUTO remains manual, as in other online rooms.'},
   {k:'netRollback',l:'Rollback other robots (online, experimental)',t:'check',hint:'On: every other robot is re-run from each host update to now through the full drivetrain physics with what its robot code is commanding, and it pushes back on your robot on your screen (as FRS does). Off (default): other robots are carried to now by a simpler model. Measured with one other robot: on, the worst 5 % of drawn positions were 18 cm off instead of 31-43 cm, the typical one about the same (5-6 cm); it costs 2-3 ms of each frame per other robot instead of 0.4 ms for all of them, with a 50-60 ms hitch now and then.'},
   {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel at the bottom left in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
   {k:'frontMark',l:'Green front marker',t:'check'},
@@ -6532,7 +6535,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
     const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)userResetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;}
-function stepSplit(){const C=SPLIT.c,A=C[0];
+function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the drivers in the same order (by id)
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
     if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
@@ -6598,7 +6601,7 @@ function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLi
    snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
    snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
 function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
-  return {rb:2,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+  return {rb:3,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){if(netRoomEffect(netBroadcast,arguments))return;for(const [conn,c]of ONL.conns){if(NETROOM&&!c.watch&&['snd','foul','pins','res'].includes(m.t))continue;try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6800,7 +6803,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
-  if(d.t==='hello'){conn._rb=d.rb===2;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
+  if(d.t==='hello'){conn._rb=d.rb===3;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
@@ -7944,7 +7947,7 @@ function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HU
   if(SPLIT){ctxSave(CUR);for(const c of [...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i))){const id=c.netId??c.i;r['player:'+id]=c.player;r['RS:'+id]=c.RS;r['battery:'+id]=c.battery;r['stick:'+id]=c.stick;}}
   else Object.assign(r,{player,RS,battery,stick});return r;}
 const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S))])});
-const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
+const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
 function simSave(){const seen=new Map();return {layout:simLayout(),roof:SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP},r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,simSeed,seedR,rem:SIM_REM};}
 function simLoad(s){
   // Never partially restore a state into a different room/robot layout. Network queues and connections are external inputs.

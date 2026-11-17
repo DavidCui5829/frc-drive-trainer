@@ -39,8 +39,8 @@ function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoom
 async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)return false;
   const drivers=[...ONL.conns].filter(([conn,c])=>conn.open&&!c.watch);
   if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('a driver has an older page');toast('A driver has an older page. Reload everyone before trying rollback.',true);return false;}
-  // PathPlanner's separate execution state is not yet part of the checkpoint. Retain the complete existing mode for those rooms.
-  if(SPLIT.c.some(c=>!c.ghost&&c.S.autoMode==='pp')){if(NETROOM)netRoomFail('PathPlanner execution uses host snapshots');toast('PathPlanner rooms currently use host snapshots.',true);return false;}
+  // autoModeNow() already limits all online rooms to manual AUTO; a saved single-player PathPlanner
+  // selection does not run a command scheduler here and must not disable the room's network mode.
   netRoomStop();if(resetMatch){if(match.on)$('b-match').click();$('b-match').click();}
   const R=netRoomCreate('r'+Date.now().toString(36)+'-'+(ONL.rbEpoch=(ONL.rbEpoch||0)+1));
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
@@ -69,7 +69,8 @@ function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>16)return
   for(const a of rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
     // A delayed redundant copy of an already confirmed input needs no full-state recovery.
     if(a[0]<R.session.oldest&&a[0]<=(R.session.known.get(id)??-1))continue;
-    const result=R.session.submit(id,a[0],a.slice(1));if(result==='expired'||result==='conflict'&&ONL.role==='client')expired=true;}return expired;}
+    const result=R.session.submit(id,a[0],a.slice(1));if(result==='accepted'&&ONL.role==='host'&&a[0]>(R.neutralUntil?.get(id)??-1))R.suspended?.delete(id);
+    if(result==='expired'||result==='conflict'&&ONL.role==='client')expired=true;}return expired;}
 function netRoomSend(R,now){if(now-R.lastSend<18)return;R.lastSend=now;const ak=[...R.session.known];
   if(ONL.role==='client'){const ack=R.acks.get(ONL.me)??-1;netFastSend(ONL.host,{t:'rbIn',ep:R.epoch,rows:netRoomRows(R,ONL.me,ack),ak,p:Math.round(ONL.rtt)});}
   else for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const have=R.acks.get(c.netId)||new Map();
@@ -80,6 +81,22 @@ function netRoomSend(R,now){if(now-R.lastSend<18)return;R.lastSend=now;const ak=
 function netRoomCheckpoint(R,conn){const f=Math.min(R.session.head,R.session.confirmed+1),state=R.session.states.get(f);if(!state)return;
   const inputs=R.session.players.map(id=>[id,[...R.session.inputs.get(id)].filter(([frame])=>frame>=f).map(([frame,v])=>[frame,...v])]);
   conn.send({t:'rbState',ep:R.epoch,f,wire:NetState.pack(state),inputs,base:Object.fromEntries(R.session.players.map(id=>[id,R.session.at(id,f-1)]))});}
+function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
+  // A frozen tab can retain an open socket. Bound its authority by the shared frame clock, rather than waiting
+  // for the much longer room disconnect timeout. Never overwrite input that arrived before its deadline.
+  for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const id=c.netId,m=R.session.inputs.get(id);if(!m)continue;
+    const grace=clamp((c.ping||0)*2+100,300,1000),pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
+    const suspended=R.suspended||(R.suspended=new Set()),until=R.neutralUntil||(R.neutralUntil=new Map());
+    // Age a missing input from its first actual prediction, not nominal wall time. A busy host may itself be
+    // behind the clock; that must not invalidate controls for frames its peers have not simulated yet.
+    for(const f of missing.keys())if(f<R.session.oldest||m.has(f))missing.delete(f);
+    for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f< R.session.head+(suspended.has(id)?NET_ROOM_DELAY+1:0)&&rows.length<16;f++)if(!m.has(f)){
+      if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<grace)continue;
+      suspended.add(id);R.session.submit(id,f,NetRollback.ZERO);until.set(id,f);missing.delete(f);rows.push([f,...NetRollback.ZERO]);}
+    if(rows.length){R.neutralFrames=(R.neutralFrames||0)+rows.length;
+      // Reliable correction is needed even when the sender already ACKed its own different local input.
+      for(const [peer,p]of ONL.conns)if(peer.open&&!p.watch&&peer._rbReady)peer.send({t:'rbOverride',ep:R.epoch,id,rows});}}
+}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
   else if(d.t==='rbFail')netRoomFail('a driver could not prepare the physics');
@@ -91,6 +108,10 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
   if(d.t==='rbBoot'&&ONL.role==='client'&&!ONL.watch){netRoomBoot(d);return true;}if(d.t==='rbStop'){netRoomStop();if(d.why)toast('Rollback room: '+d.why,true);return true;}
   const R=NETROOM;if(!R||d.ep!==R.epoch)return true;
   if(d.t==='rbGo'){R.startAt=performance.now()+(d.start-d.ht)-(ONL.rtt||0)/2;R.phase='running';paused=false;netSay('');}
+  else if(d.t==='rbOverride'&&R.session&&R.session.players.includes(d.id)&&Array.isArray(d.rows)&&d.rows.length<=16){
+    for(const a of d.rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
+      if(a[0]<R.session.oldest){netRoomRecover(R);continue;}R.session.correct(d.id,a[0],a.slice(1));}
+    R.neutralFrames=(R.neutralFrames||0)+d.rows.length;}
   else if((d.t==='rbIn'||d.t==='rbAck')&&R.session){if(d.t==='rbIn'&&R.session.players.includes(d.id)){if(netRoomAccept(R,d.id,d.rows))netRoomRecover(R);}
     const ak=netRoomAck(R,d.ak);for(const [id,f]of ak)R.acks.set(id,Math.max(R.acks.get(id)??-1,f));if(Number.isSafeInteger(d.hf))R.hostFrame=Math.max(R.hostFrame,d.hf);}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){R.checks.set(d.f,d.hash);while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
@@ -114,7 +135,7 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
-  netRoomSample(R,R.session.head+NET_ROOM_DELAY);const begin=performance.now();R.session.advance(target,{budgetMs:8,maxSteps:12});PERF.sim+=performance.now()-begin;netRoomSend(R,now);netRoomCommit(R);
+  netRoomSample(R,R.session.head+NET_ROOM_DELAY);netRoomDeadlines(R,now);const begin=performance.now();R.session.advance(target,{budgetMs:8,maxSteps:12});PERF.sim+=performance.now()-begin;netRoomSend(R,now);netRoomCommit(R);
   if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=Math.min(R.session.head,R.session.confirmed+1),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,f,hash});}}
   if(ONL.role==='client'&&!R.session.work&&R.session.dirty==null)for(const [f,hash]of R.checks){const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){R.mismatches=(R.mismatches||0)+1;netRoomRecover(R);}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
 }
