@@ -6506,7 +6506,7 @@ function renderMain(){fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();
    collision maps for that robot's height, and a camera. The sim points the shared globals at a context before running
    that driver's code; fuel, hubs, score and the match clock are shared. */
 let SPLIT=null,CUR=null;const RS_TPL=JSON.stringify(RS);
-function ctxSave(c){if(NETROOM?.inDraw)return;Object.assign(c,{player,RS,RP,battery,stick,mesh:playerMesh,S,sdfP:FMAP.sdfP,sdfN:FMAP.sdfN,camera,look,camMode,ROBOT3D,CAD});}
+function ctxSave(c){if(NETROOM?.inDraw)return;c.player=player;c.RS=RS;c.RP=RP;c.battery=battery;c.stick=stick;c.mesh=playerMesh;c.S=S;c.sdfP=FMAP.sdfP;c.sdfN=FMAP.sdfN;c.camera=camera;c.look=look;c.camMode=camMode;c.ROBOT3D=ROBOT3D;c.CAD=CAD;}
 function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
