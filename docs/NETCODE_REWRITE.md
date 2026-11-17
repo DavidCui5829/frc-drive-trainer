@@ -209,7 +209,7 @@ host's checkpoint, not hidden), PathPlanner inside rollback.
 canonical private-robot IDs/profiles, authority revision ordering, lifecycle/recovery guards and
 scratch-buffer reuse. Build and generated-JavaScript syntax checks pass. The owner assigned all
 gameplay/network/performance testing to Claude; none was run for these changes. No measured FPS
-gain or six-driver real-time claim. Keep rollback opt-in and do not deploy/merge main.
+gain or six-driver real-time claim. (Claude's validation and merge: next section.)
 Commit map, limits and validation targets: [implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md).
 
 ### Earlier follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
@@ -225,3 +225,24 @@ missing from a snapshot. 280,000 numeric query comparisons and the six-driver re
 physics. Warmed A/B frame time was effectively unchanged (15.15 vs 15.08 ms); restore median was
 1.895 vs 1.710 ms. Do not claim this fixes six-player FPS. Keep rollback opt-in and do not deploy
 this branch. Details/receipts: [ROLLBACK_HOTPATH_2026-11-17.md](ROLLBACK_HOTPATH_2026-11-17.md).
+
+### Claude validation of `codex/rollback-state-performance` (2026-11-17)
+
+Merged into main with rollback kept as the default. Capability is 5 (Codex's checkpoint v2 and the per-room
+input delay in `rbBoot` both change the protocol).
+
+- **Found and fixed: replay slowdown.** The restore arena and blind reuse of pooled snapshot objects gave the live
+  physics objects V8 slow layouts (keys deleted/re-added in another order). Replay-like step (load + 80 substeps +
+  save): 12.5 ms vs 8.6 ms on main; six-driver replay p50 108-117 ms vs 89-96 ms. Restore now builds fresh objects
+  and a pooled snapshot object is reused only with identical keys in order: p50 96-101 ms, final hash unchanged
+  (`4998453f`). Net: no measured speedup from the arenas on this machine; parity with main.
+- **Test fixture fixed:** `robotroom.test` modelled a profile revision as a runtime `cap` change with a stale
+  `_base`. `_base` is the source of truth (`applyNet` derives the runtime cap from it), so a revision changes `_base`;
+  added a check that the net's capacity increase keeps the network identity (Codex's intent).
+- Mismatch debug copies are packed at capture time (states are recycled); host copies only with `window.__rbDebug`.
+- **Passed on the merged build:** all unit tests (including Codex's exact collision hot-path test); `netrollbackroom`
+  (loss/jitter, blackout + resume across epochs), `netroomstate`, `netroomsix` (217 rewinds, identical hash),
+  `lockstep`, `determinism`, `netrollbackserver` (472 fuel, ghost host, forced desync repaired), `netwatch`,
+  `onlineend`. Full suite started, stopped partway at the owner's request (deploy without it).
+- **Not covered here:** Codex's targets 4 (imported 2910/1706/private drafts in rollback rooms), 6 (join/leave during
+  preparation/replay), 8 (Firefox/Safari, real laptops). The CPU guard and checksum recovery still back them up.

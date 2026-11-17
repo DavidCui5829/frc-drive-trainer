@@ -1,5 +1,8 @@
 # Rollback implementation handoff — 2026-11-17
 
+> **Validated and merged by Claude (2026-11-17):** results, the replay-slowdown fix and what remains untested are in
+> [NETCODE_REWRITE.md](NETCODE_REWRITE.md) ("Claude validation of codex/rollback-state-performance"). Text below is Codex's.
+
 **Implementation only: NOT gameplay, browser, network, or performance validated. The owner explicitly assigned testing to Claude.** Codex ran build and syntax checks only. Older hot-path receipts do not validate these new changes.
 
 Branch: `codex/rollback-state-performance`, based on `codex/rollback-hotpath` at `1d08627` (includes main `0628ce0`). GitHub only: no main merge/push or Vercel/Cloudflare deployment. Commits use `[CI Skip]`; both Vercel configurations disable this branch. Rollback remains opt-in; normal snapshots remain the default. No paid services or reduced physics steps/contact samples were introduced.
