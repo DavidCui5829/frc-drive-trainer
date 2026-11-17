@@ -221,6 +221,63 @@ function netRoomSetting(f,v){if(!NETROOM||ONL.role!=='client'||!SIM_CONFIG_KEYS.
 
 /* One coherent draw clock for robots AND fuel. The physics stays at its original substeps; a 144 Hz display draws
    between complete 20 ms states. Temporary view objects are never saved into the simulation contexts. */
+function netRoomFloorSample(a,b,u,i,p){const x=a?.balls[i],y=b?.balls[i];
+  if(!x||!y||x.st!=='floor'||y.st!=='floor'||x.own||y.own||!Number.isFinite(x.x)||!Number.isFinite(x.y)||!Number.isFinite(x.z)||!Number.isFinite(y.x)||!Number.isFinite(y.y)||!Number.isFinite(y.z))return false;
+  p.x=x.x+(y.x-x.x)*u;p.y=x.y+(y.y-x.y)*u;p.z=x.z+(y.z-x.z)*u;
+  // The draw path is linear between 20 ms checkpoints; preserve that slope, including a held newest sample.
+  p.vx=(y.x-x.x)*50;p.vy=(y.y-x.y)*50;return true;}
+// Rebase ONLY a revised floor trajectory, at the same timestamp as the previous drawing. Ordinary motion
+// gets no low-pass filter or additional playout delay. This state belongs to presentation, never a checkpoint.
+function netRoomFuelCorrections(R,draw,dt){const old=R.draw,offsets=R.fuelOffsets||(R.fuelOffsets=[]),rows=R.fuelDrawRows||(R.fuelDrawRows=[]),contacts=R.fuelDrawContacts||(R.fuelDrawContacts=[]),
+    scratch=R.fuelDrawScratch||(R.fuelDrawScratch=[{},{},{}]),[before,after,current]=scratch,limit=BALL_R;
+  const revised=old&&(old.rewinds!==draw.rewinds||old.recoveries!==draw.recoveries),lo=old&&Math.floor(old.at),hi=old&&Math.min(R.session.head,lo+1),
+    a=revised?R.session.states.get(lo):null,b=revised?R.session.states.get(hi):null,elapsed=Math.max(0,Math.min(dt,.1)),w=24,e=Math.exp(-w*elapsed);
+  if(!revised&&!R.fuelCorrectionsActive)return;
+  contacts.length=0;offsets.length=draw.balls.length;rows.length=draw.balls.length;let active=0;
+  for(let i=0;i<draw.balls.length;i++){const v=draw.balls[i],p=v._drawWorld;
+    if(!p||dt>.1||!netRoomFloorSample(draw.a,draw.b,draw.at-Math.floor(draw.at),i,current)){offsets[i]=null;continue;}
+    let q=offsets[i];if(revised){const shown=old.balls[i]?._drawWorld;
+      if(shown&&a&&b&&netRoomFloorSample(old.a,old.b,old.at-lo,i,before)&&netRoomFloorSample(a,b,old.at-lo,i,after)&&Math.hypot(shown[0]-after.x,shown[1]-after.y)<=limit){
+        q=offsets[i]={x:shown[0]-after.x,y:shown[1]-after.y,vx:before.vx+(q?.vx||0)-after.vx,vy:before.vy+(q?.vy||0)-after.vy};
+      }else q=offsets[i]=null;}
+    const row=rows[i]||(rows[i]={});row.x=row.rx=p[0];row.y=row.ry=p[1];row.z=p[2];row.i=i;row.active=false;contacts.push(row);
+    if(!q)continue;
+    // Exact critically damped update is stable across display rates; no render-sized Euler impulse.
+    const cx=q.vx+w*q.x,cy=q.vy+w*q.y;q.x=(q.x+cx*elapsed)*e;q.y=(q.y+cy*elapsed)*e;q.vx=(q.vx-w*cx*elapsed)*e;q.vy=(q.vy-w*cy*elapsed)*e;
+    if(Math.hypot(q.x,q.y)>limit||Math.abs(q.x)+Math.abs(q.y)<1e-5&&Math.abs(q.vx)+Math.abs(q.vy)<1e-4){offsets[i]=null;continue;}
+    row.x+=q.x;row.y+=q.y;row.active=true;row.sx=row.x;row.sy=row.y;active++;
+  }
+  R.fuelCorrectionsActive=active>0;if(!active)return;
+  // Anchors use the corrected trajectory. Only bodies with a draw offset may move; no offset propagates
+  // across the untouched pile. Retain any baseline physics overlap instead of manufacturing extra separation.
+  const diameter=BALL_R*2,diameter2=diameter*diameter;
+  for(let pass=0;pass<6;pass++){netFuelGrid(contacts,true);
+    for(let i=0;i<contacts.length;i++){const A=contacts[i];if(!A.active)continue;const nb=netFuelNear(A.x,A.y);
+      for(let t=0;t<nb.n;t++){const j=nb.u[t],B=contacts[j];if(j===i||B.active&&j<i)continue;
+        const dz=A.z-B.z,target2=diameter2-dz*dz;if(target2<=0)continue;
+        const rx=A.rx-B.rx,ry=A.ry-B.ry,raw=Math.hypot(rx,ry),target=Math.min(Math.sqrt(target2),raw);let dx=A.x-B.x,dy=A.y-B.y,d=Math.hypot(dx,dy);
+        if(d>=target-.0001)continue;
+        if(raw>1e-8&&dx*rx+dy*ry<=0){dx=rx/raw;dy=ry/raw;d=(A.x-B.x)*dx+(A.y-B.y)*dy;}
+        else if(d>1e-8){dx/=d;dy/=d;}else if(raw>1e-8){dx=rx/raw;dy=ry/raw;}else continue;
+        const pen=target-d-.0001,f=B.active ? .5 : 1;A.x+=dx*pen*f;A.y+=dy*pen*f;if(B.active){B.x-=dx*pen*.5;B.y-=dy*pen*.5;}
+      }
+    }
+    for(const q of contacts)if(q.active)netRoomFuelDrawBounds(q,draw.ctx);
+  }
+  for(const row of contacts)if(row.active){const q=offsets[row.i];
+    if(Math.hypot(row.x-row.rx,row.y-row.ry)>limit){offsets[row.i]=null;continue;}
+    q.x=row.x-row.rx;q.y=row.y-row.ry;if(Math.abs(row.x-row.sx)+Math.abs(row.y-row.sy)>1e-6)q.vx=q.vy=0;
+    const p=draw.balls[row.i]._drawWorld;p[0]=row.x;p[1]=row.y;}
+}
+function netRoomFuelDrawBounds(q,ctx){for(const {player:p}of ctx.values()){
+    const z=(p.tz||0)+(p.bumperBottom??.03);if(q.z+BALL_R<=z||q.z-BALL_R>=z+.127)continue;
+    const r=circleVsBot(p,q.x,q.y,BALL_R);if(!r)continue;const raw=circleVsBot(p,q.rx,q.ry,BALL_R),pen=Math.max(0,r.pen-(raw?.pen||0));q.x-=r.nx*pen;q.y-=r.ny*pen;
+  }
+  // Keep the host's foam give and any pre-existing baseline penetration. These queries change no live velocities.
+  const r=BALL_R-FUEL_WALL_GIVE;q.x=clamp(q.x,Math.min(r,q.rx),Math.max(L-r,q.rx));q.y=clamp(q.y,Math.min(r,q.ry),Math.max(W-r,q.ry));
+  const sd=FMAP.sdfB;if(sd&&q.z<=bumpAt(q.rx,q.ry)+BALL_R+.03){const target=Math.min(fuelAtPerimeter(q)?r:BALL_R,sdfAt(sd,q.rx,q.ry)),d=sdfAt(sd,q.x,q.y);
+    if(d<target){const g=sdfGrad(sd,q.x,q.y),n=Math.hypot(g[0],g[1])||1;q.x+=g[0]*(target-d)/n;q.y+=g[1]*(target-d)/n;}}
+}
 function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='running'||!R.session.head)return false;
   if(!R.session.work&&R.session.dirty==null){const head=R.session.head,oldest=R.session.oldest;
     if(R.drawAt==null)R.drawAt=Math.max(oldest,head-1);else R.drawAt=Math.max(oldest,Math.min(head,R.drawAt+dt*50*clamp(1+((head-1)-R.drawAt)*.12,.85,1.3)));
@@ -243,7 +300,8 @@ function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='run
         }else if(p0&&p1)p={x:lerp(p0.x,p1.x),y:lerp(p0.y,p1.y),z:lerp(p0.z,p1.z)};else if(p0&&u<1)p=p0;else if(p1&&u>=1)p=p1;
         v._drawWorld=p?[p.x,p.y,p.z]:null;v._drawHidden=!p;v._drawSample=true;return v;});
       const index=new Map(b.balls.map((v,i)=>[v,i]));for(const [id,v]of ctx){const rs=b.r['RS:'+id];for(const k of ['hb','feedQ','intakeQ'])v.RS[k]=(rs[k]||[]).map(o=>visualBalls[index.get(o)]).filter(Boolean);}
-      const pins=new Set([a,b]),old=R.drawStates||new Set();for(const state of pins)if(!old.has(state))R.session.pin(state);R.draw={ctx,balls:visualBalls};R.drawStates=pins;for(const state of old)if(!pins.has(state))R.session.unpin(state);}}
+      const draw={ctx,balls:visualBalls,a,b,at:R.drawAt,rewinds:R.session.stats.rewinds,recoveries:R.recoveries||0};netRoomFuelCorrections(R,draw,dt);
+      const pins=new Set([a,b]),old=R.drawStates||new Set();for(const state of pins)if(!old.has(state))R.session.pin(state);R.draw=draw;R.drawStates=pins;for(const state of old)if(!pins.has(state))R.session.unpin(state);}}
   if(!R.draw)return false;R.realBalls=balls;R.inDraw=true;balls=R.draw.balls;netRoomDrawContext(SPLIT.c[0]);return true;}
 function netRoomDrawContext(c){if(!c||!SPLIT)return;const view=NETROOM.draw.ctx.get(c.netId);CUR=c;player=view?.player||c.player;RS=view?.RS||c.RS;
   ({RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;}
