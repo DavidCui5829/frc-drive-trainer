@@ -7,6 +7,8 @@
    "The room picks a small input delay from everyone's ping (20-60 ms), so most controls arrive in time and nothing needs rewinding.",
    "If a computer in the room cannot keep up with running the whole match, the room switches to host snapshots by itself for the rest of the room, and the match carries on.",
    "Fixed: in rollback matches a joiner's computer could disagree with the host when a stick was held very slightly left or back (it was repaired every second, but caused corrections).",
+   "Fixed: in a room's second match, a driver whose connection froze could not get control back (found by Codex).",
+   "Faster physics checks for intakes and robot contacts, with exactly the same results.",
    "Faster fuel: fuel near a robot only wakes up when the robot can actually reach it, and far-away contact checks are skipped. The fuel physics take about a third less time with a full field.",
    "If a driver's connection freezes during a rollback match, their robot stops and the match keeps going for everyone else. When the connection comes back, they get control again right away.",
    "If two computers ever disagree, the room notices within a second and copies the host's match to the other computer.",
