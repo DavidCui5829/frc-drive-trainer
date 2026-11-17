@@ -19,3 +19,4 @@ for(const [robot,net] of [['5829',false],['5829',true],['9995',false]]){
   if(robot==='9995'&&!res.some(r=>r[4]))errs.push('CHECK: 9995 (0.564 m) should fit under the 0.5652 m trench');
   await page.close();}
 console.log('ERRORS',JSON.stringify(errs));await browser.close();
+console.log(errs.length?'FAIL starting-position legality':'PASS starting-position legality and trench-fit presets');process.exitCode=errs.length?1:0;

@@ -17,6 +17,8 @@ for(const m of ['free','targets','gates','aim','snaps','cycles','calls']){
   await page.waitForTimeout(250);
   const r=await page.evaluate(()=>{let t0=performance.now();for(let i=0;i<4000*1.5;i++){__sim.stick&&0;__sim.step();}return {ms:+(performance.now()-t0).toFixed(0),mode:__sim.st.mode,x:+__sim.player.x.toFixed(2),drill:document.getElementById('drill').innerText.slice(0,80).replace(/\n/g,' | ')};});
   out[m]=r;
+  if(r.mode!==m)errs.push('mode did not change to '+m+': '+r.mode);
+  if(!Number.isFinite(r.x)||!Number.isFinite(r.ms))errs.push('non-finite state in '+m);
 }
 await page.evaluate(()=>document.getElementById('m-free').click()).catch(()=>{});await page.waitForTimeout(800);
 await page.screenshot({ path: dir+'/f_'+tag+'_ds.png' });
@@ -24,3 +26,4 @@ const fps=await page.evaluate(()=>document.getElementById('tFps')?document.getEl
 console.log(tag,JSON.stringify(out),'fps',fps);
 console.log('ERRORS',JSON.stringify(errs));
 await browser.close();
+console.log(errs.length?'FAIL mode smoke checks':'PASS all seven modes load, switch and advance with finite state');process.exitCode=errs.length?1:0;
