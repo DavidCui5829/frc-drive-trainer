@@ -1,0 +1,58 @@
+/* Independent input-only rollback scheduler. Fixed gameplay frames wrap the existing physics substeps; no physics
+   is approximated here. Presentation sees complete states only. A rewind can be continued over several draw frames.
+   Based on published rollback architecture, not copied from FRS's unavailable WASM. */
+(function(root){'use strict';
+const KEYS=['lx','ly','rx','a','b','w','s','e','r'];
+function control(v){const a=Array.isArray(v)?v:KEYS.map(k=>v?.[k]);return Object.freeze(KEYS.map((k,i)=>i<3?(Number.isFinite(a[i])?Math.round(Math.max(-1,Math.min(1,a[i]))*1000)/1000:0):+!!a[i]));}
+const ZERO=control([]),same=(a,b)=>a.every((v,i)=>v===b[i]);
+class Session{
+  constructor(o){if(!o.players?.length||new Set(o.players).size!==o.players.length)throw Error('Rollback needs distinct players');
+    this.o=o;this.players=[...o.players].sort((a,b)=>a-b);this.history=o.history??32;this.predict=o.predict??12;
+    if(!Number.isInteger(this.history)||this.history<2||this.history>120||!Number.isInteger(this.predict)||this.predict<0||this.predict>=this.history)throw Error('Invalid rollback window');
+    this.head=0;this.oldest=0;this.inputs=new Map();this.base=new Map();this.known=new Map();
+    for(const id of this.players){this.inputs.set(id,new Map());this.base.set(id,ZERO);this.known.set(id,-1);}
+    this.states=new Map();this.used=new Map();this.dirty=null;this.work=null;this.present=o.save();this.states.set(0,this.present);
+    this.stats={rewinds:0,replayed:0,advanced:0,expired:0,yields:0,worstMs:0};
+  }
+  get confirmed(){return Math.min(...this.known.values());}
+  submit(id,frame,value){const m=this.inputs.get(id);if(!m||!Number.isSafeInteger(frame)||frame<0||frame>this.head+this.history*2)return 'invalid';
+    if(frame<this.oldest){this.stats.expired++;return 'expired';}const v=control(value),old=m.get(frame);
+    if(old)return same(v,old)?'duplicate':'conflict'; // a confirmed driver's input is immutable
+    m.set(frame,v);let k=this.known.get(id);while(m.has(k+1))k++;this.known.set(id,k);
+    const used=this.used.get(frame)?.get(id);if(used&&!same(used,v)){
+      this.dirty=Math.min(this.dirty??frame,frame);if(this.work){this.dirty=Math.min(this.dirty,this.work.start);this.work=null;}
+    }return 'accepted';
+  }
+  at(id,frame){const m=this.inputs.get(id);if(m.has(frame))return m.get(frame);let best=-1,value=this.base.get(id);
+    for(const [f,v]of m)if(f<=frame&&f>best){best=f;value=v;}return value;
+  }
+  frameInputs(frame){return new Map(this.players.map(id=>[id,this.at(id,frame)]));}
+  trim(){const keep=Math.max(0,this.head-this.history);if(keep<=this.oldest)return;this.oldest=keep;
+    for(const f of this.states.keys())if(f<keep)this.states.delete(f);for(const f of this.used.keys())if(f<keep)this.used.delete(f);
+    for(const [id,m]of this.inputs){let best=-1;for(const [f,v]of m)if(f<keep&&f>best){best=f;this.base.set(id,v);}for(const f of m.keys())if(f<keep)m.delete(f);}
+  }
+  advance(target,{budgetMs=8,maxSteps=12}={}){if(!Number.isSafeInteger(target)||target<this.head)target=this.head;
+    const now=this.o.now||(()=>performance.now()),start=now();let steps=0,replayed=0;
+    target=Math.min(target,this.confirmed+1+this.predict);
+    if(this.dirty!=null){const from=this.dirty;this.dirty=null;if(!this.states.has(from))throw Error('Rollback state expired');
+      this.work={start:from,next:from,goal:Math.max(this.head,target)};this.stats.rewinds++;}
+    const w=this.work;if(w){w.goal=Math.max(w.goal,target);this.o.load(this.states.get(w.next));}
+    while(steps<maxSteps&&(steps===0||now()-start<budgetMs)){
+      const frame=w?w.next:this.head,goal=w?w.goal:target;if(frame>=goal)break;
+      const inputs=this.frameInputs(frame);this.used.set(frame,inputs);this.o.advance(frame,inputs,!!w);
+      const state=this.o.save();this.states.set(frame+1,state);steps++;
+      if(w){w.next++;replayed++;}else{this.head++;this.present=state;this.stats.advanced++;}
+    }
+    let ready=true;
+    if(w){if(w.next<w.goal){this.o.load(this.present);this.stats.yields++;ready=false;}
+      else{this.head=w.next;this.present=this.states.get(this.head);this.work=null;}}
+    this.stats.replayed+=replayed;this.stats.worstMs=Math.max(this.stats.worstMs,now()-start);if(ready)this.trim();
+    return {ready,head:this.head,steps,replayed,waiting:this.head>=this.confirmed+1+this.predict};
+  }
+  reset(frame,state,base){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid recovery frame');
+    this.o.load(state);this.head=this.oldest=frame;this.present=this.o.save();this.states=new Map([[frame,this.present]]);this.used.clear();this.work=null;this.dirty=null;
+    for(const [id,m]of this.inputs){for(const f of m.keys())if(f<frame)m.delete(f);this.base.set(id,control(base?.[id]||ZERO));let k=frame-1;while(m.has(k+1))k++;this.known.set(id,k);}
+  }
+}
+root.NetRollback=Object.freeze({Session,control,same,KEYS,ZERO});
+})(typeof globalThis==='object'?globalThis:this);

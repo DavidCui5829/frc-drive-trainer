@@ -1,0 +1,7 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const c=vm.createContext({btoa,atob,Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array,ArrayBuffer});vm.runInContext(fs.readFileSync(new URL('../src/net_state.js',import.meta.url),'utf8'),c);
+vm.runInContext(`const owner={fuel:[]},fuel={own:owner,x:-0,y:NaN,z:Infinity};owner.fuel.push(fuel);const a={owner,fuel,bytes:new Uint16Array([0,65535,42]),map:new Map([[fuel,owner]]),set:new Set([fuel]),undefined:undefined};const wire=NetState.pack(a),b=NetState.unpack(wire);globalThis.result={same:b.owner.fuel[0]===b.fuel&&b.fuel.own===b.owner&&b.map.get(b.fuel)===b.owner&&b.set.has(b.fuel),numbers:Object.is(b.fuel.x,-0)&&Number.isNaN(b.fuel.y)&&b.fuel.z===Infinity,bytes:Array.from(b.bytes),hash:NetState.checksum(a),sameHash:NetState.checksum(a)===NetState.checksum(b)};`,c);
+assert.ok(c.result.same);assert.ok(c.result.numbers);assert.deepEqual(Array.from(c.result.bytes),[0,65535,42]);assert.ok(c.result.sameHash);
+for(const wire of ['{}','{"v":1,"root":["r",9],"nodes":[]}','{"v":1,"root":["r",0],"nodes":[["t","Function","AAAA"]]}','{"v":1,"root":["r",0],"nodes":[["a",900000000,[]]]}'])assert.throws(()=>c.NetState.unpack(wire));
+assert.throws(()=>c.NetState.pack(new Date()));assert.throws(()=>c.NetState.unpack('x'.repeat(c.NetState.MAX_BYTES+1)));
+console.log('PASS checkpoint graph codec: live aliases, maps/sets, typed arrays, IEEE values, checksums, type and size bounds ERRORS []');

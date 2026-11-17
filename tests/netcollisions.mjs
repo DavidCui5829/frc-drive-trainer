@@ -36,7 +36,7 @@ try{
   await B.evaluate(()=>{closeMenu();paused=false;});
   await B.waitForFunction(offset=>Math.abs(player.x-7.8)<.03&&Math.abs(player.y-4-offset)<.03&&SPLIT.c.some(c=>c.netId===0&&Math.abs(c.player.x-8.8)<.03)&&ONL.rtt<250,scenario.offset,{timeout:30000});
   await B.waitForTimeout(1200);
-  for(const page of pages)await page.evaluate(()=>{window.__samples=[];window.__sampling=true;const start=performance.now();function frame(){if(!__sampling)return;const P=SPLIT.c[0].player,b=SPLIT.c[1].player;__samples.push({t:performance.now()-start,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w,bx:b.x,by:b.y,bth:b.th,bw:b.w,bvx:b.vx,bvy:b.vy});requestAnimationFrame(frame);}frame();});
+  for(const page of pages)await page.evaluate(()=>{window.__samples=[];window.__sampling=true;const start=performance.now();function frame(now){if(!__sampling)return;const P=SPLIT.c[0].player,b=SPLIT.c[1].player;__samples.push({t:now-start,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w,bx:b.x,by:b.y,bth:b.th,bw:b.w,bvx:b.vx,bvy:b.vy});requestAnimationFrame(frame);}requestAnimationFrame(frame);});
   await A.evaluate(drive=>{window.__ap=()=>({lx:0,ly:drive,rx:0});},scenario.hostDrive);
   await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:-.6,rx:0});});await B.waitForTimeout(1800);
   await A.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});});await B.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});});await B.waitForTimeout(1100);
