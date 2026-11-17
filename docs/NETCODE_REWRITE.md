@@ -261,3 +261,14 @@ Build/generated-script syntax checks pass. **Gameplay, determinism and performan
 assigned to Claude; no measured improvement or production readiness is claimed.** GitHub only;
 do not merge main or deploy. Commit map, detailed changes, receipt and validation targets:
 [fuel-pile handoff](CLAUDE_FUEL_PILES_HANDOFF_2026-11-17.md).
+
+### Shared verification and cap7 follow-up
+
+The owner subsequently split testing half to Codex and half to Claude. Claude's cap6 network checks
+passed, but both agents reproduced the same 9995 intake-bounce blocker. `7ec6026` keeps captured fuel
+on its actual guide after ball contacts, preventing a false mid-channel exit, and removes velocity
+created by stack position repair. The direct two-robot bounce regression now passes with zero rising
+air samples. Capability is 7; earlier cap6 results do not validate later physics automatically.
+Latest combined-build outcomes and remaining limits: [Codex results](CODEX_TEST_RESULTS_2026-11-17.md),
+[Claude results](CLAUDE_TEST_RESULTS_2026-11-17.md), [test allocation](GAMEPLAY_TEST_SPLIT_2026-11-17.md).
+The branch remains GitHub-only; it has not been merged into main or deployed by Codex.
