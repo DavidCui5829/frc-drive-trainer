@@ -1,4 +1,8 @@
-> **Latest fuel-pile fix pass:** [Claude fuel-pile handoff](CLAUDE_FUEL_PILES_HANDOFF_2026-11-17.md), branch `codex/multiplayer-fuel-piles`, based on Claude main `4d4d7e5`. Implements wake/grid scheduling fixes, continuous snapshot pair corrections and bounded rollback draw correction. Build/syntax only; gameplay/performance testing is assigned to Claude. GitHub only; no main merge or deployment.
+> **Current shared verification:** [Codex / Claude test split](GAMEPLAY_TEST_SPLIT_2026-11-17.md). Claude's earlier multiplayer results are recorded below; Codex fixed the 9995 intake-bounce blocker in `7ec6026` and is rechecking the combined cap7 build. GitHub branch `codex/multiplayer-fuel-piles` only; do not merge this branch into main or deploy.
+
+> **Claude test results (2026-11-17):** [CLAUDE_TEST_RESULTS_2026-11-17.md](CLAUDE_TEST_RESULTS_2026-11-17.md): earlier cap6 fuel-pile branch, settings cleanup and chase camera. His documented 9995 blocker predates `7ec6026`; do not reinterpret his older results as validation of the later fix.
+
+> **Original fuel-pile implementation:** [Claude fuel-pile handoff](CLAUDE_FUEL_PILES_HANDOFF_2026-11-17.md), based on main `4d4d7e5`. Current testing status is in the split document above.
 
 > **Merged into main (Claude, 2026-11-17):** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) from `codex/rollback-hotpath`, together with rollback becoming the default (NETCODE_REWRITE.md).
 
