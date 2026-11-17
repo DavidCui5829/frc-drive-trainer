@@ -171,3 +171,17 @@ passes: 1.6 s blackout, 83 neutral frames, resume, matching confirmed hashes. A 
   the same on every CPU, other engines are untested, and a mismatch is repaired by checkpoint, not hidden);
   real-hardware frame times; fuel sleeping to cut the per-frame cost (stage 3), which changes single-player
   physics and needs its own validation; PathPlanner inside rollback; making rollback the default (stage 4).
+
+### Follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
+
+Fixed a subsequent-match resume bug: `c.rbRow` survived a new epoch, suppressing fresh low frame
+numbers, and collided with snapshot prediction's array-valued property. The validated input
+watermark now belongs to the epoch (`R.resumeRows`). A second-epoch blackout is covered by
+the live loss/jitter test, and malformed/future rows cannot poison the watermark.
+
+Collision queries reuse same-point field-grid coordinates and same-sweep robot poses, with an
+early local-axis bumper rejection. Restore keeps existing root fields and removes only fields
+missing from a snapshot. 280,000 numeric query comparisons and the six-driver replay retain exact
+physics. Warmed A/B frame time was effectively unchanged (15.15 vs 15.08 ms); restore median was
+1.895 vs 1.710 ms. Do not claim this fixes six-player FPS. Keep rollback opt-in and do not deploy
+this branch. Details/receipts: [ROLLBACK_HOTPATH_2026-11-17.md](ROLLBACK_HOTPATH_2026-11-17.md).

@@ -1,0 +1,4 @@
+PASS room deadlines: stalled open socket, busy-host grace, continuous neutral, host override replay and fresh-input resume ERRORS []
+PASS resume handshake ERRORS []
+PASS resume across restarted matches, snapshot-state isolation and invalid-frame rejection ERRORS []
+PASS expired resume rows cannot advance the recovered epoch watermark ERRORS []

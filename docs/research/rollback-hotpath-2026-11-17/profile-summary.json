@@ -1,0 +1,35 @@
+{
+  "baseline": {
+    "total_ms": 32793.49,
+    "inclusive_ms": {
+      "simLoad": 431.39,
+      "simClone": 3223.68,
+      "stepSplit": 23234.03,
+      "limitIntakeMotion": 2616.57,
+      "circleVsBot": 1101.49,
+      "(garbage collector)": 3835.73
+    }
+  },
+  "optimized": {
+    "total_ms": 32620.03,
+    "inclusive_ms": {
+      "simLoad": 449.04,
+      "simClone": 3360.68,
+      "stepSplit": 23150.56,
+      "limitIntakeMotion": 2289.96,
+      "circleVsBot": 779.47,
+      "(garbage collector)": 3831.67
+    }
+  },
+  "final": {
+    "total_ms": 36206.21,
+    "inclusive_ms": {
+      "simLoad": 380.78,
+      "simClone": 3333.57,
+      "stepSplit": 26224.63,
+      "limitIntakeMotion": 2590.65,
+      "circleVsBot": 816.91,
+      "(garbage collector)": 4466.26
+    }
+  }
+}

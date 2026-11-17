@@ -51,3 +51,7 @@ for(const oldRow of [9000,[1,2,'snapshot']]){
  assert.equal(next.resumeAt,undefined);assert.equal(next.resumeRows?.size||0,0);
  g.netRoomResume(next,driver,[[0,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
 console.log('PASS resume across restarted matches, snapshot-state isolation and invalid-frame rejection ERRORS []');
+{const session=world();session.reset(100,{x:0,v:0},null,{discardInputs:true});const next={epoch:'recovered',session,suspended:new Set([2])};
+ g.netRoomResume(next,driver,[[99,.4,0,0,0,0,0,0,0,0,0]]);assert.equal(next.resumeAt,undefined);
+ g.netRoomResume(next,driver,[[100,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
+console.log('PASS expired resume rows cannot advance the recovered epoch watermark ERRORS []');

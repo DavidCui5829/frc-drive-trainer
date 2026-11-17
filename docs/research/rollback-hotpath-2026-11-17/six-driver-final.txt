@@ -1,0 +1,2 @@
+{"robots":["5829","9995","5829","9995","5829","9995"],"fuel":456,"refHash":"e51b11cd","lateHash":"e51b11cd","held":[57,0,14,0,11,15],"shots":9,"stats":{"rewinds":217,"replayed":1041,"expired":0,"yields":0},"refMsPerFrame":16.9,"callMs":{"p50":82.4,"p95":154.6,"max":515.2},"ticksToFinish":252,"maxFramesBehind":9} ERRORS []
+PASS six-driver full-room rollback: mixed robots, full fuel, five late drivers replay to the identical room ERRORS []

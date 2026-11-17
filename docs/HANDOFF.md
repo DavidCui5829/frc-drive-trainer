@@ -1,3 +1,5 @@
+> **Current GitHub-only follow-up:** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) on `codex/rollback-hotpath`, based on main `0628ce0`. Fixes repeated-match resume; does not claim six-player real-time performance. Do not deploy this branch.
+
 > **2026-11-17 (Claude):** Codex's rollback branch is finished to opt-in quality, merged to main and deployed (owner asked for merge + deploy). Status and measurements: end of [NETCODE_REWRITE.md](NETCODE_REWRITE.md).
 
 > **Latest resumed checkpoint:** main `a6dca99` integrated on the GitHub branch; neutral timeout implemented, but the new real-room **resume test fails**. Read the top of [Claude handoff](CLAUDE_NETCODE_HANDOFF_2026-11-17.md) before continuing. Owner asked Claude to finish; do not deploy.
