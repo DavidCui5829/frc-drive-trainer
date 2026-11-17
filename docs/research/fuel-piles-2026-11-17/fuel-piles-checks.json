@@ -1,0 +1,17 @@
+{
+  "base": "4d4d7e5",
+  "branch": "codex/multiplayer-fuel-piles",
+  "checks": {
+    "build": "passed",
+    "generated_inline_script_syntax": 6,
+    "standalone_syntax": "passed",
+    "diff_check": "passed"
+  },
+  "gameplay_tests": "not run; assigned to Claude by owner",
+  "benchmarks": "not run",
+  "deployed": false,
+  "sources": {
+    "src/sim_src.html": "ef62069e5e1b5c595181b08a72a6e309b54cffac0ad76d8c8fd21913d80be2c5",
+    "src/net_rollback_room.js": "417ff5b87d063c96a03fdef658d8a766722a0b3cc5482f2289bc27702a8eafcf"
+  }
+}

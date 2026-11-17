@@ -1,3 +1,5 @@
+> **Latest fuel-pile fix pass:** [Claude fuel-pile handoff](CLAUDE_FUEL_PILES_HANDOFF_2026-11-17.md), branch `codex/multiplayer-fuel-piles`, based on Claude main `4d4d7e5`. Implements wake/grid scheduling fixes, continuous snapshot pair corrections and bounded rollback draw correction. Build/syntax only; gameplay/performance testing is assigned to Claude. GitHub only; no main merge or deployment.
+
 > **Merged into main (Claude, 2026-11-17):** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) from `codex/rollback-hotpath`, together with rollback becoming the default (NETCODE_REWRITE.md).
 
 > **Latest implementation-only pass:** [Claude rollback implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md) on `codex/rollback-state-performance`. Snapshot reuse, imported-robot state and recovery/lifecycle fixes are implemented. Build/syntax checks pass; gameplay/performance testing is assigned to Claude and remains pending. GitHub only; do not deploy or merge main.

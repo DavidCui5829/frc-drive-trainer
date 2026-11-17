@@ -246,3 +246,18 @@ input delay in `rbBoot` both change the protocol).
   `onlineend`. Full suite started, stopped partway at the owner's request (deploy without it).
 - **Not covered here:** Codex's targets 4 (imported 2910/1706/private drafts in rollback rooms), 6 (join/leave during
   preparation/replay), 8 (Firefox/Safari, real laptops). The CPU guard and checksum recovery still back them up.
+
+### Multiplayer fuel-pile fix pass (2026-11-17; implementation only)
+
+The owner sees moving-pile shimmer on the host too. `codex/multiplayer-fuel-piles`, based on Claude
+main `4d4d7e5`, fixes pass membership for newly woken fuel, refreshes changed contact-grid cells,
+and resolves closing pair velocity on later passes without repeated restitution. Snapshot fallback
+pair corrections now grow continuously beyond their tolerances and use spatial neighbour queries.
+Rollback drawing rebases small ground-fuel corrections with contact constraints; ordinary movement,
+shots and ownership transitions keep the existing timeline. Capability is 6 because physical contact
+outcomes change; default rollback and the CPU/snapshot fallback remain as Claude implemented them.
+
+Build/generated-script syntax checks pass. **Gameplay, determinism and performance testing remain
+assigned to Claude; no measured improvement or production readiness is claimed.** GitHub only;
+do not merge main or deploy. Commit map, detailed changes, receipt and validation targets:
+[fuel-pile handoff](CLAUDE_FUEL_PILES_HANDOFF_2026-11-17.md).
