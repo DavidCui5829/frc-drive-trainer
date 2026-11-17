@@ -10,9 +10,13 @@ const LIBS=['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js'
 await p.route('**/*',r=>{const u=r.request().url();for(const f of LIBS)if(u.endsWith('/'+f))return r.fulfill({path:VENDOR+'/'+f,contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});if(/^(file|data|blob):/.test(u))return r.continue();return r.abort();});
 await p.addInitScript(r=>localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low'})),robot);
 await p.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>(window.__robotLoaded===true||window.__cadLoaded===true)&&FMAP.ready,null,{timeout:200000});await p.keyboard.press('Enter');
-R[robot]=(await p.evaluate(()=>{window.__noDraw=1;const P=player;
-  balls.forEach(o=>{if(o.st!=='held'){o.x=-9;o.y=-9;o.z=-5;o.st='floor';o.vx=o.vy=o.vz=0;}});
-  let k=0;for(const o of balls){if(o.st==='held')continue;if(k>=330)break;const i=k++;o.x=6.6+Math.floor(i/15)*0.155;o.y=4.0+(i%15)*0.155-1.08;o.z=BALL_R;o.st='floor';}
+R[robot]=(await p.evaluate(()=>{window.__noDraw=1;closeMenu();paused=true;const P=player;
+  // Off-field floor fuel is valid human-player corral input. Parking unused balls at (-9,-9) made the
+  // HP throw them across this test's robot at ~8 m high, falsely counting an intake-channel launch.
+  // Start with only the intended pile and clear the chute's references to the previous scene.
+  hpReset();hopClear();balls=[];simSeed=58299995;
+  for(let i=0;i<330;i++)balls.push({x:6.6+Math.floor(i/15)*.155,y:4+(i%15)*.155-1.08,z:BALL_R,st:'floor',vx:0,vy:0,vz:0,m:BALL_M,w:0,q:new THREE.Quaternion()});
+  rebuildBallMesh();
   P.x=5.9;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;resetMech();window.__ap=()=>{RS.want=true;RS.shoot=false;return {lx:0,ly:-1,rx:0};};
   const top=netTop()||(RP.hop.top+0.05),ev={aboveNet:0,flyUp:0,maxVz:0,maxZ:0,samples:[]};const c=()=>[Math.cos(P.th),Math.sin(P.th)];
   for(let i=0;i<4000*5;i++){__sim.step();if(i%20)continue;const [cs,sn]=c();
