@@ -1,8 +1,11 @@
 [
  {
   "date": "2026-11-17",
-  "title": "Rollback netcode is now the online default",
+  "title": "Rollback netcode by default, simpler settings",
   "items": [
+   "Settings: one Graphics quality setting replaces the separate graphics switches: Auto (default), Ultra, High, Medium, Low or Potato. Auto watches your frame rate, steps down when the game slows and back up when there is room, and remembers what suits your computer.",
+   "Settings: technical options are gone and stay at their best defaults: rollback netcode (it switches to host snapshots by itself when a computer can't keep up), the experimental online prediction switches and the see-through camera. Performance and network stats are now one switch.",
+   "Fuel piles: balls pushed by a robot now settle more smoothly against each other, with less shaking on the host and on joiners (from Codex, tested by Claude).",
    "Online matches now use rollback netcode by default: every driver's computer runs the match (robots and fuel) from everyone's controls, so other robots react without the usual delay. Controls that arrive late are rewound and re-run. The host or server-room leader can turn it off in Settings (Rollback netcode) to go back to host snapshots.",
    "The room picks a small input delay from everyone's ping (20-60 ms), so most controls arrive in time and nothing needs rewinding.",
    "If a computer in the room cannot keep up with running the whole match, the room switches to host snapshots by itself for the rest of the room, and the match carries on.",
