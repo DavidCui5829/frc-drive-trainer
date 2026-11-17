@@ -42,6 +42,12 @@ async function netRoomPrepare(R){
     // using the same robot with different legal practice settings. Geometry fields themselves stay shared.
     const P=RP;RP={...P};if(P.hop)RP.hop={...P.hop};if(P.shot)RP.shot={...P.shot};if(P._base)RP._base={...P._base};ctxSave(c);applyNet();netRoomGeometry(true);
   });await netRoomYield();}
+  // Geometry is identified by robot content, never by incidental object sharing on one page. Rebind each
+  // driver's contacts to the same immutable fields/curves for that robot before assigning canonical IDs.
+  const geometry=new Map();for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){const key=simConfigOf(c.S,true).robot,P=c.RP,G=geometry.get(key);
+    if(!G)geometry.set(key,{fields:P._interior,hood:P._hoodProf,slap:P._slapF,mechs:P.mechs});
+    else netInCtx(c,()=>{if(G.fields)RP._interior=G.fields;if(G.hood!==undefined)RP._hoodProf=G.hood;if(G.slap!==undefined)RP._slapF=G.slap;if(G.mechs)RP.mechs=G.mechs;
+      RS.cadContacts=null;RS.cadMesh=null;RS._driven=null;RS.cadKey=null;cadFuelPose();hoodPts();});}
   const q=[],seen=new Set();for(const c of SPLIT.c){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}
   let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await netRoomYield();t=performance.now();}}

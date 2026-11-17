@@ -7956,10 +7956,10 @@ function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),p
   for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
   const contexts=SPLIT?[...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
   const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
-  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(prefix+':mechs',P.mechs);
-    for(const [i,m]of (P.mechs||[]).entries())add(prefix+':mech:'+i,m);
-    add(prefix+':hood',P._hoodProf);add(prefix+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
-    const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=prefix+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
+  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key,geo='geometry:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(geo+':mechs',P.mechs);
+    for(const [i,m]of (P.mechs||[]).entries())add(geo+':mech:'+i,m);
+    add(geo+':hood',P._hoodProf);add(geo+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
+    const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=geo+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
       if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
     const F=P._slapF,wire=typeof netRoomAsset==='function'?netRoomAsset(key)?.manifest.profile:null,source=wire||P;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,source[k]])),cap:P.cap,height:P.height,hopTop:P.hop?.top,shot:P.shot?Object.fromEntries('hoodMin hoodMax lift k x y z hubMin hubMax rate'.split(' ').map(k=>[k,P.shot[k]])):null,base:P._base?{height:P._base.height,top:P._base.top}:null,
       bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
