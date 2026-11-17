@@ -2,9 +2,67 @@
 
 **Owner requested this checkpoint now. This is not a production release.**
 
+## Latest resumed checkpoint — read before older results below
+
+**Owner stopped this resumed implementation and asked Claude to take over. Do not call this complete.**
+
+- Integrated current main through **`a6dca99`** in merge commit **`9a859bc`** and pushed it to
+  `codex/frs-netcode-integration`. Preserved the upstream `PINNED` fuel work-list snapshot fix,
+  changelog and late-input regression coverage. There is one production rollback scheduler;
+  the imported `tests/lockstep.mjs` drives `NetRollback.Session` instead of keeping a duplicate LS engine.
+- Added `Session.correct()` for host-authoritative corrections while ordinary submissions stay immutable.
+- Added `netRoomDeadlines()`: ping-aware 300–1000 ms grace, measured from actual prediction
+  rather than nominal wall time, then neutral input for a stalled open connection; reliable
+  `rbOverride` corrects the sender's already journalled input too. Capability is **`rb:3`**.
+- Removed an unnecessary PathPlanner startup veto. **PathPlanner was already single-player-only**:
+  `autoModeNow()` returns manual AUTO for every SPLIT/online context. A saved single-player
+  setting does not execute PathPlanner online. No new PathPlanner feature was added.
+- Removed the unconditional five-second debug interval in `netrollbackroom.mjs`; added an
+  open-socket input blackout and resume regression. **This new regression currently FAILS.**
+
+### Latest actual results
+
+- Build passed after the final runtime edits (local generated version 1.518; no deployment).
+- `netrollback.test.mjs` passed, including replacing a locally known input with host neutral
+  and replaying to the exact reference world.
+- `netroomdeadline.test.mjs` passed: busy-host grace, one timeout followed by continuous
+  neutral, no resurrection of old commands, fresh-input resume in the small deterministic world.
+- `netstate.test.mjs` and `snapshotphysics.test.mjs` passed.
+- Integrated `lockstep.mjs` passed: **197 rewinds / 1,057 replayed frames**, controls 1–9 frames late,
+  final full-state checksum **`5f95a985`** equals the on-time reference and a separate page.
+  All final retained frame hashes match; a changed control produces `4658e8c3`. `ERRORS []`.
+  This synchronous stress test intentionally removes the time budget: worst replay call 146.5 ms,
+  so it is correctness evidence, not a frame-time performance claim.
+- Latest real two-page RTC-protocol test: before blackout, 1-in-7 loss + jitter + reordering,
+  **24 fuel / 16 shots**, confirmed frame **277** hashes **`ff7b006d` / `ff7b006d`**,
+  zero spontaneous mismatches or checkpoint recoveries on both pages. `ERRORS []` at that point.
+- During the new 1.6 s input blackout the host continued to frame **367**, inserted **82** neutral
+  frames, and remained `running`. **After input delivery resumed, the driver stayed suspended:**
+  `waitForFunction` at **tests/netrollbackroom.mjs:53** timed out after 15 s. Do not label this
+  test passing, disable it, loosen its timeout, or enable this mode by default.
+
+### Claude's first task: repair the real resume failure
+
+Likely mechanism to investigate (not established by an instrumented diagnosis yet): the host
+fills neutral through `head + NET_ROOM_DELAY`, while a lagging client's sampling frontier is
+`client.head + NET_ROOM_DELAY`. The client's fresh controls may continually land on frames
+already neutralized by the host, so `netRoomAccept()` never sees an accepted frame beyond
+`R.neutralUntil`. Design an explicit resume/frontier handshake or otherwise let fresh input
+reach an agreed future frame without resurrecting old actions. Preserve host authority,
+replay correctness, bounds and the busy-host grace; test both RTC and dedicated WS routes.
+
+The failing test closes its pages in `finally`; no test process was left running. Detailed
+passing/failing logs and runtime hashes are checked into
+[`research/validation-2026-11-17-resumed/`](research/validation-2026-11-17-resumed/).
+The older receipt directory below refers to the earlier e6128e7 checkpoint, not these latest edits.
+
+**Continue on the GitHub branch only. Do not merge main or deploy Vercel/Cloudflare.**
+After repairing resume, rerun dedicated full-field recovery and the remaining six-driver,
+mixed/imported-robot, full-match effects, spectator/roster and cross-browser checks below.
+
 ## Delivery and checkout
 
-- Branch: **`codex/frs-netcode-integration`**, based on main **`b4022ed`**.
+- Branch: **`codex/frs-netcode-integration`**, originally based on **`b4022ed`**, now includes main **`a6dca99`**.
 - Worktree: **`/workspace/frc-frs-netcode`**. `/workspace/frc-drive-trainer` is an older checkout.
 - **GitHub only. Do not merge/push main or deploy Vercel/Cloudflare.** The owner's latest
   instruction overrides old automatic-deployment directions in `CLAUDE.md`; see `AGENTS.md`.

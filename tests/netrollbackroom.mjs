@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor'),pages=[],errors=[];
-let closing=false,diag;const queues=[Promise.resolve(),Promise.resolve()];
+let closing=false;const queues=[Promise.resolve(),Promise.resolve()];
 const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 try{
  for(let side=0;side<2;side++){
@@ -19,14 +19,13 @@ try{
    const pc=window.__rtc={connectionState:'emulated',createDataChannel:label=>label==='fast'?fast:{readyState:'open',bufferedAmount:0,send(){throw new Error('Stock robots must not transfer models');}},getStats:async()=>new Map(),close(){__conn.open=false;side?netHostLost():netHostDrop(__conn);closePeer();}};
    const conn=window.__conn={open:true,peerConnection:pc,dataChannel:{bufferedAmount:0}},encode=(k,v)=>v instanceof ArrayBuffer?{$ab:Array.from(new Uint8Array(v))}:v;let next=0;
    conn.send=m=>{const body=JSON.stringify(m,encode),now=performance.now();next=Math.max(next+1,now+90);setTimeout(()=>{if(conn.open){sendPacket({fast:false,body});stats.reliable++;}},next-now);};conn.close=()=>pc.close();
-   fast.send=data=>{const n=++stats.sent;if(n%7===0){stats.dropped++;return;}const delay=30+(n*17%50)+(n%31===0?100:0);const packet={fast:true,binary:data instanceof ArrayBuffer,body:data instanceof ArrayBuffer?Array.from(new Uint8Array(data)):data};setTimeout(()=>{if(conn.open){sendPacket(packet);stats.fast++;}},delay);};
+   fast.send=data=>{if(window.__dropInputs&&typeof data==='string'&&JSON.parse(data).t==='rbIn'){stats.dropped++;return;}const n=++stats.sent;if(n%7===0){stats.dropped++;return;}const delay=30+(n*17%50)+(n%31===0?100:0);const packet={fast:true,binary:data instanceof ArrayBuffer,body:data instanceof ArrayBuffer?Array.from(new Uint8Array(data)):data};setTimeout(()=>{if(conn.open){sendPacket(packet);stats.fast++;}},delay);};
    netFast(conn,d=>side?netClientData(d):netHostData(conn,d));
    if(!side){netBegin('host');ONL.peer={destroy(){}};ONL.code='TEST';netBgClock(true);}
    else{ONL.pend='join';ONL.host=conn;ONL.peer={destroy(){}};}
   },side);
  }
  const [A,B]=pages;
- diag=setInterval(async()=>{if(closing)return;for(const [i,p]of pages.entries())console.log("DIAG",i,await p.evaluate(()=>({phase:NETROOM?.phase,role:ONL.role,head:NETROOM?.session?.head,actual:simLayout(),expected:window.__boot?NetState.unpack(__boot.wire).layout:null,status:document.getElementById("netStatus")?.textContent,toast:document.getElementById("toast")?.textContent})).catch(e=>e.message));console.log("PAGE_ERRORS",errors);},5000);
  await B.evaluate(()=>__conn.send({t:'hello',v:NET_V,...netInfo()}));
  await B.waitForFunction(()=>ONL.role==='client'&&SPLIT.c.length===2&&ONL.snaps.length>3,null,{timeout:30000});
 
@@ -44,5 +43,18 @@ try{
  for(const p of pages)await p.waitForFunction(f=>NETROOM.session.confirmed>=f-1&&(!NETROOM.session.work||NETROOM.session.work.start>=f)&&(NETROOM.session.dirty==null||NETROOM.session.dirty>=f),f,{timeout:10000});
  const hashes=[];for(const p of pages)hashes.push(await p.evaluate(f=>{const s=NETROOM.session.states.get(f);return s?NetState.checksum(s):null;},f));
  console.log('FRAME',f,'HASHES',JSON.stringify(hashes));assert.ok(hashes[0]);assert.equal(hashes[0],hashes[1],'same confirmed input frame must reproduce the same complete room state');assert.ok(info[0].shots>0,'shooter and fuel are inside the actual replay');assert.deepEqual(errors,[]);
+ // A live socket with missing input must stop that driver, without stopping the other driver or the room clock.
+ for(const p of pages)await p.evaluate(()=>{__fire=false;__drive={lx:.3,ly:-.5,rx:.2};});
+ const beforeBlackout=await A.evaluate(()=>NETROOM.session.head);
+ await B.evaluate(()=>{__dropInputs=true;});await B.waitForTimeout(1600);
+ const held=await A.evaluate(()=>({head:NETROOM.session.head,neutral:NETROOM.neutralFrames||0,suspended:[...NETROOM.suspended||[]],phase:NETROOM.phase}));
+ console.log('BLACKOUT',JSON.stringify(held));assert.ok(held.phase==='running'&&held.neutral>0&&held.head>beforeBlackout+35,'host must keep simulating with authoritative neutral controls');
+ await B.evaluate(()=>{__dropInputs=false;__drive={lx:-.6,ly:.4,rx:-.3};});
+ await A.waitForFunction(()=>NETROOM.suspended&&!NETROOM.suspended.has(1),null,{timeout:15000});await B.waitForTimeout(600);
+ const end=[];for(const p of pages)end.push(await p.evaluate(()=>({head:NETROOM.session.head,confirmed:NETROOM.session.confirmed,recoveries:NETROOM.recoveries||0,mismatches:NETROOM.mismatches||0,neutral:NETROOM.neutralFrames||0})));
+ const endFrame=Math.min(...end.map(x=>Math.min(x.head,x.confirmed+1)))-4;
+ for(const p of pages)await p.waitForFunction(f=>NETROOM.session.confirmed>=f-1&&(!NETROOM.session.work||NETROOM.session.work.start>=f)&&(NETROOM.session.dirty==null||NETROOM.session.dirty>=f),endFrame,{timeout:10000});
+ const endHashes=[];for(const p of pages)endHashes.push(await p.evaluate(f=>{const s=NETROOM.session.states.get(f);return s&&NetState.checksum(s);},endFrame));
+ console.log('RESUME',JSON.stringify({end,frame:endFrame,hashes:endHashes}));assert.ok(endHashes[0]);assert.equal(endHashes[0],endHashes[1],'fresh controls resume into the same authoritative world');assert.deepEqual(errors,[]);
  console.log('PASS full-room rollback over real room protocol with loss, jitter and reordered inputs: matching confirmed robot/fuel/shooting states ERRORS []');
-}finally{clearInterval(diag);closing=true;for(const p of pages)await p.evaluate(()=>{netRoomStop();ONL.host=null;ONL.role=null;__conn.open=false;netBgClock(false);}).catch(()=>{});await browser.close();}
+}finally{closing=true;for(const p of pages)await p.evaluate(()=>{netRoomStop();ONL.host=null;ONL.role=null;__conn.open=false;netBgClock(false);}).catch(()=>{});await browser.close();}

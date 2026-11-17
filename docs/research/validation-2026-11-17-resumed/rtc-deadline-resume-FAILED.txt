@@ -1,0 +1,15 @@
+ROOMS [{"head":285,"confirmed":280,"oldest":253,"stats":{"rewinds":3,"replayed":24,"advanced":285,"expired":0,"yields":7,"worstMs":19.799999998882413,"totalMs":1035.7999999932945,"calls":339},"mismatches":0,"recoveries":0,"shots":16,"held":0,"fuel":24,"wire":{"sent":285,"dropped":40,"fast":240,"reliable":15},"phase":"running"},{"head":284,"confirmed":280,"oldest":252,"stats":{"rewinds":3,"replayed":8,"advanced":284,"expired":0,"yields":0,"worstMs":58.79999999888241,"totalMs":1077.3000000193715,"calls":332},"mismatches":0,"recoveries":0,"shots":16,"held":0,"fuel":24,"wire":{"sent":182,"dropped":26,"fast":155,"reliable":3},"phase":"running"}]
+FRAME 277 HASHES ["ff7b006d","ff7b006d"]
+BLACKOUT {"head":367,"neutral":82,"suspended":[1],"phase":"running"}
+WAIT_DIAGNOSTIC {"state":{"title":"5829 Drive Trainer","ready":"complete","body":"0\nRED\n0\n0:00\nFREE DRIVE\nFree Drive\nBLUE\n0\n5829\n5829\n0\nRTC JOINER JOINED","robot":true,"cad":true,"field":true,"loader":true,"netRole":"host","netPending":null,"netSnapshots":0},"failures":[{"type":"stylesheet","error":"net::ERR_FAILED"},{"type":"fetch","error":"net::ERR_FAILED"},{"type":"fetch","error":"net::ERR_FAILED"}],"errors":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 15000ms exceeded.
+    at page.waitForFunction (/workspace/frc-frs-netcode/tests/support/browser-runtime.mjs:31:63)
+    at /workspace/frc-frs-netcode/tests/netrollbackroom.mjs:53:10 {
+  name: 'TimeoutError'
+}
+
+Node.js v24.19.0

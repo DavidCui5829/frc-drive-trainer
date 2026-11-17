@@ -145,3 +145,9 @@ resurrect the old command, and a genuinely fresh frame resumes control. Capabili
 Online PathPlanner was already single-player-only (`autoModeNow`); a stored single-player selection no longer
 needlessly disables rollback. This does not add or remove PathPlanner functionality. Cross-engine math and
 production performance remain validation gates; keep opt-in and GitHub-only until supported by measurements.
+
+**Latest live-test blocker:** the neutral-input deadline keeps the room moving during a blackout, but
+the driver failed to resume when delivery returned (`netrollbackroom.mjs:53`, 15 s timeout). The pure
+resume test passes; the real protocol test fails. Owner requested an immediate checkpoint and Claude
+handoff. See the top of `CLAUDE_NETCODE_HANDOFF_2026-11-17.md` for evidence and the suspected
+neutral/sampling-frontier starvation. Keep off by default; no deployment.

@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-17",
+  "branch": "codex/frs-netcode-integration",
+  "integrated_main": "a6dca99",
+  "status": "Owner-requested stop and Claude handoff. Not complete. No deployments.",
+  "passing": [
+    "build",
+    "netrollback.test.mjs",
+    "netroomdeadline.test.mjs",
+    "netstate.test.mjs",
+    "snapshotphysics.test.mjs",
+    "integrated lockstep.mjs"
+  ],
+  "failing": [
+    "netrollbackroom.mjs:53: real driver remains suspended after 1.6 second input blackout; 15 second resume timeout"
+  ],
+  "runtime_sha256": {
+    "src/sim_src.html": "00209fcb2f04d5f79e490bd79fa3cb36ac9e4a651569cb03d08273c745ed47fc",
+    "src/net_rollback.js": "13901dfe9ac1e0e7aa4b9db520c3b10c74f1838bca98cf18c186c798f0010a35",
+    "src/net_rollback_room.js": "615f09d399ee856c0c48cfa0eba77bcafa988d2b02a99f8de2267545377e2e61",
+    "tests/netrollbackroom.mjs": "07cb62495ecc49cdb44a24592ce4489663f7fb0399b127091827b5550581b815",
+    "tests/lockstep.mjs": "2cdfec4532718a39915e699d18d4dff629e76b463bdc1800b173ab2ceebed6c4",
+    "tests/netroomdeadline.test.mjs": "982ce175869449c821ee59f6aaa6d39febfa46b26996a42c2a04220dfcc06508"
+  },
+  "not_rerun": [
+    "dedicated rollback server after latest runtime edits",
+    "all gameplay regressions",
+    "six drivers",
+    "mixed/imported robots",
+    "cross-browser determinism"
+  ]
+}
