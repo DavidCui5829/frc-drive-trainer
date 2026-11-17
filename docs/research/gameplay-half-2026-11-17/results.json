@@ -54,7 +54,7 @@
     "intakebounce-main": "baseline"
   },
   "historical_note": "Initial lanes and diagnostic variants are retained attempts, not additional current-build passes. Final is the cap7 82-case sweep, including its two failures. Cap8 validation is scoped to its recorded lanes.",
-  "recorded_head": "61180c9115fdd99c3bd7053e300a66628dda9460",
+  "recorded_head": "84ddfb9b0ebec0393c6e1ad1db2d0272c2ec7290",
   "attempts": [
     {
       "lane": "initial-units",
@@ -2182,6 +2182,86 @@
       "process_exit": 0,
       "log": "logs/cap8-affected/013-importimprovements.mjs.log",
       "test_sha256": "228eb6be927925ee709628d1546a05b82a2b1a74d9d701e4c08d6c6e44d1c06f"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 14,
+      "command": "tests/robot2910.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/014-robot2910.mjs.log",
+      "test_sha256": "801654c4470609e853686ffd52ab9554fe5711a24f8315b864ba1ac9ba719f5c"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 15,
+      "command": "tests/fuelhit.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/015-fuelhit.mjs.log",
+      "test_sha256": "1698c975bb704ce31e3af250dd5186f41aa5ba535f73a2d188c332929fd0a3c7"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 16,
+      "command": "tests/intakeobstacles.mjs dist 5829",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/016-intakeobstacles.mjs.log",
+      "test_sha256": "204193aecb315afddec1886950fb4c60147fe96ebbcef4c700028236ad70732b"
+    },
+    {
+      "lane": "cap8-affected",
+      "sequence": 17,
+      "command": "tests/intakeobstacles.mjs dist 9995",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/cap8-affected/017-intakeobstacles.mjs.log",
+      "test_sha256": "204193aecb315afddec1886950fb4c60147fe96ebbcef4c700028236ad70732b"
+    },
+    {
+      "lane": "integration",
+      "sequence": 1,
+      "command": "tests/netroomstate.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/integration/001-netroomstate.mjs.log",
+      "test_sha256": "f8707ea85c1de431a67d559fd51b4b50a51ba8ad61963b1490c23c0d99b1b92a"
+    },
+    {
+      "lane": "integration",
+      "sequence": 2,
+      "command": "tests/netroomsix.mjs dist",
+      "status": "passed",
+      "kind": "checked",
+      "process_exit": 0,
+      "log": "logs/integration/002-netroomsix.mjs.log",
+      "test_sha256": "21966a2e65bbce257e5b50bcdc3b5b4ddc353e64452321f5b55a78d284a87a3d"
+    },
+    {
+      "lane": "feeder-seed-branch",
+      "sequence": 1,
+      "command": "tests/feed9995.mjs dist 3954888869 0",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/feeder-seed-branch/001-feed9995.mjs.log",
+      "test_sha256": "2d478d8738e19dceb80bd074811e49eb7be0836722942ceb202f24f3bbef6691"
+    },
+    {
+      "lane": "feeder-seed-main",
+      "sequence": 1,
+      "command": "tests/feed9995.mjs /workspace/frc-frs-main-check/dist 3954888869 0",
+      "status": "failed",
+      "kind": "checked",
+      "process_exit": 1,
+      "log": "logs/feeder-seed-main/001-feed9995.mjs.log",
+      "test_sha256": "2d478d8738e19dceb80bd074811e49eb7be0836722942ceb202f24f3bbef6691"
     }
   ],
   "totals": {
@@ -2264,9 +2344,27 @@
       "skipped": 0
     },
     "cap8-affected": {
-      "passed": 12,
+      "passed": 16,
       "diagnostic-complete": 1,
       "failed": 0,
+      "skipped": 0
+    },
+    "integration": {
+      "passed": 2,
+      "diagnostic-complete": 0,
+      "failed": 0,
+      "skipped": 0
+    },
+    "feeder-seed-branch": {
+      "passed": 0,
+      "diagnostic-complete": 0,
+      "failed": 1,
+      "skipped": 0
+    },
+    "feeder-seed-main": {
+      "passed": 0,
+      "diagnostic-complete": 0,
+      "failed": 1,
       "skipped": 0
     }
   },

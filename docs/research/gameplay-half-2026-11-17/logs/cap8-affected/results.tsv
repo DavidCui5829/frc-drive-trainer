@@ -11,3 +11,7 @@
 11	0	0	tests/trenchrt.mjs dist	logs/cap8-affected/011-trenchrt.mjs.log
 12	0	0	tests/airfuel.mjs dist	logs/cap8-affected/012-airfuel.mjs.log
 13	0	0	tests/importimprovements.mjs dist	logs/cap8-affected/013-importimprovements.mjs.log
+14	0	0	tests/robot2910.mjs dist	logs/cap8-affected/014-robot2910.mjs.log
+15	0	0	tests/fuelhit.mjs dist	logs/cap8-affected/015-fuelhit.mjs.log
+16	0	0	tests/intakeobstacles.mjs dist 5829	logs/cap8-affected/016-intakeobstacles.mjs.log
+17	0	0	tests/intakeobstacles.mjs dist 9995	logs/cap8-affected/017-intakeobstacles.mjs.log

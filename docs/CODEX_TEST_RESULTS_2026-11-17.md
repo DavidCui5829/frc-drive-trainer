@@ -1,52 +1,110 @@
 # Codex shared-gameplay verification — 2026-11-17
 
-**Cap7 broad sweep finished: 80/82 invocations passed. Cap8 fixes the imported intake continuity failure; affected-system and compatibility checks are in progress. Do not count planned cases as passes.**
+**Assigned sweep completed; not an all-game sign-off.** The intake regressions are fixed and their tests pass.
+A reproducible 9995 feeder jam remains; it fails identically on old main and the updated branch.
 
-Branch: `codex/multiplayer-fuel-piles`. Includes latest main `73ab024` (Claude's settings/camera and published results), plus `7ec6026` (pressure-safe intake guide, passive stack projection) and the cap8 position-preserving intake handoff fix. GitHub only; no branch merge into main or deployment by Codex.
+Branch: `codex/multiplayer-fuel-piles`. Integrated main: `73ab024`, preserving Claude's settings/camera fixes.
+Current physics: **`61180c9`, capability 8**. GitHub only; Codex has not merged this branch into main or deployed it.
+[Claude's published report](CLAUDE_TEST_RESULTS_2026-11-17.md) records multiplayer passes on the prior cap6 build and
+the 9995 intake blocker. His earlier network passes do not automatically validate later physics changes.
+[Testing split](GAMEPLAY_TEST_SPLIT_2026-11-17.md).
 
-The owner split testing between Codex and Claude. [Claude's published report](CLAUDE_TEST_RESULTS_2026-11-17.md) records multiplayer passes on the prior cap6 build and the 9995 intake blocker. The separate [test split](GAMEPLAY_TEST_SPLIT_2026-11-17.md) defines current ownership. His earlier passes do not validate later physics changes automatically.
+## Fixes and root causes
 
-## Blocking regression reproduced and fixed
+1. **False mid-channel release:** With the corrected seeded pressure fixture, main `4d4d7e5` passed and cap6 counted
+   17 rising-air samples for 9995. Captured fuel was pushed 0.03519 m below the guide at progress 0.24584 m of
+   a 0.39098 m channel, then rejected by `near()` before the next channel solve. `7ec6026` reapplies the physical
+   lower/upper guide after ball contacts. Only normal penetration and blocked normal velocity are removed;
+   progress and tangential speed stay unchanged. True escapes stay free. The fix applies to imported robots too.
+2. **Artificial stack energy:** The same commit removes horizontal velocity made from stack position repairs after
+   impulses. A resting-stack regression fails on the previous source and passes now; a gravity-driven roll-off
+   check ensures fuel still rolls naturally. The stack-only change did not fix the channel escape; that failed
+   diagnostic is retained separately.
+3. **Imported hopper teleport:** The cap7 broad sweep found a 0.5320 m jump in imported 2910 intake travel.
+   `intakeStow()` selected a remote free hopper slot, or moved a failed stow to the mouth. `61180c9` transfers only
+   fuel already inside usable storage and preserves local position on both success and failure. Ordinary release
+   over storage keeps own-hopper collision eligibility; real outtakes/rejections retain their exit handling.
+   Release uses the existing full body transform so tilted robots preserve world position too. New unit checks
+   cover these transitions. The real CAD test now measures **0.03970 m maximum step**, within its unchanged
+   0.0424 m limit, with conservation true and zero shooter overlap. Its calibrated-range shot cases all score.
 
-- Same seeded `intakebounce` fixture: old main `4d4d7e5` passed; the fuel-pile branch counted 17 rising-air samples for 9995, with 53/54 held. This is the same blocker Claude reported.
-- Trace: admitted fuel at channel progress 0.24584 m (length 0.39098 m) was pushed 0.03519 m below the guide. `RobotIntake.near()` rejected it before the next channel solve, releasing it halfway up the intake. Subsequent pile contact redirected its motion upward.
-- `RobotIntake.confine()` reapplies the physical lower/upper guide after loose-fuel and channel/hopper pair contacts. It projects only normal penetration and removes only blocked normal velocity; progress and tangential velocity stay unchanged. Fuel genuinely outside the mouth remains free. The fix is universal, including imported robots.
-- Separately removed horizontal velocity made from stack position repairs after contact impulses. A new regression fails on the previous implementation because a resting pile gained velocity without a force. It passes now; a gravity-driven roll-off check ensures supported fuel still rolls naturally.
-- Direct fixed-fixture result: **5829: zero rising-air samples, 61/61 held; 9995: zero rising-air samples, 53/54 held.** Existing assertions remain. No upward-speed clamp, ball-count reduction or roller-speed reduction was added.
-- Capability **7** prevents rollback with pages using the earlier contact physics.
+Current pressure fixture: zero rising-air samples for both robots; 5829 holds 61/61, 9995 holds 52/54. No test
+assertions, roller speeds or fuel-count limits were reduced. Capability 8 rejects mixed rollback physics versions.
 
-## Current checks
+## Execution and actual results
 
-Initial broad run (before these last fixes): 25 numerical/CAD cases passed, plus straight/coast; 54 of 55 browser cases passed. The failing bounce fixture was not hidden. Initial helper failures (old grid reference, wrong `posediff.test.mjs` filename, restricted loopback launch) are preserved separately from game failures.
+| Build / lane | Checked passes | Diagnostic completions | Failures |
+| --- | ---: | ---: | ---: |
+| Cap7 broad sweep (`final`, 82 invocations) | 73 | 7 | 2 |
+| Cap8 numerical/CAD | 26 | 0 | 0 |
+| Cap8 focused intake/hopper | 7 | 0 | 0 |
+| Cap8 affected systems | 16 | 1 | 0 |
+| Cap8 shared-state/six-driver integration | 2 | 0 | 0 |
+| Cap8 controlled feeder seed | 0 | 0 | 1 |
+| Old main controlled feeder seed | 0 | 0 | 1 |
 
-Post-fix focused checks passed: intake channel/pressure/passivity, intake integrator, fuel pair physics and the actual two-robot intake-bounce scenario. The new stack-energy regression is red on the previous code and green on the new code. Final build succeeded.
+The focused lane repeats two numerical tests. These totals count invocations, not unique tests. `hopshoot`,
+`intk`, `shoot`, `hopret` and `appcol` record diagnostic traces and runtime errors without asserting the reported
+mechanics; they are explicitly separated in the ledger. All cap8 affected browser checks passed, including speed,
+moving/turning capture, universal imported intake, transfer/conservation, agitation, jam scenarios, move-stop shooting,
+trench shooting, airborne contacts, CAD recovery/build/test drive, rolling collisions and actuator obstruction/release.
+These are targeted checks after the last physics change, **not a repeated full 83-case cap8 sweep**.
 
-The cap7 combined sweep completed: **80/82 passed** (25 numerical/CAD, 57 browser invocations). The two failures are retained: the feeder rate outlier below and imported 2910 intake continuity. Of the 80 successful runner invocations, seven (`hopshoot`, two `intk`, two `shoot`, `hopret`, `appcol`) only record diagnostic traces and absence of runtime errors; they do not assert the reported mechanics. The other 73 include behavioral or smoke checks. Covered cases include drive/coast, camera, intake pressure, hopper/shot cycles, supports/contacts, trench behavior, match/results/reset, controls/settings, DS-only stock eligibility/replays, six robot/field mode-smoke combinations and both start alliances.
+The cap7 broad pass also covered drive/coast, camera, single-player modes, match/results/reset, control/settings,
+DS-only stock eligibility/replays, six robot/field mode combinations and both start alliances. `start.mjs` and
+`full.mjs` now give explicit verdicts and fail on failed checks; mode smoke verifies requested mode and finite state.
+A mode smoke pass still does not establish every game rule.
 
-### Cap8: imported handoff continuity
+Current integration results:
 
-`importinterior` on cap7 measured a 0.5320 m single-step jump. `intakeStow()` chose an empty remote hopper slot, or relocated rejected fuel to the mouth. Cap8 transfers ownership only when the fuel is already inside usable storage, preserving its position. Failed stows also preserve position. Ordinary release over storage keeps own-hopper collision eligibility; genuine outtakes/rejections retain their existing exit handling. Release uses the existing full body transform so tilted robots preserve world position too.
+- `netroomstate`: two isolated pages, exact restore/mid-match replay, live ownership and identical trace hash.
+- `netroomsix`: six drivers, 456 fuel, 217 rewinds/1041 replayed frames, no expired input; reference and delayed-input
+  final hashes both `cdc8ca81`. This validates deterministic replay under this fixture, not live multiplayer smoothness.
 
-The focused cap8 lane passed all seven checks: in-place stow/release unit, intake integrator, real imported 2910 CAD, two-robot intake pressure, intake flow, release and fuel support. Imported 2910 maximum step is **0.03970 m** (limit 0.0424 m), conservation is true, shooter overlap is zero, all tested calibrated ranges score. Both built-in pressure cases record zero rising-air samples (5829:61/61 held;9995:52/54 held). No assertions were relaxed.
+Build, six generated inline script syntax checks, edited standalone script syntax, shell syntax and diff checks pass.
+Source hashes match committed `61180c9`. Actuator responsiveness check (200 mechanism ticks) measured 16.2 ms for 5829
+and 10.7 ms for 9995 on this VM. These are CPU checks, **not device FPS or a claimed performance improvement**.
+The six-driver fixture deliberately uses unlimited replay budgets: its call timings are batch timings, not a measurement
+of the production frame scheduler. No rendering/latency/shimmer benefit has been measured here.
 
-Capability **8** prevents mixing these transitions with older rollback physics. All 26 current-source numerical/CAD checks pass. Affected-system browser checks and two shared-state/six-driver determinism checks are running. The full cap7 sweep is historical coverage, not an 82-case cap8 pass.
+## Remaining feeder failure — reproducible on old main too
 
-The cap7 sweep recorded a `feed9995` failure: 324/324 loaded fuel fired, zero left, no off-path feeding,
-0.4 cm maximum plate penetration, but pooled rate 11.13/s was below the 11.4/s test bound. Reported seed
-3954888869 did not control `simSeed`, only `Math.random`; `f57f0f5` repairs that fixture's seed propagation.
-The original failure is retained. Controlled branch/main comparison is still pending; do not label the
-outlier resolved just because an unrelated rerun passes. Claude also recorded a feeder flake on the prior build.
+The original cap7 failure fired 324/324, with no off-path feeding and 0.4 cm plate penetration, but pooled rate 11.13/s
+was below the 11.4/s bound. Its reported seed 3954888869 controlled only `Math.random`; `simSeed` was not recorded.
+`f57f0f5` fixes the test to seed both RNGs. The original failure remains archived and cannot be exactly reconstructed
+from its incomplete seed record.
 
-`tests/start.mjs` and `tests/full.mjs` now print explicit verdicts and return failure on failed checks. The mode smoke test additionally verifies requested mode and finite state. This prevents exit-zero output alone from being mistaken for behavioral validation; smoke coverage still does not prove every rule in a mode.
+The fully controlled **seed 3954888869, phase 0** finds a separate, stronger failure on both cap8 and old main
+`4d4d7e5`: **271/324 fire; load index 1 fires 1/54 and retains 53** after 12 seconds. The complete JSON results are identical
+across builds. Pooled rate 12.18/s, no off-path feed and 0.4 cm plate penetration; conservation/clearance alone do not prove
+feeding works. Keep the failed verdict. This is not evidence of a new branch regression, and it is not resolved.
 
-## Raw evidence
+At the failed end state, shooting is ready and feeding, rollers run, feed queue is empty, pushout is 0.30078 m and
+agitation phase 1. A back-wall ball nearest the feed is elevated at z 0.52162 m; another at x 0.035, y -0.12561, z 0.275 m has
+not reached the pickup radius. Investigate the full-pile bridge around the back-wall/diagonal-plate outlet and whether
+the load-limited agitation stroke can relieve it. Do not bypass collisions, teleport fuel or loosen assertions.
 
-[Case ledger and source hashes](research/gameplay-half-2026-11-17/results.json),
-[cap7 build receipt](research/gameplay-half-2026-11-17/final-build-receipt.json),
-[cap8 build receipt](research/gameplay-half-2026-11-17/cap8-build-receipt.json),
-[logs and interpretation](research/gameplay-half-2026-11-17/README.md).
-Historical failures are retained. The current affected-system lane is still running; missing entries are not passes.
+Reproduce using the **current test fixture** against either build:
 
-## Remaining scope
+```bash
+CHROME_PATH=/usr/bin/chromium node --import ./tests/support/browser-runtime.mjs \
+  tests/feed9995.mjs dist 3954888869 0
+```
 
-Host/joiner moving-pile video/jerk measurements, 4–6 real computers and Firefox/Safari remain unverified, as Claude also reported. These automated checks cannot establish physical calibration against a real on-carpet robot. Keep this branch undeployed under the current owner instruction.
+The managed shell needs loopback network permission. This fixture preloads through `hopAdd`; distinguish any fixture-only
+packing problem from a naturally intaked pile before changing gameplay. The passing `jam9995` scenarios do not cover
+this exact seeded pile. Claude has the exact reproducer and full final fuel coordinates in the linked raw logs for the
+next shared pass; no claim is made that his session has already acted on it.
+
+## Evidence and handoff
+
+[Case ledger/source hashes](research/gameplay-half-2026-11-17/results.json),
+[cap7 receipt](research/gameplay-half-2026-11-17/final-build-receipt.json),
+[cap8 receipt](research/gameplay-half-2026-11-17/cap8-build-receipt.json),
+[raw logs and interpretation](research/gameplay-half-2026-11-17/README.md).
+Historical failures are retained: stale grid reference, mistyped test filename, blocked initial loopback launch,
+pressure-channel regression, stack-only diagnostic, imported handoff jump and both feeder failures.
+
+Claude's remaining half: current-cap8 network/recovery and snapshot fallback checks, host/joiner moving-pile video/jerk
+measurements, 4–6 real computers and Firefox/Safari, plus other backend/UI tests outside Codex's inventory. On-carpet
+physical calibration also remains unavailable. Keep this branch undeployed; no all-game or production-ready claim.

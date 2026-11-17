@@ -1,0 +1,3 @@
+{"traceHash":"89cff7014c40fece265bc1af5f203611224206e3d3b43322cff577d95ff7c28a","exact":true,"middleExact":true,"rootShapeRestored":true,"liveAnchors":true,"aliases":true,"finalAliases":true,"layoutRejected":true,"held":[0,0],"shots":16,"fuel":24,"robots":2,"moved":0.3442932716985929,"firstDiff":-1}
+{"traceHash":"89cff7014c40fece265bc1af5f203611224206e3d3b43322cff577d95ff7c28a","exact":true,"middleExact":true,"rootShapeRestored":true,"liveAnchors":true,"aliases":true,"finalAliases":true,"layoutRejected":true,"held":[0,0],"shots":16,"fuel":24,"robots":2,"moved":0.3442932716985929,"firstDiff":-1}
+PASS two isolated pages, exact room restore, mid-match replay, separate randomness and live fuel ownership ERRORS []

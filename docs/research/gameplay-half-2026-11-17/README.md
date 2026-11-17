@@ -22,5 +22,5 @@ The report distinguishes harness failures, fixed defects and open evidence. A la
 
 Browser cases ran serially using system Chromium, SwiftShader and the existing browser-runtime adapter. No device FPS,
 host/joiner shimmer improvement, physical calibration or production readiness is established by these VM checks.
-No deployment was made. The affected-system, integration and controlled feeder lanes are being completed; only entries
-present in the ledger have run. The focused lane repeats two of the numerical tests; do not count them as unique cases.
+No deployment was made. The affected-system and integration lanes completed without failure. The controlled feeder lane failed identically
+on cap8 and old main; preserve both failures. Only entries present in the ledger have run. The focused lane repeats two of the numerical tests; do not count them as unique cases.

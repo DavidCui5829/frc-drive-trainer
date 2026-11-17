@@ -281,5 +281,7 @@ on success/failure, transfers only fuel already inside usable storage, and prese
 collision on ordinary release. Tilted releases use the existing body transform. The focused CAD
 case reduced the maximum step from 0.5320 m to 0.03970 m, within its unchanged 0.0424 m limit;
 conservation and shooter clearance pass. Seven focused checks pass. Capability is now **8**.
-Later checks and the retained feeder rate outlier are tracked in the linked Codex results.
+Current checks pass: 26 numerical/CAD, 21 affected browser assertions and two deterministic integration cases;
+one additional diagnostic trace completed without errors. The seeded feeder test still fails identically on
+cap8 and old main (271/324 fired). Exact reproduction, historical rate outlier and limits are in Codex results.
 Do not reinterpret earlier cap6/cap7 network passes as validating cap8. No deployment.
