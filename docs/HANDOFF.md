@@ -1,3 +1,5 @@
+> **Claude test results (2026-11-17):** [CLAUDE_TEST_RESULTS_2026-11-17.md](CLAUDE_TEST_RESULTS_2026-11-17.md): fuel-pile branch (multiplayer half passes; 9995 intakebounce regression blocks it), settings cleanup, chase camera.
+
 > **Merged into main (Claude, 2026-11-17):** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) from `codex/rollback-hotpath`, together with rollback becoming the default (NETCODE_REWRITE.md).
 
 > **Latest implementation-only pass:** [Claude rollback implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md) on `codex/rollback-state-performance`. Snapshot reuse, imported-robot state and recovery/lifecycle fixes are implemented. Build/syntax checks pass; gameplay/performance testing is assigned to Claude and remains pending. GitHub only; do not deploy or merge main.
