@@ -180,3 +180,10 @@ KB/s out of the host in the busiest case (most fuel is asleep), which home uploa
   want lockstep? Host-authoritative is simpler and tolerant of packet loss; recommended.
 - Who may start/reset a match and change settings (host only is simplest).
 - Whether to record matches (snapshots are already the replay format).
+
+## Rollback default (2026-11-17)
+
+Online matches run in rollback by default (Settings: Rollback netcode, host / room leader). Each page simulates the whole
+room from numbered controls; the host relays controls, sends a checksum every second and repairs a disagreeing page
+from a checkpoint. A page that cannot keep up for 3 s moves the room to host snapshots for the rest of the room.
+Watchers always get host snapshots. Details and measurements: NETCODE_REWRITE.md.

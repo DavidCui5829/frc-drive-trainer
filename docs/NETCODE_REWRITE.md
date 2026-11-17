@@ -171,3 +171,33 @@ passes: 1.6 s blackout, 83 neutral frames, resume, matching confirmed hashes. A 
   the same on every CPU, other engines are untested, and a mismatch is repaired by checkpoint, not hidden);
   real-hardware frame times; fuel sleeping to cut the per-frame cost (stage 3), which changes single-player
   physics and needs its own validation; PathPlanner inside rollback; making rollback the default (stage 4).
+
+### Rollback is the default (2026-11-17, later)
+
+Fuel sleeping already existed (fuel at rest below 4 cm/s sleeps unless a robot is near; sleeping pairs are skipped in the
+contact passes), so the work went where the measured time was:
+
+- **Fuel step** (six robots driving into the full field, this machine): 4.7 -> 3.1 ms per 20 ms frame; whole frame
+  9.8 -> 7.6 ms. Exact far-distance early outs in `circleVsBot`/`circleVsApp` (identical final state hash), and a wake
+  circle of the robot's real reach + 0.3 m instead of a square about twice the area.
+- **Input delay** per room: the two highest pings' one-way trip + 10 ms, in 20 ms frames, 1-3. Sent in `rbBoot`
+  (capability `rb:4`). In the two-browser real-protocol match it chose 3 frames; rewinds fell to 16-36 in 30 s.
+- **Catch-up budget**: a page behind the clock may use 14 ms per display frame (8 normally). With a fixed 8 ms a
+  step that costs more than 8 ms gave one step per display frame, and a slower display then fell behind for good.
+- **CPU guard**: a page more than 15 frames behind for 3 s (not hidden, not waiting for controls, not in the first
+  2 s) sends the room back to host snapshots for the rest of the room (`ONL.rbSlow`, cleared on leaving).
+- **Desync fixed**: a tiny negative stick rounded to `-0` in the owner's journal, but JSON delivered `0` to the host;
+  `atan2` differs for `-0`. Found by `tests/rbroom.mjs` (20 mismatches in a 30 s match); controls are now canonical
+  and the same match has 0.
+- **Default**: `netRoomRollback` is on; a one-time `_rb1` migration turns it on for saved settings, after which the
+  host's choice sticks. Snapshot-mode tests (`stressroom`, `netmechlead`) ask for snapshots explicitly.
+
+Measured with `tests/rbroom.mjs` (real connection server, real match):
+- Host + 1 joiner (two browsers): both pages in rollback for 30 s, on the room clock, 38-39 % of the time simulating,
+  0 mismatches, all 32 shared confirmed frames identical.
+- Host + 3 joiners on this 4-core VM: four full simulations on four cores run at about half speed (each page ~31 ms
+  per frame against ~6 ms alone); the guard moved the room to snapshots and all four stayed connected. On four real
+  computers each page has its own CPU; that case is not measurable here.
+
+Still open: real-device frame times for 4-6 drivers, Firefox/Safari determinism (a mismatch is repaired from the
+host's checkpoint, not hidden), PathPlanner inside rollback.
