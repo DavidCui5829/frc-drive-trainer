@@ -8,7 +8,7 @@ const KNOWN_REFERENCES=new WeakMap();let REFERENCES=new Map();
 function setReferences(entries){const next=new Map(),objects=new WeakMap();if(!Array.isArray(entries)||entries.length>MAX_NODES)throw Error('Invalid checkpoint references');
  for(const [id,value]of entries){if(typeof id!=='string'||!id.length||id.length>1024||!value||typeof value!=='object'||next.has(id)||objects.has(value))throw Error('Invalid checkpoint reference');next.set(id,value);objects.set(value,id);}
  for(const [id,value]of next)KNOWN_REFERENCES.set(value,id);REFERENCES=next;}
-const referenceId=value=>value&&typeof value==='object'?KNOWN_REFERENCES.get(value):undefined;
+const referenceId=value=>{const id=value&&typeof value==='object'?KNOWN_REFERENCES.get(value):undefined;return id!==undefined&&REFERENCES.has(id)?id:undefined;};
 function resolveReference(id){if(!REFERENCES.has(id))throw Error('Checkpoint requires a different robot asset: '+String(id).slice(0,100));return REFERENCES.get(id);}
 const TYPES={Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array};
 const b64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s);};

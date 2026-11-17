@@ -11,16 +11,18 @@ class Session{
     if(!Number.isInteger(this.history)||this.history<2||this.history>120||!Number.isInteger(this.predict)||this.predict<0||this.predict>=this.history)throw Error('Invalid rollback window');
     this.head=0;this.oldest=0;this.inputs=new Map();this.base=new Map();this.known=new Map();
     for(const id of this.players){this.inputs.set(id,new Map());this.base.set(id,ZERO);this.known.set(id,-1);}
-    this.states=new Map();this.retired=new Set();this.used=new Map();this.dirty=null;this.work=null;this.present=o.save();this.states.set(0,this.present);
+    this.states=new Map();this.retired=new Set();this.pins=new Map();this.used=new Map();this.dirty=null;this.work=null;this.present=o.save();this.states.set(0,this.present);
     this.stats={rewinds:0,replayed:0,advanced:0,expired:0,yields:0,released:0,worstMs:0,totalMs:0,calls:0};
   }
   retire(state){if(this.o.release)this.retired.add(state);}
   setState(frame,state){if(this.states.has(frame)&&this.states.get(frame)!==state)this.retire(this.states.get(frame));this.states.set(frame,state);}
   publish(state){if(this.present!==state)this.retire(this.present);this.present=state;}
+  pin(state){this.pins.set(state,(this.pins.get(state)||0)+1);}
+  unpin(state){const n=this.pins.get(state)||0;if(n<=1)this.pins.delete(state);else this.pins.set(state,n-1);this.collect();}
   collect(){if(!this.o.release||!this.retired.size)return;
     // A partial rewind must keep the last published graph intact. Retire only after ALL retained frame/present
     // references are gone; presentation and authoritative checkpoint readers only use those retained graphs.
-    const live=new Set(this.states.values());live.add(this.present);
+    const live=new Set(this.states.values());live.add(this.present);for(const state of this.pins.keys())live.add(state);
     for(const state of this.retired)if(!live.has(state)){this.retired.delete(state);this.o.release(state);this.stats.released++;}}
   get confirmed(){return Math.min(...this.known.values());}
   // Only the host's deadline policy may revise an already journalled input. Ordinary peer submissions remain
