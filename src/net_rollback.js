@@ -3,7 +3,9 @@
    Based on published rollback architecture, not copied from FRS's unavailable WASM. */
 (function(root){'use strict';
 const KEYS=['lx','ly','rx','a','b','w','s','e','r','seed'];
-function control(v){const a=Array.isArray(v)?v:KEYS.map(k=>v?.[k]);return Object.freeze(KEYS.map((k,i)=>i<3?(Number.isFinite(a[i])?Math.round(Math.max(-1,Math.min(1,a[i]))*1000)/1000:0):+!!a[i]));}
+// Controls are canonical numbers: a tiny negative stick rounds to -0, which JSON sends as 0. The owner journalled -0 and
+// the host 0, and atan2(0,-0) !== atan2(0,0): the same controls simulated differently (found by tests/rbroom.mjs).
+function control(v){const a=Array.isArray(v)?v:KEYS.map(k=>v?.[k]);return Object.freeze(KEYS.map((k,i)=>i<3?(Number.isFinite(a[i])?Math.round(Math.max(-1,Math.min(1,a[i]))*1000)/1000+0:0):+!!a[i]));}
 const ZERO=control([]),same=(a,b)=>a.every((v,i)=>v===b[i]);
 class Session{
   constructor(o){if(!o.players?.length||new Set(o.players).size!==o.players.length)throw Error('Rollback needs distinct players');

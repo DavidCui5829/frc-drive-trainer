@@ -24,3 +24,5 @@ while(!timedOut.session.advance(20,{budgetMs:2,maxSteps:2}).ready){}
 assert.deepEqual(timedOut.state,canonical.state,'host neutral override replays identically to receiving neutral on time');
 assert.equal(timedOut.session.correct(99,8,{}),'invalid');assert.equal(timedOut.session.correct(2,-1,{}),'invalid');
 console.log('PASS authoritative input correction preserves ordinary input immutability and exact replay ERRORS []');
+// -0 never enters the journal (JSON would deliver it to the host as 0)
+{const v=ctx.NetRollback.control([-0.0001,-0,0.0004]);if(!(Object.is(v[0],0)&&Object.is(v[1],0)&&Object.is(v[2],0)))throw Error('control keeps -0: '+v.map(x=>Object.is(x,-0)?'-0':x));console.log('PASS canonical controls (no -0) ERRORS []');}

@@ -23,6 +23,8 @@ const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;
 const J=[];for(let i=0;i<NJ;i++){const p=await player('P'+i,'5829');await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});J.push(p);}
+// this test measures the snapshot mode (rollback is the default since 2026-11-17): the leader picks it for the room
+await J[0].evaluate(()=>{netSend({t:'lead',a:'rollback',v:false});});await J[0].waitForTimeout(500);
 await J[0].evaluate(()=>{$('netMatch').click();});await J[0].waitForTimeout(4000);
 const P=J[0];await P.evaluate(()=>{window.__noDraw=1;if(menuOpen)closeMenu();window.__w=false;window.__ly=0.8;window.__ap=()=>{RS.want=window.__w;RS.retract=!!window.__r;return {lx:0,ly:window.__ly,rx:0};};});await P.waitForTimeout(1500);await P.evaluate(()=>{window.__ly=0;});await P.waitForTimeout(1500);console.log('pos',JSON.stringify(await P.evaluate(()=>[+player.x.toFixed(2),+player.y.toFixed(2),+sdfAt(FMAP.sdfP,player.x,player.y).toFixed(2)])));
 const press=async(v)=>P.evaluate(v=>new Promise(res=>{const t0=performance.now(),d0=RS.deploy;if(v==='r'){window.__w=false;window.__r=true;v=false;}else{window.__r=false;window.__w=v;}let first=null,full=null,host=null;const h0=(ONL.snaps[ONL.snaps.length-1].s.rb.find(r=>r[0]===ONL.me)||[])[18];

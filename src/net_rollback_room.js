@@ -1,12 +1,15 @@
 /* Experimental full-room input rollback. Kept separate from the snapshot/prediction mode and off by default.
    Frames are 20 ms, containing all 80 original 0.25 ms physics substeps. Transports and room ownership are unchanged. */
-const NET_ROOM_MS=20,NET_ROOM_DELAY=1;
+const NET_ROOM_MS=20,NET_ROOM_DELAY=1,NET_ROOM_DELAY_MAX=3;
+// Input delay in 20 ms frames, chosen by the host for the room: covers the slowest driver-to-driver trip through the host
+// (one way for each of the two highest pings), at most 3 frames (60 ms). Controls that arrive within it never rewind.
+function netRoomDelayFor(pings){const p=pings.filter(Number.isFinite).sort((a,b)=>b-a),trip=((p[0]||0)+(p[1]||0))/2;return clamp(Math.ceil((trip+10)/NET_ROOM_MS),NET_ROOM_DELAY,NET_ROOM_DELAY_MAX);}
 function netRoomEffect(fn,args){const R=NETROOM;if(!R?.inStep)return false;
   R.effects.get(R.frame).push({fn,args:Array.from(args),id:CUR?.netId});return true;}
 function netRoomApply(c){const v=NETROOM.controls.get(c.netId)||NetRollback.ZERO;[stick.lx,stick.ly,stick.rx]=v;stick.a=!!v[3];stick.b=!!v[4];RS.want=!!v[5];RS.shoot=!!v[6];RS.eject=!!v[7];RS.retract=!!v[8];if(v[9]&&!player.netSeedDown){player.offset=player.th-(S.alliance==='red'?Math.PI:0);if(localCtx())toast('Heading reset');}player.netSeedDown=!!v[9];}
 function netRoomControl(c){return NetRollback.control([c.stick.lx,c.stick.ly,c.stick.rx,+!!c.stick.a,+!!c.stick.b,+!!c.RS.want,+!!c.RS.shoot,+!!c.RS.eject,+!!c.RS.retract]);}
 function netRoomSignature(){return JSON.stringify(simLayout());}
-function netRoomCreate(epoch){if(NETROOM)netRoomStop();const R={epoch,phase:'prepare',born:performance.now(),home:SPLIT.c[0],effects:new Map(),emitted:-1,nextSample:NET_ROOM_DELAY,
+function netRoomCreate(epoch){if(NETROOM)netRoomStop();const R={epoch,phase:'prepare',born:performance.now(),home:SPLIT.c[0],effects:new Map(),emitted:-1,delay:NET_ROOM_DELAY,nextSample:NET_ROOM_DELAY,
   ready:new Set(),acks:new Map(),checks:new Map(),lastSend:0,lastCheck:0,lastRecovery:0,hostFrame:0,samples:new Map(),inStep:false,signature:netRoomSignature()};
   NETROOM=R;paused=true;NET_DOFF.x=NET_DOFF.y=NET_DOFF.th=0;ONL.snaps=[];ONL.ph=null;ONL.kf=null;
   try{const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'],{type:'text/javascript'}));R.worker=new Worker(url);URL.revokeObjectURL(url);
@@ -18,10 +21,10 @@ function netRoomSample(R,until){if(R.home.ghost)return;useCtx(R.home);for(;R.nex
     try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
     finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
     R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:value);}}
-function netRoomSession(R){R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:simSave,load:simLoad,beforeFrame:f=>netRoomSample(R,f+NET_ROOM_DELAY),
+function netRoomSession(R){R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:simSave,load:simLoad,beforeFrame:f=>netRoomSample(R,f+R.delay),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=[...C].sort((a,b)=>a.netId-b.netId);
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
-  for(const id of R.session.players)for(let f=0;f<NET_ROOM_DELAY;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
+  R.nextSample=R.delay;for(const id of R.session.players)for(let f=0;f<R.delay;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
   R.identities=new Map(SPLIT.c.map(c=>[c.netId,c.player]));
 }
 async function netRoomPrepare(R){
@@ -44,9 +47,9 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   netRoomStop();if(resetMatch){if(match.on)$('b-match').click();$('b-match').click();}
   const R=netRoomCreate('r'+Date.now().toString(36)+'-'+(ONL.rbEpoch=(ONL.rbEpoch||0)+1));
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
-    R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));netRoomSession(R);
+    R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));R.delay=netRoomDelayFor(drivers.map(([,c])=>c.ping||0));netRoomSession(R);
     const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S)}));
-    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,roster,wire,initial:R.initial,fouls:ONL.fouls!==false});}
+    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,roster,wire,initial:R.initial,delay:R.delay,fouls:ONL.fouls!==false});}
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not prepare');return false;}}
 function netRoomMaybeGo(R){if(NETROOM!==R||R.phase!=='ready')return;
@@ -59,6 +62,7 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     for(const row of d.roster){let c=SPLIT.c.find(c=>c.netId===row.id);if(!c){pvLoadAll();const until=performance.now()+15000;while(!c&&performance.now()<until){if(NETROOM!==R)return;c=netAddCtx({robot:row.config.robot,name:row.name,alliance:row.config.alliance,station:row.station},row.id);if(!c)await new Promise(ok=>setTimeout(ok,50));}}
       if(!c)throw Error('Robot is not loaded');if(c.S.robot!==row.config.robot&&!ctxSetRobot(c,row.config.robot))throw Error('Robot could not change');
       Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
+    if(!Number.isInteger(d.delay)||d.delay<NET_ROOM_DELAY||d.delay>NET_ROOM_DELAY_MAX)throw Error('Invalid input delay');R.delay=d.delay;
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
     simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
@@ -93,7 +97,7 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
     // Resume: a suspended driver's fresh input is always a few frames behind the host's neutral frontier. Once a
     // newer packet arrives, the host stops neutral at an agreed future frame (netRoomResume) so it can land there.
     const resume=R.resumeAt?.get(id);if(resume!=null&&(!suspended.has(id)||now>R.resumeBy.get(id))){R.resumeAt.delete(id);R.resumeBy.delete(id);}
-    const end=()=>suspended.has(id)?Math.min(R.session.head+NET_ROOM_DELAY+1,R.resumeAt?.get(id)??Infinity):R.session.head;
+    const end=()=>suspended.has(id)?Math.min(R.session.head+R.delay+1,R.resumeAt?.get(id)??Infinity):R.session.head;
     for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f<end()&&rows.length<16;f++)if(!m.has(f)){
       if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<grace)continue;
       suspended.add(id);R.session.submit(id,f,NetRollback.ZERO);until.set(id,f);missing.delete(f);rows.push([f,...NetRollback.ZERO]);}
@@ -104,11 +108,11 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
 function netRoomResume(R,c,rows){const id=c.netId;let top=-1;if(Array.isArray(rows))for(const a of rows)if(Array.isArray(a)&&Number.isSafeInteger(a[0]))top=Math.max(top,a[0]);
   const fresh=top>(c.rbRow??-1);if(fresh)c.rbRow=top;if(!fresh||!R.suspended?.has(id)||R.resumeAt?.has(id))return;
   // Leave room for one sample delay plus the one-way trip; the existing grace still bounds a stalled resume.
-  const lead=NET_ROOM_DELAY+2+Math.ceil((c.ping||0)/20),f=Math.max(R.session.head+lead,(R.neutralUntil?.get(id)??-1)+1);
+  const lead=R.delay+2+Math.ceil((c.ping||0)/20),f=Math.max(R.session.head+lead,(R.neutralUntil?.get(id)??-1)+1);
   (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
-  else if(d.t==='rbFail')netRoomFail('a driver could not prepare the physics');
+  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else netRoomFail('a driver could not prepare the physics');}
   else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
     const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}
@@ -144,12 +148,23 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
-  netRoomSample(R,R.session.head+NET_ROOM_DELAY);netRoomDeadlines(R,now);const begin=performance.now();R.session.advance(target,{budgetMs:8,maxSteps:12});PERF.sim+=performance.now()-begin;netRoomSend(R,now);netRoomCommit(R);
-  if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=Math.min(R.session.head,R.session.confirmed+1),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,f,hash});}}
-  if(ONL.role==='client'&&!R.session.work&&R.session.dirty==null)for(const [f,hash]of R.checks){const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){R.mismatches=(R.mismatches||0)+1;netRoomRecover(R);}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
+  netRoomSample(R,R.session.head+R.delay);netRoomDeadlines(R,now);// Normally 8 ms per display frame. Behind the room clock (a step costs more than the budget, so a slower display
+  // would only ever get one step), catch up with up to 14 ms: falling behind for good is worse than one longer frame.
+  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?14:8,maxSteps:12});PERF.sim+=performance.now()-begin;if(netRoomSlow(R,now,target,res))return;netRoomSend(R,now);netRoomCommit(R);
+  if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=Math.min(R.session.head,R.session.confirmed+1),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);(R.sentChecks||(R.sentChecks=new Map())).set(f,state);if(R.sentChecks.size>6)R.sentChecks.delete(R.sentChecks.keys().next().value);for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,f,hash});}}
+  if(ONL.role==='client'&&!R.session.work&&R.session.dirty==null)for(const [f,hash]of R.checks){const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){R.mismatches=(R.mismatches||0)+1;if(!R.firstMismatch)R.firstMismatch={f,state};netRoomRecover(R);}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
 }
+// A computer that cannot keep up (behind the room clock while not waiting for anyone's controls) for 3 s sends the whole
+// room back to host snapshots, which only the host simulates. Hidden tabs and the first 2 s after the start are exempt.
+function netRoomSlow(R,now,target,res){const behind=target-R.session.head;
+  if(document.hidden||now-R.startAt<2000||res.waiting||behind<=NET_ROOM_SLOW_FRAMES){R.slowSince=null;return false;}
+  R.slowSince??=now;if(now-R.slowSince<3000)return false;
+  if(ONL.role==='host'){ONL.rbSlow=true;netRoomFail('the host computer cannot keep up');}
+  else{const ep=R.epoch;netRoomStop();netSend({t:'rbFail',ep,why:'slow'});toast('Rollback: this computer could not keep up. The room continues with host snapshots.',true);}
+  return true;}
+const NET_ROOM_SLOW_FRAMES=15;
 function netStartRoomMatch(){if(ONL.role!=='host'){if(netAmLead()){netSend({t:'lead',a:'start'});closeMenu();}return;}
-  if(SPLIT.c[0].S.netRoomRollback){netRoomStart().then(ok=>{if(!ok&&!NETROOM)netStartRoomLegacy();});closeMenu();return;}netRoomStop();netStartRoomLegacy();}
+  if(SPLIT.c[0].S.netRoomRollback&&!ONL.rbSlow){netRoomStart().then(ok=>{if(!ok&&!NETROOM)netStartRoomLegacy();});closeMenu();return;}netRoomStop();netStartRoomLegacy();}
 function netStartRoomLegacy(){if(match.on)$('b-match').click();$('b-match').click();netBroadcast({t:'go'});closeMenu();}
 function netRoomSetting(f,v){if(!NETROOM||ONL.role!=='client'||!SIM_CONFIG_KEYS.includes(f.k))return false;
   if(['fieldCentric','speedLimit','speedAt12','autoAlign','rotCap','maxRot','mass','moi'].includes(f.k)){

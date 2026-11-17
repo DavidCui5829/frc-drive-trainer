@@ -4,7 +4,7 @@ const packets=[],peer={open:true,_rbReady:true,send:d=>packets.push(d)},driver={
 const g=vm.createContext({performance,console,ONL:{role:'host',conns:new Map([[peer,driver]])},NETROOM:null,clamp:(x,a,b)=>Math.max(a,Math.min(b,x))});
 for(const f of ['net_rollback.js','net_rollback_room.js'])vm.runInContext(fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),g);
 function world(){let s={x:0,v:0};return new g.NetRollback.Session({players:[1,2],save:()=>({...s}),load:q=>s={...q},advance:(f,c)=>{s.v+=(c.get(2)[0]-s.v)*.2;s.x+=s.v;}});}
-const host=world(),client=world(),R={epoch:'test',session:host,startAt:0,acks:new Map()};g.netBgKick=()=>{};
+const host=world(),client=world(),R={epoch:'test',session:host,startAt:0,acks:new Map(),delay:1};g.netBgKick=()=>{};
 for(let f=0;f<60;f++){host.submit(1,f,{});client.submit(1,f,{});client.submit(2,f,{lx:.8});}
 host.submit(2,0,{lx:.8});for(const s of [host,client])s.advance(12,{budgetMs:Infinity,maxSteps:100});
 g.netRoomDeadlines(R,1000);assert.equal(packets.length,0,'host load/late start alone cannot expire unobserved input');
@@ -35,3 +35,6 @@ console.log('PASS room deadlines: stalled open socket, busy-host grace, continuo
  g.netRoomHostData(peer,{t:'rbIn',ep:'test',rows:[[at,-.3,0,0,0,0,0,0,0,0,0]],ak:[]});
  assert.equal(R.suspended.has(2),false);assert.equal(host.inputs.get(2).get(at)[0],-.3);
  console.log('PASS resume handshake ERRORS []');}
+// Input delay covers the slowest driver-to-driver trip through the host, 1-3 frames.
+assert.equal([g.netRoomDelayFor([]),g.netRoomDelayFor([20]),g.netRoomDelayFor([40,30]),g.netRoomDelayFor([90,70,10]),g.netRoomDelayFor([400,300])].join(),'1,1,3,3,3');
+console.log('PASS input delay choice ERRORS []');
