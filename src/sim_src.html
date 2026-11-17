@@ -2226,15 +2226,17 @@ function intakeCapture(o,ly){const H=RP.hop,Q=RS.intakeQ,T=intakeThroat();if(!H|
 /* fuel in the intake that is already over the hopper (pushed there by the full pile, or the intake let go of it there) goes into
    the hopper, not onto the carpet inside the robot: dropped there it fell out through the hopper's side plate (9128 intaking
    near full: 17 of 26 let go at the side plate). Every robot, imports included. Not on an outtake: that fuel leaves at the front */
-function intakeStow(o){if(RS.eject)return false;const H=RP.hop,R=BALL_R;if(!H)return false;
-  if(!(o.hy>H.y0-R&&o.hy<H.y1+R&&o.hx<hopFront()+R&&o.hx>storageRear(o.hy,o.hz)-R&&o.hz>hopFloor(o.hx)))return false;
-  o.reject=false;o.stuckT=0;o.prBest=null;const spot=RS.hb.length<RP.cap?hopSpot(o.hy):null;
-  if(spot){o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=o.hvy=0;o.hvz=Math.min(0,o.hvz||0);o.st='held';RS.hb.push(o);heldSync();return true;}   // the free spot the pile has
-  // no room in it: set down in front of the intake's mouth (out of the robot, as the rollers reject fuel), never loose inside it
-  const I=RP.intake;o.hx=player.hx+(I?I.zoneX1:0.15)+R+0.02;o.hy=clamp(o.hy,-(I&&I.halfW||0.3),I&&I.halfW||0.3);o.hz=R-(player.tz||0);o.hvx=0.4;o.hvy=0;o.hvz=0;return false;}
-function intakeRelease(o){o.reject=false;o.stuckT=0;o.prBest=null;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),rx=o.hx*c-o.hy*s,ry=o.hx*s+o.hy*c;
+function intakeOverHopper(o){const H=RP.hop,R=BALL_R;return !!H&&o.hy>H.y0-R&&o.hy<H.y1+R&&o.hx<hopFront()+R&&o.hx>storageRear(o.hy,o.hz)-R&&o.hz>hopFloor(o.hx);}
+function intakeStow(o){if(RS.eject||RS.hb.length>=RP.cap||!intakeOverHopper(o)||!intakeWithinHopper(o)||!intakeStorageClear(o))return false;
+  // Ownership follows a ball already inside usable storage. A remote empty spot is not a physical path:
+  // both the old success placement and the no-room placement at the mouth could jump it half a metre.
+  o.reject=false;o.stuckT=0;o.prBest=null;const v=Math.hypot(o.hvx||0,o.hvy||0,o.hvz||0);if(v>5){const k=5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}
+  o.st='held';o.justIntaked=true;RS.hb.push(o);heldSync();return true;}
+const INTAKE_RELEASE_P={},INTAKE_RELEASE_V={};
+function intakeRelease(o){const b=player,leaving=RS.eject||o.reject||!intakeOverHopper(o);o.reject=false;o.stuckT=0;o.prBest=null;const p=fuelBodyVector(b,o.hx,o.hy,o.hz,INTAKE_RELEASE_P),rx=p.x,ry=p.y;
   {const v=Math.hypot(o.hvx||0,o.hvy||0,o.hvz||0);if(v>2.5){const k=2.5/v;o.hvx*=k;o.hvy*=k;o.hvz*=k;}if((o.hvz||0)>1)o.hvz=1;}   // let go by the rollers: no launch
-  Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+o.hz,vx:b.vx-(b.w||0)*ry+(o.hvx||0)*c-(o.hvy||0)*s,vy:b.vy+(b.w||0)*rx+(o.hvx||0)*s+(o.hvy||0)*c,vz:o.hvz||0,from:b,fromT:simTime,sl:0});}   // rolled back out of the mouth like an outtake: it leaves the intake before it meets the robot again (released inside the arm, it was shoved out to the front and kicked up)
+  const v=fuelBodyVector(b,o.hvx||0,o.hvy||0,o.hvz||0,INTAKE_RELEASE_V);
+  Object.assign(o,{st:'air',own:null,x:b.x+rx,y:b.y+ry,z:(b.tz||0)+p.z,vx:b.vx-(b.w||0)*ry+v.x,vy:b.vy+(b.w||0)*rx+v.y,vz:v.z,from:leaving?b:null,fromT:simTime,sl:0});}   // Ordinary fuel let go over storage still hits its own hopper; only shots/outtakes/rejections need exit immunity.
 function intakeLooseContact(o){if(!RS.intakeQ.length)return;const b=player,c=Math.cos(b.th),s=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,x=dx*c+dy*s,y=-dx*s+dy*c,w=b.w||0;
   const a={hx:x,hy:y,hz:o.z-(b.tz||0),hvx:(o.vx-b.vx)*c+(o.vy-b.vy)*s+w*y,hvy:-(o.vx-b.vx)*s+(o.vy-b.vy)*c-w*x,hvz:o.vz||0};let hit=false;
   const T=intakeThroat();for(const q of RS.intakeQ)if(RobotIntake.fuelContact(a,q,o.st==='floor')){hit=true;if(T)RobotIntake.confine(q,T);}if(!hit)return;
@@ -6598,7 +6600,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const NET_RB_CAP=7;   // 7: passive stacked-fuel projection; never mix different contact physics in rollback
+const NET_RB_CAP=8;   // 8: position-preserving stow/release; never mix different contact physics in rollback
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay

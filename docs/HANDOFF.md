@@ -1,4 +1,4 @@
-> **Current shared verification:** [Codex / Claude test split](GAMEPLAY_TEST_SPLIT_2026-11-17.md). Claude's earlier multiplayer results are recorded below; Codex fixed the 9995 intake-bounce blocker in `7ec6026` and is rechecking the combined cap7 build. GitHub branch `codex/multiplayer-fuel-piles` only; do not merge this branch into main or deploy.
+> **Current shared verification:** [Codex / Claude test split](GAMEPLAY_TEST_SPLIT_2026-11-17.md). Claude's earlier multiplayer results are recorded below; Codex fixed the 9995 intake-bounce blocker in `7ec6026` and completed the cap7 sweep (80/82). Cap8 removes a real imported-handoff position jump; current-source affected-system/compatibility checks are underway. GitHub branch `codex/multiplayer-fuel-piles` only; do not merge this branch into main or deploy.
 
 > **Claude test results (2026-11-17):** [CLAUDE_TEST_RESULTS_2026-11-17.md](CLAUDE_TEST_RESULTS_2026-11-17.md): earlier cap6 fuel-pile branch, settings cleanup and chase camera. His documented 9995 blocker predates `7ec6026`; do not reinterpret his older results as validation of the later fix.
 

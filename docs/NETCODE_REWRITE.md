@@ -272,3 +272,14 @@ air samples. Capability is 7; earlier cap6 results do not validate later physics
 Latest combined-build outcomes and remaining limits: [Codex results](CODEX_TEST_RESULTS_2026-11-17.md),
 [Claude results](CLAUDE_TEST_RESULTS_2026-11-17.md), [test allocation](GAMEPLAY_TEST_SPLIT_2026-11-17.md).
 The branch remains GitHub-only; it has not been merged into main or deployed by Codex.
+
+### Cap8: continuous storage handoff
+
+The cap7 broad sweep finished 80/82. It exposed an imported 2910 handoff jump: `intakeStow`
+selected a remote free slot (or moved a rejected ball to the mouth). Cap8 preserves local position
+on success/failure, transfers only fuel already inside usable storage, and preserves own-hopper
+collision on ordinary release. Tilted releases use the existing body transform. The focused CAD
+case reduced the maximum step from 0.5320 m to 0.03970 m, within its unchanged 0.0424 m limit;
+conservation and shooter clearance pass. Seven focused checks pass. Capability is now **8**.
+Later checks and the retained feeder rate outlier are tracked in the linked Codex results.
+Do not reinterpret earlier cap6/cap7 network passes as validating cap8. No deployment.

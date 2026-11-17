@@ -11,7 +11,7 @@ fail=0
 source tests/run_test.sh
 
 if [[ "$lane" == unit || "$lane" == all ]]; then
-  for name in runner fuelview fuelgrid fuelphysics intakechannel intakephysics hopperphysics fuelsurface fuelstorage fuelcadcontact cadsides intakemotionlimit collisionhotpath drivephysics stickshape interior shotcalibration feederrelease poseaddition robotcontacts contactcache outlinecache robotcoordinates; do
+  for name in runner fuelview fuelgrid fuelphysics intakechannel intakephysics intakestow hopperphysics fuelsurface fuelstorage fuelcadcontact cadsides intakemotionlimit collisionhotpath drivephysics stickshape interior shotcalibration feederrelease poseaddition robotcontacts contactcache outlinecache robotcoordinates; do
     unit "tests/$name.test.mjs"
   done
   unit tests/drivetrains.mjs
