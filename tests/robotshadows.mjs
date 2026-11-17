@@ -7,7 +7,7 @@ const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath
 try{const p=await browser.newPage({viewport:{width:960,height:540}});p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});
   if(/\/api\//.test(u))return r.fulfill({contentType:'application/json',body:'{"rooms":[]}'});return u.startsWith(site.origin)||/^(blob|data):/.test(u)?r.continue():r.abort();});
- await p.addInitScript(()=>{window.__noDraw=1;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',shadows:true,arena:false,autoMode:'drive'}));});
+ await p.addInitScript(()=>{window.__noDraw=1;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,gfx:'medium',quality:'low',shadows:true,arena:false,autoMode:'drive'}));});
  await p.goto(site.origin);await p.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  await p.evaluate(()=>{startFromMenu('free');closeMenu();paused=true;CDOWN.t=0;Object.assign(player,{x:6.5,y:2.4,th:0});RS.deploy=RS.slide=RS.slapT=1;syncBotMesh(player,playerMesh);renderer.setSize(960,540);renderer.setPixelRatio(1);camera.aspect=960/540;camera.updateProjectionMatrix();});
  const results=[];

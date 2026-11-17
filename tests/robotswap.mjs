@@ -22,7 +22,7 @@ for(const k of ['9995','mk5n','5829']){
     P.x=8.27;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;window.__ap=()=>{RS.want=RP.kind!=='none';RS.shoot=false;return {lx:0,ly:-0.6,rx:0};};const x0=P.x;run(1.5);window.__ap=null;
     return {noReload:kept,robot:S.robot,moved:+(P.x-x0).toFixed(2),held:RS.held,meshKids:playerMesh.children.length,hx:P.hx};},k);}
 // settings: sound, volume, pieces, defender
-out.settings=await page.evaluate(()=>{const ks=SCHEMA.filter(f=>f.k).map(f=>f.k);const r={has:['sound','volume','pieces','defender','net','realistic'].filter(k=>ks.includes(k))};
+out.settings=await page.evaluate(()=>{const ks=SCHEMA.filter(f=>f.k).map(f=>f.k);const r={has:['sound','volume','pieces','defender','net','gfx'].filter(k=>ks.includes(k))};
   const f=k=>SCHEMA.find(q=>q.k===k);setVal(f('pieces'),false);r.piecesOff=!piecesOn&&!balls.some(o=>o.st==='floor');setVal(f('pieces'),true);r.piecesOn=piecesOn&&balls.some(o=>o.st==='floor');
   setVal(f('defender'),true);r.defOn=defOn;setVal(f('defender'),false);r.defOff=!defOn;setVal(f('volume'),30);r.vol=S.volume;setVal(f('sound'),true);r.sound=soundOn;r.master=master?+master.gain.value.toFixed(2):null;return r;});
 console.log(JSON.stringify(out),'ERRORS',JSON.stringify(errs));
