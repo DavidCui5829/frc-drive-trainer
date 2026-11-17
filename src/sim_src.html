@@ -5731,8 +5731,12 @@ function updateCameraInner(dt){topHide(camMode==='top');
     const red=S.alliance==='red',bx=(red?1:-1)*(look.chaseFront?-1:1);
     // always the same offset; when the hub or the tower is between the camera and the robot, that part of the field is
     // drawn see-through (CUT) instead of the camera moving
-    camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
-    chaseCut([P.x+bx*CHASE.back,P.y,CHASE.h],[P.x,P.y,0.35]);
+    // ...except at an end wall: the camera stays at most CHASE.over past the wall line (just over the alliance wall), and
+    // rises as it comes in, so it looks down over the wall instead of through the driver stations from behind them. A
+    // fixed function of where the robot is (no easing): in the open the offset never changes.
+    const room=bx>0?L+CHASE.over-P.x:P.x+CHASE.over,back=clamp(room,CHASE.minBack,CHASE.back),h=CHASE.h+(CHASE.back-back)*CHASE.rise;
+    camera.position.copy(fp(P.x+bx*back,P.y,h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
+    chaseCut([P.x+bx*back,P.y,h],[P.x,P.y,0.35]);
     const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
@@ -6015,7 +6019,7 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   cycleState=null;
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
-const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
+const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62,over:0.6,minBack:0.6,rise:0.75};
 /* where the solid field is: a 10 cm grid of the field model (clear polycarbonate left out), built once when it is first
    needed. camClear walks a line in 5 cm steps and returns the fraction of it that is clear (1: nothing in the way). The
    chase camera no longer uses it (it stays put and the field goes see-through, CUT); tests/chasecam.mjs uses it to
