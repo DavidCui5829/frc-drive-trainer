@@ -172,7 +172,16 @@ passes: 1.6 s blackout, 83 neutral frames, resume, matching confirmed hashes. A 
   real-hardware frame times; fuel sleeping to cut the per-frame cost (stage 3), which changes single-player
   physics and needs its own validation; PathPlanner inside rollback; making rollback the default (stage 4).
 
-### Follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
+### Implementation-only follow-up (2026-11-17; Claude testing pending)
+
+`codex/rollback-state-performance` contains checkpoint arena reuse, immutable CAD references,
+canonical private-robot IDs/profiles, authority revision ordering, lifecycle/recovery guards and
+scratch-buffer reuse. Build and generated-JavaScript syntax checks pass. The owner assigned all
+gameplay/network/performance testing to Claude; none was run for these changes. No measured FPS
+gain or six-driver real-time claim. Keep rollback opt-in and do not deploy/merge main.
+Commit map, limits and validation targets: [implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md).
+
+### Earlier follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
 
 Fixed a subsequent-match resume bug: `c.rbRow` survived a new epoch, suppressing fresh low frame
 numbers, and collided with snapshot prediction's array-valued property. The validated input
