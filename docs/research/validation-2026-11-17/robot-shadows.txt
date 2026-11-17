@@ -1,0 +1,2 @@
+{"block":{"medianMs":2.2000000001862645,"p95Ms":5.400000000372529,"calls":307,"triangles":465288,"blocks":4,"details":0,"visibleTriangles":410047},"detailed":{"medianMs":2.2999999998137355,"p95Ms":7.2000000001862645,"calls":354,"triangles":552494,"blocks":0,"details":10,"visibleTriangles":410047}}
+PASS solid block robot shadows, hidden shadow-only layer, preserved visible detail, fewer triangles and draw calls ERRORS []

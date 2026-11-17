@@ -902,9 +902,9 @@ const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
 let NETROOM=null;
-const SIM_CONFIG_KEYS='robot alliance station field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
+const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
 const simConfigOf=v=>Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));
-const DEFAULTS={netRoomRollback:false,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={robotShadow:'block',netRoomRollback:false,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -1351,11 +1351,11 @@ function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/F
 function hoodNode(M){const C=M&&M.userData.comps;return RP.kind==='turret'?M&&M.userData.hood:C&&C.comp_0&&C.comp_0.node;}
 function hoodProfile(M){if(RP._hoodProf!==undefined)return RP._hoodProf;if(!M||!RP.shot)return null;const node=hoodNode(M);if(!node){if(ROBOT3D)RP._hoodProf=null;return null;}
   const tur=RP.kind==='turret',C=M.userData.comps,T=tur&&C&&C.comp_0?C.comp_0.node:null,sh=RP.shot,span=(sh.hoodMax-sh.hoodMin)*Math.PI/180,save=[node.rotation.z,T?T.rotation.y:0],parts=[];
-  M.updateMatrixWorld(true);const invNode=new THREE.Matrix4().copy(node.matrixWorld).invert(),mat=new THREE.Matrix4(),v=new THREE.Vector3();
-  node.traverse(o=>{if(!o.isMesh)return;const P=o.geometry.attributes.position,A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:255):1,V=new Float32Array(P.count*3);mat.multiplyMatrices(invNode,o.matrixWorld);
+  const mat=new THREE.Matrix4(),v=new THREE.Vector3();
+  node.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy)return;const P=o.geometry.attributes.position,A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:255):1,V=new Float32Array(P.count*3);RobotCoordinates.localMatrix(node,o,mat);
     for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).divideScalar(q).applyMatrix4(mat);V[i*3]=v.x;V[i*3+1]=v.y;V[i*3+2]=v.z;}parts.push({V,ix:o.geometry.index?o.geometry.index.array:Uint32Array.from({length:P.count},(_,i)=>i)});});
   const cloud=RobotInterior.surfaceSamples(parts),tracks=cloud.map(()=>new Float32Array(15)),inv=new THREE.Matrix4(),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0;if(T)T.rotation.y=0;
-  try{for(let k=0;k<5;k++){node.rotation.z=(tur?(node.userData.sign||1):1)*k/4*span;M.updateMatrixWorld(true);inv.copy(M.matrixWorld).invert();mat.multiplyMatrices(inv,node.matrixWorld);
+  try{for(let k=0;k<5;k++){node.rotation.z=(tur?(node.userData.sign||1):1)*k/4*span;RobotCoordinates.localMatrix(M,node,mat);
     for(let i=0;i<cloud.length;i++){v.set(...cloud[i]).applyMatrix4(mat);tracks[i].set([v.x-tx,-v.z-ty,v.y],k*3);}}}
   finally{node.rotation.z=save[0];if(T)T.rotation.y=save[1];M.updateMatrixWorld(true);}
   return RP._hoodProf=tracks.filter(t=>Math.max(t[2],t[5],t[8],t[11],t[14])>TRENCH_CLEAR-.03);}
@@ -2111,13 +2111,13 @@ function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared d
   k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}}
 function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
   if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
-  const save=N.rotation.z;N.rotation.z=0;M.updateMatrixWorld(true);
-  const inv=new THREE.Matrix4().copy(M.matrixWorld).invert(),m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(N.matrixWorld).applyMatrix4(inv);
+  const save=N.rotation.z;N.rotation.z=0;
+  const m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(RobotCoordinates.localMatrix(M,N,m));
   // Imports already carry the complete 1 cm contact field. The fixed built-in grid cropped taller/wider CAD arms.
   const cad=RP._interior?.find(F=>F.name==='comp_1');if(cad){N.rotation.z=save;M.updateMatrixWorld(true);return RP._slapF={px:pv.x,pz:pv.y,VS:cad.VS,cad};}
   const VS=SLAP_VS,NX=84,NY=72,NZ=84,ox=-0.42,oy=-0.36,oz=-0.42,NN=NX*NY*NZ,f=new Float64Array(NN).fill(1e20);
   const A=new THREE.Vector3(),B=new THREE.Vector3(),Cc=new THREE.Vector3();
-  N.traverse(o=>{if(!o.isMesh)return;m.multiplyMatrices(inv,o.matrixWorld);const P=o.geometry.attributes.position,ar=P.array,I=o.geometry.index;
+  N.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy)return;RobotCoordinates.localMatrix(M,o,m);const P=o.geometry.attributes.position,ar=P.array,I=o.geometry.index;
     const q=P.normalized?(ar instanceof Int16Array?32767:ar instanceof Uint16Array?65535:ar instanceof Int8Array?127:ar instanceof Uint8Array?255:1):1;
     const get=(v,i)=>v.fromBufferAttribute(P,i).divideScalar(q).applyMatrix4(m),nt=(I?I.count:P.count)/3;
     for(let t=0;t<nt;t++){get(A,I?I.getX(3*t):3*t);get(B,I?I.getX(3*t+1):3*t+1);get(Cc,I?I.getX(3*t+2):3*t+2);
@@ -4352,7 +4352,7 @@ function teleopShape(lx,ly,rx,slow){const d=clamp((S.deadband??10)/100,0,0.5),p=
   const m=Math.hypot(lx,ly),o={lx:0,ly:0,rx:0};
   if(m>1e-9){const k=Math.pow(db(Math.min(m,1)),p)/m*k0;o.lx=lx*k;o.ly=ly*k;}
   const r=db(clamp(rx,-1,1));o.rx=Math.sign(r)*Math.pow(Math.abs(r),p)*k0;return o;}
-function seed(){const op=S.alliance==='red'?Math.PI:0;player.offset=player.th-op;toast('Heading reset');}
+function seed(){if(NETROOM&&!NETROOM.inStep){NETROOM.pendingSeed=true;return;}const op=S.alliance==='red'?Math.PI:0;player.offset=player.th-op;toast('Heading reset');}
 
 /* ---------------- simulation loop ---------------- */
 const PH=1/4000;let tick=0,SIM_REM=0;
@@ -5139,7 +5139,7 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
-      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);window.__shadowR=robotShadowProxies(root);return root;}
+      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);root.traverse(o=>{if(o.isMesh)o.userData.shadowLegacyClustered=true;});return root;}
 /* Robot shadows from a lighter copy (2026-11-13): a robot's CAD mesh (the 5829 chassis alone is 87k triangles) was drawn twice
    a frame, once for the picture and once into the sun's shadow map. Each mesh over 2,000 triangles now casts its shadow from
    a copy with its corners snapped together on a 1.5 cm grid (vertex clustering): about the size of one shadow-map texel
@@ -5154,12 +5154,27 @@ function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=p
     const lo=Math.min(a,b,c),hi=Math.max(a,b,c),key=lo*4294967296+hi*65536+(a+b+c-lo-hi);if(seen.has(key))continue;seen.add(key);out.push(a,b,c);}
   const nc=sum.length/4,pos=new Float32Array(nc*3);for(let c=0;c<nc;c++){const w=sum[c*4+3];pos[c*3]=sum[c*4]/w;pos[c*3+1]=sum[c*4+1]/w;pos[c*3+2]=sum[c*4+2]/w;}
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setIndex(new THREE.BufferAttribute(nc>65535?new Uint32Array(out):new Uint16Array(out),1));G.computeBoundingSphere();return G;}
-function robotShadowProxies(root){root.updateMatrixWorld(true);const list=[];root.traverse(o=>{if(o.isMesh&&o.castShadow&&!o.userData.shadowProxy&&o.geometry&&o.geometry.attributes.position){const g=o.geometry,nt=g.index?g.index.count/3:g.attributes.position.count/3;if(nt>2000)list.push([o,nt]);}});
-  let before=0,after=0;const sc=new THREE.Vector3();
-  for(const [o,nt] of list){o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);const s=Math.max(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z))||1;
-    const G=clusterGeometry(o.geometry,SHADOW_CELL/s),m=new THREE.Mesh(G,SHADOW_MAT);m.castShadow=true;m.receiveShadow=false;m.layers.set(FUEL_SHADOW_LAYER);m.userData.shadowProxy=true;m.frustumCulled=o.frustumCulled;
-    o.add(m);o.castShadow=false;before+=nt;after+=G.index.count/3;}
-  return {meshes:list.length,before,after};}
+function robotShadowProxies(root,style){style=style||(SPLIT?SPLIT.c[0].S:S).robotShadow||'block';root.updateMatrixWorld(true);
+  const list=[],proxies=[];root.traverse(o=>{if(!o.isMesh)return;if(o.userData.shadowProxy){proxies.push(o);return;}if((o.castShadow||o.userData.shadowSource)&&o.geometry?.attributes.position){o.userData.shadowSource=true;const g=o.geometry;list.push([o,g.index?g.index.count/3:g.attributes.position.count/3]);}});
+  const ready=proxies.some(o=>o.userData.shadowKind===style);let before=0,after=0;
+  for(const [o,nt]of list){before+=nt;o.castShadow=style==='detailed'&&(!o.userData.shadowLegacyClustered||nt<=2000);}
+  if(!ready&&style==='block'){
+    const groups=new Map(),v=new THREE.Vector3(),m=new THREE.Matrix4();
+    for(const [o]of list){let owner=root;for(let p=o.parent;p&&p!==root;p=p.parent)if(/^(comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(p.name)){owner=p;break;}
+      let box=groups.get(owner);if(!box)groups.set(owner,box=new THREE.Box3());RobotCoordinates.localMatrix(owner,o,m);const p=o.geometry.attributes.position,q=deqOf(p);
+      for(let i=0;i<p.count;i++){v.set(p.getX(i)/q,p.getY(i)/q,p.getZ(i)/q).applyMatrix4(m);box.expandByPoint(v);}}
+    for(const [owner,box]of groups){if(box.isEmpty())continue;const size=box.getSize(new THREE.Vector3()),centre=box.getCenter(new THREE.Vector3());
+      // Low solid blocks give broad ground shadows without turning the upper CAD black through self-shadowing.
+      size.y=Math.max(1e-5,Math.min(size.y,Math.max(size.y*.12,Math.min(size.x,size.z)*.025)));centre.y=box.min.y+size.y*.5;
+      const proxy=new THREE.Mesh(new THREE.BoxGeometry(Math.max(1e-5,size.x),size.y,Math.max(1e-5,size.z)),SHADOW_MAT);proxy.position.copy(centre);proxy.castShadow=true;proxy.receiveShadow=false;proxy.layers.set(FUEL_SHADOW_LAYER);proxy.userData.shadowProxy=true;proxy.userData.shadowKind='block';owner.add(proxy);proxies.push(proxy);}}
+  else if(!ready&&style==='detailed'){
+    const sc=new THREE.Vector3();for(const [o,nt]of list){if(!o.userData.shadowLegacyClustered||nt<=2000)continue;o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);const scale=Math.max(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z))||1;
+      const g=clusterGeometry(o.geometry,SHADOW_CELL/scale),proxy=new THREE.Mesh(g,SHADOW_MAT);proxy.castShadow=true;proxy.receiveShadow=false;proxy.layers.set(FUEL_SHADOW_LAYER);proxy.userData.shadowProxy=true;proxy.userData.shadowKind='detailed';proxy.frustumCulled=o.frustumCulled;o.add(proxy);proxies.push(proxy);}}
+  for(const p of proxies){p.visible=p.userData.shadowKind===style;if(p.visible)after+=p.geometry.index?p.geometry.index.count/3:p.geometry.attributes.position.count/3;}
+  if(style==='detailed')for(const [o,nt]of list)if(o.castShadow)after+=nt;
+  root.userData.shadowReady=true;root.userData.shadowSummary={style,meshes:proxies.filter(o=>o.visible).length,before,after};return root.userData.shadowSummary;}
+function refreshRobotShadows(){const roots=new Set(),collect=r=>r?.traverse(o=>{if(o.userData.shadowReady)roots.add(o);});collect(scene);for(const r of Object.values(PV.models||{}))collect(r);collect(ROBOT3D);collect(MODS3D);
+  const style=(SPLIT?SPLIT.c[0].S:S).robotShadow||'block';for(const r of roots)robotShadowProxies(r,style);renderer.shadowMap.needsUpdate=true;}
 /* CAD export colour -> real finish, matched against the team's Onshape renders: clear polycarbonate, raw and anodised
    aluminium, black plastics, rubber, compliant-wheel green, gold-anodised hardware, plywood bumper backing. */
 function clearSheen(sh){if(!sh.fragmentShader.includes('vViewPosition'))return;   // the sheen needs a per-pixel normal (not in the simple shader)
@@ -5232,7 +5247,7 @@ function bumperHue(c){const {r,g,b}=c,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx
 // parts, or (older imports, where the digits were merged into a plain part: 9128's white numbers) anything that is not
 // fabric lying flat on a bumper side, within the fabric's height, spread over more than 12 cm of that side
 function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(R.matrixWorld).invert(),v=new THREE.Vector3(),P=[],Q=[];let tagged=0;
-  R.traverse(o=>{if(!o.isMesh||!o.visible||!o.material||!o.geometry.attributes.position)return;const nm=o.material.name||'',fab=nm==='bumper',m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),A=o.geometry.attributes.position,out=fab?P:Q;
+  R.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy||!o.visible||!o.material||!o.geometry.attributes.position)return;const nm=o.material.name||'',fab=nm==='bumper',m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),A=o.geometry.attributes.position,out=fab?P:Q;
     if(/^letter_/.test(nm)){const g=o.geometry;tagged+=g.index?g.index.count:A.count;}
     for(let i=0;i<A.count;i+=Math.max(1,Math.floor(A.count/(fab?6000:20000)))){v.fromBufferAttribute(A,i).applyMatrix4(m);out.push(v.x,-v.z,v.y);}});   // robot x, robot y, height
   const res={spots:[],letters:tagged>=9};if(P.length<12)return res;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<P.length;i+=3){x0=Math.min(x0,P[i]);x1=Math.max(x1,P[i]);y0=Math.min(y0,P[i+1]);y1=Math.max(y1,P[i+1]);}
@@ -5296,7 +5311,7 @@ function tentHeights(grp,R,fls){const H=RP.hop,skip=new Set(fls),inv=new THREE.M
   // triangles (robot frame: x, y, height) within 2 cm of the hopper's outline; read from the meshes, not ray-cast (some of
   // an import's moving parts did not answer the raycaster)
   const near=(x0,x1,y0,y1)=>x1>H.x0-0.02&&x0<H.x1+0.02&&y1>H.y0-0.02&&y0<H.y1+0.02&&!(x0>H.x0+0.03&&x1<H.x1-0.03&&y0>H.y0+0.03&&y1<H.y1-0.03);
-  R.traverse(o=>{if(!o.isMesh||!o.geometry.attributes.position)return;for(let n=o;n&&n!==R;n=n.parent)if(skip.has(n))return;m4.multiplyMatrices(inv,o.matrixWorld);
+  R.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy||!o.geometry.attributes.position)return;for(let n=o;n&&n!==R;n=n.parent)if(skip.has(n))return;RobotCoordinates.localMatrix(grp,o,m4);
     const P=o.geometry.attributes.position,I=o.geometry.index,nt=I?I.count:P.count,q=new Float32Array(9);
     for(let t=0;t<nt;t+=3){for(let k=0;k<3;k++){v.fromBufferAttribute(P,I?I.getX(t+k):t+k).applyMatrix4(m4);q[k*3]=v.x;q[k*3+1]=-v.z;q[k*3+2]=v.y;}
       const x0=Math.min(q[0],q[3],q[6]),x1=Math.max(q[0],q[3],q[6]),y0=Math.min(q[1],q[4],q[7]),y1=Math.max(q[1],q[4],q[7]);if(near(x0,x1,y0,y1))T.push(q.slice());}});
@@ -5354,7 +5369,7 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
   if(!node){const q=shooterSpot(),H=RP.hop;if(!q||!H||tur)return null;const cx=(H.x0+H.x1)/2,cy=(H.y0+H.y1)/2,dx=q.x-cx,dy=q.y-cy,k={x0:-9,x1:9,y0:-9,y1:9},m=0.12;   // no hood part found: from just before the shooter's exit
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
   mesh.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(mesh.matrixWorld).invert(),v=new THREE.Vector3(),rim=netRim(),T={x0:9,x1:-9,y0:9,y1:-9};
-  node.traverse(n=>{if(!n.isMesh||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position,g=n.geometry;if(!g.boundingBox)g.computeBoundingBox();
+  node.traverse(n=>{if(!n.isMesh||n.userData.shadowProxy||!n.geometry||!n.geometry.attributes.position)return;const P=n.geometry.attributes.position,g=n.geometry;if(!g.boundingBox)g.computeBoundingBox();
     // quantized models keep raw integers in the attribute: map its range onto the geometry's real bounds
     const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<P.count;i++){const a=[P.getX(i),P.getY(i),P.getZ(i)];for(let k=0;k<3;k++){if(a[k]<lo[k])lo[k]=a[k];if(a[k]>hi[k])hi[k]=a[k];}}
     const bb=g.boundingBox,mn=[bb.min.x,bb.min.y,bb.min.z],mx=[bb.max.x,bb.max.y,bb.max.z],f=(a,k)=>hi[k]>lo[k]?mn[k]+(a-lo[k])*(mx[k]-mn[k])/(hi[k]-lo[k]):mn[k];
@@ -5502,7 +5517,7 @@ function addElectronics(grp,y0,yF,fh){
 }
 let CAD=null;
 function buildRobotMesh(bot,colorMat,label){
-  if(bot.isPlayer&&!robotUsesCad(RP)&&ROBOT3D&&MODS3D)return buildRealRobot(bot,colorMat,label);
+  if(bot.isPlayer&&!robotUsesCad(RP)&&ROBOT3D&&MODS3D){const model=buildRealRobot(bot,colorMat,label);window.__shadowR=robotShadowProxies(model);return model;}
   const grp=new THREE.Group();
   const useCad=!!(CAD&&bot.isPlayer&&robotUsesCad(RP));
   const fh=S.frameIn*IN/2, bh=bot.hx;
@@ -5553,7 +5568,7 @@ function buildRobotMesh(bot,colorMat,label){
   // front marker (on the pan, between the front modules)
   const fm=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.14,3).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x34d399}));fm.scale.set(1,0.12,1);fm.position.set(fh-0.085,panTop+0.004,0);fm.visible=S.frontMark;grp.add(fm);grp.userData.front=fm;
   grp.userData.mods=modGroups;
-  return grp;
+  window.__shadowR=robotShadowProxies(grp);return grp;
 }
 let playerMesh=null, defenderMesh=null;
 function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
@@ -5662,7 +5677,7 @@ function updateCamera(dt){const wc=netWatched();if(ONL.watch){const keep=player,
   const dO=netDrawnOn()?NET_DOFF:null,P0=player;if(dO){P0.x+=dO.x;P0.y+=dO.y;P0.th+=dO.th;}try{updateCameraInner(dt);}finally{if(dO){P0.x-=dO.x;P0.y-=dO.y;P0.th-=dO.th;}}}
 function updateCameraInner(dt){topHide(camMode==='top');
   if(window.__camHold)return;
-  const P=player;CUT.on.value=0;
+  const P=NETROOM?.draw?.ctx.get(SPLIT?.c[0]?.netId)?.player||player;CUT.on.value=0;
   if(camMode==='ds'){
     const e=dsEye();camera.position.copy(fp(e.x,e.y,S.eye));
     let yaw=0,pitch=-0.2;
@@ -5891,18 +5906,19 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
   if(menuOpen&&mScreen==='rimport'&&!ONL.role&&!REP.on){loaderTick(dt);if(LD.done)menuFrame(now,dt);requestAnimationFrame(frame);return;}
   // Hidden/server hosts publish simulation state directly; purely visual transforms are unnecessary there.
+  const roomDraw=!bg&&!(ONL.role==='host'&&ONL.server)&&netRoomBeginDraw(now,dt);try{
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
-    balls.forEach((o,i)=>{const st=o.st||'floor';
+    balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);tmpV.copy(fp(...o._drawWorld));tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
-  }
+  }}finally{if(roomDraw)netRoomEndDraw();}
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();
   if(bg)return;  // background tick while hosting: simulate and send, no drawing
@@ -6313,6 +6329,7 @@ const SCHEMA=[
   {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
   {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
   {k:'perfStats',l:'Performance stats',t:'check',hint:'A small panel at the top left: frame rate, frame time (average and worst in the last second), simulation and drawing time per frame, draw calls, triangles and render resolution.'},
+  {k:'robotShadow',l:'Robot shadows',t:'select',o:[['block','Blocky (faster)'],['detailed','Detailed']],rebuild:15,hint:'Blocky uses a few solid shadow shapes for the chassis and moving mechanisms. The robot model and fuel shadows stay detailed.'},
   {k:'netPresent',l:'Other robots where they are now (online)',t:'check',hint:'On: every other robot is drawn where it is now, carried forward from the host by what its driver is asking for (small corrections are smoothed). Off: robots away from yours are drawn a moment in the past, between two updates from the host (smoother, a little behind).'},
   {k:'netSnapCorr',l:'FRS-style corrections to my robot (online, to try)',t:'check',hint:'On (FRS): when the host corrects your robot, its physics moves at once and only the drawn robot eases over. Off (default): the physics eases over about 0.1 s. Measured: on, pushing another robot made your robot jump up to 4.4 cm in one frame (off: 2.1 cm); driving alone both look the same.'},
   {k:'netRoomRollback',l:'Full-room rollback (experimental, host / room leader)',t:'check',hint:'For the next online match: every driver simulates the robots and fuel from numbered controls, replaying late inputs. Uses the existing room connection. Off keeps host snapshots. PathPlanner rooms use host snapshots while auto execution is added to rollback.'},
@@ -6344,7 +6361,7 @@ const TAB_NOTE={general:'Robot, field and match options. Changing the robot or f
 const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold)'],['LT','Intake (hold)'],['RB','Outtake'],['LB','Retract intake'],['A','X-brake'],['B','Point wheels'],['X','Reset robot'],['Y','Hide UI'],['Back','Change view'],['Start','Restart match / reset'],['D-pad ↓','Reset heading'],['D-pad ← / →','Driver station 1–3']];
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
-function setVal(f,v){if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
+function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
   if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
@@ -6355,6 +6372,7 @@ function setVal(f,v){if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmL
   if(f.rebuild===12)applyHud();
   if(f.rebuild===13)syncToggles();
   if(f.rebuild===14)applyVolume();
+  if(f.rebuild===15)refreshRobotShadows();
   if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
@@ -6472,8 +6490,8 @@ function renderMain(){fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();
    collision maps for that robot's height, and a camera. The sim points the shared globals at a context before running
    that driver's code; fuel, hubs, score and the match clock are shared. */
 let SPLIT=null,CUR=null;const RS_TPL=JSON.stringify(RS);
-function ctxSave(c){Object.assign(c,{player,RS,RP,battery,stick,mesh:playerMesh,S,sdfP:FMAP.sdfP,sdfN:FMAP.sdfN,camera,look,camMode,ROBOT3D,CAD});}
-function useCtx(c){if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
+function ctxSave(c){if(NETROOM?.inDraw)return;Object.assign(c,{player,RS,RP,battery,stick,mesh:playerMesh,S,sdfP:FMAP.sdfP,sdfN:FMAP.sdfN,camera,look,camMode,ROBOT3D,CAD});}
+function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
 function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
@@ -6543,7 +6561,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
-const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=8;
+const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
 const NET_ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'};
@@ -6580,7 +6598,7 @@ function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLi
    snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
    snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
 function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
-  return {rb:1,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+  return {rb:2,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){if(netRoomEffect(netBroadcast,arguments))return;for(const [conn,c]of ONL.conns){if(NETROOM&&!c.watch&&['snd','foul','pins','res'].includes(m.t))continue;try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6601,7 +6619,7 @@ function netFast(conn,onMsg){if(conn.fast)return;const pc=conn.peerConnection;if
 function netBulkReady(conn){const ch=conn.bulk;if(!ch||ch.readyState!=='connecting')return Promise.resolve();
   return new Promise(ok=>{const done=()=>{clearTimeout(timer);ch.removeEventListener('open',done);ch.removeEventListener('close',done);ok();},timer=setTimeout(done,1500);ch.addEventListener('open',done);ch.addEventListener('close',done);});}
 // on the lane when it is open (dropped when it is backed up: a newer one follows), else on the PeerJS channel
-function netFastSend(conn,m){if(conn&&conn.ws){conn.send(m,m.t==='s'&&!m.full);return;}   // a server room link: snapshots between keyframes may be dropped on a backed-up link
+function netFastSend(conn,m){if(conn&&conn.ws){conn.send(m,m.t==='s'&&!m.full||['rbIn','rbAck','rbHash'].includes(m.t));return;}   // a server room link: snapshots between keyframes may be dropped on a backed-up link
   const f=conn&&conn.fast;
   if(f&&f.readyState==='open'){if(f.bufferedAmount<65536)try{const b=m.t==='s'?netPack(m):JSON.stringify(m);f.send(b);NETSTAT.outM++;NETSTAT.outB+=b.byteLength||b.length;}catch(e){}else NETSTAT.drop++;return;}
   try{if(conn&&conn.open)conn.send(m);}catch(e){}}
@@ -6782,7 +6800,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
-  if(d.t==='hello'){conn._rb=d.rb===1;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
+  if(d.t==='hello'){conn._rb=d.rb===2;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
@@ -7919,7 +7937,7 @@ function simClone(v,seen){if(v===null||typeof v!=='object')return typeof v==='fu
   if(v instanceof Set){const m=new Set();seen.set(v,m);for(const x of v)m.add(simClone(x,seen));return m;}
   if(v instanceof ArrayBuffer){const a=v.slice(0);seen.set(v,a);return a;}
   if(v.isQuaternion||v.isVector3){const q=v.clone();seen.set(v,q);return q;}
-  if(!simPlain(v))return v;const o={};seen.set(v,o);for(const k in v)o[k]=simClone(v[k],seen);return o;}
+  if(!simPlain(v))return v;const o={};seen.set(v,o);for(const k in v)if(k!=='_roofP')o[k]=simClone(v[k],seen);return o;}
 // objects restored in place (the code holds on to them), then lists and typed arrays restored in place: the fuel contact grid keeps
 // working lists between its steps (GLP: the fuel as the last step left it, read by fuel in the air), and the hub its lane timers
 function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T};
@@ -7927,16 +7945,18 @@ function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HU
   else Object.assign(r,{player,RS,battery,stick});return r;}
 const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S))])});
 const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
-function simSave(){const seen=new Map();return {layout:simLayout(),r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,simSeed,seedR,rem:SIM_REM};}
+function simSave(){const seen=new Map();return {layout:simLayout(),roof:SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP},r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,simSeed,seedR,rem:SIM_REM};}
 function simLoad(s){
   // Never partially restore a state into a different room/robot layout. Network queues and connections are external inputs.
-  if(JSON.stringify(simLayout())!==JSON.stringify(s.layout))throw Error('Simulation state belongs to a different robot layout');
+  const layout=simLayout();if(!s.layout||layout.field!==s.layout.field||layout.split!==s.layout.split||JSON.stringify(layout.robots)!==JSON.stringify(s.layout.robots))throw Error('Simulation state belongs to a different robot layout');
   const R0=simRoots(),keys=Object.keys(R0);if(keys.length!==Object.keys(s.r).length||keys.some(k=>!s.r[k]))throw Error('Simulation state roots changed');
   const seen=new Map();for(const k of keys)seen.set(s.r[k],R0[k]);
   // Bind snapshot roots to LIVE roots before cloning any children. Fuel.own / from and contact lists must point at the
   // actual robot and hopper, not at detached clones that merely have the same values.
   const values={};for(const k of keys){const v=values[k]={};for(const q of Object.keys(s.r[k]))v[q]=simClone(s.r[k][q],seen);}
   for(const k of keys){const t=R0[k];for(const q of Object.keys(t))delete t[q];Object.assign(t,values[k]);}
+  // Restore the identity-only roof cache key without copying an entire immutable CAD/profile into every frame.
+  if(SPLIT){for(const c of SPLIT.c)if(s.roof?.[c.netId??c.i])c.RS._roofP=c.RP;}else if(s.roof?.[0])RS._roofP=RP;
   balls=simClone(s.balls,seen);
   {const L=simLists(),cl=simClone(s.l,seen);for(const k in L){const t=L[k],src=cl[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}}
   {const T=simTyped();for(const k in T)T[k].set(s.t[k]);}GORD=s.gord.slice();GKEY=s.gkey.slice();

@@ -1,5 +1,9 @@
 # FRS netcode integration — 2026-11-16
 
+**Superseded by the [2026-11-17 Claude checkpoint](CLAUDE_NETCODE_HANDOFF_2026-11-17.md).**
+That file records the original rollback implementation, blocky shadows, actual passing
+receipts, remaining verification and the owner's GitHub-only/no-deployment instruction.
+
 Branch: `codex/frs-netcode-integration`. Base: `b4022ed` (latest main when started).
 Delivery: GitHub only; no site deployment or main merge.
 

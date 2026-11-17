@@ -48,7 +48,13 @@ unit tests/netbumperfuel.test.mjs || fail=1
 unit tests/netinputbuffer.test.mjs || fail=1
 unit tests/netinputhistory.test.mjs || fail=1
 unit tests/netpredictionclock.test.mjs || fail=1
+unit tests/netrollback.test.mjs || fail=1
+unit tests/netstate.test.mjs || fail=1
+unit tests/robotcoordinates.test.mjs || fail=1
 run tests/netroomstate.mjs "$D"
+run tests/netrollbackroom.mjs "$D"
+run tests/netrollbackserver.mjs "$D"
+run tests/robotshadows.mjs "$D"
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/netbumperfuel.mjs "$D"

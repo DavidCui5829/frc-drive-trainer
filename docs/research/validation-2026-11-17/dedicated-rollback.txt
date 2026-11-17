@@ -1,0 +1,7 @@
+NATURAL DIFF undefined
+SERVER ROOM {"phase":"running","head":115,"fuel":472,"ghosts":1,"rewinds":0,"recoveries":0}
+ok   dedicated ghost host + full field run through the existing WebSocket room
+RECOVERY {"phase":"running","head":158,"mismatches":1,"recoveries":1,"frame":154,"copy":true,"stats":{"rewinds":0,"replayed":0,"advanced":162,"expired":0,"yields":0,"worstMs":54.89999999944121,"totalMs":829.1000000005588,"calls":189}}
+ok   a deliberately corrupted world is detected and repaired from a confirmed server checkpoint
+ERRORS []
+PASS dedicated full-field rollback, ghost host, real WebSocket route, checksum desync detection and recovery ERRORS []

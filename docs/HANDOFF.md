@@ -1,3 +1,5 @@
+> **2026-11-17 owner-requested checkpoint:** read [Claude netcode + shadows handoff](CLAUDE_NETCODE_HANDOFF_2026-11-17.md) first. Work is on `codex/frs-netcode-integration` in `/workspace/frc-frs-netcode`. **GitHub only: do not merge main or deploy.** The experimental mode remains off by default; the new handoff distinguishes passing tests from remaining checks.
+
 > **Latest November6 field marking:** added the same5cm white centerline to REBUILT and practice at fieldX=L/2.
 > Rendering only: one tape mesh, no collision/rules/control changes; practice keeps exactly one centerline.
 > Release verification and a browser image are saved under `work/centerline-2026-11-06/` after checks/deployment.

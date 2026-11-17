@@ -26,20 +26,21 @@ try{
   },side);
  }
  const [A,B]=pages;
- diag=setInterval(async()=>{if(closing)return;for(const [i,p]of pages.entries())console.log("DIAG",i,await p.evaluate(()=>({phase:NETROOM?.phase,role:ONL.role,head:NETROOM?.session?.head,status:document.getElementById("netStatus")?.textContent,toast:document.getElementById("toast")?.textContent})).catch(e=>e.message));console.log("PAGE_ERRORS",errors);},5000);
+ diag=setInterval(async()=>{if(closing)return;for(const [i,p]of pages.entries())console.log("DIAG",i,await p.evaluate(()=>({phase:NETROOM?.phase,role:ONL.role,head:NETROOM?.session?.head,actual:simLayout(),expected:window.__boot?NetState.unpack(__boot.wire).layout:null,status:document.getElementById("netStatus")?.textContent,toast:document.getElementById("toast")?.textContent})).catch(e=>e.message));console.log("PAGE_ERRORS",errors);},5000);
  await B.evaluate(()=>__conn.send({t:'hello',v:NET_V,...netInfo()}));
  await B.waitForFunction(()=>ONL.role==='client'&&SPLIT.c.length===2&&ONL.snaps.length>3,null,{timeout:30000});
 
  await A.evaluate(()=>{window.__ap=()=>({lx:0,ly:0,rx:0});balls=[];for(const [i,c]of SPLIT.c.entries())netInCtx(c,()=>{spawnPlayer();resetMech();Object.assign(player,{x:2.6,y:3.5+i*1.05,th:Math.PI,vx:0,vy:0,w:0});RS.deploy=RS.slide=RS.slapT=1;preloadFuel(8);});
   for(let i=0;i<8;i++)balls.push({st:'floor',x:3.5+(i%4)*.17,y:3.4+Math.floor(i/4)*.18,z:BALL_R,vx:0,vy:0,vz:0,m:BALL_M,w:0,q:new THREE.Quaternion()});rebuildBallMesh();closeMenu();paused=false;});
  for(const page of pages)await page.evaluate(()=>{closeMenu();window.__drive={lx:0,ly:0,rx:0};window.__fire=false;window.__ap=()=>{RS.shoot=__fire;RS.want=!__fire;return __drive;};});
+ await B.evaluate(()=>{const boot=netRoomBoot;window.netRoomBoot=async d=>{window.__boot=d;return boot(d);};});
  assert.ok(await A.evaluate(()=>netRoomStart({resetMatch:false})),'host starts the full-room mode');
  for(const page of pages)await page.waitForFunction(()=>NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:90000});
  await A.evaluate(()=>{__drive={lx:-.7,ly:-.4,rx:.3};});await B.evaluate(()=>{__drive={lx:.7,ly:-.4,rx:-.3};});await B.waitForTimeout(800);
  for(const page of pages)await page.evaluate(()=>{__drive={lx:0,ly:0,rx:0};__fire=true;});await B.waitForTimeout(4500);
  const info=[];for(const p of pages)info.push(await p.evaluate(()=>({head:NETROOM?.session.head,confirmed:NETROOM?.session.confirmed,oldest:NETROOM?.session.oldest,stats:NETROOM?.session.stats,mismatches:NETROOM?.mismatches||0,recoveries:NETROOM?.recoveries||0,shots:GAME.shotsFired,held:RS.held,fuel:balls.length,wire:__wire,phase:NETROOM?.phase})));
  console.log('ROOMS',JSON.stringify(info));assert.ok(info.every(i=>i.phase==='running'&&i.head>100),'both full simulations advance');assert.ok(info.some(i=>i.stats.rewinds>0),'actually rewind on late controls');
- const f=Math.min(...info.map(i=>i.head))-10;
+ const f=Math.min(...info.map(i=>Math.min(i.head,i.confirmed+1)))-4;
  for(const p of pages)await p.waitForFunction(f=>NETROOM.session.confirmed>=f-1&&(!NETROOM.session.work||NETROOM.session.work.start>=f)&&(NETROOM.session.dirty==null||NETROOM.session.dirty>=f),f,{timeout:10000});
  const hashes=[];for(const p of pages)hashes.push(await p.evaluate(f=>{const s=NETROOM.session.states.get(f);return s?NetState.checksum(s):null;},f));
  console.log('FRAME',f,'HASHES',JSON.stringify(hashes));assert.ok(hashes[0]);assert.equal(hashes[0],hashes[1],'same confirmed input frame must reproduce the same complete room state');assert.ok(info[0].shots>0,'shooter and fuel are inside the actual replay');assert.deepEqual(errors,[]);

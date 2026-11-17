@@ -1,5 +1,11 @@
 # Netcode rewrite: rollback (started 2026-11-16)
 
+**Latest branch checkpoint (2026-11-17):** an independent experimental full-room rollback
+mode, confirmed state recovery and blocky shadows are implemented on
+`codex/frs-netcode-integration`. It remains off by default and is not deployed. The stage
+plan below predates that implementation; use the [Claude handoff](CLAUDE_NETCODE_HANDOFF_2026-11-17.md)
+for current behavior, measured results and outstanding tests.
+
 The owner asked for FRS-style netcode. Today one browser (the host) runs the match and everyone else sees a delayed copy with
 prediction on top (`docs/ONLINE_MULTIPLAYER.md`). FRS runs the same simulation on every computer and sends only controls; a
 late control makes that computer rewind a few frames and re-run them. This file is the plan and the record of what is done.

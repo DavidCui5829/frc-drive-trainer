@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-17",
+  "branch": "codex/frs-netcode-integration",
+  "base": "b4022ed",
+  "status": "Owner-requested handoff checkpoint; not deployed; experimental mode off by default",
+  "runtime_sha256": {
+    "build.py": "fc42cbb15d773d4b6639b60bc5fa9861b2de4df8e78f4b01981281686b8072a8",
+    "src/sim_src.html": "518f940215616c2352b077923c7a5ddeade6f7480835b81f959a4500e5f95ee9",
+    "src/net_inputs.js": "1ad3b02a1d72e2eb435c7f2ed6ed36860e142ace7c85f31d59ddd0ade7e0ee06",
+    "src/net_rollback.js": "cfd8f6e141d1d37dbcde357dcabd109e39bd35fc505862c20a7d168326528d26",
+    "src/net_state.js": "1496d405de9c8a10364fb81a697d77bdb25e3fa9c02180a985d253fe0c48d632",
+    "src/net_rollback_room.js": "57a9375f0e6d1464192dcb28b705115b428ecdd7a85455bfe2feec2b318594f1",
+    "src/robot_coordinates.js": "29d201084ab2a312598128ed9a370e0c97942d515341b5943e3165c5e0f381f7",
+    "src/robot_import.js": "a4e07b546499a52d9383ac487879f7717fe094d0f2960f416b407868765867a6"
+  },
+  "current_checks": [
+    "build passed",
+    "git diff --check passed",
+    "seven quick numeric checks passed",
+    "dedicated full-field WebSocket rollback + intentional desync recovery passed",
+    "blocky/detailed shadow A/B passed"
+  ],
+  "limits": "See docs/CLAUDE_NETCODE_HANDOFF_2026-11-17.md; final complete regression, mixed/community robots, six-player stress and cross-browser determinism remain."
+}

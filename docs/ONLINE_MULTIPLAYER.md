@@ -1,5 +1,10 @@
 # Online multiplayer
 
+**GitHub-only experimental branch:** `codex/frs-netcode-integration` adds optional full-room
+input rollback (protocol 9 / capability rb:2), plus blocky robot shadows. Snapshot mode
+remains the default. Nothing was deployed. See the [2026-11-17 handoff](CLAUDE_NETCODE_HANDOFF_2026-11-17.md)
+for implementation, tests and limits; older status text below describes the established mode.
+
 **Status: browser-hosted and dedicated server rooms are available.** Menu → Online. One driver clicks *Host a room*; teammates type its 4-letter code
 and click *Join*, or open the invite link (`?room=CODE`, from *Copy link*). Up to six drivers, three per alliance.
 

@@ -168,6 +168,7 @@ fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + jso
 fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_interior.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_contacts.js'), encoding='utf-8').read()
+fielddata += open(os.path.join(ROOT, 'src', 'robot_coordinates.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_inputs.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_rollback.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_state.js'), encoding='utf-8').read()
