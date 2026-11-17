@@ -5764,7 +5764,7 @@ let lastHud=0;
 let fpsN=0,fpsT=performance.now();
 // G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
 function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?null:REF.show;
-  if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),online=!!SPLIT?.online,me=online?R.A.id===ONL.me:R.A.me,them=online?R.B.id===ONL.me:R.B.me,name=r=>online?(ONL.roster.find(c=>c.id===r.id)?.name||'Driver'):r.who;
+  if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),online=!!SPLIT?.online,me=online?R.A.id===ONL.me:R.A.me,them=online?R.B.id===ONL.me:R.B.me,name=r=>esc(online?(ONL.roster.find(c=>c.id===r.id)?.name||'Driver'):(r.who||'Driver'));
   el.className='hud panel'+(me?' me':'');
   el.innerHTML=(me?'You are pinning':them?'Pinned':name(R.A)+' pinning '+name(R.B))+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
 function updateHud(now){pinHud();
@@ -7955,7 +7955,7 @@ function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),p
     add(prefix+':hood',P._hoodProf);add(prefix+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
     const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=prefix+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
       if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
-    const F=P._slapF;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,P[k]])),base:P._base?{height:P._base.height,top:P._base.top}:null,
+    const F=P._slapF,wire=typeof netRoomAsset==='function'?netRoomAsset(key)?.manifest.profile:null,source=wire||P;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,source[k]])),cap:P.cap,height:P.height,hopTop:P.hop?.top,shot:P.shot?Object.fromEntries('hoodMin hoodMax lift k x y z hubMin hubMax rate'.split(' ').map(k=>[k,P.shot[k]])):null,base:P._base?{height:P._base.height,top:P._base.top}:null,
       bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
   NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
 const SIM_SNAPSHOT_ARENAS=new WeakMap(),SIM_RESTORE_ARENA=new NetSnapshot.Arena();
