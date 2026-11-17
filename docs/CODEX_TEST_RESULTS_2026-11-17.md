@@ -23,6 +23,12 @@ Post-fix focused checks passed: intake channel/pressure/passivity, intake integr
 
 The complete run repeats 25 numerical/CAD cases and 57 browser cases serially against the combined cap7 build. Two direct shared-state/six-driver determinism checks follow. Exact completion counts and raw receipts will replace this in-progress status when done.
 
+The ongoing final run recorded a `feed9995` failure: 324/324 loaded fuel fired, zero left, no off-path feeding,
+0.4 cm maximum plate penetration, but pooled rate 11.13/s was below the 11.4/s test bound. Reported seed
+3954888869 did not control `simSeed`, only `Math.random`; `f57f0f5` repairs that fixture's seed propagation.
+The original failure is retained. Controlled branch/main comparison is still pending; do not label the
+outlier resolved just because an unrelated rerun passes. Claude also recorded a feeder flake on the prior build.
+
 `tests/start.mjs` and `tests/full.mjs` now print explicit verdicts and return failure on failed checks. The mode smoke test additionally verifies requested mode and finite state. This prevents exit-zero output alone from being mistaken for behavioral validation; smoke coverage still does not prove every rule in a mode.
 
 ## Remaining scope
