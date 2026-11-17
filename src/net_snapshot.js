@@ -4,6 +4,7 @@
 class Arena{
   constructor(){this.pools=new Map();this.next=new Map();this.seen=new Map();this.allocations=0;this.reuses=0;}
   begin(){this.next.clear();this.seen.clear();return this.seen;}
+  end(){this.seen.clear();}
   take(kind){let pool=this.pools.get(kind);if(!pool)this.pools.set(kind,pool=[]);const i=this.next.get(kind)||0;this.next.set(kind,i+1);
     if(i<pool.length){this.reuses++;return pool[i];}return undefined;}
   store(kind,value){this.pools.get(kind)[this.next.get(kind)-1]=value;this.allocations++;return value;}
@@ -11,7 +12,7 @@ class Arena{
 }
 function clone(v,seen=new Map(),arena=null){
   if(v===null||typeof v!=='object')return typeof v==='function'?undefined:v;
-  const external=root.NetState?.referenceId(v);if(external!==undefined)return root.NetState.resolveReference(external);
+  const external=root.NetState?.referenceId?.(v);if(external!==undefined)return root.NetState.resolveReference(external);
   if(seen.has(v))return seen.get(v);
   let out;
   if(Array.isArray(v)){out=arena?.take('array');if(!out){out=[];arena?.store('array',out);}seen.set(v,out);out.length=v.length;

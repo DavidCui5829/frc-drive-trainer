@@ -18,7 +18,7 @@ function netRoomSample(R,until){if(R.home.ghost)return;useCtx(R.home);for(;R.nex
     try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
     finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
     R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:value);}}
-function netRoomSession(R){R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:simSave,load:simLoad,beforeFrame:f=>netRoomSample(R,f+NET_ROOM_DELAY),
+function netRoomSession(R){R.stateLayout=simLayout();R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:f=>netRoomSample(R,f+NET_ROOM_DELAY),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=[...C].sort((a,b)=>a.netId-b.netId);
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
   for(const id of R.session.players)for(let f=0;f<NET_ROOM_DELAY;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
