@@ -90,17 +90,26 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
     // Age a missing input from its first actual prediction, not nominal wall time. A busy host may itself be
     // behind the clock; that must not invalidate controls for frames its peers have not simulated yet.
     for(const f of missing.keys())if(f<R.session.oldest||m.has(f))missing.delete(f);
-    for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f< R.session.head+(suspended.has(id)?NET_ROOM_DELAY+1:0)&&rows.length<16;f++)if(!m.has(f)){
+    // Resume: a suspended driver's fresh input is always a few frames behind the host's neutral frontier. Once a
+    // newer packet arrives, the host stops neutral at an agreed future frame (netRoomResume) so it can land there.
+    const resume=R.resumeAt?.get(id);if(resume!=null&&(!suspended.has(id)||now>R.resumeBy.get(id))){R.resumeAt.delete(id);R.resumeBy.delete(id);}
+    const end=()=>suspended.has(id)?Math.min(R.session.head+NET_ROOM_DELAY+1,R.resumeAt?.get(id)??Infinity):R.session.head;
+    for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f<end()&&rows.length<16;f++)if(!m.has(f)){
       if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<grace)continue;
       suspended.add(id);R.session.submit(id,f,NetRollback.ZERO);until.set(id,f);missing.delete(f);rows.push([f,...NetRollback.ZERO]);}
     if(rows.length){R.neutralFrames=(R.neutralFrames||0)+rows.length;
       // Reliable correction is needed even when the sender already ACKed its own different local input.
       for(const [peer,p]of ONL.conns)if(peer.open&&!p.watch&&peer._rbReady)peer.send({t:'rbOverride',ep:R.epoch,id,rows});}}
 }
+function netRoomResume(R,c,rows){const id=c.netId;let top=-1;if(Array.isArray(rows))for(const a of rows)if(Array.isArray(a)&&Number.isSafeInteger(a[0]))top=Math.max(top,a[0]);
+  const fresh=top>(c.rbRow??-1);if(fresh)c.rbRow=top;if(!fresh||!R.suspended?.has(id)||R.resumeAt?.has(id))return;
+  // Leave room for one sample delay plus the one-way trip; the existing grace still bounds a stalled resume.
+  const lead=NET_ROOM_DELAY+2+Math.ceil((c.ping||0)/20),f=Math.max(R.session.head+lead,(R.neutralUntil?.get(id)??-1)+1);
+  (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
   else if(d.t==='rbFail')netRoomFail('a driver could not prepare the physics');
-  else if(d.t==='rbIn'&&R.session){const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
+  else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
     const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}
   return true;}

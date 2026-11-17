@@ -4,7 +4,7 @@ const packets=[],peer={open:true,_rbReady:true,send:d=>packets.push(d)},driver={
 const g=vm.createContext({performance,console,ONL:{role:'host',conns:new Map([[peer,driver]])},NETROOM:null,clamp:(x,a,b)=>Math.max(a,Math.min(b,x))});
 for(const f of ['net_rollback.js','net_rollback_room.js'])vm.runInContext(fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),g);
 function world(){let s={x:0,v:0};return new g.NetRollback.Session({players:[1,2],save:()=>({...s}),load:q=>s={...q},advance:(f,c)=>{s.v+=(c.get(2)[0]-s.v)*.2;s.x+=s.v;}});}
-const host=world(),client=world(),R={epoch:'test',session:host,startAt:0};
+const host=world(),client=world(),R={epoch:'test',session:host,startAt:0,acks:new Map()};g.netBgKick=()=>{};
 for(let f=0;f<60;f++){host.submit(1,f,{});client.submit(1,f,{});client.submit(2,f,{lx:.8});}
 host.submit(2,0,{lx:.8});for(const s of [host,client])s.advance(12,{budgetMs:Infinity,maxSteps:100});
 g.netRoomDeadlines(R,1000);assert.equal(packets.length,0,'host load/late start alone cannot expire unobserved input');
@@ -25,3 +25,13 @@ assert.equal(host.inputs.get(2).get(2)[0],0);assert.ok(R.suspended.has(2));
 g.netRoomAccept(R,2,[[old+1,.5,0,0,0,0,0,0,0,0,0]]);assert.equal(R.suspended.has(2),false);
 assert.equal(host.inputs.get(2).get(old+1)[0],.5);assert.ok(R.missing.get(2).size<=host.history);
 console.log('PASS room deadlines: stalled open socket, busy-host grace, continuous neutral, host override replay and fresh-input resume ERRORS []');
+// Resume handshake: the suspended driver's newest frames trail the host's neutral frontier. A newer packet sets
+// an agreed future frame; neutral stops before it and the driver's real input there is accepted.
+{g.ONL.role='host';g.NETROOM=R;host.advance(host.known.get(2)+4,{budgetMs:Infinity,maxSteps:100});g.netRoomDeadlines(R,1500);g.netRoomDeadlines(R,1900);assert.ok(R.suspended.has(2));const top=host.known.get(2);
+ g.netRoomHostData(peer,{t:'rbIn',ep:'test',rows:[[top,.4,0,0,0,0,0,0,0,0,0]],ak:[]});
+ const at=R.resumeAt.get(2);assert.ok(at>host.head+1,'resume frame is ahead of the host');
+ for(let i=0;i<3;i++){host.advance(host.head+1,{budgetMs:Infinity,maxSteps:100});g.netRoomDeadlines(R,1920+20*i);}
+ assert.ok(host.known.get(2)<at&&!host.inputs.get(2).has(at),'host leaves the resume frame for the driver');
+ g.netRoomHostData(peer,{t:'rbIn',ep:'test',rows:[[at,-.3,0,0,0,0,0,0,0,0,0]],ak:[]});
+ assert.equal(R.suspended.has(2),false);assert.equal(host.inputs.get(2).get(at)[0],-.3);
+ console.log('PASS resume handshake ERRORS []');}
