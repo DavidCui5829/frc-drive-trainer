@@ -901,6 +901,8 @@ const sgn=x=>x>0?1:x<0?-1:0;
 const $=id=>document.getElementById(id);
 
 /* ---------------- settings ---------------- */
+// lockstep state (netcode stage 2, see lsStart below)
+const LS={on:false,D:3,keep:24,f:0,order:[],ids:[],in:new Map(),used:new Map(),snaps:[],rb:-1,resim:false,hash:new Map(),stats:{rollbacks:0,resimFrames:0,maxDepth:0,tooOld:0,predicted:0}};
 const DEFAULTS={seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
@@ -2053,7 +2055,7 @@ function hpChuteTake(al){const H=HP[al],o=H&&H.chute.shift();GAME.outpost[al]=H?
 // fuel resting in this alliance's corral (behind the wall, under the chute)
 function hpCorral(al){let best=null;for(const o of balls){if(o.st!=='floor'||Math.hypot(o.vx,o.vy)>0.05)continue;if(al==='blue'?o.x<-0.06:o.x>L+0.06){best=o;break;}}return best;}
 // robots that can use an outpost: [{b, al, RS, RP}]
-function hpBots(){if(SPLIT)return SPLIT.c.filter(c=>!c.ghost).map(c=>({b:c.player,al:c.S.alliance==='red'?'red':'blue',RS:c.RS,RP:c.RP}));return [{b:player,al:ownAl(),RS,RP}];}
+function hpBots(){if(SPLIT)return simCtxs().filter(c=>!c.ghost).map(c=>({b:c.player,al:c.S.alliance==='red'?'red':'blue',RS:c.RS,RP:c.RP}));return [{b:player,al:ownAl(),RS,RP}];}
 function stepHP(dt){if(!HP.blue)hpReset();if(CDOWN.t>0)return;   // human players wait for GO, like the robots (they threw during the 3-2-1)
   const bots=hpBots(),ph=hubPhase();
   for(const al of ['blue','red']){const H=HP[al];H.cool-=dt;
@@ -2072,19 +2074,19 @@ function stepHP(dt){if(!HP.blue)hpReset();if(CDOWN.t>0)return;   // human player
       // the outpost, each from its own lane across the full width, then the next row follows down the 15 degree slope
       const sx=al==='red'?-1:1,n=Math.min(5,H.chute.length);
       for(let i=0;i<n;i++){const o=hpChuteTake(al);if(!o)break;const ly=clamp(hpLoc(al,o.x,o.y)[1],OUTPOST_OPEN.y0+BALL_R,OUTPOST_OPEN.y1-BALL_R),[x,y]=hpLoc(al,0.1,ly);
-        Object.assign(o,{st:'air',x,y,z:0.714+BALL_R,vx:sx*(1.0+Math.random()*0.35),vy:sx*(Math.random()-0.5)*0.15,vz:-0.27,kd:0.023,lift:0,from:null,shot:false,hp:null});}
+        Object.assign(o,{st:'air',x,y,z:0.714+BALL_R,vx:sx*(1.0+simRand()*0.35),vy:sx*(simRand()-0.5)*0.15,vz:-0.27,kd:0.023,lift:0,from:null,shot:false,hp:null});}
       H.cool=0.3;continue;}
     if(H.cool>0)continue;
     // throw into the hub while it is active
     if(S.hpThrow!==false&&ph.active[al]&&!(match.on&&match.over)){
       const c=hpCorral(al),o=c||H.chute[0];
-      if(o){if(!c)hpChuteTake(al);if(hpThrow(al,o)){H.throws++;H.cool=HP_THROW_EVERY*(0.85+Math.random()*0.3);continue;}if(!c)H.chute.unshift(o),GAME.outpost[al]=H.chute.length;}
+      if(o){if(!c)hpChuteTake(al);if(hpThrow(al,o)){H.throws++;H.cool=HP_THROW_EVERY*(0.85+simRand()*0.3);continue;}if(!c)H.chute.unshift(o),GAME.outpost[al]=H.chute.length;}
     }
     // otherwise restock: corral fuel back into the chute, about one a second
     const c=H.chute.length<CHUTE_SLOTS.length&&hpCorral(al);if(c){hpChuteAdd(al,c,false);c.x=hpLoc(al,-0.75,0.67)[0];c.y=hpLoc(al,-0.75,0.67)[1];c.z=1.2;}H.cool=1.0;}}
 // an overhead throw from the outpost area, released above the alliance wall, at the middle of the hub opening; a person
 // misses by about 5% of speed and 2 degrees of direction: 78% go in (300 throws; a practiced human player makes about 80%)
-function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function gauss(){let u=0,v=0;while(!u)u=simRand();while(!v)v=simRand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
 function hpThrow(al,o){const h=hubOf(al);if(!h)return false;const [x0,y0]=hpLoc(al,0.2,0.67),z0=Math.max(HP_ARM,fieldTop(x0,y0)+BALL_R+0.05);
   const dx=h.x-x0,dy=h.y-y0,d=Math.hypot(dx,dy),el=0.86,sol=shotAt(shotTable(el,RB.openZ-z0,HP_SH),d);if(!sol)return false;
   const v=sol.v*(1+gauss()*0.05),az=Math.atan2(dy,dx)+gauss()*0.04,e=el+gauss()*0.035;
@@ -2269,7 +2271,7 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
 // a captured ball enters where the intake hands it over; if that spot is packed the hopper is full
 function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.hp=null;const E=H.entry;
   const spot=hopSpot(ly);if(!spot)return false;
-  o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(Math.random()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);heldSync();return true;}
+  o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(simRand()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);heldSync();return true;}
 // where a fuel handed in by the intake goes: the entry spot, or over the pile toward the back; null when the hopper is full
 function hopSpot(ly){const H=RP.hop,E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
@@ -2622,7 +2624,7 @@ function hopPickFront(){let best=null,bx=-1e9;for(const o of RS.hb)if(o.hx>bx){b
 function localCtx(){return !SPLIT||!SPLIT.online||CUR===SPLIT.c[0];}
 // the controller of the robot being simulated: online only your own; local splitscreen each player's own pad
 function ctxPad(){if(!SPLIT)return pad.gp;if(SPLIT.online)return CUR===SPLIT.c[0]?pad.gp:null;return CUR&&CUR.gp!==undefined?CUR.gp:(CUR===SPLIT.c[0]?pad.gp:null);}
-function rumble(ms,strong,weak){const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=ctxPad(),a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
+function rumble(ms,strong,weak){if(LS.resim)return;const f=(S.rumbleStr==null?50:S.rumbleStr)/50;if(!(f>0))return;try{const g=ctxPad(),a=g&&g.vibrationActuator;if(a&&a.playEffect)a.playEffect('dual-rumble',{startDelay:0,duration:ms,weakMagnitude:Math.min(1,weak*f),strongMagnitude:Math.min(1,strong*f)});}catch(e){}}
 // one short pulse per fuel taken in, at most one every 0.2 s (a fast intake rumbles steadily at that rate)
 function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=simTime;}RS.full=false;RS.fullBuzz=false;}
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
@@ -2631,7 +2633,7 @@ const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
 function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;if(match.startSnd){match.startSnd=false;matchSnd(['a_start']);}match.t-=dt;
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
   if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
-  else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(Math.random()<0.5?'red':'blue');
+  else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(simRand()<0.5?'red':'blue');
       match.phase='teleop';match.t=140;match.ph=1;}}
   else if(match.phase==='teleop'){const ph=hubPhase();if(ph.idx!==match.ph){match.ph=ph.idx;if(ph.idx>1){matchSnd([ph.idx===6?'a_warning':'a_shift']);}}
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
@@ -2725,7 +2727,7 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),reach=Math.max(b.contactReach||0,F?(F._motionRadius||.8)+Math.hypot(F.px,F.pz):0,1.3);
   const m00=cp*co,m10=cp*si,m20=sp,m01=-sr*sp*co-cr*si,m11=-sr*sp*si+cr*co,m21=sr*cp,m02=-cr*sp*co+sr*si,m12=-cr*sp*si-sr*co,m22=cr*cp;
   const sd=FMAP.sdfT||FMAP.sdfP,nearField=!!sd&&sdfAt(sd,b.x,b.y)<reach;
-  const others=(SPLIT?SPLIT.c.filter(c=>!c.ghost&&c.player!==b).map(c=>c.player):defOn?[defender]:[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<reach+(q.contactReach||.8));
+  const others=(SPLIT?simCtxs().filter(c=>!c.ghost&&c.player!==b).map(c=>c.player):defOn?[defender]:[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<reach+(q.contactReach||.8));
   const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
   const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue],genericChanged=RP.kind==='turret'?s0!==s1:d0!==d1;
   const driven=RP._interior?intakeDrivenContacts().filter(d=>d.c.intakeJoints?.some(j=>j.m.rate==='hopper'?s0!==s1:j.m.rate==='arm'?d0!==d1:j.m.rate==='push'?p0!==p1:genericChanged)):[],exact=driven.length>0;
@@ -2834,7 +2836,7 @@ function stepMech(dt){
   const al=ownAl(),opx=ax(b.x),opy=ay(b.y);
   const facingWall=Math.cos(wrapPi(b.th-(S.alliance==='red'?0:Math.PI)))>0.8;
   RS.atOutpost=RS.rollersOn&&opx<RB.outpost.x1+0.1&&opy<RB.outpost.y1+0.2&&facingWall;
-  RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap&&HP[al]&&HP[al].dump){const o=HP[al].chute[0];if(o&&hopAdd(o,(Math.random()-0.5)*0.3)){HP[al].chute.shift();GAME.outpost[al]=HP[al].chute.length;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
+  RS.feedCool-=dt;if(RS.atOutpost&&RS.feedCool<=0&&RS.held<RP.cap&&HP[al]&&HP[al].dump){const o=HP[al].chute[0];if(o&&hopAdd(o,(simRand()-0.5)*0.3)){HP[al].chute.shift();GAME.outpost[al]=HP[al].chute.length;RS.feedCool=0.28;blip(520,0.04,0.05,'sine');onIntake();}}
   if(RS.full&&RS.rollersOn&&!RS.fullBuzz){RS.fullBuzz=true;if(localCtx())toast('Hopper full');}  // no long rumble: only the per-fuel pulses
   // outtake: back out through the intake
   RS.ejCool-=dt;if(RS.eject&&RS.held>0&&RS.ejCool<=0){ejectRow(b,c,s);RS.ejCool=0.16;}
@@ -2854,7 +2856,7 @@ function circleVsApp(b,cx,cy,cr){const A=b.app,c=Math.cos(b.th),s=Math.sin(b.th)
   return {nx:nlx*c-nly*s,ny:nlx*s+nly*c,pen,px:b.x+qx*c-qy*s,py:b.y+qx*s+qy*c};}
 function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th);sol=sol||RS.lastSol||{v:5};
   const scale=clamp(RS.rpm/Math.max(1,rpmT||RS.rpmT||1),0.55,1.08),el=(90-RS.hoodDeg)*Math.PI/180;
-  const yaw=turret?b.th+RS.turret+(Math.random()-0.5)*0.025:b.th+Math.PI+(Math.random()-0.5)*0.02,e2=el+(Math.random()-0.5)*0.015,sp=sol.v*scale*(1+(Math.random()-0.5)*0.03);
+  const yaw=turret?b.th+RS.turret+(simRand()-0.5)*0.025:b.th+Math.PI+(simRand()-0.5)*0.02,e2=el+(simRand()-0.5)*0.015,sp=sol.v*scale*(1+(simRand()-0.5)*0.03);
   const ox=turret?px+Math.cos(yaw)*RP.turret.muzzle:b.x+SH.x*c-lane*s,oy=turret?py+Math.sin(yaw)*RP.turret.muzzle:b.y+SH.x*s+lane*c;
   o.st='air';o.from=b;o.fromT=simTime;o.lAl=ownAl();o.lOut=launchOutOfZone(b);o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
   RS.rpm-=SH.dip;RS.lastShot=simTime;RS.shotLog.push(simTime);if(RS.shotLog.length>40)RS.shotLog.shift();blip(turret?150:110,0.05,0.06,turret?'square':'sawtooth');}
@@ -2948,13 +2950,13 @@ function stepShooter(dt){
   // (9995 used to reverse its rollers to unjam; with a full hopper that cost more time than it saved, so it is gone)
   RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
-  if(RS.feeding){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>Math.random()*0.2);
+  if(RS.feeding){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>simRand()*0.2);
     lanes.forEach((lane,i)=>{RS.laneT[i]-=dt;if(RS.laneT[i]>0)return;
       // fuel stationed along this lane's path goes first, at the lane's own rate (nearest the exit first)
-      {let st=null;for(const q of RS.feedQ)if(q.staged&&q.lane===lane&&q.ft>=q.fd&&(!st||q.slot<st.slot))st=q;if(st){st.staged=false;heldSync();RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+Math.random()*0.3));return;}}
-      const o=turret?hopPickFeed():hopPickLane(lane);if(!o){RS.laneT[i]=0.02+Math.random()*0.04;return;}
-      hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+Math.random()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
-      RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+Math.random()*0.3));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
+      {let st=null;for(const q of RS.feedQ)if(q.staged&&q.lane===lane&&q.ft>=q.fd&&(!st||q.slot<st.slot))st=q;if(st){st.staged=false;heldSync();RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+simRand()*0.3));return;}}
+      const o=turret?hopPickFeed():hopPickLane(lane);if(!o){RS.laneT[i]=0.02+simRand()*0.04;return;}
+      hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+simRand()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;RS.feedQ.push(o);
+      RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+simRand()*0.3));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
   // Queued fuel waits for a valid shooting command, including after RT is released.
   // Releasing RT during a trench/aim hold must not fire it with a moving hood or outside the scoring zone.
   const hold=!ready;
@@ -3024,8 +3026,8 @@ const s0HubHide=(el,tf,T)=>(el-tf-HUB_ROLL_T)/Math.max(0.05,T-tf-HUB_ROLL_T)<0.8
    fuel counter assessment, Team Update 15, 3 March 2026). Exit lane centres from the field CAD (as FRS has them). */
 const HUB_TRANSIT=[1.0,1.4],HUB_FUNNEL_Z=1.32,HUB_COL_TOP=1.2,HUB_ROLL_T=0.25,HUB_COLS=[-0.418,-0.134,0.134,0.418],HUB_COLQ=new Map(),HUB_LANE_GAP=0.12,HUB_LANE_T={};
 function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';o.al=h.alliance;
-  const target=HUB_TRANSIT[0]+Math.random()*(HUB_TRANSIT[1]-HUB_TRANSIT[0]);o.hubT=o.t=clamp(target-(simTime-(o.hubIn??simTime)),0.6,HUB_TRANSIT[1]);   // from the opening to the counter
-  const col=Math.floor(Math.random()*4);   // one of the four exits at random
+  const target=HUB_TRANSIT[0]+simRand()*(HUB_TRANSIT[1]-HUB_TRANSIT[0]);o.hubT=o.t=clamp(target-(simTime-(o.hubIn??simTime)),0.6,HUB_TRANSIT[1]);   // from the opening to the counter
+  const col=Math.floor(simRand()*4);   // one of the four exits at random
   const v0=Math.min(0,o.vz||0),dz=Math.max(0,o.z-HUB_FUNNEL_Z),tf=Math.min(o.hubT*0.3,(v0+Math.sqrt(v0*v0+2*GRAV*dz))/GRAV);
   o.hubP=[o.x,o.y,o.z,h.x+n*(RB.hubHalf+0.09),h.y+HUB_COLS[col],v0,tf,col,h.x+n*(RB.hubHalf-0.1)];}
 function countHub(o,h){GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
@@ -3089,7 +3091,7 @@ function stepHubBall(o,dt){o.t-=dt;const h=hubOf(o.al),n=o.al==='blue'?1:-1,P=o.
   if(o.t>0)return;const lane=o.al+(P?P[7]:0);if(P&&simTime-(HUB_LANE_T[lane]??-9)<HUB_LANE_GAP){o.t=0;return;}   // its exit lane is still passing the one ahead
   HUB_LANE_T[lane]=simTime;o.hubHide=false;countHub(o,h);if(P&&P.length>=9){const q=HUB_COLQ.get(o.al+P[7]);if(q)q.delete(o);}
   o.hubF=true;o.ctlBy=null;o.ctlT=0;o.ctlF=false;   // G408: released by the hub, touched nothing yet
-  const side=P?P[4]-h.y:HUB_COLS[(Math.random()*4)|0],ang=(Math.random()-0.5)*0.35,sp=1.4+Math.random()*1.3;   // straight out of its lane, within 10 degrees
+  const side=P?P[4]-h.y:HUB_COLS[(simRand()*4)|0],ang=(simRand()-0.5)*0.35,sp=1.4+simRand()*1.3;   // straight out of its lane, within 10 degrees
   o.st='air';o.x=h.x+n*(RB.hubHalf+0.09);o.y=h.y+side;o.z=RB.exitZ;o.vx=n*sp*Math.cos(ang);o.vy=sp*Math.sin(ang);o.vz=0.2;o.hubP=null;}
 /* floor fuel on the REBUILT field: CAD obstacles (SDF), bumps, intake capture, spatial hash for fuel-fuel contact */
 // fuel-fuel contacts: 16 cm cells, rebuilt by counting sort each pass into flat typed arrays (no per-pass allocations)
@@ -3158,7 +3160,7 @@ function fuelWallRelax(o,dt,sd){const m=0.15*dt;
   if(sd&&fuelAtPerimeter(o)){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1,k=Math.min(BALL_R-d,m)/gl;o.x+=g[0]*k;o.y+=g[1]*k;if(BALL_R-d>m)inn=true;}}
   if(!inn)o.wg=0;}
 function stepBallsRebuilt(dt0,full){
-  const bots=SPLIT?SPLIT.c.filter(c=>!c.ghost).map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
+  const bots=SPLIT?simCtxs().filter(c=>!c.ghost).map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
   const ins=[],movers=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,live=hasMech()&&RS.rollersOn&&RS.deploy>0.85,cap=live&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
     const it={c,P,state:RS,profile:RP,slap:RP.kind==='dumper'?slapField():null,cap,live,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);if(Math.abs(RS.armW||0)>1e-5||Math.abs(RS.pushV||0)>1e-5||Math.abs(RS.slideV||0)>1e-5)movers.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
@@ -3573,7 +3575,7 @@ const REF={pins:new Map(),flags:new Map(),n:0,show:null};
 function resetReferee(){refUiReset();REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
 // every robot on the field with its alliance and a name for the foul call
 function refBots(){const out=[];
-  if(SPLIT)SPLIT.c.filter(c=>!c.ghost).forEach((c,i)=>out.push({b:c.player,al:c.S.alliance==='red'?'red':'blue',who:c.name||(SPLIT.online?'Driver':'P'+(i+1)),c}));
+  if(SPLIT)simCtxs().filter(c=>!c.ghost).forEach((c,i)=>out.push({b:c.player,al:c.S.alliance==='red'?'red':'blue',who:c.name||(SPLIT.online?'Driver':'P'+(i+1)),c}));
   else out.push({b:player,al:ownAl(),who:'You',me:true});
   if(defOn&&!SPLIT)out.push({b:defender,al:ownAl()==='red'?'blue':'red',who:'Defender',def:true});
   for(const r of out)if(!r.b.rid)r.b.rid=++REF.n;return out;}
@@ -4406,6 +4408,11 @@ for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.
 // no environment map: the simple (Lambert) shading does not use one (and its cube-UV macros break that shader in three r128)
 
 function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
+/* the simulation's own random numbers (netcode stage 2): one seeded generator, saved and restored with the state, so a re-run
+   draws the same numbers (shot spread, feeder timing, hub exits, human player). Seeded differently on every page load, as before;
+   a lockstep room gives every page the same seed. Practice drills and decoration keep Math.random. */
+const simCtxs=()=>LS.on?LS.order:SPLIT.c;   // a room's drivers in stepping order: by id in lockstep (the same on every page)
+let simSeed=((Math.random()*2147483646)|0)+1;function simRand(){simSeed=(simSeed*16807)%2147483647;return (simSeed-1)/2147483646;}
 let seedR=7;const rnd=()=>{seedR=(seedR*16807)%2147483647;return seedR/2147483647;};
 const carpetTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5b6065';g.fillRect(0,0,w,h);
   for(let i=0;i<60;i++){g.fillStyle=`rgba(${rnd()>0.5?'255,255,255':'0,0,0'},${0.012+rnd()*0.02})`;g.fillRect(0,rnd()*h,w,2+rnd()*10);}
@@ -5696,7 +5703,7 @@ renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPit
 const MSND={};let msGen=0,resultsTimer=0;
 function msEl(k){if(MSND[k]!==undefined)return MSND[k];const u=assetURL(k);MSND[k]=u?new Audio(u):null;if(MSND[k]){MSND[k].preload='auto';MSND[k].volume=vol();}else console.warn('match audio missing:',k);return MSND[k];}
 function stopMatchAudio(keepGen){if(!keepGen){msGen++;clearTimeout(resultsTimer);}for(const a of Object.values(MSND))if(a){a.onended=null;a.pause();try{a.currentTime=0;}catch(e){}}}
-function matchSnd(list){if(ONL.role==='host')netBroadcast({t:'snd',l:list});if(S.matchAudio===false)return;stopMatchAudio(true);const g=++msGen;let i=0;window.__msLog=window.__msLog||[];window.__msLog.push([+simTime.toFixed(2),list.join('+')]);
+function matchSnd(list){if(LS.resim)return;if(ONL.role==='host')netBroadcast({t:'snd',l:list});if(S.matchAudio===false)return;stopMatchAudio(true);const g=++msGen;let i=0;window.__msLog=window.__msLog||[];window.__msLog.push([+simTime.toFixed(2),list.join('+')]);
   const next=()=>{if(g!==msGen||i>=list.length)return;const a=msEl(list[i++]);if(!a){next();return;}try{a.currentTime=0;}catch(e){}a.onended=next;const p=a.play();if(p&&p.catch)p.catch(()=>{});};next();}
 /* ---------------- audio ---------------- */
 let AC=null,whine=null,whineGain=null,crowdGain=null,soundOn=false,master=null;
@@ -5812,7 +5819,7 @@ function drawDrill(){
   if(planTask)h=h.replace('</h2>',`</h2><p><em class="chip">Plan</em> ${planTask.goal}</p>`);
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;const ag=$('again');if(ag)ag.onclick=()=>{if(['aim','snaps','cycles','calls'].includes(mode)){resetAll();}else if(mode==='targets'){resetPlayerKeep();startTargets();}else{gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};resetPlayerKeep();}};}
 }
-let toastT=0;function toast(msg,warn){const t=$('toast');t.textContent=msg;t.style.color=warn?'var(--warn)':'var(--text)';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1400);}
+let toastT=0;function toast(msg,warn){if(LS.resim)return;const t=$('toast');t.textContent=msg;t.style.color=warn?'var(--warn)':'var(--text)';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1400);}
 
 /* ---------------- render loop ---------------- */
 function syncBotMesh(bot,mesh){
@@ -6504,11 +6511,11 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
     a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
     const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)userResetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;}
-function stepSplit(){const C=SPLIT.c,A=C[0];
+function stepSplit(){const C=simCtxs(),A=C[0];   // lockstep: every page steps the drivers in the same order (by id)
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
-    if(tick%80===0){if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
-    else if(tick%8===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
+    if(tick%80===0){if(LS.on)lsApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
+    else if(tick%8===0&&!LS.on&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
@@ -7896,24 +7903,63 @@ requestAnimationFrame(frame);
    simLoad() puts it back into the live objects. Meshes, materials and the DOM are not state (they are redrawn from it).
    tests/determinism.mjs: after simLoad, the same controls give the same match bit for bit (robots and fuel). Single player
    only so far; the per-driver contexts of a room (SPLIT) come in stage 2. */
+/* configuration the state points at but never owns (robot profiles, settings): kept by reference, never copied. A copied profile
+   made the sim see "another robot" after a restore and drop caches keyed on it (the net's roof height: found by tests/lockstep.mjs) */
+let SIM_STATIC=new Set();
+function simStatics(){const st=new Set([RP,S]);for(const k in ROBOTS)st.add(ROBOTS[k]);if(SPLIT)for(const c of SPLIT.c){st.add(c.RP);st.add(c.S);}SIM_STATIC=st;}
 const simPlain=o=>{const p=Object.getPrototypeOf(o);return p===Object.prototype||p===null;};
 function simClone(v,seen){if(v===null||typeof v!=='object')return typeof v==='function'?undefined:v;const h=seen.get(v);if(h!==undefined)return h;
   if(Array.isArray(v)){const a=new Array(v.length);seen.set(v,a);for(let i=0;i<v.length;i++)a[i]=simClone(v[i],seen);return a;}
-  if(ArrayBuffer.isView(v)){const a=v.slice();seen.set(v,a);return a;}
-  if(v instanceof Map){const m=new Map();seen.set(v,m);for(const [k,x] of v)m.set(k,simClone(x,seen));return m;}
-  if(v instanceof Set){const m=new Set(v);seen.set(v,m);return m;}
+  if(ArrayBuffer.isView(v)){if(v.length>4096)return v;const a=v.slice();seen.set(v,a);return a;}   // big tables (CAD contact fields) never change: shared
+  if(v instanceof Map){const m=new Map();seen.set(v,m);for(const [k,x] of v)m.set(simClone(k,seen),simClone(x,seen));return m;}
+  if(v instanceof Set){const m=new Set();seen.set(v,m);for(const x of v)m.add(simClone(x,seen));return m;}   // members copied too (the hub's queues are sets of fuel)
   if(v.isQuaternion||v.isVector3){const q=v.clone();seen.set(v,q);return q;}
-  if(!simPlain(v))return v;const o={};seen.set(v,o);for(const k in v)o[k]=simClone(v[k],seen);return o;}
+  if(!simPlain(v)||SIM_STATIC.has(v))return v;const o={};seen.set(v,o);for(const k in v)o[k]=simClone(v[k],seen);return o;}
 // objects restored in place (the code holds on to them), then lists and typed arrays restored in place: the fuel contact grid keeps
 // working lists between its steps (GLP: the fuel as the last step left it, read by fuel in the air), and the hub its lane timers
-const simRoots=()=>({player,RS,battery,stick,GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T});
-const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
-function simSave(){const seen=new Map();return {r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,seedR,rem:SIM_REM};}
-function simLoad(s){const seen=new Map(),c=simClone(s.r,seen),R0=simRoots();for(const k in R0){const t=R0[k];for(const q of Object.keys(t))delete t[q];Object.assign(t,c[k]);}
+// in a room: every driver's robot, mechanisms, battery and stick (stage 2), keyed by the driver's id so every page agrees
+const simRoots=()=>{const R={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T};
+  if(SPLIT)for(const c of SPLIT.c){const k=c.netId!=null?'n'+c.netId:'i'+c.i;R['p'+k]=c.player;R['r'+k]=c.RS;R['b'+k]=c.battery;R['s'+k]=c.stick;}else Object.assign(R,{player,RS,battery,stick});return R;};
+const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
+function simSave(){simStatics();const seen=new Map();return {r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:(()=>{const T=simTyped(),o={};for(const k in T)o[k]=T[k].slice();return o;})(),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,seedR,simSeed,rem:SIM_REM};}
+function simLoad(s){simStatics();const seen=new Map(),R0=simRoots();
+  // the live root objects stand for the saved ones, so everything that points at a robot or its mechanisms (a fuel's owner) points at the live one again
+  for(const k in R0)if(s.r[k])seen.set(s.r[k],R0[k]);
+  for(const k in R0){const t=R0[k],src=s.r[k];if(!src)continue;for(const q of Object.keys(t))delete t[q];for(const q in src)t[q]=simClone(src[q],seen);}
   balls=simClone(s.balls,seen);   // before the lists: they point at the same fuel
   {const L=simLists(),cl=simClone(s.l,seen);for(const k in L){const t=L[k],src=cl[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}}
   {const T=simTyped();for(const k in T)T[k].set(s.t[k]);}GORD=s.gord.slice();GKEY=s.gkey.slice();
   {const h=simClone(s.hub,seen);HUB_COLQ.clear();for(const [q,v] of h)HUB_COLQ.set(q,v);}
-  simTime=s.simTime;tick=s.tick;seedR=s.seedR;SIM_REM=s.rem;}
+  simTime=s.simTime;tick=s.tick;seedR=s.seedR;simSeed=s.simSeed;SIM_REM=s.rem;}
+/* ---- Netcode rewrite, stage 2: lockstep with rollback (docs/NETCODE_REWRITE.md) ----
+   Every page runs the whole room from the drivers' controls alone. Time is cut into frames of 80 steps (20 ms, the robot code's
+   own rate: controls were always read once per 80 steps). A driver's controls for frame f are sent ahead and used D frames later
+   on every page (input delay), so they are usually there in time. When they are not, the page goes on with that driver's last
+   known controls; when the real ones arrive and differ, it loads the state saved before that frame and re-runs up to now
+   (rollback). LS.in: each driver's controls by frame; LS.used: what each frame was actually run with; LS.snaps: the state before
+   each of the last LS.keep frames. Not wired to the network or the menus yet: tests/lockstep.mjs drives it. */
+// (LS itself is declared at the top of the script: toast and rumble consult it from the first frame on)
+const LS_KEYS=['lx','ly','rx','a','b','w','s','e','r'],lsSame=(p,q)=>{for(const k of LS_KEYS)if((+p[k]||0)!==(+q[k]||0))return false;return true;};
+function lsStart(seed){LS.on=true;LS.order=SPLIT.c.slice().sort((a,b)=>a.netId-b.netId);LS.f=0;LS.rb=-1;LS.resim=false;LS.snaps=[];LS.hash=new Map();LS.ids=SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId).sort((a,b)=>a-b);
+  LS.in=new Map(LS.ids.map(id=>[id,[]]));LS.used=new Map(LS.ids.map(id=>[id,[]]));LS.stats={rollbacks:0,resimFrames:0,maxDepth:0,tooOld:0,predicted:0};
+  tick=79;SIM_REM=0;if(seed!=null)simSeed=seed;}   // the next step is the first of frame 0 (controls are read when tick % 80 === 0)
+function lsStop(){LS.on=false;LS.snaps=[];}
+// the controls driver id is run with in frame f: the real ones if they are here, else its newest earlier ones (none yet: sticks centred)
+function lsInput(id,f){const A=LS.in.get(id);let d=A[f];if(!d){for(let g=Math.min(f,A.length)-1;g>=0;g--)if(A[g]){d=A[g];break;}if(!LS.resim)LS.stats.predicted++;}d=d||{};LS.used.get(id)[f]=d;return d;}
+function lsApply(c){const d=lsInput(c.netId,tick/80-1);stick.lx=clamp(+d.lx||0,-1,1);stick.ly=clamp(+d.ly||0,-1,1);stick.rx=clamp(+d.rx||0,-1,1);stick.a=!!d.a;stick.b=!!d.b;RS.want=!!d.w;RS.shoot=!!d.s;RS.eject=!!d.e;RS.retract=!!d.r;}
+// controls arriving for driver id, frame f (from the network, or this page's own): a frame already run with something else is re-run
+function lsReceive(id,f,d){const A=LS.in.get(id);if(!A||A[f])return;A[f]=d;if(f<LS.f){const u=LS.used.get(id)[f];if(!u||!lsSame(u,d))LS.rb=LS.rb<0?f:Math.min(LS.rb,f);}}
+function lsFrame(){while(LS.snaps.length&&LS.snaps[LS.snaps.length-1].f>=LS.f)LS.snaps.pop();LS.snaps.push({f:LS.f,st:simSave()});if(LS.snaps.length>LS.keep)LS.snaps.shift();
+  LS.hash.set(LS.f,lsHash());if(LS.hash.size>600)LS.hash.delete(LS.hash.keys().next().value);for(let i=0;i<80;i++)step();LS.f++;}
+// run up to (and including) frame `to`; first re-run from the oldest frame whose controls turned out different
+function lsAdvance(to){if(LS.rb>=0&&LS.rb<LS.f){const s=LS.snaps.find(x=>x.f===LS.rb);
+    if(!s)LS.stats.tooOld++;   // older than the saved states: this page has diverged (stage 3: ask for the host's state)
+    else{const cur=LS.f;simLoad(s.st);LS.f=LS.rb;LS.resim=true;try{while(LS.f<cur)lsFrame();}finally{LS.resim=false;}LS.stats.rollbacks++;LS.stats.resimFrames+=cur-LS.rb;LS.stats.maxDepth=Math.max(LS.stats.maxDepth,cur-LS.rb);}}
+  LS.rb=-1;while(LS.f<=to)lsFrame();useCtx(SPLIT.c[0]);}
+// a number that is the same on two pages only if their matches are: every robot and every fuel, to the last bit
+const LS_HB=new Float64Array(1),LS_HU=new Uint32Array(LS_HB.buffer);
+function lsHash(){let h=2166136261>>>0;const add=v=>{LS_HB[0]=+v||0;h=Math.imul(h^LS_HU[0],16777619)>>>0;h=Math.imul(h^LS_HU[1],16777619)>>>0;};
+  for(const c of SPLIT.c.filter(c=>!c.ghost).sort((a,b)=>a.netId-b.netId)){const P=c.player;add(P.x);add(P.y);add(P.th);add(P.vx);add(P.vy);add(P.w);add(c.RS.held);add(c.RS.deploy);add(c.battery.V);for(const m of P.mods){add(m.az);add(m.spin);}}
+  for(const o of balls){add(o.x);add(o.y);add(o.z);add(o.vx);add(o.vy);}add(simSeed);add(GAME.score.blue);add(GAME.score.red);return h;}
 window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>

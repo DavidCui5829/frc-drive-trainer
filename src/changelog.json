@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-11-17",
+  "title": "New netcode: the rewind engine",
+  "items": [
+   "New online netcode, step 2 of 4 (nothing changes in how online plays yet): the engine that rewinds and re-runs the match when another driver's controls arrive late now works. In our test, two robots drive through the fuel for 6 seconds while one driver's controls arrive up to 9 frames late; after 197 rewinds the match comes out exactly the same as with controls on time. Next: connecting it to the network between two computers."
+  ]
+ },
+ {
   "date": "2026-11-16",
   "title": "Watch a room, see-through camera setting",
   "items": [
