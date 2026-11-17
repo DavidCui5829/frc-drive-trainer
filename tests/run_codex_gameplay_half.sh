@@ -18,7 +18,8 @@ if [[ "$lane" == unit || "$lane" == all ]]; then
   unit tests/posediff.mjs
 fi
 if [[ "$lane" == browser || "$lane" == all ]]; then
-  # straightcoast.mjs was run separately before this batch (same production source).
+  run tests/straightcoast.mjs "$D"
+  run tests/chasecam.mjs "$D"
   for name in intakeflow intakespeed intakebounce intakerelease intakecapture intakegeneric intakemotion fuelsupport fueltransfer hopagit feed9995 jam9995 hopshoot stopshoot trenchstop trenchrt outpost airfuel matchflow results pause lbscore lbview lbsettings replay lbreplay countdownstart mousebinds settings; do
     run "tests/$name.mjs" "$D"
   done
@@ -44,5 +45,10 @@ if [[ "$lane" == browser || "$lane" == all ]]; then
   run tests/importinterior.mjs "$D"
   run tests/importimprovements.mjs "$D"
   run tests/robot2910.mjs "$D"
+fi
+if [[ "$lane" == integration ]]; then
+  # Direct post-fix shared-physics determinism checks; Claude retains live network/recovery/device coverage.
+  run tests/netroomstate.mjs "$D"
+  run tests/netroomsix.mjs "$D"
 fi
 exit "$fail"
