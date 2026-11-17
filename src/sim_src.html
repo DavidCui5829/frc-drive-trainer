@@ -1322,6 +1322,13 @@ function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);if(FM==='r
 function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
   if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
   return (arr[k]*(1-fx)+arr[k+1]*fx)*(1-fy)+(arr[k+FMAP.NX]*(1-fx)+arr[k+FMAP.NX+1]*fx)*fy;}
+// A swept intake point samples several layers at the same XY. Locate that cell once, keeping gridAt's exact
+// interpolation expression, boundary values and short-circuit height checks. No collision samples are removed.
+function gridMix(arr,k,fx,fy){return (arr[k]*(1-fx)+arr[k+1]*fx)*(1-fy)+(arr[k+FMAP.NX]*(1-fx)+arr[k+FMAP.NX+1]*fx)*fy;}
+function fieldPointDepth(x,y,z,sd,nearField){const gx=(16.67-x)/FMAP.RES-.5,gy=(8.235-y)/FMAP.RES-.5,i=Math.floor(gx),j=Math.floor(gy),outside=i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1,fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
+  let depth=Math.max(0,(FMAP.ready&&!outside?gridMix(FMAP.bump,k,fx,fy):0)-z-.012);
+  if(nearField&&(outside?65535:gridMix(FMAP.minz,k,fx,fy))/1000<z&&(!FMAP.top||(outside?0:gridMix(FMAP.top,k,fx,fy))/100>z))depth=Math.max(depth,-(outside?-.5:gridMix(sd,k,fx,fy)));
+  return depth;}
 const sdfAt=(sd,x,y)=>gridAt(sd,x,y,-0.5);
 function sdfGrad(sd,x,y){const h=0.02;return [(sdfAt(sd,x+h,y)-sdfAt(sd,x-h,y))/(2*h),(sdfAt(sd,x,y+h)-sdfAt(sd,x,y-h))/(2*h)];}
 const bumpAt=(x,y)=>FMAP.ready?gridAt(FMAP.bump,x,y,0):0;
@@ -1907,7 +1914,7 @@ function corralStep(o){const R=BALL_R,red=o.x>L/2,s=red?-1:1;let x=red?L-o.x:o.x
 function circleVsBot(b,cx,cy,cr){
   const c=Math.cos(b.th),s=Math.sin(b.th),dx=cx-b.x,dy=cy-b.y,lx=dx*c+dy*s,ly=-dx*s+dy*c;
   const qx=clamp(lx,-b.hx,b.hx),qy=clamp(ly,-b.hy,b.hy);
-  let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);
+  let ddx=lx-qx,ddy=ly-qy;if(Math.abs(ddx)>=cr||Math.abs(ddy)>=cr)return null;const d=Math.hypot(ddx,ddy);
   if(d>=cr)return null;
   let nlx,nly,pen;
   if(d<1e-6){const ox=b.hx-Math.abs(lx),oy=b.hy-Math.abs(ly);if(ox<oy){nlx=-sgn(lx)||1;nly=0;pen=ox+cr;}else{nlx=0;nly=-sgn(ly)||1;pen=oy+cr;}}
@@ -2732,16 +2739,16 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),reach=Math.max(b.contactReach||0,F?(F._motionRadius||.8)+Math.hypot(F.px,F.pz):0,1.3);
   const m00=cp*co,m10=cp*si,m20=sp,m01=-sr*sp*co-cr*si,m11=-sr*sp*si+cr*co,m21=sr*cp,m02=-cr*sp*co+sr*si,m12=-cr*sp*si-sr*co,m22=cr*cp;
   const sd=FMAP.sdfT||FMAP.sdfP,nearField=!!sd&&sdfAt(sd,b.x,b.y)<reach;
-  const others=(SPLIT?SPLIT.c.filter(c=>!c.ghost&&c.player!==b).map(c=>c.player):defOn?[defender]:[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<reach+(q.contactReach||.8));
+  const others=(SPLIT?SPLIT.c.filter(c=>!c.ghost&&c.player!==b).map(c=>c.player):defOn?[defender]:[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<reach+(q.contactReach||.8))
+    .map(q=>({q,c:Math.cos(q.th),s:Math.sin(q.th),parts:q.parts||[{x0:-q.hx,x1:q.hx,y0:-q.hy,y1:q.hy,z0:0,z1:.5}]}));
   const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
   const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue],genericChanged=RP.kind==='turret'?s0!==s1:d0!==d1;
   const driven=RP._interior?intakeDrivenContacts().filter(d=>d.c.intakeJoints?.some(j=>j.m.rate==='hopper'?s0!==s1:j.m.rate==='arm'?d0!==d1:j.m.rate==='push'?p0!==p1:genericChanged)):[],exact=driven.length>0;
   const rootInv=exact?(RS._motionRootInv||(RS._motionRootInv=new THREE.Matrix4())):null;
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
-  const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=Math.max(0,bumpAt(wx,wy)-wz-.012);
-    if(nearField&&gridAt(FMAP.minz,wx,wy,65535)/1000<wz&&(!FMAP.top||gridAt(FMAP.top,wx,wy,0)/100>wz))depth=Math.max(depth,-sdfAt(sd,wx,wy));if(depth>limit)return depth;
-    for(const q of others){const c=Math.cos(q.th),s=Math.sin(q.th),dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
-      for(const p of q.parts||[{x0:-q.hx,x1:q.hx,y0:-q.hy,y1:q.hy,z0:0,z1:.5}])if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
+  const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
+    for(const {q,c,s,parts} of others){const dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
+      for(const p of parts)if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
     return depth;};
   const depthAt=(u,limit,noFuel)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
     if(exact){const oldD=RS.deploy,oldP=RS.push,oldS=RS.slide;RS.deploy=deploy;RS.push=push;RS.slide=slide;animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);rootInv.copy(playerMesh.matrixWorld).invert();
@@ -7957,7 +7964,9 @@ function simLoad(s){
   // Bind snapshot roots to LIVE roots before cloning any children. Fuel.own / from and contact lists must point at the
   // actual robot and hopper, not at detached clones that merely have the same values.
   const values={};for(const k of keys){const v=values[k]={};for(const q of Object.keys(s.r[k]))v[q]=simClone(s.r[k][q],seen);}
-  for(const k of keys){const t=R0[k];for(const q of Object.keys(t))delete t[q];Object.assign(t,values[k]);}
+  // Keep the live roots and their existing property layout. Deleting every property on each rewind forces
+  // dictionary objects through the physics hot path; only fields absent from the saved state need deletion.
+  for(const k of keys){const t=R0[k],v=values[k];for(const q of Object.keys(t))if(!Object.hasOwn(v,q))delete t[q];Object.assign(t,v);}
   // Restore the identity-only roof cache key without copying an entire immutable CAD/profile into every frame.
   if(SPLIT){for(const c of SPLIT.c)if(s.roof?.[c.netId??c.i])c.RS._roofP=c.RP;}else if(s.roof?.[0])RS._roofP=RP;
   balls=simClone(s.balls,seen);

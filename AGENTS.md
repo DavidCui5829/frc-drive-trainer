@@ -9,3 +9,9 @@
 - No added hosting/service costs or removed gameplay features.
 - Keep `docs/NETCODE_REWRITE.md` and the task handoff current, including test results
   and what remains unverified. Follow `docs/DEVELOPMENT_STANDARDS.md`.
+
+## Current optimization branch
+
+For `codex/rollback-hotpath`, follow the owner's GitHub-only instruction from this conversation:
+commit and push this separate branch, with `[CI Skip]` messages. Do not merge/push main or
+deploy/promote Vercel or Cloudflare. Preserve current main gameplay and Claude's resume fix.

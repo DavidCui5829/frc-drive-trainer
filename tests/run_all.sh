@@ -26,6 +26,7 @@ unit tests/fuelstorage.test.mjs || fail=1
 unit tests/fuelcadcontact.test.mjs || fail=1
 unit tests/cadsides.test.mjs || fail=1
 unit tests/intakemotionlimit.test.mjs || fail=1
+unit tests/collisionhotpath.test.mjs || fail=1
 unit tests/drivephysics.test.mjs || fail=1
 unit tests/drivetrains.mjs || fail=1
 unit tests/stickshape.test.mjs || fail=1
