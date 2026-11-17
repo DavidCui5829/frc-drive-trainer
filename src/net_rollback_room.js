@@ -242,6 +242,8 @@ function netRoomFuelCorrections(R,draw,dt){const old=R.draw,offsets=R.fuelOffset
       }else q=offsets[i]=null;}
     const row=rows[i]||(rows[i]={});row.x=row.rx=p[0];row.y=row.ry=p[1];row.z=p[2];row.i=i;row.active=false;contacts.push(row);
     if(!q)continue;
+    // Elevated stack/support trajectories remain exact anchors; do not shift them into a CAD mechanism.
+    if(current.z>bumpAt(current.x,current.y)+BALL_R+.03){offsets[i]=null;continue;}
     // Exact critically damped update is stable across display rates; no render-sized Euler impulse.
     const cx=q.vx+w*q.x,cy=q.vy+w*q.y;q.x=(q.x+cx*elapsed)*e;q.y=(q.y+cy*elapsed)*e;q.vx=(q.vx-w*cx*elapsed)*e;q.vy=(q.vy-w*cy*elapsed)*e;
     if(Math.hypot(q.x,q.y)>limit||Math.abs(q.x)+Math.abs(q.y)<1e-5&&Math.abs(q.vx)+Math.abs(q.vy)<1e-4){offsets[i]=null;continue;}
@@ -264,8 +266,14 @@ function netRoomFuelCorrections(R,draw,dt){const old=R.draw,offsets=R.fuelOffset
     }
     for(const q of contacts)if(q.active)netRoomFuelDrawBounds(q,draw.ctx);
   }
+  for(const row of contacts)if(row.active&&Math.hypot(row.x-row.rx,row.y-row.ry)>limit){offsets[row.i]=null;row.active=false;row.x=row.rx;row.y=row.ry;}
+  // If a packed corner cannot accommodate the correction in the bounded passes, use the exact trajectory.
+  // Never hide a replay jump by publishing a newly intersecting pile. Nothing has been written to draw yet.
+  netFuelGrid(contacts,true);for(let i=0;i<contacts.length;i++){const A=contacts[i];if(!A.active)continue;const nb=netFuelNear(A.x,A.y);
+    for(let t=0;t<nb.n;t++){const j=nb.u[t],B=contacts[j];if(j===i||B.active&&j<i)continue;
+      const dz=A.z-B.z,rx=A.rx-B.rx,ry=A.ry-B.ry,target=Math.max(0,Math.min(diameter,Math.hypot(rx,ry,dz))-.001),dx=A.x-B.x,dy=A.y-B.y;
+      if(dx*dx+dy*dy+dz*dz<target*target){offsets.fill(null);R.fuelCorrectionsActive=false;return;}}}
   for(const row of contacts)if(row.active){const q=offsets[row.i];
-    if(Math.hypot(row.x-row.rx,row.y-row.ry)>limit){offsets[row.i]=null;continue;}
     q.x=row.x-row.rx;q.y=row.y-row.ry;if(Math.abs(row.x-row.sx)+Math.abs(row.y-row.sy)>1e-6)q.vx=q.vy=0;
     const p=draw.balls[row.i]._drawWorld;p[0]=row.x;p[1]=row.y;}
 }
