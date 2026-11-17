@@ -101,8 +101,11 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
       // Reliable correction is needed even when the sender already ACKed its own different local input.
       for(const [peer,p]of ONL.conns)if(peer.open&&!p.watch&&peer._rbReady)peer.send({t:'rbOverride',ep:R.epoch,id,rows});}}
 }
-function netRoomResume(R,c,rows){const id=c.netId;let top=-1;if(Array.isArray(rows))for(const a of rows)if(Array.isArray(a)&&Number.isSafeInteger(a[0]))top=Math.max(top,a[0]);
-  const fresh=top>(c.rbRow??-1);if(fresh)c.rbRow=top;if(!fresh||!R.suspended?.has(id)||R.resumeAt?.has(id))return;
+function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>16)return;const id=c.netId,S=R.session;let top=-1;
+  for(const a of rows)if(Array.isArray(a)&&a.length===11&&a.every(Number.isFinite)&&Number.isSafeInteger(a[0])&&a[0]>=S.oldest&&a[0]<=S.head+S.history*2)top=Math.max(top,a[0]);
+  // Frame numbers restart in every room epoch. Driver contexts survive match restarts, and c.rbRow belongs
+  // to snapshot-mode prediction; neither can store this epoch's resume watermark.
+  const seen=R.resumeRows||(R.resumeRows=new Map()),fresh=top>(seen.get(id)??-1);if(fresh)seen.set(id,top);if(!fresh||!R.suspended?.has(id)||R.resumeAt?.has(id))return;
   // Leave room for one sample delay plus the one-way trip; the existing grace still bounds a stalled resume.
   const lead=NET_ROOM_DELAY+2+Math.ceil((c.ping||0)/20),f=Math.max(R.session.head+lead,(R.neutralUntil?.get(id)??-1)+1);
   (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}

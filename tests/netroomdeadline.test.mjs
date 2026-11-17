@@ -35,3 +35,19 @@ console.log('PASS room deadlines: stalled open socket, busy-host grace, continuo
  g.netRoomHostData(peer,{t:'rbIn',ep:'test',rows:[[at,-.3,0,0,0,0,0,0,0,0,0]],ak:[]});
  assert.equal(R.suspended.has(2),false);assert.equal(host.inputs.get(2).get(at)[0],-.3);
  console.log('PASS resume handshake ERRORS []');}
+// Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
+// snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
+for(const oldRow of [9000,[1,2,'snapshot']]){
+ const reused={...driver,rbRow:oldRow},next={epoch:'next',session:world(),suspended:new Set([2])};
+ g.netRoomResume(next,reused,[[0,.4,0,0,0,0,0,0,0,0,0]]);
+ assert.ok(next.resumeAt.get(2)>0,'a fresh match can resume from frame zero');assert.equal(reused.rbRow,oldRow,'snapshot prediction state is untouched');
+ assert.equal(next.resumeRows.get(2),0);
+ const another={epoch:'another',session:world(),suspended:new Set([2])};g.netRoomResume(another,reused,[[0,.4,0,0,0,0,0,0,0,0,0]]);
+ assert.ok(another.resumeAt.has(2),'restarting again resets the watermark again');
+}
+// Invalid or expired packet rows cannot poison the fresh-input watermark and block future genuine controls.
+{const next={epoch:'invalid',session:world(),suspended:new Set([2])};
+ for(const rows of [[[Number.MAX_SAFE_INTEGER,.4,0,0,0,0,0,0,0,0,0]],[[2]],[[2,NaN,0,0,0,0,0,0,0,0,0]],Array.from({length:17},()=>[1,.4,0,0,0,0,0,0,0,0,0])])g.netRoomResume(next,driver,rows);
+ assert.equal(next.resumeAt,undefined);assert.equal(next.resumeRows?.size||0,0);
+ g.netRoomResume(next,driver,[[0,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
+console.log('PASS resume across restarted matches, snapshot-state isolation and invalid-frame rejection ERRORS []');
