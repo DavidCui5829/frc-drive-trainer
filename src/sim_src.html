@@ -903,7 +903,7 @@ const $=id=>document.getElementById(id);
 /* ---------------- settings ---------------- */
 let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
-const simConfigOf=v=>Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));
+const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
 const DEFAULTS={robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
@@ -1344,12 +1344,14 @@ function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p
 /* how high the net is pushed, on a 5 cm grid over the net (robot frame): only fuel above the hopper's own limit (the
    walls, or the net rim if higher) raises it; the dome follows the fuel like the drawn net. Points above the robot top
    are what can hit the trench (0.565 m) or the tower supports (0.72 m). */
-function netField(z){const out=[];if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005,up=[];
+const NET_FIELD_SCRATCH=new WeakMap();
+function netField(z){let scratch=NET_FIELD_SCRATCH.get(RS);if(!scratch){scratch={out:[],up:[],points:[]};NET_FIELD_SCRATCH.set(RS,scratch);}const {out,up,points}=scratch;out.length=up.length=0;let count=0;
+  if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005;
   for(const o of RS.hb)if(o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1)up.push(o);if(!up.length)return out;const bh=bodyHeight()+0.005;
   // [x, y, net height, height of fuel right under it]: the slack net draped between fuel gives way under a bar, only the
   // fuel itself (and the net on it) is hard
   for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim,hh=0;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;if(r<R*0.9&&t>hh)hh=t;}
-    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh)out.push([x,y,h,hh]);}
+    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh){const p=points[count]||(points[count]=[0,0,0,0]);p[0]=x;p[1]=y;p[2]=h;p[3]=hh;out.push(p);count++;}}
   return out;}
 // lowest overhead obstacle (m) at a field point, from the 2 cm CAD grid (99 = open)
 function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 99;const v=FMAP.minz[j*FMAP.NX+i];return v>=60000?99:v/1000;}
@@ -1409,7 +1411,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
      within 25 degrees) are pushed as one, at their depth-weighted centre and the deepest one's depth. Picking the deepest
      single points made the push jump between a corner and a point along the side every few ms, and the robot twitched
      against the wall (0.7-1.9 rad/s kicks, any robot sliding along a wall) */
-  {const c0=Math.cos(b.th),s0=Math.sin(b.th),W=q=>[b.x+q[1]*c0-q[2]*s0,b.y+q[1]*s0+q[2]*c0],N=q=>{const w=W(q),g=sdfGrad(q[3],w[0],w[1]),l=Math.hypot(g[0],g[1])||1;return [g[0]/l,g[1]/l,w];},used=new Uint8Array(pen.length),M=[];
+  {const c0=Math.cos(b.th),s0=Math.sin(b.th),W=q=>[b.x+q[1]*c0-q[2]*s0,b.y+q[1]*s0+q[2]*c0],N=q=>{if(q[8])return q[8];const w=W(q),g=sdfGrad(q[3],w[0],w[1]),l=Math.hypot(g[0],g[1])||1;return q[8]=[g[0]/l,g[1]/l,w];},used=new Uint8Array(pen.length),M=[];
     for(let i=0;i<pen.length;i++){if(used[i])continue;const p=pen[i];used[i]=1;if(p[4]!=null||p[3]===FMAP.sdfTr){M.push(p);continue;}const [gx,gy,wp]=N(p);let sw=SKIN-p[0],sx=p[1]*sw,sy=p[2]*sw;
       for(let j=i+1;j<pen.length;j++){if(used[j])continue;const q=pen[j];if(q[3]!==p[3]||q[4]!=null)continue;const [hx,hy,wq]=N(q);if(Math.hypot(wq[0]-wp[0],wq[1]-wp[1])>1.2||hx*gx+hy*gy<0.9)continue;used[j]=1;const w=SKIN-q[0];sw+=w;sx+=q[1]*w;sy+=q[2]*w;}
       M.push([p[0],sx/sw,sy/sw,p[3],undefined,undefined,undefined,true]);}
@@ -1434,13 +1436,17 @@ function terrainPoints(b){if(b._tp&&b._tpk===b.hx+'_'+b.hy)return b._tp;const tp
   for(const u of [-fh*0.85,0,fh*0.85])for(const v of [-fv*0.85,0,fv*0.85])tp.push({u,v,c:b.belly||0.038,w:-1});
   const n=6;for(let k=0;k<=n;k++){const u=-b.hx+2*b.hx*k/n,v=-b.hy+2*b.hy*k/n;tp.push({u,v:b.hy,c:b.bumperBottom||0.03,w:-1},{u,v:-b.hy,c:b.bumperBottom||0.03,w:-1});if(k>0&&k<n)tp.push({u:b.hx,v,c:b.bumperBottom||0.03,w:-1},{u:-b.hx,v,c:b.bumperBottom||0.03,w:-1});}
   b._tp=tp;b._tpk=b.hx+'_'+b.hy;return tp;}
+// Fully overwritten scratch buffers are not physics history. Keep them off the robot/state graph.
+const TERRAIN_SCRATCH=new WeakMap();
 function terrainSolve(b){
   const flat=()=>{b.N=null;b.tz=0;b.pitch=0;b.roll=0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
   if(FM!=='rebuilt'||!FMAP.ready){flat();return;}
-  const tp=terrainPoints(b),c=Math.cos(b.th),s=Math.sin(b.th),n=tp.length;const H=new Float64Array(n),hx=new Float64Array(n),wx=new Float64Array(n),wy=new Float64Array(n);let any=false;
+  const tp=terrainPoints(b),c=Math.cos(b.th),s=Math.sin(b.th),n=tp.length;let scratch=TERRAIN_SCRATCH.get(b);
+  if(!scratch||scratch.n!==n){scratch={n,H:new Float64Array(n),hx:new Float64Array(n),wx:new Float64Array(n),wy:new Float64Array(n),lam:new Float64Array(n),plane:new Float64Array(2),ord:new Array(n)};TERRAIN_SCRATCH.set(b,scratch);}
+  const {H,hx,wx,wy,plane,ord}=scratch;let any=false;
   for(let j=0;j<n;j++){const p=tp[j];wx[j]=b.x+p.u*c-p.v*s;wy[j]=b.y+p.u*s+p.v*c;hx[j]=bumpAt(wx[j],wy[j]);if(hx[j]>0.0015)any=true;H[j]=hx[j]-p.c;}
   if(!any){flat();return;}
-  const ord=Array.from({length:n},(_,i)=>i).sort((a,b2)=>H[b2]-H[a]);let best=-1e9,bt=null;
+  for(let i=0;i<n;i++)ord[i]=i;ord.sort((a,b2)=>H[b2]-H[a]);let best=-1e9,bt=null;
   for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best)break;const ui=tp[i].u,vi=tp[i].v;
     for(let jj=ii+1;jj<n;jj++){const j=ord[jj];const uj=tp[j].u,vj=tp[j].v;
       for(let kk=jj+1;kk<n;kk++){const k=ord[kk];const uk=tp[k].u,vk=tp[k].v;
@@ -1449,11 +1455,11 @@ function terrainSolve(b){
         if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const val=l1*H[i]+l2*H[j]+l3*H[k];if(val>best){best=val;bt=[i,j,k,l1,l2,l3];}}}}
   if(!bt){flat();return;}
   // several support triangles can tie (CG on a diagonal); keep the flattest plane that stays above every point
-  const planeOf=(t)=>{const P=[tp[t[0]],tp[t[1]],tp[t[2]]],Hv=[H[t[0]],H[t[1]],H[t[2]]];
-    const du1=P[1].u-P[0].u,dv1=P[1].v-P[0].v,dh1=Hv[1]-Hv[0],du2=P[2].u-P[0].u,dv2=P[2].v-P[0].v,dh2=Hv[2]-Hv[0];const den=du1*dv2-du2*dv1;
-    let a=0,bb=0;if(Math.abs(den)>1e-9){a=(dh1*dv2-dh2*dv1)/den;bb=(du1*dh2-du2*dh1)/den;}return [a,bb];};
+  const planeOf=(i,j,k)=>{const P0=tp[i],P1=tp[j],P2=tp[k];
+    const du1=P1.u-P0.u,dv1=P1.v-P0.v,dh1=H[j]-H[i],du2=P2.u-P0.u,dv2=P2.v-P0.v,dh2=H[k]-H[i];const den=du1*dv2-du2*dv1;
+    let a=0,bb=0;if(Math.abs(den)>1e-9){a=(dh1*dv2-dh2*dv1)/den;bb=(du1*dh2-du2*dh1)/den;}plane[0]=a;plane[1]=bb;return plane;};
   const feas=(z,a,bb)=>{for(let q=0;q<n;q++)if(H[q]>z+a*tp[q].u+bb*tp[q].v+0.002)return false;return true;};
-  let [a,bb]=planeOf(bt);const tol=0.0012;
+  let [a,bb]=planeOf(bt[0],bt[1],bt[2]);const tol=0.0012;
   if(!feas(best,a,bb)||a*a+bb*bb>0.0004){let tilt=feas(best,a,bb)?a*a+bb*bb:1e9;
     for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best-tol)break;const ui=tp[i].u,vi=tp[i].v;
       for(let jj=ii+1;jj<n;jj++){const j=ord[jj];const uj=tp[j].u,vj=tp[j].v;
@@ -1461,17 +1467,17 @@ function terrainSolve(b){
           const det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);if(Math.abs(det)<1e-9)continue;
           const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
           if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const val=l1*H[i]+l2*H[j]+l3*H[k];if(val<best-tol)continue;
-          const t=[i,j,k,l1,l2,l3],pl=planeOf(t),tt=pl[0]*pl[0]+pl[1]*pl[1];if(tt<tilt&&feas(val,pl[0],pl[1])){tilt=tt;bt=t;a=pl[0];bb=pl[1];}}}}}
+          const pl=planeOf(i,j,k),tt=pl[0]*pl[0]+pl[1]*pl[1];if(tt<tilt&&feas(val,pl[0],pl[1])){tilt=tt;bt=[i,j,k,l1,l2,l3];a=pl[0];bb=pl[1];}}}}}
   /* balanced on its belly on a bump crest, two supports (front wheels + belly, rear wheels + belly) are within a few mm of each
      other and the choice flipped every few ms: the robot rocked +-10 degrees many times a second (the shake crossing a bump).
      The support it is on is kept until the other is clearly higher (3 mm) or its centre of gravity has left it, so it tips
      over the crest once */
   if(b.suppT){const [pi,pj,pk]=b.suppT;if(pi<n&&pj<n&&pk<n&&!(pi===bt[0]&&pj===bt[1]&&pk===bt[2])){const ui=tp[pi].u,vi=tp[pi].v,uj=tp[pj].u,vj=tp[pj].v,uk=tp[pk].u,vk=tp[pk].v,det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);
     if(Math.abs(det)>1e-9){const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
-      if(l1>-0.03&&l2>-0.03&&l3>-0.03){const val=l1*H[pi]+l2*H[pj]+l3*H[pk];const pl=planeOf([pi,pj,pk]);if(val>best-0.003&&feas(val,pl[0],pl[1]-0)||val>best-0.003&&feas(best,pl[0],pl[1])){bt=[pi,pj,pk,Math.max(0,l1),Math.max(0,l2),Math.max(0,l3)];best=Math.max(best,val);a=pl[0];bb=pl[1];}}}}}
+      if(l1>-0.03&&l2>-0.03&&l3>-0.03){const val=l1*H[pi]+l2*H[pj]+l3*H[pk];const pl=planeOf(pi,pj,pk);if(val>best-0.003&&feas(val,pl[0],pl[1]-0)||val>best-0.003&&feas(best,pl[0],pl[1])){bt=[pi,pj,pk,Math.max(0,l1),Math.max(0,l2),Math.max(0,l3)];best=Math.max(best,val);a=pl[0];bb=pl[1];}}}}}
   b.suppT=[bt[0],bt[1],bt[2]];
   const [i,j,k,l1,l2,l3]=bt;
-  const z0=best;const mg=b.m*GRAV;const lam=new Float64Array(n);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
+  const z0=best;const mg=b.m*GRAV;const lam=scratch.lam;lam.fill(0);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
   // every wheel touching the plane (within 3 mm) shares the load when no body point is in contact
   const wheelsIn=[],bodyIn=[i,j,k].filter(q=>tp[q].w<0&&lam[q]>0.02);
   for(let q=0;q<4;q++){const gap=z0+a*tp[q].u+bb*tp[q].v-H[q];if(gap<0.003)wheelsIn.push(q);}
@@ -2464,9 +2470,9 @@ function intakeSurface(F){if(F._surf!==undefined)return F._surf;if(!F.d||!F.size
   return F._surf=out.length?out:null;}
 const CAD_VELOCITY={},INTAKE_JOINTS={arm:{move:'rot',axis:'z',rate:'arm'},push:{move:'lin',axis:'x',rate:'push'},hopper:{move:'lin',axis:'x',rate:'hopper'}};
 function intakeJoint(m,name){if(m?.drive==='intake')return m;if(name==='comp_1')return RP.intake.type==='slide'?INTAKE_JOINTS.push:INTAKE_JOINTS.arm;if(name==='comp_2'&&RP.hop?.ext)return INTAKE_JOINTS.hopper;return null;}
-function cadIntakeJoints(c,rootInv){const out=c.intakeJoints||(c.intakeJoints=[]),matrix=RS._jointMatrix||(RS._jointMatrix=new THREE.Matrix4());let count=0;
+function cadIntakeJoints(c){const out=c.intakeJoints||(c.intakeJoints=[]),matrix=RS._jointMatrix||(RS._jointMatrix=new THREE.Matrix4());let count=0;
   for(let node=c.node;node&&node!==playerMesh;node=node.parent){const m=intakeJoint(RP.mechs?.find(m=>m.n===node.name),node.name);if(!m||!node.parent)continue;
-    matrix.copy(rootInv).multiply(node.parent.matrixWorld);const e=matrix.elements,k=m.axis==='x'?0:m.axis==='y'?4:8,sign=m.move==='rot'&&matrix.determinant()<0?-1:1,len=Math.hypot(e[k],e[k+1],e[k+2])||1,j=out[count]||(out[count]={});
+    RobotCoordinates.localMatrix(playerMesh,node.parent,matrix);const e=matrix.elements,k=m.axis==='x'?0:m.axis==='y'?4:8,sign=m.move==='rot'&&matrix.determinant()<0?-1:1,len=Math.hypot(e[k],e[k+1],e[k+2])||1,j=out[count]||(out[count]={});
     j.m=m;j.ax=e[k]/len*sign;j.ay=e[k+1]/len*sign;j.az=e[k+2]/len*sign;const p=node.position;j.px=e[0]*p.x+e[4]*p.y+e[8]*p.z+e[12];j.py=e[1]*p.x+e[5]*p.y+e[9]*p.z+e[13];j.pz=e[2]*p.x+e[6]*p.y+e[10]*p.z+e[14];count++;}out.length=count;
 }
 function cadIntakeVelocity(c,x,y,z,state,profile,out){out.x=out.y=out.z=0;
@@ -2493,8 +2499,7 @@ function cadFuelPose(){const fields=RP._interior||(ROBOT3D&&ROBOT3D._riFields);i
     // them): only the chassis and 'comp_2' did before, and 1706's fuel sat up to 6.7 cm inside its other mechanism parts.
     // Shooter parts have their own contact; the slapdown its own field (hopSlap) where it has one
     RS.cadHopper=RS.cadContacts.filter(c=>!RS.cadShooters.includes(c)&&!(c.F.name==='comp_1'&&slapField()));RS.cadFloor=null;}
-  animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);const root=playerMesh.matrixWorld;
-  const rootInv=RS._cadRootInv||(RS._cadRootInv=new THREE.Matrix4());rootInv.copy(root).invert();RS.cadTop=0;RS.cadIntake=null;const hi=[],hiCell=new Map(),rest=RP._bodyTop==null&&!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0);let bodyTop=0,inTop=0,miss=false;const inPts=[];for(const c of RS.cadContacts){if(c.node)c.q.copy(c.node.matrixWorld).invert().multiply(root).premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();cadIntakeJoints(c,rootInv);
+  animateMechanisms(playerMesh);RS.cadTop=0;RS.cadIntake=null;const hi=[],hiCell=new Map(),rest=RP._bodyTop==null&&!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0);let bodyTop=0,inTop=0,miss=false;const inPts=[];for(const c of RS.cadContacts){if(c.node)RobotCoordinates.localMatrix(playerMesh,c.node,c.q).invert().premultiply(c.rest);else c.q.identity();c.pose.copy(c.q).invert();cadIntakeJoints(c);
     {const B=c.F.bounds,e=c.pose.elements;if(B)for(let k=0;k<8;k++)RS.cadTop=Math.max(RS.cadTop,e[1]*B[k&1?3:0]+e[5]*B[k&2?4:1]+e[9]*B[k&4?5:2]+e[13]);}
     /* the deployed intake's outline from its real surface (sampled once from the CAD field), not its box turned with it:
        the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
@@ -2747,15 +2752,14 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
   const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue],genericChanged=RP.kind==='turret'?s0!==s1:d0!==d1;
   const driven=RP._interior?intakeDrivenContacts().filter(d=>d.c.intakeJoints?.some(j=>j.m.rate==='hopper'?s0!==s1:j.m.rate==='arm'?d0!==d1:j.m.rate==='push'?p0!==p1:genericChanged)):[],exact=driven.length>0;
-  const rootInv=exact?(RS._motionRootInv||(RS._motionRootInv=new THREE.Matrix4())):null;
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
   const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
     for(const {q,c,s,parts} of others){const dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
       for(const p of parts)if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
     return depth;};
   const depthAt=(u,limit,noFuel)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
-    if(exact){const oldD=RS.deploy,oldP=RS.push,oldS=RS.slide;RS.deploy=deploy;RS.push=push;RS.slide=slide;animateMechanisms(playerMesh);playerMesh.updateMatrixWorld(true);rootInv.copy(playerMesh.matrixWorld).invert();
-      for(const d of driven){d.pose.copy(rootInv).multiply(d.c.node.matrixWorld).multiply(d.inverse);d.query.copy(d.pose).invert();}RS.deploy=oldD;RS.push=oldP;RS.slide=oldS;
+    if(exact){const oldD=RS.deploy,oldP=RS.push,oldS=RS.slide;RS.deploy=deploy;RS.push=push;RS.slide=slide;animateMechanisms(playerMesh);
+      for(const d of driven){RobotCoordinates.localMatrix(playerMesh,d.c.node,d.pose).multiply(d.inverse);d.query.copy(d.pose).invert();}RS.deploy=oldD;RS.push=oldP;RS.slide=oldS;
       for(const d of driven){const points=intakeSurface(d.c.F),e=d.pose.elements;if(!points)continue;for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(d.c.F.name==='comp_2'&&RP.flopper&&pz>RP.height)continue;
         depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12],-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}}
     else if(F&&samples)for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
@@ -3590,6 +3594,8 @@ function defenderBrain(){
         MOMENTARY (the manual's "fewer than approximately 3 seconds"). MINOR.
    G418 3-count on PINS between any two opponents (pinCount). G420 TOWER protection in the last 30 s. MAJOR. */
 const REF={pins:new Map(),flags:new Map(),n:0,show:null};
+// Cosmetic messages contain driver names, which can change outside numbered gameplay inputs.
+Object.defineProperty(REF,'last',{value:null,writable:true,enumerable:false});
 function resetReferee(){refUiReset();REF.pins.clear();REF.flags.clear();REF.show=null;DEF.pin=DEF.ppin=null;}
 // every robot on the field with its alliance and a name for the foul call
 function refBots(){const out=[];
@@ -3639,7 +3645,7 @@ function refStep(dt){if(SPLIT&&(SPLIT.replay||SPLIT.client&&!NETROOM))return;con
     // not on the BUMP: a robot held there (by a robot on or beside the bump) is not pinned, and a count already running stops
     const pn=onBump(a)||onBump(b)?null:pinCount(REF.pins.get(k)||null,touch&&held(b)&&Math.hypot(b.vx,b.vy)<0.3&&pushingInto(A,b),gap,b,a,dt,A.al,A.who,A.def?'pin over 3 s':'pinning '+refName(B)+' over 3 s',A);
     if(pn)REF.pins.set(k,pn);else REF.pins.delete(k);
-    if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A,B};
+    if(pn&&pn.t>0&&pn.sepT===0&&pn.movT===0&&(!REF.show||A.me||B.me))REF.show={pn,A:{id:A.c?.netId??null,me:!!A.me,who:SPLIT?.online?null:A.who},B:{id:B.c?.netId??null,me:!!B.me,who:SPLIT?.online?null:B.who}};
     // G420: A touches B while B is on its own TOWER in the last 30 s, whoever started the contact
     if(refEdge('t'+k,touch&&tw&&touchingTower(b,B.al)))foul('major','G420','contact with '+refName(B)+' on the tower',A.al,A.who,A);
     // G403: contact with an opponent while completely across the CENTER LINE in AUTO
@@ -5770,9 +5776,9 @@ let lastHud=0;
 let fpsN=0,fpsT=performance.now();
 // G418 pin count on screen while a count runs (1, 2, 3 ... like the referee), and what ends it
 function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?null:REF.show;
-  if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),me=R.A.me,them=R.B.me;
+  if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),online=!!SPLIT?.online,me=online?R.A.id===ONL.me:R.A.me,them=online?R.B.id===ONL.me:R.B.me,name=r=>esc(online?(ONL.roster.find(c=>c.id===r.id)?.name||'Driver'):(r.who||'Driver'));
   el.className='hud panel'+(me?' me':'');
-  el.innerHTML=(me?'You are pinning':them?'Pinned':R.A.who+' pinning '+R.B.who)+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
+  el.innerHTML=(me?'You are pinning':them?'Pinned':name(R.A)+' pinning '+name(R.B))+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
 function updateHud(now){pinHud();
   fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
   if(now-lastHud<80)return;lastHud=now;
@@ -6506,7 +6512,7 @@ function renderMain(){fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();
    collision maps for that robot's height, and a camera. The sim points the shared globals at a context before running
    that driver's code; fuel, hubs, score and the match clock are shared. */
 let SPLIT=null,CUR=null;const RS_TPL=JSON.stringify(RS);
-function ctxSave(c){if(NETROOM?.inDraw)return;Object.assign(c,{player,RS,RP,battery,stick,mesh:playerMesh,S,sdfP:FMAP.sdfP,sdfN:FMAP.sdfN,camera,look,camMode,ROBOT3D,CAD});}
+function ctxSave(c){if(NETROOM?.inDraw)return;c.player=player;c.RS=RS;c.RP=RP;c.battery=battery;c.stick=stick;c.mesh=playerMesh;c.S=S;c.sdfP=FMAP.sdfP;c.sdfN=FMAP.sdfN;c.camera=camera;c.look=look;c.camMode=camMode;c.ROBOT3D=ROBOT3D;c.CAD=CAD;}
 function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
@@ -6577,6 +6583,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
+const NET_RB_CAP=5;   // 5: checkpoint v2, canonical CAD references, owned snapshot arenas (Codex) + per-room input delay in rbBoot (Claude)
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
@@ -6614,7 +6621,7 @@ function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLi
    snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
    snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
 function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
-  return {rb:4,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+  return {rb:NET_RB_CAP,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){if(netRoomEffect(netBroadcast,arguments))return;for(const [conn,c]of ONL.conns){if(NETROOM&&!c.watch&&['snd','foul','pins','res'].includes(m.t))continue;try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6750,7 +6757,7 @@ function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCt
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
   const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D)return null;
-  const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi,autoMode:autoShared(info.auto)});if(info.drv&&typeof info.drv==='object')Object.assign(S2,netDrvOf(info.drv));
+  netRoomBeforeRosterChange();const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi,autoMode:autoShared(info.auto)});if(info.drv&&typeof info.drv==='object')Object.assign(S2,netDrvOf(info.drv));
   // the joiner's own starting spot if it sent one (same alliance as asked), else a station lane clear of the bumps
   let st0=info.start&&info.alliance===info.askedAl&&isFinite(+info.start.y)?info.start:null;
   if(st0&&!SPLIT.client&&SPLIT.c.some(c=>c.S.alliance===S2.alliance&&Math.abs(relY(c)-(+st0.y))<0.95))st0=null;  // spot taken: use the station lane
@@ -6760,13 +6767,17 @@ function netAddCtx(info,id){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:null};
   SPLIT.c.push(B);useCtx(B);player=makeBot(true);sizeBot(player);applyNet();if(!SPLIT.client&&P!==A.RP)FMAP.sdfP=buildSDF(bodyHeight());resetMech();
   playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||'MK5n');linearize(playerMesh);scene.add(playerMesh);spawnPlayer();ctxSave(B);useCtx(A);buildSigns();return B;}
-function netDropCtx(c){const A=SPLIT.c[0];useCtx(A);scene.remove(c.mesh);if(!SPLIT.client){balls=balls.filter(o=>o.own!==c.RS);rebuildBallMesh();}SPLIT.c.splice(SPLIT.c.indexOf(c),1);SPLIT.c.forEach((x,i)=>x.i=i);buildSigns();}
+function netDropCtx(c){netRoomBeforeRosterChange();const A=SPLIT.c[0];useCtx(A);scene.remove(c.mesh);if(!SPLIT.client){const retired={retired:true};
+  // In-flight/outtaken fuel still carries its former owner pointer. Keep it on the field when a seat leaves;
+  // only fuel still stored in that robot is removed with it. Preserve the short post-launch immunity window.
+  balls=balls.filter(o=>o.own!==c.RS||!['held','feed','intake'].includes(o.st));for(const o of balls){if(o.own===c.RS)o.own=null;if(o.from===c.player)o.from=retired;}rebuildBallMesh();}
+  SPLIT.c.splice(SPLIT.c.indexOf(c),1);SPLIT.c.forEach((x,i)=>x.i=i);if(REF.show&&(REF.show.A.id===c.netId||REF.show.B.id===c.netId))REF.show=null;buildSigns();}
 /* a driver's robot changed in place (online room or splitscreen): model, footprint, collision map, mechanism and hopper are
    swapped where the robot stands; the field, fuel, match and the other robots carry on (a change used to reload the page,
    so the driver left the room and joined it again). False while the robot's model is not loaded yet. */
 function ctxSetRobot(c,k){const P=ROBOTS[k];if(!SPLIT||!c||!P||!SPLIT.c.includes(c))return false;const A=SPLIT.c[0];pvLoadAll();
   const model=robotUsesCad(P)?(CAD||PV.cad):PV.models[P.model]||(P.model===c.RP.model&&c.ROBOT3D)||(P.model===A.RP.model&&A.ROBOT3D);if(!model||!MODS3D||!FMAP.ready)return false;
-  netInCtx(c,()=>{hopClear();balls=balls.filter(o=>o.own!==RS);const x=player.x,y=player.y,th=player.th;
+  netRoomBeforeRosterChange();netInCtx(c,()=>{hopClear();balls=balls.filter(o=>o.own!==RS);const x=player.x,y=player.y,th=player.th;
     S.robot=k;S.mass=P.mass;S.moi=P.moi;RP=P;ROBOT3D=robotUsesCad(P)?null:model;CAD=CAD||PV.cad;RS=JSON.parse(RS_TPL);applyNet();
     if(playerMesh)scene.remove(playerMesh);player=makeBot(true);sizeBot(player);
     if(c===A)rebuildSDFs();else if(P===A.RP){FMAP.sdfP=A.sdfP;FMAP.sdfN=A.sdfN;}else{FMAP.sdfP=SPLIT.client?A.sdfP:buildSDF(bodyHeight());FMAP.sdfN=null;}
@@ -6816,7 +6827,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
-  if(d.t==='hello'){conn._rb=d.rb===4;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
+  if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
@@ -7945,41 +7956,64 @@ requestAnimationFrame(frame);
    simLoad() puts it back into the live objects. Meshes, materials and the DOM are not state (they are redrawn from it).
    tests/determinism.mjs / netroomstate.mjs: after simLoad, the same controls reproduce robots, shooting and fuel. Room
    driver roots are included; connections, wall-clock input queues and graphics stay outside the physics snapshot. */
-const simPlain=o=>{const p=Object.getPrototypeOf(o);return p===Object.prototype||p===null;};
-function simClone(v,seen){if(v===null||typeof v!=='object')return typeof v==='function'?undefined:v;const h=seen.get(v);if(h!==undefined)return h;
-  if(Array.isArray(v)){const a=new Array(v.length);seen.set(v,a);for(let i=0;i<v.length;i++)a[i]=simClone(v[i],seen);return a;}
-  if(ArrayBuffer.isView(v)){const a=v.slice();seen.set(v,a);return a;}
-  if(v instanceof Map){const m=new Map();seen.set(v,m);for(const [k,x] of v)m.set(k,simClone(x,seen));return m;}
-  if(v instanceof Set){const m=new Set();seen.set(v,m);for(const x of v)m.add(simClone(x,seen));return m;}
-  if(v instanceof ArrayBuffer){const a=v.slice(0);seen.set(v,a);return a;}
-  if(v.isQuaternion||v.isVector3){const q=v.clone();seen.set(v,q);return q;}
-  if(!simPlain(v))return v;const o={};seen.set(v,o);for(const k in v)if(k!=='_roofP')o[k]=simClone(v[k],seen);return o;}
+// Canonical references for immutable robot data and local CAD nodes. Keep multi-megabyte collision fields
+// and Object3D trees out of every frame, while still saving each driver's mutable pose/query matrices.
+function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),physical=[],add=(id,v)=>{if(v&&typeof v==='object'&&!used.has(v)){used.add(v);entries.push([id,v]);}};
+  for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
+  const contexts=SPLIT?[...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
+  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
+  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key,geo='geometry:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(geo+':mechs',P.mechs);
+    for(const [i,m]of (P.mechs||[]).entries())add(geo+':mech:'+i,m);
+    add(geo+':hood',P._hoodProf);add(geo+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
+    const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=geo+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
+      if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
+    const F=P._slapF,wire=typeof netRoomAsset==='function'?netRoomAsset(key)?.manifest.profile:null,source=wire||P;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,source[k]])),cap:P.cap,height:P.height,hopTop:P.hop?.top,shot:P.shot?Object.fromEntries('hoodMin hoodMax lift k x y z hubMin hubMax rate'.split(' ').map(k=>[k,P.shot[k]])):null,base:P._base?{height:P._base.height,top:P._base.top}:null,
+      bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
+  NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
+const SIM_SNAPSHOT_ARENAS=new WeakMap(),SIM_RESTORE_ARENA=new NetSnapshot.Arena();
+function simClone(v,seen,arena=null){return NetSnapshot.clone(v,seen,arena);}
+// Each arena is exclusive to one checkpoint. Session releases it only after the history ring AND the last
+// published frame have dropped it. Capture still copies the entire mutable physics graph and all grid bytes.
+function simCapture(R){const out=R.freeStates?.pop()||{};let arena=SIM_SNAPSHOT_ARENAS.get(out);
+  if(!arena){arena=new NetSnapshot.Arena();SIM_SNAPSHOT_ARENAS.set(out,arena);R.snapshotArenas=(R.snapshotArenas||0)+1;}
+  else R.snapshotReuses=(R.snapshotReuses||0)+1;
+  try{return simWriteState(out,arena.begin(),arena,R.stateLayout);}finally{arena.end();}}
+function simRelease(R,state){if(SIM_SNAPSHOT_ARENAS.has(state))(R.freeStates||(R.freeStates=[])).push(state);}
 // objects restored in place (the code holds on to them), then lists and typed arrays restored in place: the fuel contact grid keeps
 // working lists between its steps (GLP: the fuel as the last step left it, read by fuel in the air), and the hub its lane timers
 function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T};
   if(SPLIT){ctxSave(CUR);for(const c of [...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i))){const id=c.netId??c.i;r['player:'+id]=c.player;r['RS:'+id]=c.RS;r['battery:'+id]=c.battery;r['stick:'+id]=c.stick;}}
   else Object.assign(r,{player,RS,battery,stick});return r;}
-const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S))])});
+const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S,!!SPLIT?.online))])});
 const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
-function simSave(){const seen=new Map();return {layout:simLayout(),roof:SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP},r:simClone(simRoots(),seen),l:simClone(simLists(),seen),t:simClone(simTyped(),seen),hub:simClone(HUB_COLQ,seen),gord:GORD.slice(),gkey:GKEY.slice(),balls:simClone(balls,seen),simTime,tick,simSeed,seedR,rem:SIM_REM};}
+function simWriteState(out,seen,arena=null,layout=null){out.layout=layout||simLayout();out.roof=SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP};
+  out.r=simClone(simRoots(),seen,arena);out.l=simClone(simLists(),seen,arena);out.t=simClone(simTyped(),seen,arena);out.hub=simClone(HUB_COLQ,seen,arena);
+  out.gord=simClone(GORD,seen,arena);out.gkey=simClone(GKEY,seen,arena);out.balls=simClone(balls,seen,arena);
+  out.simTime=simTime;out.tick=tick;out.simSeed=simSeed;out.seedR=seedR;out.rem=SIM_REM;return out;}
+function simSave(){return simWriteState({},new Map());}
 function simLoad(s){
   // Never partially restore a state into a different room/robot layout. Network queues and connections are external inputs.
   const layout=simLayout();if(!s.layout||layout.field!==s.layout.field||layout.split!==s.layout.split||JSON.stringify(layout.robots)!==JSON.stringify(s.layout.robots))throw Error('Simulation state belongs to a different robot layout');
   const R0=simRoots(),keys=Object.keys(R0);if(keys.length!==Object.keys(s.r).length||keys.some(k=>!s.r[k]))throw Error('Simulation state roots changed');
-  const seen=new Map();for(const k of keys)seen.set(s.r[k],R0[k]);
+  const arena=SIM_RESTORE_ARENA,seen=arena.begin();try{for(const k of keys)seen.set(s.r[k],R0[k]);
+  const lists=simLists(),typed=simTyped();for(const k in lists)seen.set(s.l[k],lists[k]);for(const k in typed)seen.set(s.t[k],typed[k]);
+  const order=GORD.length===s.gord.length?GORD:new Int32Array(s.gord.length),gridKeys=GKEY.length===s.gkey.length?GKEY:new Int32Array(s.gkey.length);
+  seen.set(s.gord,order);seen.set(s.gkey,gridKeys);seen.set(s.hub,HUB_COLQ);seen.set(s.balls,balls);
   // Bind snapshot roots to LIVE roots before cloning any children. Fuel.own / from and contact lists must point at the
   // actual robot and hopper, not at detached clones that merely have the same values.
-  const values={};for(const k of keys){const v=values[k]={};for(const q of Object.keys(s.r[k]))v[q]=simClone(s.r[k][q],seen);}
+  const values={};for(const k of keys){const v=values[k]={};for(const q of Object.keys(s.r[k]))v[q]=simClone(s.r[k][q],seen,arena);}
+  const listValues={};for(const k in lists)listValues[k]=Array.from(s.l[k],v=>simClone(v,seen,arena));
+  const fuel=Array.from(s.balls,v=>simClone(v,seen,arena)),hub=Array.from(s.hub,([k,v])=>[simClone(k,seen,arena),simClone(v,seen,arena)]);
   // Keep the live roots and their existing property layout. Deleting every property on each rewind forces
   // dictionary objects through the physics hot path; only fields absent from the saved state need deletion.
   for(const k of keys){const t=R0[k],v=values[k];for(const q of Object.keys(t))if(!Object.hasOwn(v,q))delete t[q];Object.assign(t,v);}
   // Restore the identity-only roof cache key without copying an entire immutable CAD/profile into every frame.
   if(SPLIT){for(const c of SPLIT.c)if(s.roof?.[c.netId??c.i])c.RS._roofP=c.RP;}else if(s.roof?.[0])RS._roofP=RP;
-  balls=simClone(s.balls,seen);
-  {const L=simLists(),cl=simClone(s.l,seen);for(const k in L){const t=L[k],src=cl[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}}
-  {const T=simTyped();for(const k in T)T[k].set(s.t[k]);}GORD=s.gord.slice();GKEY=s.gkey.slice();
-  {const h=simClone(s.hub,seen);HUB_COLQ.clear();for(const [q,v] of h)HUB_COLQ.set(q,v);}
-  simTime=s.simTime;tick=s.tick;simSeed=s.simSeed;seedR=s.seedR;SIM_REM=s.rem;}
+  balls.length=0;for(const o of fuel)balls.push(o);
+  for(const k in lists){const t=lists[k],src=listValues[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}
+  for(const k in typed)typed[k].set(s.t[k]);order.set(s.gord);gridKeys.set(s.gkey);GORD=order;GKEY=gridKeys;
+  HUB_COLQ.clear();for(const [q,v]of hub)HUB_COLQ.set(q,v);
+  simTime=s.simTime;tick=s.tick;simSeed=s.simSeed;seedR=s.seedR;SIM_REM=s.rem;}finally{arena.end();}}
 /*__NET_ROLLBACK_ROOM__*/
 window.__sim={get player(){return player;},battery,S,setMode,step,get balls(){return balls;},stick,K,camera,get playerMesh(){return playerMesh;},get GATES(){return GATES;},get st(){return {aimState,snapState,cycleState,callState,gateState,targetState,mode,planTask};},HUBS,ownHub,startPlanTask,openPlan,BEST,PLAN_DONE,tolerance};
 </script>

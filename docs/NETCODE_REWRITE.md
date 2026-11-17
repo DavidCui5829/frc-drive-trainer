@@ -203,6 +203,17 @@ Still open: real-device frame times for 4-6 drivers, Firefox/Safari determinism 
 host's checkpoint, not hidden), PathPlanner inside rollback.
 ### Follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
 
+### Implementation-only follow-up (2026-11-17; Claude testing pending)
+
+`codex/rollback-state-performance` contains checkpoint arena reuse, immutable CAD references,
+canonical private-robot IDs/profiles, authority revision ordering, lifecycle/recovery guards and
+scratch-buffer reuse. Build and generated-JavaScript syntax checks pass. The owner assigned all
+gameplay/network/performance testing to Claude; none was run for these changes. No measured FPS
+gain or six-driver real-time claim. Keep rollback opt-in and do not deploy/merge main.
+Commit map, limits and validation targets: [implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md).
+
+### Earlier follow-up on `codex/rollback-hotpath` (2026-11-17; GitHub only)
+
 Fixed a subsequent-match resume bug: `c.rbRow` survived a new epoch, suppressing fresh low frame
 numbers, and collided with snapshot prediction's array-valued property. The validated input
 watermark now belongs to the epoch (`R.resumeRows`). A second-epoch blackout is covered by

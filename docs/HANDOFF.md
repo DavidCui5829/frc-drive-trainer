@@ -1,5 +1,9 @@
 > **Merged into main (Claude, 2026-11-17):** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) from `codex/rollback-hotpath`, together with rollback becoming the default (NETCODE_REWRITE.md).
 
+> **Latest implementation-only pass:** [Claude rollback implementation handoff](CLAUDE_ROLLBACK_IMPLEMENTATION_2026-11-17.md) on `codex/rollback-state-performance`. Snapshot reuse, imported-robot state and recovery/lifecycle fixes are implemented. Build/syntax checks pass; gameplay/performance testing is assigned to Claude and remains pending. GitHub only; do not deploy or merge main.
+
+> **Earlier validated follow-up:** [rollback resume fix and hot-path measurements](ROLLBACK_HOTPATH_2026-11-17.md) on `codex/rollback-hotpath`, based on main `0628ce0`. These receipts precede the implementation-only pass and do not validate its changes. Do not deploy this branch.
+
 > **2026-11-17 (Claude):** Codex's rollback branch is finished to opt-in quality, merged to main and deployed (owner asked for merge + deploy). Status and measurements: end of [NETCODE_REWRITE.md](NETCODE_REWRITE.md).
 
 > **Latest resumed checkpoint:** main `a6dca99` integrated on the GitHub branch; neutral timeout implemented, but the new real-room **resume test fails**. Read the top of [Claude handoff](CLAUDE_NETCODE_HANDOFF_2026-11-17.md) before continuing. Owner asked Claude to finish; do not deploy.

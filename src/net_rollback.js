@@ -13,9 +13,19 @@ class Session{
     if(!Number.isInteger(this.history)||this.history<2||this.history>120||!Number.isInteger(this.predict)||this.predict<0||this.predict>=this.history)throw Error('Invalid rollback window');
     this.head=0;this.oldest=0;this.inputs=new Map();this.base=new Map();this.known=new Map();
     for(const id of this.players){this.inputs.set(id,new Map());this.base.set(id,ZERO);this.known.set(id,-1);}
-    this.states=new Map();this.used=new Map();this.dirty=null;this.work=null;this.present=o.save();this.states.set(0,this.present);
-    this.stats={rewinds:0,replayed:0,advanced:0,expired:0,yields:0,worstMs:0,totalMs:0,calls:0};
+    this.states=new Map();this.retired=new Set();this.pins=new Map();this.used=new Map();this.dirty=null;this.work=null;this.present=o.save();this.states.set(0,this.present);
+    this.stats={rewinds:0,replayed:0,advanced:0,expired:0,yields:0,released:0,worstMs:0,totalMs:0,calls:0};
   }
+  retire(state){if(this.o.release)this.retired.add(state);}
+  setState(frame,state){if(this.states.has(frame)&&this.states.get(frame)!==state)this.retire(this.states.get(frame));this.states.set(frame,state);}
+  publish(state){if(this.present!==state)this.retire(this.present);this.present=state;}
+  pin(state){this.pins.set(state,(this.pins.get(state)||0)+1);}
+  unpin(state){const n=this.pins.get(state)||0;if(n<=1)this.pins.delete(state);else this.pins.set(state,n-1);this.collect();}
+  collect(){if(!this.o.release||!this.retired.size)return;
+    // A partial rewind must keep the last published graph intact. Retire only after ALL retained frame/present
+    // references are gone; presentation and authoritative checkpoint readers only use those retained graphs.
+    const live=new Set(this.states.values());live.add(this.present);for(const state of this.pins.keys())live.add(state);
+    for(const state of this.retired)if(!live.has(state)){this.retired.delete(state);this.o.release(state);this.stats.released++;}}
   get confirmed(){return Math.min(...this.known.values());}
   // Only the host's deadline policy may revise an already journalled input. Ordinary peer submissions remain
   // immutable. Reuse submit's invalidation so an authoritative neutral replaces prediction AND local input.
@@ -38,7 +48,7 @@ class Session{
   }
   frameInputs(frame){return new Map(this.players.map(id=>[id,this.at(id,frame)]));}
   trim(){const keep=Math.max(0,this.head-this.history);if(keep<=this.oldest)return;this.oldest=keep;
-    for(const f of this.states.keys())if(f<keep)this.states.delete(f);for(const f of this.used.keys())if(f<keep)this.used.delete(f);
+    for(const f of this.states.keys())if(f<keep){this.retire(this.states.get(f));this.states.delete(f);}for(const f of this.used.keys())if(f<keep)this.used.delete(f);
     for(const [id,m]of this.inputs){let best=-1;for(const [f,v]of m)if(f<keep&&f>best){best=f;this.base.set(id,v);}for(const f of m.keys())if(f<keep)m.delete(f);}
   }
   advance(target,{budgetMs=8,maxSteps=12}={}){if(!Number.isSafeInteger(target)||target<this.head)target=this.head;
@@ -53,18 +63,20 @@ class Session{
       const frame=w?w.next:this.head,goal=w?w.goal:target;if(frame>=goal)break;
       if(frame>=this.head)this.o.beforeFrame?.(frame);
       const inputs=this.frameInputs(frame);this.used.set(frame,inputs);this.o.advance(frame,inputs,!!w);
-      const state=this.o.save();this.states.set(frame+1,state);steps++;
-      if(w){w.next++;replayed++;}else{this.head++;this.present=state;this.stats.advanced++;}
+      const state=this.o.save();this.setState(frame+1,state);steps++;
+      if(w){w.next++;replayed++;}else{this.head++;this.publish(state);this.stats.advanced++;}
     }
     let ready=true;
     if(w){if(w.next<w.goal){this.o.load(this.present);this.stats.yields++;ready=false;}
-      else{this.head=w.next;this.present=this.states.get(this.head);this.work=null;}}
-    const elapsed=now()-start;this.stats.replayed+=replayed;this.stats.worstMs=Math.max(this.stats.worstMs,elapsed);this.stats.totalMs+=elapsed;this.stats.calls++;if(ready)this.trim();
+      else{this.head=w.next;this.publish(this.states.get(this.head));this.work=null;}}
+    if(ready)this.trim();this.collect();
+    const elapsed=now()-start;this.stats.replayed+=replayed;this.stats.worstMs=Math.max(this.stats.worstMs,elapsed);this.stats.totalMs+=elapsed;this.stats.calls++;
     return {ready,head:this.head,steps,replayed,waiting:this.head>=this.confirmed+1+this.predict};
   }
   reset(frame,state,base,{discardInputs=false}={}){if(!Number.isSafeInteger(frame)||frame<0)throw Error('Invalid recovery frame');
-    this.o.load(state);this.head=this.oldest=frame;this.present=this.o.save();this.states=new Map([[frame,this.present]]);this.used.clear();this.work=null;this.dirty=null;
+    this.o.load(state);const next=this.o.save();for(const old of this.states.values())this.retire(old);this.head=this.oldest=frame;this.publish(next);this.states=new Map([[frame,this.present]]);this.used.clear();this.work=null;this.dirty=null;
     for(const [id,m]of this.inputs){for(const f of m.keys())if(discardInputs||f<frame)m.delete(f);this.base.set(id,control(base?.[id]||ZERO));let k=frame-1;while(m.has(k+1))k++;this.known.set(id,k);}
+    this.collect();
   }
 }
 root.NetRollback=Object.freeze({Session,control,same,KEYS,ZERO});

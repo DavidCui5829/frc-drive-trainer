@@ -5,7 +5,10 @@ function glb(tris=1,extra=90000){const n=tris*3,g={asset:{version:'2.0'},buffers
 const p={kind:'dumper',mass:55,moi:6,hx:.42,hy:.43,modX:.27,modY:.28,cap:55,hop:{floor:.15,top:.6},_interior:{large:'private'},_base:{cap:48},model:'draft:d1111',key:'d1111',sub:{upKey:'NEVER SEND'},upKey:'NEVER SEND',shot:{rate:20,hubHood:[[1,20],[3,30]]}};
 const asset=await R.makeAsset(p,{num:'2910',name:'Private <robot>',upKey:'NEVER SEND'},glb());
 assert.ok(R.isKey(asset.manifest.key));assert.equal(asset.manifest.tris,1);assert.ok(!JSON.stringify(asset.manifest).includes('NEVER SEND'));assert.ok(!JSON.stringify(asset.manifest).includes('_interior'));assert.equal(asset.manifest.profile.hop.floor,.15);
-assert.equal((await R.makeAsset({...p,cap:56},{num:'2910',name:'Private <robot>'},asset.bytes)).manifest.key===asset.manifest.key,false,'profile revisions have distinct network identities');
+// A profile revision changes the base profile (_base holds the values before the net raises cap/top/height at runtime).
+assert.equal((await R.makeAsset({...p,cap:56,_base:{cap:56}},{num:'2910',name:'Private <robot>'},asset.bytes)).manifest.key===asset.manifest.key,false,'profile revisions have distinct network identities');
+// The net's runtime capacity increase is not a revision: host (net applied) and joiner (not yet) share one identity.
+assert.equal((await R.makeAsset({...p,cap:70},{num:'2910',name:'Private <robot>'},asset.bytes)).manifest.key,asset.manifest.key,'net-expanded capacity keeps the network identity');
 assert.equal((await R.makeAsset({...p},{num:'2910',name:'Private <robot>'},asset.bytes)).manifest.key,asset.manifest.key);
 await assert.rejects(R.makeAsset({...p,mass:NaN},{},asset.bytes));assert.throws(()=>R.inspectGlb(glb(350001)));assert.throws(()=>R.inspectGlb(new Uint8Array(7000001)));assert.throws(()=>R.inspectGlb(new Uint8Array(40)));
 const cacheA=new Map([[asset.manifest.key,asset]]),cacheB=new Map(),sent=[],events=[];let A,B;
