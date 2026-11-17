@@ -8,7 +8,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||und
 for(const robot of ['5829']){
   const page=await browser.newPage({viewport:{width:1000,height:560}});page.on('pageerror',e=>errs.push(robot+': '+e.message));
   await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
-  await page.addInitScript(rb=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:rb,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low',arena:false,net:true}));},robot);
+  await page.addInitScript(rb=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:rb,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low',arena:false,net:true}));},robot);
   await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
   await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FIELD3D&&LD.done,null,{timeout:200000});
   await page.evaluate(()=>closeMenu());await page.waitForTimeout(1500);

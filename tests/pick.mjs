@@ -6,7 +6,7 @@ const dir = path.resolve(process.argv[2]);const robot=process.argv[3];const pts=
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(([r])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3,uiOff:true,net:false}));},[robot]);
+await page.addInitScript(([r])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:r,field:'rebuilt',_v:3,uiOff:true,net:false}));},[robot]);
 await page.goto('file://'+dir+'/index.html');
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');await page.waitForTimeout(300);

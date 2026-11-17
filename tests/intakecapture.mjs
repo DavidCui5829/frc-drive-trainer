@@ -8,7 +8,7 @@ const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swi
 const LIBS=['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'];
 for(const robot of (process.argv[3]||'5829,9995').split(',')){const p=await b.newPage({viewport:{width:800,height:500}});
   await p.route('**/*',r=>{const u=r.request().url();for(const f of LIBS)if(u.endsWith('/'+f))return r.fulfill({path:VENDOR+'/'+f,contentType:f.endsWith('.wasm')?'application/wasm':'application/javascript'});if(/^(file|data|blob):/.test(u))return r.continue();return r.abort();});
-  await p.addInitScript(r=>localStorage.setItem('drivetrainer5829',JSON.stringify({stickCurve:'linear',robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low'})),robot);
+  await p.addInitScript(r=>localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,stickCurve:'linear',robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low'})),robot);
   await p.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await p.waitForFunction(()=>(window.__robotLoaded===true||window.__cadLoaded===true)&&FMAP.ready,null,{timeout:200000});
   await p.keyboard.press('Enter');
   R[robot]=await p.evaluate(()=>{window.__noDraw=1;const P=player,run=(s,f)=>{for(let i=0;i<4000*s;i++){__sim.step();if(f&&i%20===0&&f())return true;}return false;};

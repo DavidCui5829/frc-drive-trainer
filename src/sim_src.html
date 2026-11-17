@@ -904,7 +904,7 @@ const $=id=>document.getElementById(id);
 let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
 const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
-const DEFAULTS={gfx:'auto',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={gfx:'auto',hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -915,6 +915,11 @@ if(!S._rb1){S.netRoomRollback=true;S._rb1=1;}
    graphics switches, and the technical online / camera options are gone (fixed at their defaults; the netcode falls back to
    host snapshots by itself). Carry an older choice over once, then put the removed options back to their defaults. */
 try{const raw=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(raw.gfx===undefined)S.gfx=raw.realistic?'ultra':raw.quality==='low'?'low':raw.quality==='high'?'high':'auto';}catch(e){}
+// Second cleanup (same day): rarely changed switches are fixed at their defaults, and the three on-screen panel switches
+// become one On-screen panels choice (Minimal / Full).
+try{const raw=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(raw.hud===undefined)S.hud=raw.hudTools||raw.hudInfo||raw.hudTele?'full':'minimal';}catch(e){}
+if(!S._set3){for(const k of ['net','brownout','hpThrow','ballCount','matchAudio','stickCurve','aimAssist','eye','headTrack','teleDetail','foulToast','nameTags','frontMark','batDrain'])S[k]=DEFAULTS[k];S._set3=1;}
+S.hudTools=S.hudInfo=S.hudTele=S.hud==='full';
 if(!S._set2){for(const k of ['netPresent','netSnapCorr','netRollback','netRoomRollback','seeThru'])S[k]=DEFAULTS[k];S.netStats=!!S.perfStats;S._set2=1;}   // 2026-11-17: rollback became the default once for everyone; turning it off afterwards sticks
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
@@ -6333,46 +6338,28 @@ const SCHEMA=[
   {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
   {k:'team',l:'Team number',t:'text',rebuild:1},
   {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
-  {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
   {g:'Match',tab:'general'},
   {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive (default)'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
-  {k:'brownout',l:'Brownout',t:'check',hint:'Off: the battery still sags under load, but the robot never cuts out. On: below 6.75 V the roboRIO disables the robot until the battery recovers, as on a real robot.'},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
-  {k:'hpThrow',l:'Human players throw into the hub',t:'check',hint:'Each outpost\'s human player throws fuel into their hub while it is active (corral fuel first). With a robot of theirs waiting at the outpost they dump the chute for it instead. Off: they only feed robots.'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
-  {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
   {g:'Sound',tab:'general'},
   {k:'sound',l:'Robot sounds',t:'check',rebuild:13,hint:'Drivetrain whine, crowd, scoring and contact sounds.'},
-  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
-  {k:'stickCurve',l:'Stick response',t:'select',o:[['squared','Squared · most teams (AdvantageKit)'],['linear','Linear · CTRE and YAGSL templates'],['cubic','Cubic · finest low-speed control']],hint:'How far you push a stick against how fast the robot goes or turns. Full stick is always full speed. Squared: half stick is a quarter speed, for fine control near targets.'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
-  {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Graphics',tab:'display'},
   {k:'gfx',l:'Graphics quality',t:'select',get o(){const now=GFXL&&(S.gfx||'auto')==='auto'?' · now '+GFX_NAME[GFXL]:'';return [['auto','Auto (default)'+now],['ultra','Ultra · realistic lighting, crowd, sharpest'],['high','High'],['medium','Medium'],['low','Low · no shadows, simple shading'],['potato','Potato · lowest resolution']];},rebuild:16,hint:'Auto picks the level from your frame rate: it steps down when the game slows and back up when there is room.'},
-  {g:'Driver station view',tab:'display'},
-  {k:'fov',l:'Field of view',t:'range',min:40,max:85,step:1,u:'°'},
-  {k:'eye',l:'Eye height',t:'range',min:1.3,max:1.95,step:0.01,u:'m'},
-  {k:'headTrack',l:'Head follows robot',t:'check',hint:'Drag the view to look around; double-click to recenter.'},
-  {g:'On screen while driving',tab:'display'},
-  {k:'hudTools',l:'Tool buttons',t:'check',rebuild:12,hint:'Drill, view, station and match buttons (top right). Off: set these up in the menu (Esc) before you start.'},
-  {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
-  {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
-  {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
-  {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
+  {k:'fov',l:'Driver station field of view',t:'range',min:40,max:85,step:1,u:'°'},
+  {g:'On screen',tab:'display'},
+  {k:'hud',l:'On-screen panels',t:'select',o:[['minimal','Minimal (default)'],['full','Full · tool buttons, drill and shot panel, speed and battery']],rebuild:17,hint:'Minimal keeps just the score bar and what the drill needs.'},
   {k:'perfStats',l:'Performance and network stats',t:'check',hint:'Frame rate, frame time, simulation and drawing time, and online: ping, lost updates and corrections to your robot.'},
-  {k:'frontMark',l:'Green front marker',t:'check'},
   {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
-  {k:'batDrain',l:'Battery drains',t:'check',hint:'Off: the battery stays fully charged, so it drives the same all match; the voltage still dips while the motors pull hard. On: the battery runs down as you drive (about 0.18 V for every amp-hour used), as a real one does. Every match starts on a fresh battery either way.'},
-  {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (when Battery drains is on).'},
   {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V. For 5829, 9995 and the MK5n base; a robot made in the Robot Builder uses its own drivetrain\'s speed.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
@@ -6395,7 +6382,7 @@ const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
-  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='perfStats')S.netStats=!!v;saveS();if(typeof lbFixState==='function')lbFixState();
+  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
@@ -6406,6 +6393,7 @@ function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&O
   if(f.rebuild===13)syncToggles();
   if(f.rebuild===14)applyVolume();
   if(f.rebuild===15)refreshRobotShadows();
+  if(f.rebuild===17)applyHud();
   if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}
   if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

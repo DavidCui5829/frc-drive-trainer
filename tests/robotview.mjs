@@ -6,7 +6,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(([r,real])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3,uiOff:true,net:false,realistic:real}));},[robot,process.env.REAL==='1']);
+await page.addInitScript(([r,real])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:r,field:'rebuilt',_v:3,uiOff:true,net:false,realistic:real}));},[robot,process.env.REAL==='1']);
 await page.goto('file://'+dir+'/index.html');
 await page.waitForFunction(()=>(window.__robotLoaded===true||(window.__cadLoaded===true&&typeof robotUsesCad==='function'&&robotUsesCad(RP)))&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');await page.waitForTimeout(400);await page.addStyleTag({content:'#pausedTag,#toast{display:none!important}'});

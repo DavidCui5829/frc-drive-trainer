@@ -7,7 +7,7 @@ const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 400 } });const errs=[];page.on('pageerror',e=>errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,askedName:true,alliance:'blue',quality:'low',net:false}));});
+await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:'5829',field:'rebuilt',_v:3,askedName:true,alliance:'blue',quality:'low',net:false}));});
 await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:240000});
 const R=await page.evaluate(()=>{closeMenu();startFromMenu('free');window.__noDraw=1;const P=player,out={};const run=sec=>{for(let i=0;i<4000*sec;i++)__sim.step();};
   // centre under the roof, and half under it at either end of the trench (the hood end under the roof)
