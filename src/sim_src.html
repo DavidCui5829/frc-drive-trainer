@@ -904,13 +904,23 @@ const $=id=>document.getElementById(id);
 let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
 const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
-const DEFAULTS={robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={gfx:'auto',hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
-if(!S._rb1){S.netRoomRollback=true;S._rb1=1;}   // 2026-11-17: rollback became the default once for everyone; turning it off afterwards sticks
+if(!S._rb1){S.netRoomRollback=true;S._rb1=1;}
+/* 2026-11-17 settings cleanup: one Graphics quality (Auto / Ultra / High / Medium / Low / Potato) replaces the separate
+   graphics switches, and the technical online / camera options are gone (fixed at their defaults; the netcode falls back to
+   host snapshots by itself). Carry an older choice over once, then put the removed options back to their defaults. */
+try{const raw=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(raw.gfx===undefined)S.gfx=raw.realistic?'ultra':raw.quality==='low'?'low':raw.quality==='high'?'high':'auto';}catch(e){}
+// Second cleanup (same day): rarely changed switches are fixed at their defaults, and the three on-screen panel switches
+// become one On-screen panels choice (Minimal / Full).
+try{const raw=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(raw.hud===undefined)S.hud=raw.hudTools||raw.hudInfo||raw.hudTele?'full':'minimal';}catch(e){}
+if(!S._set3){for(const k of ['net','brownout','hpThrow','ballCount','matchAudio','stickCurve','aimAssist','eye','headTrack','teleDetail','foulToast','nameTags','frontMark','batDrain'])S[k]=DEFAULTS[k];S._set3=1;}
+S.hudTools=S.hudInfo=S.hudTele=S.hud==='full';
+if(!S._set2){for(const k of ['netPresent','netSnapCorr','netRollback','netRoomRollback','seeThru'])S[k]=DEFAULTS[k];S.netStats=!!S.perfStats;S._set2=1;}   // 2026-11-17: rollback became the default once for everyone; turning it off afterwards sticks
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
 if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
@@ -4918,7 +4928,7 @@ function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.mat
    vertex, the 168-triangle balls looked blotchy in a hopper's shade) and the robots' clear plastic (its sheen needs it) */
 /* Graphics: Low (fastest) draws these with the simple shading too; Auto and High with this one (switched live, pbrSync) */
 const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>PBR_STATE!==false;   // decided once a frame (pbrSync) from the main player's setting, not whichever driver's context is current
-function pbrSync(){const M=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c&&SPLIT.c[0]&&typeof CUR!=='undefined'&&CUR!==SPLIT.c[0]?SPLIT.c[0].S:S,on=(M&&M.quality)!=='low'&&!(QUAL.simple&&(M&&M.quality||'auto')==='auto');   /* Auto: simple shading once the lowest resolution still is not fast enough */if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}
+function pbrSync(){const M=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c&&SPLIT.c[0]&&typeof CUR!=='undefined'&&CUR!==SPLIT.c[0]?SPLIT.c[0].S:S,on=(M&&M.quality)!=='low';   /* Low and Potato graphics: simple shading */if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}
   if(!on)scene.traverse(o=>{const g=o.isMesh&&o.userData.fieldPBR&&o.geometry;if(g&&!g.attributes.normal&&g.attributes.position)g.computeVertexNormals();});}   /* the simple shading lights per vertex from stored normals: the field's flat CAD meshes have none (black without) */   // the simple shader cannot take an environment map
 function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);PBR_MATS.push(m);
   const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
@@ -5728,8 +5738,12 @@ function updateCameraInner(dt){topHide(camMode==='top');
     const red=S.alliance==='red',bx=(red?1:-1)*(look.chaseFront?-1:1);
     // always the same offset; when the hub or the tower is between the camera and the robot, that part of the field is
     // drawn see-through (CUT) instead of the camera moving
-    camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
-    chaseCut([P.x+bx*CHASE.back,P.y,CHASE.h],[P.x,P.y,0.35]);
+    // ...except at an end wall: the camera stays at most CHASE.over past the wall line (just over the alliance wall), and
+    // rises as it comes in, so it looks down over the wall instead of through the driver stations from behind them. A
+    // fixed function of where the robot is (no easing): in the open the offset never changes.
+    const room=bx>0?L+CHASE.over-P.x:P.x+CHASE.over,back=clamp(room,CHASE.minBack,CHASE.back),h=CHASE.h+(CHASE.back-back)*CHASE.rise;
+    camera.position.copy(fp(P.x+bx*back,P.y,h));camera.up.set(0,1,0);camera.lookAt(fp(P.x-bx*CHASE.ahead,P.y,0));
+    chaseCut([P.x+bx*back,P.y,h],[P.x,P.y,0.35]);
     const cf=CHASE.fov;if(camera.fov!==cf){camera.fov=cf;camera.updateProjectionMatrix();}return;
   }
   if(camera.fov!==S.fov){camera.fov=S.fov;camera.updateProjectionMatrix();}
@@ -5975,16 +5989,32 @@ let snFirst=false;
 function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||o.userData.fieldPBR&&pbrOn()||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
-const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0};
+const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0,bad:0};
 function applyPR(pr){QUAL.pr=pr;renderer.setPixelRatio(pr);resize();}
-function adaptQuality(dt){if(!LD.done||performance.now()-LD.doneT<3000)return;const q=S.quality||'auto';if(q==='high'){if(QUAL.pr!==QUAL.max)applyPR(QUAL.max);return;}if(q==='low'){if(QUAL.pr!==Math.min(1,QUAL.max*0.75))applyPR(Math.min(1,QUAL.max*0.75));return;}
+/* Graphics quality levels. Auto starts from the level it settled on last time (High the first time), drops one level after
+   two seconds under ~48 FPS and climbs back after eight seconds over ~57 FPS (never into Ultra, never again soon after a climb
+   that did not hold: the picture flashed when the resolution see-sawed on machines near the limit). */
+const GFX_P={ultra:{realistic:true,shadows:true,robotShadow:'detailed',arena:true,quality:'high',pr:2},
+  high:{realistic:false,shadows:true,robotShadow:'detailed',arena:false,quality:'high',pr:1.5},
+  medium:{realistic:false,shadows:true,robotShadow:'block',arena:false,quality:'high',pr:1},
+  low:{realistic:false,shadows:false,robotShadow:'block',arena:false,quality:'low',pr:0.75},
+  potato:{realistic:false,shadows:false,robotShadow:'block',arena:false,quality:'low',pr:0.5}};
+const GFX_ORDER=['potato','low','medium','high','ultra'],GFX_NAME={ultra:'Ultra',high:'High',medium:'Medium',low:'Low',potato:'Potato'};
+let GFXL=null;
+function gfxStart(){const a=S._gfxAuto;return S.gfx&&S.gfx!=='auto'&&GFX_P[S.gfx]?S.gfx:GFX_P[a]&&a!=='ultra'?a:'high';}
+function gfxApply(level){const P=GFX_P[level];if(!P)return;GFXL=level;let real=false,robot=false;
+  const T=[S];if(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c[0]&&SPLIT.c[0].S!==S)T.push(SPLIT.c[0].S);
+  for(const t of T){if(t.realistic!==P.realistic||t.shadows!==P.shadows)real=true;if(t.robotShadow!==P.robotShadow)robot=true;
+    Object.assign(t,{realistic:P.realistic,shadows:P.shadows,robotShadow:P.robotShadow,arena:P.arena,quality:P.quality});}
+  if(real)applyRealistic();if(robot&&typeof refreshRobotShadows==='function')refreshRobotShadows();
+  const pr=Math.min(QUAL.max,P.pr);if(QUAL.pr!==pr)applyPR(pr);pbrSync();if((S.gfx||'auto')==='auto')S._gfxAuto=level;saveS();}
+function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto';
+  if(want!=='auto'){if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
+  if(!LD.done||performance.now()-LD.doneT<3000)return;
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
-  // a step up that drops the frame rate again within 8 s does not happen again (the resolution see-sawed every few seconds
-  // on a machine near the limits, and each change flashed the picture)
-  const now2=performance.now();
-  if(fps<45&&QUAL.pr<=0.61&&!QUAL.simple){QUAL.simple=true;QUAL.good=0;return;}
-  if(fps<48&&QUAL.pr>0.6){if(QUAL.upT&&now2-QUAL.upT<8000)QUAL.lock=true;applyPR(Math.max(0.6,+(QUAL.pr-0.25).toFixed(2)));QUAL.good=0;}
-  else if(fps>57){if(++QUAL.good>=3&&QUAL.pr<QUAL.max&&!QUAL.lock){applyPR(Math.min(QUAL.max,+(QUAL.pr+0.25).toFixed(2)));QUAL.upT=now2;QUAL.good=0;}}else QUAL.good=0;}
+  const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf('high'),calm=now-(QUAL.changed||0)>3000;
+  if(fps<48){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
+  else{QUAL.bad=0;if(fps>57){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);
 
@@ -5996,7 +6026,7 @@ function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planTask=null
   cycleState=null;
   if(m==='gates'){gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps||[]};}
   resetPlayerKeep();if(m==='snaps'){const z=snapZone();player.x=z.x;player.y=z.y;}if(m==='cycles')startCycles(match.on);buildDrillVisuals();if(piecesOn){spawnBalls();rebuildBallMesh();}}
-const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62};
+const CHASE={back:3.0,h:2.7,ahead:0.9,fov:62,over:0.6,minBack:0.6,rise:0.75};
 /* where the solid field is: a 10 cm grid of the field model (clear polycarbonate left out), built once when it is first
    needed. camClear walks a line in 5 cm steps and returns the fraction of it that is clear (1: nothing in the way). The
    chase camera no longer uses it (it stays put and the field goes see-through, CUT); tests/chasecam.mjs uses it to
@@ -6304,7 +6334,7 @@ function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classLis
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
   let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
-  for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
+  for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
 function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
@@ -6319,56 +6349,28 @@ const SCHEMA=[
   {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
   {k:'team',l:'Team number',t:'text',rebuild:1},
   {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
-  {k:'net',l:'Hopper net (team robots)',t:'check',rebuild:10,hint:'A cargo net across the open top of the hopper (5829: the whole top; 9995: the gap between the top cover and the intake plate). Fuel can pile above the walls, but while it bulges the net the robot is too tall for the trench.'},
   {g:'Match',tab:'general'},
   {k:'autoMode',l:'Practice match AUTO (0:20)',t:'select',o:[['drive','I drive (default)'],['pp','My PathPlanner auto (Autos screen)']],hint:'The alliance that scores more fuel in AUTO has its hub OFF in Shift 1 (manual 6.4).'},
   {k:'pieces',l:'Game pieces on the field',t:'check',rebuild:13},
-  {k:'brownout',l:'Brownout',t:'check',hint:'Off: the battery still sags under load, but the robot never cuts out. On: below 6.75 V the roboRIO disables the robot until the battery recovers, as on a real robot.'},
   {k:'defender',l:'Defender robot',t:'check',rebuild:13,hint:'An AI robot that plays defense on you (skill and speed under Driving).'},
-  {k:'hpThrow',l:'Human players throw into the hub',t:'check',hint:'Each outpost\'s human player throws fuel into their hub while it is active (corral fuel first). With a robot of theirs waiting at the outpost they dump the chute for it instead. Off: they only feed robots.'},
   {k:'fuelCount',l:'Fuel on the field (REBUILT)',t:'range',min:48,max:456,step:12,u:'',rebuild:3},
-  {k:'ballCount',l:'Game pieces (practice field)',t:'range',min:0,max:80,step:1,u:'',rebuild:3},
   {g:'Sound',tab:'general'},
   {k:'sound',l:'Robot sounds',t:'check',rebuild:13,hint:'Drivetrain whine, crowd, scoring and contact sounds.'},
-  {k:'matchAudio',l:'Match sounds (FRC field audio)',t:'check',hint:'Start, end of auto, shift changes, 30 s warning, end of match and results.'},
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
-  {k:'stickCurve',l:'Stick response',t:'select',o:[['squared','Squared · most teams (AdvantageKit)'],['linear','Linear · CTRE and YAGSL templates'],['cubic','Cubic · finest low-speed control']],hint:'How far you push a stick against how fast the robot goes or turns. Full stick is always full speed. Squared: half stick is a quarter speed, for fine control near targets.'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
-  {k:'aimAssist',l:'Aim aids',t:'check',hint:'Laser in the Aim drill and the dumper sweet-spot arc in Free drive. A crutch: turn it off once you can aim by eye.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Graphics',tab:'display'},
-  {k:'realistic',l:'Realistic graphics',t:'check',rebuild:11,hint:'Ambient occlusion, bloom on the hub lights, anti-aliasing, sharper shadows redrawn every frame and a light arena haze. Needs a decent GPU; Graphics: Auto still lowers resolution if the frame rate drops.'},
-  {k:'shadows',l:'Shadows',t:'check',rebuild:11,hint:'Off: nothing casts a shadow (robots, fuel, field). Faster on weak computers and Chromebooks.'},
-  {k:'seeThru',l:'See through what is in the way',t:'select',o:[['chase','Chase view (default)'],['all','All views (driver station too)'],['off','Off']],hint:'A hub, tower, trench, outpost or depot standing between the camera and your robot is left out of the picture so the robot always shows. All views: also from the driver station, where the real field would block your view.'},
-  {k:'quality',l:'Graphics',t:'select',o:[['auto','Auto (keeps the frame rate up)'],['high','High (full resolution)'],['low','Low (fastest)']],hint:'Auto lowers render resolution when the FPS drops below about 48.'},
-  {k:'arena',l:'Arena crowd, staff & big screen',t:'check',hint:'Turn off on slower laptops.'},
-  {g:'Driver station view',tab:'display'},
-  {k:'fov',l:'Field of view',t:'range',min:40,max:85,step:1,u:'°'},
-  {k:'eye',l:'Eye height',t:'range',min:1.3,max:1.95,step:0.01,u:'m'},
-  {k:'headTrack',l:'Head follows robot',t:'check',hint:'Drag the view to look around; double-click to recenter.'},
-  {g:'On screen while driving',tab:'display'},
-  {k:'hudTools',l:'Tool buttons',t:'check',rebuild:12,hint:'Drill, view, station and match buttons (top right). Off: set these up in the menu (Esc) before you start.'},
-  {k:'hudInfo',l:'Drill and shot panel',t:'check',rebuild:12,hint:'Top left: drill info, fuel in the robot, shot status.'},
-  {k:'hudTele',l:'Speed and battery',t:'check',rebuild:12,hint:'Bottom left.'},
-  {k:'teleDetail',l:'Detailed telemetry',t:'check',hint:'Module view, heading, current, rotation rate, FPS, hood and flywheel numbers. Off keeps just speed, battery and fuel.'},
-  {k:'foulToast',l:'Referee flags and pin count',t:'check',hint:'Over the robots, like a referee: the 1-2-3 PIN count over a robot that is pinning an opponent, and a flag in the colour of the alliance that fouled (MINOR / MAJOR and the rule) over the robot that broke it. Fouls are called in splitscreen and online; in matches their points still count on the results screen.'},
-  {k:'nameTags',l:'Name tags online',t:'check',hint:'Each other driver\'s name over their robot in an online match, in their alliance colour.'},
-  {k:'perfStats',l:'Performance stats',t:'check',hint:'A small panel at the top left: frame rate, frame time (average and worst in the last second), simulation and drawing time per frame, draw calls, triangles and render resolution.'},
-  {k:'robotShadow',l:'Robot shadows',t:'select',o:[['block','Blocky (faster)'],['detailed','Detailed']],rebuild:15,hint:'Blocky uses a few solid shadow shapes for the chassis and moving mechanisms. The robot model and fuel shadows stay detailed.'},
-  {k:'netPresent',l:'Other robots where they are now (online)',t:'check',hint:'On: every other robot is drawn where it is now, carried forward from the host by what its driver is asking for (small corrections are smoothed). Off: robots away from yours are drawn a moment in the past, between two updates from the host (smoother, a little behind).'},
-  {k:'netSnapCorr',l:'FRS-style corrections to my robot (online, to try)',t:'check',hint:'On (FRS): when the host corrects your robot, its physics moves at once and only the drawn robot eases over. Off (default): the physics eases over about 0.1 s. Measured: on, pushing another robot made your robot jump up to 4.4 cm in one frame (off: 2.1 cm); driving alone both look the same.'},
-  {k:'netRoomRollback',l:'Rollback netcode (host / room leader)',t:'check',hint:'On (default): every driver runs the match from everyone\'s controls, so other robots react without delay; late controls are rewound and re-run. If a computer cannot keep up, the room switches to host snapshots by itself. Off: the host runs the match and sends snapshots. Online AUTO stays manual.'},
-  {k:'netRollback',l:'Rollback other robots (online, experimental)',t:'check',hint:'On: every other robot is re-run from each host update to now through the full drivetrain physics with what its robot code is commanding, and it pushes back on your robot on your screen (as FRS does). Off (default): other robots are carried to now by a simpler model. Measured with one other robot: on, the worst 5 % of drawn positions were 18 cm off instead of 31-43 cm, the typical one about the same (5-6 cm); it costs 2-3 ms of each frame per other robot instead of 0.4 ms for all of them, with a 50-60 ms hitch now and then.'},
-  {k:'netStats',l:'Network stats (online)',t:'check',hint:'A small panel at the bottom left in online rooms: ping, jitter, lost updates, direct or relay, data per second, frame rate and work time, corrections to your robot.'},
-  {k:'frontMark',l:'Green front marker',t:'check'},
+  {k:'gfx',l:'Graphics quality',t:'select',get o(){const now=GFXL&&(S.gfx||'auto')==='auto'?' · now '+GFX_NAME[GFXL]:'';return [['auto','Auto (default)'+now],['ultra','Ultra · realistic lighting, crowd, sharpest'],['high','High'],['medium','Medium'],['low','Low · no shadows, simple shading'],['potato','Potato · lowest resolution']];},rebuild:16,hint:'Auto picks the level from your frame rate: it steps down when the game slows and back up when there is room.'},
+  {k:'fov',l:'Driver station field of view',t:'range',min:40,max:85,step:1,u:'°'},
+  {g:'On screen',tab:'display'},
+  {k:'hud',l:'On-screen panels',t:'select',o:[['minimal','Minimal (default)'],['full','Full · tool buttons, drill and shot panel, speed and battery']],rebuild:17,hint:'Minimal keeps just the score bar and what the drill needs.'},
+  {k:'perfStats',l:'Performance and network stats',t:'check',hint:'Frame rate, frame time, simulation and drawing time, and online: ping, lost updates and corrections to your robot.'},
   {g:'Robot',tab:'robot'},
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
-  {k:'batDrain',l:'Battery drains',t:'check',hint:'Off: the battery stays fully charged, so it drives the same all match; the voltage still dips while the motors pull hard. On: the battery runs down as you drive (about 0.18 V for every amp-hour used), as a real one does. Every match starts on a fresh battery either way.'},
-  {k:'_batt',l:'Battery',t:'action',b:'Fresh battery',hint:'Swap in a fully charged battery (when Battery drains is on).'},
   {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V. For 5829, 9995 and the MK5n base; a robot made in the Robot Builder uses its own drivetrain\'s speed.'},
   {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
@@ -6385,13 +6387,13 @@ const SCHEMA=[
   {k:'_padmap',t:'padmap'},
 ];
 let setTab='general',rebindA=null;
-const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics: Auto lowers the resolution when the frame rate drops.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
+const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
 const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold)'],['LT','Intake (hold)'],['RB','Outtake'],['LB','Retract intake'],['A','X-brake'],['B','Point wheels'],['X','Reset robot'],['Y','Hide UI'],['Back','Change view'],['Start','Restart match / reset'],['D-pad ↓','Reset heading'],['D-pad ← / →','Driver station 1–3']];
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
-  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;saveS();if(typeof lbFixState==='function')lbFixState();
+  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
@@ -6402,6 +6404,8 @@ function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&O
   if(f.rebuild===13)syncToggles();
   if(f.rebuild===14)applyVolume();
   if(f.rebuild===15)refreshRobotShadows();
+  if(f.rebuild===17)applyHud();
+  if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}
   if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}

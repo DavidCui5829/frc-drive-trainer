@@ -8,7 +8,7 @@ const rob = process.argv[3] || '5829';
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const errs=[];const page=await browser.newPage({ viewport:{ width:640, height:400 } });page.on('pageerror',e=>errs.push(e.message));
 await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
-await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({stickCurve:'linear',robot:r,_v:3,field:'rebuilt',alliance:'blue',quality:'low'}));},rob);
+await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,stickCurve:'linear',robot:r,_v:3,field:'rebuilt',alliance:'blue',quality:'low'}));},rob);
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:200000});
 const R=await page.evaluate(()=>{closeMenu();const P=player;const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f)f();}};
   const hit=(stick)=>{spawnBalls();balls.length=0;const o={x:8.6,y:0.66,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'floor'};balls.push(o);rebuildBallMesh();

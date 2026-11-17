@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-await page.addInitScript(([r,real])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,field:'rebuilt',_v:3,uiOff:true,net:false,realistic:real}));},[robot,process.env.REAL==='1']);
+await page.addInitScript(([r,real])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:r,field:'rebuilt',_v:3,uiOff:true,net:false,realistic:real}));},[robot,process.env.REAL==='1']);
 await page.addInitScript(([tg,dd])=>{window.__TGT=tg?JSON.parse(tg):null;window.__D=+dd||0;},[process.env.TGT||'',process.env.D||'']);
 await page.addInitScript(([h,sl,t,nh])=>{window.__HOOD=+h;window.__SLIDE=+sl;window.__TUR=!!t;window.__NOHOOD=!!nh;},[process.env.HOOD||0,process.env.SLIDE??1,process.env.TURRET||'',process.env.NOHOOD||'']);
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});

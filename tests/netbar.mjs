@@ -11,7 +11,7 @@ const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-u
 for(const robot of ['5829','9995']){
   const page = await browser.newPage({ viewport: { width: 640, height: 400 } });page.on('pageerror',e=>errs.push(robot+': '+e.message));
   await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
-  await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',net:true}));},robot);
+  await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:r,_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',net:true}));},robot);
   await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
   await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&FMAP.sdfTr&&LD.done,null,{timeout:150000});
   await page.keyboard.press('Enter');await page.keyboard.press('p');await page.evaluate(seed=>{closeMenu();paused=true;let state=seed;Math.random=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296;},+(process.argv[3]||5829));
