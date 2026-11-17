@@ -24,7 +24,11 @@ try{
     fuel:balls.map(o=>[o.st,o.x,o.y,o.z,o.vx,o.vy,o.vz,o.hx,o.hy,o.hz,o.hvx,o.hvy,o.hvz,o.ft,o.hubT,o.own?contexts.findIndex(c=>c.RS===o.own):-1]),score:[GAME.score.blue,GAME.score.red,GAME.shotsFired],seed:simSeed,tick});
   const ownership=()=>contexts.every(c=>[...c.RS.hb,...c.RS.feedQ,...c.RS.intakeQ].every(o=>balls.includes(o)&&o.own===c.RS))&&balls.every(o=>!o.own||contexts.some(c=>c.RS===o.own));
   try{
-   const before=simSave();const cold=[];for(let i=0;i<16000;i++){step();if(i%800===799)cold.push(values());}simLoad(before);
+   const before=simSave();
+   // Restore must remove future-only properties and restore missing properties without replacing live roots.
+   const expectedX=contexts[0].player.x;contexts[0].player.futureOnly={x:1};delete contexts[0].player.x;simLoad(before);
+   const rootShapeRestored=!Object.hasOwn(contexts[0].player,'futureOnly')&&Object.is(contexts[0].player.x,expectedX);
+   const cold=[];for(let i=0;i<16000;i++){step();if(i%800===799)cold.push(values());}simLoad(before);
    const liveAnchors=contexts.every((c,i)=>[c.player,c.RS,c.battery,c.stick].every((r,j)=>r===anchors[i][j]));const aliases=ownership();
    // Texture/audio/UI randomness is allowed between the two runs.
    for(let i=0;i<1000;i++)Math.random();const warm=[];for(let i=0;i<16000;i++){step();if(i%800===799)warm.push(values());}
@@ -34,11 +38,11 @@ try{
    simLoad(middle);for(let i=0;i<12800;i++)step();const middleExact=finish===JSON.stringify(values());
    const finalAliases=ownership();const latest=simSave();let layoutRejected=false;B.S.robot='mk5n';try{simLoad(latest);}catch{layoutRejected=true;}finally{B.S.robot='5829';}
    const traceHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(cold))))).map(n=>n.toString(16).padStart(2,'0')).join('');
-   return {traceHash,exact,middleExact,liveAnchors,aliases,finalAliases,layoutRejected,held,shots,fuel:balls.length,robots:contexts.length,moved:Math.hypot(contexts[0].player.x-2.6,contexts[0].player.y-3.5),firstDiff:exact?-1:cold.findIndex((v,i)=>JSON.stringify(v)!==JSON.stringify(warm[i]))};
+   return {traceHash,exact,middleExact,rootShapeRestored,liveAnchors,aliases,finalAliases,layoutRejected,held,shots,fuel:balls.length,robots:contexts.length,moved:Math.hypot(contexts[0].player.x-2.6,contexts[0].player.y-3.5),firstDiff:exact?-1:cold.findIndex((v,i)=>JSON.stringify(v)!==JSON.stringify(warm[i]))};
   }finally{pollInput=originalPoll;ONL.role=null;}
  });
  console.log(JSON.stringify(result));assert.ok(result.exact,'cold/warm room runs must be identical');assert.ok(result.middleExact,'a mid-match rewind must reproduce the finish');
- for(const k of ['liveAnchors','aliases','finalAliases','layoutRejected'])assert.ok(result[k],k);assert.equal(result.robots,2);assert.ok(result.fuel>=24);assert.ok(result.moved>.1);assert.ok(result.shots>0,'actually exercise shot spread and feed timing');assert.deepEqual(errors,[]);
+ for(const k of ['rootShapeRestored','liveAnchors','aliases','finalAliases','layoutRejected'])assert.ok(result[k],k);assert.equal(result.robots,2);assert.ok(result.fuel>=24);assert.ok(result.moved>.1);assert.ok(result.shots>0,'actually exercise shot spread and feed timing');assert.deepEqual(errors,[]);
  replicas.push(result);await page.close();}
  assert.equal(replicas[0].traceHash,replicas[1].traceHash,'two isolated browser pages must produce the same complete trace');
  console.log('PASS two isolated pages, exact room restore, mid-match replay, separate randomness and live fuel ownership ERRORS []');

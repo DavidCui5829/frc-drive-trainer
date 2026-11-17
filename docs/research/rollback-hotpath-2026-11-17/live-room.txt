@@ -1,0 +1,6 @@
+ROOMS [{"head":276,"confirmed":275,"oldest":244,"stats":{"rewinds":3,"replayed":6,"advanced":276,"expired":0,"yields":0,"worstMs":46.900000005960464,"totalMs":1010.7000000476837,"calls":326},"mismatches":0,"recoveries":0,"shots":16,"held":0,"fuel":24,"wire":{"sent":280,"dropped":40,"fast":238,"reliable":15},"phase":"running"},{"head":276,"confirmed":273,"oldest":244,"stats":{"rewinds":2,"replayed":8,"advanced":276,"expired":0,"yields":2,"worstMs":37.80000000447035,"totalMs":1011.3000000193715,"calls":329},"mismatches":0,"recoveries":0,"shots":16,"held":0,"fuel":24,"wire":{"sent":181,"dropped":25,"fast":155,"reliable":3},"phase":"running"}]
+FRAME 270 HASHES ["5839cd1d","5839cd1d"]
+BLACKOUT {"head":357,"neutral":81,"suspended":[1],"phase":"running"}
+RESUME {"end":[{"head":412,"confirmed":410,"recoveries":0,"mismatches":0,"neutral":95},{"head":412,"confirmed":408,"recoveries":1,"mismatches":0,"neutral":95}],"frame":405,"hashes":["d90586d7","d90586d7"]}
+PASS second-epoch blackout resumes using the same driver contexts ERRORS []
+PASS full-room rollback over real room protocol with loss, jitter and reordered inputs: matching confirmed robot/fuel/shooting states ERRORS []

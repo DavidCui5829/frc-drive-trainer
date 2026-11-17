@@ -1,5 +1,5 @@
 {
-  "git": {"deploymentEnabled": {"codex/frs-netcode-integration": false}},
+  "git": {"deploymentEnabled": {"codex/frs-netcode-integration": false, "codex/rollback-hotpath": false}},
   "cleanUrls": true,
   "headers": [
     {

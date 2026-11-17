@@ -38,3 +38,23 @@ console.log('PASS room deadlines: stalled open socket, busy-host grace, continuo
 // Input delay covers the slowest driver-to-driver trip through the host, 1-3 frames.
 assert.equal([g.netRoomDelayFor([]),g.netRoomDelayFor([20]),g.netRoomDelayFor([40,30]),g.netRoomDelayFor([90,70,10]),g.netRoomDelayFor([400,300])].join(),'1,1,3,3,3');
 console.log('PASS input delay choice ERRORS []');
+// Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
+// snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
+for(const oldRow of [9000,[1,2,'snapshot']]){
+ const reused={...driver,rbRow:oldRow},next={epoch:'next',session:world(),suspended:new Set([2])};
+ g.netRoomResume(next,reused,[[0,.4,0,0,0,0,0,0,0,0,0]]);
+ assert.ok(next.resumeAt.get(2)>0,'a fresh match can resume from frame zero');assert.equal(reused.rbRow,oldRow,'snapshot prediction state is untouched');
+ assert.equal(next.resumeRows.get(2),0);
+ const another={epoch:'another',session:world(),suspended:new Set([2])};g.netRoomResume(another,reused,[[0,.4,0,0,0,0,0,0,0,0,0]]);
+ assert.ok(another.resumeAt.has(2),'restarting again resets the watermark again');
+}
+// Invalid or expired packet rows cannot poison the fresh-input watermark and block future genuine controls.
+{const next={epoch:'invalid',session:world(),suspended:new Set([2])};
+ for(const rows of [[[Number.MAX_SAFE_INTEGER,.4,0,0,0,0,0,0,0,0,0]],[[2]],[[2,NaN,0,0,0,0,0,0,0,0,0]],Array.from({length:17},()=>[1,.4,0,0,0,0,0,0,0,0,0])])g.netRoomResume(next,driver,rows);
+ assert.equal(next.resumeAt,undefined);assert.equal(next.resumeRows?.size||0,0);
+ g.netRoomResume(next,driver,[[0,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
+console.log('PASS resume across restarted matches, snapshot-state isolation and invalid-frame rejection ERRORS []');
+{const session=world();session.reset(100,{x:0,v:0},null,{discardInputs:true});const next={epoch:'recovered',session,suspended:new Set([2])};
+ g.netRoomResume(next,driver,[[99,.4,0,0,0,0,0,0,0,0,0]]);assert.equal(next.resumeAt,undefined);
+ g.netRoomResume(next,driver,[[100,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
+console.log('PASS expired resume rows cannot advance the recovered epoch watermark ERRORS []');

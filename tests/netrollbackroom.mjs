@@ -56,5 +56,13 @@ try{
  for(const p of pages)await p.waitForFunction(f=>NETROOM.session.confirmed>=f-1&&(!NETROOM.session.work||NETROOM.session.work.start>=f)&&(NETROOM.session.dirty==null||NETROOM.session.dirty>=f),endFrame,{timeout:10000});
  const endHashes=[];for(const p of pages)endHashes.push(await p.evaluate(f=>{const s=NETROOM.session.states.get(f);return s&&NetState.checksum(s);},endFrame));
  console.log('RESUME',JSON.stringify({end,frame:endFrame,hashes:endHashes}));assert.ok(endHashes[0]);assert.equal(endHashes[0],endHashes[1],'fresh controls resume into the same authoritative world');assert.deepEqual(errors,[]);
+ // Start another epoch with the same driver contexts, then lose inputs again. Frame zero in the new match
+ // must not be rejected because a driver already reached hundreds of frames in the previous match.
+ const previousEpoch=await A.evaluate(()=>NETROOM.epoch);
+ assert.ok(await A.evaluate(()=>netRoomStart({resetMatch:false})));
+ for(const p of pages)await p.waitForFunction(ep=>NETROOM?.phase==='running'&&NETROOM.epoch!==ep&&NETROOM.session.head>5,previousEpoch,{timeout:90000});
+ await B.evaluate(()=>{__dropInputs=true;});await A.waitForFunction(()=>NETROOM.suspended?.has(1),null,{timeout:10000});
+ await B.evaluate(()=>{__dropInputs=false;__drive={lx:.4,ly:-.3,rx:.2};});await A.waitForFunction(()=>!NETROOM.suspended.has(1),null,{timeout:15000});
+ console.log('PASS second-epoch blackout resumes using the same driver contexts ERRORS []');assert.deepEqual(errors,[]);
  console.log('PASS full-room rollback over real room protocol with loss, jitter and reordered inputs: matching confirmed robot/fuel/shooting states ERRORS []');
 }finally{closing=true;for(const p of pages)await p.evaluate(()=>{netRoomStop();ONL.host=null;ONL.role=null;__conn.open=false;netBgClock(false);}).catch(()=>{});await browser.close();}

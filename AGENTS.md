@@ -9,3 +9,4 @@
 - No added hosting/service costs or removed gameplay features.
 - Keep `docs/NETCODE_REWRITE.md` and the task handoff current, including test results
   and what remains unverified. Follow `docs/DEVELOPMENT_STANDARDS.md`.
+

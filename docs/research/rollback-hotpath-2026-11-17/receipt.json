@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-17",
+  "branch": "codex/rollback-hotpath",
+  "base": "0628ce0be7c4466bf94168c82015d9cb6b2fe27c",
+  "delivery": "Separate GitHub branch; no main merge or deployments; rollback remains opt-in",
+  "confirmed_fix": "Resume watermark belongs to room epoch instead of persistent snapshot-predictor rbRow; fresh frame zero after restart can resume",
+  "validation": {
+    "build": "passed",
+    "numeric_checks": {
+      "count": 12,
+      "status": "all passed; logs in units/"
+    },
+    "six_drivers_456_fuel": "217 rewinds, 1041 replayed frames, exact baseline/candidate hash e51b11cd",
+    "room_restore": "two isolated pages, 16 shots, exact mid-match replay, missing/extra root fields and live aliases",
+    "live_protocol": "loss/jitter, matching confirmed hashes, blackout/resume repeated across two epochs",
+    "dedicated_ws": "472 fuel; zero natural recoveries; injected desync detected and recovered",
+    "intake_obstacles": "driver/auto, disable, wall/other robot, clear/release, chassis unchanged",
+    "legacy_collisions": "passed: straight/offset pushing and opposing drivers under packet loss/jitter; existing spin, correction and pose thresholds unchanged"
+  },
+  "timing": {
+    "method": "warmed alternating A/B, three trials per variant, same browser and six-driver saved state; timing not a pass threshold",
+    "whole_frame_ms": {
+      "baseline": 15.15,
+      "queries_only": 15.53,
+      "candidate": 15.08
+    },
+    "restore_ms": {
+      "baseline": 1.895,
+      "candidate": 1.71
+    },
+    "conclusion": "No meaningful overall FPS/latency improvement established; six-driver real-time replay remains unresolved"
+  },
+  "source_sha256": {
+    "src/sim_src.html": "3b2eabdc4467a4a8f134769109773498146a5c36c318abd2a50dc42dbdfe58dd",
+    "src/net_rollback_room.js": "9b996ffdc6f1eac1c7169bfeeb781135409b1508c4ebbbdf4f9ad91208bf254c",
+    "src/net_rollback.js": "13901dfe9ac1e0e7aa4b9db520c3b10c74f1838bca98cf18c186c798f0010a35",
+    "src/net_state.js": "74181346236ed4273d4e66afa9355c50152992e1eb5987634a89e373ae22d89a",
+    "tests/collisionhotpath.test.mjs": "0880b9f7f1e39d5898c5a093f0be2a4860ed871d62b97eaf97183704eb8f2bbb",
+    "tests/netroomdeadline.test.mjs": "1e9a5c58fefa1e011433da01a320e80a0c30c4edd76c810d7b2597b72d5fddf3",
+    "tests/netroomstate.mjs": "f8707ea85c1de431a67d559fd51b4b50a51ba8ad61963b1490c23c0d99b1b92a",
+    "tests/netrollbackroom.mjs": "3990903847ef030274f9bd790c8a2395a1e001e0ea4b03fdbfec839d96cb9494",
+    "tests/rollbackhotpath-bench.mjs": "df25885049e1dabf7d5022c7a7d349fc6d6e6d0d350a3bfc7a21c9fd26166f73"
+  },
+  "limits": [
+    "Only local Chromium/sandbox CPU; cross-engine/hardware validation not established",
+    "No six-driver real-time or FPS claim",
+    "Targeted regressions, not an entire game-wide regression run"
+  ]
+}

@@ -1,4 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {"deploymentEnabled": {"codex/frs-netcode-integration": false}}
+  "git": {"deploymentEnabled": {"codex/frs-netcode-integration": false, "codex/rollback-hotpath": false}}
 }

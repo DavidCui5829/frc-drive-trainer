@@ -1,0 +1,1 @@
+REPRODUCED on main 0628ce0: reused driver with rbRow 9000 cannot resume from frame 0 in the next room epoch.

@@ -1,0 +1,2 @@
+PASS rollback scheduler: late inputs, exact replay, bounded work, atomic presentation, immutable confirmed inputs, history and prediction bounds ERRORS []
+PASS authoritative input correction preserves ordinary input immutability and exact replay ERRORS []
