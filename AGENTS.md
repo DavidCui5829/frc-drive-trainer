@@ -12,8 +12,10 @@
 
 ## Current fuel-pile pass
 
-On `codex/multiplayer-fuel-piles`, follow the owner's session instructions: implement fixes and leave
-gameplay/browser/performance testing to Claude. Build/syntax checks only. Commit/push this separate
-GitHub branch with `[CI Skip]`; do not merge main or deploy Vercel/Cloudflare. Preserve Claude's latest
-main fixes and record implementation, unverified behavior and validation targets in the handoff.
+On `codex/multiplayer-fuel-piles`, the owner's latest instruction assigns testing half to Codex and half
+to Claude, superseding the earlier implementation-only instruction. Codex owns shared physics and
+single-player gameplay checks; Claude owns multiplayer, recovery and multi-device performance. Record
+the exact split/results in the handoff. Commit/push this separate GitHub branch with `[CI Skip]`; do not
+merge main or deploy Vercel/Cloudflare. Preserve Claude's latest main fixes and distinguish passed checks
+from unverified behavior. Run browser suites serially.
 
