@@ -18,7 +18,7 @@ function netRoomSample(R,until){if(R.home.ghost)return;useCtx(R.home);for(;R.nex
     try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
     finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
     R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:value);}}
-function netRoomSession(R){R.stateLayout=simLayout();R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:f=>netRoomSample(R,f+NET_ROOM_DELAY),
+function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));R.profiles=new Map(SPLIT.c.map(c=>[c.netId,c.RP]));R.interiors=new Map(SPLIT.c.map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:f=>netRoomSample(R,f+NET_ROOM_DELAY),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=[...C].sort((a,b)=>a.netId-b.netId);
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
   for(const id of R.session.players)for(let f=0;f<NET_ROOM_DELAY;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
@@ -26,19 +26,19 @@ function netRoomSession(R){R.stateLayout=simLayout();R.session=new NetRollback.S
 }
 async function netRoomPrepare(R){
   // Build collision fields for each actual robot height on every participant, including clients that formerly only drew it.
-  for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){netInCtx(c,()=>{FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;slapField();hoodProfile(playerMesh);});}
-  for(const c of SPLIT.c)if(importedShooter(c.RP))await prepareImportedShooter(c.RP);
+  for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){netInCtx(c,()=>{cadFuelPose();FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;slapField();hoodProfile(playerMesh);});}
+  for(const c of SPLIT.c){if(NETROOM!==R)return;if(importedShooter(c.RP))await prepareImportedShooter(c.RP);if(NETROOM!==R)return;}
   const q=[],seen=new Set();for(const c of SPLIT.c){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}
   let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await new Promise(requestAnimationFrame);t=performance.now();}}
-  shotTable(.86,0,HP_SH);R.signature=netRoomSignature();
+  if(NETROOM!==R)return;shotTable(.86,0,HP_SH);R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
 }
 function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;
   for(const conn of ONL.conns.keys()){conn.needFull=true;conn._rbReady=false;}NET_DOFF.x=NET_DOFF.y=NET_DOFF.th=0;}
 function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoomStop();if(host)netBroadcast({t:'rbStop',why:String(why).slice(0,180)});else netSend({t:'rbFail',ep,why:String(why).slice(0,180)});toast('Rollback room: '+why+'. Continuing with host snapshots.',true);}
 async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)return false;
   const drivers=[...ONL.conns].filter(([conn,c])=>conn.open&&!c.watch);
-  if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('a driver has an older page');toast('A driver has an older page. Reload everyone before trying rollback.',true);return false;}
+  if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('drivers use different rollback protocols');toast('Drivers use different rollback protocols. Reload everyone before trying rollback.',true);return false;}
   // autoModeNow() already limits all online rooms to manual AUTO; a saved single-player PathPlanner
   // selection does not run a command scheduler here and must not disable the room's network mode.
   netRoomStop();if(resetMatch){if(match.on)$('b-match').click();$('b-match').click();}
@@ -46,20 +46,21 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
     R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));netRoomSession(R);
     const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S)}));
-    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,roster,wire,initial:R.initial,fouls:ONL.fouls!==false});}
+    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,roster,wire,initial:R.initial,fouls:ONL.fouls!==false});}
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not prepare');return false;}}
 function netRoomMaybeGo(R){if(NETROOM!==R||R.phase!=='ready')return;
   const pending=[...ONL.conns].some(([conn,c])=>conn.open&&!c.watch&&!R.ready.has(c.netId));if(pending)return;
   const now=performance.now();R.startAt=now+300;R.phase='running';paused=false;netSay('');for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch)conn.send({t:'rbGo',ep:R.epoch,ht:now,start:R.startAt});netBroadcast({t:'go'});}
 async function netRoomBoot(d){const R=netRoomCreate(d.ep);
-  try{if(!Array.isArray(d.roster)||d.roster.length>7||!d.roster.some(x=>x.id===ONL.me&&!x.ghost))throw Error('Invalid rollback roster');
+  try{if(d.cap!==NET_RB_CAP)throw Error('Incompatible rollback checkpoint version');if(!Array.isArray(d.roster)||d.roster.length>7||!d.roster.some(x=>x.id===ONL.me&&!x.ghost))throw Error('Invalid rollback roster');
     const ids=new Set();for(const row of d.roster){if(!Number.isSafeInteger(row.id)||row.id<0||ids.has(row.id)||!row.config||!ROBOTS[row.config.robot])throw Error('Invalid rollback robot');ids.add(row.id);}
     for(const c of SPLIT.c.slice(1))if(!ids.has(c.netId))netDropCtx(c);
     for(const row of d.roster){let c=SPLIT.c.find(c=>c.netId===row.id);if(!c){pvLoadAll();const until=performance.now()+15000;while(!c&&performance.now()<until){if(NETROOM!==R)return;c=netAddCtx({robot:row.config.robot,name:row.name,alliance:row.config.alliance,station:row.station},row.id);if(!c)await new Promise(ok=>setTimeout(ok,50));}}
       if(!c)throw Error('Robot is not loaded');if(c.S.robot!==row.config.robot&&!ctxSetRobot(c,row.config.robot))throw Error('Robot could not change');
       Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
+    if(typeof d.assets!=='string'||d.assets!==R.assetHash)throw Error('Robot collision assets or physical configuration differ');
     simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
 function netRoomRows(R,id,ack){const map=R.session.inputs.get(id);if(!map)return [];const rows=[...map].filter(([f])=>f>ack).sort((a,b)=>a[0]-b[0]);

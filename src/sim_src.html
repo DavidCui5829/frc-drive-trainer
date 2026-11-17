@@ -6569,6 +6569,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
   stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
+const NET_RB_CAP=4;   // checkpoint v2, canonical CAD references and owned snapshot arenas
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay
@@ -6606,7 +6607,7 @@ function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLi
    snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
    snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
 function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
-  return {rb:3,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+  return {rb:NET_RB_CAP,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){if(netRoomEffect(netBroadcast,arguments))return;for(const [conn,c]of ONL.conns){if(NETROOM&&!c.watch&&['snd','foul','pins','res'].includes(m.t))continue;try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6808,7 +6809,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
-  if(d.t==='hello'){conn._rb=d.rb===3;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
+  if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
@@ -7937,6 +7938,20 @@ requestAnimationFrame(frame);
    simLoad() puts it back into the live objects. Meshes, materials and the DOM are not state (they are redrawn from it).
    tests/determinism.mjs / netroomstate.mjs: after simLoad, the same controls reproduce robots, shooting and fuel. Room
    driver roots are included; connections, wall-clock input queues and graphics stay outside the physics snapshot. */
+// Canonical references for immutable robot data and local CAD nodes. Keep multi-megabyte collision fields
+// and Object3D trees out of every frame, while still saving each driver's mutable pose/query matrices.
+function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),physical=[],add=(id,v)=>{if(v&&typeof v==='object'&&!used.has(v)){used.add(v);entries.push([id,v]);}};
+  for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
+  const contexts=SPLIT?[...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
+  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
+  for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(c.S.robot),prefix='profile:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(prefix+':mechs',P.mechs);
+    for(const [i,m]of (P.mechs||[]).entries())add(prefix+':mech:'+i,m);
+    add(prefix+':hood',P._hoodProf);add(prefix+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);
+    const geometry=[];for(const [i,F]of (P._interior||[]).entries()){const name=prefix+':field:'+i+':'+F.name;add(name,F);add(name+':surface',F._surf);add('driver:'+id+':node:'+F.name,c.mesh?.getObjectByName(F.name));
+      if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
+    const F=P._slapF;if(hash)physical.push({id,config:simConfigOf(c.S),profile:Object.fromEntries(fields.map(k=>[k,P[k]])),base:P._base?{height:P._base.height,top:P._base.top}:null,
+      bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
+  NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
 const SIM_SNAPSHOT_ARENAS=new WeakMap(),SIM_RESTORE_ARENA=new NetSnapshot.Arena();
 function simClone(v,seen,arena=null){return NetSnapshot.clone(v,seen,arena);}
 // Each arena is exclusive to one checkpoint. Session releases it only after the history ring AND the last
