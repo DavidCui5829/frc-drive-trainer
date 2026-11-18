@@ -31,7 +31,8 @@ for(let n=0;n<120000;n++){FMAP.ready=n%11!==0;FMAP.top=n%3?top:null;
 for(let n=0;n<160000;n++){const b={x:rand()*16.54,y:rand()*8.07,th:(rand()-.5)*Math.PI*8,hx:.1+rand()*.6,hy:.1+rand()*.6},r=.01+rand()*.2;
  let x=b.x+(rand()-.5)*5,y=b.y+(rand()-.5)*5;
  if(n%4===0){const c=Math.cos(b.th),s=Math.sin(b.th),u=b.hx+r+(n%3-1)*Number.EPSILON,v=(rand()*2-1)*b.hy;x=b.x+u*c-v*s;y=b.y+u*s+v*c;}
- if(n%17===0){x=b.x;y=b.y;}const a=referenceCircle(b,x,y,r),v=circleVsBot(b,x,y,r);assert.equal(!!v,!!a,'contact presence at '+n);
+ if(n%17===0){x=b.x;y=b.y;}const a=referenceCircle(b,x,y,r),v=circleVsBot(b,x,y,r),m=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+r+1e-6;
+ const cached=circleVsBot(b,x,y,r,{radius2:m*m,c:Math.cos(b.th),s:Math.sin(b.th)});assert.deepEqual(cached,v,'cached geometry at '+n);assert.equal(!!v,!!a,'contact presence at '+n);
  if(a){contacts++;for(const k in a)assert.ok(Object.is(a[k],v[k]),k+' differs at '+n);}bumper++;}
 assert.ok(contacts>5000);console.log('PASS exact collision hot paths:',field,'field samples,',bumper,'bumper queries,',contacts,'contacts ERRORS []');
 `,ctx);

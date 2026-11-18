@@ -84,6 +84,44 @@ try {
     assert.ok(row.drift < .001 && row.yaw < .003 && row.spin < .06 && row.speed < .04, `${row.name}: steady throttle must not rock the chassis`);
     assert.ok(row.backedAway > .15, `${row.name}: contact releases on reverse`);
   }
+  await page.evaluate(() => {
+    S.p2 = { robot: RP.key === '5829' ? '9995' : '5829', alliance: 'red' };
+    startSplit('free');
+  });
+  await page.waitForFunction(() => SPLIT?.c.length === 2 && SPLIT.c[1].mesh, null, { timeout: 90000 });
+  const robotContact = await page.evaluate(() => {
+    paused = true;
+    closeMenu();
+    CDOWN.t = 0;
+    const [driver, other] = SPLIT.c;
+    driver.S.fieldCentric = false;
+    driver.S.splitInput = 'kb';
+    for (const [context, x] of [[driver, 7.25], [other, 8.85]]) {
+      netInCtx(context, () => {
+        Object.assign(player, { x, y: 4.05, th: 0, vx: 0, vy: 0, w: 0, tz: 0, pitch: 0, roll: 0 });
+        resetMech();
+        hopClear();
+      });
+    }
+    hpReset();
+    balls = [{ x: 9, y: 3, z: BALL_R, st: 'floor', sl: 1, vx: 0, vy: 0, vz: 0, m: BALL_M, q: new THREE.Quaternion() }];
+    const step = seconds => { for (let i = 0; i < seconds * 4000; i++) __sim.step(); };
+    keys.clear();
+    codes.clear();
+    codes.add('ShiftLeft');
+    step(.85);
+    keys.add('w');
+    step(2);
+    keys.clear();
+    codes.clear();
+    const a = driver.player, b = other.player;
+    return { travel: a.x - 7.25, gap: b.x - a.x, bumperGap: b.x - a.x - b.hx - a.hx,
+      otherMoved: Math.hypot(b.x - 8.85, b.y - 4.05), otherYaw: b.th, speed: Math.hypot(a.vx, a.vy) };
+  });
+  console.log('ROBOT CONTACT', JSON.stringify(robotContact));
+  assert.ok(robotContact.travel > .35 && robotContact.bumperGap > .1, 'the intake reaches the other robot before the chassis does');
+  assert.ok(robotContact.otherMoved < .001 && Math.abs(robotContact.otherYaw) < .001, 'intake cannot displace a parked robot');
+  assert.ok(robotContact.speed < .07, 'the driving robot stays at the contact');
   assert.deepEqual(errors, []);
-  console.log('PASS full-throttle wall and hub contact with deployed intake and hopper ERRORS []');
+  console.log('PASS steady wall/hub contact, free reverse and no intake-driven robot shove ERRORS []');
 } finally { await browser.close(); }
