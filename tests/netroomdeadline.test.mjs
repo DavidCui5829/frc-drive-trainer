@@ -58,3 +58,14 @@ console.log('PASS resume across restarted matches, snapshot-state isolation and 
  g.netRoomResume(next,driver,[[99,.4,0,0,0,0,0,0,0,0,0]]);assert.equal(next.resumeAt,undefined);
  g.netRoomResume(next,driver,[[100,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
 console.log('PASS expired resume rows cannot advance the recovered epoch watermark ERRORS []');
+// A neutral correction for a frame older than this page still keeps (it arrived late, e.g. through a server room's tunnel):
+// the page cannot replay it, so its history is wrong until the host's checkpoint arrives. Recovery must be pending at once,
+// also when a repeat request is held back by the one-a-second limit, so the page's sync checks are not compared meanwhile
+// (they would count false mismatches and drop the room to snapshots: owner report, 9995 alone in a server room).
+{g.ONL.role='client';const sent=[];g.netSend=m=>sent.push(m);const session=world();for(let f=0;f<120;f++){session.submit(1,f,{});session.submit(2,f,{lx:.8});}
+ session.advance(100,{budgetMs:Infinity,maxSteps:200});assert.ok(session.oldest>10);
+ const R2={epoch:'late',session,lastRecovery:performance.now(),appliedRevision:0,checks:new Map(),acks:new Map()};g.NETROOM=R2;
+ g.netRoomClientData({t:'rbOverride',ep:'late',rv:1,id:2,rows:[[5,0,0,0,0,0,0,0,0,0,0]]});
+ assert.ok(R2.recoveryPending,'recovery pending although the request itself waited for the rate limit');assert.equal(sent.length,0);
+ R2.lastRecovery=performance.now()-1500;g.netRoomRecover(R2);assert.equal(sent.at(-1)?.t,'rbRecover','repeated after a second');}
+console.log('PASS a correction older than the kept history makes recovery pending at once ERRORS []');
