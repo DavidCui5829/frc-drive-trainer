@@ -48,8 +48,8 @@ async function netRoomPrepare(R){
   // Geometry is identified by robot content, never by incidental object sharing on one page. Rebind each
   // driver's contacts to the same immutable fields/curves for that robot before assigning canonical IDs.
   const geometry=new Map();for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){const key=simConfigOf(c.S,true).robot,P=c.RP,G=geometry.get(key);
-    if(!G)geometry.set(key,{fields:P._interior,hood:P._hoodProf,slap:P._slapF,mechs:P.mechs});
-    else netInCtx(c,()=>{if(G.fields)RP._interior=G.fields;if(G.hood!==undefined)RP._hoodProf=G.hood;if(G.slap!==undefined)RP._slapF=G.slap;if(G.mechs)RP.mechs=G.mechs;
+    if(!G)geometry.set(key,{fields:P._interior,hood:P._hoodProf,slap:P._slapF,slapAt:P._slapAt,mechs:P.mechs});
+    else netInCtx(c,()=>{if(G.fields)RP._interior=G.fields;if(G.hood!==undefined)RP._hoodProf=G.hood;if(G.slap!==undefined){RP._slapF=G.slap;RP._slapAt=G.slapAt;}if(G.mechs)RP.mechs=G.mechs;
       RS.cadContacts=null;RS.cadMesh=null;RS._driven=null;RS.cadKey=null;cadFuelPose();hoodPts();});}
   const q=[],seen=new Set();for(const c of SPLIT.c){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}

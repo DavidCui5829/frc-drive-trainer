@@ -818,7 +818,7 @@ async function buildModel(budget){
 // the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
 function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B,(key,value)=>key.startsWith('_')?undefined:value)),v=E.vals,m=Object.assign({},meas,E.over);
   delete T.netPlain;   // the base robot's hand-set net is not this robot's: an import's net covers its own open top
-  for(const x of ['recolor','_hoodProf','_slapF','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
+  for(const x of ['recolor','_hoodProf','_slapF','_slapAt','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
   const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
   if(v.finish)P.finish='real';else delete P.finish;P.nativeBumpers=true;   // the CAD's own bumpers and lettering (the fabric takes the alliance colour when it differs)

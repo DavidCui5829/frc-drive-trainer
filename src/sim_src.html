@@ -2135,12 +2135,15 @@ const slapAngle=()=>-RS.deploy*(window.__slapA||RP.intake.angle||1.92);   // dra
 function edt1(f,n,d,v,z){let k=0;v[0]=0;z[0]=-1e30;z[1]=1e30;   // 1-D squared distance transform (Felzenszwalb)
   for(let q=1;q<n;q++){let s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);while(s<=z[k]){k--;s=((f[q]+q*q)-(f[v[k]]+v[k]*v[k]))/(2*q-2*v[k]);}k++;v[k]=q;z[k]=s;z[k+1]=1e30;}
   k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])*(q-v[k])+f[v[k]];}}
-function slapField(){if(RP._slapF!==undefined)return RP._slapF;const M=playerMesh,C=M&&M.userData.comps,N=C&&C.comp_1&&C.comp_1.node;
-  if(RP.kind!=='dumper'||!N){if(ROBOT3D||RP.kind!=='dumper')RP._slapF=null;return null;}
+// Cached per model: a robot slot shows a stand-in model until its own arrives, and a pivot measured on the stand-in must not
+// stick (it put a joiner's community robot out of step with the room host: rollback refused to start).
+function slapField(){if(RP.kind!=='dumper')return null;const M=playerMesh,C=M&&M.userData.comps,c1=C&&C.comp_1,N=c1&&c1.node,at=RP._slapAt;
+  if(RP._slapF!==undefined&&at&&(N?at.x===c1.pos.x&&at.y===c1.pos.y&&at.z===c1.pos.z:at.x==null))return RP._slapF;   // no allocation: runs every physics step
+  if(!N){if(ROBOT3D){RP._slapF=null;RP._slapAt={x:null};}return null;}RP._slapAt={x:c1.pos.x,y:c1.pos.y,z:c1.pos.z};const cad=RP._interior?.find(F=>F.name==='comp_1');
   const save=N.rotation.z;N.rotation.z=0;
   const m=new THREE.Matrix4(),pv=new THREE.Vector3().setFromMatrixPosition(RobotCoordinates.localMatrix(M,N,m));
   // Imports already carry the complete 1 cm contact field. The fixed built-in grid cropped taller/wider CAD arms.
-  const cad=RP._interior?.find(F=>F.name==='comp_1');if(cad){N.rotation.z=save;M.updateMatrixWorld(true);return RP._slapF={px:pv.x,pz:pv.y,VS:cad.VS,cad};}
+  if(cad){N.rotation.z=save;M.updateMatrixWorld(true);return RP._slapF={px:pv.x,pz:pv.y,VS:cad.VS,cad};}
   const VS=SLAP_VS,NX=84,NY=72,NZ=84,ox=-0.42,oy=-0.36,oz=-0.42,NN=NX*NY*NZ,f=new Float64Array(NN).fill(1e20);
   const A=new THREE.Vector3(),B=new THREE.Vector3(),Cc=new THREE.Vector3();
   N.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy)return;RobotCoordinates.localMatrix(M,o,m);const P=o.geometry.attributes.position,ar=P.array,I=o.geometry.index;
