@@ -315,3 +315,8 @@ state with 456 fuel. The dedicated host matched a recovered checkpoint with 472 
 The dense-pile median simulation call was 3.2 ms on the baseline and 3.0–3.2 ms across the two revised runs
 on this test machine. Larger six-driver replay batches still took longer than a frame in the fixture with its
 CPU budget disabled. This records simulation timing only. The GitHub branch carries this fix for review.
+
+Claude's newer build-version guard from `a0a250b` is included. On combined build `595a4085a32b` (`cb9b226`),
+the dense-pile measurements and hash matched the fix above. Two-page replay with loss/jitter and local dedicated
+server recovery both passed again. A direct check of the host version guard selected snapshots and notified both
+drivers when one build differed. With matching builds it entered rollback setup.
