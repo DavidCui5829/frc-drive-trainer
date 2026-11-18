@@ -9,7 +9,7 @@ import { chromium } from 'playwright';
 const dist = path.resolve(process.argv[2] || 'dist');
 const baseline = process.argv[3] || '4a94c98';
 const vendor = new URL('./vendor/', import.meta.url).pathname;
-const old = execFileSync('git', ['show', `${baseline}:src/sim_src.html`], { encoding: 'utf8' });
+const old = execFileSync('git', ['show', `${baseline}:src/sim_src.html`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 function section(open, close) {
   const start = old.indexOf(open), end = old.indexOf(close, start);
   assert.ok(start >= 0 && end > start, `missing baseline section ${open}`);
