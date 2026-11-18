@@ -5,6 +5,7 @@
   "items": [
    "Driving into a wall with the intake out now stops steadily. An extended intake or sliding hopper yields against another robot before it can shove it.",
    "Dense online rooms do less repeated work when simulating fuel after late inputs arrive.",
+   "After assigning a mouse button in Settings, you can click another control or resume driving immediately. Releasing the button after a fresh press works right away.",
    "Driving through a packed fuel pile: the balls keep their contact with the bumper as they push against each other, reducing how far fuel sinks into the bumper before rolling away.",
    "Rollback rooms check that every driver has the same version of the game open. A tab opened before an update has older physics and would fall out of sync; the room now plays with host snapshots from the start and tells you to refresh the page. In server rooms these messages now reach the drivers (the server's own page is never seen), and \"out of sync\" messages say what actually went wrong.",
    "Rollback rooms: saving each moment of the match (needed to rewind when a driver's controls arrive late) now takes about half the time, so slower computers have a little more room before they fall back to host snapshots.",

@@ -6570,11 +6570,18 @@ addEventListener('keydown',e=>{if(!rebindA||!settingsOpen())return;e.preventDefa
   if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();}
   rebindA=null;buildSettings();keyHints();},true);
 // ...and with the mouse: any button binds, except a left click on the waiting button itself (that cancels, as before)
-let rebindSwallow=false;
-addEventListener('mousedown',e=>{if(!rebindA||!settingsOpen())return;if(e.button===0&&e.target&&e.target.closest&&e.target.closest('.sx-key.wait'))return;
-  e.preventDefault();e.stopImmediatePropagation();rebindSwallow=true;clearTimeout(rebindSwallow.t);setTimeout(()=>{rebindSwallow=false;},600);const a=rebindA,c='Mouse'+e.button,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();
+const rebindMouseButtons=new Set();
+addEventListener('mousedown',e=>{
+  rebindMouseButtons.delete(e.button);
+  if(!rebindA||!settingsOpen())return;if(e.button===0&&e.target&&e.target.closest&&e.target.closest('.sx-key.wait'))return;
+  rebindMouseButtons.add(e.button);
+  e.preventDefault();e.stopImmediatePropagation();const a=rebindA,c='Mouse'+e.button,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();
   rebindA=null;buildSettings();keyHints();},true);
-for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev,e=>{if(!rebindSwallow)return;e.preventDefault();e.stopImmediatePropagation();},true);   // the binding click does nothing else (for 0.6 s: not every button sends a click)
+// Suppress events from the captured press until a fresh press of that button, even if there was no trailing click.
+for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev,e=>{
+  if(!rebindMouseButtons.has(e.button)||(ev==='click'&&e.detail===0))return; // allow keyboard activation
+  e.preventDefault();e.stopImmediatePropagation();
+},true);
 keyHints();applyHud();
 document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;buildSettings();$('setBody').scrollTop=0;});
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
