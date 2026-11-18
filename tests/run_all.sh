@@ -184,6 +184,7 @@ run tests/refsync.mjs "$D"
 run tests/stressroom.mjs "$D"
 run tests/rbroom.mjs "$D" 30 1
 run tests/rbroom.mjs "$D" 20 3
+run tests/rbmixed.mjs "$D"
 run tests/serverroom.mjs "$D"
 run tests/netmechlead.mjs "$D"
 run tests/netdrivesync.mjs "$D"

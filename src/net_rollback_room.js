@@ -58,9 +58,12 @@ async function netRoomPrepare(R){
 }
 function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();for(const state of R.drawStates||[])R.session?.unpin(state);R.drawStates=null;NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;
   for(const conn of ONL.conns.keys()){conn.needFull=true;conn._rbReady=false;}NET_DOFF.x=NET_DOFF.y=NET_DOFF.th=0;}
-function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoomStop();if(host)netBroadcast({t:'rbStop',why:String(why).slice(0,180)});else netSend({t:'rbFail',ep,why:String(why).slice(0,180)});toast('Rollback room: '+why+'. Continuing with host snapshots.',true);}
+function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoomStop();if(host)netBroadcast({t:'rbStop',why:String(why).slice(0,180)});else netSend({t:'rbFail',ep,why:String(why).slice(0,180)});toast('Rollback: '+why+(/snapshots/.test(why)?'.':'. Continuing with host snapshots.'),true);}
 async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)return false;
   const drivers=[...ONL.conns].filter(([conn,c])=>conn.open&&!c.watch);
+  // Different browser engines compute the physics' math differently: such a room would only drift apart and fall back
+  // mid-match, so it uses host snapshots from the start (said once per room).
+  if(drivers.some(([conn])=>conn._eng!==SIM_ENGINE)){if(NETROOM)netRoomStop();if(!ONL.engToast){ONL.engToast=true;toast('Mixed browsers in this room (Chrome/Edge with Firefox or Safari): playing with host snapshots.');}return false;}
   if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('drivers use different rollback protocols');toast('Drivers use different rollback protocols. Reload everyone before trying rollback.',true);return false;}
   // autoModeNow() already limits all online rooms to manual AUTO; a saved single-player PathPlanner
   // selection does not run a command scheduler here and must not disable the room's network mode.
@@ -144,7 +147,7 @@ function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>16)return;
   (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
-  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else netRoomFail('a driver could not maintain synchronized physics');}
+  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else netRoomFail((c.name||'a driver')+"'s game got out of sync, so the room switched to host snapshots (the match goes on)");}
   else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
     const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}
@@ -157,7 +160,7 @@ function netRoomMergeAcks(R,rows,revision){if(!Number.isSafeInteger(revision)||r
   for(const [id,f]of ack)R.acks.set(id,Math.max(R.acks.get(id)??-1,f));}
 function netRoomFlushAcks(R){const pending=R.deferredAcks;if(pending&&pending.revision<=(R.appliedRevision??0)){R.deferredAcks=null;netRoomMergeAcks(R,[...pending.rows],pending.revision);}}
 function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return false;}if(d.t==='s'&&NETROOM&&!ONL.watch)return true;if(!/^rb/.test(d.t||''))return false;
-  if(d.t==='rbBoot'&&ONL.role==='client'&&!ONL.watch){netRoomBoot(d);return true;}if(d.t==='rbStop'){netRoomStop();if(d.why)toast('Rollback room: '+d.why,true);return true;}
+  if(d.t==='rbBoot'&&ONL.role==='client'&&!ONL.watch){netRoomBoot(d);return true;}if(d.t==='rbStop'){netRoomStop();if(d.why)toast('Rollback: '+d.why+(/snapshots/.test(d.why)?'.':'. Continuing with host snapshots.'),true);return true;}
   const R=NETROOM;if(!R||d.ep!==R.epoch)return true;
   if(d.t==='rbGo'){R.startAt=performance.now()+(d.start-d.ht)-(ONL.rtt||0)/2;R.phase='running';paused=false;netSay('');}
   else if(d.t==='rbOverride'&&R.session&&R.session.players.includes(d.id)&&Array.isArray(d.rows)&&d.rows.length<=16&&Number.isSafeInteger(d.rv)&&d.rv>(R.appliedRevision??0)){
@@ -177,7 +180,7 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
   return true;}
 function netRoomRecover(R){const now=performance.now();if(now-R.lastRecovery<1000)return;R.lastRecovery=now;R.recoveryPending=R.recoveryPending||now;netSend({t:'rbRecover',ep:R.epoch});}
 function netRoomMismatch(R){const now=performance.now();R.mismatches=(R.mismatches||0)+1;R.desyncTimes=(R.desyncTimes||[]).filter(t=>now-t<NET_ROOM_DESYNC_WINDOW);R.desyncTimes.push(now);
-  if(R.desyncTimes.length>=NET_ROOM_DESYNC_LIMIT){netRoomFail('this browser repeatedly disagreed with the host simulation');return false;}netRoomRecover(R);return true;}
+  if(R.desyncTimes.length>=NET_ROOM_DESYNC_LIMIT){netRoomFail('this computer got out of sync with the host, so the room switched to host snapshots (the match goes on)');return false;}netRoomRecover(R);return true;}
 function netRoomCommit(R){if(R.session.work||R.session.dirty!=null)return;const acknowledged=ONL.role==='host'?R.session.confirmed:Math.min(...R.session.players.map(id=>R.acks.get(id)??-1));
   const end=Math.min(R.session.head-1,R.session.confirmed,acknowledged),home=SPLIT.c[0];
   for(let f=R.emitted+1;f<=end;f++){for(const event of R.effects.get(f)||[]){const c=SPLIT.c.find(c=>c.netId===event.id);if(c)useCtx(c);try{event.fn(...event.args);}finally{useCtx(home);}}R.effects.delete(f);R.emitted=f;}
@@ -196,7 +199,9 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   try{netRoomSample(R,R.session.head+R.delay);netRoomDeadlines(R,now);
   // Normally 8 ms per display frame. Behind the room clock (a step costs more than the budget, so a slower display
   // would only ever get one step), catch up with up to 14 ms: falling behind for good is worse than one longer frame.
-  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?14:8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;netRoomSend(R,now);netRoomCommit(R);
+  // A page that draws slowly (heavy graphics on a weak GPU) gets few display frames: while behind, it may use up to 60 % of
+  // the time between them (14-45 ms), or it could never catch up even with most of its time idle.
+  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;netRoomSend(R,now);netRoomCommit(R);
   if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);if(window.__rbDebug){(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>6)R.sentChecks.delete(R.sentChecks.keys().next().value);}for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
   if(ONL.role==='client'&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch)R.firstMismatch={f,wire:NetState.pack(state)};if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
   }catch(e){if(NETROOM!==R)return;try{simLoad(R.session.present);}catch(restore){console.warn('Could not restore rollback checkpoint',restore);}console.warn('Rollback room failed',e);netRoomFail('rollback processing failed');}

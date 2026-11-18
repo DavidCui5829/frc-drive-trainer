@@ -3,6 +3,9 @@
   "date": "2026-11-18",
   "title": "Smoother fuel piles",
   "items": [
+   "Online with mixed browsers (Chrome or Edge with Firefox or Safari, or any iPhone/iPad): the room now plays with host snapshots from the start. Different browsers do the physics math slightly differently, so rollback would drift out of sync and switch over mid-match.",
+   "If a computer does fall out of sync, the message now says so plainly (whose game, and that the match goes on with host snapshots).",
+   "Rollback on computers that draw slowly: they may now spend more of each frame catching up, instead of falling behind and dropping the room to snapshots.",
    "Fuel piles: balls pushed by a robot settle more smoothly against each other, with less shaking on the host and on joiners. Fuel being pulled into an intake stays on its guide, and imported robots no longer move a ball across the hopper when the intake stows (from Codex, tested by both)."
   ]
  },
