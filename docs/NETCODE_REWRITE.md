@@ -285,3 +285,33 @@ Current checks pass: 26 numerical/CAD, 21 affected browser assertions and two de
 one additional diagnostic trace completed without errors. The seeded feeder test still fails identically on
 cap8 and old main (271/324 fired). Exact reproduction, historical rate outlier and limits are in Codex results.
 Do not reinterpret earlier cap6/cap7 network passes as validating cap8. No deployment.
+
+### Dense pile drive-through, November 18, 2026
+
+The live Vercel source at `b73ece0` still let open-field fuel sink into a moving bumper. A 121-ball hosted
+rollback fixture reproduced the penetration with on-time inputs. The floor step resolved bumper contact first,
+then the ball-to-ball passes moved fuel back into the bumper. A pile in the open has no wall pin to limit this.
+
+`fdde89c` rechecks nearby bumpers after each pair pass that actually moved fuel. It uses the floor grid,
+checks bumper height and field clearance, and applies only the closing normal impulse on the recheck.
+The first impact supplies friction and restitution. For wall-backed fuel, the existing foam clearance and
+pin handling apply. This changes the authoritative simulation shared by rollback rooms and snapshot hosts.
+Capability **9** keeps rollback rooms on compatible physics.
+
+The same [dense-pile test](../tests/netdensefuel.mjs) failed on `b73ece0` and passed with the fix. In the open-field
+portion, maximum simulated bumper penetration fell from 44.8 to 17.9 mm and maximum displayed penetration fell
+from 44.8 to 18.8 mm. Maximum ball-to-ball overlap in that portion rose from 5.6 to 14.2 mm as balls could no longer
+relieve some of the pressure by moving into the bumper. Both runs retained 121 fuel. The revised build produced
+identical hashes for on-time and 60 ms late input after 12 rewinds. This fixture runs the production draw sampling
+and physics on one machine. Live multi-device frame timing and visual quality remain open.
+
+Verification on the revised source passed eight numerical checks and fourteen browser checks. The browser
+coverage includes rolling and airborne fuel, bumpers, wall pins, two-robot intake pressure and release,
+imported 2910 fuel continuity, snapshot fuel corrections, six-driver replay, loss and jitter, and recovery in a
+local dedicated WebSocket room. The final build at `fdde89c` (`090fc2ebca68`) passed the dense-pile, imported 2910,
+and dedicated host checks. The six-driver test replayed 1,041 frames over 217 rewinds and matched the on-time
+state with 456 fuel. The dedicated host matched a recovered checkpoint with 472 fuel.
+
+The dense-pile median simulation call was 3.2 ms on the baseline and 3.0–3.2 ms across the two revised runs
+on this test machine. Larger six-driver replay batches still took longer than a frame in the fixture with its
+CPU budget disabled. This records simulation timing only. The GitHub branch carries this fix for review.
