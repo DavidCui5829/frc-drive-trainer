@@ -53,3 +53,7 @@ Passed one at a time: collisionhotpath, fuelgrid, netroomdeadline, kbramp, netro
 determinism, netroomstate, intakebounce, feed9995, intakecontact, rbroom 30 1, netrollbackserver, netsnapshotpile, snapshotfuel,
 slapstandin, stressroom. Codex's A/B bench (`fuelstep-bench.mjs dist f2b0014 shared`) on this machine: before 20.2 / 20.8 ms,
 after 19.0 / 19.4 ms per simulated frame (about -6 %; Codex measured -10 to -12 %), identical hash `5cd1af53` in every run.
+
+## Codex `ee1bd9a` field-collision broadphase - Claude's multiplayer half
+Same 17 tests plus intakeobstacles: all passed. A/B bench vs `ab08164`: before 21.7 / 20.4 ms, after 20.5 / 19.0 ms per simulated
+frame (about -6 % on this machine), identical hash `5cd1af53`.
