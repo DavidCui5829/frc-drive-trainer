@@ -360,3 +360,31 @@ four trials ended at hash `e0d44968` with the same 137 rewinds and 521 replayed 
 was roughly flat on this run (15.48 to 15.58 ms). Across the two runs, median trial p95 replay-batch time
 fell from 133.05 to 115.60 ms and from 130.55 to 123.85 ms. Timing varied between trials, so the first
 run's 12% frame improvement is a measured result for that workload, not a general laptop speedup.
+
+### 9995 feeder and field fuel reset (November 18, 2026)
+
+The full-hopper seed `3954888869` reproduced the [earlier feeder failure](CODEX_TEST_RESULTS_2026-11-17.md#remaining-feeder-failure--reproducible-on-old-main-too)
+on `7fff432`. One load fired 1 of 54 while the flywheel was ready. The modeled floor rollers kept pushing fuel rearward
+until it reached a narrow strip and continued pressing it into the back wall as it approached the outlet. The roller drive
+now blends toward the feed over one fuel radius at the rear guide and reduces the rearward component to zero at the wall.
+Two other seeds still jammed with the wider guide alone, one standing still and one spinning. If feeding is ready after
+0.45 s without firing, the rearward drive pauses for 0.18 s each 0.52 s while the side rollers continue moving fuel.
+Fuel follows the existing rear opening and continues to collide with the diagonal plate.
+
+Resetting REBUILT replaced the shared field fuel while leaving the intake queue from the old field alive. Rebuilding
+from the game-pieces toggle also left the second robot's carried fuel in splitscreen. The shared reset now clears each
+robot's hopper, intake and feeder queues and releases stale inlet backpressure. Rollback capability **11** covers both
+simulation changes so older builds use the existing compatibility fallback.
+
+The [intake regression](../tests/intakeflow.mjs) resets mid-capture through the normal reset handler and then verifies
+that no old fuel remains in the queue. [The splitscreen check](../tests/split.mjs) toggles game pieces off with fuel in both
+robots. The old build's reset left one or more queued balls on both 5829 and 9995. The fixed reset cleared the queues in
+both modes.
+
+Headless Chromium build `1a68817bca9a` passed the [stationary feeder](../tests/feed9995.mjs) and [moving feeder](../tests/jam9995.mjs)
+checks with seeds `3954888869`, `3177509282`, and `741923`. Each stationary seed fired all 324 fuel, pooled rates were
+12.11, 11.87, and 12.64 shots per second respectively, and plate overlap was at most 4 mm. All fuel fed from the rear
+opening. All 30 stress trials fired each of their 54 loaded balls, and the longest firing gap with at least five carried
+balls was 0.73 s. The motion test now verifies the identity of each loaded ball at launch because a moving robot can collect
+more fuel after shooting its load. Complete intake and refill, trench shooting, splitscreen, match restart, feeder release
+holds and exact two-page room state replay also passed. Live device and network measurements were outside this pass.

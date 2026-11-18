@@ -37,5 +37,14 @@ await page.waitForTimeout(2500);await page.screenshot({path:dir+'/split.png'});
 await page.evaluate(()=>{$('b-match').click();});await run(1.5);
 console.log('match',JSON.stringify(await page.evaluate(()=>({on:match.on,phase:match.phase,held:SPLIT.c.map(c=>c.RS.held),teams:[allianceTeams('blue'),allianceTeams('red')]}))));
 await run(6);await page.waitForTimeout(2500);console.log('auto',JSON.stringify(await page.evaluate(()=>({phase:match.phase,t:+match.t.toFixed(1),score:GAME.score,held:SPLIT.c.map(c=>c.RS.held)}))));await page.screenshot({path:dir+'/split_match.png'});
+const fieldReset=await page.evaluate(()=>{
+  splitReset();splitEach(()=>preloadFuel(1));
+  const before=SPLIT.c.map(c=>c.RS.held);
+  $('b-pieces').click();
+  const after=SPLIT.c.map(({RS})=>RS.held+RS.hb.length+RS.intakeQ.length+RS.feedQ.length);
+  return {before,after,field:balls.length};
+});
+console.log('field reset',JSON.stringify(fieldReset));
+if(fieldReset.before.some(n=>n!==1)||fieldReset.after.some(Boolean)||fieldReset.field)errs.push('Both robots must lose their carried fuel when game pieces are turned off');
 await page.evaluate(()=>{endSplit();});await page.waitForTimeout(500);console.log('ended',await page.evaluate(()=>SPLIT===null&&!document.body.classList.contains('split')));
-console.log('ERRORS',JSON.stringify(errs));await browser.close();
+console.log('ERRORS',JSON.stringify(errs));await browser.close();process.exitCode=errs.length?1:0;

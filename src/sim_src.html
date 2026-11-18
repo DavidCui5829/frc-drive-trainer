@@ -2087,7 +2087,11 @@ const ownAl=()=>S.alliance==='red'?'red':'blue';
 function inOwnZone(x){return ax(x)<RB.zoneX;}
 /* field fuel layout (from the CAD): 360 neutral, 24 in each depot, 24 in each outpost */
 function spawnFuelRebuilt(){
-  balls=[];GAME.outpost={blue:0,red:0};hpReset();RS.held=0;if(RS.hb)RS.hb.length=0;if(RS.feedQ)RS.feedQ.length=0;RS.tur=null;
+  balls=[];GAME.outpost={blue:0,red:0};hpReset();
+  // The shared field reset replaces the fuel owned by every robot, including fuel between the rollers and the hopper.
+  for(const state of SPLIT?SPLIT.c.map(c=>c.RS):[RS]){
+    state.held=0;state.hb.length=0;state.intakeQ.length=0;state.feedQ.length=0;state.tur=null;state.chanFull=-9;
+  }
   if(!piecesOn||!GAME.fuelLayout)return;
   const want=Math.min(S.fuelCount||456,GAME.fuelLayout.length);
   // keep depot + outpost fuel, thin out the neutral pile evenly if fewer were asked for
@@ -2403,6 +2407,10 @@ function stepHopper(dt){
   if(!n){RS.armJam=0;return;}
   const sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
   const flowing=RS.rollersOn||RS.feeding,front=hopFront(),belt=H.belt||1.6,dmp=flowing?1-0.6*dt:Math.exp(-2.2*dt);   // the rollers keep the pile moving while intaking (it packs to capacity: 9995 stopped at 49/54); otherwise it settles   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
+  const rearGuide=H.route==='back'&&H.ramp&&!RP._interior;
+  const feedGap=Math.min(RS.shootT,simTime-RS.lastShot)-0.45;
+  // If a loaded feeder stops releasing fuel, pause the upstream rollers briefly while its side rollers keep running.
+  const easeFeedPressure=rearGuide&&RS.feeding&&feedGap>0&&feedGap%0.52<0.18;
   for(const o of RS.hb){
     // Intake fuel already integrated this entire interval. Preserve its position and velocity at handoff.
     if(o.justIntaked){delete o.justIntaked;continue;}
@@ -2413,7 +2421,14 @@ function stepHopper(dt){
     // intake ran)
     if((RS.feeding||RS.rollersOn)&&o.hz<hopFloorNear(o.hx)+BALL_R+0.03){/* 9995's own powered floor runs with its intake; an imported turret robot inherits its route from 9995's profile but not that floor (1706's pile churned at 11 cm/s with the intake held) */const bs=RS.feeding?Math.max(belt,feedSpeed()):H.route==='back'&&!RP._interior?belt:o.hx>front-0.22?Math.min(belt,1.5):Math.min(belt,1.0);let tx=-1,ty=0;   // carrying fuel in off the entrance needs no feeder speed (1706 inherited 9995's 6 m/s and drove it into the pile)
       // 9995: the floor rollers carry each fuel straight back; along the back wall it is carried sideways to the turret feed
-      if((RS.feeding||RS.shoot)&&H.route==='back'){const dy=hopFeedOf(o).y-o.hy;if(o.hx>H.x0+BALL_R+0.04){tx=-1;ty=0;}else{tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}   // easing off at the feed (no ramming into the corner)
+      if((RS.feeding||RS.shoot)&&H.route==='back'){const dy=hopFeedOf(o).y-o.hy;
+        if(rearGuide){
+          // At the rear guide the rollers move fuel across the hopper. Fade out rearward drive as the
+          // ball reaches the guide so the rollers don't hold the pile against the diagonal plate.
+          tx=-clamp((o.hx-H.x0-BALL_R)/BALL_R,0,1);
+          ty=clamp(dy/0.06,-1,1)*Math.sqrt(1-tx*tx);
+          if(easeFeedPressure)tx=0;
+        }else if(o.hx<=H.x0+BALL_R+0.04){tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}
       else if((RS.feeding||RS.shoot)&&H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*bs-o.hvx)*14;fy+=(ty*bs-o.hvy)*14;}
 
     o._fx=fx;o._fy=fy;o._fz=gz;o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
@@ -3022,7 +3037,6 @@ function stepShooter(dt){
   const ready=RS.shoot&&zoneOK&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg&&settled;
   SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':!zoneOK?'outside the alliance zone':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;
-  // (9995 used to reverse its rollers to unjam; with a full hopper that cost more time than it saved, so it is gone)
   RS.feeding=RS.firing;
   if(sol)RS.lastSol=sol;
   if(RS.feeding){const lanes=turret?[0]:RP.dump.lanes;if(!RS.laneT||RS.laneT.length!==lanes.length)RS.laneT=lanes.map(()=>simRandom()*0.2);
@@ -6717,7 +6731,7 @@ const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 // Every iOS browser is WebKit. A mixed room plays with host snapshots from the start instead of failing mid-match.
 const SIM_ENGINE=(()=>{const ua=navigator.userAgent||'';if(/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 'webkit';
   if(/Firefox\//.test(ua))return 'gecko';if(/Chrome\/|Chromium\//.test(ua))return 'blink';if(/Safari\//.test(ua))return 'webkit';return 'other';})();
-const NET_RB_CAP=10;   // Stable field contacts and yielding intake assemblies.
+const NET_RB_CAP=11;   // Revised rear feeder drive and shared fuel reset.
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay

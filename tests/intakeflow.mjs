@@ -44,10 +44,18 @@ try{
         stepHopper(.004);
       }
       result.refill={held:RS.held,pending:RS.intakeQ.length,captured:refillCaptured,conserved:balls.length===count0+refillCaptured&&new Set(balls).size===balls.length&&RS.held+RS.intakeQ.length<=RP.cap};
+      fullReset();
+      RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;if(RP.push)RS.push=RS.pushT=RP.push.ext;RS.rollersOn=true;updateApp();
+      const T=intakeThroat(),p=player,o=balls.find(o=>o.st==='floor');
+      o.x=p.x+(T.ax-.003)*Math.cos(p.th);o.y=p.y+(T.ax-.003)*Math.sin(p.th);o.z=BALL_R+(p.tz||0);
+      const queued=intakeCapture(o,0);
+      fullReset();
+      result.reset={queued,pending:RS.intakeQ.length,held:RS.held,oldFuelInField:balls.includes(o)};
       return result;
     });
   }
   console.log(JSON.stringify(results));assert.deepEqual(errors,[]);
   for(const [key,r] of Object.entries(results)){assert.ok(r.held>=r.capacity*.75,key+' intake stops with usable space: '+JSON.stringify(r));assert.ok(r.conserved&&r.finite);assert.ok(r.maxStep<.004*r.surfaceSpeed,'intake displacement stays below the surface-speed distance per step');assert.ok(r.shot>=r.held&&r.left===0&&r.feeding===0,key+' must fire its naturally collected fuel: '+JSON.stringify(r));assert.ok(r.refill.held>=r.capacity*.75&&r.refill.conserved,key+' must refill after shooting without a stale jam: '+JSON.stringify(r.refill));}
-  console.log('PASS sustained intake, usable capacity, conservation and complete shooting cycle ERRORS []');
+  for(const [key,r] of Object.entries(results))assert.deepEqual(r.reset,{queued:true,pending:0,held:0,oldFuelInField:false},key+' reset must discard fuel still in the intake');
+  console.log('PASS sustained intake, usable capacity, conservation, complete shooting cycle and mid-intake reset ERRORS []');
 }finally{await browser.close();}

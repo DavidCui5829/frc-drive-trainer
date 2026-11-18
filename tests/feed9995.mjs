@@ -1,8 +1,8 @@
 // 9995 hopper flow (the routing drawn by the team): fuel runs straight back on the floor rollers, then along the back wall
 // to the turret feed at the corner beside the blue plate. The plate (sloped, under the turret) is solid: no fuel inside it,
 // and the turret only takes fuel from the back-wall corner, never from over or under the plate. Fire rate: fuel shot,
-// first to last shot, averages 12 per second from a full hopper (54 fuel through the intake; 6 loads pooled: 11.4 to 13.0, the
-// fill is random and one load varies by about 1).   node tests/feed9995.mjs <dist>
+// first to last shot, averages 12 per second from six full hoppers (54 fuel fed in via hopAdd, six loads pooled: 11.4 to 13.0).
+// The default seed reproduces a rear-lane jam in the earlier build.   node tests/feed9995.mjs <dist> [seed] [phase]
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
@@ -13,7 +13,7 @@ await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.strin
 await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&LD.done,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
-const seed=Number(process.argv[3]||Date.now()>>>0),phase=Number(process.argv[4]||0);
+const seed=Number(process.argv[3]??3954888869),phase=Number(process.argv[4]??0);
 const R=await page.evaluate(({seed,phase})=>{closeMenu();paused=true;tick=phase;simTime=phase/4000;simSeed=seed>>>0;CDOWN.t=0;spawnPlayer();let random=seed;Math.random=()=>((random=Math.imul(random,1664525)+1013904223|0)>>>0)/4294967296;const P=player,H=RP.hop,Rp=H.ramp;window.__noDraw=1;piecesOn=true;spawnBalls();rebuildBallMesh();
   const run=(sec,fn)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(fn&&i%40===0)fn(i);}};
   // depth of a fuel inside the plate solid (below its plane and beyond its diagonal edge), independent of hopRamp
