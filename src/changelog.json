@@ -3,6 +3,7 @@
   "date": "2026-11-18",
   "title": "Smoother fuel piles",
   "items": [
+   "If rollback cannot start because a robot is set up differently on your computer and the host, the message now names the robot and the part (for example its hood, or a driving setting), so it can be fixed.",
    "Server rooms (and any room with a laggy connection): rollback no longer gives up with \"got out of sync\" when your controls reach the host late. The host fills in neutral controls for frames it could not wait for; when that correction itself arrived later than your computer keeps history, your game used to compare an out-of-date picture and count it as out of sync. It now waits for the host's checkpoint instead and carries on in rollback.",
    "Driving into a wall with the intake out now stops steadily. An extended intake or sliding hopper yields against another robot before it can shove it.",
    "Dense online rooms do less repeated work when simulating fuel after late inputs arrive.",
