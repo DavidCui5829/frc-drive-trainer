@@ -1,6 +1,7 @@
-// A/B the fuel hot path in the same browser and room. Only the fuel functions are replaced.
-// Run with a build containing the optimization and the last pre-optimization source commit:
-// node tests/fuelstep-bench.mjs dist 4a94c98
+// A/B fuel or shared physics in the same browser and room. Only the selected functions are replaced.
+// Run with a build containing the optimization and the last pre-optimization source commit.
+// Fuel-only comparison: node tests/fuelstep-bench.mjs dist 4a94c98
+// November 18 shared comparison: node tests/fuelstep-bench.mjs dist baf64fd shared
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -8,6 +9,8 @@ import { chromium } from 'playwright';
 
 const dist = path.resolve(process.argv[2] || 'dist');
 const baseline = process.argv[3] || '4a94c98';
+const scope = process.argv[4] || 'fuel';
+assert.ok(scope === 'fuel' || scope === 'shared', 'benchmark scope must be fuel or shared');
 const vendor = new URL('./vendor/', import.meta.url).pathname;
 const old = execFileSync('git', ['show', `${baseline}:src/sim_src.html`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
 function section(open, close) {
@@ -17,9 +20,16 @@ function section(open, close) {
 }
 const reference = {
   circleVsBot: section('function circleVsBot(', 'function collideBots('),
-  fuelPileBumpers: section('function fuelPileBumpers(', 'function stepBallsRebuilt('),
+  fuelPileBumpers: section('function fuelPileBumpers(', 'function stepBallsRebuilt(').split('\nconst FUEL_BUMPERS=')[0],
   stepBallsRebuilt: section('function stepBallsRebuilt(', 'function spawnBalls('),
 };
+if (scope === 'shared') Object.assign(reference, {
+  fieldPointDepth: section('function fieldPointDepth(', 'const sdfAt='),
+  netField: section('function netField(', '// lowest overhead obstacle'),
+  collideBotSDF: section('function collideBotSDF(', '/* ---------- bump terrain:'),
+  terrainSolve: section('function terrainSolve(', '/* ---------------- field geometry'),
+  stepHopper: section('function stepHopper(dt)', '/* An enclosed pile'),
+});
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 try {
@@ -71,7 +81,7 @@ try {
     netRoomStop();
     const initial = simSave();
     const active = Object.fromEntries(Object.keys(reference).map(key => [key, window[key]]));
-    const older = Object.fromEntries(Object.entries(reference).map(([key, code]) => [key, (0, eval)('(' + code + ')')]));
+    const older = Object.fromEntries(Object.entries(reference).map(([key, code]) => [key, (0, eval)('(' + code + '\n)')]));
     const control = (id, frame) => {
       const sign = id % 2 ? -1 : 1, phase = Math.floor(frame / 60 + id) % 4;
       return { lx: [0, .6 * sign, -.7 * sign, .2][phase] + .15 * Math.sin(frame * .37 + id),
@@ -123,5 +133,5 @@ try {
   assert.equal(new Set(result.rows.map(row => row.hash)).size, 1, 'the optimization must preserve the same physical state');
   assert.ok(result.rows.every(row => row.rewinds > 50 && row.expired === 0));
   assert.deepEqual(errors, []);
-  console.log('PASS alternating fuel step A/B, same full-room states and late inputs ERRORS []');
+  console.log('PASS alternating ' + scope + ' physics A/B, same full-room states and late inputs ERRORS []');
 } finally { await browser.close(); }

@@ -414,3 +414,45 @@ resumed. The final build `dceca8a4b037` also verified the transition into a pile
 stall. Bumper projection, snapshot/replay fuel, and deterministic dense-pile rollback checks also passed. The visual motion
 measurements use headless Chromium presentation coordinates. The live room's visual result remains unverified. Work is on
 the GitHub fuel branch.
+
+### Shared physics CPU work (November 18, 2026)
+
+The new FRS archive identifies a simulation worker, tracks the cost and depth of replays, and adapts presentation work
+to worker lag. The ZIP omits that worker's implementation and compiled physics. We applied the same emphasis on bounded
+repeated work by profiling our own rollback frames and reusing geometry and scratch buffers in the shared solver.
+The simulation still does the same number of substeps and contact passes in the same order.
+
+- The floor fuel grid reuses its current indexing when the previous contact pass left positions untouched. That still
+  refreshes the awake set every pass. Integration also reuses its terrain sample at the same XY position.
+- Hopper pairs leave early when the horizontal distance already exceeds contact range. Net sampling skips raised balls
+  beyond the range where they can affect the net or support fuel. The exact distance formula still runs within that range.
+- Field checks avoid terrain grid reads above its highest cell and keep the same clearance and obstacle checks.
+  Bumper and hopper wall loops use indexed access to the same ordered contact points.
+- Bump support keeps the original ordered triangle weights in per-robot scratch outside the rollback state. The cache
+  only allocates when that robot reaches a bump, at about 0.82 MiB for its 37-point hull. It survives restored checkpoints
+  with the same local geometry and is rebuilt when that geometry changes.
+
+The [alternating A/B benchmark](../tests/fuelstep-bench.mjs) installed the `f2b0014` versions of the changed functions in
+the same headless Chromium build (`9baba33bec37`). The six drivers use mixed 5829 and 9995 robots with 456 fuel and 1–7
+frames of delayed remote input. All runs completed 137 rewinds and 521 replayed frames, with no expired inputs and the
+same final state checksum `57baa08f`. Timing excludes rendering and network transport. To reproduce, run
+`node tests/fuelstep-bench.mjs dist f2b0014 shared` against a build that includes the change.
+
+| Measurement | Baseline runs | Optimized runs | Change in mean |
+| --- | --- | --- | --- |
+| Simulation and replay time per physics frame | 16.10, 14.24 ms | 14.60, 12.72 ms | 10.0% lower |
+| 95th-percentile batch of forward and replay frames | 123.8, 118.5 ms | 117.2, 114.3 ms | 4.5% lower |
+
+The first A/B against `baf64fd` (build `10a9b5f30d19`) produced the same checksum and measured 11.8% less time per
+simulated frame and 7.3% less at the 95th percentile. The main update between runs adds keyboard turn ramping.
+
+The [numerical comparisons](../tests/collisionhotpath.test.mjs) matched the original output for 120,000 field samples,
+160,000 bumper queries and 300 net/pile configurations. The sparse grid matched 60 reference scenes. Fuel energy,
+hopper packing and gravity, and the swept intake motion tests passed. Chromium exercised bump crossing on both robots,
+deployed intake contacts with walls and robots, full intake/shoot/refill/reset, and both snapshot and rollback dense
+piles. The separate 250-frame six-driver regression matched its baseline checksum `39c57281` through 217 rewinds.
+Both bump crossings and the six-driver regression passed again on `9baba33bec37`. The keyboard ramp and drivetrain
+numerical checks also passed after the main update.
+
+The tail measurements varied. Actual laptop FPS, real-room performance, and the effect on fallback frequency still
+need a device run. The branch is for GitHub only. No deployment or service changes are part of this work.

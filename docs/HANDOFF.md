@@ -1,3 +1,5 @@
+> **November 18 shared physics optimization:** The six-driver rollback benchmark took 10–12% less time per simulated frame and produced the same state checksum in two alternating comparisons. [FRS context, measurements, and verification](NETCODE_REWRITE.md#shared-physics-cpu-work-november-18-2026). GitHub fuel-pile branch only. Live laptop performance remains unverified.
+
 > **November 18 snapshot fuel drawing:** The dense-pile shimmer reported from a dedicated room also reproduced on stable snapshot delivery. Crowded fuel now follows the server samples with local bumper projection, while sparse prediction continues. [Cause, measurements and regression](NETCODE_REWRITE.md#snapshot-drawing-of-packed-fuel-november-18-2026).
 
 > **November 18 rollback startup:** A driver's saved PathPlanner auto could cause the collision/configuration warning at match start even with matching geometry. The room now ignores that local selection during startup and retains manual AUTO. [Reproduction, fix and dedicated-room checks](ROLLBACK_STARTUP_REVIEW_2026-11-18.md).

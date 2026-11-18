@@ -1249,7 +1249,9 @@ const FMAP={ready:false,NX:840,NY:420,RES:0.02,minz:null,bump:null,sdfP:null,sdf
 function loadFieldMap(src,done){
   const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
-    for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;}
+    let peak=0;
+    for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;peak=Math.max(peak,FMAP.bump[p]);}
+    FMAP.bumpPeak=peak;
     FMAP.ready=true;rebuildSDFs();if(done)done();};
   // a stalled download is given up after 20 s and tried again (up to 4 times), so a slow link can never leave the
   // field without its collision maps; a browser that cannot decode it through createImageBitmap uses an <img>
@@ -1337,8 +1339,12 @@ function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FM
 // A swept intake point samples several layers at the same XY. Locate that cell once, keeping gridAt's exact
 // interpolation expression, boundary values and short-circuit height checks. No collision samples are removed.
 function gridMix(arr,k,fx,fy){return (arr[k]*(1-fx)+arr[k+1]*fx)*(1-fy)+(arr[k+FMAP.NX]*(1-fx)+arr[k+FMAP.NX+1]*fx)*fy;}
-function fieldPointDepth(x,y,z,sd,nearField){const gx=(16.67-x)/FMAP.RES-.5,gy=(8.235-y)/FMAP.RES-.5,i=Math.floor(gx),j=Math.floor(gy),outside=i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1,fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
-  let depth=Math.max(0,(FMAP.ready&&!outside?gridMix(FMAP.bump,k,fx,fy):0)-z-.012);
+function fieldPointDepth(x,y,z,sd,nearField){
+  // Above the highest terrain sample, even an interpolated surface clears this point by the existing margin.
+  const sampleBump=FMAP.ready&&!(z>=FMAP.bumpPeak);
+  if(!sampleBump&&!nearField)return Math.max(0,-z-.012);
+  const gx=(16.67-x)/FMAP.RES-.5,gy=(8.235-y)/FMAP.RES-.5,i=Math.floor(gx),j=Math.floor(gy),outside=i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1,fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
+  let depth=Math.max(0,(sampleBump&&!outside?gridMix(FMAP.bump,k,fx,fy):0)-z-.012);
   if(nearField&&(outside?65535:gridMix(FMAP.minz,k,fx,fy))/1000<z&&(!FMAP.top||(outside?0:gridMix(FMAP.top,k,fx,fy))/100>z))depth=Math.max(depth,-(outside?-.5:gridMix(sd,k,fx,fy)));
   return depth;}
 const sdfAt=(sd,x,y)=>gridAt(sd,x,y,-0.5);
@@ -1357,11 +1363,18 @@ function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p
    are what can hit the trench (0.565 m) or the tower supports (0.72 m). */
 const NET_FIELD_SCRATCH=new WeakMap();
 function netField(z){let scratch=NET_FIELD_SCRATCH.get(RS);if(!scratch){scratch={out:[],up:[],points:[]};NET_FIELD_SCRATCH.set(RS,scratch);}const {out,up,points}=scratch;out.length=up.length=0;let count=0;
-  if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005;
-  for(const o of RS.hb)if(o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1)up.push(o);if(!up.length)return out;const bh=bodyHeight()+0.005;
+  if(!z||!RS.hb.length)return out;const R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+0.005,reach=scratch.reach||(scratch.reach=[]);
+  for(const o of RS.hb)if(o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1){
+    // Beyond this radius the draped surface is below the rim. Include a margin before the exact height test.
+    const radius=R+(o.hz+R+0.004-z.rim)/0.9+1e-6;
+    reach[up.length]=radius*radius;up.push(o);
+  }if(!up.length)return out;const bh=bodyHeight()+0.005;
   // [x, y, net height, height of fuel right under it]: the slack net draped between fuel gives way under a bar, only the
   // fuel itself (and the net on it) is hard
-  for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim,hh=0;for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;if(r<R*0.9&&t>hh)hh=t;}
+  for(let x=z.x0;x<=z.x1+1e-6;x+=0.05)for(let y=z.y0;y<=z.y1+1e-6;y+=0.05){let h=z.rim,hh=0;for(let i=0;i<up.length;i++){
+      const o=up[i],dx=x-o.hx,dy=y-o.hy;
+      if(dx*dx+dy*dy>reach[i])continue;
+      const r=Math.hypot(dx,dy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;if(r<R*0.9&&t>hh)hh=t;}
     const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh){const p=points[count]||(points[count]=[0,0,0,0]);p[0]=x;p[1]=y;p[2]=h;p[3]=hh;out.push(p);count++;}}
   return out;}
 // lowest overhead obstacle (m) at a field point, from the 2 cm CAD grid (99 = open)
@@ -1410,7 +1423,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),bz=b.tz||0;let wallTop=0;
   /* wall heights level and from the robot's base, as its body is: braking tips the robot a fraction of a degree, and the tilt lifted 9128's slid-out
      hopper walls (cut to the trench height) a few mm into the trench bar, which then shoved the robot back out from under it */
-  for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,z1);   // from the robot's own base, as its body height is (a 5 mm floor plate in the trench lifted 9128's walls over 0.565 and the bar threw it back and forth)
+  for(let i=0;i<wallPts.length;i++)wallTop=Math.max(wallTop,wallPts[i][3]);   // from the robot's own base, as its body height is (a 5 mm floor plate in the trench lifted 9128's walls over 0.565 and the bar threw it back and forth)
   const wallSd=wallPts.length?(wallTop<=bodyHeight()+.001?sd:wallTop<=.62?FMAP.sdfH||sd:FMAP.sdfT||FMAP.sdfH||sd):null;const nsd=null;   // the net is not a wall: a bar presses its fuel down or squeezes it out (hopCeil, netSqueezeOut)
   const hp0=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,ip=b.isPlayer&&FMAP.sdfTr?intakeHiPts():null,hp=ip?(hp0&&hp0.length?hp0.concat(ip):ip):hp0,hsd=hp&&hp.length?FMAP.sdfTr:null;   // and an import's intake where it stands above the trench opening  // a raised hood: checked against the trench roof too
   const jam=b.barJam&&b.barJam.size&&FMAP.sdfH?b.barJam:null;   // an enclosed pile jammed against a bar (barJamAdd)
@@ -1419,7 +1432,8 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   // Keep the grid clearance (and the bumper's foam give) in both the contact test and the correction.
   const GRID_GIVE=.01,BUMP_GIVE=.02,SKIN=.003;
   let raw=9;
-  const outline=(pts,give,weak)=>{for(const [lx,ly] of pts){
+  const outline=(pts,give,weak)=>{for(let i=0;i<pts.length;i++){
+    const pt=pts[i],lx=pt[0],ly=pt[1];
     const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d=sdfAt(sd,px,py);raw=Math.min(raw,d);
     if(d+give<SKIN)pen.push([d+give,lx,ly,sd,give,undefined,undefined,weak]);
   }};
@@ -1427,7 +1441,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   if(b.app)outline(appPoints(b),GRID_GIVE,true);
   if(raw<.004)b.fieldT=simTime;
   // Elevated hopper walls still overlap only obstacles at their actual height.
-  if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
+  if(wallSd)for(let i=0;i<wallPts.length;i++){const pt=wallPts[i],lx=pt[0],ly=pt[1],r=pt[4],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+pt[2],z1=bz+pt[3];
     const d=sdfAt(wallSd,px,py);
     if(d-r<SKIN&&fieldWallSpan(wallSd,px,py,z0,z1,d))pen.push([d-r,lx,ly,wallSd,-r,z0,z1,true]);}
   if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
@@ -1476,6 +1490,20 @@ function terrainPoints(b){if(b._tp&&b._tpk===b.hx+'_'+b.hy)return b._tp;const tp
   b._tp=tp;b._tpk=b.hx+'_'+b.hy;return tp;}
 // Fully overwritten scratch buffers are not physics history. Keep them off the robot/state graph.
 const TERRAIN_SCRATCH=new WeakMap();
+function terrainTriangle(tp,cache,i,j,k){
+  // The scan order follows contact heights. Preserve the arithmetic for each ordered triple.
+  const n=tp.length,index=(i*n+j)*n+k;
+  if(!cache.valid[index]){
+    const {u:ui,v:vi}=tp[i],{u:uj,v:vj}=tp[j],{u:uk,v:vk}=tp[k];
+    const det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);
+    cache.valid[index]=2;
+    if(Math.abs(det)<1e-9)return -1;
+    const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
+    if(l1<-1e-9||l2<-1e-9||l3<-1e-9)return -1;
+    cache.l1[index]=l1;cache.l2[index]=l2;cache.valid[index]=1;
+  }
+  return cache.valid[index]===1?index:-1;
+}
 function terrainSolve(b){
   const flat=()=>{b.N=null;b.tz=0;b.pitch=0;b.roll=0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
   if(FM!=='rebuilt'||!FMAP.ready){flat();return;}
@@ -1484,13 +1512,23 @@ function terrainSolve(b){
   const {H,hx,wx,wy,plane,ord}=scratch;let any=false;
   for(let j=0;j<n;j++){const p=tp[j];wx[j]=b.x+p.u*c-p.v*s;wy[j]=b.y+p.u*s+p.v*c;hx[j]=bumpAt(wx[j],wy[j]);if(hx[j]>0.0015)any=true;H[j]=hx[j]-p.c;}
   if(!any){flat();return;}
+  if(scratch.source!==tp){
+    // Restoring a checkpoint can replace the point objects while leaving their geometry intact.
+    const previous=scratch.source;
+    if(!previous||!tp.every((p,i)=>Object.is(p.u,previous[i].u)&&Object.is(p.v,previous[i].v))){
+      const count=n*n*n;
+      scratch.triangles={valid:new Uint8Array(count),l1:new Float64Array(count),l2:new Float64Array(count)};
+    }
+    scratch.source=tp;
+  }
+  const triangles=scratch.triangles;
   for(let i=0;i<n;i++)ord[i]=i;ord.sort((a,b2)=>H[b2]-H[a]);let best=-1e9,bt=null;
-  for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best)break;const ui=tp[i].u,vi=tp[i].v;
-    for(let jj=ii+1;jj<n;jj++){const j=ord[jj];const uj=tp[j].u,vj=tp[j].v;
-      for(let kk=jj+1;kk<n;kk++){const k=ord[kk];const uk=tp[k].u,vk=tp[k].v;
-        const det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);if(Math.abs(det)<1e-9)continue;
-        const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
-        if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const val=l1*H[i]+l2*H[j]+l3*H[k];if(val>best){best=val;bt=[i,j,k,l1,l2,l3];}}}}
+  for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best)break;
+    for(let jj=ii+1;jj<n;jj++){const j=ord[jj];
+      for(let kk=jj+1;kk<n;kk++){const k=ord[kk],index=terrainTriangle(tp,triangles,i,j,k);
+        if(index<0)continue;
+        const l1=triangles.l1[index],l2=triangles.l2[index],l3=1-l1-l2;
+        const val=l1*H[i]+l2*H[j]+l3*H[k];if(val>best){best=val;bt=[i,j,k,l1,l2,l3];}}}}
   if(!bt){flat();return;}
   // several support triangles can tie (CG on a diagonal); keep the flattest plane that stays above every point
   const planeOf=(i,j,k)=>{const P0=tp[i],P1=tp[j],P2=tp[k];
@@ -1499,12 +1537,12 @@ function terrainSolve(b){
   const feas=(z,a,bb)=>{for(let q=0;q<n;q++)if(H[q]>z+a*tp[q].u+bb*tp[q].v+0.002)return false;return true;};
   let [a,bb]=planeOf(bt[0],bt[1],bt[2]);const tol=0.0012;
   if(!feas(best,a,bb)||a*a+bb*bb>0.0004){let tilt=feas(best,a,bb)?a*a+bb*bb:1e9;
-    for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best-tol)break;const ui=tp[i].u,vi=tp[i].v;
-      for(let jj=ii+1;jj<n;jj++){const j=ord[jj];const uj=tp[j].u,vj=tp[j].v;
-        for(let kk=jj+1;kk<n;kk++){const k=ord[kk];const uk=tp[k].u,vk=tp[k].v;
-          const det=(vj-vk)*(ui-uk)+(uk-uj)*(vi-vk);if(Math.abs(det)<1e-9)continue;
-          const l1=((vj-vk)*(-uk)+(uk-uj)*(-vk))/det,l2=((vk-vi)*(-uk)+(ui-uk)*(-vk))/det,l3=1-l1-l2;
-          if(l1<-1e-9||l2<-1e-9||l3<-1e-9)continue;const val=l1*H[i]+l2*H[j]+l3*H[k];if(val<best-tol)continue;
+    for(let ii=0;ii<n;ii++){const i=ord[ii];if(H[i]<=best-tol)break;
+      for(let jj=ii+1;jj<n;jj++){const j=ord[jj];
+        for(let kk=jj+1;kk<n;kk++){const k=ord[kk],index=terrainTriangle(tp,triangles,i,j,k);
+          if(index<0)continue;
+          const l1=triangles.l1[index],l2=triangles.l2[index],l3=1-l1-l2;
+          const val=l1*H[i]+l2*H[j]+l3*H[k];if(val<best-tol)continue;
           const pl=planeOf(i,j,k),tt=pl[0]*pl[0]+pl[1]*pl[1];if(tt<tilt&&feas(val,pl[0],pl[1])){tilt=tt;bt=[i,j,k,l1,l2,l3];a=pl[0];bb=pl[1];}}}}}
   /* balanced on its belly on a bump crest, two supports (front wheels + belly, rear wheels + belly) are within a few mm of each
      other and the choice flipped every few ms: the robot rocked +-10 degrees many times a second (the shake crossing a bump).
@@ -2409,9 +2447,12 @@ function stepHopper(dt){
   const sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),gx=-GRAV*sp,gy=-GRAV*sr,gz=-GRAV*Math.sqrt(Math.max(0,1-sp*sp-sr*sr));
   const flowing=RS.rollersOn||RS.feeding,front=hopFront(),belt=H.belt||1.6,dmp=flowing?1-0.6*dt:Math.exp(-2.2*dt);   // the rollers keep the pile moving while intaking (it packs to capacity: 9995 stopped at 49/54); otherwise it settles   // foam fuel rolls with real resistance: it settles instead of sloshing for seconds (0.6/s before)
   const rearGuide=H.route==='back'&&H.ramp&&!RP._interior;
-  const feedGap=Math.min(RS.shootT,simTime-RS.lastShot)-0.45;
   // If a loaded feeder stops releasing fuel, pause the upstream rollers briefly while its side rollers keep running.
-  const easeFeedPressure=rearGuide&&RS.feeding&&feedGap>0&&feedGap%0.52<0.18;
+  let easeFeedPressure=false;
+  if(rearGuide&&RS.feeding){
+    const feedGap=Math.min(RS.shootT,simTime-RS.lastShot)-0.45;
+    easeFeedPressure=feedGap>0&&feedGap%0.52<0.18;
+  }
   for(const o of RS.hb){
     // Intake fuel already integrated this entire interval. Preserve its position and velocity at handoff.
     if(o.justIntaked){delete o.justIntaked;continue;}
@@ -2438,7 +2479,11 @@ function stepHopper(dt){
   const D=2*BALL_R-(RP._interior?0.008:0),D2=D*D;
   for(const o of RS.hb)o._nc=0;
   const iters=n>16?3:2;RS._hdt=dt/iters;for(let it=0;it<iters;it++){
-    for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j];const dx=a.hx-q.hx,dy=a.hy-q.hy,dz=a.hz-q.hz,d2=dx*dx+dy*dy+dz*dz;
+    for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j],dx=a.hx-q.hx,xx=dx*dx;
+      if(xx>=D2)continue;
+      const dy=a.hy-q.hy,xy=xx+dy*dy;
+      if(xy>=D2)continue;
+      const dz=a.hz-q.hz,d2=xy+dz*dz;
       if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(it===iters-1&&pen>RS.pack)RS.pack=pen;a.hx+=nx*pen;a.hy+=ny*pen;a.hz+=nz*pen;q.hx-=nx*pen;q.hy-=ny*pen;q.hz-=nz*pen;
         if(it===iters-1){a._nc=(a._nc||0)+1;q._nc=(q._nc||0)+1;}
         const vn=(a.hvx-q.hvx)*nx+(a.hvy-q.hvy)*ny+(a.hvz-q.hvz)*nz;if(vn<0){const jj=-(vn>-0.3?1:1.15)*vn/2;a.hvx+=jj*nx;a.hvy+=jj*ny;a.hvz+=jj*nz;q.hvx-=jj*nx;q.hvy-=jj*ny;q.hvz-=jj*nz;}}}}
@@ -3325,7 +3370,9 @@ function stepBallsRebuilt(dt0,full){
       if(o.st==='air'&&o.vz<=0.5&&o.z<0.55&&!o.inHub)airOnFloorFuel(o);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
-    let sp=Math.hypot(o.vx,o.vy);const stk=o.z>BALL_R+FUEL_STACK_Z&&o.z>bumpAt(o.x,o.y)+BALL_R+FUEL_STACK_Z;
+    let sp=o.vx===0&&o.vy===0?0:Math.hypot(o.vx,o.vy);
+    let hz=o.z>BALL_R+FUEL_STACK_Z?bumpAt(o.x,o.y):null;
+    const stk=hz!==null&&o.z>hz+BALL_R+FUEL_STACK_Z;
     if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>0.2){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep below 4 cm/s: at the measured 0.128 m/s^2 it would have rolled at most 6 mm further (v^2/2a), and creeping fuel
       // kept ~10 balls awake per step for nothing. Only wakes if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
@@ -3337,7 +3384,7 @@ function stepBallsRebuilt(dt0,full){
       if(!near&&!(stk&&o.sl>0.5)){GL.push(o);continue;}if(stk&&o.sl>0.5)o.sl=0.21;}}else o.sl=0;
     if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
-    const hz=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
+    hz??=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;
     if(stk){o.vz=(o.vz||0)-GRAV*dt;o.z+=o.vz*dt;if(o.z<=hz+BALL_R){o.z=hz+BALL_R;o.vz=0;}}else{o.z=hz+BALL_R;o.vz=0;}   // on top of other fuel: falls until held up (the contacts below)
     const cor=FM==='rebuilt'&&corralStep(o);
@@ -3372,7 +3419,8 @@ function stepBallsRebuilt(dt0,full){
     if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
-    for(let pass=0;pass<3;pass++){if(pass)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;let separated=false;
+    let separated=false;
+    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;separated=false;
       for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
@@ -3380,8 +3428,8 @@ function stepBallsRebuilt(dt0,full){
             if(q<p?fuelPair(c,a,pass,R2):fuelPair(a,c,pass,R2))separated=true;}}}
       if(separated)fuelPileBumpers(bots,sd);
     }
-    // Airborne fuel queries this grid between full steps. It must index the final, separated floor positions.
-    fuelGrid(n,true);}
+    // Reindex for airborne queries only if the final pass moved fuel. Wake membership still refreshes every pass.
+    if(separated)fuelGrid(n,true);}
   // Position projection repairs penetration; it is not another impulse. Converting that repair into velocity
   // after fuelOnFuel already solved the contact pumped energy into crowded stacks (and back out of an intake).
   // Gravity's tangential component in fuelOnFuel still rolls supported fuel off a slope naturally.
