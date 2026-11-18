@@ -1,5 +1,7 @@
 # Codex shared-gameplay verification — 2026-11-17
 
+The November 18 feeder update resolves the seeded 9995 jam recorded below. See the [new results](NETCODE_REWRITE.md#9995-feeder-and-field-fuel-reset-november-18-2026).
+
 **Assigned sweep completed; not an all-game sign-off.** The intake regressions are fixed and their tests pass.
 A reproducible 9995 feeder jam remains; it fails identically on old main and the updated branch.
 

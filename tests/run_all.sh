@@ -146,6 +146,8 @@ run tests/robotedit.mjs "$D"
 run tests/importimprovements.mjs "$D"
 run tests/fueltransfer.mjs "$D"
 run tests/intakemotion.mjs "$D"
+run tests/intakecontact.mjs "$D" 5829
+run tests/intakecontact.mjs "$D" 9995
 run tests/intakeobstacles.mjs "$D" 5829
 run tests/intakeobstacles.mjs "$D" 9995
 run tests/intakegeneric.mjs "$D"

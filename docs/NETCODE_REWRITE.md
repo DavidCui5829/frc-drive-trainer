@@ -320,3 +320,71 @@ Claude's newer build-version guard from `a0a250b` is included. On combined build
 the dense-pile measurements and hash matched the fix above. Two-page replay with loss/jitter and local dedicated
 server recovery both passed again. A direct check of the host version guard selected snapshots and notified both
 drivers when one build differed. With matching builds it entered rollback setup.
+
+### Intake contacts and fuel step cost, November 18, 2026
+
+`4a94c98` addresses the reported full-throttle jitter with an extended intake. The field solver previously tested
+with grid clearance and bumper give, then corrected to the raw distance. That repeated a roughly centimetre-sized
+kick under steady throttle. Contact correction now uses the same clearance and deepest sample as detection and
+puts the impulse at the centre of the contacting face. Raised hopper panels sample the height on the obstacle
+side of the face so a panel cannot switch contact on and off when the grid cell includes empty space. Perimeter
+planes also resolve a single contact per face. The intake and exposed sliding hopper yield to rigid robot parts.
+The contact stops or displaces the chassis carrying the weak part, including in snapshot prediction. Capability
+**10** guards the new collision physics.
+
+[The wall and robot driving regression](../tests/intakecontact.mjs) holds full throttle against real alliance and
+side walls, a slightly angled side wall, and a hub face. It then checks reverse release and drives each robot
+against a parked robot. The old 5829 build drifted as much as 14.5 mm and rocked 2.66 degrees during the steady
+sample. With the fix, each built-in robot stayed within 0.005 mm along the contact normal in this fixture and
+moved the parked robot by zero. Ordinary rigid-to-rigid impulse and kinematic prediction tests pass too.
+
+`1d23797` reduces repeated fuel work without changing the physics update schedule. Bumper radius and yaw terms
+are reused during one floor substep. The second wall query runs only if the first query hit or the ball moved, and
+post-pile wall pinning looks up the field only after finding a deep bumper overlap. All trial states match the
+wall-fix build.
+
+[The six-driver fuel benchmark](../tests/fuelstep-bench.mjs) alternates baseline and optimized functions in
+one browser, with 456 fuel and identical late controls in each timed run. It keeps the wall/robot-contact fix in
+both arms of the comparison. The initial paired run used 160 room frames, of which 521 additional frames were
+replayed in 137 rewinds. Every trial ended at hash `42cd2c9c`. Median CPU time per simulated frame moved from
+16.09 to 14.11 ms, about 12% lower. This measures simulation and checkpoint work in the harness with its replay
+budget disabled. Real laptop frame rate and live multi-device performance still need measurement.
+
+The combined source passed eight numerical checks and fourteen browser checks in the contact suite. Coverage
+includes clipping and rigid bumper response, actuator sweeps, hub and trench clearance and shooting, intake
+pressure, the dense-pile case, room state restore, six-driver replay, loss and blackout, and recovery over local
+WebSocket. The final build `6ee1f97f453d` also passed snapshot fuel correction and the real 2910 CAD handoff.
+
+The saved benchmark passed again against `6ee1f97f453d` after raising the harness's Git output buffer. Its
+four trials ended at hash `e0d44968` with the same 137 rewinds and 521 replayed frames. Median frame CPU
+was roughly flat on this run (15.48 to 15.58 ms). Across the two runs, median trial p95 replay-batch time
+fell from 133.05 to 115.60 ms and from 130.55 to 123.85 ms. Timing varied between trials, so the first
+run's 12% frame improvement is a measured result for that workload, not a general laptop speedup.
+
+### 9995 feeder and field fuel reset (November 18, 2026)
+
+The full-hopper seed `3954888869` reproduced the [earlier feeder failure](CODEX_TEST_RESULTS_2026-11-17.md#remaining-feeder-failure--reproducible-on-old-main-too)
+on `7fff432`. One load fired 1 of 54 while the flywheel was ready. The modeled floor rollers kept pushing fuel rearward
+until it reached a narrow strip and continued pressing it into the back wall as it approached the outlet. The roller drive
+now blends toward the feed over one fuel radius at the rear guide and reduces the rearward component to zero at the wall.
+Two other seeds still jammed with the wider guide alone, one standing still and one spinning. If feeding is ready after
+0.45 s without firing, the rearward drive pauses for 0.18 s each 0.52 s while the side rollers continue moving fuel.
+Fuel follows the existing rear opening and continues to collide with the diagonal plate.
+
+Resetting REBUILT replaced the shared field fuel while leaving the intake queue from the old field alive. Rebuilding
+from the game-pieces toggle also left the second robot's carried fuel in splitscreen. The shared reset now clears each
+robot's hopper, intake and feeder queues and releases stale inlet backpressure. Rollback capability **11** covers both
+simulation changes so older builds use the existing compatibility fallback.
+
+The [intake regression](../tests/intakeflow.mjs) resets mid-capture through the normal reset handler and then verifies
+that no old fuel remains in the queue. [The splitscreen check](../tests/split.mjs) toggles game pieces off with fuel in both
+robots. The old build's reset left one or more queued balls on both 5829 and 9995. The fixed reset cleared the queues in
+both modes.
+
+Headless Chromium build `1a68817bca9a` passed the [stationary feeder](../tests/feed9995.mjs) and [moving feeder](../tests/jam9995.mjs)
+checks with seeds `3954888869`, `3177509282`, and `741923`. Each stationary seed fired all 324 fuel, pooled rates were
+12.11, 11.87, and 12.64 shots per second respectively, and plate overlap was at most 4 mm. All fuel fed from the rear
+opening. All 30 stress trials fired each of their 54 loaded balls, and the longest firing gap with at least five carried
+balls was 0.73 s. The motion test now verifies the identity of each loaded ball at launch because a moving robot can collect
+more fuel after shooting its load. Complete intake and refill, trench shooting, splitscreen, match restart, feeder release
+holds and exact two-page room state replay also passed. Live device and network measurements were outside this pass.

@@ -9,7 +9,7 @@ try{const page=await b.newPage({viewport:{width:1100,height:700}});page.on('page
  await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  const bind=async(act,btn)=>{await page.evaluate(()=>{if(!settingsOpen())openSettings('keyboard');else{setTab='keyboard';buildSettings();}});await page.click(`.sx-key[data-act="${act}"]`);
    if(typeof btn==='number')await page.evaluate(n=>{document.getElementById('setBody').dispatchEvent(new MouseEvent('mousedown',{button:n,bubbles:true,cancelable:true}));},btn);
-   else await page.mouse.click(300,400,{button:btn});await page.waitForTimeout(700);
+   else await page.mouse.click(300,400,{button:btn});
    return page.evaluate(a=>({code:(S.keys||{})[a],label:document.querySelector(`.sx-key[data-act="${a}"]`).textContent,waiting:!!rebindA}),act);};
  R.shoot=await bind('shoot','right');R.intake=await bind('intake','middle');R.view=await bind('view',3);
  // a left click on the waiting button cancels (nothing bound to left click)
@@ -25,10 +25,44 @@ try{const page=await b.newPage({viewport:{width:1100,height:700}});page.on('page
  await page.mouse.down({button:'middle'});R.midDown=await st();await page.mouse.up({button:'middle'});R.midUp=await st();
  const cam0=(await st()).cam;await page.evaluate(([x,y])=>{renderer.domElement.dispatchEvent(new MouseEvent('mousedown',{button:3,bubbles:true,cancelable:true,clientX:x,clientY:y}));renderer.domElement.dispatchEvent(new MouseEvent('mouseup',{button:3,bubbles:true,cancelable:true,clientX:x,clientY:y}));},[box.x,box.y]);
  R.viewChanged={from:cam0,to:(await st()).cam};
+ // Exercise consecutive gestures in one browser task so a slow test runner can't wait out a stale capture.
+ R.afterRebind=await page.evaluate(()=>{
+   const press=(target,type,button,detail=0)=>{
+     const e=new MouseEvent(type,{button,detail,bubbles:true,cancelable:true});
+     target.dispatchEvent(e);
+     return e.defaultPrevented;
+   };
+   openSettings('keyboard');
+   document.querySelector('.sx-key[data-act="shoot"]').click();
+   const drawer=document.getElementById('drawer');
+   press(drawer,'mousedown',2);
+   const bindingReleasePrevented=press(drawer,'mouseup',2);
+   const bindingMenuPrevented=press(drawer,'contextmenu',2);
+   const bindingAuxClickPrevented=press(drawer,'auxclick',2,1);
+   const tab=document.querySelector('#setTabs [data-tab="general"]');
+   press(tab,'mousedown',0);
+   press(tab,'mouseup',0);
+   press(tab,'click',0,1);
+   const tabOpened=setTab==='general';
+   closeSettings();
+   const canvas=renderer.domElement;
+   press(canvas,'mousedown',2);
+   const shootHeld=kShoot();
+   press(canvas,'mouseup',2);
+   const shootReleased=!kShoot();
+   openSettings('keyboard');
+   document.querySelector('.sx-key[data-act="eject"]').click();
+   press(drawer,'mousedown',0);
+   const bindingClickPrevented=press(tab,'click',0,1);
+   tab.click();
+   const keyboardActivation=setTab==='general';
+   closeSettings();
+   return {bindingReleasePrevented,bindingMenuPrevented,bindingAuxClickPrevented,tabOpened,shootHeld,shootReleased,bindingClickPrevented,keyboardActivation};
+ });
  // the menu still takes ordinary clicks, and a bound button over it does nothing in the game
  await page.evaluate(()=>openMenu());await page.waitForTimeout(200);await page.mouse.down({button:'right'});R.overMenu=await st();await page.mouse.up({button:'right'});
  console.log(JSON.stringify(R));
 }finally{await b.close();}
 const ok=R.shoot.code==='Mouse2'&&R.shoot.label==='Right click'&&!R.shoot.waiting&&R.intake.code==='Mouse1'&&R.intake.label==='Middle click'&&R.view.code==='Mouse3'&&R.view.label==='Mouse back'&&R.cancel.eject==='KeyO'&&!R.cancel.waiting&&/Right click/.test(R.hints)&&
-  !R.idle.shoot&&R.rightDown.shoot&&!R.rightUp.shoot&&R.menuPrevented&&R.midDown.intake&&!R.midUp.intake&&R.viewChanged.from!==R.viewChanged.to&&!R.overMenu.shoot&&!errors.length;
+  !R.idle.shoot&&R.rightDown.shoot&&!R.rightUp.shoot&&R.menuPrevented&&R.midDown.intake&&!R.midUp.intake&&R.viewChanged.from!==R.viewChanged.to&&Object.values(R.afterRebind).every(Boolean)&&!R.overMenu.shoot&&!errors.length;
 console.log('ERRORS',JSON.stringify(errors));console.log(ok?'PASS mouse buttons as keybinds':'FAIL');process.exit(ok?0:1);
