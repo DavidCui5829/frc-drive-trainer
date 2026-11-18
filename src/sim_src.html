@@ -3170,14 +3170,24 @@ function fuelGrid(n,reuse=false){if(GORD.length<n){GORD=new Int32Array(n*2);GKEY
   for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
 }
 function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
-  const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a;if(d2<R2)fuelOnFuel(U,Lo,pass);
+  const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a,moved=d2<R2&&fuelOnFuel(U,Lo,pass);
     if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<(2*BALL_R+0.02)**2)U.sl=0;   // the fuel under it moved: wake up
-    return;}
-  if(d2<R2&&d2>1e-10){if(a.sl>0.4&&c.sl>0.4)return;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;if(pen>0.004){a.sl=0;c.sl=0;}a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;if(a.sl>0.4)a.sl=0;if(c.sl>0.4)c.sl=0;}}}   // Later passes remove inward velocity passed on by neighbours, without applying restitution again.
+    return moved;}
+  if(d2>=R2||d2<=1e-10||a.sl>0.4&&c.sl>0.4)return false;
+  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
+  if(pen>0.004){a.sl=0;c.sl=0;}
+  a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;
+  // Later passes remove inward velocity passed on by neighbours without applying restitution again.
+  const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;
+  if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;if(a.sl>0.4)a.sl=0;if(c.sl>0.4)c.sl=0;}
+  return true;
+}
 const FUEL_PILE_UP=0.10;   // a joiner predicts loose fuel up to 10 cm above the carpet; fuel resting on other fuel (12-13 cm up) follows the host
-function fuelOnFuel(u,l,pass){const dx=u.x-l.x,dy=u.y-l.y,dz=u.z-l.z,d2=dx*dx+dy*dy+dz*dz,R2=4*BALL_R*BALL_R;if(d2>=R2||d2<1e-10)return;
+function fuelOnFuel(u,l,pass){const dx=u.x-l.x,dy=u.y-l.y,dz=u.z-l.z,d2=dx*dx+dy*dy+dz*dz,R2=4*BALL_R*BALL_R;if(d2>=R2||d2<1e-10)return false;
   const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=2*BALL_R-d;u.x+=nx*pen;u.y+=ny*pen;u.z+=nz*pen;if(pen>0.004)u.sl=0;
-  if(pass===0){const vn=u.vx*nx+u.vy*ny+(u.vz||0)*nz;if(vn<0){const k=vn<-0.6?1.3:1;u.vx-=k*vn*nx;u.vy-=k*vn*ny;u.vz=(u.vz||0)-k*vn*nz;}}}
+  if(pass===0){const vn=u.vx*nx+u.vy*ny+(u.vz||0)*nz;if(vn<0){const k=vn<-0.6?1.3:1;u.vx-=k*vn*nx;u.vy-=k*vn*ny;u.vz=(u.vz||0)-k*vn*nz;}}
+  return true;
+}
 // a falling fuel against the floor fuel below it (the contact grid from the last fuel step): bounces off, or lands on top
 function airOnFloorFuel(o){if(!GLP.length)return;const gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1));
   for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){const k=(gx+ox)*GH+gy+oy,e=GEND[k];if(!e)continue;
@@ -3206,6 +3216,30 @@ function fuelWallRelax(o,dt,sd){const m=0.15*dt;
   let inn=o.x<BALL_R||o.x>L-BALL_R||o.y<BALL_R||o.y>W-BALL_R;
   if(sd&&fuelAtPerimeter(o)){const d=sdfAt(sd,o.x,o.y);if(d<BALL_R){const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1,k=Math.min(BALL_R-d,m)/gl;o.x+=g[0]*k;o.y+=g[1]*k;if(BALL_R-d>m)inn=true;}}
   if(!inn)o.wg=0;}
+// A ball pushed back by its neighbours must still respect the bumper in the same contact solve.
+// Reuse the floor grid to visit only fuel around each robot. Near a wall, the existing foam/pin solve takes priority.
+function fuelPileBumpers(bots,sd){
+  for(const b of bots){
+    // Include the neighbouring cell because this pass can move a ball across the old cell boundary.
+    const radius=Math.hypot(b.hx,b.hy)+BALL_R+GCELL;
+    const x0=clamp(((b.x-radius)/GCELL|0)+1,1,GW-2),x1=clamp(((b.x+radius)/GCELL|0)+1,1,GW-2);
+    const y0=clamp(((b.y-radius)/GCELL|0)+1,1,GH-2),y1=clamp(((b.y+radius)/GCELL|0)+1,1,GH-2);
+    const z=(b.tz||0)+(b.bumperBottom??.03);
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+      const k=x*GH+y,end=GEND[k];if(!end)continue;
+      for(let i=GSTART[k];i<end;i++){
+        const o=GL[GORD[i]];
+        if(o.z+BALL_R<=z||o.z-BALL_R>=z+.127)continue;
+        const hit=circleVsBot(b,o.x,o.y,BALL_R);if(!hit||hit.pen<.001)continue;
+        const px=o.x-hit.nx*hit.pen,py=o.y-hit.ny*hit.pen;
+        if(px<BALL_R||px>L-BALL_R||py<BALL_R||py>W-BALL_R)continue;
+        if(sd&&sdfAt(sd,px,py)<BALL_R)continue;
+        // Retain restitution and friction on the initial hit only. Later iterations resolve pressure without another bounce.
+        impulsePair(o,b,hit.px,hit.py,-hit.nx,-hit.ny,hit.pen,0,0);o.sl=0;
+      }
+    }
+  }
+}
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.filter(c=>!c.ghost).map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
@@ -3269,12 +3303,14 @@ function stepBallsRebuilt(dt0,full){
     if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
-    for(let pass=0;pass<3;pass++){if(pass)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;
+    for(let pass=0;pass<3;pass++){if(pass)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;let separated=false;
       for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
           for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]];
-            if(q<p)fuelPair(c,a,pass,R2);else fuelPair(a,c,pass,R2);}}}}
+            if(q<p?fuelPair(c,a,pass,R2):fuelPair(a,c,pass,R2))separated=true;}}}
+      if(separated)fuelPileBumpers(bots,sd);
+    }
     // Airborne fuel queries this grid between full steps. It must index the final, separated floor positions.
     fuelGrid(n,true);}
   // Position projection repairs penetration; it is not another impulse. Converting that repair into velocity
@@ -6608,7 +6644,7 @@ const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 // Every iOS browser is WebKit. A mixed room plays with host snapshots from the start instead of failing mid-match.
 const SIM_ENGINE=(()=>{const ua=navigator.userAgent||'';if(/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 'webkit';
   if(/Firefox\//.test(ua))return 'gecko';if(/Chrome\/|Chromium\//.test(ua))return 'blink';if(/Safari\//.test(ua))return 'webkit';return 'other';})();
-const NET_RB_CAP=8;   // 8: position-preserving stow/release; never mix different contact physics in rollback
+const NET_RB_CAP=9;   // Bumper constraints participate in every floor-fuel contact pass.
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay

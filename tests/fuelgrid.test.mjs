@@ -22,7 +22,7 @@ function reference(rows,steps){const c=vm.createContext({});vm.runInContext('con
   return JSON.stringify(rows);};`,c);return c.run(rows,steps);}
 function create(block){const c=vm.createContext({});vm.runInContext('const BALL_R=.075;'+globals+`;const trace=[],pair=fuelPair;
 fuelPair=(a,b,pass,r)=>{if(a.id!==undefined&&b.id!==undefined)trace.push([a.id,b.id,pass]);return pair(a,b,pass,r);};
-function contacts(){const full=true,dt0=0.002;`+block+`};globalThis.run=(rows,steps)=>{trace.length=0;GL.length=0;GL.push(...rows);for(let i=0;i<steps;i++)contacts();return JSON.stringify(GL);};
+function contacts(){const full=true,dt0=0.002,bots=[],sd=null;`+block+`};globalThis.run=(rows,steps)=>{trace.length=0;GL.length=0;GL.push(...rows);for(let i=0;i<steps;i++)contacts();return JSON.stringify(GL);};
 globalThis.trace=trace;globalThis.finalGrid=()=>GL.every((o,i)=>GKEY[i]===Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1))*GH+Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)))&&GLP.every((o,i)=>o===GL[i]);
 globalThis.stack=rows=>{STK_O.length=STK_P.length=0;for(const o of rows)if(o.z>.095){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}return run(rows,1);};
 globalThis.support=fuelOnFuel;`,c);
