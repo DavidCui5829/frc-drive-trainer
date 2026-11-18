@@ -1,4 +1,6 @@
-> **November 18 loose fuel optimization:** The six-driver rollback benchmark took another 13.5% less time per simulated frame with identical state hashes. [Loose fuel contact work and tests](NETCODE_REWRITE.md#loose-fuel-contact-work-november-18-2026). GitHub fuel-pile branch only.
+> **November 18 dedicated-room controls:** The snapshot client shows first-press intake motion locally and updates its own shooter pose from the newest host snapshot. [WebSocket latency measurements and tests](NETCODE_REWRITE.md#dedicated-room-button-response-november-18-2026). GitHub fuel-pile branch only.
+
+> **November 18 loose fuel optimization:** The six-driver rollback benchmark took another 13.6% less time per simulated frame with identical state hashes. [Loose fuel contact work and tests](NETCODE_REWRITE.md#loose-fuel-contact-work-november-18-2026). GitHub fuel-pile branch only.
 
 > **November 18 field collision optimization:** Conservative field tiles skip clear bumper and intake queries. The final six-driver comparison against `ab08164` took 7.7% less time per simulated frame and 11.5% less in the 95th-percentile replay batch, with matching physics checksums. [Implementation and verification](NETCODE_REWRITE.md#field-collision-broadphase-follow-up-november-18-2026). GitHub fuel-pile branch only.
 

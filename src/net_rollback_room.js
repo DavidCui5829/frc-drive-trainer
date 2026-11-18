@@ -56,7 +56,7 @@ async function netRoomPrepare(R){
   let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await netRoomYield();t=performance.now();}}
   if(NETROOM!==R)return;shotTable(.86,0,HP_SH);R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
 }
-function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();for(const state of R.drawStates||[])R.session?.unpin(state);R.drawStates=null;NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;
+function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();for(const state of R.drawStates||[])R.session?.unpin(state);R.drawStates=null;NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;ONL.mech=null;
   for(const conn of ONL.conns.keys()){conn.needFull=true;conn._rbReady=false;}NET_DOFF.x=NET_DOFF.y=NET_DOFF.th=0;}
 function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoomStop();if(host)netBroadcast({t:'rbStop',why:String(why).slice(0,180)});else netSend({t:'rbFail',ep,why:String(why).slice(0,180)});toast('Rollback: '+why+(/snapshots/.test(why)?'.':'. Continuing with host snapshots.'),true);}
 async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)return false;

@@ -49,6 +49,7 @@ unit tests/netcontacts.test.mjs || fail=1
 unit tests/netbumperfuel.test.mjs || fail=1
 unit tests/netinputbuffer.test.mjs || fail=1
 unit tests/netinputhistory.test.mjs || fail=1
+unit tests/netmechlead.test.mjs || fail=1
 unit tests/netpredictionclock.test.mjs || fail=1
 unit tests/netrollback.test.mjs || fail=1
 unit tests/netroomdeadline.test.mjs || fail=1

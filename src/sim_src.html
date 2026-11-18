@@ -5721,7 +5721,13 @@ function netSkirts(N,z){const R=BALL_R,SX=18,SA=12;N.sk=N.sk||{};
       // the ends of the sheet (past the last fuel) close up to the rim edge
       P.setXYZ(k,x,z.rim+(pz-z.rim)*f,-(edge+(py-edge)*f));}
     P.needsUpdate=true;S.geo.computeVertexNormals();}}
-function animateComps(mesh){updateNet(mesh);animateMechanisms(mesh);}
+function animateComps(mesh,view){
+  if(!view){updateNet(mesh);animateMechanisms(mesh);return;}
+  // The snapshot client's local visual pose must never become a contact shape for the simulation.
+  const {deploy,slide,push,hoodDeg,hood,turret}=RS;
+  try{Object.assign(RS,view);updateNet(mesh);animateMechanisms(mesh);}
+  finally{RS.deploy=deploy;RS.slide=slide;RS.push=push;RS.hoodDeg=hoodDeg;RS.hood=hood;RS.turret=turret;}
+}
 function animateMechanisms(mesh){if(window.riAnimate)riAnimate(mesh);flopperPose(mesh);const C=mesh.userData.comps;if(!C)return;
   if(RP.kind==='turret'){if(C.comp_0)C.comp_0.node.rotation.y=RS.turret;{const hd=mesh.userData.hood;if(hd)hd.rotation.z=(hd.userData.sign||1)*((RS.hoodDeg||RP.shot.hoodMin)-RP.shot.hoodMin)*Math.PI/180;}if(C.comp_1){C.comp_1.node.position.x=C.comp_1.pos.x+(RS.slide||0)*RP.intake.reach;C.comp_1.node.position.y=C.comp_1.pos.y+(RS.slide||0)*(RP.intake.rise||0);}}   // rise: an intake sliding out at an angle
   if(RP.kind==='dumper'){const sl=RS.slide||0;
@@ -6155,7 +6161,9 @@ let toastT=0;function toast(msg,warn){if(netRoomEffect(toast,arguments))return;c
 
 /* ---------------- render loop ---------------- */
 function syncBotMesh(bot,mesh){
-  const visual=NETROOM?(mesh.userData.terrainPose||(mesh.userData.terrainPose={vz:bot.tz||0,vp:bot.pitch||0,vr:bot.roll||0})):bot;{const k=visual._tv===undefined?1:0.25;visual._tv=1;visual.vz=(visual.vz||0)+((bot.tz||0)-(visual.vz||0))*k;visual.vp=(visual.vp||0)+((bot.pitch||0)-(visual.vp||0))*k;visual.vr=(visual.vr||0)+((bot.roll||0)-(visual.vr||0))*k;}const dO=SPLIT&&bot===SPLIT.c[0].player&&netDrawnOn()?NET_DOFF:null,ox=(dO?dO.x:0)+(bot.rbOx||0),oy=(dO?dO.y:0)+(bot.rbOy||0),ot=(dO?dO.th:0)+(bot.rbOt||0);mesh.position.copy(fp(bot.x+ox,bot.y+oy,visual.vz));mesh.rotation.set(visual.vr,bot.th+ot,visual.vp,'YZX');if(bot.isPlayer)animateComps(mesh);
+  const visual=NETROOM?(mesh.userData.terrainPose||(mesh.userData.terrainPose={vz:bot.tz||0,vp:bot.pitch||0,vr:bot.roll||0})):bot;{const k=visual._tv===undefined?1:0.25;visual._tv=1;visual.vz=(visual.vz||0)+((bot.tz||0)-(visual.vz||0))*k;visual.vp=(visual.vp||0)+((bot.pitch||0)-(visual.vp||0))*k;visual.vr=(visual.vr||0)+((bot.roll||0)-(visual.vr||0))*k;}const dO=SPLIT&&bot===SPLIT.c[0].player&&netDrawnOn()?NET_DOFF:null,ox=(dO?dO.x:0)+(bot.rbOx||0),oy=(dO?dO.y:0)+(bot.rbOy||0),ot=(dO?dO.th:0)+(bot.rbOt||0);mesh.position.copy(fp(bot.x+ox,bot.y+oy,visual.vz));mesh.rotation.set(visual.vr,bot.th+ot,visual.vp,'YZX');
+  if(bot.isPlayer){const local=!NETROOM&&ONL.role==='client'&&!ONL.watch&&bot===SPLIT?.c[0]?.player;
+    animateComps(mesh,local&&ONL.mech?.rp===RP?ONL.mech.view:null);}
   mesh.userData.mods.forEach((mg2,i)=>{const md=bot.mods[i];mg2.steer.rotation.y=md.az;mg2.wheel.rotation.z=-md.spin;
     mg2.arrow.visible=S.vectors;if(S.vectors){const l=clamp(Math.abs(md.cmdSpeed)/vMax(player),0.02,1)*0.5;mg2.arrow.setLength(l,0.06,0.04);mg2.arrow.setDirection(new THREE.Vector3(md.cmdSpeed>=0?1:-1,0,0));}});
   if(mesh.userData.front)mesh.userData.front.visible=S.frontMark;
@@ -7493,25 +7501,42 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt)
   // fuel/walls and made a later contact snapshot pull them back. Local drivetrain prediction remains immediate.
   const ext=0;
   netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.watch?-1:ONL.me,now,dt,Q,crowded);if(ONL.watch){const A=SPLIT.c[0];if(A.mesh)A.mesh.visible=false;}}
-/* this page's own intake answers the button at once. The host moves it (and everything it touches); its picture here is
-   the host's, ~100-150 ms late. So when the intake button is pressed or let go, the intake starts moving on this screen
-   right away at the speed the host last moved it, and the host's own motion takes over as it arrives. What a press and a
-   release do is learned from the host for this robot (a press that never moved it is not anticipated again; nothing is
-   anticipated until it has been seen once). If the host does not follow within 0.4 s (blocked, disabled) it eases back.
-   Only the drawn deploy / slide / push of this page's robot change: fuel and scoring stay the host's. */
-function netMechLead(now,dt){if(ONL.mech&&ONL.mech.rp!==RP)ONL.mech=null;const M=ONL.mech||(ONL.mech={rp:RP,off:0,want:!!RS.want,up:null,down:null,e:null}),hd=RS.deploy,want=!!RS.want;
-  const ret=!!RS.retract;if(ret&&!M.ret)M.e={t:now,dir:-1,h0:hd,d0:clamp(hd+M.off,0,1),moved:0,done:0};M.ret=ret;   // the retract button pulls it in
-  if(want!==M.want){M.want=want;M.e={t:now,dir:want?1:-1,h0:hd,d0:clamp(hd+M.off,0,1),moved:0,done:0};}
-  const e=M.e;let lead=false;
-  if(e){const age=now-e.t,L=e.dir>0?M.up:M.down,prog=(hd-e.h0)*e.dir;
-    if(!e.moved&&prog>0.05)e.moved=now;
-    if(e.moved&&!e.done&&(e.dir>0?hd>0.97:hd<0.03)){e.done=now;const dur=clamp((now-e.moved)/Math.max(0.2,Math.abs(hd-e.h0)-0.05),80,1500),K={ok:true,dur};if(e.dir>0)M.up=K;else M.down=K;}
-    if(!e.moved&&age>700){const room=e.dir>0?e.h0<0.9:e.h0>0.1;if(room){if(e.dir>0)M.up={ok:false};else M.down={ok:false};}M.e=null;}
-    else if(e.done&&age>(L&&L.dur||300)+600)M.e=null;
-    else if(L&&L.ok&&robotsEnabled()&&!battery.brown&&!(age>400&&!e.moved)){const r=clamp(e.d0+e.dir*age/L.dur,0,1),d=e.dir>0?Math.max(hd,r):Math.min(hd,r);M.off=d-hd;lead=true;}}
-  if(!lead)M.off*=Math.exp(-dt*10);
-  if(Math.abs(M.off)<1e-4){M.off=0;return;}
-  const d=clamp(hd+M.off,0,1),o=d-hd;RS.deploy=d;RS.slide=clamp(RS.slide+o,0,1);if(RP.push)RS.push=clamp(RS.push+o*RP.push.ext,0,RP.push.ext);}
+/* Use the freshest confirmed local actuators for drawing. Preview up to 40 ms of initial intake motion from
+   the robot profile, including the first press of a match. The server still controls all contacts and scoring. */
+function netMechLead(now,dt,row,enabled){
+  let M=ONL.mech;
+  if(!M||M.rp!==RP||now-M.at>250)M=ONL.mech={rp:RP,dir:0,e:null,correct:0,view:{}};
+  M.at=now;
+  const base=row[18],slide=RP.intake?.type==='slide'&&RP.push?.ext>0;
+  const dir=enabled&&RP.intake&&RP.kind!=='none'?
+    (slide&&RS.want?1:RS.retract?-1:RS.want?1:0):0;
+  if(dir&&dir!==M.dir){
+    const to=dir>0?1:slide?clamp((RP.push.ret??0)/RP.push.ext,0,1):0;
+    M.e=(to-base)*dir>1e-4?{from:base,to,dir,t:now-Math.min(dt*1000,17),q:ONL.inQ}:null;
+  }
+  M.dir=dir;
+  if(!enabled){M.e=null;M.correct=0;}
+  const e=M.e;let shown=base;
+  if(e){
+    const age=(now-e.t)/1000,elapsed=clamp(age,0,.04),scale=importedRobot()?IMPORT_PUSH_X:1;
+    const travel=slide ? .5*(80*scale*scale*PUSH_M_PER_ROT)*elapsed*elapsed/RP.push.ext : slapRateNow()*elapsed;
+    const target=e.from+e.dir*Math.min(travel,Math.abs(e.to-e.from)),ahead=(target-base)*e.dir;
+    // Give the host's 50 Hz control loop time to react after acknowledging the command.
+    const stopped=e.q>0&&row[31]>=e.q&&((row[32]||0)>=.045||row[31]>e.q+1)&&(base-e.from)*e.dir<.005;
+    if(age>clamp(((ONL.rtt||0)+80)/1000,.1,.22)||stopped)M.e=null;
+    else if(ahead>1e-4){shown=target;M.correct=e.dir;}
+    else{M.correct=0;if(age>=.04)M.e=null;}
+  }
+  if(!M.e&&M.correct){
+    const error=(M.view.deploy-base)*Math.exp(-Math.max(dt,.001)*35);
+    if(error*M.correct>.001)shown=base+error;else M.correct=0;
+  }
+  const offset=shown-base,V=M.view;
+  V.deploy=shown;V.slide=slide?clamp(row[19]+offset,0,1):row[19];
+  V.push=slide?clamp((row[33]??row[19]*RP.push.ext)+offset*RP.push.ext,0,RP.push.ext):0;
+  V.hoodDeg=row[20];V.turret=row[21];
+  V.hood=RP.shot?clamp((V.hoodDeg-RP.shot.hoodMin)/(RP.shot.hoodMax-RP.shot.hoodMin),0,1):0;
+}
 /* puts the scene at a point between two snapshots (u: 0 at a, 1 at b): every robot (one ctx each, added and dropped as
    they come and go), the fuel, the clock and the score. me: the id of this page's own robot (predicted, see above), or
    -1 for a replay, where every robot is drawn from the snapshots. */
@@ -7824,7 +7849,10 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
         if(Math.hypot(ex,ey)>1||Math.abs(eth)>1||menuOpen){if(Math.hypot(ex,ey)>0.3)ONL.fuelDrop=true;P.x=tx;P.y=ty;P.th=tth;P.vx=vx;P.vy=vy;P.w=w;if(H){H.length=0;H.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w});}}else{const k=1-Math.exp(-dt*8);P.x+=ex*k;P.y+=ey*k;P.th+=eth*k;P.vx+=(vx-P.vx)*k*0.5;P.vy+=(vy-P.vy)*k*0.5;P.w+=(w-P.w)*k*0.5;}}
       if(own[27]){if(m&&m.bv!=null&&ONL.voc){if(L0!==ONL.vocS){ONL.vocS=L0;if(Math.abs(own[27]-m.bv)<0.4&&own[27]>ONL.voc-0.5)ONL.voc=clamp(ONL.voc+(own[27]-m.bv)*0.02,8,K.Voc+0.5);   /* only while both idle: under load the two are compared a few ms apart and would drag the level about */if(window.__vDbg)window.__vDbg.push([+now.toFixed(0),+own[27].toFixed(2),+m.bv.toFixed(2)]);}}else{battery.V=own[27];if(!ONL.voc)ONL.voc=K.Voc;}}
       // the shot target comes from the host's shooter logic (not run here): with it, auto-align predicts the same turn
-      if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}}
+      if(own[30]!=null&&own[30]>=0){RS.aimX=own[28];RS.aimY=own[29];RS.shot.mode=SHOT_MODES[own[30]];}
+      if(me>=0&&ONL.role==='client'&&own[1]===S.robot){const enabled=!menuOpen&&!pmOpen&&!paused&&!own[23]&&netOwnEnabled()&&now-L0.at<250;
+        netMechLead(now,dt,own,enabled);}
+      else ONL.mech=null;}
     else if(netRbOn(c,Q))netRbRemote(c,Q,now,dt);
     else{const pose=c.netPose||(c.netPose={}),span=Math.max(0,b.s.st-a.s.st),turn=wrapPi(rB[6]-rA[6]),speed=Math.max(Math.hypot(rA[24]||0,rA[25]||0),Math.hypot(rB[24]||0,rB[25]||0));
       const reset=Math.hypot(rB[4]-rA[4],rB[5]-rA[5])>Math.max(.5,2*speed*span+.15)||Math.abs(turn)>Math.max(1,2*Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0))*span+.2);
@@ -7841,7 +7869,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
       const spin=Math.max(Math.abs(rA[26]||0),Math.abs(rB[26]||0));P.netW=clamp(P.netW,-spin,spin);
       P.tz=Lr(rA[7],rB[7]);P.pitch=Lr(rA[8],rB[8]);P.roll=Lr(rA[9],rB[9]);
       P.mods.forEach((m,j)=>{m.az=La(rA[10+j],rB[10+j]);m.spin=Lr(rA[14+j],rB[14+j]);});}
-    RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);if(c===SPLIT.c[0]&&me>=0&&ONL.role==='client')netMechLead(now,dt);updateApp();
+    RS.deploy=Lr(rA[18],rB[18]);RS.slide=Lr(rA[19],rB[19]);RS.hoodDeg=Lr(rA[20],rB[20]);RS.turret=La(rA[21],rB[21]);RS.held=rB[22];battery.brown=!!rB[23];RS.push=rB[33]!=null?Lr(rA[33]??rB[33],rB[33]):(RP.push?RS.slide*RP.push.ext:0);updateApp();
     if(c!==SPLIT.c[0]&&me>=0&&ONL.role==='client'&&!c.rbRow){const latest=Q[Q.length-1],row=latest.s.rb.find(r=>r[0]===id)||rB,b=netContactPose(c,row,((now-latest.at)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),dt);
       /* near this page's robot, another robot is drawn where this page's physics has it (its newest state carried on to now, the
          pose this page's robot collides with), not ~0.1 s in the past with the rest: pushing a robot, this page's robot was drawn

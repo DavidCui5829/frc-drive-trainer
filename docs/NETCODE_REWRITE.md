@@ -502,10 +502,35 @@ reading height. A field-sized bitmask reuses the final fuel grid indexes to skip
 cells. Contact order and exact wall and obstacle checks still apply in every cell that can pin a robot.
 
 The [alternating A/B](../tests/fuelstep-bench.mjs) against `ee1bd9a` in build `ca430f751651` took 14.49 → 12.53 ms
-per simulated frame, 13.5% lower. The mean of the two 95th-percentile replay batches per variant took 116.25 → 100.0 ms,
+per simulated frame, 13.6% lower. The mean of the two 95th-percentile replay batches per variant took 116.25 → 100.0 ms,
 14.0% lower. Each run had the same 456 fuel, six mixed robots, 137 rewinds, 521 replayed frames and checksum `57baa08f`.
 Earlier comparisons varied with load. The timing includes simulation and replay and excludes rendering and transport.
 
 Numerical comparisons covered 20,000 intake queries, 60 fuel grid scenes, the stack wake boundary and 10,000 points
 on a synthetic field with a wall and obstacle. Chromium passed the 217-rewind full-room case (`39c57281`), both
 dense-pile paths, moving bumpers, the intake/shoot/refill cycle and the corral. Live play remains unmeasured.
+
+### Dedicated-room button response (November 18, 2026)
+
+The joiner's local intake previously needed a full deploy or retract to learn its animation speed. Local shooter
+actuators also followed the interpolation buffer used for remote robots and fuel. The snapshot client now draws its
+own hood, turret and hopper position from the newest server snapshot. On intake or retract, it can preview the first
+40 ms of movement from the selected robot's configured actuator rate and stops. Releasing 5829's intake button keeps
+the deploy command latched, as on the host. An acknowledged motion that stalls eases back to the server pose. The
+preview clears while disabled, brown, paused, or missing fresh snapshots.
+
+The preview is applied only during local mesh animation. The client restores its buffered pose before physics and
+contact prediction. The host still controls intake capture, actual launch, collision, score and timing. Other robots
+and fuel keep their existing buffering. The input packet format and rollback simulation are unchanged.
+
+The [dedicated-room test](../tests/netmechlead.mjs) measures the modeled intake and shooter mesh transforms. The
+direct loopback baseline's first deploy appeared at 57 ms and first retract at 62 ms. The updated direct run showed
+them at 6 and 14 ms. With `SIM_TEST_ONE_WAY_MS=21`, build `4af655d1f95c` used a dedicated WebSocket path with
+42 ms of injected delay and measured 50.6 ms round trip. The five intake motions appeared 6–15 ms after recording
+the local command. Their first server updates reached the page in 82–106 ms. The hood moved at 80 ms with the first
+host update, 17 ms ahead of the buffered physics pose. The remote buffer stayed at 40 ms. Timings are from a
+controlled Chromium room.
+
+The numerical regression checks first-press preview, an acknowledged stall, disabled controls, the linear intake's
+retract stop, and the render-only state restore. The 217-rewind full room, dense snapshot piles, and moving bumper
+contacts under loss and jitter also passed. Work is on the GitHub fuel-pile branch only.
