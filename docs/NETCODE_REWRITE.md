@@ -320,3 +320,43 @@ Claude's newer build-version guard from `a0a250b` is included. On combined build
 the dense-pile measurements and hash matched the fix above. Two-page replay with loss/jitter and local dedicated
 server recovery both passed again. A direct check of the host version guard selected snapshots and notified both
 drivers when one build differed. With matching builds it entered rollback setup.
+
+### Intake contacts and fuel step cost, November 18, 2026
+
+`4a94c98` addresses the reported full-throttle jitter with an extended intake. The field solver previously tested
+with grid clearance and bumper give, then corrected to the raw distance. That repeated a roughly centimetre-sized
+kick under steady throttle. Contact correction now uses the same clearance and deepest sample as detection and
+puts the impulse at the centre of the contacting face. Raised hopper panels sample the height on the obstacle
+side of the face so a panel cannot switch contact on and off when the grid cell includes empty space. Perimeter
+planes also resolve a single contact per face. The intake and exposed sliding hopper yield to rigid robot parts.
+The contact stops or displaces the chassis carrying the weak part, including in snapshot prediction. Capability
+**10** guards the new collision physics.
+
+[The wall and robot driving regression](../tests/intakecontact.mjs) holds full throttle against real alliance and
+side walls, a slightly angled side wall, and a hub face. It then checks reverse release and drives each robot
+against a parked robot. The old 5829 build drifted as much as 14.5 mm and rocked 2.66 degrees during the steady
+sample. With the fix, each built-in robot stayed within 0.005 mm along the contact normal in this fixture and
+moved the parked robot by zero. Ordinary rigid-to-rigid impulse and kinematic prediction tests pass too.
+
+`1d23797` reduces repeated fuel work without changing the physics update schedule. Bumper radius and yaw terms
+are reused during one floor substep. The second wall query runs only if the first query hit or the ball moved, and
+post-pile wall pinning looks up the field only after finding a deep bumper overlap. All trial states match the
+wall-fix build.
+
+[The six-driver fuel benchmark](../tests/fuelstep-bench.mjs) alternates baseline and optimized functions in
+one browser, with 456 fuel and identical late controls in each timed run. It keeps the wall/robot-contact fix in
+both arms of the comparison. The initial paired run used 160 room frames, of which 521 additional frames were
+replayed in 137 rewinds. Every trial ended at hash `42cd2c9c`. Median CPU time per simulated frame moved from
+16.09 to 14.11 ms, about 12% lower. This measures simulation and checkpoint work in the harness with its replay
+budget disabled. Real laptop frame rate and live multi-device performance still need measurement.
+
+The combined source passed eight numerical checks and fourteen browser checks in the contact suite. Coverage
+includes clipping and rigid bumper response, actuator sweeps, hub and trench clearance and shooting, intake
+pressure, the dense-pile case, room state restore, six-driver replay, loss and blackout, and recovery over local
+WebSocket. The final build `6ee1f97f453d` also passed snapshot fuel correction and the real 2910 CAD handoff.
+
+The saved benchmark passed again against `6ee1f97f453d` after raising the harness's Git output buffer. Its
+four trials ended at hash `e0d44968` with the same 137 rewinds and 521 replayed frames. Median frame CPU
+was roughly flat on this run (15.48 to 15.58 ms). Across the two runs, median trial p95 replay-batch time
+fell from 133.05 to 115.60 ms and from 130.55 to 123.85 ms. Timing varied between trials, so the first
+run's 12% frame improvement is a measured result for that workload, not a general laptop speedup.
