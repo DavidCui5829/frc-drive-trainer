@@ -48,4 +48,28 @@ for(const n of [0,1,2,4,40,456,1400,0,8,456])for(let trial=0;trial<6;trial++){
  const rows=[];for(let i=0;i<n;i++){const crowded=trial%2===0;rows.push({x:random()*(crowded?1.2:17)-.2,y:random()*(crowded?1.2:8.5)-.2,vx:(random()-.5)*3,vy:(random()-.5)*3,sl:random()>.5?1:0});}
  const expected=reference(structuredClone(rows),4),result=actual(structuredClone(rows),4);assert.equal(result,expected,`sparse grid differs from the plain reference for ${n} fuel, trial ${trial}`);assert.ok(actual.finalGrid(),`stale grid after ${n} fuel, trial ${trial}`);cases++;
 }
-console.log(`PASS sparse fuel grid: passive stack projection, gravity-driven roll-off, wake chain, final indexing and ${cases} exact reference comparisons ERRORS []`);
+const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
+const gridContext=vm.createContext({assert,random});
+vm.runInContext(`
+const BALL_R=.075,L=16.54,W=8.07,FMAP={NX:840,NY:420,RES:.02};
+${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
+${section('function gridAt(','// A swept intake point')}
+${globals}
+const sd=new Float32Array(FMAP.NX*FMAP.NY).fill(.6);
+const obstacleX=16.67-(433+.5)*.02,obstacleY=8.235-(189+.5)*.02;
+sd[189*FMAP.NX+433]=.1;sd.minTiles=fieldTiles(sd,false);
+const clear=fuelPinClearCells(sd),cell=(x,y)=>(((x/GCELL)|0)+1)*GH+((y/GCELL)|0)+1;
+assert.equal(fuelPinClearCells(sd),clear);
+assert.equal(clear[cell(4,4)],1);
+assert.equal(clear[cell(.2,4)],0);
+assert.equal(clear[cell(obstacleX,obstacleY)],0);
+let checked=0;
+for(let i=0;i<10000;i++){
+ const x=random()*L,y=random()*W;
+ if(!clear[cell(x,y)])continue;
+ assert.ok(Math.min(x,L-x,y,W-y)>.35&&gridAt(sd,x,y,-.5)>.35);
+ checked++;
+}
+assert.ok(checked>5000);
+`,gridContext);
+console.log(`PASS sparse fuel grid: stack projection, wake chain, final indexing, ${cases} exact reference comparisons and conservative pin cells ERRORS []`);

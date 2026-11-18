@@ -20,6 +20,10 @@ function section(open, close) {
 }
 const reference = {
   circleVsBot: section('function circleVsBot(', 'function collideBots('),
+  circleVsApp: section('function circleVsApp(', 'function launchFuel('),
+  airVsBots: section('function airVsBots(', 'function extBoxVsBall('),
+  fuelPair: section('function fuelPair(', 'const FUEL_PILE_UP='),
+  floorWalls: section('function floorWalls(', '// fuel a robot pushed'),
   fuelPileBumpers: section('function fuelPileBumpers(', 'function stepBallsRebuilt(').split('\nconst FUEL_BUMPERS=')[0],
   stepBallsRebuilt: section('function stepBallsRebuilt(', 'function spawnBalls('),
 };

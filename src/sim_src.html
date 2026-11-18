@@ -1312,7 +1312,7 @@ function buildSDF(H,fuel){const sdf=buildSDF0(H,fuel);sdf.h=H;return sdf;}
 function buildSDF0(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel)flatPerimeter(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;
-  if(!fuel)sdf.minTiles=fieldTiles(sdf,false);return sdf;}
+  sdf.minTiles=fieldTiles(sdf,false);return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){if(RP.flopper)return RP.height;if(RP._interior&&RP._bodyTop!=null)return RP._bodyTop;return RP._base?RP._base.height:RP.height;}   // a flopper folds: the robot fits under the trench full, and the bar shoves the fuel above the opening off (hopper crush, below)
@@ -2013,7 +2013,7 @@ function airVsBots(o,pz,bots,tops,ins,dt){const R=BALL_R;
     // drawing spin it by its speed over that surface, not over the field (carried fuel does not roll)
     if(pz-R>=top-0.01&&r.pen>0.03){o.z=top+R/Math.max(.2,nz);const sx=b.vx-b.w*(o.y-b.y),sy=b.vy+b.w*(o.x-b.x);fuelSurface(o,nx,ny,nz,sx,sy,0,dt,.3);o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
     else impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);});
-  for(const it of ins){const P=it.P;if(it.slap||it.state?.cadContacts?.length||!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R);if(!r)continue;
+  for(const it of ins){const P=it.P;if(it.slap||it.state?.cadContacts?.length||!P.app||o.z-R>=APP_TOP+(P.tz||0)||mine(P))continue;const r=circleVsApp(P,o.x,o.y,R,it);if(!r)continue;
     if(pz-R>=APP_TOP+(P.tz||0)-0.01&&r.pen>0.03){o.z=APP_TOP+(P.tz||0)+R;fuelSurface(o,0,0,1,P.vx-P.w*(o.y-P.y),P.vy+P.w*(o.x-P.x),0,dt,.3);}
     else impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
   // a slid-out hopper is solid from its floor to its rim: fuel above the intake met nothing there and got into the hopper
@@ -3051,7 +3051,10 @@ function updateApp(){const b=player;b.app=null;if(RP.app&&hasMech()){let x1;
   RobotContacts.update(b,RP,RS);}
 
 function appPoints(b){const A=b.app,W2=A.hwW||A.hw,C=b._appPoints;if(C&&C.x0===A.x0&&C.x1===A.x1&&C.hw===W2)return C.points;const p=[],st=0.01;for(let y=-W2;y<=W2+1e-9;y+=st)p.push([A.x1,y]);for(let x=A.x0;x<A.x1;x+=st)p.push([x,W2],[x,-W2]);b._appPoints={x0:A.x0,x1:A.x1,hw:W2,points:p};return p;}
-function circleVsApp(b,cx,cy,cr){const A=b.app;{const ex=cx-b.x,ey=cy-b.y,m=Math.hypot(Math.max(Math.abs(A.x0),Math.abs(A.x1)),A.hw)+cr+1e-6;if(ex*ex+ey*ey>m*m)return null;}const c=Math.cos(b.th),s=Math.sin(b.th),dx=cx-b.x,dy=cy-b.y,lx=dx*c+dy*s,ly=-dx*s+dy*c;
+function circleVsApp(b,cx,cy,cr,geometry){const A=b.app,dx=cx-b.x,dy=cy-b.y;let radius2=geometry?.appRadius2;
+  if(radius2==null){const radius=Math.hypot(Math.max(Math.abs(A.x0),Math.abs(A.x1)),A.hw)+cr+1e-6;radius2=radius*radius;}
+  if(dx*dx+dy*dy>radius2)return null;
+  const c=geometry?.pc??Math.cos(b.th),s=geometry?.ps??Math.sin(b.th),lx=dx*c+dy*s,ly=-dx*s+dy*c;
   const qx=clamp(lx,A.x0,A.x1),qy=clamp(ly,-A.hw,A.hw);let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);if(d>=cr)return null;let nlx,nly,pen;
   if(d<1e-6){const ox=A.x1-lx,oy=A.hw-Math.abs(ly);if(ox<oy){nlx=-1;nly=0;pen=ox+cr;}else{nlx=0;nly=-sgn(ly)||1;pen=oy+cr;}}else{nlx=-ddx/d;nly=-ddy/d;pen=cr-d;}
   return {nx:nlx*c-nly*s,ny:nlx*s+nly*c,pen,px:b.x+qx*c-qy*s,py:b.y+qx*s+qy*c};}
@@ -3334,9 +3337,11 @@ function fuelGrid(n,reuse=false){if(GORD.length<n){GORD=new Int32Array(n*2);GKEY
   let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
   for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
 }
-function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy;
+function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy,wake2=(2*BALL_R+0.02)**2;
+  // Include the longer stack wake radius before rejecting a pair based only on its horizontal distance.
+  if(d2>=R2&&d2>=wake2)return false;
   const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a,moved=d2<R2&&fuelOnFuel(U,Lo,pass);
-    if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<(2*BALL_R+0.02)**2)U.sl=0;   // the fuel under it moved: wake up
+    if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<wake2)U.sl=0;   // the fuel under it moved: wake up
     return moved;}
   if(d2>=R2||d2<=1e-10||a.sl>0.4&&c.sl>0.4)return false;
   const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
@@ -3370,11 +3375,28 @@ const FUEL_WALL_GIVE=0.03;   // a robot can push fuel 3 cm into the perimeter wa
 function floorWalls(o,cor,sd,give){let held=false;const r=BALL_R-(give||0);
   if(!cor){if(o.x<r){o.x=r;o.vx=Math.abs(o.vx)*0.45;held=true;}if(o.x>L-r){o.x=L-r;o.vx=-Math.abs(o.vx)*0.45;held=true;}}
   if(o.y<r){o.y=r;o.vy=Math.abs(o.vy)*0.45;held=true;}if(o.y>W-r){o.y=W-r;o.vy=-Math.abs(o.vy)*0.45;held=true;}
-  if(sd&&!cor){const d=sdfAt(sd,o.x,o.y),rs=give&&fuelAtPerimeter(o)?r:BALL_R;if(d<rs){held=true;const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(rs-d);o.y+=ny*(rs-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}return held;}
+  if(sd&&!cor){const rs=give&&fuelAtPerimeter(o)?r:BALL_R,d=sdfContact(sd,o.x,o.y,rs);if(d<rs){held=true;const g=sdfGrad(sd,o.x,o.y),gl=Math.hypot(g[0],g[1])||1;const nx=g[0]/gl,ny=g[1]/gl;o.x+=nx*(rs-d);o.y+=ny*(rs-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}return held;}
 // fuel a robot pushed into the wall eases back out to the wall face (0.15 m/s) once nothing holds it there
 // (the give is for the perimeter only: within 20 cm of the field's edge; the hub, trench and tower stay hard)
 function fuelAtPerimeter(o){return Math.min(o.x,L-o.x,o.y,W-o.y)<0.2;}
 function fuelInWall(o,sd){return o.x<BALL_R||o.x>L-BALL_R||o.y<BALL_R||o.y>W-BALL_R||!!sd&&fuelAtPerimeter(o)&&sdfAt(sd,o.x,o.y)<BALL_R-1e-4;}
+const FUEL_PIN_CLEAR=new WeakMap(),FUEL_PIN_REACH=.35;
+function fuelPinClearCells(sd){
+  if(!sd?.minTiles)return null;
+  let clear=FUEL_PIN_CLEAR.get(sd);if(clear)return clear;
+  clear=new Uint8Array(GW*GH+1);
+  for(let i=2;i<GW-2;i++){
+    const x0=(i-1)*GCELL-1e-6,x1=i*GCELL+1e-6;
+    if(x0<=FUEL_PIN_REACH||L-x1<=FUEL_PIN_REACH)continue;
+    for(let j=2;j<GH-2;j++){
+      const y0=(j-1)*GCELL-1e-6,y1=j*GCELL+1e-6;
+      if(y0<=FUEL_PIN_REACH||W-y1<=FUEL_PIN_REACH)continue;
+      // Only mark cells whose whole area fails the existing wall-backed pin test.
+      if(fieldTilesClear(sd.minTiles,x0,x1,y0,y1,FUEL_PIN_REACH,false))clear[i*GH+j]=1;
+    }
+  }
+  FUEL_PIN_CLEAR.set(sd,clear);return clear;
+}
 function fuelWallRelax(o,dt,sd){const m=0.15*dt;
   if(o.x<BALL_R)o.x=Math.min(BALL_R,o.x+m);else if(o.x>L-BALL_R)o.x=Math.max(L-BALL_R,o.x-m);
   if(o.y<BALL_R)o.y=Math.min(BALL_R,o.y+m);else if(o.y>W-BALL_R)o.y=Math.max(W-BALL_R,o.y-m);
@@ -3411,8 +3433,12 @@ const FUEL_BUMPERS=[];
 function stepBallsRebuilt(dt0,full){
   const bots=SPLIT?SPLIT.c.filter(c=>!c.ghost).map(c=>c.player):defOn?[player,defender]:[player];const sd=FMAP.sdfB,dt=dt0*2;
   // intake mouths: from the bumper out to where fuel touches the front roller of the deployed intake (one per driver)
-  const ins=[],movers=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,live=hasMech()&&RS.rollersOn&&RS.deploy>0.85,cap=live&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
-    const it={c,P,state:RS,profile:RP,slap:RP.kind==='dumper'?slapField():null,cap,live,pc:Math.cos(P.th),ps:Math.sin(P.th),mX0:0,mX1:0,mHW:0};if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,P.app?P.app.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);}ins.push(it);if(Math.abs(RS.armW||0)>1e-5||Math.abs(RS.pushV||0)>1e-5||Math.abs(RS.slideV||0)>1e-5)movers.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
+  const ins=[],movers=[],openMouths=[],fullMouths=[],intakeBodies=[];for(const c of SPLIT?SPLIT.c:[null]){if(c)useCtx(c);const P=player,live=hasMech()&&RS.rollersOn&&RS.deploy>0.85,cap=live&&RS.held+RS.intakeQ.length<RP.cap&&simTime-(RS.chanFull??-9)>=0.3;
+    const A=P.app,radius=A?Math.hypot(Math.max(Math.abs(A.x0),Math.abs(A.x1)),A.hw)+BALL_R+1e-6:0;
+    const it={c,P,state:RS,profile:RP,slap:RP.kind==='dumper'?slapField():null,cap,pc:Math.cos(P.th),ps:Math.sin(P.th),appRadius2:radius*radius,mX0:0,mX1:0,mHW:0};
+    if(live){const I=RP.intake;it.mX0=P.hx+I.zoneX0;it.mX1=Math.max(P.hx+I.zoneX1,A?A.x1+BALL_R+0.03:0);it.mHW=intakeHalfW(P);if(full)(cap?openMouths:fullMouths).push(it);}
+    ins.push(it);if(full&&A)intakeBodies.push(it);
+    if(Math.abs(RS.armW||0)>1e-5||Math.abs(RS.pushV||0)>1e-5||Math.abs(RS.slideV||0)>1e-5)movers.push(it);}   // an import's intake takes fuel across its real width (9128: rollers 0.69 m wide, halfW 0.30 inherited)
   // how high each robot's frame is (fuel in the air above it flies over; below it, it hits it)
   const tops=bots.map(b=>{if(b===defender)return 0.5+(b.tz||0);const c=SPLIT?SPLIT.c.find(q=>q.player===b):null;if(c)useCtx(c);return bodyHeight()+(b.tz||0);});
   // Bound the airborne broadphase by the actual bodies, intakes and hopper walls. A fixed 0.85 m cutoff let
@@ -3456,20 +3482,20 @@ function stepBallsRebuilt(dt0,full){
     const wallX=o.x,wallY=o.y,wallHit=floorWalls(o,cor,sd,o.wg?FUEL_WALL_GIVE:0);if(o.wg&&!cor)fuelWallRelax(o,dt,sd);   // only fuel a robot pushed into the wall stays in it (fuel rolling into the wall bounces off the face)
     // intake: fuel in the mouth is grabbed by the spinning rollers and pulled in, not bumped away by the intake frame
     let inMouth=null,got=false;
-    for(const it of ins){if(!it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    for(const it of openMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){inMouth=it;if(it.c)useCtx(it.c);intakeLooseContact(o);
         if(intakeCapture(o,ly))got=true;else RS.full=RS.held+RS.intakeQ.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3;
         if(SPLIT)useCtx(SPLIT.c[0]);break;}}
     if(got)continue;
     // a full robot's rollers still spin: fuel under the intake (between the bumper and the front roller) is rolled back out
     // of the front, instead of lying there inside the intake (9128: it sat under the slid-out hopper's front)
-    if(!inMouth)for(const it of ins){if(!it.live||it.cap)continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    if(!inMouth)for(const it of fullMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){const rvx=o.vx-P.vx,rvy=o.vy-P.vy,vf=rvx*it.pc+rvy*it.ps;if(vf<1.2){const k=Math.min(1.2-vf,8*dt);o.vx+=it.pc*k;o.vy+=it.ps*k;o.rvx=o.vx;o.rvy=o.vy;}o.sl=0;break;}}
     for(const it of movers)if(it!==inMouth&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){
       if(it.state.cadContacts?.length)airVsCAD(o,it,dt);else movingIntakeFuel(o,it,dt);const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z>floor+.002)o.st='air';else if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}}
     if(o.st==='air')continue; // a lifted fuel now uses the 3D contacts, rather than a second floor-only bumper impulse
     for(let i=0;i<bots.length;i++){const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
-    for(const it of ins){const P=it.P;if(P.app&&inMouth!==it){const r=circleVsApp(P,o.x,o.y,BALL_R);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}}
+    for(const it of intakeBodies){if(inMouth===it)continue;const P=it.P,r=circleVsApp(P,o.x,o.y,BALL_R,it);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}
     // the walls win over a robot's push, after a little give: a robot or an intake can press fuel up to 3 cm into the
     // perimeter (FUEL_WALL_GIVE, never further and never out of the field), and it eases back out once let go. Pressed that
     // far, the fuel is a solid block for the robot: it squeezes 3 cm (foam) and then holds the robot off
@@ -3501,18 +3527,23 @@ function stepBallsRebuilt(dt0,full){
   if(full){for(let i=0;i<STK_O.length;i++){const o=STK_O[i],cz=o.z-STK_P[i*3+2];if(cz>0&&o.vz<0)o.vz=0;}STK_O.length=0;STK_P.length=0;}
   // fuel still more than 2 cm inside a robot after the fuel step is jammed (against a wall, or in a pile backed by one):
   // a solid post for that robot until the next fuel step (collidePinned), instead of sinking 5-15 cm into its bumper
-  if(full)for(const o of GL){
-    let wallChecked=false;
-    for(let i=0;i<bots.length;i++){
-      const b=bots[i];if(Math.abs(o.x-b.x)>1.2||Math.abs(o.y-b.y)>1.2)continue;
-      const r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);
-      if(!r||r.pen<=PIN_SQ)continue;
-      if(!wallChecked){
-        if(Math.min(o.x,L-o.x,o.y,W-o.y)>0.35&&(!sd||sdfAt(sd,o.x,o.y)>0.35))break;
-        wallChecked=true;
+  if(full){
+    const clear=fuelPinClearCells(sd);
+    for(let k=0;k<GL.length;k++){
+      // Cell membership already describes the final positions after all fuel contacts.
+      if(clear?.[GKEY[k]])continue;
+      const o=GL[k];let wallChecked=false;
+      for(let i=0;i<bots.length;i++){
+        const b=bots[i];if(Math.abs(o.x-b.x)>1.2||Math.abs(o.y-b.y)>1.2)continue;
+        const r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);
+        if(!r||r.pen<=PIN_SQ)continue;
+        if(!wallChecked){
+          if(Math.min(o.x,L-o.x,o.y,W-o.y)>FUEL_PIN_REACH&&(!sd||sdfAt(sd,o.x,o.y)>FUEL_PIN_REACH))break;
+          wallChecked=true;
+        }
+        if(!PINNED.includes(o))PINNED.push(o);
+        impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);
       }
-      if(!PINNED.includes(o))PINNED.push(o);
-      impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);
     }
   }
 }

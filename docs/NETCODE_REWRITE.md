@@ -492,3 +492,20 @@ fallback frequency still need device measurements. This change is on the GitHub 
 
 The branch incorporates main’s later changelog and first-pass verification from `cc2ca15`. The updated build
 `1895cfc31709` also passed the intake obstacle and dense snapshot checks with the same simulator source.
+
+### Loose fuel contact work (November 18, 2026)
+
+Profiling `ee1bd9a` attributed 37.7% of sampled physics time to loose fuel. The floor and airborne solvers now share
+each intake's yaw and bounding radius across contact checks in a substep. The floor pass visits only the mouths
+eligible for pickup or pushback. The pair solver discards balls outside both the contact and stack wake radii before
+reading height. A field-sized bitmask reuses the final fuel grid indexes to skip wall-pin checks in provably open
+cells. Contact order and exact wall and obstacle checks still apply in every cell that can pin a robot.
+
+The [alternating A/B](../tests/fuelstep-bench.mjs) against `ee1bd9a` in build `ca430f751651` took 14.49 → 12.53 ms
+per simulated frame, 13.5% lower. The mean of the two 95th-percentile replay batches per variant took 116.25 → 100.0 ms,
+14.0% lower. Each run had the same 456 fuel, six mixed robots, 137 rewinds, 521 replayed frames and checksum `57baa08f`.
+Earlier comparisons varied with load. The timing includes simulation and replay and excludes rendering and transport.
+
+Numerical comparisons covered 20,000 intake queries, 60 fuel grid scenes, the stack wake boundary and 10,000 points
+on a synthetic field with a wall and obstacle. Chromium passed the 217-rewind full-room case (`39c57281`), both
+dense-pile paths, moving bumpers, the intake/shoot/refill cycle and the corral. Live play remains unmeasured.

@@ -9,6 +9,7 @@ const FMAP={RES:.02,NX:47,NY:31,ready:true},clamp=(v,a,b)=>v<a?a:v>b?b:v,sgn=v=>
 ${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
 ${section('function gridAt(','function sdfGrad(')}
 ${section('function circleVsBot(','function collideBots(')}
+${section('function circleVsApp(','function launchFuel(')}
 ${section('const NET_FIELD_SCRATCH=','// lowest overhead obstacle')}
 function referenceGrid(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
  if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
@@ -59,6 +60,12 @@ for(let n=0;n<160000;n++){const b={x:rand()*16.54,y:rand()*8.07,th:(rand()-.5)*M
  if(n%17===0){x=b.x;y=b.y;}const a=referenceCircle(b,x,y,r),v=circleVsBot(b,x,y,r),m=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+r+1e-6;
  const cached=circleVsBot(b,x,y,r,{radius2:m*m,c:Math.cos(b.th),s:Math.sin(b.th)});assert.deepEqual(cached,v,'cached geometry at '+n);assert.equal(!!v,!!a,'contact presence at '+n);
  if(a){contacts++;for(const k in a)assert.ok(Object.is(a[k],v[k]),k+' differs at '+n);}bumper++;}
+for(let n=0;n<20000;n++){
+ const b={x:rand()*17,y:rand()*8,th:(rand()-.5)*Math.PI*8,app:{x0:.24,x1:.4+rand()*.5,hw:.2+rand()*.4}},R=.075;
+ const A=b.app,pc=Math.cos(b.th),ps=Math.sin(b.th),radius=Math.hypot(A.x1,A.hw)+R+1e-6;
+ const x=b.x+(rand()-.5)*3,y=b.y+(rand()-.5)*3;
+ assert.deepEqual(circleVsApp(b,x,y,R,{pc,ps,appRadius2:radius*radius}),circleVsApp(b,x,y,R));
+}
 const BALL_R=.075,RS={hb:[]},RP={hop:{top:.5}},bodyHeight=()=>.5;
 function referenceNet(z){const out=[],R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+.005;
  const up=RS.hb.filter(o=>o.hz+R>lim&&o.hx>z.x0&&o.hx<z.x1&&o.hy>z.y0&&o.hy<z.y1);

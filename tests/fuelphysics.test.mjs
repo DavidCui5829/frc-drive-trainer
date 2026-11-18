@@ -57,6 +57,13 @@ for(const pass of [0,1,2]){
  assert.equal(a.sl,0,'a normal impulse wakes a sleeping ball even below the 4 mm position-wake threshold');
  if(pass>0)near(a.vx,b.vx);else near(b.vx-a.vx,.4);
 }
+// The longer horizontal wake radius still applies when the balls do not physically touch.
+for(const [x,wakes] of [[1.16,true],[1.171,false]]){
+ const upper=fuel({x:1,z:.175,sl:1}),lower=fuel({x,z:.075,vx:1,sl:0});
+ assert.equal(api.pair(upper,lower,0,4*.075**2),false);
+ assert.equal(upper.sl,wakes?0:1);
+ assert.equal(upper.x,1);
+}
 // No fixed world-height cutoff may discard a collision with a tall or terrain-raised imported robot.
 for(const [h,tz,z] of [[1.2,0,1.05],[.6,.5,1.0],[.52,0,.4]]){
  Object.assign(api.player,{x:8,y:4,vx:0,vy:0,w:0});const o=fuel({x:8.45,z,vx:-2});api.airborne(o,h,tz);
