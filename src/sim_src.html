@@ -8042,7 +8042,18 @@ function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),p
       if(hash)geometry.push({name:F.name,size:F.size,origin:F.origin,VS:F.VS,rest:F.rest,bounds:F.bounds,d:F.d});}
     const F=P._slapF,wire=typeof netRoomAsset==='function'?netRoomAsset(key)?.manifest.profile:null,source=wire||P;if(hash)physical.push({id,config:simConfigOf(c.S,true),profile:Object.fromEntries(fields.map(k=>[k,source[k]])),cap:P.cap,height:P.height,hopTop:P.hop?.top,shot:P.shot?Object.fromEntries('hoodMin hoodMax lift k x y z hubMin hubMax rate'.split(' ').map(k=>[k,P.shot[k]])):null,base:P._base?{height:P._base.height,top:P._base.top}:null,
       bodyTop:P._bodyTop,hood:P._hoodProf,geometry,slap:F?{px:F.px,pz:F.pz,VS:F.VS,NX:F.NX,NY:F.NY,NZ:F.NZ,ox:F.ox,oy:F.oy,oz:F.oz,d:F.d}:null});}
-  NetState.setReferences(entries);return hash?NetState.checksum(physical,{references:false}):undefined;}
+  NetState.setReferences(entries);if(!hash)return undefined;
+  // Per-driver part fingerprints (and the small driver settings themselves): when the room's single fingerprint differs,
+  // the joiner can say which robot and which part, instead of only "differ".
+  const part=v=>NetState.checksum([v??null],{references:false});SIM_ASSET_PARTS=physical.map(p=>({id:p.id,robot:String(p.config?.robot),config:p.config,parts:Object.fromEntries(Object.entries(p).filter(([k])=>k!=='id'&&k!=='config').map(([k,v])=>[k,part(v)]))}));
+  return NetState.checksum(physical,{references:false});}
+let SIM_ASSET_PARTS=[];
+// Name what differs between the host's and this page's robot fingerprints: "9995 hood", "9995 setting speedAt12", "driver 3 missing".
+function simAssetDiff(host,mine=SIM_ASSET_PARTS){if(!Array.isArray(host))return '';const out=[];
+  for(const h of host.slice(0,7)){const m=mine.find(x=>x.id===h?.id);if(!m){out.push('driver '+h?.id+' missing');continue;}const name=m.robot===String(h.robot)?m.robot:h.robot+'/'+m.robot;
+    for(const k of new Set([...Object.keys(h.config||{}),...Object.keys(m.config||{})]))if(JSON.stringify(h.config?.[k])!==JSON.stringify(m.config?.[k]))out.push(name+' setting '+k);
+    for(const k of new Set([...Object.keys(h.parts||{}),...Object.keys(m.parts||{})]))if(h.parts?.[k]!==m.parts?.[k])out.push(name+' '+k);}
+  return [...new Set(out)].slice(0,4).join(', ');}
 const SIM_SNAPSHOT_ARENAS=new WeakMap();
 function simClone(v,seen,arena=null){return NetSnapshot.clone(v,seen,arena);}
 // Each arena is exclusive to one checkpoint. Session releases it only after the history ring AND the last

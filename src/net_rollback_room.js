@@ -76,7 +76,7 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
     R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));R.delay=netRoomDelayFor(drivers.map(([,c])=>c.ping||0));netRoomSession(R);
     const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S,true)}));
-    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,roster,wire,initial:R.initial,delay:R.delay,fouls:ONL.fouls!==false});}
+    const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,parts:SIM_ASSET_PARTS,roster,wire,initial:R.initial,delay:R.delay,fouls:ONL.fouls!==false});}
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not prepare');return false;}}
 function netRoomMaybeGo(R){if(NETROOM!==R||R.phase!=='ready')return;
@@ -91,7 +91,7 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
       Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
     if(!Number.isInteger(d.delay)||d.delay<NET_ROOM_DELAY||d.delay>NET_ROOM_DELAY_MAX)throw Error('Invalid input delay');R.delay=d.delay;
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
-    if(typeof d.assets!=='string'||d.assets!==R.assetHash)throw Error('Robot collision assets or physical configuration differ');
+    if(typeof d.assets!=='string'||d.assets!==R.assetHash){const what=simAssetDiff(d.parts);throw Error('Robot collision assets or physical configuration differ'+(what?' ('+what+')':''));}
     simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
 function netRoomRows(R,id,ack){const map=R.session.inputs.get(id);if(!map)return [];const rows=[...map].filter(([f])=>f>ack).sort((a,b)=>a[0]-b[0]);
@@ -151,7 +151,7 @@ function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>16)return;
   (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
-  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else{const why=typeof d.why==='string'?d.why.replace(/[^\w .,'()\/-]/g,'').slice(0,120):'';
+  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else{const why=typeof d.why==='string'?d.why.replace(/[^\w .,'()\/-]/g,'').slice(0,170):'';
       netRoomFail((c.name||'a driver')+(!why||/out of sync/.test(why)?"'s game got out of sync":"'s game could not run rollback ("+why+")")+", so the room switched to host snapshots (the match goes on)");}}
   else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
     const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
