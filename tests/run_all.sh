@@ -61,6 +61,7 @@ run tests/robotshadows.mjs "$D"
 unit tests/outlinecache.test.mjs || fail=1
 run tests/netinteractions.mjs "$D"
 run tests/netbumperfuel.mjs "$D"
+run tests/netsnapshotpile.mjs "$D"
 run tests/netdensefuel.mjs "$D"
 run tests/netbumperwire.mjs "$D"
 run tests/intakefuelblock.mjs "$D" 5829 9995 c4b17c446

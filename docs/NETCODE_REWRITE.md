@@ -388,3 +388,29 @@ opening. All 30 stress trials fired each of their 54 loaded balls, and the longe
 balls was 0.73 s. The motion test now verifies the identity of each loaded ball at launch because a moving robot can collect
 more fuel after shooting its load. Complete intake and refill, trench shooting, splitscreen, match restart, feeder release
 holds and exact two-page room state replay also passed. Live device and network measurements were outside this pass.
+
+### Snapshot drawing of packed fuel (November 18, 2026)
+
+The screenshot reported `JOINER`, 29 ms ping, and a 40 ms interpolation buffer in a dedicated server room. The room leader's
+browser was drawing snapshots. On `bffbc38` the client repeatedly simulated up to 96 nearby balls and reconciled their positions
+with the server. The positional separation pass then had to resolve a dense pile from different starting positions each frame.
+The [121-ball regression](../tests/netsnapshotpile.mjs) reproduced the visible position jumps using a real host fuel trace and
+the normal snapshot client tick. The robot follows the host's future pose in this fixture to isolate fuel drawing.
+
+The client switches to the server's pile motion once there are 24 nearby floor-level balls and returns to sparse prediction
+below 16. While crowded, it samples the shared snapshot timeline up to 18 ms closer to the present while retaining its jitter
+allowance. The local bumper and wall constraints remain active and any small existing predicted offsets fade on handoff.
+The server's physics, packet formats and update cadence are unchanged. Rollback and recorded replays retain their existing paths.
+
+| 121-ball snapshot case | 99th-percentile change in frame displacement | Maximum displayed fuel overlap |
+| --- | --- | --- |
+| Steady delivery | 192.2 → 73.0 mm | 91.0 → 22.7 mm |
+| Two delayed snapshots delivered in bursts | 184.2 → 112.3 mm | 128.5 → 22.7 mm |
+
+The same runs reduced the 95th-percentile distance to the server's current position from 293 to 105 mm and from 351 to
+139 mm. The bumper stayed solid in the open-field samples, captured snapshot checksums stayed identical, and sparse prediction
+resumed. The final build `dceca8a4b037` also verified the transition into a pile. A 120 mm speculative offset fell back by
+24 mm on the first frame. The dedicated WebSocket drive sync test passed at 130 ms round-trip delay, including a 350 ms
+stall. Bumper projection, snapshot/replay fuel, and deterministic dense-pile rollback checks also passed. The visual motion
+measurements use headless Chromium presentation coordinates. The live room's visual result remains unverified. Work is on
+the GitHub fuel branch.

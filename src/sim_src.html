@@ -7302,6 +7302,17 @@ function netInterpolationDelay(Q,late,state){const last=Q[Q.length-1];if(state.s
   for(let i=1;i<Q.length;i++){const gap=(Q[i].s.st-Q[i-1].s.st)*1000;if(gap>0)spans.push(clamp(gap,16,200));}
   spans.sort((a,b)=>a-b);state.spanMs=spans.length?spans[Math.min(spans.length-1,Math.floor(spans.length*.9))]:17;}
   return clamp(2*(state.spanMs||17)+(late||0),40,350);}   // two snapshot spans plus how late they come: 40-45 ms on a steady link at 60 a second, 66 at 30
+// A packed bubble changes contact order on each speculative restart. Use the server's pile motion in that case.
+function netSnapshotPile(snapshot,robot,wasCrowded){
+  const {B,H}=snapshot,limit=wasCrowded?16:24;
+  let nearby=0;
+  for(let i=0;i<H.length;i++){
+    if(H[i]||B[i*3+2]===-32768)continue;
+    const x=B[i*3]/100,y=B[i*3+1]/100,dx=x-robot.x,dy=y-robot.y;
+    if(dx*dx+dy*dy<2.25&&B[i*3+2]/100<=bumpAt(x,y)+BALL_R+.12&&++nearby>=limit)return true;
+  }
+  return false;
+}
 function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt);
   if(now-(ONL.drvAt||0)>1000&&ONL.host&&ONL.host.open&&SPLIT){ONL.drvAt=now;const k=JSON.stringify(netDrvOf(SPLIT.c[0].S));if(k!==ONL.drvSent){if(ONL.drvSent)netSend({t:'pref',drv:netDrvOf(SPLIT.c[0].S)});ONL.drvSent=k;}}
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
@@ -7326,12 +7337,18 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt)
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */
-  const want=netInterpolationDelay(ONL.snaps,ONL.lateMax,ONL);ONL.delay=ONL.delay?ONL.delay+clamp((want-ONL.delay)*Math.min(1,dt*2),-Infinity,dt*750):want;
-  const Q=ONL.snaps;if(!Q.length||!SPLIT)return;const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
+  const Q=ONL.snaps;if(!Q.length||!SPLIT)return;
+  const crowded=ONL.fuelCrowded=!ONL.watch&&netSnapshotPile(Q[Q.length-1],SPLIT.c[0].player,ONL.fuelCrowded);
+  const buffer=netInterpolationDelay(Q,ONL.lateMax,ONL);
+  // In a pile, shorten the interpolation delay by up to one 60 Hz snapshot. Keep the jitter allowance and
+  // select every object's pose on the same timeline as the fuel, so the predicted bumper has less ground to make up.
+  const want=crowded?Math.max(18,buffer-Math.min(18,ONL.spanMs)):buffer;
+  ONL.delay=ONL.delay?ONL.delay+clamp((want-ONL.delay)*Math.min(1,dt*(crowded?10:2)),crowded?-dt*500:-Infinity,dt*750):want;
+  const rt=now-ONL.delay;let a=Q[0],b=Q[0];for(const q of Q){b=q;if(q.at<=rt)a=q;else break;}
   // Remote robots and loose fuel share one buffered host timeline. Leading robots alone predicted them through
   // fuel/walls and made a later contact snapshot pull them back. Local drivetrain prediction remains immediate.
   const ext=0;
-  netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.watch?-1:ONL.me,now,dt,Q);if(ONL.watch){const A=SPLIT.c[0];if(A.mesh)A.mesh.visible=false;}}
+  netDraw(a,b,b===a?1:clamp((rt-a.at)/(b.at-a.at),0,1),ext,ONL.watch?-1:ONL.me,now,dt,Q,crowded);if(ONL.watch){const A=SPLIT.c[0];if(A.mesh)A.mesh.visible=false;}}
 /* this page's own intake answers the button at once. The host moves it (and everything it touches); its picture here is
    the host's, ~100-150 ms late. So when the intake button is pressed or let go, the intake starts moving on this screen
    right away at the speed the host last moved it, and the host's own motion takes over as it arrives. What a press and a
@@ -7623,7 +7640,7 @@ function netBumperFuelPairs(local){const loose=NET_FUEL_LOOSE;loose.length=0;let
     if(pass>=1&&(error<.0005||pass>=7&&!blocked))break;
   }
 }
-function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
+function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wrapPi(y-x)*u,seen=new Set();
   for(const rB of b.s.rb){const id=rB[0];seen.add(id);const rA=a.s.rb.find(r=>r[0]===id)||rB;let c=id===me?SPLIT.c[0]:SPLIT.c.find(x=>x.netId===id);
     if(c&&c!==SPLIT.c[0]&&(c.S.robot!==rB[1]||c.S.alliance!==rB[2])){netDropCtx(c);c=null;}   // that driver changed seat or robot
     if(!c){c=netAddCtx({name:(ONL.roster.find(r=>r.id===id)||{}).name||'Driver',robot:rB[1],alliance:rB[2],station:rB[3]},id);if(!c)continue;}
@@ -7696,6 +7713,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
   const fspan=sameN&&b!==a?Math.max(0,b.s.st-a.s.st):0,ft=Lr(a.s.st,b.s.st),fuelPredict=me>=0&&ONL.role==='client'&&now-Q[Q.length-1].at<=250,fuelDecay=Math.exp(-Math.max(0,dt)/.075);   // fuel stays on the buffered host timeline
   for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2],z0=BA[k*3+2],hb=HB[k],ha=HA[k];
+    const handBack=crowded&&o.lc,priorX=o.x,priorY=o.y;if(handBack)o.lc=null;
     if(early&&(z0===-32768||z1===-32768)){if(z0===-32768){o.st='hub';o.nOwner=-1;continue;}
       // A score/despawn belongs to the newer timestamp. Keep the previous visible sample until then.
       if(ha){const c=byId.get(ha-1);if(!c){o.st='hub';continue;}o.st='held';o.own=c.RS;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,0,dt,ft);c.RS.hb.push(o);}
@@ -7714,9 +7732,20 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
     // bounces and intakes; every later collision snapshot then pulled it back. Interpolate its buffered host pose
     // without that lead. This also holds safely at the newest snapshot during a packet gap. Fast shots stay unfiltered.
     netFuelPose(o,o.x,o.y,o.z,0,o.z>BALL_R+0.03?2:speed,dt,ft);
+    // Carry the last displayed pose into the contact fade when sparse prediction hands a ball back.
+    if(handBack&&o.z<=bumpAt(o.x,o.y)+BALL_R+.03){const dx=priorX-o.x,dy=priorY-o.y,d=Math.hypot(dx,dy);
+      if(d<.25){const k=d>.15?.15/d:1;o.nContactX=dx*k;o.nContactY=dy*k;}}
     if(fuelPredict&&!o.lc)netBumperFuel(o,SPLIT.c[0].player,SPLIT.c[0].netFuelBase,fuelDecay);
     else{o.nContactX=o.nContactY=0;if(!o.lc&&me>=0)netFuelApart(o);}}
-  if(me>=0&&ONL.role==='client'){if(fuelPredict){netFuelLocal(SPLIT.c[0].player,dt);netBumperFuelPairs(SPLIT.c[0].player);}else for(const o of balls)o.lc=null;netPredictContacts();const H=ONL.ph,p=H&&H[H.length-1];if(p&&Math.abs(now-p.t)<100){p.x=player.x;p.y=player.y;p.vx=player.vx;p.vy=player.vy;p.w=player.w;}}
+  if(me>=0&&ONL.role==='client'){
+    if(fuelPredict){
+      const local=SPLIT.c[0].player;
+      if(crowded)NET_FUEL_F++; // invalidate sparse fuel's velocity history
+      else netFuelLocal(local,dt);
+      netBumperFuelPairs(local);
+    }else for(const o of balls)o.lc=null;
+    netPredictContacts();const H=ONL.ph,p=H&&H[H.length-1];if(p&&Math.abs(now-p.t)<100){p.x=player.x;p.y=player.y;p.vx=player.vx;p.vy=player.vy;p.w=player.w;}
+  }
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
@@ -7725,7 +7754,7 @@ function netLeave(quiet){netRoomStop();ONL.rbSlow=false;ONL.rbNote=null;const wa
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);
-  ONL.conns.clear();ONL.snaps=[];ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);netAliveClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.fuelCrowded=false;ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);netAliveClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
