@@ -38,3 +38,12 @@ history: false mismatches, 3 in 15 s, snapshots. Fix: recovery is pending from t
 are not compared while it is pending. Same live setup with the fix (local page, deployed protocol): 46 s in rollback, 14
 recoveries, 0 mismatches. `tests/netroomdeadline.test.mjs` (new case fails on the old code); `tests/rbvariants.mjs` gained
 `DRAW_PAGE`, `J1_LAG`, `J1_RX_LAG` options.
+
+## Fourth owner report: "could not run rollback (Robot collision assets or physical configuration differ)" - 9995, custom auto
+Owner: a custom PathPlanner auto was imported. `ppAuto` (the auto's name, a key into this browser's own library) was part of the
+room's config fingerprint; the server's copy of the driver has none, and the boot's `Object.assign` cannot remove a key, so the
+joiner's config kept it and the fingerprints differed. Local server room with `ppAuto` set: fails on the deployed `53edddb` with
+exactly that message, passes with Codex's `3717e97` (ppAuto left out of the network config). Added: rbBoot carries per-driver
+part fingerprints (and the settings), so any future mismatch names the robot and part ("9995 setting ppAuto", "9995 hood").
+Passed on the merge: netroomdeadline, netstate, netrollbackserver, rbroom 30 1, rbversion, slapstandin, netroomsix, determinism,
+plus the earlier full multiplayer set on Codex's intake/feeder commits.
