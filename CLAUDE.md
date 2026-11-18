@@ -49,3 +49,14 @@ Project specifics:
   `?serverRoom=CODE&relay=...` (the page hosts with no driver of its own, a "ghost" slot 0) and relays players over a
   Cloudflare quick tunnel. The sim's WebSocket link (`wsPack`/`wsUnpack`, `wsConn`, `netHostServer`, `netJoinWs`) and
   the relay framing must stay in step with it; test locally with `TUNNEL=0` (see `tests/serverroom.mjs`).
+
+## Keeping Claude Code usage down (from github.com/inevolin/claude-code-usage-analysis)
+
+Usage comes from re-sending a long conversation, not from typing. In practice:
+- Start a new session for each separate job. The state lives in `docs/HANDOFF.md`, `docs/NETCODE_REWRITE.md` and the
+  changelog, so a new session needs only a 3-line note: goal, done, next.
+- Before a long break run `/compact`; after one, prefer `/clear` plus that 3-line note over resuming.
+- Keep command output short (`tail`, one-line summaries); do not read whole large files when a `grep` will do.
+- Pick tools and model at the start of a task instead of switching mid-task.
+- `.claude/settings.json` lowers the idle-compact minimum to 100k (subscription, terminal left open over a break).
+- `/claude-code-usage-check` (`.claude/skills/`) scores your own logs; it reads summary numbers only, never chat text.
