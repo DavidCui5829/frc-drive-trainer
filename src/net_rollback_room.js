@@ -63,7 +63,11 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   const drivers=[...ONL.conns].filter(([conn,c])=>conn.open&&!c.watch);
   // Different browser engines compute the physics' math differently: such a room would only drift apart and fall back
   // mid-match, so it uses host snapshots from the start (said once per room).
-  if(drivers.some(([conn])=>conn._eng!==SIM_ENGINE)){if(NETROOM)netRoomStop();if(!ONL.engToast){ONL.engToast=true;toast('Mixed browsers in this room (Chrome/Edge with Firefox or Safari): playing with host snapshots.');}return false;}
+  // Rollback needs the same physics on every page. Tell the drivers why it is off: a server room's host page is never seen.
+  const note=(conns,why)=>{if(NETROOM)netRoomStop();if(ONL.rbNote!==why){ONL.rbNote=why;toast('Rollback: '+why+'.');}for(const conn of conns)if(conn.open&&conn._rbNote!==why){conn._rbNote=why;conn.send({t:'rbStop',why});}return false;};
+  if(drivers.some(([conn])=>conn._eng!==SIM_ENGINE))return note(drivers.map(([conn])=>conn),'mixed browsers in this room (Chrome/Edge with Firefox or Safari), so it plays with host snapshots');
+  const old=drivers.filter(([conn])=>conn._code!==(window.SIMCODE||''));
+  if(old.length)return note(drivers.map(([conn])=>conn),(old.length===1&&drivers.length>1?(old[0][1].name||'A driver')+' has':'This room has')+' a different version of the game open (refresh the page to update), so it plays with host snapshots');
   if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('drivers use different rollback protocols');toast('Drivers use different rollback protocols. Reload everyone before trying rollback.',true);return false;}
   // autoModeNow() already limits all online rooms to manual AUTO; a saved single-player PathPlanner
   // selection does not run a command scheduler here and must not disable the room's network mode.
@@ -147,7 +151,8 @@ function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>16)return;
   (R.resumeAt||(R.resumeAt=new Map())).set(id,f);(R.resumeBy||(R.resumeBy=new Map())).set(id,performance.now()+(f-R.session.head)*NET_ROOM_MS+clamp((c.ping||0)*2+100,300,1000));}
 function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NETROOM,c=ONL.conns.get(conn);if(!R||!c||c.watch||d.ep!==R.epoch)return true;
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
-  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else netRoomFail((c.name||'a driver')+"'s game got out of sync, so the room switched to host snapshots (the match goes on)");}
+  else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else{const why=typeof d.why==='string'?d.why.replace(/[^\w .,'()\/-]/g,'').slice(0,120):'';
+      netRoomFail((c.name||'a driver')+(!why||/out of sync/.test(why)?"'s game got out of sync":"'s game could not run rollback ("+why+")")+", so the room switched to host snapshots (the match goes on)");}}
   else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
     const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}

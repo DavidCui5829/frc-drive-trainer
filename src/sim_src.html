@@ -6682,7 +6682,7 @@ function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLi
    snapshots, no driver station taken, never counted toward the 6 drivers); the watcher's page draws every robot from the host's
    snapshots, sends no controls, and its camera follows a driver (Tab: next driver, C: camera, as usual). */
 function netInfo(){const c=startCfg();if(ONL.wantWatch)return {watch:1,cid:netCid(),name:S.driverName||'Watcher',robot:'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,drv:netDrvOf(S)};
-  return {rb:NET_RB_CAP,eng:SIM_ENGINE,drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
+  return {rb:NET_RB_CAP,eng:SIM_ENGINE,code:window.SIMCODE||'',drv:netDrvOf(S),cid:netCid(),auto:autoShared(S.autoMode),name:S.driverName||'Driver',robot:S.robot||'5829',alliance:S.alliance==='red'?'red':'blue',station:S.station||2,start:{x:c.x,y:c.y,th:c.th,free:!!c.free,under:!!c.under}};}
 function netBroadcast(m){if(netRoomEffect(netBroadcast,arguments))return;for(const [conn,c]of ONL.conns){if(NETROOM&&!c.watch&&['snd','foul','pins','res'].includes(m.t))continue;try{if(conn.open)conn.send(m);}catch(e){}}}
 /* fast lane: a second data channel on the same link, unordered and never resent (maxRetransmits 0), for what is stale in
    a moment: snapshots (30 a second), controls and pings. A lost one is just skipped (the next comes right after). The PeerJS channel is
@@ -6888,7 +6888,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
     try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:seat[0],st:seat[1],v:NET_V,m:match.on?1:0,watch:watch?1:0});}catch(e){}netRoster();toast(c.name+(watch?' is watching':' joined'));};
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
-  if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._eng=typeof d.eng==='string'?d.eng.slice(0,12):'';conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
+  if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._eng=typeof d.eng==='string'?d.eng.slice(0,12):'';conn._code=typeof d.code==='string'?d.code.slice(0,16):'';conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
@@ -7628,7 +7628,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q){const Lr=(x,y)=>x+(y-x)*u,La=(x,y)=>x+wr
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
-function netLeave(quiet){netRoomStop();ONL.rbSlow=false;ONL.engToast=false;const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
+function netLeave(quiet){netRoomStop();ONL.rbSlow=false;ONL.rbNote=null;const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
   if(ONL.lookup){clearTimeout(ONL.lookup.timer);ONL.lookup=null;}
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
