@@ -79,5 +79,37 @@ for(let n=0;n<300;n++){
  RS.hb=Array.from({length:n%75},()=>({hx:rand()-.4,hy:rand()*.8-.4,hz:.25+rand()*.58}));
  assert.deepEqual(netField(z),referenceNet(z),'net support geometry at trial '+n);
 }
+// Compare full wheel loads, body supports and tilt for a drive from flat carpet onto a ramp and back.
+// The second robot always uses the exact point samples. Include an off-grid edge and replacement geometry.
+{
+ const FM='rebuilt',GRAV=9.81;let simTime=0,reads=0;
+ const bumpAt=(x,y)=>{reads++;return gridAt(FMAP.bump,x,y,0);};
+ ${section('function bumpGrad(','/* robot vs CAD obstacles')}
+ ${section('function terrainPoints(','/* ---------------- field geometry')}
+ Object.assign(FMAP,{ready:true,NX:220,NY:160,bump:new Float32Array(220*160)});
+ for(let j=45;j<119;j++)for(let i=82;i<112;i++)FMAP.bump[j*FMAP.NX+i]=.008*Math.min(i-81,112-i);
+ const tiles=fieldTiles(FMAP.bump,true);
+ const bot=()=>({hx:.43,hy:.38,m:55,mods:[{px:.29,py:.25},{px:.29,py:-.25},{px:-.29,py:.25},{px:-.29,py:-.25}]});
+ const a=bot(),b=bot();
+ let skipped=0,rough=0;
+ for(let t=0;t<95;t++){
+   // Move smoothly for several queries within the cached area, teleport across the field, then change the footprint.
+   const i=t<75?42+t*1.55:t<85?219:t-40;
+   if(t===85)for(const robot of [a,b]){robot.hx=.48;robot.mods[0].px=.75;}
+   for(const robot of [a,b])Object.assign(robot,{x:worldX(i),y:worldY(78+Math.sin(t*.23)*5),th:t*.13});
+   simTime=t*.01;FMAP.bump.maxTiles=tiles;reads=0;terrainSolve(a);if(!reads)skipped++;if(a.N)rough++;
+   FMAP.bump.maxTiles=null;terrainSolve(b);
+   assert.deepEqual(a,b,'terrain support, tilt and hysteresis at step '+t);
+ }
+ assert.ok(skipped>0&&rough>0,'exercise both the flat region and exact support triangle paths');
+ // A newly loaded terrain map can put a raised cell under a wheel in a previously clear region.
+ const p=bot(),q=bot();for(const robot of [p,q])Object.assign(robot,{x:worldX(42),y:worldY(70),th:0});
+ FMAP.bump.maxTiles=tiles;reads=0;terrainSolve(p);assert.equal(reads,0);
+ const wheel=p.mods[0],i=Math.floor((16.67-p.x-wheel.px)/FMAP.RES-.5),j=Math.floor((8.235-p.y-wheel.py)/FMAP.RES-.5);
+ FMAP.bump=new Float32Array(FMAP.bump);FMAP.bump[j*FMAP.NX+i]=.1;FMAP.bump[(j+1)*FMAP.NX+i]=.1;
+ FMAP.bump.maxTiles=fieldTiles(FMAP.bump,true);reads=0;terrainSolve(p);assert.ok(reads>0);
+ FMAP.bump.maxTiles=null;terrainSolve(q);assert.deepEqual(p,q);
+ console.log('PASS exact terrain support for flat carpet, bumps, map boundaries and replacement geometry');
+}
 assert.ok(contacts>5000);console.log('PASS exact collision hot paths:',field,'field samples, 12000 tiled queries,',bumper,'bumper queries,',contacts,'contacts and 300 net piles ERRORS []');
 `,ctx);

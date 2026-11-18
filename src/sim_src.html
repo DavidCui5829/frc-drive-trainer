@@ -1524,6 +1524,24 @@ function terrainPoints(b){if(b._tp&&b._tpk===b.hx+'_'+b.hy)return b._tp;const tp
   b._tp=tp;b._tpk=b.hx+'_'+b.hy;return tp;}
 // Fully overwritten scratch buffers are not physics history. Keep them off the robot/state graph.
 const TERRAIN_SCRATCH=new WeakMap();
+// The centre can move within this patch, or turn through any heading, while every support point
+// stays inside the tested square. A raised tile anywhere in the square keeps the exact solver.
+function terrainFlatRegion(b,tp,scratch){
+  const tiles=FMAP.bump.maxTiles;
+  if(!tiles)return false;
+  if(scratch.supports!==tp){
+    let radius=0;
+    for(const p of tp)radius=Math.max(radius,Math.hypot(p.u,p.v));
+    scratch.radius=radius+1e-6;scratch.supports=tp;scratch.tiles=null;
+  }
+  const margin=FIELD_TILE_SIZE*FMAP.RES;
+  if(scratch.tiles!==tiles||Math.abs(b.x-scratch.cx)>margin||Math.abs(b.y-scratch.cy)>margin){
+    const extent=scratch.radius+margin;
+    scratch.clear=fieldTilesClear(tiles,b.x-extent,b.x+extent,b.y-extent,b.y+extent,.0015,true);
+    scratch.tiles=tiles;scratch.cx=b.x;scratch.cy=b.y;
+  }
+  return scratch.clear;
+}
 function terrainTriangle(tp,cache,i,j,k){
   // The scan order follows contact heights. Preserve the arithmetic for each ordered triple.
   const n=tp.length,index=(i*n+j)*n+k;
@@ -1541,8 +1559,10 @@ function terrainTriangle(tp,cache,i,j,k){
 function terrainSolve(b){
   const flat=()=>{b.N=null;b.tz=0;b.pitch=0;b.roll=0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
   if(FM!=='rebuilt'||!FMAP.ready){flat();return;}
-  const tp=terrainPoints(b),c=Math.cos(b.th),s=Math.sin(b.th),n=tp.length;let scratch=TERRAIN_SCRATCH.get(b);
+  const tp=terrainPoints(b),n=tp.length;let scratch=TERRAIN_SCRATCH.get(b);
   if(!scratch||scratch.n!==n){scratch={n,H:new Float64Array(n),hx:new Float64Array(n),wx:new Float64Array(n),wy:new Float64Array(n),lam:new Float64Array(n),plane:new Float64Array(2),ord:new Array(n)};TERRAIN_SCRATCH.set(b,scratch);}
+  if(terrainFlatRegion(b,tp,scratch)){flat();return;}
+  const c=Math.cos(b.th),s=Math.sin(b.th);
   const {H,hx,wx,wy,plane,ord}=scratch;let any=false;
   for(let j=0;j<n;j++){const p=tp[j];wx[j]=b.x+p.u*c-p.v*s;wy[j]=b.y+p.u*s+p.v*c;hx[j]=bumpAt(wx[j],wy[j]);if(hx[j]>0.0015)any=true;H[j]=hx[j]-p.c;}
   if(!any){flat();return;}
@@ -1689,9 +1709,9 @@ function towerLane(b,vx,vy,w){if(FM!=='rebuilt')return null;
 function applyRequest(b){
   const r=b.req,D=dtOf(b);
   if(D.tank){tankRequest(b,D);return;}
-  if(r.type==='brake'){for(const md of b.mods)setModule(b,md,Math.atan2(md.my,md.mx),0);return;}
-  if(r.type==='point'){for(const md of b.mods)setModule(b,md,r.angle,0);return;}
-  if(r.type==='orbit'){for(const md of b.mods)setModule(b,md,Math.atan2(md.mx,-md.my),r.w*Math.hypot(md.mx,md.my));return;}  // wheels tangential, turning only
+  if(r.type==='brake'){for(const md of b.mods)setModule(D,md,Math.atan2(md.my,md.mx),0);return;}
+  if(r.type==='point'){for(const md of b.mods)setModule(D,md,r.angle,0);return;}
+  if(r.type==='orbit'){for(const md of b.mods)setModule(D,md,Math.atan2(md.mx,-md.my),r.w*Math.hypot(md.mx,md.my));return;}  // wheels tangential, turning only
   let vx=r.vx,vy=r.vy,w=r.w;
   if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);w=r.w;}
   if(r.type==='field'){
@@ -1709,19 +1729,26 @@ function applyRequest(b){
   const dt=S.pro?0.004:0.01, dth=w*dt;
   if(Math.abs(dth)>1e-9){const hd=dth/2,cm1=Math.cos(dth)-1;const k=Math.abs(cm1)<1e-9?1-dth*dth/12:-(hd*Math.sin(dth))/cm1;const sc=Math.hypot(k,hd);const c=Math.cos(-hd),s=Math.sin(-hd);const tx=(vx*c-vy*s)*sc,ty=(vx*s+vy*c)*sc;vx=tx;vy=ty;}
   const zero=Math.abs(vx)<1e-6&&Math.abs(vy)<1e-6&&Math.abs(w)<1e-6;
-  const st=b.mods.map(md=>{const mvx=vx-w*md.my,mvy=vy+w*md.mx;return {s:Math.hypot(mvx,mvy),a:Math.atan2(mvy,mvx)};});
-  let mx=0;for(const s of st)mx=Math.max(mx,s.s);
-  const lim=D.vmax; if(mx>lim)for(const s of st)s.s*=lim/mx;
-  b.mods.forEach((md,i)=>{if(zero)setModule(b,md,null,0);else setModule(b,md,st[i].a,st[i].s);});
+  if(zero){for(const md of b.mods)setModule(D,md,null,0);return;}
+  let maxSpeed=0;
+  for(let i=0;i<b.mods.length;i++){
+    const md=b.mods[i],x=vx-w*md.my,y=vy+w*md.mx,speed=Math.hypot(x,y);
+    MODULE_SPEEDS[i]=speed;MODULE_ANGLES[i]=Math.atan2(y,x);
+    maxSpeed=Math.max(maxSpeed,speed);
+  }
+  const scale=maxSpeed>D.vmax?D.vmax/maxSpeed:1;
+  for(let i=0;i<b.mods.length;i++)setModule(D,b.mods[i],MODULE_ANGLES[i],MODULE_SPEEDS[i]*scale);
 }
-function setModule(b,md,angle,speed){
+// Per-request scratch for the four modules, consumed before the next robot is stepped.
+const MODULE_SPEEDS=new Float64Array(4),MODULE_ANGLES=new Float64Array(4);
+function setModule(D,md,angle,speed){
   const cur=md.meas;
   if(angle===null){md.cmdSpeed=0;md.vcmd=0;return;} // hold last angle at zero speed
   let d=wrapPi(angle-cur);
   if(Math.abs(d)>Math.PI/2){d=wrapPi(d+Math.PI);speed=-speed;}
   md.tgt=cur+d;
   md.cmdSpeed=speed*Math.cos(d);
-  md.vcmd=md.cmdSpeed/dtOf(b).vfree*12;   // open-loop voltage (a velocity loop replaces it every 1 ms in steerControl)
+  md.vcmd=md.cmdSpeed/D.vfree*12;   // open-loop voltage (a velocity loop replaces it every 1 ms in steerControl)
 }
 /* Tank drive. The driver's sticks go through WPILib DifferentialDrive.arcadeDrive (left stick forward/back, right stick
    turn; its IK: left = x - z, right = x + z, scaled down by (|greater| + |lesser|) / |greater| when they add past full),
@@ -7573,8 +7600,8 @@ function netCurve(a,b,va,vb,u,span,out,key,vkey){const d=b-a;let m0=0,m1=0;
 // Convert a held sample into the displayed owner's frame only when interpolating a catch/release between frames.
 function netFuelWorld(x,y,z,holder,byId,out){if(!holder){out.x=x;out.y=y;out.z=z;return true;}const c=byId.get(holder-1);if(!c)return false;const p=c.player,cr=Math.cos(p.roll||0),sr=Math.sin(p.roll||0),cp=Math.cos(p.pitch||0),sp=Math.sin(p.pitch||0),co=Math.cos(p.th),si=Math.sin(p.th),ry=z*cr+y*sr,rz=z*sr-y*cr,rx=x*cp-ry*sp;
   out.x=p.x+rx*co+rz*si;out.y=p.y+rx*si-rz*co;out.z=(p.tz||0)+x*sp+ry*cp;return true;}
-function netFuelPose(o,x,y,z,owner,speed,dt,t){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
-  const k=reset?1:1-Math.exp(-Math.max(0,dt)/0.075)*(1-clamp((speed-0.8)/1.2,0,1));
+function netFuelPose(o,x,y,z,owner,speed,dt,t,decay=Math.exp(-Math.max(0,dt)/.075)){const reset=o.nOwner!==owner||!Number.isFinite(o.nX)||dt>0.15||t<o.nT-0.01||t-o.nT>0.3||Math.hypot(x-o.nX,y-o.nY,z-o.nZ)>0.25;
+  const k=reset?1:1-decay*(1-clamp((speed-0.8)/1.2,0,1));
   o.nX=reset?x:o.nX+(x-o.nX)*k;o.nY=reset?y:o.nY+(y-o.nY)*k;o.nZ=reset?z:o.nZ+(z-o.nZ)*k;
   // Keep centimetre noise filtering, but never let it trail a slowly pushed ball into a robot or wall.
   if(k<1){const dx=o.nX-x,dy=o.nY-y,dz=o.nZ-z,d=Math.hypot(dx,dy,dz);if(d>.01){const f=.01/d;o.nX=x+dx*f;o.nY=y+dy*f;o.nZ=z+dz*f;}}
@@ -7648,8 +7675,8 @@ function netFuelRollback(P){
   let j0=0;while(j0<H.length-2&&H[j0+1].t<=tS)j0++;
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let j=j0;j<H.length;j++){const h=H[j];if(h.x<x0)x0=h.x;if(h.x>x1)x1=h.x;if(h.y<y0)y0=h.y;if(h.y>y1)y1=h.y;}
   const R=1.3,M=1.7,L1=Q.length>1?Q[Q.length-2]:null,dts=L1?Math.max(1e-3,L0.s.st-L1.s.st):0,all=[];let live=0;
-  for(let i=0;i<n;i++){const zc=B[i*3+2];if(zc===-32768||HB[i])continue;const x=B[i*3]/100,y=B[i*3+1]/100;if(zc/100>bumpAt(x,y)+BALL_R+FUEL_PILE_UP)continue;
-    if(x<x0-M||x>x1+M||y<y0-M||y>y1+M)continue;const inB=x>x0-R&&x<x1+R&&y>y0-R&&y<y1+R;
+  for(let i=0;i<n;i++){const zc=B[i*3+2];if(zc===-32768||HB[i])continue;const x=B[i*3]/100,y=B[i*3+1]/100;
+    if(x<x0-M||x>x1+M||y<y0-M||y>y1+M||zc/100>bumpAt(x,y)+BALL_R+FUEL_PILE_UP)continue;const inB=x>x0-R&&x<x1+R&&y>y0-R&&y<y1+R;
     let vx=0,vy=0;if(L0.V){vx=L0.V[i*2]/100;vy=L0.V[i*2+1]/100;}else if(L1&&L1.B.length===B.length&&!L1.H[i]&&L1.B[i*3+2]!==-32768){vx=(x-L1.B[i*3]/100)/dts;vy=(y-L1.B[i*3+1]/100)/dts;}
     all.push({i,x,y,z:zc/100,vx,vy,rvx:vx,rvy:vy,m:BALL_M,solid:!inB,awake:true,mv:false});if(inB)live++;}
   const out=new Map();if(!live)return out;
@@ -7664,6 +7691,7 @@ function netFuelRollback(P){
   for(let k=1;k<=steps;k++){const t=tS+k*h*1000;while(j<H.length-2&&H[j+1].t<t)j++;const a=H[j],b2=H[j+1],f=clamp((t-a.t)/Math.max(1e-6,b2.t-a.t),0,1);
     Rb.x=a.x+(b2.x-a.x)*f;Rb.y=a.y+(b2.y-a.y)*f;Rb.th=a.th+wrapPi(b2.th-a.th)*f;Rb.vx=a.vx+(b2.vx-a.vx)*f;Rb.vy=a.vy+(b2.vy-a.vy)*f;Rb.w=a.w+(b2.w-a.w)*f;
     const c=Math.cos(Rb.th),sn=Math.sin(Rb.th);
+    let checkPairs=false;
     for(const q of all){if(q.solid)continue;const px=q.x,py=q.y;
       /* a ball at rest that nothing touched last step stays exactly where it is (carpet friction leaves v = 0 alone; walls and the
          other robots, which hold still in the re-run, already let it be): only this page's robot and the intake can wake it */
@@ -7675,14 +7703,17 @@ function netFuelRollback(P){
       if(Rb.app&&!(mo&&mouth.cap)){r=circleVsApp(Rb,q.x,q.y,BALL_R);if(r)impulsePair(q,Rb,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
       if(!still){for(const b of others){const r2=circleVsBot(b,q.x,q.y,BALL_R);if(r2){q.x-=r2.nx*r2.pen;q.y-=r2.ny*r2.pen;const vn=-(q.vx*r2.nx+q.vy*r2.ny);if(vn<0){q.vx+=1.12*vn*r2.nx;q.vy+=1.12*vn*r2.ny;}}}
         floorWalls(q,false,sd,FUEL_WALL_GIVE);}
-      if(q.x!==px||q.y!==py||q.vx!==0||q.vy!==0)q.mv=true;}
+      if(q.x!==px||q.y!==py||q.vx!==0||q.vy!==0){q.mv=true;checkPairs=true;}}
     // Freeze moving membership per pass, as in the host solver. A ball woken during this pass did not
     // already have a turn, and its new location must be indexed before the next contact iteration.
-    for(let pass=0;pass<3;pass++){
+    // With no moving member, or after a contact-free pass, the next grid would find exactly the same pairs.
+    for(let pass=0;checkPairs&&pass<3;pass++){
+      checkPairs=false;
       GHd.fill(-1);for(let u=0;u<NA;u++){const q=all[u],c2=cellOf(q);GC[u]=c2;GNx[u]=GHd[c2];GHd[c2]=u;WA[u]=!q.solid&&q.mv?1:0;}
       for(let u=0;u<NA;u++){const A=all[u];if(!WA[u])continue;const c0=GC[u],cx=(c0/GHb)|0,cy=c0-cx*GHb;
         for(let ox=-1;ox<=1;ox++){const gx=cx+ox;if(gx<0||gx>=GWb)continue;for(let oy=-1;oy<=1;oy++){const gy=cy+oy;if(gy<0||gy>=GHb)continue;for(let v=GHd[gx*GHb+gy];v>=0;v=GNx[v]){if(v===u||WA[v]&&v<u)continue;const Bq=all[v];
           const dx=A.x-Bq.x,dy=A.y-Bq.y,dz=A.z-Bq.z,d2=dx*dx+dy*dy,target2=D2-dz*dz;if(target2<=0||d2>=target2||d2<1e-10)continue;const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=Math.sqrt(target2)-d;
+          checkPairs=true;
           if(Bq.solid){A.x+=nx*pen;A.y+=ny*pen;const vn=A.vx*nx+A.vy*ny;if(vn<0){A.vx-=(pass===0?1.4:1)*vn*nx;A.vy-=(pass===0?1.4:1)*vn*ny;}continue;}
           A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;Bq.mv=true;const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}}
   }
@@ -7910,22 +7941,22 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
     const handBack=crowded&&o.lc,priorX=o.x,priorY=o.y;if(handBack)o.lc=null;
     if(early&&(z0===-32768||z1===-32768)){if(z0===-32768){o.st='hub';o.nOwner=-1;continue;}
       // A score/despawn belongs to the newer timestamp. Keep the previous visible sample until then.
-      if(ha){const c=byId.get(ha-1);if(!c){o.st='hub';continue;}o.st='held';o.own=c.RS;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,0,dt,ft);c.RS.hb.push(o);}
-      else{o.st='air';o.own=null;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,0,2,dt,ft);}continue;}
+      if(ha){const c=byId.get(ha-1);if(!c){o.st='hub';continue;}o.st='held';o.own=c.RS;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,0,dt,ft,fuelDecay);c.RS.hb.push(o);}
+      else{o.st='air';o.own=null;netFuelPose(o,BA[k*3]/100,BA[k*3+1]/100,z0/100,0,2,dt,ft,fuelDecay);}continue;}
     if(z1===-32768){o.st='hub';o.nOwner=-1;continue;}
     if(early&&ha!==hb&&netFuelWorld(BA[k*3]/100,BA[k*3+1]/100,z0/100,ha,byId,worldA)&&netFuelWorld(BB[k*3]/100,BB[k*3+1]/100,z1/100,hb,byId,worldB)){
       // Snapshots straddle a catch/shot or transfer: never interpolate metres in one frame with another robot's local
       // coordinates. Blend in world space, then attach to the new owner at the boundary. Host state stays untouched.
-      o.st='air';o.own=ha?byId.get(ha-1)?.RS:null;netFuelPose(o,Lr(worldA.x,worldB.x),Lr(worldA.y,worldB.y),Lr(worldA.z,worldB.z),0,2,dt,ft);continue;}
+      o.st='air';o.own=ha?byId.get(ha-1)?.RS:null;netFuelPose(o,Lr(worldA.x,worldB.x),Lr(worldA.y,worldB.y),Lr(worldA.z,worldB.z),0,2,dt,ft,fuelDecay);continue;}
 
     const speed=fspan>0?Math.hypot(BB[k*3]-BA[k*3],BB[k*3+1]-BA[k*3+1],z1-z0)/100/fspan:0;
     if(hb){const c=byId.get(hb-1);if(!c){o.st='hub';continue;}const uu=HA[k]===hb&&z0!==-32768?u:1;   // in a robot: robot frame, drawn on that robot
-      o.st='held';o.own=c.RS;netFuelPose(o,(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100,(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100,(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100,hb,speed,dt,ft);c.RS.hb.push(o);continue;}
+      o.st='held';o.own=c.RS;netFuelPose(o,(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100,(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100,(BA[k*3+2]+(z1-BA[k*3+2])*uu)/100,hb,speed,dt,ft,fuelDecay);c.RS.hb.push(o);continue;}
     const uu=z0===-32768||HA[k]?1:u;o.st='air';o.own=null;o.x=(BA[k*3]+(BB[k*3]-BA[k*3])*uu)/100;o.y=(BA[k*3+1]+(BB[k*3+1]-BA[k*3+1])*uu)/100;o.z=(z0===-32768?z1:z0+(z1-z0)*uu)/100;
     // Fuel is host-authoritative. Projecting a snapshot pair by the robot latency lead predicted through walls,
     // bounces and intakes; every later collision snapshot then pulled it back. Interpolate its buffered host pose
     // without that lead. This also holds safely at the newest snapshot during a packet gap. Fast shots stay unfiltered.
-    netFuelPose(o,o.x,o.y,o.z,0,o.z>BALL_R+0.03?2:speed,dt,ft);
+    netFuelPose(o,o.x,o.y,o.z,0,o.z>BALL_R+0.03?2:speed,dt,ft,fuelDecay);
     // Carry the last displayed pose into the contact fade when sparse prediction hands a ball back.
     if(handBack&&o.z<=bumpAt(o.x,o.y)+BALL_R+.03){const dx=priorX-o.x,dy=priorY-o.y,d=Math.hypot(dx,dy);
       if(d<.25){const k=d>.15?.15/d:1;o.nContactX=dx*k;o.nContactY=dy*k;}}

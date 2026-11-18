@@ -591,3 +591,22 @@ catch-up and packet selection after reordering, trimming and checkpoint recovery
 optimization, Chromium also passed two-player loss and recovery, dedicated checkpoint recovery, and six-driver
 determinism with 217 rewinds. The final packet-selection change has a numerical comparison against the original
 algorithm. Claude owns performance and physical-controller measurements for this pass, based on main `107d8fd`.
+
+### Terrain, steering and snapshot fuel (November 18, 2026)
+
+The 100 Hz terrain solver uses the field height map's tile maxima to identify flat carpet under the entire robot.
+The check includes the wheels, belly pan and bumper corners through any heading and a margin for translation.
+While the robot stays inside that verified patch it can skip all 37 height samples. A bump in the search area,
+an uncovered map edge or missing tile data sends the robot through the original support and tilt calculations.
+Changing the support geometry or loading a different map invalidates the patch. Both singleplayer and multiplayer
+use this path. Swerve requests now reuse module speed and angle storage and skip wheel kinematics for a zero command.
+
+Snapshot clients discard fuel outside the local prediction area before querying field height. A contact-free pass
+ends the search for that substep. When a ball hits another ball, the solver continues through its usual passes so
+the impact can propagate along the pile. Fuel drawing computes its shared smoothing factor once per frame.
+
+Build `9720343d356b` passed the singleplayer bump crossings for 5829 and 9995, the hub-wall approach from both
+sides, and snapshot pile contact on steady and bursty delivery. In the 121-fuel drive-through, both the on-time run
+and the run with 12 rewinds finished at checksum `fc8a92e1`. Against the previous implementation, 1,200 drive
+commands and 100 fuel prediction scenes matched. The terrain test compared 95 poses against individual height
+samples, including turns and replaced geometry. Live laptop FPS and room latency measurements belong to Claude.

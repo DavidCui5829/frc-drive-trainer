@@ -30,3 +30,21 @@ pose(o, 1.6, 2.5, 0.08, 0, 0, 1 / 120, 2);
 assert.equal(o.x, 1.6, 'seeking backward in a replay resets the filter');
 console.log(JSON.stringify({ rawJitterMm: span(raw) * 1000, shownJitterMm: span(shown) * 1000 }));
 console.log('PASS fuel snapshot jitter, slow rolling, catches, shots and replay seeks ERRORS []');
+
+// The first moving ball wakes its two neighbours during replay. The same pile at rest has no active pairs.
+const section=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+vm.runInContext(section('const FUEL_E=','const GCELL=')+section('function circleVsBot(','function collideBots('),context);
+const path=[0,20].map(t=>({t,x:5,y:4,th:0,vx:0,vy:0,w:0})),row=Array(34).fill(0);row[31]=1;
+const snapshot={s:{st:0,rb:[row]},B:new Int16Array([560,400,8,574,400,8,588,400,8,800,600,8]),
+  V:new Int16Array(8),H:new Uint8Array(4)};
+Object.assign(context,{BALL_R:.075,BALL_M:.215,FUEL_PILE_UP:.1,FUEL_WALL_GIVE:.03,window:{},FMAP:{sdfB:null},
+  ONL:{snaps:[snapshot],me:0,rate:1,inT:new Map([[1,0]]),ph:path},SPLIT:{c:[{}]},balls:Array(4),
+  bumpAt:x=>{assert.ok(x<8,'distant snapshot fuel has no local terrain query');return 0;},floorWalls:()=>false,wrapPi:x=>x});
+const body={hx:.4,hy:.4},rest=context.netFuelRollback(body);
+assert.deepEqual([...rest.values()].map(q=>q.x),[5.6,5.74,5.88]);
+snapshot.V[0]=12;
+context.ONL.snaps=[{...snapshot}];
+const pushed=[...context.netFuelRollback(body).values()];
+const expected=[5.590699054566471,5.740699054566471,5.890709524642413];
+assert.ok(pushed.every((q,i)=>Math.abs(q.x-expected[i])<1e-10&&q.vx>0),'the moving row resolves all three contacts');
+console.log('PASS snapshot fuel prediction preserves resting and moving piles and skips distant terrain ERRORS []');
