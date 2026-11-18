@@ -47,3 +47,9 @@ exactly that message, passes with Codex's `3717e97` (ppAuto left out of the netw
 part fingerprints (and the settings), so any future mismatch names the robot and part ("9995 setting ppAuto", "9995 hood").
 Passed on the merge: netroomdeadline, netstate, netrollbackserver, rbroom 30 1, rbversion, slapstandin, netroomsix, determinism,
 plus the earlier full multiplayer set on Codex's intake/feeder commits.
+
+## Codex `ab08164` shared physics optimization - Claude's multiplayer half
+Passed one at a time: collisionhotpath, fuelgrid, netroomdeadline, kbramp, netroomsix (late = reference hash), netdensefuel,
+determinism, netroomstate, intakebounce, feed9995, intakecontact, rbroom 30 1, netrollbackserver, netsnapshotpile, snapshotfuel,
+slapstandin, stressroom. Codex's A/B bench (`fuelstep-bench.mjs dist f2b0014 shared`) on this machine: before 20.2 / 20.8 ms,
+after 19.0 / 19.4 ms per simulated frame (about -6 %; Codex measured -10 to -12 %), identical hash `5cd1af53` in every run.
