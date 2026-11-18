@@ -34,5 +34,9 @@ for(const ordered of [true,false]){let now=200000;const offset=31000;
  stick.rx=0;RS.want=true;ctx.netClientSendInput(124,.012);
  assert.deepEqual(sent.map(p=>[p.q,p.ct,p.rx,p.w]),[[1,84,0,0],[2,100,.02,0],[3,112,0,1]]);
  assert.equal(sent[2].h.length,2,'fast control edges retain their numbered history');
+ RS.want=false;ctx.netClientSendInput(130,0);
+ stick.lx=.08;ctx.netClientSendInput(135,.016);
+ assert.deepEqual(sent.slice(-2).map(p=>[p.q,p.ct,p.lx,p.w]),[[4,130,0,0],[5,130,.08,0]]);
+ assert.equal(sent.at(-1).h.at(-1)[0],4,'backdated frame keeps the preceding button event in the journal');
 }
 console.log('PASS bounded startup input delay, recovered pending schedule, clock offsets, neutral controls and reordered packets ERRORS []');

@@ -4032,9 +4032,10 @@ addEventListener('keydown',e=>{
   else if(k==='h')helpOpen?closeHelp():openHelp();
   else if(k==='1'||k==='2'||k==='3')setStation(+k);
   else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
+  netDigitalEdge(ec);
 });
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
-addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}});
+addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());const held=codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}if(held)netDigitalEdge(e.code);});
 addEventListener('blur',()=>{keys.clear();codes.clear();});
 // one-press actions, from a key or a bound mouse button
 function codeAction(ec){if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset'))fullReset();else if(ec===kbCode('view'))cycleCam();else if(ec===kbCode('pause'))togglePause();
@@ -4042,8 +4043,8 @@ function codeAction(ec){if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset
 // a bound mouse button while driving: held like a key (drive, intake, shoot...) and fires one-press actions. Not over the
 // menus, settings, pause menu or buttons, so the mouse still works the interface.
 function mouseIdle(e){return menuOpen||settingsOpen()||pmOpen||helpOpen||document.body.classList.contains('results-on')||!!(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,label,#drawer,.menu'));}
-addEventListener('mousedown',e=>{const c='Mouse'+e.button;if(!kbBound(c)||mouseIdle(e))return;e.preventDefault();if(codes.has(c))return;codes.add(c);codeAction(c);});
-addEventListener('mouseup',e=>{const c='Mouse'+e.button;codes.delete(c);if(e.button>=3&&kbBound(c)&&!mouseIdle(e))e.preventDefault();});   // back/forward: no page navigation
+addEventListener('mousedown',e=>{const c='Mouse'+e.button;if(!kbBound(c)||mouseIdle(e))return;e.preventDefault();if(codes.has(c))return;codes.add(c);codeAction(c);netDigitalEdge(c);});
+addEventListener('mouseup',e=>{const c='Mouse'+e.button;const held=codes.delete(c);if(e.button>=3&&kbBound(c)&&!mouseIdle(e))e.preventDefault();if(held)netDigitalEdge(c);});   // back/forward: no page navigation
 addEventListener('contextmenu',e=>{if(kbBound('Mouse2')&&!mouseIdle(e))e.preventDefault();});
 const kIntake=()=>kdA('intake'),kShoot=()=>kdA('shoot')||!!window.__forceShoot,kEject=()=>kdA('eject'),kRetract=()=>kdA('retract');
 function readPad(){
@@ -4054,7 +4055,7 @@ function readPad(){
   return gp;
 }
 let stick={lx:0,ly:0,rx:0,a:false,b:false};
-function pollInput(dt){
+function pollInput(dt,controlsOnly=false){
   const gp=readPad();
   const slow=(kAlt('ShiftRight')||kdA('slow'))?0.5:1;
   const tgt={lx:(kdA('right')?1:0)-(kdA('left')?1:0),ly:(kdA('back')?1:0)-(kdA('fwd')?1:0),rx:(kdA('rotR')||kAlt('KeyL')||kAlt('ArrowRight')?1:0)-(kdA('rotL')||kAlt('KeyJ')||kAlt('ArrowLeft')?1:0)};
@@ -4066,24 +4067,26 @@ function pollInput(dt){
     const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed);
     a=a||bt(0);b=bt(1);
     const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;RS.want=av(6)>0.3||kIntake();RS.shoot=av(7)>0.3||kShoot();RS.eject=bt(5)||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
-    const edge=i=>bt(i)&&!prevBtn[mb(i)];
-    if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
-    else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
-    else if(menuOpen)menuPad(edge);
-    else if(pmOpen)pausePad(edge);
-    else{
-      if(edge(4)&&!hasMech())seed();
-      if(edge(2))userResetAll();
-      if(edge(3))toggleUI();
-      if(edge(9))fullReset();
-      if(edge(13))seed();
-      if(edge(8))openPause();   // View: pause menu
-      if(edge(12))cycleCam();   // D-pad up: camera
-      if(edge(11))chaseFlip();
-      if(edge(14))setStation(Math.max(1,S.station-1));
-      if(edge(15))setStation(Math.min(3,S.station+1));
+    if(!controlsOnly){
+      const edge=i=>bt(i)&&!prevBtn[mb(i)];
+      if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
+      else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
+      else if(menuOpen)menuPad(edge);
+      else if(pmOpen)pausePad(edge);
+      else{
+        if(edge(4)&&!hasMech())seed();
+        if(edge(2))userResetAll();
+        if(edge(3))toggleUI();
+        if(edge(9))fullReset();
+        if(edge(13))seed();
+        if(edge(8))openPause();   // View: pause menu
+        if(edge(12))cycleCam();   // D-pad up: camera
+        if(edge(11))chaseFlip();
+        if(edge(14))setStation(Math.max(1,S.station-1));
+        if(edge(15))setStation(Math.min(3,S.station+1));
+      }
+      prevBtn=gp.buttons.map(x=>x.pressed);
     }
-    prevBtn=gp.buttons.map(x=>x.pressed);
   }
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
@@ -7468,6 +7471,13 @@ function netSnapshotPile(snapshot,robot,wasCrowded){
   }
   return false;
 }
+function netDigitalEdge(code){
+  if(ONL.role!=='client'||NETROOM||!ONL.host?.open||ONL.watch||!SPLIT||paused||pmOpen||menuOpen||helpOpen||settingsOpen()||document.hidden||window.__ap||
+    !$('updDlg').hidden||document.body.classList.contains('results-on'))return;
+  if(code!==kbCode('brake')&&code!==kbCode('intake')&&code!==kbCode('shoot')&&code!==kbCode('eject')&&code!==kbCode('retract'))return;
+  // Sample the same control bindings on the event. Zero elapsed time keeps the keyboard ramps at their current value.
+  pollInput(0,true);netClientSendInput(performance.now(),0);
+}
 function netClientSendInput(now,dt){
   if(!ONL.host?.open||ONL.watch)return;
   const z=menuOpen&&!window.__ap,L=ONL.inLast;
@@ -7483,8 +7493,8 @@ function netClientSendInput(now,dt){
   if(key!==ONL.inKey)ONL.inRep=3;
   if(!ONL.inRep&&now-(ONL.inSent||0)<100)return;
   ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;
-  const q=ONL.inQ=(ONL.inQ||0)+1,ct=now-dt*1000,IT=ONL.inT||(ONL.inT=new Map());
-  // Reconciliation still uses the beginning of the frame predicted with this input.
+  const q=ONL.inQ=(ONL.inQ||0)+1,IT=ONL.inT||(ONL.inT=new Map()),ct=Math.max(now-dt*1000,IT.get(q-1)??-Infinity);
+  // RAF backdates its sample to the start of prediction, bounded by any digital event already sent in that frame.
   IT.set(q,ct);if(IT.size>200)IT.delete(IT.keys().next().value);
   netFastSend(ONL.host,(ONL.inputs||(ONL.inputs=new NetInputs.Journal())).packet({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(ct),...cur}));
 }

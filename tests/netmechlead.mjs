@@ -12,6 +12,7 @@ const site=http.createServer((q,r)=>{const f=path.join(DIST,decodeURIComponent(n
 await new Promise(ok=>site.listen(8797,'127.0.0.1',ok));
 const SITE='http://127.0.0.1:8797',RELAY='http://127.0.0.1:8798';
 const oneWayMs=Number(process.env.SIM_TEST_ONE_WAY_MS)||0,inputJitterMs=Number(process.env.SIM_TEST_INPUT_JITTER_MS)||0;
+const baselineInput=process.env.SIM_TEST_BASELINE_INPUT==='1';
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8798',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Test server'},stdio:['ignore','pipe','pipe']});
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
 async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
@@ -68,6 +69,33 @@ const shooter=await P.evaluate(()=>new Promise(resolve=>{
     if(elapsed>=950){window.__s=false;resolve({received,drawn,buffered});}else requestAnimationFrame(sample);
   })();
 }));console.log('shooter',JSON.stringify(shooter));
+const digital=await P.evaluate(async()=>{
+  const inputOverride=window.__ap,bindings=S.keys,link=ONL.host,send=link.send;
+  const edge=(type,options,flag,down)=>new Promise(resolve=>requestAnimationFrame(()=>{
+    const start=performance.now(),base=ONL.inQ;
+    let q=null,sent=null,ack=null;
+    link.send=function(message,...args){
+      if(q===null&&message.t==='in'&&message.q>base&&!!message[flag]===down){q=message.q;sent=performance.now()-start;}
+      return send.call(this,message,...args);
+    };
+    window.dispatchEvent(type.startsWith('mouse')?new MouseEvent(type,options):new KeyboardEvent(type,options));
+    const inDispatch=q!==null;
+    (function sample(){
+      const elapsed=performance.now()-start,row=ONL.snaps.at(-1).s.rb.find(r=>r[0]===ONL.me);
+      if(q!==null&&row[31]>=q)ack=elapsed;
+      if(ack!==null||elapsed>=350){link.send=send;resolve({inDispatch,sent,ack});}
+      else requestAnimationFrame(sample);
+    })();
+  }));
+  try{
+    window.__ap=null;
+    S.keys={...bindings,intake:'Mouse2'};
+    const key={key:'x',code:'KeyX',cancelable:true},mouse={button:2,cancelable:true};
+    return {brakeDown:await edge('keydown',key,'a',true),brakeUp:await edge('keyup',key,'a',false),
+      intakeDown:await edge('mousedown',mouse,'w',true),intakeUp:await edge('mouseup',mouse,'w',false)};
+  }finally{link.send=send;S.keys=bindings;window.__ap=inputOverride;}
+});
+console.log('digital',JSON.stringify(digital));
 const controls={};
 for(const [key,control] of [['drive','ly'],['turn','rx'],['brake','a']]){
   await P.waitForTimeout(260);
@@ -104,6 +132,8 @@ for(const k of Object.keys(R))ok(R[k].shownStartsMs!=null&&R[k].shownStartsMs<=6
 ok(Object.values(R).every(r=>r.maxLead<=.15&&r.minFresh<.001),'preview stays bounded and local shooter pose reaches the freshest available snapshot');
 ok(shooter.drawn!==null&&shooter.received!==null&&shooter.buffered!==null&&shooter.drawn-shooter.received<=20&&shooter.buffered-shooter.drawn>=10,'local hood moves with the first host update, ahead of the buffered physics pose');
 ok(Object.values(controls).every(c=>c.sent!==null&&c.ack!==null&&c.ack>=c.sent),'the server acknowledges drive, turn, and brake changes');
+ok(Object.values(digital).every(c=>c.sent!==null&&c.ack!==null&&c.ack>=c.sent),'the server acknowledges both edges of real keyboard and mouse bindings');
+ok(Object.values(digital).every(c=>c.inDispatch!==baselineInput),baselineInput?'the previous build waits for the next frame to send digital input':'digital input is sent during event dispatch');
 ok(['drive','turn'].every(k=>controls[k].local!==null&&controls[k].host!==null),'both predicted and authoritative drivetrains respond');
 ok(R.press3.d===1&&R.retract2.d===0,'it ends where the host has it');
 console.log('ERRORS',JSON.stringify(errs));try{srv.kill('SIGTERM');}catch(e){}site.close();await b.close();process.exit(bad||errs.length?1:0);

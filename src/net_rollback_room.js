@@ -15,7 +15,14 @@ function netRoomCreate(epoch){if(NETROOM)netRoomStop();const R={epoch,phase:'pre
   try{const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'],{type:'text/javascript'}));R.worker=new Worker(url);URL.revokeObjectURL(url);
     R.worker.onmessage=()=>{if(NETROOM===R&&performance.now()-ONL.lastRaf>150)frame(performance.now(),true);};}catch{}
   return R;}
-function netRoomSample(R,until){if(R.home.ghost)return;useCtx(R.home);for(;R.nextSample<=until;R.nextSample++){
+function netRoomSample(R,until,carry=false){if(R.home.ghost)return;useCtx(R.home);
+  if(carry&&R.nextSample<until){
+    // Missed samples keep the last known command. A new press belongs to the current room clock,
+    // even when the renderer is still presenting an older state while the simulation catches up.
+    const held=[...R.session.at(R.home.netId,R.nextSample-1)];held[9]=0;
+    for(;R.nextSample<until;R.nextSample++)R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:held);
+  }
+  for(;R.nextSample<=until;R.nextSample++){
     // Poll into a journal, not into live physics before the stamped frame takes effect.
     const previous={...stick},flags=[RS.want,RS.shoot,RS.eject,RS.retract];let value;
     try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
@@ -94,8 +101,23 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     if(typeof d.assets!=='string'||d.assets!==R.assetHash){const what=simAssetDiff(d.parts);throw Error('Robot collision assets or physical configuration differ'+(what?' ('+what+')':''));}
     simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
-function netRoomRows(R,id,ack){const map=R.session.inputs.get(id);if(!map)return [];const rows=[...map].filter(([f])=>f>ack).sort((a,b)=>a[0]-b[0]);
-  const chosen=rows.length<=16?rows:[...rows.slice(0,8),...rows.slice(-8)];return chosen.map(([f,v])=>[f,...v]);}
+function netRoomRows(R,id,ack){
+  const {inputs,known,oldest}=R.session,map=inputs.get(id);
+  if(!map?.size)return [];
+  const last=known.get(id);
+  // Every retained frame through 'known' exists. Equal size means there are no out-of-order rows beyond it.
+  if(map.size===last-oldest+1){
+    const start=Math.max(oldest,ack+1),firstEnd=Math.min(start+7,last),rows=[];
+    for(let f=start;f<=firstEnd;f++)rows.push([f,...map.get(f)]);
+    for(let f=Math.max(firstEnd+1,last-7);f<=last;f++)rows.push([f,...map.get(f)]);
+    return rows;
+  }
+  const frames=[];
+  for(const f of map.keys())if(f>ack)frames.push(f);
+  frames.sort((a,b)=>a-b);
+  const chosen=frames.length<=16?frames:[...frames.slice(0,8),...frames.slice(-8)];
+  return chosen.map(f=>[f,...map.get(f)]);
+}
 function netRoomAck(R,rows){if(!Array.isArray(rows))return new Map();return new Map(rows.slice(0,6).filter(x=>Array.isArray(x)&&x.length===2&&R.session.players.includes(x[0])&&Number.isSafeInteger(x[1])&&x[1]>=-1&&x[1]<=R.session.head+64));}
 function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>16)return false;let expired=false;
   for(const a of rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
@@ -223,7 +245,8 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
-  try{netRoomSample(R,R.session.head+R.delay);const next=R.nextSample;
+  const catchUp=ONL.role==='client'&&target>=R.session.head+3;
+  try{netRoomSample(R,(catchUp?target-1:R.session.head)+R.delay,catchUp);const next=R.nextSample;
   if(ONL.role==='client')netRoomSend(R,now);
   netRoomDeadlines(R,now);
   // Normally 8 ms per display frame. Behind the room clock (a step costs more than the budget, so a slower display

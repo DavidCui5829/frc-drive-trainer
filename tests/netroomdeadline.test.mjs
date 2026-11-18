@@ -55,6 +55,21 @@ console.log('PASS input delay choice ERRORS []');
  g.ONL.conns=new Map([[peer,driver]]);g.NETROOM=R;
 }
 console.log('PASS immediate rollback transitions, unchanged journal and paced retries ERRORS []');
+// A client that is still replaying can send a button press stamped for the current room clock.
+// Frames it missed retain the previous axes and buttons, with no repeated one-shot heading reset.
+{
+ const session=world(),stick={lx:0,ly:0,rx:0,a:false,b:false},RS={want:false,shoot:false,eject:false,retract:false},sent=[];
+ session.submit(2,0,{lx:.4,seed:true});
+ const local={epoch:'catch-up',home:{netId:2,stick,RS},session,nextSample:1,pendingSeed:true,lastSend:100,acks:new Map()};
+ Object.assign(g,{stick,RS,document:{hidden:false},useCtx:()=>{},pollInput:()=>{stick.rx=.62;RS.want=true;},netFastSend:(_,m)=>sent.push(m)});
+ g.ONL.role='client';g.ONL.host=peer;
+ g.netRoomSample(local,4,true);g.netRoomSend(local,105);
+ for(const frame of [1,2,3])assert.deepEqual([...session.inputs.get(2).get(frame)],[.4,0,0,0,0,0,0,0,0,0]);
+ assert.deepEqual([...sent[0].rows.at(-1)],[4,0,0,.62,0,0,1,0,0,0,1]);
+ assert.equal(session.head,0);assert.equal(stick.rx,0);assert.equal(RS.want,false);
+ g.ONL.role='host';
+}
+console.log('PASS rollback catch-up preserves prior samples and sends the fresh input on time ERRORS []');
 // Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
 // snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
 for(const oldRow of [9000,[1,2,'snapshot']]){
@@ -86,3 +101,26 @@ console.log('PASS expired resume rows cannot advance the recovered epoch waterma
  assert.ok(R2.recoveryPending,'recovery pending although the request itself waited for the rate limit');assert.equal(sent.length,0);
  R2.lastRecovery=performance.now()-1500;g.netRoomRecover(R2);assert.equal(sent.at(-1)?.t,'rbRecover','repeated after a second');}
 console.log('PASS a correction older than the kept history makes recovery pending at once ERRORS []');
+// The packet carries at most the earliest and latest eight unacknowledged rows in frame order.
+{
+ const session=world();
+ function checkRows(){
+   const map=session.inputs.get(2);
+   for(let ack=-1;ack<=120;ack++){
+     const pending=[...map.keys()].filter(f=>f>ack).sort((a,b)=>a-b);
+     const frames=pending.length<=16?pending:[...pending.slice(0,8),...pending.slice(-8)];
+     assert.deepEqual(Array.from(g.netRoomRows({session},2,ack),row=>[...row]),frames.map(f=>[f,...map.get(f)]));
+   }
+ }
+ checkRows();
+ for(let f=62;f>=0;f-=2)session.submit(2,f,{rx:f/100});
+ checkRows();
+ for(let f=1;f<62;f+=2)session.submit(2,f,{lx:f/100});
+ session.correct(2,10,{s:true});checkRows();
+ for(let f=0;f<=62;f++)session.submit(1,f,{});
+ session.advance(48,{budgetMs:Infinity,maxSteps:48});assert.ok(session.oldest>0);checkRows();
+ session.reset(40,{x:0,v:0},null);checkRows();
+ session.reset(85,{x:0,v:0},null,{discardInputs:true});session.submit(2,87,{a:true});checkRows();
+ session.submit(2,85,{});session.submit(2,86,{});checkRows();
+}
+console.log('PASS journal packet selection across gaps, acknowledgments, trim, correction and recovery ERRORS []');

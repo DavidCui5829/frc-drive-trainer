@@ -571,3 +571,23 @@ The numbered history, input pacing, room deadline, rollback scheduler, and local
 Chromium passed dedicated rollback recovery, two-page rollback under loss and reordering, a missing-input driver
 resuming after two match starts, and snapshot bumper/fuel contact under loss. The separate six-driver regression
 produced the same checksum `39c57281` with and without 217 rewinds. Production play remains outside these checks.
+
+### Keyboard, mouse and rollback input delivery (November 18, 2026)
+
+In snapshot rooms, pressing or releasing a bound keyboard or mouse control for brake, intake, shoot, eject or retract
+now sends the command from the browser event handler. The handler reads the same bindings as the regular input poll.
+A zero-time sample preserves the current keyboard steering ramp, and the next frame's packet timestamp respects the
+order of commands already sent. Gamepads continue to use browser polling. The server applies the commands on its
+existing control and physics ticks.
+
+When a rollback client falls at least three frames behind, it can sample and send the current controls before it
+replays missed frames. The journal carries the previous controls through unsampled frames, clears one-shot heading
+resets in those frames and stamps new input against the bounded room clock. The room keeps its negotiated input delay.
+For contiguous input histories, the sender now reads only the rows the recipient needs, up to 16 per packet.
+Out-of-order rows still use sorted frame numbers until the gap closes.
+
+The regression checks cover key and mouse press/release delivery, input timestamp ordering, heading resets during
+catch-up and packet selection after reordering, trimming and checkpoint recovery. Before the packet-selection
+optimization, Chromium also passed two-player loss and recovery, dedicated checkpoint recovery, and six-driver
+determinism with 217 rewinds. The final packet-selection change has a numerical comparison against the original
+algorithm. Claude owns performance and physical-controller measurements for this pass, based on main `107d8fd`.
