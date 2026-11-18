@@ -7136,7 +7136,7 @@ function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
-  if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
+  if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d,!!conn.ws);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
   if(d.t==='pref'){netPref(c,d);return;}
   if(d.t==='lead'){if(ONL.server&&c===netLeader())netLeadDo(d.a,d);return;}   // a server room's leader: start / restart / end the match
   if(d.t==='bye'){try{conn.close();}catch(e){}netHostDrop(conn);}}
@@ -7169,13 +7169,16 @@ function netRoster(){if(!SPLIT||ONL.role!=='host')return;ONL.lastRost=performanc
    2 cm, at 90 ms each way). Each packet carries when it was sent (ct, the joiner's clock); it is applied that long after
    sending plus the fastest trip lately plus a jitter margin (90th percentile, at most 150 ms), so the host replays the
    joiner's controls on the joiner's own timeline, a steady delay behind. Without ct (an older page): applied on arrival */
-function netInQueue(c,d){const now=performance.now();if(d.q!=null&&c.inQ!=null&&d.q<=c.inQ)return;if(d.p>0)c.ping=d.p;
+function netInQueue(c,d,ordered=false){const now=performance.now();if(d.q!=null&&c.inQ!=null&&d.q<=c.inQ)return;if(d.p>0)c.ping=d.p;
   if(d.ct==null||!isFinite(+d.ct)){netInApply(c,d);return;}
   const lat=now-(+d.ct),L=c.latH||(c.latH=[]);L.push([now,lat]);while(L.length&&now-L[0][0]>4000)L.shift();
-  let lo=Infinity;for(const x of L)if(x[1]<lo)lo=x[1];const sp=L.map(x=>x[1]-lo).sort((a,b)=>a-b),jit=Math.min(150,sp[Math.min(sp.length-1,Math.floor(sp.length*0.9))]||0);
+  // A reliable ordered WebSocket cannot deliver a missing packet after its successor. Keep its extra wait
+  // below half a robot control tick. The unordered fast lane still needs the full reordering window.
+  const maxWait=ordered?8:150;
+  let lo=Infinity;for(const x of L)if(x[1]<lo)lo=x[1];const sp=L.map(x=>x[1]-lo).sort((a,b)=>a-b),jit=Math.min(maxWait,sp[Math.min(sp.length-1,Math.floor(sp.length*0.9))]||0);
   /* Keep ordinary jitter changes steady, but a slow startup packet must not lock a faster connection to seconds of
      extra delay. lo includes the two pages' clock offset: bound only the additional margin, not the raw timestamp. */
-  const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+150,Math.max(tgt,c.inD-0.03*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;   /* back down at 30 ms a second (was 2: after one hitch the host replayed a joiner's controls up to 150 ms later than the link needed for over a minute, so their robot answered late on every screen and every difference took longer to show) */
+  const prev=c.inD,tgt=lo+jit;if(c.inD==null||tgt>c.inD)c.inD=tgt;else c.inD=Math.min(lo+maxWait,Math.max(tgt,c.inD-0.03*Math.max(0,now-(c.inDAt||now))));c.inDAt=now;   /* back down at 30 ms a second (was 2: after one hitch the host replayed a joiner's controls up to 150 ms later than the link needed for over a minute, so their robot answered late on every screen and every difference took longer to show) */
   // Retiming just new arrivals leaves an older future entry blocking all of them at the front of the ordered queue.
   if(prev!==c.inD&&c.inBuf)for(const q of c.inBuf)q.at=(+q.d.ct)+c.inD;
   const B=c.inBuf||(c.inBuf=[]),seen=new Set(B.map(q=>q.d.q));
@@ -7465,7 +7468,27 @@ function netSnapshotPile(snapshot,robot,wasCrowded){
   }
   return false;
 }
-function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt);
+function netClientSendInput(now,dt){
+  if(!ONL.host?.open||ONL.watch)return;
+  const z=menuOpen&&!window.__ap,L=ONL.inLast;
+  // Leaving or returning to neutral matters even if the first or last sample is small.
+  const moved=(v,prev)=>Math.abs(v-prev)>.05||(v===0)!==(prev===0);
+  const jump=L&&(moved(stick.lx,L[0])||moved(stick.ly,L[1])||moved(stick.rx,L[2])||
+    (+!!stick.a)!==L[3]||(+!!stick.b)!==L[4]||(+!!RS.want)!==L[5]||(+!!RS.shoot)!==L[6]||(+!!RS.eject)!==L[7]||(+!!RS.retract)!==L[8]);
+  if(now-ONL.lastIn<=33&&L&&!jump)return;
+  ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];
+  const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0;
+  const cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
+  // Repeat the newest state and keep its numbered history on the lossy routes.
+  if(key!==ONL.inKey)ONL.inRep=3;
+  if(!ONL.inRep&&now-(ONL.inSent||0)<100)return;
+  ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;
+  const q=ONL.inQ=(ONL.inQ||0)+1,ct=now-dt*1000,IT=ONL.inT||(ONL.inT=new Map());
+  // Reconciliation still uses the beginning of the frame predicted with this input.
+  IT.set(q,ct);if(IT.size>200)IT.delete(IT.keys().next().value);
+  netFastSend(ONL.host,(ONL.inputs||(ONL.inputs=new NetInputs.Journal())).packet({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(ct),...cur}));
+}
+function netClientTick(now,dt){pollInput(dt);netClientSendInput(now,dt);simTime+=dt;netDrawnOffsetDecay(dt);
   if(now-(ONL.drvAt||0)>1000&&ONL.host&&ONL.host.open&&SPLIT){ONL.drvAt=now;const k=JSON.stringify(netDrvOf(SPLIT.c[0].S));if(k!==ONL.drvSent){if(ONL.drvSent)netSend({t:'pref',drv:netDrvOf(SPLIT.c[0].S)});ONL.drvSent=k;}}
   if(ONL.host&&ONL.host.open&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});if(!ONL.routeAt||now-ONL.routeAt>3000){ONL.routeAt=now;netRoute(ONL.host.peerConnection,(r,w)=>{ONL.route=r;ONL.why=w;netFastSend(ONL.host,{t:'why',w});});}}
   if(ONL.watch){const A=SPLIT&&SPLIT.c[0];if(A){A.player.x=A.player.y=-40;A.player.vx=A.player.vy=A.player.w=0;if(A.mesh)A.mesh.visible=false;}}
@@ -7475,17 +7498,6 @@ function netClientTick(now,dt){pollInput(dt);simTime+=dt;netDrawnOffsetDecay(dt)
     const span=dt*ONL.rate+(ONL.predRem||0),n=Math.floor((span+1e-12)/PH);ONL.predRem=Math.max(0,span-n*PH);
     for(let i=0;i<n;i++){ONL.pv=now-ONL.predRem*1000-(n-1-i)*PH*1000;netPredictStep();}
     const PH0=ONL.ph||(ONL.ph=[]),P=SPLIT.c[0].player;PH0.push({t:now,x:P.x,y:P.y,th:P.th,vx:P.vx,vy:P.vy,w:P.w,bv:battery.V});while(PH0.length&&now-PH0[0].t>2000)PH0.shift();}   // where this page had its own robot (for netDraw's correction)  // at the host's pace
-  /* a real change of the controls (a button, or a stick moving 0.05) is sent in this frame: this page's robot answers it at
-     once, and held to the 33 ms send rhythm the host got it up to 33 ms later, so every hard turn left the host's copy
-     13 cm off and the robot was pulled back (rubber-banding). Small stick movements keep the 33 ms rhythm */
-  const jump=(()=>{const z0=menuOpen&&!window.__ap,L=ONL.inLast;if(z0||!L)return false;return Math.abs(stick.lx-L[0])>0.05||Math.abs(stick.ly-L[1])>0.05||Math.abs(stick.rx-L[2])>0.05||(+!!stick.a)!==L[3]||(+!!stick.b)!==L[4]||(+!!RS.want)!==L[5]||(+!!RS.shoot)!==L[6]||(+!!RS.eject)!==L[7]||(+!!RS.retract)!==L[8];})();
-  if(ONL.host&&ONL.host.open&&!ONL.watch&&(now-ONL.lastIn>33||jump)){ONL.lastIn=now;ONL.inLast=[stick.lx,stick.ly,stick.rx,+!!stick.a,+!!stick.b,+!!RS.want,+!!RS.shoot,+!!RS.eject,+!!RS.retract];const z=menuOpen&&!window.__ap;   // menus never drive the robot
-    // rounded to 0.001 and sent when they change, else every 100 ms to keep the host's copy fresh
-    const r3=v=>Math.round((+v||0)*1000)/1000,b=v=>v?1:0,cur=z?{}:{lx:r3(stick.lx),ly:r3(stick.ly),rx:r3(stick.rx),a:b(stick.a),b:b(stick.b),w:b(RS.want),s:b(RS.shoot),e:b(RS.eject),r:b(RS.retract)},key=JSON.stringify(cur);
-    // a change is sent in the next two packets too (the fast lane drops packets), else a lost one held the old controls
-    // on the host until the 100 ms keep-alive
-    if(key!==ONL.inKey)ONL.inRep=3;
-    if(ONL.inRep>0||now-(ONL.inSent||0)>=100){ONL.inRep=Math.max(0,(ONL.inRep||0)-1);ONL.inKey=key;ONL.inSent=now;const q=ONL.inQ=(ONL.inQ||0)+1;const IT=ONL.inT||(ONL.inT=new Map());IT.set(q,now-dt*1000);   /* this page's robot has just been run through this frame with these controls: for it they took effect at the frame's start */if(IT.size>200)IT.delete(IT.keys().next().value);netFastSend(ONL.host,(ONL.inputs||(ONL.inputs=new NetInputs.Journal())).packet(Object.assign({t:'in',q,p:Math.round(ONL.rtt),ct:Math.round(now-dt*1000)},cur)));}}
   /* others are drawn this far behind the newest snapshot. On a steady link 60 ms (two snapshots at 30 a second); on a
      jittery one (a relay over TCP delivers in bursts) longer, so there is nearly always a snapshot ahead to move toward
      instead of a freeze and a jump */

@@ -38,6 +38,23 @@ console.log('PASS room deadlines: stalled open socket, busy-host grace, continuo
 // Input delay covers the slowest driver-to-driver trip through the host, 1-3 frames.
 assert.equal([g.netRoomDelayFor([]),g.netRoomDelayFor([20]),g.netRoomDelayFor([40,30]),g.netRoomDelayFor([90,70,10]),g.netRoomDelayFor([400,300])].join(),'1,1,3,3,3');
 console.log('PASS input delay choice ERRORS []');
+// New input values leave the client within the current frame, even inside the ordinary resend interval.
+// The host forwards accepted transitions only, and the ACK still points to the original journal frame.
+{
+ const sent=[],session=world(),origin={open:true,_rbReady:true},other={open:true,_rbReady:true};
+ g.netFastSend=(conn,m)=>sent.push({conn,m});g.ONL.role='client';g.ONL.me=2;g.ONL.host=origin;g.ONL.rtt=50;
+ const C={epoch:'controls',session,nextSample:2,lastSend:100,acks:new Map()};
+ session.submit(2,0,{});session.submit(2,1,{rx:.35,w:1});g.netRoomSend(C,105);
+ assert.equal(sent.length,1);assert.deepEqual([...sent[0].m.rows.at(-1)].slice(0,7),[1,0,0,.35,0,0,1]);
+ g.netRoomSend(C,106);assert.equal(sent.length,1,'unchanged state does not bypass pacing');
+ const H={epoch:'controls',phase:'running',session:world(),acks:new Map()};
+ g.ONL.role='host';g.ONL.conns=new Map([[origin,{netId:2}],[other,{netId:1}]]);g.NETROOM=H;
+ g.netRoomHostData(origin,sent[0].m);assert.equal(sent.length,2);assert.equal(sent[1].conn,other);
+ assert.equal(sent[1].m.id,2);assert.deepEqual([...sent[1].m.rows.at(-1)],[...sent[0].m.rows.at(-1)]);
+ g.netRoomHostData(origin,sent[0].m);assert.equal(sent.length,2,'duplicates never relay a second time');
+ g.ONL.conns=new Map([[peer,driver]]);g.NETROOM=R;
+}
+console.log('PASS immediate rollback transitions, unchanged journal and paced retries ERRORS []');
 // Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
 // snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
 for(const oldRow of [9000,[1,2,'snapshot']]){

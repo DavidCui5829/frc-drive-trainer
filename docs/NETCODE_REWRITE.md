@@ -534,3 +534,40 @@ controlled Chromium room.
 The numerical regression checks first-press preview, an acknowledged stall, disabled controls, the linear intake's
 retract stop, and the render-only state restore. The 217-rewind full room, dense snapshot piles, and moving bumper
 contacts under loss and jitter also passed. Work is on the GitHub fuel-pile branch only.
+
+### Control send and receive timing (November 18, 2026)
+
+Snapshot clients send the sampled command before local prediction. A stick leaving or returning to neutral can
+send on that frame even when it has changed by less than `0.05`. Button transitions, numbered history, and the
+timestamps used by drivetrain reconciliation retain their existing behavior. The host's additional jitter
+allowance is capped at 8 ms for reliable ordered WebSockets. Unordered transports retain their 150 ms ceiling.
+In a controlled clock-offset test, a packet that follows a 30 ms late arrival schedules 8 ms after receipt on
+WebSocket and 30 ms after receipt on the unordered route.
+
+Rollback clients can send a changed stamped input before resimulation and without waiting out the 18 ms repeat
+interval. The host forwards a newly accepted change to other drivers immediately using its authoritative journal.
+Ordinary retries, input frames, checkpoint recovery and neutral timeout rules remain in place. This reduces the
+time spent waiting for transport and CPU work while retaining the room's configured 1–3 frame input delay.
+
+The [dedicated-room test](../tests/netmechlead.mjs) compared branch build `ee1ca1850a5e` with `6fe018e`. With
+21 ms of injected transit in each direction and an extra 55 ms every fifth outgoing message, the room produced
+the following input-to-response times. Acknowledgment means the first server snapshot confirming that command.
+
+| Response in the burst test | Previous build | Updated build |
+| --- | ---: | ---: |
+| Drive acknowledgment | 120 ms | 70 ms |
+| Turn acknowledgment | 119 ms | 72 ms |
+| Brake acknowledgment | 122 ms | 72 ms |
+| First server drive motion received | 186 ms | 137 ms |
+| First server turn motion received | 136 ms | 88 ms |
+| Median first server intake motion, five presses/retracts | 149 ms | 99 ms |
+| First visible hood motion from the server | 147 ms | 99 ms |
+
+On the steady 49 ms round-trip case, the three acknowledgments were 72–73 ms before and 71–72 ms after. Both
+conditions passed the intake and local shooter motion checks. Remote drawing stayed at a 40 ms buffer. Reproduce
+the burst with `SIM_TEST_ONE_WAY_MS=21 SIM_TEST_INPUT_JITTER_MS=55 node tests/netmechlead.mjs dist`.
+
+The numbered history, input pacing, room deadline, rollback scheduler, and local mechanism numerical tests passed.
+Chromium passed dedicated rollback recovery, two-page rollback under loss and reordering, a missing-input driver
+resuming after two match starts, and snapshot bumper/fuel contact under loss. The separate six-driver regression
+produced the same checksum `39c57281` with and without 217 rewinds. Production play remains outside these checks.

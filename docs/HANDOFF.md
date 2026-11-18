@@ -1,3 +1,5 @@
+> **November 18 control timing:** Snapshot WebSocket rooms cap the extra input queue at 8 ms and send before local prediction. Rollback sends changed controls before replay and forwards accepted transitions promptly. Drive, turn, and brake acknowledgments arrived 47–50 ms earlier in the dedicated burst comparison. [Measurements and recovery checks](NETCODE_REWRITE.md#control-send-and-receive-timing-november-18-2026). GitHub fuel-pile branch only.
+
 > **November 18 dedicated-room controls:** The snapshot client shows first-press intake motion locally and updates its own shooter pose from the newest host snapshot. [WebSocket latency measurements and tests](NETCODE_REWRITE.md#dedicated-room-button-response-november-18-2026). GitHub fuel-pile branch only.
 
 > **November 18 loose fuel optimization:** The six-driver rollback benchmark took another 13.6% less time per simulated frame with identical state hashes. [Loose fuel contact work and tests](NETCODE_REWRITE.md#loose-fuel-contact-work-november-18-2026). GitHub fuel-pile branch only.

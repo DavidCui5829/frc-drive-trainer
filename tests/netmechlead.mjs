@@ -11,7 +11,7 @@ const types={'.html':'text/html','.js':'application/javascript','.json':'applica
 const site=http.createServer((q,r)=>{const f=path.join(DIST,decodeURIComponent(new URL(q.url,'http://x').pathname==='/'?'/index.html':new URL(q.url,'http://x').pathname));if(!f.startsWith(DIST)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 await new Promise(ok=>site.listen(8797,'127.0.0.1',ok));
 const SITE='http://127.0.0.1:8797',RELAY='http://127.0.0.1:8798';
-const oneWayMs=Number(process.env.SIM_TEST_ONE_WAY_MS)||0;
+const oneWayMs=Number(process.env.SIM_TEST_ONE_WAY_MS)||0,inputJitterMs=Number(process.env.SIM_TEST_INPUT_JITTER_MS)||0;
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8798',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Test server'},stdio:['ignore','pipe','pipe']});
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
 async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
@@ -19,8 +19,12 @@ async function player(name,robot){const ctx=await b.newContext({viewport:{width:
   await ctx.addInitScript(([n,rb])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb}));},[name,robot]);
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
   if(oneWayMs>0)await p.routeWebSocket('ws://127.0.0.1:8798/**',socket=>{
-    const host=socket.connectToServer();let live=true;
-    socket.onMessage(message=>setTimeout(()=>{if(live)host.send(message);},oneWayMs));
+    const host=socket.connectToServer();let live=true,next=0,packets=0;
+    socket.onMessage(message=>{
+      const now=performance.now(),extra=++packets%5===0?inputJitterMs:0;
+      next=Math.max(next+1,now+oneWayMs+extra);
+      setTimeout(()=>{if(live)host.send(message);},next-now);
+    });
     host.onMessage(message=>setTimeout(()=>{if(live)socket.send(message);},oneWayMs));
     socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});
   });
@@ -33,7 +37,7 @@ const J=[];for(let i=0;i<NJ;i++){const p=await player('P'+i,'5829');await p.eval
 // this test measures the snapshot mode (rollback is the default since 2026-11-17): the leader picks it for the room
 await J[0].evaluate(()=>{netSend({t:'lead',a:'rollback',v:false});});await J[0].waitForTimeout(500);
 await J[0].evaluate(()=>{$('netMatch').click();});await J[0].waitForTimeout(4000);
-const P=J[0];await P.evaluate(()=>{window.__noDraw=1;if(menuOpen)closeMenu();window.__w=false;window.__ly=0.8;window.__ap=()=>{RS.want=window.__w;RS.retract=!!window.__r;RS.shoot=!!window.__s;return {lx:0,ly:window.__ly,rx:0};};});await P.waitForTimeout(1500);await P.evaluate(()=>{window.__ly=0;});await P.waitForTimeout(1500);console.log('pos',JSON.stringify(await P.evaluate(()=>[+player.x.toFixed(2),+player.y.toFixed(2),+sdfAt(FMAP.sdfP,player.x,player.y).toFixed(2)])));
+const P=J[0];await P.evaluate(()=>{window.__noDraw=1;if(menuOpen)closeMenu();window.__w=false;window.__ly=0.8;window.__ap=()=>{RS.want=window.__w;RS.retract=!!window.__r;RS.shoot=!!window.__s;return {lx:0,ly:window.__ly,rx:window.__rx||0,a:!!window.__brake};};});await P.waitForTimeout(1500);await P.evaluate(()=>{window.__ly=0;});await P.waitForTimeout(1500);console.log('pos',JSON.stringify(await P.evaluate(()=>[+player.x.toFixed(2),+player.y.toFixed(2),+sdfAt(FMAP.sdfP,player.x,player.y).toFixed(2)])));
 const press=async(v)=>P.evaluate(v=>new Promise(res=>{
   const angle=window.__slapA||RP.intake.angle||1.92;
   const shown=()=>-playerMesh.userData.comps.comp_1.node.rotation.z/angle;
@@ -64,7 +68,33 @@ const shooter=await P.evaluate(()=>new Promise(resolve=>{
     if(elapsed>=950){window.__s=false;resolve({received,drawn,buffered});}else requestAnimationFrame(sample);
   })();
 }));console.log('shooter',JSON.stringify(shooter));
-const net=await P.evaluate(()=>{const Q=ONL.snaps,g=[];for(let i=1;i<Q.length;i++)g.push((Q[i].s.st-Q[i-1].s.st)*1000);g.sort((a,b)=>a-b);return {buffer:Math.round(ONL.delay),gapP50:+g[g.length>>1].toFixed(1),n:Q.length,rtt:+ONL.rtt.toFixed(1)};});console.log('net',JSON.stringify({oneWayMs,...net}));
+const controls={};
+for(const [key,control] of [['drive','ly'],['turn','rx'],['brake','a']]){
+  await P.waitForTimeout(260);
+  controls[key]=await P.evaluate(({key,control})=>new Promise(resolve=>{
+    const t0=performance.now(),q0=ONL.inQ;
+    if(key==='drive')window.__ly=-.32;
+    if(key==='turn')window.__rx=.42;
+    if(key==='brake')window.__brake=true;
+    let q=null,sent=null,ack=null,local=null,host=null;
+    (function sample(){
+      const elapsed=Math.round(performance.now()-t0),row=ONL.snaps.at(-1).s.rb.find(r=>r[0]===ONL.me);
+      if(q===null){const issued=ONL.inputs.pending.find(p=>p.q>q0&&Math.abs(p[control])>.01);if(issued){q=issued.q;sent=elapsed;}}
+      if(q!==null&&ack===null&&row[31]>=q)ack=elapsed;
+      if(key==='drive'){
+        if(local===null&&Math.hypot(player.vx,player.vy)>.05)local=elapsed;
+        if(host===null&&Math.hypot(row[24],row[25])>.05)host=elapsed;
+      }else if(key==='turn'){
+        if(local===null&&Math.abs(player.w)>.05)local=elapsed;
+        if(host===null&&Math.abs(row[26])>.05)host=elapsed;
+      }
+      if(elapsed>=420){window.__ly=window.__rx=0;window.__brake=false;resolve({sent,ack,local,host});}
+      else requestAnimationFrame(sample);
+    })();
+  }),{key,control});
+}
+console.log('controls',JSON.stringify(controls));
+const net=await P.evaluate(()=>{const Q=ONL.snaps,g=[];for(let i=1;i<Q.length;i++)g.push((Q[i].s.st-Q[i-1].s.st)*1000);g.sort((a,b)=>a-b);return {buffer:Math.round(ONL.delay),gapP50:+g[g.length>>1].toFixed(1),n:Q.length,rtt:+ONL.rtt.toFixed(1)};});console.log('net',JSON.stringify({oneWayMs,inputJitterMs,...net}));
 let bad=0;const ok=(c,m)=>{console.log(c?'ok  ':'FAIL',m);if(!c)bad++;};
 ok(net.gapP50<22,'the host sends about 60 snapshots a second ('+net.gapP50+' ms apart)');
 ok(net.buffer<=55,'others are drawn '+net.buffer+' ms behind (70 at 30 a second)');
@@ -73,5 +103,7 @@ ok(R.press1.shownDoneMs!=null&&R.press1.d===1&&R.retract1.d===0,'the intake depl
 for(const k of Object.keys(R))ok(R[k].shownStartsMs!=null&&R[k].shownStartsMs<=60&&R[k].shownStartsMs<=R[k].newestHostStartsMs,k+': the intake moves on this screen '+R[k].shownStartsMs+' ms after the button (the host\'s motion arrives at '+R[k].newestHostStartsMs+' ms)');
 ok(Object.values(R).every(r=>r.maxLead<=.15&&r.minFresh<.001),'preview stays bounded and local shooter pose reaches the freshest available snapshot');
 ok(shooter.drawn!==null&&shooter.received!==null&&shooter.buffered!==null&&shooter.drawn-shooter.received<=20&&shooter.buffered-shooter.drawn>=10,'local hood moves with the first host update, ahead of the buffered physics pose');
+ok(Object.values(controls).every(c=>c.sent!==null&&c.ack!==null&&c.ack>=c.sent),'the server acknowledges drive, turn, and brake changes');
+ok(['drive','turn'].every(k=>controls[k].local!==null&&controls[k].host!==null),'both predicted and authoritative drivetrains respond');
 ok(R.press3.d===1&&R.retract2.d===0,'it ends where the host has it');
 console.log('ERRORS',JSON.stringify(errs));try{srv.kill('SIGTERM');}catch(e){}site.close();await b.close();process.exit(bad||errs.length?1:0);

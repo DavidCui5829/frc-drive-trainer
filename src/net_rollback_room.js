@@ -103,12 +103,26 @@ function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>16)return
     if(a[0]<R.session.oldest&&a[0]<=(R.session.known.get(id)??-1))continue;
     let result=R.session.submit(id,a[0],a.slice(1));if(result==='conflict'&&ONL.role==='client')result=R.session.correct(id,a[0],a.slice(1));if(result==='accepted'&&ONL.role==='host'&&a[0]>(R.neutralUntil?.get(id)??-1))R.suspended?.delete(id);
     if(result==='expired'||result==='conflict'&&ONL.role==='client')expired=true;}return expired;}
-function netRoomSend(R,now){if(now-R.lastSend<18)return;R.lastSend=now;const ak=[...R.session.known];
-  if(ONL.role==='client'){const ack=R.acks.get(ONL.me)??-1;netFastSend(ONL.host,{t:'rbIn',ep:R.epoch,rows:netRoomRows(R,ONL.me,ack),ak,p:Math.round(ONL.rtt)});}
+function netRoomSend(R,now){
+  const local=ONL.role==='client',latest=local?R.session.inputs.get(ONL.me)?.get(R.nextSample-1):null;
+  const changed=latest&&!NetRollback.same(latest,R.sentInput??NetRollback.ZERO);
+  if(now-R.lastSend<18&&!changed)return;
+  R.lastSend=now;const ak=[...R.session.known];
+  if(local){const ack=R.acks.get(ONL.me)??-1;R.sentInput=latest;netFastSend(ONL.host,{t:'rbIn',ep:R.epoch,rows:netRoomRows(R,ONL.me,ack),ak,p:Math.round(ONL.rtt)});}
   else for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const have=R.acks.get(c.netId)||new Map();
     for(const id of R.session.players){const rows=netRoomRows(R,id,have.get(id)??-1);if(rows.length)netFastSend(conn,{t:'rbIn',ep:R.epoch,rv:R.revision??0,id,rows,ak,hf:R.session.head});}
     // Even an idle confirmed room needs an acknowledgement/clock heartbeat.
     if(now-(conn._rbBeat||0)>100){conn._rbBeat=now;netFastSend(conn,{t:'rbAck',ep:R.epoch,rv:R.revision??0,ak,hf:R.session.head});}}
+}
+// Send a newly received transition to the other drivers without waiting for the host's next replay.
+// Relay only the canonical journal, with the same revision, acknowledgments and redundancy as periodic sends.
+function netRoomRelayInput(R,origin,id){
+  const ak=[...R.session.known];
+  for(const [conn,c] of ONL.conns){
+    if(conn===origin||!conn.open||c.watch||!conn._rbReady)continue;
+    const rows=netRoomRows(R,id,R.acks.get(c.netId)?.get(id)??-1);
+    if(rows.length)netFastSend(conn,{t:'rbIn',ep:R.epoch,rv:R.revision??0,id,rows,ak,hf:R.session.head});
+  }
 }
 function netRoomSafeFrame(R){return Math.min(R.session.head,R.session.confirmed+1,R.session.dirty??Infinity,R.session.work?.start??Infinity);}
 function netRoomBeforeRosterChange(){const R=NETROOM;if(ONL.role!=='host'||!R?.session||R.rebootStateRestored||R.inStep)return;
@@ -153,8 +167,12 @@ function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NE
   if(d.t==='rbReady'){conn._rbReady=true;R.ready.add(c.netId);netRoomMaybeGo(R);}
   else if(d.t==='rbFail'){if(d.why==='slow'){ONL.rbSlow=true;netRoomFail((c.name||'A driver')+"'s computer could not keep up");}else{const why=typeof d.why==='string'?d.why.replace(/[^\w .,'()\/-]/g,'').slice(0,170):'';
       netRoomFail((c.name||'a driver')+(!why||/out of sync/.test(why)?"'s game got out of sync":"'s game could not run rollback ("+why+")")+", so the room switched to host snapshots (the match goes on)");}}
-  else if(d.t==='rbIn'&&R.session){netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
-    const last=d.rows?.at(-1),sig=last?.slice(1).join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
+  else if(d.t==='rbIn'&&R.session){
+    const last=Array.isArray(d.rows)?d.rows.at(-1):null,f=Array.isArray(last)?last[0]:null,inputs=R.session.inputs.get(c.netId),had=inputs?.has(f);
+    netRoomResume(R,c,d.rows);const expired=netRoomAccept(R,c.netId,d.rows);R.acks.set(c.netId,netRoomAck(R,d.ak));if(Number.isFinite(d.p))c.ping=clamp(d.p,0,5000);
+    const latest=inputs?.get(f);
+    if(!had&&latest&&R.phase==='running'&&!NetRollback.same(latest,R.session.at(c.netId,f-1)))netRoomRelayInput(R,conn,c.netId);
+    const sig=latest?.join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}
   return true;}
 function netRoomMergeAcks(R,rows,revision){if(!Number.isSafeInteger(revision)||revision<0)return;const ack=netRoomAck(R,rows);
@@ -205,12 +223,16 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
-  try{netRoomSample(R,R.session.head+R.delay);netRoomDeadlines(R,now);
+  try{netRoomSample(R,R.session.head+R.delay);const next=R.nextSample;
+  if(ONL.role==='client')netRoomSend(R,now);
+  netRoomDeadlines(R,now);
   // Normally 8 ms per display frame. Behind the room clock (a step costs more than the budget, so a slower display
   // would only ever get one step), catch up with up to 14 ms: falling behind for good is worse than one longer frame.
   // A page that draws slowly (heavy graphics on a weak GPU) gets few display frames: while behind, it may use up to 60 % of
   // the time between them (14-45 ms), or it could never catch up even with most of its time idle.
-  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;netRoomSend(R,now);netRoomCommit(R);
+  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;
+  if(ONL.role==='host'||R.nextSample!==next)netRoomSend(R,now);
+  netRoomCommit(R);
   if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);if(window.__rbDebug){(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>6)R.sentChecks.delete(R.sentChecks.keys().next().value);}for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
   if(ONL.role==='client'&&!R.recoveryPending&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch)R.firstMismatch={f,wire:NetState.pack(state)};if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
   }catch(e){if(NETROOM!==R)return;try{simLoad(R.session.present);}catch(restore){console.warn('Could not restore rollback checkpoint',restore);}console.warn('Rollback room failed',e);netRoomFail('rollback processing failed');}
