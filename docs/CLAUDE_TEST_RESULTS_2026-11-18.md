@@ -70,3 +70,25 @@ Reviewed the net_rollback_room.js diff (relay uses the host journal, revision an
 Passed: netroomdeadline, netinputbuffer, netmechlead.test, netstate, netmechlead, rbroom 30 1, rbroom 20 3 (CPU guard), netrollbackserver,
 rbversion, rbmixed, slapstandin, netroomsix, netsnapshotpile, snapshotfuel, stressroom, and the jittery link
 (`J1_LAG=300-900 J1_RX_LAG=800`): both pages in rollback for the whole match, 0 mismatches, 27 recoveries, 18/18 frames identical.
+
+## Codex `e4d42dd` + `7062f1f` - NOT deployed: rollback desync regression from the catch-up sampling
+Passed: netroomdeadline, netinputbuffer, collisionhotpath, fuelview, fuelgrid, netmechlead (unit and browser), kbramp, netroomsix,
+netdensefuel, determinism, netroomstate, intakebounce, intakeobstacles, feed9995, intakecontact, rbroom 30 1, netrollbackserver,
+rbversion, slapstandin, netsnapshotpile, snapshotfuel, stressroom. A/B bench vs `107d8fd`: 13.1 / 11.6 -> 13.4 / 12.3 ms (no gain
+measurable here), identical hash `5cd1af53`.
+
+**Regression:** jittery joiner, `J1_LAG=300-900 J1_RX_LAG=800 node tests/rbvariants.mjs dist 30 1` (controls 300-900 ms late,
+neutral corrections 800 ms late). Checksum mismatches on the joiner:
+
+| Build | runs with a mismatch |
+| --- | --- |
+| `107d8fd` (deployed) | 0 of 3 |
+| `e4d42dd` alone | 1 of 2 |
+| `e4d42dd` + `7062f1f` (branch tip) | 3 of 3 |
+| `e4d42dd` with `catchUp=false` in netRoomFrame | 0 of 3 |
+
+So the new catch-up path (`netRoomSample(R,(catchUp?target-1:head)+delay,catchUp)`, which fills skipped frames with the held
+command and samples the live input at the room clock) produces a joiner input history the host does not reproduce. Not deployed;
+`main` stays at `107d8fd`. ("keeps the room clock" failures also appear on `107d8fd` under this load: this machine, not the change.)
+Suggested checks for Codex: own frames submitted beyond `head + history*2` are rejected as invalid while `nextSample` still advances
+(holes in the joiner's own journal); and held frames racing neutral overrides for the same frames.
