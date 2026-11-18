@@ -903,7 +903,8 @@ const $=id=>document.getElementById(id);
 /* ---------------- settings ---------------- */
 let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
-const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
+// All online drivers use manual AUTO. The selected PathPlanner auto only affects single-player simulation.
+const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined&&(!network||k!=='ppAuto')).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
 const DEFAULTS={gfx:'auto',hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
