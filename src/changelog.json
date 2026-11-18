@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-11-18",
+  "title": "Smoother fuel piles",
+  "items": [
+   "Fuel piles: balls pushed by a robot settle more smoothly against each other, with less shaking on the host and on joiners. Fuel being pulled into an intake stays on its guide, and imported robots no longer move a ball across the hopper when the intake stows (from Codex, tested by both)."
+  ]
+ },
+ {
   "date": "2026-11-17",
   "title": "Rollback netcode by default, simpler settings",
   "items": [

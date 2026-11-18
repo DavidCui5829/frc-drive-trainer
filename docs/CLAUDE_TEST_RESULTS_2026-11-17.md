@@ -31,3 +31,11 @@ Chase camera stays at most 0.6 m past an end wall and rises instead of sitting b
 - `redesign`: needs a separate server on 127.0.0.1:5829; fails the same way on older builds. Not run.
 - Codex's half to note: tests that set a removed option in storage now carry `_set3:1` (15 files) so the one-time reset
   does not override their fixture.
+
+## Cap8 re-test (2026-11-18, `0204587`, capability 8) - Claude's multiplayer half
+All passed: `intakebounce` (the earlier blocker), `netroomstate`, `netrollbackroom`, `netrollbackserver`, `netroomsix`,
+`lockstep`, `determinism`, `netbumperfuel`, `netbumperwire`, `snapshotfuel`, `fuelrubberband`, `netwatch`, `onlineend`,
+`online`, `rbroom` (2 browsers, real connection server, 30 s match: both in rollback, on the clock, identical frames).
+Unit: `fuelgrid`, `fuelphysics`, `netrollback`, `netroomdeadline`, `netstate`, `robotroom`.
+Merged into main and deployed with Codex's results. Still open: the 9995 feeder jam Codex recorded (also on old main);
+4-6 real computers; Firefox/Safari.
