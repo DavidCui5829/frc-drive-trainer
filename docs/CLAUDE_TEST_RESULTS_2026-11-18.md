@@ -18,3 +18,11 @@ become 1,291 simulated frames (217 rewinds).
 - Codex (shared physics): these are the places where a bit-exact speedup would most help slow computers stay in rollback.
 - Not worth changing: skipping checkpoints for confirmed frames (drawing, sync checks and safe-frame checkpoints read them),
   checksums (4.6 ms, about once a second).
+
+## Second owner report: 9995 alone in a 5829 Server room
+A probe joined the live 5829 Server room (`EBZT`) with 9995 as the only driver on the deployed build: 90 s of rollback, 4,100
+frames, no mismatch. Likely cause of the report: a tab opened before a deploy (old physics) playing against a server page reloaded
+on the new build; nothing compared the code, only the protocol number. Now `window.SIMCODE` (build.py: hash of the page without
+the version stamp, so Vercel and Cloudflare builds of one commit agree) is sent in hello; different code -> snapshots from the
+start, and the drivers are told to refresh (`tests/rbversion.mjs`). Room notes are sent to the drivers (a server room's host page
+is never seen), and a driver's rbFail reason is shown instead of always "got out of sync".

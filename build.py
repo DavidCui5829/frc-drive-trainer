@@ -175,6 +175,11 @@ fielddata += open(os.path.join(ROOT, 'src', 'net_rollback.js'), encoding='utf-8'
 fielddata += open(os.path.join(ROOT, 'src', 'net_state.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_room.js'), encoding='utf-8').read()
 fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()
+# simulation code id: rollback only runs between pages with the same code (a tab opened before a deploy keeps the old physics).
+# Leaves out the version stamp, which differs between the Vercel and Cloudflare builds of the same commit.
+import hashlib
+SIMCODE = hashlib.sha1((src + fielddata.replace(json.dumps(VERSION), '')).encode('utf-8')).hexdigest()[:12]
+fielddata = 'window.SIMCODE=' + json.dumps(SIMCODE) + ';' + fielddata
 
 def wrap(page):
     i = page.index('</style>') + len('</style>')

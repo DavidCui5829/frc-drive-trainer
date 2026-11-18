@@ -185,6 +185,7 @@ run tests/stressroom.mjs "$D"
 run tests/rbroom.mjs "$D" 30 1
 run tests/rbroom.mjs "$D" 20 3
 run tests/rbmixed.mjs "$D"
+run tests/rbversion.mjs "$D"
 run tests/slapstandin.mjs "$D"
 run tests/serverroom.mjs "$D"
 run tests/netmechlead.mjs "$D"

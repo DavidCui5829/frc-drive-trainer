@@ -1,5 +1,6 @@
 // rbroom.mjs with variations: FAST_PAGE=<name> FAST_HZ=<hz> (that page draws at another refresh rate), HOST_GFX / J1_GFX (graphics
-// quality per page), J1_UA (joiner user agent), EXPECT_SNAP=1 (a mixed-engine room must use host snapshots from the start).
+// quality per page), J1_UA (joiner user agent), J1_CODE (joiner reports another code version), EXPECT_SNAP=1 (the room must use
+// host snapshots from the start), EXPECT_TOAST (regex the joiner must be shown).
 // Rollback (the online default since 2026-11-17) under the stressroom load: a host and 3 joiners, real connection server,
 // a match with every robot driving, intaking and shooting. Every page must stay in rollback (no fallback to snapshots),
 // keep the room clock, never disagree with the host's checksum, and all four pages must hash shared frames identically.
@@ -23,7 +24,8 @@ async function mk(cfg){const b=await chromium.launch({args:['--use-gl=swiftshade
   if(cfg.driverName===process.env.FAST_PAGE)await ctx.addInitScript(hz=>{const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),1000/hz);},+process.env.FAST_HZ);
   await ctx.addInitScript(c=>{localStorage.setItem('drivetrainer5829',JSON.stringify(Object.assign({_v:3,field:'rebuilt',askedName:true,quality:'low',arena:false,autoMode:'drive'},c)));},cfg);
   const page=await ctx.newPage();page.on('pageerror',e=>errs.push(cfg.driverName+': '+e.message));
-  const t0=Date.now();await page.goto(URL0,{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>(window.__robotLoaded===true||window.__cadLoaded===true)&&FMAP.ready,null,{timeout:300000}).catch(async e=>{console.log(cfg.driverName,'stuck',JSON.stringify(await page.evaluate(()=>({robot:window.__robotLoaded,fmap:!!(window.FMAP&&FMAP.ready),txt:(document.getElementById('ldTxt')||{}).textContent,assets:JSON.stringify(window.__assets)}))));throw e;});console.log(cfg.driverName,'loaded in',Math.round((Date.now()-t0)/1000),'s');await page.evaluate(()=>{window.__noDraw=true;paused=true;});   // idle until all four are in (loading the others needs the CPU)
+  const t0=Date.now();await page.goto(URL0,{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>(window.__robotLoaded===true||window.__cadLoaded===true)&&FMAP.ready,null,{timeout:300000}).catch(async e=>{console.log(cfg.driverName,'stuck',JSON.stringify(await page.evaluate(()=>({robot:window.__robotLoaded,fmap:!!(window.FMAP&&FMAP.ready),txt:(document.getElementById('ldTxt')||{}).textContent,assets:JSON.stringify(window.__assets)}))));throw e;});console.log(cfg.driverName,'loaded in',Math.round((Date.now()-t0)/1000),'s');await page.evaluate(()=>{window.__noDraw=true;paused=true;const t=window.toast;window.__toasts=[];window.toast=(m,...a)=>{__toasts.push(String(m));return t(m,...a);};});
+  if(cfg.driverName==='J1'&&process.env.J1_CODE)await page.evaluate(c=>{window.SIMCODE=c;},process.env.J1_CODE);   // a tab opened before a deploy   // idle until all four are in (loading the others needs the CPU)
   return {b,page,name:cfg.driverName};}
 const cfgs=[{driverName:'Host',robot:'5829',alliance:'blue',station:2,gfx:process.env.HOST_GFX||'auto'},{driverName:'J1',robot:'9995',alliance:'red',station:2,gfx:process.env.J1_GFX||'auto'},{driverName:'J2',robot:'mk5n',alliance:'blue',station:1},{driverName:'J3',robot:'5829',alliance:'red',station:3}];
 const P=[];for(const c of cfgs.slice(0,NJ+1))P.push(await mk(c));const [H,...J]=P;for(const x of P)await x.page.evaluate(()=>{paused=false;});
@@ -37,8 +39,8 @@ const drive=i=>{window.__ap=()=>{const t=performance.now()/1000+i;RS.want=true;R
 for(let i=0;i<P.length;i++)await P[i].page.evaluate(drive,i);
 await H.page.evaluate(()=>{if(!match.on)document.getElementById('netMatch')?.click();if(!match.on)$('b-match').click();if(menuOpen)closeMenu();});
 
-if(process.env.EXPECT_SNAP){await H.page.waitForTimeout(8000);const st=await Promise.all(P.map(x=>x.page.evaluate(()=>({rb:!!NETROOM,role:ONL.role,match:match.phase,snaps:ONL.snaps.length,eng:SIM_ENGINE,toast:[...document.querySelectorAll('.toast,#toast')].map(e=>e.textContent).join('|').slice(0,160)}))));
-  console.log('MIXED',JSON.stringify(st));const ok=st.every(x=>!x.rb)&&st[1].snaps>2&&st[0].match!=='idle';console.log(ok?'PASS mixed engines: snapshots from the start':'FAIL mixed');await Promise.all(P.map(p=>p.b.close()));process.exit(ok?0:1);}
+if(process.env.EXPECT_SNAP){await H.page.waitForTimeout(8000);const st=await Promise.all(P.map(x=>x.page.evaluate(()=>({rb:!!NETROOM,role:ONL.role,match:match.phase,snaps:ONL.snaps.length,eng:SIM_ENGINE,toast:[...document.querySelectorAll('.toast,#toast')].map(e=>e.textContent).join('|').slice(0,160),toasts:(window.__toasts||[]).filter(t=>/Rollback/.test(t)).slice(-3)}))));
+  console.log('MIXED',JSON.stringify(st));const want=process.env.EXPECT_TOAST?new RegExp(process.env.EXPECT_TOAST):null,ok=st.every(x=>!x.rb)&&st[1].snaps>2&&st[0].match!=='idle'&&(!want||st[1].toasts.some(t=>want.test(t)));console.log(ok?'PASS '+(process.env.PASS_MSG||'mixed engines: snapshots from the start'):'FAIL mixed');await Promise.all(P.map(p=>p.b.close()));process.exit(ok?0:1);}
 for(const x of P)await x.page.evaluate(()=>{window.__rbDebug=true;});   // keep packed copies of checked states, to diff a mismatch
 for(const x of P)await x.page.waitForFunction(()=>NETROOM?.phase==='running'&&NETROOM.session.head>20,null,{timeout:120000});
 for(const x of P)await x.page.evaluate(()=>{window.__stops=[];const fail=window.netRoomFail,stop=window.netRoomStop;
