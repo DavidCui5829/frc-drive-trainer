@@ -57,3 +57,10 @@ after 19.0 / 19.4 ms per simulated frame (about -6 %; Codex measured -10 to -12 
 ## Codex `ee1bd9a` field-collision broadphase - Claude's multiplayer half
 Same 17 tests plus intakeobstacles: all passed. A/B bench vs `ab08164`: before 21.7 / 20.4 ms, after 20.5 / 19.0 ms per simulated
 frame (about -6 % on this machine), identical hash `5cd1af53`.
+
+## Codex `170fdca` (loose fuel contact work) and `6fe018e` (local mechanism preview in snapshot rooms) - Claude's half
+Passed: collisionhotpath, fuelgrid, fuelphysics, netmechlead.test, netmechlead (intake moves 14 ms after the button; host motion
+at 64-65 ms; ends where the host has it), netroomdeadline, kbramp, netroomsix, netdensefuel, determinism, netroomstate,
+intakebounce, intakeobstacles, feed9995, intakecontact, rbroom 30 1, netrollbackserver, netsnapshotpile, snapshotfuel,
+slapstandin, stressroom. A/B bench vs `ee1bd9a`: before 18.8 / 19.2 ms, after 18.3 / 17.9 ms (about -5 % here; Codex
+measured -13.6 %), identical hash `5cd1af53`.
