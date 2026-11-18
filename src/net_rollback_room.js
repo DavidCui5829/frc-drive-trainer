@@ -183,7 +183,10 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
       const own=R.session.inputs.get(ONL.me),last=Math.max(d.f-1,...own.keys());for(let f=d.f;f<=last;f++)if(!own.has(f))R.session.submit(ONL.me,f,NetRollback.ZERO);R.nextSample=last+1;
       R.emitted=Math.max(R.emitted,d.f-1);R.effects.clear();R.checks.clear();R.recoveries=(R.recoveries||0)+1;rebuildBallMesh();}catch(e){netRoomFail('checkpoint recovery failed');}}
   return true;}
-function netRoomRecover(R){const now=performance.now();if(now-R.lastRecovery<1000)return;R.lastRecovery=now;R.recoveryPending=R.recoveryPending||now;netSend({t:'rbRecover',ep:R.epoch});}
+// Recovery is pending from the first request, also when a repeat is held back by the one-a-second limit: until the host's
+// checkpoint arrives this page's history is known to be wrong (e.g. a neutral override for a frame older than it keeps), so
+// its own checks are not compared and the request is repeated each second (NET_ROOM_RECOVERY_TIMEOUT still bounds it).
+function netRoomRecover(R){const now=performance.now();R.recoveryPending=R.recoveryPending||now;if(now-R.lastRecovery<1000)return;R.lastRecovery=now;netSend({t:'rbRecover',ep:R.epoch});}
 function netRoomMismatch(R){const now=performance.now();R.mismatches=(R.mismatches||0)+1;R.desyncTimes=(R.desyncTimes||[]).filter(t=>now-t<NET_ROOM_DESYNC_WINDOW);R.desyncTimes.push(now);
   if(R.desyncTimes.length>=NET_ROOM_DESYNC_LIMIT){netRoomFail('this computer got out of sync with the host, so the room switched to host snapshots (the match goes on)');return false;}netRoomRecover(R);return true;}
 function netRoomCommit(R){if(R.session.work||R.session.dirty!=null)return;const acknowledged=ONL.role==='host'?R.session.confirmed:Math.min(...R.session.players.map(id=>R.acks.get(id)??-1));
@@ -198,6 +201,7 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(R.phase!=='running'){if(ONL.role==='host'&&now-R.born>20000)netRoomFail('a driver did not finish loading');return;}
   if(R.meshes&&SPLIT.c.some(c=>R.meshes.get(c.netId)!==c.mesh)){try{simConfigureReferences(false);R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));}catch(e){netRoomFail('robot asset references changed');return;}}
   if(R.recoveryPending&&now-R.recoveryPending>NET_ROOM_RECOVERY_TIMEOUT){netRoomFail('checkpoint recovery did not complete');return;}
+  if(R.recoveryPending&&now-R.lastRecovery>=1000)netRoomRecover(R);
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
@@ -208,7 +212,7 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   // the time between them (14-45 ms), or it could never catch up even with most of its time idle.
   const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;netRoomSend(R,now);netRoomCommit(R);
   if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);if(window.__rbDebug){(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>6)R.sentChecks.delete(R.sentChecks.keys().next().value);}for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
-  if(ONL.role==='client'&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch)R.firstMismatch={f,wire:NetState.pack(state)};if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
+  if(ONL.role==='client'&&!R.recoveryPending&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch)R.firstMismatch={f,wire:NetState.pack(state)};if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
   }catch(e){if(NETROOM!==R)return;try{simLoad(R.session.present);}catch(restore){console.warn('Could not restore rollback checkpoint',restore);}console.warn('Rollback room failed',e);netRoomFail('rollback processing failed');}
 }
 // A computer that cannot keep up (behind the room clock while not waiting for anyone's controls) for 3 s sends the whole

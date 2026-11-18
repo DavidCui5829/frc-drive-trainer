@@ -26,3 +26,15 @@ on the new build; nothing compared the code, only the protocol number. Now `wind
 the version stamp, so Vercel and Cloudflare builds of one commit agree) is sent in hello; different code -> snapshots from the
 start, and the drivers are told to refresh (`tests/rbversion.mjs`). Room notes are sent to the drivers (a server room's host page
 is never seen), and a driver's rbFail reason is shown instead of always "got out of sync".
+
+## Third owner report: "David's game got out of sync" at 0:16-0:17 of AUTO (9995 alone, 5829 Server room, 240 fps, jitter p90 623 ms)
+Reproduced on the live server room by a joiner whose page draws (SwiftShader, so it runs behind) - 4 of 4 runs failed within
+5-15 s; with drawing off it ran clean. Not a physics or drawing difference: a fresh non-drawing page replaying the boot
+checkpoint with the joiner's recorded controls produced the joiner's exact state, and replaying with every frame the host had
+neutralised (`rbOverride`) reproduced the host's hash exactly. Cause: the host neutralises a late joiner's frames after a 300-1000
+ms grace; those corrections can reach a joiner after the frame left its 32-frame history. It requested a checkpoint but marked the
+revision applied (and a rate-limited request did not even mark recovery pending), then compared checks against the uncorrected
+history: false mismatches, 3 in 15 s, snapshots. Fix: recovery is pending from the first request (repeated each second), and checks
+are not compared while it is pending. Same live setup with the fix (local page, deployed protocol): 46 s in rollback, 14
+recoveries, 0 mismatches. `tests/netroomdeadline.test.mjs` (new case fails on the old code); `tests/rbvariants.mjs` gained
+`DRAW_PAGE`, `J1_LAG`, `J1_RX_LAG` options.
