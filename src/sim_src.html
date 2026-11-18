@@ -1246,12 +1246,37 @@ applyNet();
 
 /* ---------- field map: lowest obstacle height + bump height on a 2 cm grid (from the CAD) ---------- */
 const FMAP={ready:false,NX:840,NY:420,RES:0.02,minz:null,bump:null,sdfP:null,sdfD:null,sdfB:null};
+const FIELD_TILE_SHIFT=3,FIELD_TILE_SIZE=1<<FIELD_TILE_SHIFT;
+// Include the extra row and column read by bilinear interpolation at the edge of each tile.
+function fieldTiles(grid,upper){
+  const {NX,NY}=FMAP,cols=((NX-2)>>FIELD_TILE_SHIFT)+1,rows=((NY-2)>>FIELD_TILE_SHIFT)+1;
+  const values=new Float32Array(cols*rows),pick=upper?Math.max:Math.min;
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const x0=i*FIELD_TILE_SIZE,y0=j*FIELD_TILE_SIZE,x1=Math.min(x0+FIELD_TILE_SIZE,NX-1),y1=Math.min(y0+FIELD_TILE_SIZE,NY-1);
+    let bound=grid[y0*NX+x0];
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)bound=pick(bound,grid[y*NX+x]);
+    values[j*cols+i]=bound;
+  }
+  return {cols,values};
+}
+function fieldTilesClear(tiles,x0,x1,y0,y1,level,upper){
+  if(!tiles)return false;
+  const {NX,NY,RES}=FMAP,lo=Math.floor((16.67-x1)/RES-.5),hi=Math.floor((16.67-x0)/RES-.5),
+    bottom=Math.floor((8.235-y1)/RES-.5),top=Math.floor((8.235-y0)/RES-.5);
+  if(lo<0||hi>=NX-1||bottom<0||top>=NY-1)return false;
+  const end=hi>>FIELD_TILE_SHIFT,last=top>>FIELD_TILE_SHIFT;
+  for(let j=bottom>>FIELD_TILE_SHIFT;j<=last;j++)for(let i=lo>>FIELD_TILE_SHIFT;i<=end;i++){
+    const bound=tiles.values[j*tiles.cols+i];
+    if(upper?bound>=level-1e-6:bound<=level+1e-6)return false;
+  }
+  return true;
+}
 function loadFieldMap(src,done){
   const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
     let peak=0;
     for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;peak=Math.max(peak,FMAP.bump[p]);}
-    FMAP.bumpPeak=peak;
+    FMAP.bumpPeak=peak;FMAP.bump.maxTiles=fieldTiles(FMAP.bump,true);
     FMAP.ready=true;rebuildSDFs();if(done)done();};
   // a stalled download is given up after 20 s and tried again (up to 4 times), so a slow link can never leave the
   // field without its collision maps; a browser that cannot decode it through createImageBitmap uses an <img>
@@ -1286,7 +1311,8 @@ function flatPerimeter(occ){if(FM!=='rebuilt')return;const {NX,NY,RES}=FMAP,Z=FM
 function buildSDF(H,fuel){const sdf=buildSDF0(H,fuel);sdf.h=H;return sdf;}
 function buildSDF0(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel)flatPerimeter(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
-  for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;return sdf;}
+  for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;
+  if(!fuel)sdf.minTiles=fieldTiles(sdf,false);return sdf;}
 function robotHeight(){return Math.max(bodyHeight(),RS.netUp?(RS.netH||netTop()):0);}
 // robot body without the net (frame + mechanisms), and the top of the net if one is fitted
 function bodyHeight(){if(RP.flopper)return RP.height;if(RP._interior&&RP._bodyTop!=null)return RP._bodyTop;return RP._base?RP._base.height:RP.height;}   // a flopper folds: the robot fits under the trench full, and the bar shoves the fuel above the opening off (hopper crush, below)
@@ -1348,6 +1374,14 @@ function fieldPointDepth(x,y,z,sd,nearField){
   if(nearField&&(outside?65535:gridMix(FMAP.minz,k,fx,fy))/1000<z&&(!FMAP.top||(outside?0:gridMix(FMAP.top,k,fx,fy))/100>z))depth=Math.max(depth,-(outside?-.5:gridMix(sd,k,fx,fy)));
   return depth;}
 const sdfAt=(sd,x,y)=>gridAt(sd,x,y,-0.5);
+// Callers only need the exact distance below the contact threshold.
+function sdfContact(sd,x,y,limit){
+  const gx=(16.67-x)/FMAP.RES-.5,gy=(8.235-y)/FMAP.RES-.5,i=Math.floor(gx),j=Math.floor(gy);
+  if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return -.5;
+  const tiles=sd.minTiles;
+  if(tiles&&tiles.values[(j>>FIELD_TILE_SHIFT)*tiles.cols+(i>>FIELD_TILE_SHIFT)]>limit+1e-6)return limit;
+  return gridMix(sd,j*FMAP.NX+i,gx-i,gy-j);
+}
 function sdfGrad(sd,x,y){const h=0.02;return [(sdfAt(sd,x+h,y)-sdfAt(sd,x-h,y))/(2*h),(sdfAt(sd,x,y+h)-sdfAt(sd,x,y-h))/(2*h)];}
 const bumpAt=(x,y)=>FMAP.ready?gridAt(FMAP.bump,x,y,0):0;
 function bumpGrad(x,y){const h=0.02;return [(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h),(bumpAt(x,y+h)-bumpAt(x,y-h))/(2*h)];}
@@ -1434,7 +1468,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   let raw=9;
   const outline=(pts,give,weak)=>{for(let i=0;i<pts.length;i++){
     const pt=pts[i],lx=pt[0],ly=pt[1];
-    const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d=sdfAt(sd,px,py);raw=Math.min(raw,d);
+    const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d=sdfContact(sd,px,py,.004);raw=Math.min(raw,d);
     if(d+give<SKIN)pen.push([d+give,lx,ly,sd,give,undefined,undefined,weak]);
   }};
   outline(edgePoints(b),BUMP_GIVE,false);
@@ -1442,7 +1476,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   if(raw<.004)b.fieldT=simTime;
   // Elevated hopper walls still overlap only obstacles at their actual height.
   if(wallSd)for(let i=0;i<wallPts.length;i++){const pt=wallPts[i],lx=pt[0],ly=pt[1],r=pt[4],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+pt[2],z1=bz+pt[3];
-    const d=sdfAt(wallSd,px,py);
+    const d=sdfContact(wallSd,px,py,SKIN+r+1e-6);
     if(d-r<SKIN&&fieldWallSpan(wallSd,px,py,z0,z1,d))pen.push([d-r,lx,ly,wallSd,-r,z0,z1,true]);}
   if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd,0]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH,0]);}}
@@ -2856,6 +2890,17 @@ function intakeMotionPoints(F){if(!F)return null;if(F._motionPoints)return F._mo
   let count=0;for(const d of F.d)if(d<=F.VS*.6)count++;const stride=Math.max(1,Math.ceil(count/4000)),out=[];let n=0;
   for(let z=0;z<F.NZ;z++)for(let y=0;y<F.NY;y++)for(let x=0;x<F.NX;x++){if(F.d[(z*F.NY+y)*F.NX+x]>F.VS*.6||(n++)%stride)continue;out.push(F.px+F.ox+(x+.5)*F.VS,F.pz+F.oz+(z+.5)*F.VS,-(F.oy+(y+.5)*F.VS));}F._motionRadius=0;for(let i=0;i<out.length;i+=3)F._motionRadius=Math.max(F._motionRadius,Math.hypot(out[i]-F.px,out[i+1]-F.pz));return F._motionPoints=out;
 }
+const INTAKE_SWEEP_BOUNDS=new WeakMap();
+function intakeSweepBounds(points){
+  let box=INTAKE_SWEEP_BOUNDS.get(points);if(box)return box;
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
+  for(let i=0;i<points.length;i+=3){
+    const x=points[i],y=-points[i+2],z=points[i+1];
+    x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);z0=Math.min(z0,z);z1=Math.max(z1,z);
+  }
+  box={x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2};
+  INTAKE_SWEEP_BOUNDS.set(points,box);return box;
+}
 // The commanded actuator pose is accepted only along a clear swept path. This never translates the chassis or
 // injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
 const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it would otherwise have to cross (0.3 m/s)
@@ -2869,6 +2914,19 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
   const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue],genericChanged=RP.kind==='turret'?s0!==s1:d0!==d1;
   const driven=RP._interior?intakeDrivenContacts().filter(d=>d.c.intakeJoints?.some(j=>j.m.rate==='hopper'?s0!==s1:j.m.rate==='arm'?d0!==d1:j.m.rate==='push'?p0!==p1:genericChanged)):[],exact=driven.length>0;
+  const armBox=samples?.length&&!exact&&!others.length?intakeSweepBounds(samples):null;
+  // Enclose the whole sampled pose and its interpolation cells. If the bounds overlap, keep every exact point test.
+  const clearBox=(x,y,z,hx,hy,hz)=>{
+    if(others.length)return false;
+    const lowZ=(b.tz||0)+m20*x+m21*y+m22*z-(Math.abs(m20)*hx+Math.abs(m21)*hy+Math.abs(m22)*hz)-1e-6;
+    if(lowZ<-.012)return false;
+    const terrainClear=!FMAP.ready||lowZ>=FMAP.bumpPeak;
+    if(terrainClear&&!nearField)return true;
+    const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,
+      rx=Math.abs(m00)*hx+Math.abs(m01)*hy+Math.abs(m02)*hz+1e-6,ry=Math.abs(m10)*hx+Math.abs(m11)*hy+Math.abs(m12)*hz+1e-6;
+    return (terrainClear||fieldTilesClear(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,lowZ+.012,true))&&
+      (!nearField||fieldTilesClear(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,0,false));
+  };
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
   const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
     for(const {q,c,s,parts} of others){const dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
@@ -2879,12 +2937,19 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
       for(const d of driven){RobotCoordinates.localMatrix(playerMesh,d.c.node,d.pose).multiply(d.inverse);d.query.copy(d.pose).invert();}RS.deploy=oldD;RS.push=oldP;RS.slide=oldS;
       for(const d of driven){const points=intakeSurface(d.c.F),e=d.pose.elements;if(!points)continue;for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(d.c.F.name==='comp_2'&&RP.flopper&&pz>RP.height)continue;
         depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12],-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}}
-    else if(F&&samples)for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
+    else if(F&&samples){
+      const B=armBox,ac=Math.abs(c),as=Math.abs(s);
+      if(!B||!clearBox(F.px+(B.x-F.px)*c-(B.z-F.pz)*s,B.y,F.pz+(B.x-F.px)*s+(B.z-F.pz)*c,B.hx*ac+B.hz*as,B.hy,B.hx*as+B.hz*ac)){
+        for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
+      }
+    }
     else if(linear){const points=intakeSurface(linear.F),e=linear.pose.elements,dx=push-(RS.cadPush||0);if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2];depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),e[1]*x+e[5]*y+e[9]*z+e[13],limit));if(depth>limit)return depth;}}
     else if(RP.app&&(d0!==d1||p0!==p1)){const x=RP.app.type==='slap'?b.hx+(RP.app.front-b.hx)*clamp((deploy-.35)/.65,0,1):RP.app.front0+push,w=RP.app.hw;
-      for(let y=-w;y<=w;y+=.02)for(let z=.03;z<=APP_TOP;z+=.02){depth=Math.max(depth,pointDepth(x,y,z,limit));if(depth>limit)return depth;}}
+      if(!clearBox(x,0,(.03+APP_TOP)/2,0,w,(APP_TOP-.03)/2))for(let y=-w;y<=w;y+=.02)for(let z=.03;z<=APP_TOP;z+=.02){depth=Math.max(depth,pointDepth(x,y,z,limit));if(depth>limit)return depth;}}
     if(!exact&&H?.ext&&s0!==s1){if(hopper){const points=intakeSurface(hopper.F),e=hopper.pose.elements,dx=H.ext.len*(slide-(RS.cadSlide||0));if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(RP.flopper&&pz>RP.height)continue;depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}
-      else{const front=H.x1+H.ext.len*slide;for(let y=H.y0;y<=H.y1;y+=.02)for(let z=H.ext.floor??H.floor;z<=Math.min(H.top,RP.height);z+=.02){depth=Math.max(depth,pointDepth(front,y,z,limit));if(depth>limit)return depth;}}}
+      else{const front=H.x1+H.ext.len*slide,z0=H.ext.floor??H.floor,z1=Math.min(H.top,RP.height);
+        if(z0<=z1&&!clearBox(front,(H.y0+H.y1)/2,(z0+z1)/2,0,(H.y1-H.y0)/2,(z1-z0)/2))
+          for(let y=H.y0;y<=H.y1;y+=.02)for(let z=z0;z<=z1;z+=.02){depth=Math.max(depth,pointDepth(front,y,z,limit));if(depth>limit)return depth;}}}
     if(noFuel)return depth;
     // Finite foam compression: an arm can push free fuel, but cannot cross a trapped pile in one control tick.
     if(exact){for(const d of driven){const e=d.query.elements;for(const list of fuelSets)for(const o of list){const x=e[0]*o.hx+e[4]*o.hz-e[8]*o.hy+e[12],y=e[1]*o.hx+e[5]*o.hz-e[9]*o.hy+e[13],z=e[2]*o.hx+e[6]*o.hz-e[10]*o.hy+e[14];depth=Math.max(depth,BALL_R-.008-RobotInterior.distance(d.c.F,x,y,z));if(depth>limit)return depth;}}}

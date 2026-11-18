@@ -6,7 +6,8 @@ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
 const ctx=vm.createContext({assert,performance,console});
 vm.runInContext(`
 const FMAP={RES:.02,NX:47,NY:31,ready:true},clamp=(v,a,b)=>v<a?a:v>b?b:v,sgn=v=>v>0?1:v<0?-1:0;
-${section('function gridAt(','const sdfAt=')}
+${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
+${section('function gridAt(','function sdfGrad(')}
 ${section('function circleVsBot(','function collideBots(')}
 ${section('const NET_FIELD_SCRATCH=','// lowest overhead obstacle')}
 function referenceGrid(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
@@ -29,6 +30,29 @@ for(let n=0;n<120000;n++){FMAP.ready=n%11!==0;FMAP.top=n%3?top:null;
  const i=n%7===0?Math.floor(rand()*FMAP.NX)-1:rand()*(FMAP.NX+2)-1,j=n%5===0?Math.floor(rand()*FMAP.NY)-1:rand()*(FMAP.NY+2)-1;
  const x=16.67-(i+.5)*FMAP.RES,y=8.235-(j+.5)*FMAP.RES,z=rand()*2-.15,near=n%4!==0;
  assert.ok(Object.is(fieldPointDepth(x,y,z,sd,near),referenceDepth(x,y,z,sd,near)),'field depth differs at '+n);field++;}
+// Isolated obstacles and bumps, including a sample shared by four tiles at the interpolation boundary.
+const sparseSdf=new Float32Array(N).fill(.3),sparseBump=new Float32Array(N);
+for(const [i,j] of [[8,8],[16,9],[32,16],[46,30]]){sparseSdf[j*FMAP.NX+i]=-.3;sparseBump[j*FMAP.NX+i]=.22;}
+sparseSdf.minTiles=fieldTiles(sparseSdf,false);
+const bumpTiles=fieldTiles(sparseBump,true),worldX=i=>16.67-(i+.5)*FMAP.RES,worldY=j=>8.235-(j+.5)*FMAP.RES;
+assert.equal(fieldTilesClear(sparseSdf.minTiles,worldX(7.95),worldX(7.8),worldY(7.93),worldY(7.8),0,false),false);
+assert.equal(fieldTilesClear(bumpTiles,worldX(7.95),worldX(7.8),worldY(7.93),worldY(7.8),.1,true),false);
+let clears=0;
+for(let n=0;n<12000;n++){
+ const x=worldX(rand()*(FMAP.NX+2)-1),y=worldY(rand()*(FMAP.NY+2)-1),limit=n%2?.004:.078;
+ const exact=sdfAt(sparseSdf,x,y),contact=sdfContact(sparseSdf,x,y,limit);
+ assert.equal(contact<limit,exact<limit);
+ if(exact<limit)assert.equal(contact,exact);
+ const x1=x+rand()*.08,y1=y+rand()*.08;
+ const clearSdf=fieldTilesClear(sparseSdf.minTiles,x,x1,y,y1,0,false),clearBump=fieldTilesClear(bumpTiles,x,x1,y,y1,.1,true);
+ if(!clearSdf&&!clearBump)continue;
+ clears++;
+ for(const px of [x,(x+x1)/2,x1])for(const py of [y,(y+y1)/2,y1]){
+   if(clearSdf)assert.ok(sdfAt(sparseSdf,px,py)>=0);
+   if(clearBump)assert.ok(gridAt(sparseBump,px,py,0)<=.1);
+ }
+}
+assert.ok(clears>2000,'exercise clear regions in both grids');
 for(let n=0;n<160000;n++){const b={x:rand()*16.54,y:rand()*8.07,th:(rand()-.5)*Math.PI*8,hx:.1+rand()*.6,hy:.1+rand()*.6},r=.01+rand()*.2;
  let x=b.x+(rand()-.5)*5,y=b.y+(rand()-.5)*5;
  if(n%4===0){const c=Math.cos(b.th),s=Math.sin(b.th),u=b.hx+r+(n%3-1)*Number.EPSILON,v=(rand()*2-1)*b.hy;x=b.x+u*c-v*s;y=b.y+u*s+v*c;}
@@ -48,5 +72,5 @@ for(let n=0;n<300;n++){
  RS.hb=Array.from({length:n%75},()=>({hx:rand()-.4,hy:rand()*.8-.4,hz:.25+rand()*.58}));
  assert.deepEqual(netField(z),referenceNet(z),'net support geometry at trial '+n);
 }
-assert.ok(contacts>5000);console.log('PASS exact collision hot paths:',field,'field samples,',bumper,'bumper queries,',contacts,'contacts and 300 net piles ERRORS []');
+assert.ok(contacts>5000);console.log('PASS exact collision hot paths:',field,'field samples, 12000 tiled queries,',bumper,'bumper queries,',contacts,'contacts and 300 net piles ERRORS []');
 `,ctx);

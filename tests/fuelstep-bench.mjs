@@ -27,6 +27,7 @@ if (scope === 'shared') Object.assign(reference, {
   fieldPointDepth: section('function fieldPointDepth(', 'const sdfAt='),
   netField: section('function netField(', '// lowest overhead obstacle'),
   collideBotSDF: section('function collideBotSDF(', '/* ---------- bump terrain:'),
+  limitIntakeMotion: section('function limitIntakeMotion(', '/* intake / outpost / shooting control'),
   terrainSolve: section('function terrainSolve(', '/* ---------------- field geometry'),
   stepHopper: section('function stepHopper(dt)', '/* An enclosed pile'),
 });

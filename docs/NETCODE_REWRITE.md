@@ -456,3 +456,39 @@ numerical checks also passed after the main update.
 
 The tail measurements varied. Actual laptop FPS, real-room performance, and the effect on fallback frequency still
 need a device run. The branch is for GitHub only. No deployment or service changes are part of this work.
+
+### Field collision broadphase follow-up (November 18, 2026)
+
+A new Chromium CPU profile on `ab08164` attributed 10.6% of sampled physics time to swept intake checks and 6.0%
+to bumper outline queries. Both were still looking up detailed field distances for positions that had clear space.
+The field loader now summarizes obstacle distance and bump height over 8×8-cell tiles. Each bound includes the
+interpolation cells on its border. A clear region can skip those reads, while nearby, off-grid, or unclassified
+regions still use the original interpolated contact test and its existing tolerances.
+
+The intake solver can use a conservative box around the sampled geometry at each swept pose to discard field work
+for an entirely clear pose. The solver retains the same sweep times, fuel checks and exact contact tests near other
+robots. Bumper and hopper wall queries use the same tile bounds to avoid interpolation where the distance is safely
+above their contact thresholds. Each summarized field layer takes about 22 KiB, shared by all users of that layer.
+
+The [alternating benchmark](../tests/fuelstep-bench.mjs) compares the original `ab08164` collision functions with
+the optimized functions in the same browser. Six mixed 5829/9995 robots run with 456 fuel and inputs arriving 1–7 frames late. Every run
+finishes with checksum `57baa08f`, 137 rewinds, 521 replayed frames and zero expired inputs. To reproduce, run
+`node tests/fuelstep-bench.mjs dist ab08164 shared` against the new build. The recorded duration excludes rendering
+and transport. The benchmark allows an uncapped batch, while the live room still limits replay work per display frame.
+
+| Measurement | `ab08164` runs | Optimized runs | Change in mean |
+| --- | --- | --- | --- |
+| Time per simulated frame | 14.34, 13.26 ms | 13.20, 12.27 ms | 7.7% lower |
+| 95th-percentile replay batch | 117.6, 115.1 ms | 107.1, 98.9 ms | 11.5% lower |
+
+These measurements are for simulator build `226644b4fbfa`. Two earlier runs measured 8.3% and 22.3% less time
+per simulated frame. The highest baseline timing varied, so use the final comparison for the performance estimate.
+
+Numerical checks covered 12,000 tiled clearance queries, including tile corners and a thin occupied cell.
+Intake deployment stopped at a wall and at another robot, then resumed on clearing the obstruction. Bump crossing,
+intake-to-wall and robot contacts, both dense-pile modes, and the fuel and hopper numerical checks passed. The long
+six-driver regression used 217 rewinds and matched `39c57281` with and without delayed inputs. Real-room FPS and
+fallback frequency still need device measurements. This change is on the GitHub fuel-pile branch only.
+
+The branch incorporates main’s later changelog and first-pass verification from `cc2ca15`. The updated build
+`1895cfc31709` also passed the intake obstacle and dense snapshot checks with the same simulator source.

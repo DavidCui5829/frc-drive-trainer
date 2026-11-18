@@ -6,9 +6,10 @@ try{
  await page.addInitScript(robot=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot,field:'rebuilt',askedName:true,quality:'low',autoMode:'off'}));},robot);await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  const R=await page.evaluate(()=>{paused=true;closeMenu();CDOWN.t=0;balls=[];const P=player,keep={sdfT:FMAP.sdfT,minz:FMAP.minz,top:FMAP.top},N=FMAP.NX*FMAP.NY,wall=new Float32Array(N),xWall=8.55;
   for(let j=0;j<FMAP.NY;j++)for(let i=0;i<FMAP.NX;i++)wall[j*FMAP.NX+i]=xWall-(16.67-(i+.5)*FMAP.RES);
+  wall.minTiles=fieldTiles(wall,false);
   const reset=()=>{Object.assign(P,{x:8,y:4,th:0,vx:0,vy:0,w:0,tz:0,pitch:0,roll:0});resetMech();hopClear();RS.want=true;updateApp();},run=n=>{for(let i=0;i<n;i++){simTime+=.02;stepMech(.02);}},result={};
   try{FMAP.sdfT=wall;FMAP.minz=new Uint16Array(N);FMAP.top=new Uint8Array(N).fill(200);reset();run(100);result.wall={deploy:RS.deploy,x:P.x,y:P.y,blocked:RS.motionBlocked};run(150);result.wall.after=RS.deploy;
-    FMAP.sdfT=new Float32Array(N).fill(9);run(100);result.freed={deploy:RS.deploy,x:P.x,y:P.y};
+    FMAP.sdfT=new Float32Array(N).fill(9);FMAP.sdfT.minTiles=fieldTiles(FMAP.sdfT,false);run(100);result.freed={deploy:RS.deploy,x:P.x,y:P.y};
     reset();CDOWN.t=2;run(50);result.disabled={deploy:RS.deploy,push:RS.push,rollers:RS.rollersOn};CDOWN.t=0;run(100);result.enabled=RS.deploy;
     reset();FMAP.sdfT=wall;AM.on=true;AM.slapT=1;AM.slapRate=1/.28;AM.roll=true;AM.push='ext';run(100);result.auto={deploy:RS.deploy,blocked:RS.motionBlocked};AM.on=false;
   }finally{Object.assign(FMAP,keep);CDOWN.t=0;AM.on=false;}
