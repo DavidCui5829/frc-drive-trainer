@@ -1387,10 +1387,26 @@ function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return nu
   for(const t of pr){const i=i0*3,x=t[i]+(t[i+3]-t[i])*w,y=t[i+1]+(t[i+4]-t[i+1])*w,h=t[i+2]+(t[i+5]-t[i+2])*w;if(h<=TRENCH_CLEAR)continue;
     const lx=tur?tx+x*ca-y*sa:x,ly=tur?ty+x*sa+y*ca:y,key=Math.round(lx/.025)*10000+Math.round(ly/.025),old=cells.get(key);if(old&&old[2]>=h)continue;const row=old||(pool[n]||(pool[n]=[0,0,0]));row[0]=lx;row[1]=ly;row[2]=h;if(!old){cells.set(key,row);out[n++]=row;}}
   out.length=n;RS.hoodPoints={pr,u,a,tx,ty,points:out,pool,cells};return out;}
+// Signed distance supplies a wall normal before the panel centre enters an occupied cell. Sample the
+// obstacle side of the face for its height, so interpolation with empty space cannot toggle contact.
+function fieldWallSpan(map,x,y,z0,z1,d){
+  const overlaps=(px,py)=>{
+    const i=Math.floor((16.67-px)/FMAP.RES),j=Math.floor((8.235-py)/FMAP.RES);
+    if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return false;
+    const k=j*FMAP.NX+i;
+    return FMAP.minz[k]/1000<z1&&(!FMAP.top||FMAP.top[k]/100>z0);
+  };
+  if(overlaps(x,y))return true;
+  const [gx,gy]=sdfGrad(map,x,y),length=Math.hypot(gx,gy);
+  if(length<1e-6)return false;
+  // The nearest occupied cell can be on either side of a grid corner. Probe only within one cell of the face.
+  const edge=Math.max(0,d),nx=gx/length,ny=gy/length,half=FMAP.RES*.5;
+  return overlaps(x-nx*(edge+half),y-ny*(edge+half))||overlaps(x-nx*(edge+2*half),y-ny*(edge+2*half));
+}
 function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(FMAP.sdfP.h-bodyHeight())>1e-4)FMAP.sdfP=buildSDF(bodyHeight());   // an import's body height measured from its CAD after its map was built
   const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
-  const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),sp=Math.sin(b.pitch||0),sr=Math.sin(b.roll||0),cz=Math.sqrt(Math.max(0,1-sp*sp-sr*sr)),bz=b.tz||0;let wallTop=0;
+  const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),bz=b.tz||0;let wallTop=0;
   /* wall heights level and from the robot's base, as its body is: braking tips the robot a fraction of a degree, and the tilt lifted 9128's slid-out
      hopper walls (cut to the trench height) a few mm into the trench bar, which then shoved the robot back out from under it */
   for(const [x,y,z0,z1] of wallPts)wallTop=Math.max(wallTop,z1);   // from the robot's own base, as its body height is (a 5 mm floor plate in the trench lifted 9128's walls over 0.565 and the bar threw it back and forth)
@@ -1399,42 +1415,53 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   const jam=b.barJam&&b.barJam.size&&FMAP.sdfH?b.barJam:null;   // an enclosed pile jammed against a bar (barJamAdd)
   if(!jam&&sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
   const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
-  const ep=edgePoints(b),nEdge=ep.length,pts=b.app?ep.concat(appPoints(b)):ep;
-  /* foam bumpers give about a centimetre against a rigid field element (a robot 0.99 m wide passes the 0.99 m gap behind the tower);
-     only the bumper outline, not an intake or other parts */
-  const GRID_GIVE=0.01,BUMP_GIVE=GRID_GIVE+0.01;   // the 2 cm grid stands an obstacle about a centimetre proud of its CAD face (every part); bumpers squish a centimetre more   // the 2 cm field grid also stands walls ~1.5 cm proud of the CAD face (lowest point in a cell)
-  // outline points within a 3 mm skin of the field count for where a flat side's push lands (not for how deep it is): a side a
-  // hair off parallel had only its far end inside the wall, so the push landed on that corner and rocked the robot along the wall
-  const SKIN=0.003;let raw=9;for(let i=0;i<pts.length;i++){const [lx,ly]=pts[i],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d0=sdfAt(sd,px,py);if(d0<raw)raw=d0;const d=d0+(i<nEdge?BUMP_GIVE:GRID_GIVE);if(d<SKIN)pen.push([d,lx,ly,sd]);}
-  if(raw<0.004)b.fieldT=simTime;   // up against the field (the referee's pins): by the field's own surface, not how far the bumpers give
-  // A hopper wall is a thin, elevated solid. Keep its open interior empty, and allow it over lower obstacles and
-  // under higher bars. The field's min/top maps provide the vertical overlap; the SDF provides a stable normal.
+  // Keep the grid clearance (and the bumper's foam give) in both the contact test and the correction.
+  const GRID_GIVE=.01,BUMP_GIVE=.02,SKIN=.003;
+  let raw=9;
+  const outline=(pts,give,weak)=>{for(const [lx,ly] of pts){
+    const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d=sdfAt(sd,px,py);raw=Math.min(raw,d);
+    if(d+give<SKIN)pen.push([d+give,lx,ly,sd,give,undefined,undefined,weak]);
+  }};
+  outline(edgePoints(b),BUMP_GIVE,false);
+  if(b.app)outline(appPoints(b),GRID_GIVE,true);
+  if(raw<.004)b.fieldT=simTime;
+  // Elevated hopper walls still overlap only obstacles at their actual height.
   if(wallSd)for(const [lx,ly,lo,hi,r] of wallPts){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+lo,z1=bz+hi;
-    if(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0))continue;
-    const d=sdfAt(wallSd,px,py)-r;if(d<0)pen.push([d,lx,ly,wallSd,r,z0,z1]);}
+    const d=sdfAt(wallSd,px,py);
+    if(d-r<SKIN&&fieldWallSpan(wallSd,px,py,z0,z1,d))pen.push([d-r,lx,ly,wallSd,-r,z0,z1,true]);}
   if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
-  // raised hood: its points above 0.565 m hit the trench roof (and anything under 0.62 m above that height)
-  if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH]);}}
-  if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[4]!=null?'wall':'edge']);   // test hook
-  if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);if(pen[0][0]>=0)return;b.fieldT=simTime;const done=[];
-  /* a side lying flat on a wall touches it at many outline points: those on one face (same map, within 1.2 m: a whole side, normals
-     within 25 degrees) are pushed as one, at their depth-weighted centre and the deepest one's depth. Picking the deepest
-     single points made the push jump between a corner and a point along the side every few ms, and the robot twitched
-     against the wall (0.7-1.9 rad/s kicks, any robot sliding along a wall) */
-  {const c0=Math.cos(b.th),s0=Math.sin(b.th),W=q=>[b.x+q[1]*c0-q[2]*s0,b.y+q[1]*s0+q[2]*c0],N=q=>{if(q[8])return q[8];const w=W(q),g=sdfGrad(q[3],w[0],w[1]),l=Math.hypot(g[0],g[1])||1;return q[8]=[g[0]/l,g[1]/l,w];},used=new Uint8Array(pen.length),M=[];
-    for(let i=0;i<pen.length;i++){if(used[i])continue;const p=pen[i];used[i]=1;if(p[4]!=null||p[3]===FMAP.sdfTr){M.push(p);continue;}const [gx,gy,wp]=N(p);let sw=SKIN-p[0],sx=p[1]*sw,sy=p[2]*sw;
-      for(let j=i+1;j<pen.length;j++){if(used[j])continue;const q=pen[j];if(q[3]!==p[3]||q[4]!=null)continue;const [hx,hy,wq]=N(q);if(Math.hypot(wq[0]-wp[0],wq[1]-wp[1])>1.2||hx*gx+hy*gy<0.9)continue;used[j]=1;const w=SKIN-q[0];sw+=w;sx+=q[1]*w;sy+=q[2]*w;}
-      M.push([p[0],sx/sw,sy/sw,p[3],undefined,undefined,undefined,true]);}
-    pen.length=0;pen.push(...M);}
-  for(const [d0,lx,ly,sdx,r0,z0,z1,merged] of pen){if(done.length>=3)break;const c2=Math.cos(b.th),s2=Math.sin(b.th),px=b.x+lx*c2-ly*s2,py=b.y+lx*s2+ly*c2;
-    if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<0.12))continue;
-    if(r0&&(gridAt(FMAP.minz,px,py,65535)/1000>=z1||(FMAP.top&&gridAt(FMAP.top,px,py,0)/100<=z0)))continue;
-    const d=merged?Math.min(d0,sdfAt(sdx,px,py)):sdfAt(sdx,px,py)-(r0||0);if(d>=0)continue;
-    const g=sdfGrad(sdx,px,py),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;
-    // the hood against the trench roof stops the robot's motion into it but never shoves the robot out (at most 8 cm/s of
-    // correction): the hood is what gives way (stepMech pushes it down), so a robot turning or raising its hood next
-    // to the trench does not jump sideways
-    const hoodHit=sdx===FMAP.sdfTr;hit(b,impulseStatic(b,px,py,g[0]/gl,g[1]/gl,hoodHit?Math.min(-d,2e-5):-d,hoodHit?0:0.12,0.35));done.push([px,py]);}
+  if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd,0]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH,0]);}}
+  if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[5]!=null?'wall':'edge']);
+  if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);if(pen[0][0]>=0)return;b.fieldT=simTime;
+  // A face shares one impulse instead of independently kicking each corner. Apply that impulse at the
+  // centre of contact, but measure clearance at the deepest real sample after earlier corrections.
+  const used=new Uint8Array(pen.length),faces=[];
+  const normal=p=>{if(p[10])return p[10];const x=b.x+p[1]*c-p[2]*s,y=b.y+p[1]*s+p[2]*c,g=sdfGrad(p[3],x,y),l=Math.hypot(g[0],g[1])||1;return p[10]=[g[0]/l,g[1]/l,x,y];};
+  for(let i=0;i<pen.length;i++){
+    if(used[i])continue;
+    const p=pen[i];used[i]=1;
+    if(p[3]===FMAP.sdfTr){faces.push(p);continue;}
+    const [nx,ny,px,py]=normal(p);let w=SKIN-p[0],sx=p[1]*w,sy=p[2]*w;
+    for(let j=i+1;j<pen.length;j++){
+      const q=pen[j];if(used[j]||q[3]!==p[3]||q[4]!==p[4]||q[5]!==p[5]||q[6]!==p[6]||q[7]!==p[7])continue;
+      const [qx,qy,x,y]=normal(q);
+      if(Math.hypot(x-px,y-py)>1.2||qx*nx+qy*ny<.9)continue;
+      used[j]=1;const weight=SKIN-q[0];w+=weight;sx+=q[1]*weight;sy+=q[2]*weight;
+    }
+    faces.push([p[0],sx/w,sy/w,p[3],p[4],p[5],p[6],p[7],p[1],p[2]]);
+  }
+  const done=[];
+  for(const [,lx,ly,map,give,z0,z1,weak,dx=lx,dy=ly] of faces){
+    if(done.length>=3)break;
+    const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,x=b.x+dx*c-dy*s,y=b.y+dx*s+dy*c;
+    if(done.some(q=>Math.hypot(q[0]-px,q[1]-py)<.12))continue;
+    const rawDistance=sdfAt(map,x,y),d=rawDistance+give;if(d>=0)continue;
+    if(z0!=null&&!fieldWallSpan(map,x,y,z0,z1,rawDistance))continue;
+    const g=sdfGrad(map,x,y),gl=Math.hypot(g[0],g[1]);if(gl<1e-6)continue;
+    const hoodHit=map===FMAP.sdfTr;
+    hit(b,impulseStatic(b,px,py,g[0]/gl,g[1]/gl,hoodHit?Math.min(-d,2e-5):-d,weak||hoodHit?0:.12,weak ? .18 : .35));
+    done.push([px,py]);
+  }
 }
 
 /* ---------- bump terrain: rigid robot resting on its wheels, belly pan and bumpers ----------
@@ -1822,10 +1849,20 @@ const PINNED=[];
 const PIN_SQ=0.03,PIN_MU=0.03;
 function collidePinned(b){for(const o of PINNED){if(o.st!=='floor')continue;const r=circleVsBot(b,o.x,o.y,BALL_R);if(r&&r.pen>PIN_SQ)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}
 function collideBot(b){
-  const co=Math.cos(b.th),si=Math.sin(b.th),cs=RobotContacts.outlinePoints(b).map(([x,y])=>[b.x+x*co-y*si,b.y+x*si+y*co]);
-  if(FM==='rebuilt'){for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}collideBotSDF(b);collidePinned(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
-  // walls
-  for(const [px,py] of cs){for(const ed of boundaryEdges){const d=(px-ed.p[0])*ed.nx+(py-ed.p[1])*ed.ny;if(d<0){hit(b,impulseStatic(b,px,py,ed.nx,ed.ny,-d,0.12,0.35));}}}
+  const co=Math.cos(b.th),si=Math.sin(b.th),outline=RobotContacts.outlinePoints(b),reach=b.contactReach||Math.hypot(b.hx,b.hy);
+  for(const ed of boundaryEdges){
+    const centre=(b.x-ed.p[0])*ed.nx+(b.y-ed.p[1])*ed.ny;
+    if(centre>=reach)continue;
+    const nx=ed.nx*co+ed.ny*si,ny=-ed.nx*si+ed.ny*co;
+    let d=Infinity;for(const [x,y] of outline)d=Math.min(d,centre+x*nx+y*ny);
+    if(d>=0)continue;
+    let lx=0,ly=0,n=0,weak=true;
+    for(const [x,y] of outline){if(centre+x*nx+y*ny>d+.003)continue;lx+=x;ly+=y;n++;
+      if(Math.abs(x)<=b.hx&&Math.abs(y)<=b.hy)weak=false;}
+    lx/=n;ly/=n;
+    hit(b,impulseStatic(b,b.x+lx*co-ly*si,b.y+lx*si+ly*co,ed.nx,ed.ny,-d,weak?0:.12,weak ? .18 : .35));
+  }
+  if(FM==='rebuilt'){collideBotSDF(b);collidePinned(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
   const c=Math.cos(b.th),s=Math.sin(b.th);
   for(const raw of staticPolys){
     const pts=raw;
@@ -6644,7 +6681,7 @@ const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 // Every iOS browser is WebKit. A mixed room plays with host snapshots from the start instead of failing mid-match.
 const SIM_ENGINE=(()=>{const ua=navigator.userAgent||'';if(/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)return 'webkit';
   if(/Firefox\//.test(ua))return 'gecko';if(/Chrome\/|Chromium\//.test(ua))return 'blink';if(/Safari\//.test(ua))return 'webkit';return 'other';})();
-const NET_RB_CAP=9;   // Bumper constraints participate in every floor-fuel contact pass.
+const NET_RB_CAP=10;   // Stable field contacts and yielding intake assemblies.
 const PEERJS_URLS=['https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js','https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'],NET_MAX=6,NET_V=9;
 // STUN finds each computer's public address; relays (TURN) come from the site (/api/turn: Turnix, then ExpressTURN). PeerJS's own
 // public relays were shut down (their hosts no longer resolve), so there is no built-in relay

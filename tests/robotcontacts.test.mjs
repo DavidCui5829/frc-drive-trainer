@@ -24,6 +24,22 @@ const P={height:.55,frameHX:.34,frameHY:.34,hop:{x1:.34,y0:-.31,y1:.31,floor:.2,
 a=bot(0,0);a.hx=a.hy=.44;a.frameHX=a.frameHY=.34;a.app=null;C.update(a,P,{deploy:0,slide:1});assert.ok(a.parts.some(p=>p.kind==='hopperFront'&&p.x1>.64));assert.equal(a.parts.filter(p=>p.kind.startsWith('hopper')).length,3);const retained=a.parts;assert.equal(C.update(a,P,{deploy:0,slide:1}),retained,'unchanged contacts reuse shape arrays');
 const walls=C.wallPoints(a),outline=C.outlinePoints(a);assert.equal(C.wallPoints(a),walls);assert.equal(C.outlinePoints(a),outline);assert.ok(outline.some(([x])=>x>.64));assert.ok(walls.length>30&&walls.every(p=>p[0]>.63||Math.abs(p[1])>.30),'only physical U-walls get SDF samples');assert.ok(walls.every(p=>p[2]===.3&&p[3]===.53));
 b=bot(.82,0);b.parts=[box(.2,.2,.32,.5)];assert.ok(C.contact(a,a.parts.find(p=>p.kind==='hopperFront'),b,b.parts[0]));C.update(a,P,{deploy:0,slide:0});assert.ok(!a.parts.some(p=>p.kind.startsWith('hopper')));
+// Only the chassis attached to a weaker appendage moves during a rigid-to-intake contact.
+const intake=C.rect('intake',.37,.63,-.32,.32,.03,.30),bumper=C.rect('bumper',-.40,.40,-.40,.40,.03,.16);
+for(const swap of [false,true]){
+  const driver=Object.assign(bot(0,0),{vx:3,parts:[bumper,intake]}), parked=Object.assign(bot(1.02,0),{parts:[bumper]});
+  if(swap)C.collide(parked,driver);else C.collide(driver,parked);
+  near(parked.x,1.02);near(parked.vx,0);near(parked.w,0);near(driver.vx,0);
+  assert.ok(driver.x<-.0099);
+}
+const rigid=Object.assign(bot(0,0),{vx:3,parts:[bumper]}),flex=Object.assign(bot(1.02,0,Math.PI),{parts:[bumper,intake]});
+C.collide(rigid,flex);near(rigid.x,0);near(rigid.vx,3);assert.ok(flex.x>1.0299&&flex.vx>2.99,'a chassis drives the intake owner back');
+const local=Object.assign(bot(0,0),{vx:3,parts:[bumper,intake]}),remote=Object.assign(bot(1.02,0),{parts:[bumper]});
+C.collide(local,remote,{positionOnly:true});near(remote.x,1.02);near(local.vx,3);assert.ok(local.x<-.0099,'snapshot prediction cannot move the other robot with an intake');
+const opposed=Object.assign(bot(1.25,0,Math.PI),{parts:[bumper,intake],contactReach:.72});local.x=0;local.contactReach=.72;C.collide(local,opposed);
+near(opposed.x,1.25);near(opposed.vx,0);assert.ok(local.x<-.0099,'an advancing intake also yields to a stationary intake');
+C.update(a,P,{deploy:1,slide:1});
+assert.ok(a.parts.filter(p=>p.kind.startsWith('hopper')).every(p=>p.weak),'protruding sliding hopper panels yield with the intake');
 // Seeded varied masses, rotations and contact offsets: contacts must be symmetric, remove overlap, conserve linear
 // momentum, and never add kinetic energy through the friction/restitution solver.
 let seed=5829;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296,energy=p=>p.m*(p.vx*p.vx+p.vy*p.vy)/2+p.I*p.w*p.w/2;
