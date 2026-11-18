@@ -64,3 +64,9 @@ at 64-65 ms; ends where the host has it), netroomdeadline, kbramp, netroomsix, n
 intakebounce, intakeobstacles, feed9995, intakecontact, rbroom 30 1, netrollbackserver, netsnapshotpile, snapshotfuel,
 slapstandin, stressroom. A/B bench vs `ee1bd9a`: before 18.8 / 19.2 ms, after 18.3 / 17.9 ms (about -5 % here; Codex
 measured -13.6 %), identical hash `5cd1af53`.
+
+## Codex `f4bdb70` (control delivery: send before replay, host relays new transitions) - Claude's half
+Reviewed the net_rollback_room.js diff (relay uses the host journal, revision and acks; `NetRollback.same` is exported).
+Passed: netroomdeadline, netinputbuffer, netmechlead.test, netstate, netmechlead, rbroom 30 1, rbroom 20 3 (CPU guard), netrollbackserver,
+rbversion, rbmixed, slapstandin, netroomsix, netsnapshotpile, snapshotfuel, stressroom, and the jittery link
+(`J1_LAG=300-900 J1_RX_LAG=800`): both pages in rollback for the whole match, 0 mismatches, 27 recoveries, 18/18 frames identical.
