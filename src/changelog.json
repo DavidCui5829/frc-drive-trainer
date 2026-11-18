@@ -3,6 +3,7 @@
   "date": "2026-11-18",
   "title": "Smoother fuel piles",
   "items": [
+   "Rollback rooms: saving each moment of the match (needed to rewind when a driver's controls arrive late) now takes about half the time, so slower computers have a little more room before they fall back to host snapshots.",
    "Server rooms with a community robot (for example 9128): rollback no longer fails with \"could not synchronize\". When a driver switched robot in the room, the host measured that robot's intake pivot on the robot it had before, so the host and the driver disagreed about the robot. The host now measures it on the robot's own model, which also puts its intake in the right place on the host during the match.",
    "Online with mixed browsers (Chrome or Edge with Firefox or Safari, or any iPhone/iPad): the room now plays with host snapshots from the start. Different browsers do the physics math slightly differently, so rollback would drift out of sync and switch over mid-match.",
    "If a computer does fall out of sync, the message now says so plainly (whose game, and that the match goes on with host snapshots).",

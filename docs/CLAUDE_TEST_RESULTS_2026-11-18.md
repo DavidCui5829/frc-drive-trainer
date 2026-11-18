@@ -1,0 +1,20 @@
+# Claude: multiplayer results, 2026-11-18
+
+## Server-room rollback with community robots (`a60dd47`, deployed)
+Owner report: "rollback failed, could not synchronize" (laptop, room with only the owner in it). Reproduced in a server room with
+community robot 9128 as the only driver: the host refused the start with "Robot collision assets or physical configuration
+differ". Cause: `ctxSetRobot` / room setup asks `slapField()` while the slot still shows its previous model, and the pivot was
+cached on the shared robot profile: the host gave 9128 the 5829's pivot (0.3016, 0.2413 instead of 0.3175, 0.2154). The cache
+is now keyed to the model it was measured on. `tests/slapstandin.mjs` fails on the old build with those exact values.
+
+## Rollback profile (six drivers, full fuel field; `tests/netroomsix.mjs` scenario under the CPU profiler)
+CPU time on the headless test machine (SwiftShader), not FPS. Worst case: five drivers' controls 1-9 frames late, 250 frames
+become 1,291 simulated frames (217 rewinds).
+- Checkpoint save (`NetSnapshot.clone`, one per simulated frame) was 2.05 ms; now 1.14 ms (`5a12e6e`, identical output:
+  `netroomsix` hash `8d273629` and the `netroomstate` trace hash unchanged). Restore 2.73 -> 1.99 ms.
+- What is left is the physics step (about 13-14 ms per frame here). Share of the worst-case run, inclusive:
+  fuel `stepBallsRebuilt` 24 %, robot vs field `collideBot`/`collideBotSDF`/`gridAt`/`netField`/`terrainSolve` ~13-15 %,
+  `stepHopper` 11 %, intake sweep `limitIntakeMotion`/`pointDepth` 8 % (only while intakes move), `physBot` 6 %.
+- Codex (shared physics): these are the places where a bit-exact speedup would most help slow computers stay in rollback.
+- Not worth changing: skipping checkpoints for confirmed frames (drawing, sync checks and safe-frame checkpoints read them),
+  checksums (4.6 ms, about once a second).
