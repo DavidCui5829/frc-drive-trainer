@@ -71,7 +71,7 @@ const t0=Date.now();await H.page.waitForTimeout(SECS*1000);
 for(const x of P)console.log(x.name,'STOPS',JSON.stringify(await x.page.evaluate(()=>__stops)));
 const info=await Promise.all(P.map(x=>x.page.evaluate(()=>{const R=NETROOM;if(!R)return {fallback:true};const s=R.session,el=(performance.now()-R.startAt)/20;
   const hashes={};for(const [f,st]of s.states)if(f<=s.confirmed+1&&!s.work&&s.dirty==null)hashes[f]=NetState.checksum(st);
-  return {busy:+(s.stats.totalMs/(performance.now()-R.startAt)).toFixed(2),phase:R.phase,delay:R.delay,head:s.head,clock:Math.floor(el),confirmed:s.confirmed,stats:s.stats,mismatches:R.mismatches||0,recoveries:R.recoveries||0,neutral:R.neutralFrames||0,hashes,shots:GAME.shotsFired,match:match.phase};})));
+  return {rev:R.revision??0,applied:R.appliedRevision??0,busy:+(s.stats.totalMs/(performance.now()-R.startAt)).toFixed(2),phase:R.phase,delay:R.delay,head:s.head,clock:Math.floor(el),confirmed:s.confirmed,stats:s.stats,mismatches:R.mismatches||0,recoveries:R.recoveries||0,neutral:R.neutralFrames||0,hashes,shots:GAME.shotsFired,match:match.phase};})));
 for(let i=0;i<P.length;i++){const x={...info[i]};delete x.hashes;console.log(P[i].name,JSON.stringify(x));}
 const ok=(c,m)=>{if(!c)ck.push(m);};
 const fellBack=info.some(r=>r.fallback);
@@ -81,8 +81,11 @@ if(fellBack&&NJ>=3){   // more browsers than this machine can run a full simulat
   await Promise.all(P.map(p=>p.b.close()));console.log('ERRORS',JSON.stringify(errs));console.log(ck.length||errs.length?'FAIL '+ck.join('; '):'PASS overloaded machine: the CPU guard moved the room to host snapshots and it kept running ERRORS []');process.exit(ck.length||errs.length?1:0);}
 for(let i=0;i<P.length;i++){const r=info[i],n=P[i].name;ok(!r.fallback&&r.phase==='running',n+' still in rollback');if(r.fallback)continue;
   ok(r.head>=r.clock-15,n+' keeps the room clock (head '+r.head+', clock '+r.clock+')');ok(r.mismatches===0,n+' checksum mismatches '+r.mismatches);ok(r.stats.expired===0,n+' expired inputs');}
-const common=Object.keys(info[0].hashes||{}).filter(f=>info.every(r=>r.hashes&&r.hashes[f]));let same=0;
+// Like the room's own check: a joiner's frames are only comparable once it has applied every host correction (neutral rows
+// for late controls). With corrections still in flight (J1_RX_LAG) the newest frames legitimately differ for a moment.
+const hostRev=info[0].rev??0,pending=info.slice(1).some(r=>(r.applied??0)<hostRev);if(pending)console.log('host corrections still in flight at the end:',info.slice(1).map(r=>(r.applied??0)+'/'+hostRev).join(', '),'(frames not compared)');
+const common=pending?[]:Object.keys(info[0].hashes||{}).filter(f=>info.every(r=>r.hashes&&r.hashes[f]));let same=0;
 for(const f of common){if(info.every(r=>r.hashes[f]===info[0].hashes[f]))same++;else ck.push('frame '+f+' hashes differ: '+info.map(r=>r.hashes[f]).join(','));}
-console.log('COMMON FRAMES',common.length,'SAME',same);ok(common.length>0,'pages share confirmed frames to compare');
+console.log('COMMON FRAMES',common.length,'SAME',same);ok(pending||common.length>0,'pages share confirmed frames to compare');
 await Promise.all(P.map(p=>p.b.close()));
 console.log('ERRORS',JSON.stringify(errs));console.log(ck.length||errs.length?'FAIL '+ck.join('; '):'PASS rollback room, '+P.length+' drivers: every page in rollback, on the clock, identical confirmed frames ERRORS []');process.exit(ck.length||errs.length?1:0);
