@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-19",
+  "title": "Fewer out-of-sync rooms",
+  "items": [
+   "Online rollback rooms: fixed a cause of \"got out of sync\" for a driver on a slow or busy computer. When the room re-synced that computer, it could read the stick again for moments it had already sent, so the host and that driver disagreed about the driver's own controls (for example, a key released just after). Every control a computer sends now stays exactly as sent.",
+   "When a rollback room does go out of sync, its message now names the first difference it found, which makes the next report much easier to track down."
+  ]
+ },
+ {
   "date": "2026-11-18",
   "title": "Smoother fuel piles",
   "items": [

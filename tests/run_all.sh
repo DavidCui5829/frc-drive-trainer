@@ -12,6 +12,7 @@ unit tests/runner.test.mjs || fail=1
 unit tests/robotsubmit.test.mjs || fail=1
 unit tests/cfedge.test.mjs || fail=1
 unit tests/kbramp.test.mjs || fail=1
+unit tests/netroomrecoverheld.test.mjs || fail=1
 unit tests/cadquality.mjs || fail=1
 unit tests/cadimportgeometry.test.mjs || fail=1
 unit tests/fuelview.test.mjs || fail=1

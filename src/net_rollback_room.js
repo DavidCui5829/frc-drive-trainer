@@ -19,11 +19,20 @@ function netRoomSample(R){if(R.home.ghost)return;useCtx(R.home);
   // The wall clock drives catch-up, but only the simulated head may advance the local input journal.
   const until=R.session.head+R.delay;
   for(;R.nextSample<=until;R.nextSample++){
-    // Poll into a journal, not into live physics before the stamped frame takes effect.
-    const previous={...stick},flags=[RS.want,RS.shoot,RS.eject,RS.retract];let value;
-    try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
-    finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
-    R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:value);}}
+    const f=R.nextSample,id=R.home.netId;
+    // A frame sampled (and sent) before a checkpoint recovery keeps that value: the host may already hold it, so
+    // polling the stick again for the same frame would give the two pages different controls (found live 2026-11-19).
+    let value=R.held?.get(f);
+    if(value)R.held.delete(f);
+    else{// Poll into a journal, not into live physics before the stamped frame takes effect.
+      const previous={...stick},flags=[RS.want,RS.shoot,RS.eject,RS.retract];
+      try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
+      finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
+      if(document.hidden)value=[...NetRollback.ZERO];}
+    R.session.submit(id,f,value);
+    // Every committed own input, beyond the journal's history: recovery restores from this, never from a fresh poll.
+    const kept=R.session.inputs.get(id)?.get(f),log=R.ownLog||(R.ownLog=new Map());log.set(f,kept?[...kept]:value);
+    if(log.size>4*R.session.history+64)for(const k of log.keys()){if(k<f-4*R.session.history)log.delete(k);else break;}}}
 function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));R.profiles=new Map(SPLIT.c.map(c=>[c.netId,c.RP]));R.interiors=new Map(SPLIT.c.map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.order=[...SPLIT.c].sort((a,b)=>a.netId-b.netId);R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:()=>netRoomSample(R),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=R.order;
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
@@ -215,16 +224,20 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
   else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));window.__rbDiff={f:d.f,diff:R.diff,host:d.wire,mine:R.firstMismatch.wire};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){if(!Number.isSafeInteger(d.rv)||d.rv<0)return true;R.checks.set(d.f,{hash:d.hash,revision:d.rv});while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
   else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;
-      const pending=[...R.session.inputs.get(ONL.me)].filter(([f])=>f>=d.f&&f<=d.f+2*R.session.history);
+      // Everything this page already committed from the checkpoint on (the journal, then the longer own log), at ANY
+      // distance: frames past the reset session's window are held and replayed by netRoomSample, never polled again.
+      const pending=new Map([...R.session.inputs.get(ONL.me)].filter(([f])=>f>=d.f));
+      for(const [f,v]of R.ownLog||[])if(f>=d.f&&!pending.has(f))pending.set(f,v);
       const state=NetState.unpack(d.wire);R.session.reset(d.f,state,d.base,{discardInputs:true});R.acks.clear();R.appliedRevision=d.rv;R.deferredAcks=null;R.recoveryPending=0;
       for(const [id,rows]of Array.isArray(d.inputs)?d.inputs.slice(0,6):[])if(R.session.players.includes(id)&&Array.isArray(rows))for(const row of rows.slice(0,64))if(Array.isArray(row)&&row.length===11)R.session.submit(id,row[0],row.slice(1));
       // A command sent before recovery can still be travelling to the host. Restore its original value
       // wherever the checkpoint has no authoritative row, so a retransmission cannot disagree with it.
-      const own=R.session.inputs.get(ONL.me);
-      for(const [f,v] of pending)if(!own.has(f))R.session.submit(ONL.me,f,v);
+      const own=R.session.inputs.get(ONL.me),edge=d.f+2*R.session.history;R.held=new Map();
+      for(const [f,v] of [...pending].sort((a,b)=>a[0]-b[0]))if(!own.has(f)){if(f<=edge)R.session.submit(ONL.me,f,v);else R.held.set(f,v);}
       // The old local journal may have expired ahead of this confirmed checkpoint. Reconstruct the server's known
       // entries first; use neutral for any genuinely lost local holes so stale shooting cannot be resurrected.
       const last=Math.max(d.f-1,...own.keys());for(let f=d.f;f<=last;f++)if(!own.has(f))R.session.submit(ONL.me,f,NetRollback.ZERO);R.nextSample=last+1;
+      for(const f of R.held.keys())if(f<=last)R.held.delete(f);
       R.emitted=Math.max(R.emitted,d.f-1);R.effects.clear();R.checks.clear();R.recoveries=(R.recoveries||0)+1;rebuildBallMesh();}catch(e){netRoomFail('checkpoint recovery failed');}}
   return true;}
 // Recovery is pending from the first request, also when a repeat is held back by the one-a-second limit: until the host's
