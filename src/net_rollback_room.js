@@ -212,7 +212,7 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
     R.neutralFrames=(R.neutralFrames||0)+d.rows.length;R.appliedRevision=d.rv;netRoomFlushAcks(R);}
   else if((d.t==='rbIn'||d.t==='rbAck')&&R.session){if(d.t==='rbIn'&&R.session.players.includes(d.id)){if(netRoomAccept(R,d.id,d.rows))netRoomRecover(R);}
     netRoomMergeAcks(R,d.ak,d.rv);if(Number.isSafeInteger(d.hf))R.hostFrame=Math.max(R.hostFrame,d.hf);}
-  else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));window.__rbDiff={f:d.f,diff:R.diff};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
+  else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));window.__rbDiff={f:d.f,diff:R.diff,host:d.wire,mine:R.firstMismatch.wire};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){if(!Number.isSafeInteger(d.rv)||d.rv<0)return true;R.checks.set(d.f,{hash:d.hash,revision:d.rv});while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
   else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;
       const pending=[...R.session.inputs.get(ONL.me)].filter(([f])=>f>=d.f&&f<=d.f+2*R.session.history);
