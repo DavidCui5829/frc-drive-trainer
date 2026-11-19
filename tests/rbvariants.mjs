@@ -33,7 +33,8 @@ async function mk(cfg){const b=await chromium.launch({args:['--use-gl=swiftshade
   if(cfg.driverName==='J1'&&process.env.J1_CODE)await page.evaluate(c=>{window.SIMCODE=c;},process.env.J1_CODE);   // a tab opened before a deploy   // idle until all four are in (loading the others needs the CPU)
   return {b,page,name:cfg.driverName};}
 const cfgs=[{driverName:'Host',robot:'5829',alliance:'blue',station:2,gfx:process.env.HOST_GFX||'auto'},{driverName:'J1',robot:'9995',alliance:'red',station:2,gfx:process.env.J1_GFX||'auto'},{driverName:'J2',robot:'mk5n',alliance:'blue',station:1},{driverName:'J3',robot:'5829',alliance:'red',station:3}];
-const P=[];for(const c of cfgs.slice(0,NJ+1))P.push(await mk(c));const [H,...J]=P;for(const x of P)await x.page.evaluate(()=>{paused=false;});
+const P=[];for(const c of cfgs.slice(0,NJ+1))P.push(await mk(c));const [H,...J]=P;if(process.env.HOST_CPU){const cdp=await H.page.context().newCDPSession(H.page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:+process.env.HOST_CPU});}   // a busy host machine (a server running several rooms)
+for(const x of P)await x.page.evaluate(()=>{paused=false;});
 await H.page.evaluate(()=>{nav('online');document.getElementById('netHost').click();});await H.page.waitForFunction(()=>ONL.role==='host'&&ONL.code.length===4,null,{timeout:60000});
 const code=await H.page.evaluate(()=>ONL.code);
 for(const j of J){await j.page.evaluate(c=>{nav('online');document.getElementById('netCodeIn').value=c;document.getElementById('netJoin').click();},code);
