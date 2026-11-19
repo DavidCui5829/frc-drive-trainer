@@ -191,6 +191,7 @@ function netRoomHostData(conn,d){if(!/^rb/.test(d.t||''))return false;const R=NE
     const latest=inputs?.get(f);
     if(!had&&latest&&R.phase==='running'&&!NetRollback.same(latest,R.session.at(c.netId,f-1)))netRoomRelayInput(R,conn,c.netId);
     const sig=latest?.join(',');if(sig&&sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}if(expired&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}netBgKick();}
+  else if(d.t==='rbDiagReq'&&Number.isSafeInteger(d.f)&&!conn._rbDiag){const w=R.sentChecks?.get(d.f);if(w){conn._rbDiag=true;conn.send({t:'rbDiag',ep:R.epoch,f:d.f,wire:w});}}
   else if(d.t==='rbRecover'&&performance.now()-(conn._rbRecovery||0)>1000){conn._rbRecovery=performance.now();netRoomCheckpoint(R,conn);}
   return true;}
 function netRoomMergeAcks(R,rows,revision){if(!Number.isSafeInteger(revision)||revision<0)return;const ack=netRoomAck(R,rows);
@@ -211,6 +212,7 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
     R.neutralFrames=(R.neutralFrames||0)+d.rows.length;R.appliedRevision=d.rv;netRoomFlushAcks(R);}
   else if((d.t==='rbIn'||d.t==='rbAck')&&R.session){if(d.t==='rbIn'&&R.session.players.includes(d.id)){if(netRoomAccept(R,d.id,d.rows))netRoomRecover(R);}
     netRoomMergeAcks(R,d.ak,d.rv);if(Number.isSafeInteger(d.hf))R.hostFrame=Math.max(R.hostFrame,d.hf);}
+  else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));window.__rbDiff={f:d.f,diff:R.diff};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){if(!Number.isSafeInteger(d.rv)||d.rv<0)return true;R.checks.set(d.f,{hash:d.hash,revision:d.rv});while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
   else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;
       const pending=[...R.session.inputs.get(ONL.me)].filter(([f])=>f>=d.f&&f<=d.f+2*R.session.history);
@@ -230,7 +232,7 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
 // its own checks are not compared and the request is repeated each second (NET_ROOM_RECOVERY_TIMEOUT still bounds it).
 function netRoomRecover(R){const now=performance.now();R.recoveryPending=R.recoveryPending||now;if(now-R.lastRecovery<1000)return;R.lastRecovery=now;netSend({t:'rbRecover',ep:R.epoch});}
 function netRoomMismatch(R){const now=performance.now();R.mismatches=(R.mismatches||0)+1;R.desyncTimes=(R.desyncTimes||[]).filter(t=>now-t<NET_ROOM_DESYNC_WINDOW);R.desyncTimes.push(now);
-  if(R.desyncTimes.length>=NET_ROOM_DESYNC_LIMIT){netRoomFail('this computer got out of sync with the host, so the room switched to host snapshots (the match goes on)');return false;}netRoomRecover(R);return true;}
+  if(R.desyncTimes.length>=NET_ROOM_DESYNC_LIMIT){netRoomFail('this computer got out of sync with the host'+(R.diff?.length?' (first difference: '+R.diff[0].split(' ')[0].replace(/^s\./,'').slice(0,60)+')':'')+', so the room switched to host snapshots (the match goes on)');return false;}netRoomRecover(R);return true;}
 function netRoomCommit(R){if(R.session.work||R.session.dirty!=null)return;const acknowledged=ONL.role==='host'?R.session.confirmed:Math.min(...R.session.players.map(id=>R.acks.get(id)??-1));
   const end=Math.min(R.session.head-1,R.session.confirmed,acknowledged),home=SPLIT.c[0];
   for(let f=R.emitted+1;f<=end;f++){for(const event of R.effects.get(f)||[]){const c=SPLIT.c.find(c=>c.netId===event.id);if(c)useCtx(c);try{event.fn(...event.args);}finally{useCtx(home);}}R.effects.delete(f);R.emitted=f;}
@@ -257,8 +259,8 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;
   if(ONL.role==='host'||R.nextSample!==next)netRoomSend(R,now);
   netRoomCommit(R);
-  if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);if(window.__rbDebug){(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>6)R.sentChecks.delete(R.sentChecks.keys().next().value);}for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
-  if(ONL.role==='client'&&!R.recoveryPending&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch)R.firstMismatch={f,wire:NetState.pack(state)};if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
+  if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>4)R.sentChecks.delete(R.sentChecks.keys().next().value);for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
+  if(ONL.role==='client'&&!R.recoveryPending&&!R.session.work&&R.session.dirty==null)for(const [f,check]of R.checks){if(check.revision>(R.appliedRevision??0))continue;const {hash}=check;const state=R.session.states.get(f);if(state&&f<=R.session.confirmed+1){R.checks.delete(f);if(NetState.checksum(state)!==hash){if(!R.firstMismatch){R.firstMismatch={f,wire:NetState.pack(state)};netSend({t:'rbDiagReq',ep:R.epoch,f});}if(!netRoomMismatch(R))return;}}else if(f<R.session.oldest){R.checks.delete(f);netRoomRecover(R);}}
   }catch(e){if(NETROOM!==R)return;try{simLoad(R.session.present);}catch(restore){console.warn('Could not restore rollback checkpoint',restore);}console.warn('Rollback room failed',e);netRoomFail('rollback processing failed');}
 }
 // A computer that cannot keep up (behind the room clock while not waiting for anyone's controls) for 3 s sends the whole
@@ -374,3 +376,10 @@ function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='run
 function netRoomDrawContext(c){if(!c||!SPLIT)return;const view=NETROOM.draw.ctx.get(c.netId);CUR=c;player=view?.player||c.player;RS=view?.RS||c.RS;
   ({RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;}
 function netRoomEndDraw(){const R=NETROOM;if(!R?.inDraw)return;balls=R.realBalls;R.inDraw=false;CUR=null;useCtx(SPLIT.c[0]);}
+
+// Paths where the host's checked state and this page's state differ (first 40), for out-of-sync reports: "r.player:3.x host=1.2 here=1.3".
+function netRoomStateDiff(host,mine){const out=[],seen=new WeakMap();const walk=(a,b,p)=>{if(out.length>=40||Object.is(a,b)||a?.isQuaternion&&b?.isQuaternion)return;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'){out.push(p+' host='+String(JSON.stringify(a)).slice(0,40)+' here='+String(JSON.stringify(b)).slice(0,40));return;}if(seen.get(a)===b)return;seen.set(a,b);
+    if(a instanceof Map&&b instanceof Map)return walk([...a],[...b],p+'.map');if(a instanceof Set&&b instanceof Set)return walk([...a],[...b],p+'.set');
+    if(ArrayBuffer.isView(a)&&ArrayBuffer.isView(b)){for(let i=0;i<Math.max(a.length,b.length)&&out.length<40;i++)if(!Object.is(a[i],b[i]))out.push(p+'['+i+'] host='+a[i]+' here='+b[i]);return;}
+    for(const k of new Set([...Object.keys(a),...Object.keys(b)]))walk(a[k],b[k],p+'.'+k);};walk(host,mine,'s');return out;}
