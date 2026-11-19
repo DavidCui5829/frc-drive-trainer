@@ -55,21 +55,25 @@ console.log('PASS input delay choice ERRORS []');
  g.ONL.conns=new Map([[peer,driver]]);g.NETROOM=R;
 }
 console.log('PASS immediate rollback transitions, unchanged journal and paced retries ERRORS []');
-// A client that is still replaying can send a button press stamped for the current room clock.
-// Frames it missed retain the previous axes and buttons, with no repeated one-shot heading reset.
+// A stalled client has host clock updates, but must only commit input through its own head + delay.
 {
- const session=world(),stick={lx:0,ly:0,rx:0,a:false,b:false},RS={want:false,shoot:false,eject:false,retract:false},sent=[];
- session.submit(2,0,{lx:.4,seed:true});
- const local={epoch:'catch-up',home:{netId:2,stick,RS},session,nextSample:1,pendingSeed:true,lastSend:100,acks:new Map()};
- Object.assign(g,{stick,RS,document:{hidden:false},useCtx:()=>{},pollInput:()=>{stick.rx=.62;RS.want=true;},netFastSend:(_,m)=>sent.push(m)});
+ const session=world(),stick={lx:0,ly:0,rx:0,a:false,b:false},RS={},sent=[];
+ session.submit(2,0,{lx:.4});
+ const local={epoch:'stall',phase:'running',signature:'test',startAt:0,hostFrame:20,delay:1,
+   home:{netId:2,stick,RS},session,nextSample:1,pendingSeed:true,lastSend:0,acks:new Map(),checks:new Map(),effects:new Map()};
+ Object.assign(g,{stick,RS,SPLIT:{c:[local.home]},NETROOM:local,document:{hidden:false},PERF:{sim:0},
+   netRoomSignature:()=>'test',useCtx:()=>{},pollInput:()=>{stick.rx=.62;RS.want=true;},netFastSend:(_,m)=>sent.push(m)});
  g.ONL.role='client';g.ONL.host=peer;
- g.netRoomSample(local,4,true);g.netRoomSend(local,105);
- for(const frame of [1,2,3])assert.deepEqual([...session.inputs.get(2).get(frame)],[.4,0,0,0,0,0,0,0,0,0]);
- assert.deepEqual([...sent[0].rows.at(-1)],[4,0,0,.62,0,0,1,0,0,0,1]);
- assert.equal(session.head,0);assert.equal(stick.rx,0);assert.equal(RS.want,false);
- g.ONL.role='host';
+ let target;
+ session.advance=f=>{target=f;return {waiting:true};};
+ g.netRoomFrame(400,.02);
+ assert.equal(target,20);assert.equal(session.head,0);
+ assert.deepEqual([...session.inputs.get(2).keys()],[0,1],'stall must not prefill held input up to the wall clock');
+ assert.deepEqual([...sent[0].rows.at(-1)],[1,0,0,.62,0,0,1,0,0,0,1]);
+ assert.equal(stick.rx,0);assert.equal(local.nextSample,2);
+ g.ONL.role='host';g.NETROOM=R;
 }
-console.log('PASS rollback catch-up preserves prior samples and sends the fresh input on time ERRORS []');
+console.log('PASS stalled joiner only commits input through its simulated frame plus room delay ERRORS []');
 // Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
 // snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
 for(const oldRow of [9000,[1,2,'snapshot']]){
@@ -124,3 +128,15 @@ console.log('PASS a correction older than the kept history makes recovery pendin
  session.submit(2,85,{});session.submit(2,86,{});checkRows();
 }
 console.log('PASS journal packet selection across gaps, acknowledgments, trim, correction and recovery ERRORS []');
+// A checkpoint can overtake a driver's in-flight packet. Retransmit exactly the original rows.
+{
+ const session=world();
+ session.submit(2,1,{lx:.7,s:true});session.submit(2,2,{lx:.6});session.submit(2,3,{rx:.3});
+ const state={epoch:'checkpoint',session,appliedRevision:0,acks:new Map(),effects:new Map(),checks:new Map(),emitted:-1};
+ Object.assign(g,{NETROOM:state,NetState:{unpack:s=>s},rebuildBallMesh:()=>{}});
+ g.netRoomClientData({t:'rbState',ep:state.epoch,rv:1,f:1,wire:{x:0,v:0},inputs:[[2,[[2,...g.NetRollback.ZERO]]]]});
+ const own=session.inputs.get(2);
+ assert.equal(own.get(1)[6],1);assert.equal(own.get(2)[0],0);assert.equal(own.get(3)[2],.3);
+ assert.equal(state.nextSample,4);
+}
+console.log('PASS checkpoint preserves in-flight inputs and prioritizes host corrections ERRORS []');

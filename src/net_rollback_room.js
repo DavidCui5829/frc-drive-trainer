@@ -15,20 +15,16 @@ function netRoomCreate(epoch){if(NETROOM)netRoomStop();const R={epoch,phase:'pre
   try{const url=URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'],{type:'text/javascript'}));R.worker=new Worker(url);URL.revokeObjectURL(url);
     R.worker.onmessage=()=>{if(NETROOM===R&&performance.now()-ONL.lastRaf>150)frame(performance.now(),true);};}catch{}
   return R;}
-function netRoomSample(R,until,carry=false){if(R.home.ghost)return;useCtx(R.home);
-  if(carry&&R.nextSample<until){
-    // Missed samples keep the last known command. A new press belongs to the current room clock,
-    // even when the renderer is still presenting an older state while the simulation catches up.
-    const held=[...R.session.at(R.home.netId,R.nextSample-1)];held[9]=0;
-    for(;R.nextSample<until;R.nextSample++)R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:held);
-  }
+function netRoomSample(R){if(R.home.ghost)return;useCtx(R.home);
+  // The wall clock drives catch-up, but only the simulated head may advance the local input journal.
+  const until=R.session.head+R.delay;
   for(;R.nextSample<=until;R.nextSample++){
     // Poll into a journal, not into live physics before the stamped frame takes effect.
     const previous={...stick},flags=[RS.want,RS.shoot,RS.eject,RS.retract];let value;
     try{pollInput(.02);value=[...netRoomControl(R.home)];value[9]=+!!R.pendingSeed;R.pendingSeed=false;}
     finally{Object.assign(stick,previous);[RS.want,RS.shoot,RS.eject,RS.retract]=flags;}
     R.session.submit(R.home.netId,R.nextSample,document.hidden?NetRollback.ZERO:value);}}
-function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));R.profiles=new Map(SPLIT.c.map(c=>[c.netId,c.RP]));R.interiors=new Map(SPLIT.c.map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.order=[...SPLIT.c].sort((a,b)=>a.netId-b.netId);R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:f=>netRoomSample(R,f+R.delay),
+function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));R.profiles=new Map(SPLIT.c.map(c=>[c.netId,c.RP]));R.interiors=new Map(SPLIT.c.map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.order=[...SPLIT.c].sort((a,b)=>a.netId-b.netId);R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:()=>netRoomSample(R),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=R.order;
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
   R.nextSample=R.delay;for(const id of R.session.players)for(let f=0;f<R.delay;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
@@ -211,16 +207,22 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
   else if(d.t==='rbOverride'&&R.session&&R.session.players.includes(d.id)&&Array.isArray(d.rows)&&d.rows.length<=16&&Number.isSafeInteger(d.rv)&&d.rv>(R.appliedRevision??0)){
     if(d.rv!==(R.appliedRevision??0)+1){netRoomRecover(R);return true;}
     for(const a of d.rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
-      if(a[0]<R.session.oldest){netRoomRecover(R);continue;}R.session.correct(d.id,a[0],a.slice(1));}
+      if(a[0]<R.session.oldest||R.session.correct(d.id,a[0],a.slice(1))==='invalid'){netRoomRecover(R);continue;}}
     R.neutralFrames=(R.neutralFrames||0)+d.rows.length;R.appliedRevision=d.rv;netRoomFlushAcks(R);}
   else if((d.t==='rbIn'||d.t==='rbAck')&&R.session){if(d.t==='rbIn'&&R.session.players.includes(d.id)){if(netRoomAccept(R,d.id,d.rows))netRoomRecover(R);}
     netRoomMergeAcks(R,d.ak,d.rv);if(Number.isSafeInteger(d.hf))R.hostFrame=Math.max(R.hostFrame,d.hf);}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){if(!Number.isSafeInteger(d.rv)||d.rv<0)return true;R.checks.set(d.f,{hash:d.hash,revision:d.rv});while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
-  else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;const state=NetState.unpack(d.wire);R.session.reset(d.f,state,d.base,{discardInputs:true});R.acks.clear();R.appliedRevision=d.rv;R.deferredAcks=null;R.recoveryPending=0;
+  else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;
+      const pending=[...R.session.inputs.get(ONL.me)].filter(([f])=>f>=d.f&&f<=d.f+2*R.session.history);
+      const state=NetState.unpack(d.wire);R.session.reset(d.f,state,d.base,{discardInputs:true});R.acks.clear();R.appliedRevision=d.rv;R.deferredAcks=null;R.recoveryPending=0;
       for(const [id,rows]of Array.isArray(d.inputs)?d.inputs.slice(0,6):[])if(R.session.players.includes(id)&&Array.isArray(rows))for(const row of rows.slice(0,64))if(Array.isArray(row)&&row.length===11)R.session.submit(id,row[0],row.slice(1));
+      // A command sent before recovery can still be travelling to the host. Restore its original value
+      // wherever the checkpoint has no authoritative row, so a retransmission cannot disagree with it.
+      const own=R.session.inputs.get(ONL.me);
+      for(const [f,v] of pending)if(!own.has(f))R.session.submit(ONL.me,f,v);
       // The old local journal may have expired ahead of this confirmed checkpoint. Reconstruct the server's known
       // entries first; use neutral for any genuinely lost local holes so stale shooting cannot be resurrected.
-      const own=R.session.inputs.get(ONL.me),last=Math.max(d.f-1,...own.keys());for(let f=d.f;f<=last;f++)if(!own.has(f))R.session.submit(ONL.me,f,NetRollback.ZERO);R.nextSample=last+1;
+      const last=Math.max(d.f-1,...own.keys());for(let f=d.f;f<=last;f++)if(!own.has(f))R.session.submit(ONL.me,f,NetRollback.ZERO);R.nextSample=last+1;
       R.emitted=Math.max(R.emitted,d.f-1);R.effects.clear();R.checks.clear();R.recoveries=(R.recoveries||0)+1;rebuildBallMesh();}catch(e){netRoomFail('checkpoint recovery failed');}}
   return true;}
 // Recovery is pending from the first request, also when a repeat is held back by the one-a-second limit: until the host's
@@ -245,8 +247,7 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
   target=Math.min(target,R.session.head+R.session.history);
-  const catchUp=ONL.role==='client'&&target>=R.session.head+3;
-  try{netRoomSample(R,(catchUp?target-1:R.session.head)+R.delay,catchUp);const next=R.nextSample;
+  try{netRoomSample(R);const next=R.nextSample;
   if(ONL.role==='client')netRoomSend(R,now);
   netRoomDeadlines(R,now);
   // Normally 8 ms per display frame. Behind the room clock (a step costs more than the budget, so a slower display

@@ -580,9 +580,9 @@ A zero-time sample preserves the current keyboard steering ramp, and the next fr
 order of commands already sent. Gamepads continue to use browser polling. The server applies the commands on its
 existing control and physics ticks.
 
-When a rollback client falls at least three frames behind, it can sample and send the current controls before it
-replays missed frames. The journal carries the previous controls through unsampled frames, clears one-shot heading
-resets in those frames and stamps new input against the bounded room clock. The room keeps its negotiated input delay.
+The original change, since removed after the stalled-joiner regression below, let a rollback client at least three frames behind sample current controls before
+replaying missed frames. The journal carried the previous controls through unsampled frames and stamped new input
+against the bounded room clock. The room keeps its negotiated input delay.
 For contiguous input histories, the sender now reads only the rows the recipient needs, up to 16 per packet.
 Out-of-order rows still use sorted frame numbers until the gap closes.
 
@@ -610,3 +610,30 @@ sides, and snapshot pile contact on steady and bursty delivery. In the 121-fuel 
 and the run with 12 rewinds finished at checksum `fc8a92e1`. Against the previous implementation, 1,200 drive
 commands and 100 fuel prediction scenes matched. The terrain test compared 95 poses against individual height
 samples, including turns and replaced geometry. Live laptop FPS and room latency measurements belong to Claude.
+
+### Stalled joiner input history (November 18, 2026)
+
+A joiner now samples through its own simulated frame plus the room's negotiated delay. It still sends that input
+before replay work. As the simulation advances, each forward frame can sample the next command. This removes the
+wall-clock catch-up path that wrote the last held command into intervening frames. With delayed packets the host
+can already be assigning neutral controls to those same frames. Claude's isolation runs are in the
+[validation report](CLAUDE_TEST_RESULTS_2026-11-18.md).
+
+The regression test holds the simulation at frame 0 with the room clock at frame 20 and a one-frame input delay.
+The old client wrote frames 1 through 20. The corrected client sends the live controls and one-shot heading reset
+for frame 1 and leaves frames 2 through 20 open. The prior target cap of 32 frames plus at most three frames of
+delay was within the journal's 64-frame submission limit. The regression reproduced inside that limit.
+
+Checkpoint recovery also restores the driver's previously sampled inputs that are still inside the accepted frame
+window. The host's supplied rows take priority, including authoritative neutral commands. This matters when the host
+takes a checkpoint while a command is still in transit. The joiner can now retransmit the exact same command for
+that frame after loading the checkpoint. A correction outside the local history window requests another checkpoint.
+The numerical recovery test checks both an in-flight shooting command and a host correction in the same checkpoint.
+
+The 30-second two-browser scenario used Claude's 300–900 ms outgoing input delay and 800 ms incoming override
+delay. Direct WebRTC setup did not complete in this workspace. For the match checks, the two browsers used the
+simulator's WebSocket codec over loopback with the same robots, controls and assertions from
+`tests/rbvariants.mjs`. One of three runs passed every assertion, with zero checksum mismatches, 22 joiner
+checkpoint recoveries, and the one common retained frame identical. In the other two runs the host CPU guard
+switched the room to snapshots before a final checksum comparison. Claude's original WebRTC run remains pending.
+The dedicated-server regression also detected a deliberately corrupted world and restored it from the server checkpoint.
