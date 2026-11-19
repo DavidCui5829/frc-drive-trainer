@@ -92,3 +92,10 @@ command and samples the live input at the room clock) produces a joiner input hi
 `main` stays at `107d8fd`. ("keeps the room clock" failures also appear on `107d8fd` under this load: this machine, not the change.)
 Suggested checks for Codex: own frames submitted beyond `head + history*2` are rejected as invalid while `nextSample` still advances
 (holes in the joiner's own journal); and held frames racing neutral overrides for the same frames.
+
+## Codex `f530acb` (fix for the catch-up desync) - deployed with `e4d42dd` and `7062f1f`
+Jittery link (`J1_LAG=300-900 J1_RX_LAG=800`): 0 mismatches in 7 runs (was 3 of 3). In 2 runs the harness's end-of-match frame
+compare differed only while host corrections were still in flight (joiner applied 361 of 368); with all applied (413/413) every frame
+matched, so rbvariants now compares frames only after the joiner has applied every correction, as the room's own check does.
+All other multiplayer tests passed (25, incl. the new checkpoint in-flight input test). Bench vs `107d8fd`: 17.3 / 17.2 -> 17.4 / 16.5 ms,
+identical hash `5cd1af53`.
