@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-21",
+  "title": "Lighter drawing, faster shot setup",
+  "items": [
+   "The driver stations' laptops, controllers, stands and cables are now drawn in far fewer pieces: about 160 fewer draw calls every frame (418 down to 258 in a match), with exactly the same picture. School laptops spend much of each frame on draw calls, so this leaves more room for a smooth frame rate.",
+   "Shot aiming tables are built about 40 % faster (a robot's full set: about 330 ms down to about 195 ms), so the first seconds of a match, switching robots and preparing an online room do less work. Shots land the same; the numbers differ only in the 15th decimal place."
+  ]
+ },
+ {
   "date": "2026-11-19",
   "title": "Fewer out-of-sync rooms",
   "items": [

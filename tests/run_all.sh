@@ -56,6 +56,7 @@ unit tests/netrollback.test.mjs || fail=1
 unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
+run tests/drawcalls.mjs "$D"
 run tests/netroomstate.mjs "$D"
 run tests/netrollbackroom.mjs "$D"
 run tests/netrollbackserver.mjs "$D"

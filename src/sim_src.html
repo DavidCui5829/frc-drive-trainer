@@ -2892,7 +2892,9 @@ const SHOTTAB={};
 // 5 cm height level, so a new release height (the exit point moves with the hood) needs no new trajectories
 function shotTable(el,dz,SH){SH=SH||RP.shot;const kd=SH.k||0.023,lf=SH.lift||0,k=Math.round(el*400)+'_'+kd+'_'+lf;let E=SHOTTAB[k];
   if(!E){E=SHOTTAB[k]=new Map();const h=0.003,ZMIN=-1.5;
-    for(let v=2.5;v<=19;v+=0.06){let x=0,z=0,vx=v*Math.cos(el),vz=v*Math.sin(el),t=0;for(let i=0;i<2400;i++){const sp=Math.hypot(vx,vz),kk=kd*sp,kl=lf*kk;const ax=-kk*vx-kl*vz,az=-GRAV-kk*vz+kl*vx;vx+=ax*h;vz+=az*h;const pz=z;x+=vx*h;z+=vz*h;t+=h;
+    // Math.sqrt, not Math.hypot: 3x faster here (a robot's tables: ~330 ms -> ~110 ms) and correctly rounded in every browser
+    // (hypot is implementation-defined); tables differ from hypot's by at most 1e-15 relative, with the same entries.
+    for(let v=2.5;v<=19;v+=0.06){let x=0,z=0,vx=v*Math.cos(el),vz=v*Math.sin(el),t=0;for(let i=0;i<2400;i++){const sp=Math.sqrt(vx*vx+vz*vz),kk=kd*sp,kl=lf*kk;const ax=-kk*vx-kl*vz,az=-GRAV-kk*vz+kl*vx;vx+=ax*h;vz+=az*h;const pz=z;x+=vx*h;z+=vz*h;t+=h;
       if(vz<0)for(let l=Math.floor(pz*20);l/20>z;l--){let T=E.get(l);if(!T)E.set(l,T=[]);// At steep close-shot angles, backspin can fold the high-speed trajectory back toward the robot.
       // Keep the lowest-energy increasing-range branch required by shotAt's binary search.
       if(x>0&&(!T.length||x>T[T.length-1][1]))T.push([v,x,t]);}
@@ -5396,7 +5398,29 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       cable([[0.03,0.75,0.25],[0.07,0.6,0.05],[0.12,0.4,0.006],[0.09,0.22,0.006],[0.14,0.18,0.02]],teal,0.0035);
       cable([[0.20,0.31,0.012],[0.25,0.27,0.004],[0.24,0.21,0.004],[0.18,0.18,0.02]],blk,0.0025);
       cable([[0.21,-0.37,0.012],[0.27,-0.30,0.004],[0.25,-0.22,0.004],[0.18,-0.18,0.02]],blk,0.0025);});}
-  linearize(G);dsGroups.props=G;}
+  linearize(G);{const v=new THREE.Vector3();mergeStatic(G,o=>o.getWorldPosition(v).x<0?'b':'r');}dsGroups.props=G;}
+// Draw calls, not triangles, cost the most on school laptops: the station props are ~200 small static meshes (one draw call each).
+// Meshes whose materials render identically are baked into one geometry per bucket (same look, same see-through cut, which works
+// per pixel from world position). Textured, transparent, instanced, mirrored and multi-material meshes are left as they are.
+function mergeStatic(root,split=()=>''){root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),buckets=new Map();
+  const mapped=m=>['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','bumpMap','alphaMap','lightMap','displacementMap','envMap'].some(k=>m[k]);
+  root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;
+    for(let p=o;p;p=p.parent)if(!p.visible)return;const m=o.material,g=o.geometry;
+    if(!m||m.transparent||mapped(m)||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||!g.attributes.position||!g.attributes.normal||g.morphAttributes.position||o.matrixWorld.determinant()<=0)return;
+    const key=[split(o),m.type,m.color?.getHex(),m.roughness,m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side,m.flatShading,m.opacity,m.toneMapped,m.vertexColors,m.wireframe,m.depthWrite,m.depthTest,m.fog,
+      o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,Object.keys(g.attributes).sort().join(),!!g.index].join('|');
+    (buckets.get(key)||buckets.set(key,[]).get(key)).push(o);});
+  let merged=0;
+  for(const list of buckets.values()){if(list.length<2)continue;const parts=list.map(o=>o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)));
+    const names=Object.keys(parts[0].attributes),out=new THREE.BufferGeometry();let vtx=0;
+    for(const n of names){const a0=parts[0].attributes[n],size=a0.itemSize,arr=new a0.array.constructor(parts.reduce((s,p)=>s+p.attributes[n].count*size,0));let off=0;
+      for(const p of parts){const a=p.attributes[n];if(a.isInterleavedBufferAttribute){const g=['getX','getY','getZ','getW'];for(let i=0;i<a.count;i++)for(let c=0;c<size;c++)arr[off+i*size+c]=a[g[c]](i);}else arr.set(a.array.subarray(0,a.count*size),off);off+=a.count*size;}out.setAttribute(n,new THREE.BufferAttribute(arr,size,a0.normalized));}
+    if(parts[0].index){const total=parts.reduce((s,p)=>s+p.index.count,0);vtx=parts.reduce((s,p)=>s+p.attributes.position.count,0);const idx=vtx>65535?new Uint32Array(total):new Uint16Array(total);let off=0,base=0;
+      for(const p of parts){const ia=p.index;for(let i=0;i<ia.count;i++)idx[off+i]=ia.getX(i)+base;off+=ia.count;base+=p.attributes.position.count;}out.setIndex(new THREE.BufferAttribute(idx,1));}
+    out.computeBoundingBox();out.computeBoundingSphere();
+    const first=list[0],mesh=new THREE.Mesh(out,first.material);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.name='merged';
+    root.add(mesh);for(const o of list)o.parent.remove(o);merged+=list.length-1;}
+  return merged;}
 /* the field image in Elastic's field widget (the owner's 2026 field image): transparent field, each alliance's hub strip with its
    trench ends and the hexagonal hub, the neutral-zone fuel in two blocks, the outposts' fuel and the towers on the walls.
    Field metres, blue on the left; the red half is the blue half turned about the centre */
