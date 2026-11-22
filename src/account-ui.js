@@ -17,11 +17,12 @@ usernameForm.append(usernameLabel,usernameInput,usernameHelp,usernameError,usern
 const providerButtons=new Map();
 for(const [id,name] of accountProviders){const button=document.createElement('button');button.type='button';button.textContent='Continue with '+name;button.dataset.provider=id;button.disabled=true;button.onclick=()=>{if(!button.disabled)window.location.assign('/api/auth?route=start&provider='+id);};providerButtons.set(id,button);accountActions.append(button);}
 const logout=document.createElement('button');logout.type='button';logout.textContent='Sign out';logout.hidden=true;accountActions.append(logout);
+const deleteAccount=document.createElement('button');deleteAccount.type='button';deleteAccount.textContent='Delete account';deleteAccount.className='account-delete';deleteAccount.hidden=true;accountActions.append(deleteAccount);
 const usernameEdit=document.createElement('button');usernameEdit.type='button';usernameEdit.textContent='Edit username';usernameEdit.hidden=true;accountActions.prepend(usernameEdit);
 const retry=document.createElement('button');retry.type='button';retry.textContent='Try again';retry.hidden=true;retry.onclick=()=>loadAccount();accountActions.append(retry);
 const guest=document.createElement('button');guest.type='button';guest.textContent='Continue as guest';guest.className='account-guest';accountActions.append(guest);
 accountDialog.append(accountTitle,accountDescription,accountStatus,usernameForm,accountActions);document.body.append(accountDialog);
-let accountUser=null,accountAvailable=new Set(),accountLoading=true,accountError='',accountReturn=null,accountRequest=0,accountEditing=false,accountSaving=false,accountUsernameError='',accountOnboardingShown=false;
+let accountNotice='';let accountUser=null,accountAvailable=new Set(),accountLoading=true,accountError='',accountReturn=null,accountRequest=0,accountEditing=false,accountSaving=false,accountUsernameError='',accountOnboardingShown=false;
 const accountLaunchers=[];
 let accountPointer=false;
 function accountControls(){return [...accountDialog.querySelectorAll('button,input')].filter(control=>!control.disabled&&control.getClientRects().length);}
@@ -36,10 +37,10 @@ function accountRender(){
  usernameForm.hidden=!choosing;usernameInput.disabled=accountLoading;usernameSave.disabled=accountLoading;usernameSave.textContent=accountSaving?'Saving…':'Save username';usernameCancel.hidden=!username;usernameCancel.disabled=accountLoading;usernameError.textContent=accountUsernameError;usernameError.hidden=!accountUsernameError;usernameInput.setAttribute('aria-invalid',String(!!accountUsernameError));
  usernameEdit.hidden=!username||accountEditing;usernameEdit.disabled=accountLoading;
  for(const [id,button] of providerButtons){button.hidden=!!accountUser;button.disabled=accountLoading||!accountAvailable.has(id);button.title=accountLoading?'Checking sign-in availability':!accountAvailable.has(id)?'This provider is not configured on this site':'';}
- logout.hidden=!accountUser;logout.disabled=accountLoading;retry.hidden=!accountError||accountLoading;
+ logout.hidden=!accountUser;logout.disabled=accountLoading;deleteAccount.hidden=!accountUser||accountEditing;deleteAccount.disabled=accountLoading;retry.hidden=!accountError||accountLoading;
  guest.textContent=accountUser?(!username?'Continue later':'Back'):'Continue as guest';
  const missingProviders=accountProviders.filter(([id])=>!accountAvailable.has(id)).map(([,name])=>name);
- accountStatus.textContent=accountLoading?(accountSaving?'Saving your username…':'Checking your account…'):accountError||(!accountUser&&!accountAvailable.size?'Sign-in is not configured on this site yet. You can continue as a guest.':!accountUser&&missingProviders.length?missingProviders.join(' and ')+' sign-in is not configured on this site.':'');
+ accountStatus.textContent=accountLoading?(accountSaving?'Saving your username…':'Checking your account…'):accountError||accountNotice||(!accountUser&&!accountAvailable.size?'Sign-in is not configured on this site yet. You can continue as a guest.':!accountUser&&missingProviders.length?missingProviders.join(' and ')+' sign-in is not configured on this site.':'');
  accountStatus.hidden=!accountStatus.textContent;accountDialog.setAttribute('aria-busy',String(accountLoading));
 }
 async function accountFetch(route,options={}){
@@ -49,7 +50,7 @@ async function accountFetch(route,options={}){
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error('Account service unavailable'),{status:response.status,code:data.error,retryAfter:data.retryAfter});return data;
 }
 async function loadAccount(){
- const request=++accountRequest;accountLoading=true;accountError='';accountRender();
+ const request=++accountRequest;accountLoading=true;accountError='';accountNotice='';accountRender();
  try{const data=await accountFetch('session');if(request!==accountRequest)return;accountUser=data.user&&typeof data.user.name==='string'?{id:String(data.user.id),name:data.user.name,username:typeof data.user.username==='string'?data.user.username:null}:null;accountEditing=false;accountUsernameError='';usernameInput.value=accountUser?.username||'';accountAvailable=new Set((Array.isArray(data.providers)?data.providers:[]).filter(provider=>provider?.enabled&&accountProviders.some(([id])=>id===provider.id)).map(provider=>provider.id));}
  catch{if(request!==accountRequest)return;accountError='Account sign-in is unavailable. Try again or continue as a guest.';accountAvailable.clear();}
  finally{if(request===accountRequest){accountLoading=false;accountRender();if(accountUser&&!accountUser.username&&!accountOnboardingShown){accountOnboardingShown=true;openAccount();}}}
@@ -75,7 +76,17 @@ usernameForm.addEventListener('submit',async event=>{
 guest.onclick=closeAccount;
 accountDialog.addEventListener('cancel',event=>{event.preventDefault();closeAccount();});
 accountDialog.addEventListener('click',event=>{if(event.target===accountDialog){const rect=accountDialog.getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeAccount();}});
-logout.onclick=async()=>{
+// Delete account: removes the sign-in, username and sessions on the server (leaderboard scores are saved under a typed driver
+// name and are not part of the account). Asks first: it cannot be undone.
+deleteAccount.onclick=async()=>{
+ if(accountLoading||!accountUser)return;
+ if(!window.confirm('Delete your account?\n\nThis removes your sign-in, username and sessions from this site. Scores you saved on the leaderboard under a driver name stay. This cannot be undone.'))return;
+ accountLoading=true;accountError='';accountNotice='';accountRender();
+ try{await accountFetch('delete',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});accountUser=null;accountEditing=false;accountNotice='Your account was deleted.';}
+ catch(error){accountError=error&&error.status===401?'You are already signed out.':'Could not delete your account. Try again.';if(error&&error.status===401)accountUser=null;}
+ finally{accountLoading=false;accountRender();guest.focus({preventScroll:true});}
+};
+logout.onclick=async()=>{accountNotice='';
  if(accountLoading)return;accountLoading=true;accountError='';accountRender();
  try{await accountFetch('logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});accountUser=null;}
  catch{accountError='Could not sign out. Try again.';}

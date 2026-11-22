@@ -162,5 +162,25 @@ try{
   assert.equal(proxyCalls.at(-1).options.body.toString(),'{"username":"Stream_Name"}');
   assert.equal((await proxy({method:'POST',url:'/api/auth?route=username',headers:{'content-type':'application/json'},async *[Symbol.asyncIterator](){yield Buffer.alloc(513);}})).statusCode,413);
   proxyEnvironment.AUTH_UPSTREAM_ORIGIN='https://worker.fixture.test/unsafe-path';assert.equal((await proxy()).statusCode,503);
-  console.log('AUTH SERVER PASS: three PKCE flows, browser-bound single-use state, denial/expiry/replay/mix-up, stable identities without email linking, hashed sessions, logout CSRF, strict origins, disabled providers, rate limit, migrations, unique username onboarding/rename/concurrent case-variant claims/old-account preservation, bounded JSON and actual Worker/proxy routing. No live OAuth requests.');
+  // Delete my account: a same-origin POST with a live session removes its sessions, username, identities and the account
+  sqlite.exec('DELETE FROM auth_rates');
+  const discordFixture=profiles.discord;profiles.discord={...discordFixture,id:'987654321',global_name:'Leaving Driver'};
+  flow=await start('discord');response=await finish(flow,'discord');assert.ok(response.headers.get('Location').includes('auth=success'));profiles.discord=discordFixture;
+  const leaving=pair(cookies(response).find(c=>c.startsWith('__Host-frc_auth=')));
+  const leavingUser=(await body(await call(query('session'),{headers:{Cookie:leaving}}))).user;assert.ok(leavingUser&&leavingUser.id,'fresh account signed in');
+  assert.equal((await call('/api/auth?route=username',{method:'POST',headers:{Cookie:leaving,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({username:'Leaving_Driver'})})).status,200);
+  assert.equal((await call(query('delete'),{headers:{Cookie:leaving,Origin:origin}})).status,405,'delete is POST only');
+  assert.equal((await call(query('delete'),{method:'POST',headers:{Cookie:leaving}})).status,403,'delete needs the site origin');
+  assert.equal((await call(query('delete'),{method:'POST',headers:{Cookie:leaving,Origin:'https://attacker.invalid'}})).status,403,'cross-site delete refused');
+  assert.equal((await call(query('delete'),{method:'POST',headers:{Origin:origin}})).status,401,'delete needs a session');
+  const otherAccounts=sqlite.prepare('SELECT COUNT(*) n FROM auth_accounts WHERE id<>?').get(leavingUser.id).n;
+  response=await call(query('delete'),{method:'POST',headers:{Cookie:leaving,Origin:origin}});assert.equal(response.status,200);assert.match(cookies(response)[0],/Max-Age=0/);
+  for(const [table,column] of [['auth_accounts','id'],['auth_identities','account_id'],['auth_sessions','account_id'],['auth_usernames','account_id']])
+    assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM '+table+' WHERE '+column+'=?').get(leavingUser.id).n,0,'deleted from '+table);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM auth_accounts').get().n,otherAccounts,'other accounts untouched');
+  assert.equal((await body(await call(query('session'),{headers:{Cookie:leaving}}))).user,null,'old session no longer signs in');
+  flow=await start('discord');profiles.discord={...discordFixture,id:'987654321',global_name:'Leaving Driver'};response=await finish(flow,'discord');profiles.discord=discordFixture;
+  const again=(await body(await call(query('session'),{headers:{Cookie:pair(cookies(response).find(c=>c.startsWith('__Host-frc_auth=')))}}))).user;
+  assert.ok(again&&again.id!==leavingUser.id&&again.needsUsername,'signing in again starts a new account; the old username is free again');
+  console.log('AUTH SERVER PASS: three PKCE flows, browser-bound single-use state, denial/expiry/replay/mix-up, stable identities without email linking, hashed sessions, logout CSRF, account deletion (POST, same origin, session; every row removed, others untouched), strict origins, disabled providers, rate limit, migrations, unique username onboarding/rename/concurrent case-variant claims/old-account preservation, bounded JSON and actual Worker/proxy routing. No live OAuth requests.');
 }finally{sqlite.close();}

@@ -125,11 +125,11 @@ export async function handleAuth(req,env,{fetcher=fetch,now=Date.now()}={}){
   const url=new URL(req.url),route=url.pathname==='/api/auth'?url.searchParams.get('route')||'session':url.pathname.slice('/api/auth/'.length);
   for(const key of ['route','provider','state','code','error','iss'])if(url.searchParams.getAll(key).length>1)return json({error:'invalid_parameters'},400);
   const cfg=config(env),available=Object.keys(PROVIDERS).map(id=>({id,enabled:!!(cfg&&env.DB&&credentials(env,id))}));
-  if(!['session','start','callback','logout','username'].includes(route))return json({error:'not_found'},404);
-  if(req.method!==(['logout','username'].includes(route)?'POST':'GET'))return json({error:'method_not_allowed'},405);
+  if(!['session','start','callback','logout','username','delete'].includes(route))return json({error:'not_found'},404);
+  if(req.method!==(['logout','username','delete'].includes(route)?'POST':'GET'))return json({error:'method_not_allowed'},405);
   if(route==='session'&&(!cfg||!env.DB))return json({user:null,providers:available});
   if(!cfg||!env.DB)return json({error:'auth_unavailable'},503);
-  if(['logout','username'].includes(route)&&req.headers.get('Origin')!==cfg.origin)return json({error:'origin_required'},403);
+  if(['logout','username','delete'].includes(route)&&req.headers.get('Origin')!==cfg.origin)return json({error:'origin_required'},403);
   try{
     await init(env.DB);const DB=env.DB;
     if(route==='session'){
@@ -140,6 +140,13 @@ export async function handleAuth(req,env,{fetcher=fetch,now=Date.now()}={}){
       return response;
     }
     if(route==='username')return await chooseUsername(req,DB,await sessionUser(DB,req,cfg,now),now);
+    // Delete my account: everything sign-in stored for it (sessions, username, provider identities, the account). Leaderboard
+    // scores are guest entries under a typed driver name and were never tied to the account, so they are not touched.
+    if(route==='delete'){
+      const user=await sessionUser(DB,req,cfg,now);if(!user)return json({error:'signin_required'},401);
+      for(const sql of ['DELETE FROM auth_sessions WHERE account_id=?','DELETE FROM auth_usernames WHERE account_id=?','DELETE FROM auth_identities WHERE account_id=?','DELETE FROM auth_accounts WHERE id=?'])await DB.prepare(sql).bind(user.id).run();
+      return new Response(JSON.stringify({ok:true,deleted:true}),{headers:{...headers(),'Content-Type':'application/json','Set-Cookie':setCookie(cfg,cfg.session,'',0)}});
+    }
     if(route==='logout'){
       const raw=cookie(req,cfg.session);if(tokenPattern.test(raw))await DB.prepare('DELETE FROM auth_sessions WHERE hash=?').bind(await hash(raw)).run();
       return new Response(JSON.stringify({ok:true}),{headers:{...headers(),'Content-Type':'application/json','Set-Cookie':setCookie(cfg,cfg.session,'',0)}});

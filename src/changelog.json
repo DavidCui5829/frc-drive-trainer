@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-22",
+  "title": "Delete account, licenses",
+  "items": [
+   "Signed in? Account → Delete account removes your sign-in, username and sessions from the site (it asks first). Leaderboard scores you saved under a driver name are not part of your account and stay.",
+   "What's new → Licenses lists the open-source software and fonts the simulator uses, each with its license."
+  ]
+ },
+ {
   "date": "2026-11-21",
   "title": "Lighter drawing, faster shot setup",
   "items": [
