@@ -33,8 +33,10 @@ const R=await page.evaluate(()=>{const P=player,D=defender,out={};window.__noDra
     window.__ap=null;window.defenderBrain=brain;defOn=false;
     return {dirDeg:Math.round(dir*180/Math.PI),speed,held0,holdFrac:+(holdN/n).toFixed(2),movedCm:+(moved*100).toFixed(1),maxErrDeg:+maxErr.toFixed(1),inTol:+(inTol/n).toFixed(2),droveM:+drove.toFixed(2),heldAfter};};
   out.side=trial(Math.PI/2,0.7);out.back=trial(Math.PI,0.7);
-  // still rolling when the stick is let go: no hold (no tread-scrubbing stop) until it has slowed below 0.15 m/s
-  {place(P,2.0,2.0,0);resetMech();let ap={lx:0,ly:-1,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=true;return ap;};run(1.0);const v0=Math.hypot(P.vx,P.vy);
+  // still rolling when the stick is let go: no hold (no tread-scrubbing stop) until it has slowed below 0.15 m/s.
+  // Rolls along the alliance wall (field +y from y=1) with open floor ahead: since the motor/gearing drive model reaches
+  // ~4 m/s in a second, the old run (+x from 2,2) ended on the bump and its rebound made the check depend on the bounce.
+  {place(P,2.0,1.0,Math.PI/2);resetMech();let ap={lx:-1,ly:0,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=true;return ap;};run(1.0);const v0=Math.hypot(P.vx,P.vy);
     ap={lx:0,ly:0,rx:0};let heldFast=false;run(1.0,()=>{if(RS.aimHold&&Math.hypot(P.vx,P.vy)>0.3)heldFast=true;});window.__ap=null;
     out.rolling={v0:+v0.toFixed(2),heldFast,heldEnd:!!RS.aimHold};}
   return out;});

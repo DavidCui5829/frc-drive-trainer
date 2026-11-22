@@ -34,7 +34,7 @@ await A.evaluate(()=>{nav('online');document.getElementById('netHost').click();}
 await A.waitForFunction(()=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=1,null,{timeout:60000});
 R.alice=await A.evaluate(()=>({role:ONL.role,me:ONL.me,host:ONL.hostName,roster:netRosterNow().map(r=>[r.name,r.al,r.st,!!r.lead,!!r.host]),lead:netAmLead(),startBtn:!$('netMatch').hidden}));
 // Settings has Network stats again; on, the panel names the server room and shows the game ping
-R.stats=await A.evaluate(async()=>{const inSet=SCHEMA.some(f=>f.k==='netStats');S.netStats=true;saveS();await new Promise(r=>setTimeout(r,2600));const t=NETSTAT.el?NETSTAT.el.textContent:'';return {inSet,server:/server room/.test(t),ping:/ping \(game\) \d+ ms/.test(t),up:/fast lane: [1-9]\d* out/.test(t)};});
+R.stats=await A.evaluate(async()=>{const inSet=SCHEMA.some(f=>f.k==='perfStats');/* since 2026-11-17 Settings -> Performance stats also shows the connection stats (netStats follows it) */S.netStats=true;saveS();await new Promise(r=>setTimeout(r,2600));const t=NETSTAT.el?NETSTAT.el.textContent:'';return {inSet,server:/server room/.test(t),ping:/ping \(game\) \d+ ms/.test(t),up:/fast lane: [1-9]\d* out/.test(t)};});
 const B=await player('Bob','9995');
 await B.evaluate(([c,u])=>{const original=netServerLinks;window.__serverFallback={attempts:0};window.netServerLinks=(code,url)=>['ws://127.0.0.1:1/ws?room='+code,...original(code,url)];const WS=window.WebSocket;window.WebSocket=class extends WS{constructor(...args){super(...args);__serverFallback.attempts++;}};netJoinWs(c,u);},[code,RELAY]);
 await B.waitForFunction(()=>ONL.role==='client'&&ONL.roster&&ONL.roster.length>=2,null,{timeout:60000});

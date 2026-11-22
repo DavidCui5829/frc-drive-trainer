@@ -88,7 +88,6 @@ Missing before money is involved:
 
 - Custom PathPlanner autos run offline only (online rooms use manual AUTO).
 - No full six-person test on real devices yet.
-- `tests/aimhold.mjs` has failed since before November 18 (pre-existing).
 - A rollback room with 300-900 ms of input lag sometimes fails its shared-frame check (old build too: 0/2 passed vs 1/2).
 
 ## Order to work in
