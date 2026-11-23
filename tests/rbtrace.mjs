@@ -8,6 +8,7 @@
 // A page that recovered from a checkpoint keeps its old run of the frames before it (they are not simulated again there).
 //   node tests/rbtrace.mjs [dist] [seconds]     RB_ONE_WAY / RB_JITTER / RB_ONE_WAY_1 as in rbsync.mjs
 //   RB_SAME_BROWSER=1   the server room uses the joiners' browser instead of CHROME_PATH (one engine version everywhere)
+//   RB_FUEL=1           the drivers also run their intakes and shoot (fuel, hopper, shooter and hub code), not only drive
 // Exits 1 when the pages differed. It found the 2026-11-23 desync: a server room on Chrome 153 and joiners on Chrome 157
 // computed one swerve module's cos(heading + azimuth) one unit in the last place apart (src/sim_math.js fixes it).
 import { chromium } from 'playwright';
@@ -78,16 +79,17 @@ const P=[await player('P0','5829','blue',ONE,11),await player('P1','9995','red',
 console.log('browsers: server room '+(/Chrome\/([\d.]+)/.exec(await hostEval('navigator.userAgent'))?.[1]||'?')+', joiners '+b.version());
 for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
 await P[0].waitForTimeout(4000);
-for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netRoomFail=why=>{window.__rbFailure=why;return fail(why);};window.__noDraw=1;if(menuOpen)closeMenu();window.__st={lx:0,ly:0,rx:0,a:false};window.__ap=()=>window.__st;});
+for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netRoomFail=why=>{window.__rbFailure=why;return fail(why);};window.__noDraw=1;if(menuOpen)closeMenu();window.__st={lx:0,ly:0,rx:0,a:false};window.__ap=()=>{const s=window.__st;if(window.__fuel){RS.want=!!s.want;RS.shoot=!!s.shoot;}return s;};});
 await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].waitForTimeout(300);await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));
 const pages=[{n:'host',ev:hostEval},{n:'P0',ev:e=>P[0].evaluate(e)},{n:'P1',ev:e=>P[1].evaluate(e)}],install=`(()=>NETROOM?.session?(${TRACER})(${NF}):'wait')()`;
 for(const x of pages)for(let k=0;k<800&&await x.ev(install)==='wait';k++)await new Promise(r=>setTimeout(r,25));
 for(const p of P)await p.waitForFunction(()=>window.__rbFailure||NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:120000});
-await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs])=>{const abs=()=>performance.timeOrigin+performance.now(),t0=abs();   // rbsync.mjs's driving
-  let seq=seed>>>0,until=0;const r=()=>{seq=(seq*1664525+1013904223)>>>0;return seq/4294967296;};
-  const moves=[{ly:-.9},{rx:.8},{ly:.9},{rx:-.8},{lx:.8},{ly:-.6,rx:.5},{lx:-.8},{ly:.6,rx:-.5},{}];let k=0;
-  (function tick(){const now=performance.now();if(now>until){const m=moves[k++%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false};until=now+250+r()*650;}
-    if(abs()-t0<secs*1000+500)requestAnimationFrame(tick);else window.__st={lx:0,ly:0,rx:0,a:false};})();},[101+i*31,SECS])));
+await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,fuel])=>{const abs=()=>performance.timeOrigin+performance.now(),t0=abs();   // rbsync.mjs's driving
+  let seq=seed>>>0,until=0;const r=()=>{seq=(seq*1664525+1013904223)>>>0;return seq/4294967296;};window.__fuel=fuel;
+  const moves=fuel?[{ly:-.9,want:1},{rx:.8,want:1},{ly:.9},{shoot:1},{lx:.8,want:1},{ly:-.6,rx:.5,shoot:1},{lx:-.8,want:1},{ly:.6,rx:-.5},{shoot:1}]
+    :[{ly:-.9},{rx:.8},{ly:.9},{rx:-.8},{lx:.8},{ly:-.6,rx:.5},{lx:-.8},{ly:.6,rx:-.5},{}];let k=0;
+  (function tick(){const now=performance.now();if(now>until){const m=moves[k++%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false,want:!!m.want,shoot:!!m.shoot};until=now+250+r()*650;}
+    if(abs()-t0<secs*1000+500)requestAnimationFrame(tick);else window.__st={lx:0,ly:0,rx:0,a:false};})();},[101+i*31,SECS,process.env.RB_FUEL==='1'])));
 const names=await hostEval('__tr.names'),PER=names.length,counts={hostP0:0,hostP1:0,P0P1:0,substeps:0},episodes=[],open={};let last=0;
 const safe=`(()=>{const S=NETROOM?.session;if(!S)return null;return {safe:Math.min(S.head,S.confirmed+1,S.dirty??Infinity,S.work?.start??Infinity),base:tick-S.head*80};})()`;
 async function compare(){const st=await Promise.all(pages.map(x=>x.ev(safe)));if(st.some(x=>!x))return;
@@ -103,7 +105,7 @@ async function compare(){const st=await Promise.all(pages.map(x=>x.ev(safe)));if
     for(const x of [pages[e.i],pages[e.j]])console.log('  '+x.n+' frames '+(e.f-3)+'..'+(e.f+1)+': '+JSON.stringify(await x.ev(`__tr.frames(${e.f-3},${e.f+1})`)));}}
 const t0=Date.now();while(Date.now()-t0<SECS*1000){await new Promise(r=>setTimeout(r,1000));await compare();}
 await compare();
-const fin=[];for(const p of P)fin.push(await p.evaluate(()=>({mismatches:NETROOM?.mismatches||0,recoveries:NETROOM?.recoveries||0,resets:window.__tr?.resets,fail:window.__rbFailure||null})));
+const fin=[];for(const p of P)fin.push(await p.evaluate(()=>({mismatches:NETROOM?.mismatches||0,recoveries:NETROOM?.recoveries||0,resets:window.__tr?.resets,fail:window.__rbFailure||null,shots:GAME.shotsFired,score:[GAME.score.blue,GAME.score.red],held:SPLIT.c.filter(c=>!c.ghost).map(c=>c.RS.held)})));
 console.log('JOINERS',JSON.stringify(fin));console.log('SUBSTEPS',JSON.stringify(counts));
 await b.close();await stopServer();site.close();
 console.log('ERRORS',JSON.stringify(errs));

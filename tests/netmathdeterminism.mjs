@@ -1,10 +1,11 @@
-// Room physics must not depend on the browser's own Math.sin/Math.cos. Chrome 153 and Chrome 157 round some cosines
-// differently, and a server room (its own Chromium) drifted from its players (their Chrome) by 1e-16 now and then until the
-// page brought its own deterministic sin/cos (src/sim_math.js, found 2026-11-23 with tests/rbsync.mjs).
+// Room physics must not depend on the browser's own Math functions. Chrome 153 and Chrome 157 round some cosines differently,
+// and V8 12.4 computes exp, log, atan, atan2 and tanh otherwise than both, so pages on different Chrome versions drifted apart
+// until the page brought its own deterministic functions (src/sim_math.js, found 2026-11-23 with tests/rbtrace.mjs).
 // Two pages run the same two-robot room physics from the same start with the same scripted driving (turns, stops, a
-// robot-to-robot hit, floor fuel). On the second page the browser's sin and cos are changed before the page loads: about
-// half of their results are one unit in the last place nearer zero, as a different browser version could round them.
-// Every 20 ms frame's full-state checksum must be the same on both pages. (Before the fix they differed from the first frame.)
+// robot-to-robot hit, floor fuel). On the second page the browser's sin, cos, exp, log, atan, atan2, tanh and hypot are
+// changed before the page loads: about half of their results are one unit in the last place nearer zero, as a different
+// browser version could round them. Every 20 ms frame's full-state checksum must be the same on both pages. (With only
+// sin and cos the page's own, atan2 and hypot changed the physics from the first frame; before that, sin and cos did.)
 //   node tests/netmathdeterminism.mjs [dist]
 import path from 'node:path';import {chromium} from 'playwright';
 import {serveSite} from './support/static-site.mjs';
@@ -19,12 +20,12 @@ async function run(perturb){
     if(!perturb)return;
     // Another browser version: results one ulp nearer zero for inputs whose lowest bit is set (about half of them).
     const F=new Float64Array(1),U=new Uint32Array(F.buffer),I=new BigInt64Array(F.buffer),lo=new Uint8Array(new Uint16Array([1]).buffer)[0]===1?0:1;
-    const shift=f=>function(x){F[0]=x;const odd=U[lo]&1,r=f(x);if(!odd||!r||!Number.isFinite(r))return r;F[0]=r;I[0]-=1n;return F[0];};
-    window.__trigShift=1;Math.sin=shift(Math.sin);Math.cos=shift(Math.cos);},perturb);
+    const shift=f=>function(...a){F[0]=+a[0];const odd=U[lo]&1,r=f(...a);if(!odd||!r||!Number.isFinite(r))return r;F[0]=r;I[0]-=1n;return F[0];};
+    window.__trigShift=1;for(const k of ['sin','cos','exp','log','atan','atan2','tanh','hypot'])Math[k]=shift(Math[k]);},perturb);
   await page.goto(site.origin);await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
   return page.evaluate(FRAMES=>{
-    const own=typeof SimMath==='object'&&Math.cos===SimMath.cos&&Math.sin===SimMath.sin,
-      shifted=typeof SimMath==='object'&&[0.3,1.1,2.9,-0.7,0.05,4.4,-2.2,7.1].some(x=>SimMath.nativeCos(x)!==Math.cos(x)||SimMath.nativeSin(x)!==Math.sin(x));
+    const names=['sin','cos','exp','log','atan','atan2','tanh','hypot'],own=typeof SimMath==='object'&&names.every(k=>Math[k]===SimMath[k]),
+      nat=typeof SimMath==='object'&&SimMath.native||{},shifted=names.every(k=>nat[k]&&SimMath[k]&&[0.3,1.1,2.9,0.7,0.05,4.4,2.2,7.1].some(x=>nat[k](x,0.6)!==SimMath[k](x,0.6)));
     netBegin('host');closeMenu();paused=true;CDOWN.t=0;simSeed=0x2545f491;
     const B=netAddCtx({robot:'5829',name:'Second driver',alliance:'blue',station:2,auto:'off'},7);if(!B)throw Error('Second robot did not load');
     B.remote=false;const contexts=SPLIT.c;
@@ -46,11 +47,11 @@ try{
   const a=await run(false),b=await run(true);
   const first=a.hashes.findIndex((h,i)=>h!==b.hashes[i]);
   console.log(JSON.stringify({ownTrig:[a.own,b.own],browserTrigChanged:b.shifted,frames:a.hashes.length,firstDifferentFrame:first,closestRobotsM:a.minGap,robotPushes:a.pushes,headings:a.turned}));
-  if(!a.own||!b.own)console.log('FAIL the page does not use its own deterministic Math.sin/Math.cos');
+  if(!a.own||!b.own)console.log('FAIL the page does not use its own deterministic Math functions');
   else if(!b.shifted)console.log('FAIL the changed browser functions were not in effect, so the test proves nothing');
-  else if(first>=0)console.log('FAIL room physics differ at frame '+first+' when the browser rounds sin/cos differently');
+  else if(first>=0)console.log('FAIL room physics differ at frame '+first+' when the browser rounds its Math functions differently');
   else if(!a.pushes)console.log('FAIL the robots never pushed each other, so their contact code was not tested');
   else ok=true;
 }finally{await browser.close();await site.close();}
 console.log('ERRORS',JSON.stringify(errors));
-if(ok&&!errors.length)console.log('PASS room physics identical over '+FRAMES+' frames with the browser\'s sin/cos rounded differently');else process.exitCode=1;
+if(ok&&!errors.length)console.log('PASS room physics identical over '+FRAMES+' frames with the browser\'s Math functions rounded differently');else process.exitCode=1;
