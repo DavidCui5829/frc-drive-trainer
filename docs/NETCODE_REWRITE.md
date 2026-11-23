@@ -801,6 +801,11 @@ Results (same VM, seeded runs):
   browser's (+0.9 %, +3.7 %, −7.1 %): no difference beyond the noise. In a loop shaped like `physBot` a call costs about
   16 ns, the browser's about 24 ns (medians of five rounds). Speed was measured in SwiftShader pages on this VM, not on players' computers.
 
+Full suite (`tests/run_all.sh`, this VM): 220 of 224 checks passed, all networking tests among them. The four failures
+behaved the same on the previous build: `roomrules.mjs`, `online.mjs` and `robotedit.mjs` passed on a rerun on both builds
+(timing), and `trenchjam9128.mjs` failed on both (its pile measurements vary from run to run on the same build: once the
+median peak deceleration, once the slightly-full pile's height, each just past its limit).
+
 Not changed: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions). The other
 transcendental functions still come from the browser: they matched between Chrome 153 and 157, but no standard fixes them,
 and `rbtrace.mjs` shows where a future version would differ. The imported-shooter calibration worker uses the browser's
