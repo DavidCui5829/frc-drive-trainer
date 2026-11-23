@@ -23,9 +23,21 @@ for(const ev of ['uncaughtException','unhandledRejection'])process.on(ev,async e
 const hostEval=async code=>{const r=await (await fetch(RELAY+'/test/eval',{method:'POST',body:code})).json();if(!r.ok)throw Error('host eval: '+r.e);return r.r;};
 // The tracer: every physBot call during a rollback step, before and after, for the latest simulation of each frame.
 const TRACER=`(()=>{if(window.__trace)return 'already';
-const F=['x','y','th','vx','vy','w','_pvx','_pvy','_fx','_fy','_cax','_cay','alx','aly','tz','pitch','roll','slopeFx','slopeFy','bellyT','m','I'],MOD=['az','wr','azv','fl','ft','vsteer','vcmd','px','py','I','sI'],NM=MOD.length,NF=F.length,EX=10,K=NF+4+4*NM+EX;
-const names=[...F,'Nw0','Nw1','Nw2','Nw3',...[0,1,2,3].flatMap(i=>MOD.map(m=>'m'+i+'.'+m)),'N?','bodyPts','bodyN','K.mu','K.Cl','K.Ct','K.Crr','tireFade','V','en'];
-const T=window.__trace={frames:new Map(),K,names};const orig=physBot;
+const F=['x','y','th','vx','vy','w','_pvx','_pvy','_fx','_fy','_cax','_cay','alx','aly','tz','pitch','roll','slopeFx','slopeFy','bellyT','m','I'],MOD=['az','wr','azv','fl','ft','vsteer','vcmd','px','py','I','sI'],NM=MOD.length,NF=F.length,EX=10,K0=NF+4+4*NM+EX;
+// extra columns (not hashed): drive constants, dt, floating-point environment probes, and the tire forces recomputed here
+const XN=['K.driveRatio','K.wheelR','dt','fp.rn+','fp.rn-','fp.ftz','fp.daz','hypotNative'],RN=['vlat','Fl0','Ft0','Fm','lim0','sv','lim','on','fl','ft'],XK=XN.length+4*RN.length,K=K0+XK;
+const names=[...F,'Nw0','Nw1','Nw2','Nw3',...[0,1,2,3].flatMap(i=>MOD.map(m=>'m'+i+'.'+m)),'N?','bodyPts','bodyN','K.mu','K.Cl','K.Ct','K.Crr','tireFade','V','en',...XN,...[0,1,2,3].flatMap(i=>RN.map(r=>'r'+i+'.'+r))];
+const T=window.__trace={frames:new Map(),K,K0,names};const orig=physBot;
+const PR=new Float64Array([1,1.5*Math.pow(2,-53),2.2250738585072014e-308,5e-324,4,2]);const nativeHypot=/\\[native code\\]/.test(Function.prototype.toString.call(Math.hypot))?1:0;
+const extra=(a,o,P,dt,th0,vx0,vy0,w0,wr0)=>{const D=dtOf(P),x=o+K0;a[x]=D.driveRatio;a[x+1]=D.wheelR;a[x+2]=dt;
+  a[x+3]=PR[0]+PR[1];a[x+4]=-PR[0]-PR[1];a[x+5]=PR[2]/PR[4];a[x+6]=PR[3]*PR[5];a[x+7]=nativeHypot&&Math.hypot===T.hypot0?1:0;
+  if(!P.mods||P.mods.length<4||D.tank)return;const c=Math.cos(th0),s=Math.sin(th0),fade=S.tireFade??0.08;
+  for(let i=0;i<4;i++){const md=P.mods[i],N=P.Nw[i],rfx=md.px*c-md.py*s,rfy=md.px*s+md.py*c,vcx=vx0-w0*rfy,vcy=vy0+w0*rfx;
+    const ang=th0+md.az,ux=Math.cos(ang),uy=Math.sin(ang),nx=-uy,ny=ux,vsurf=wr0[i]/D.driveRatio*D.wheelR,vlong=vcx*ux+vcy*uy,vlat=vcx*nx+vcy*ny;
+    let Fl=D.Cl*(vsurf-vlong),Ft=-D.Ct*vlat;const Fl0=Fl,Ft0=Ft,Fm=Math.hypot(Fl,Ft),lim0=D.mu*N;let sv=NaN,lim=NaN,on=0;
+    if(Fm>lim0){on=1;sv=Math.hypot(vsurf-vlong,vlat);lim=lim0*(1-fade*Math.min(1,sv/1.5));Fl*=lim/Fm;Ft*=lim/Fm;}
+    const q=x+XN.length+i*RN.length;a[q]=vlat;a[q+1]=Fl0;a[q+2]=Ft0;a[q+3]=Fm;a[q+4]=lim0;a[q+5]=sv;a[q+6]=lim;a[q+7]=on;a[q+8]=Fl;a[q+9]=Ft;}};
+T.hypot0=Math.hypot;
 const put=(a,o,P,V,en)=>{for(let i=0;i<NF;i++){const v=P[F[i]];a[o+i]=typeof v==='number'?v:NaN;}const N=P.Nw||[];for(let i=0;i<4;i++)a[o+NF+i]=typeof N[i]==='number'?N[i]:NaN;
   const M=P.mods||[];for(let i=0;i<4;i++)for(let j=0;j<NM;j++){const v=M[i]?.[MOD[j]];a[o+NF+4+i*NM+j]=typeof v==='number'?v:NaN;}
   const D=dtOf(P),bp=P.bodyPts||[];let bn=0;for(const q of bp)bn+=q.n||0;const x=o+NF+4+4*NM;
@@ -38,9 +50,10 @@ physBot=function(P,dt,V,en){const R=NETROOM;if(!R?.inStep)return orig.apply(this
   if(key!==lastKey&&id===R.session.players[0]){lastKey=key;base=tick;const fr=new Map();fr.replay=!!R.session.work;T.frames.set(f,fr);if(f>400)return orig.apply(this,arguments);}
   const s=tick-base;if(s<0||s>=80)return orig.apply(this,arguments);
   const fr=T.frames.get(f);if(!fr)return orig.apply(this,arguments);let a=fr.get(id);if(!a){a=new Float64Array(160*K);fr.set(id,a);}
-  put(a,(s*2)*K,P,V,en);const out=orig.apply(this,arguments);put(a,(s*2+1)*K,P,V,en);return out;};
+  put(a,(s*2)*K,P,V,en);const th0=P.th,vx0=P.vx,vy0=P.vy,w0=P.w,wr0=(P.mods||[]).map(m=>m.wr);const out=orig.apply(this,arguments);put(a,(s*2+1)*K,P,V,en);
+  extra(a,(s*2+1)*K,P,dt,th0,vx0,vy0,w0,wr0);return out;};
 T.hashes=(f0,f1)=>{const out={};for(let f=f0;f<=f1;f++){const fr=T.frames.get(f);if(!fr)continue;const o={replay:fr.replay};for(const [id,a] of fr){const u=new Uint32Array(a.buffer),h=[];
-  for(let k=0;k<160;k++){let x=2166136261;for(let w=k*K*2;w<(k+1)*K*2;w++){x^=u[w];x=Math.imul(x,16777619)>>>0;}h.push(x);}o[id]=h;}out[f]=o;}return out;};
+  for(let k=0;k<160;k++){let x=2166136261;for(let w=k*K*2;w<k*K*2+K0*2;w++){x^=u[w];x=Math.imul(x,16777619)>>>0;}h.push(x);}o[id]=h;}out[f]=o;}return out;};
 T.detail=(f,id,k0,k1)=>{const a=T.frames.get(f)?.get(id);if(!a)return null;const rows=[];for(let k=k0;k<=k1;k++)rows.push(Array.from(a.subarray(k*K,(k+1)*K)));return rows;};
 return 'installed';})()`;
 const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
@@ -96,5 +109,9 @@ if(hit){const p=P[hit.page],f0=0,f1=hit.f-1;
       console.log('substep',k>>1,k&1?'after ':'before',diffs.length?diffs.join(' | '):'(identical)');}
     // all robots at the same substep, to see whether another robot already differed
     for(const id of Object.keys(J[first.f]).filter(k=>k!=='replay')){const h=await hostEval(`__trace.detail(${first.f},${id},${first.k},${first.k})`),j=await p.evaluate(([f,id,a])=>__trace.detail(f,id,a,a),[first.f,+id,first.k]);
-      if(h&&j)console.log('robot',id,'at that slot:',h[0].some((v,c)=>!Object.is(v,j[0][c]))?'differs':'same');}}}
+      if(!h||!j)continue;const d=[];for(let c=0;c<names.length;c++)if(!Object.is(h[0][c],j[0][c])&&!(Number.isNaN(j[0][c])&&h[0][c]===null))d.push(names[c]+' host='+h[0][c]+' joiner='+j[0][c]);
+      console.log('robot',id,'at that slot:',d.length?d.join(' | '):'same');
+      const col=n=>names.indexOf(n);for(const [who,r] of [['host',h[0]],['joiner',j[0]]]){const bad=[];for(let i=0;i<4;i++){if(r[col('r'+i+'.fl')]!==r[col('m'+i+'.fl')])bad.push('m'+i+'.fl page='+r[col('m'+i+'.fl')]+' recomputed='+r[col('r'+i+'.fl')]);
+        if(r[col('r'+i+'.ft')]!==r[col('m'+i+'.ft')])bad.push('m'+i+'.ft page='+r[col('m'+i+'.ft')]+' recomputed='+r[col('r'+i+'.ft')]);}
+        console.log('  ',who,'recompute vs page:',bad.length?bad.join(' | '):'all equal','| fp',[r[col('fp.rn+')],r[col('fp.rn-')],r[col('fp.ftz')],r[col('fp.daz')],r[col('hypotNative')]].join(','),'| circle on',[0,1,2,3].map(i=>r[col('r'+i+'.on')]).join(''));}}}}
 console.log('ERRORS',JSON.stringify(errs));await b.close();await stopServer();site.close();process.exit(0);
