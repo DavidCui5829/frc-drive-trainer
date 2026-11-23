@@ -681,20 +681,65 @@ Changes:
 - **Stats panel**: Settings → Performance and network stats has a rollback line in online matches: input delay,
   replays per second, the share of other drivers' controls that arrived after their frame, and the room clock.
 
-Results, same machine and seeded runs, November 22 build → this build (P0 / P1):
+Results, same machine and seeded runs, 30 s each (`RB_REPORT=1 RB_ONE_WAY=… RB_JITTER=… RB_ONE_WAY_1=…
+node tests/rbsync.mjs dist 30`), November 22 build → this build:
 
-| 30 s each, two joiners | November 22 build | This build |
+**40/40 ms, jitter 15** (P0 / P1)
+
+| | November 22 build | This build |
 | --- | ---: | ---: |
-| Joiner clock vs host, 40 ms one way (two runs) | −346 to −700 ms | −2 to −17 ms |
-| Joiner clock vs host, 80 ms one way (three runs) | −311 to −589 ms | +3 to −19 ms |
-| Frozen frames, 80 ms one way | 120–165 of ~1,950 | 32 / 42 |
-| Other robot's p99 jump in one frame, 80 ms | 5.7–10.4 cm | 3.1 / 3.6 cm |
-| Other robot's largest jump, 80 ms | 17–31 cm | 7.8 / 13 cm (5 / 3.2 cm in the next run) |
-| Drawn moment behind the newest frame (p95), 80 ms | about 7.5 frames | 3.1 / 3.6 frames |
+| Joiner clock vs host (ms) | -561 / -541 | -14 / -8 |
+| Frozen frames (of ~1,950) | 56 / 53 | 13 / 16 |
+| Other robot's p99 one-frame jump (cm) | 0.9 / 1.2 | 0.5 / 0.8 |
+| Other robot's largest jump (cm) | 7.1 / 10.5 | 1.4 / 3.3 |
+| Picture error vs final history, p95 (cm) | 0.1 / 0.3 | 0.5 / 0.7 |
+| Drawn moment behind newest frame, p95 (frames) | 2.03 / 2.88 | 1.13 / 1.15 |
+| Replays per second | 1.39 / 1.73 | 1.63 / 1.77 |
+| Simulation time per display frame, p99 (ms) | 18.2 / 17.5 | 15.3 / 15 |
 
-The picture error against the final history (p95) rose from 5.5–7.6 cm to 7.5–11 cm at 80 ms one way: the fading
-offset deliberately shows a corrected robot where it was for about a tenth of a second. Replays per second are the same
-(about 1.7 at these delays; they come from the 60 ms input delay, not the clock).
+**80/80 ms, jitter 30** (P0 / P1)
+
+| | November 22 build | This build |
+| --- | ---: | ---: |
+| Joiner clock vs host (ms) | -610 / -612 | -22 / -12 |
+| Frozen frames (of ~1,950) | 108 / 139 | 19 / 25 |
+| Other robot's p99 one-frame jump (cm) | 6 / 9 | 2.8 / 2.4 |
+| Other robot's largest jump (cm) | 25.4 / 21.5 | 3.9 / 3.4 |
+| Picture error vs final history, p95 (cm) | 5.6 / 8.3 | 8.3 / 7.4 |
+| Drawn moment behind newest frame, p95 (frames) | 2.91 / 2.95 | 1.46 / 1.34 |
+| Replays per second | 1.63 / 1.77 | 1.63 / 1.75 |
+| Simulation time per display frame, p99 (ms) | 17.4 / 17.7 | 25.8 / 24.6 |
+
+**20/70 ms, jitter 15** (P0 / P1)
+
+| | November 22 build | This build |
+| --- | ---: | ---: |
+| Joiner clock vs host (ms) | -460 / -446 | -11 / -15 |
+| Frozen frames (of ~1,950) | 61 / 56 | 12 / 12 |
+| Other robot's p99 one-frame jump (cm) | 0.9 / 1.3 | 0.5 / 0.6 |
+| Other robot's largest jump (cm) | 10.6 / 3.7 | 1.3 / 1.1 |
+| Picture error vs final history, p95 (cm) | 0.1 / 0.4 | 0.7 / 0.8 |
+| Drawn moment behind newest frame, p95 (frames) | 2.03 / 2.03 | 1.06 / 1.09 |
+| Replays per second | 1.6 / 1.71 | 1.63 / 1.76 |
+| Simulation time per display frame, p99 (ms) | 16.4 / 15.2 | 14.2 / 14 |
+
+The picture error against the final history rose by a few millimetres to 3 cm (p95): the fading offset deliberately
+shows a corrected robot where it was for about a tenth of a second. Replays per second did not change; they come from
+the 60 ms input delay, not the clock. Simulation time per display frame (p99) fell at 40 ms and with uneven links. At
+80 ms it rose from 17 to 25 ms, because a replay now finishes in one frame (up to 24 ms) instead of holding the picture
+for several.
+
+**Open: rare checksum mismatch with uneven links.** With one joiner at 20 ms and one at 70 ms, 3 of 10 runs of this
+build had one checksum mismatch, repaired by the existing checkpoint recovery. The November 22 build had 0 of 10;
+with a 150 ms joiner, both builds had 0 of 3. Each time, both joiners agreed with each other. The host differed only
+in `_cax`/`_cay` (the smoothed contact acceleration in `physBot`) of one robot, by about 1e-14 or less: player 2 at
+frame 250 in one run, player 1 at frame 99 in another. No other field differed. With aligned clocks the host now
+replays one frame for most of the 70 ms joiner's control changes. Earlier, joiners ran ahead and the host almost never
+replayed. A one-page reproduction did not show it: one- and two-frame replays of a 5829/9995 room with stops, and a
+start from a packed checkpoint, gave bit-identical results over 3×1,500 frames each. Ruled out by reading: the
+terrain shortcut, `simLoad` field handling, the steering history, `tick`, host-only code, the shared fuel grid and
+key-order loops. A substep trace of the host and a joiner around a mismatch would show where the two diverge. Three
+mismatches within 15 s move a room to snapshots; one per 30 s run did not.
 
 Not changed: physics, the input-delay rule (1–3 frames), prediction (repeat the last known controls), checkpoints
 and the host's deadlines. While another driver's controls are in flight, their robot is still a prediction. At 80 ms
