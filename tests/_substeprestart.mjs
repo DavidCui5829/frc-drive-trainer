@@ -23,11 +23,13 @@ for(const ev of ['uncaughtException','unhandledRejection'])process.on(ev,async e
 const hostEval=async code=>{const r=await (await fetch(RELAY+'/test/eval',{method:'POST',body:code})).json();if(!r.ok)throw Error('host eval: '+r.e);return r.r;};
 // The tracer: every physBot call during a rollback step, before and after, for the latest simulation of each frame.
 const TRACER=`(()=>{if(window.__trace)return 'already';
-const F=['x','y','th','vx','vy','w','_pvx','_pvy','_fx','_fy','_cax','_cay','alx','aly','tz','pitch','roll','slopeFx','slopeFy'],MOD=['az','wr','azv'],NF=F.length,K=NF+4+12+2;
-const names=[...F,'Nw0','Nw1','Nw2','Nw3',...[0,1,2,3].flatMap(i=>MOD.map(m=>'m'+i+'.'+m)),'V','en'];
+const F=['x','y','th','vx','vy','w','_pvx','_pvy','_fx','_fy','_cax','_cay','alx','aly','tz','pitch','roll','slopeFx','slopeFy','bellyT','m','I'],MOD=['az','wr','azv','fl','ft','vsteer','vcmd','px','py','I','sI'],NM=MOD.length,NF=F.length,EX=10,K=NF+4+4*NM+EX;
+const names=[...F,'Nw0','Nw1','Nw2','Nw3',...[0,1,2,3].flatMap(i=>MOD.map(m=>'m'+i+'.'+m)),'N?','bodyPts','bodyN','K.mu','K.Cl','K.Ct','K.Crr','tireFade','V','en'];
 const T=window.__trace={frames:new Map(),K,names};const orig=physBot;
 const put=(a,o,P,V,en)=>{for(let i=0;i<NF;i++){const v=P[F[i]];a[o+i]=typeof v==='number'?v:NaN;}const N=P.Nw||[];for(let i=0;i<4;i++)a[o+NF+i]=typeof N[i]==='number'?N[i]:NaN;
-  const M=P.mods||[];for(let i=0;i<4;i++)for(let j=0;j<3;j++){const v=M[i]?.[MOD[j]];a[o+NF+4+i*3+j]=typeof v==='number'?v:NaN;}a[o+K-2]=V;a[o+K-1]=en?1:0;};
+  const M=P.mods||[];for(let i=0;i<4;i++)for(let j=0;j<NM;j++){const v=M[i]?.[MOD[j]];a[o+NF+4+i*NM+j]=typeof v==='number'?v:NaN;}
+  const D=dtOf(P),bp=P.bodyPts||[];let bn=0;for(const q of bp)bn+=q.n||0;const x=o+NF+4+4*NM;
+  a[x]=P.N?1:0;a[x+1]=bp.length;a[x+2]=bn;a[x+3]=D.mu;a[x+4]=D.Cl;a[x+5]=D.Ct;a[x+6]=D.Crr;a[x+7]=S.tireFade??NaN;a[x+8]=V;a[x+9]=en?1:0;};
 let lastKey=null,base=0,epoch=null;
 physBot=function(P,dt,V,en){const R=NETROOM;if(!R?.inStep)return orig.apply(this,arguments);if(R.epoch!==epoch){epoch=R.epoch;T.frames.clear();lastKey=null;}
   const f=R.frame,id=CUR?.netId;
