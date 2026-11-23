@@ -68,8 +68,9 @@ while(!hit&&Date.now()-t0<SECS*1000){
     for(const [i,p] of P.entries()){const d=await p.evaluate(()=>NETROOM?.mismatches?{f:NETROOM.firstMismatch?.f,epoch:NETROOM.epoch,diff:(window.__rbDiff&&window.__rbDiff.f===NETROOM.firstMismatch?.f)?window.__rbDiff.diff.slice(0,6):null}:null);if(d){hit={page:i,start:starts,...d};break;}}}
   if(hit)break;
   // next match: a new room epoch, booted and started like the first one
+  const eps=await Promise.all(P.map(p=>p.evaluate(()=>NETROOM?.epoch)));
   await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));starts++;
-  for(const p of P)await p.waitForFunction(ep=>NETROOM?.phase==='running'&&NETROOM.epoch!==ep&&NETROOM.session.head>10,await p.evaluate(()=>NETROOM?.epoch),{timeout:120000}).catch(()=>{});}
+  for(const [i,p] of P.entries())await p.waitForFunction(ep=>NETROOM?.phase==='running'&&NETROOM.epoch!==ep&&NETROOM.session.head>10,eps[i],{timeout:60000}).catch(e=>console.log('restart wait failed on P'+i+': '+String(e.message).split('\n')[0]));}
 await P[hit?.page??0].waitForTimeout(1500);   // let the joiner's diagnostic request (rbDiagReq) come back
 if(hit)hit.diff=await P[hit.page].evaluate(f=>window.__rbDiff&&window.__rbDiff.f===f?window.__rbDiff.diff.slice(0,8):null,hit.f);
 console.log('match starts',starts);
