@@ -23,8 +23,16 @@ const site=http.createServer((q,r)=>{const p=new URL(q.url,'http://x').pathname,
   if(!f.startsWith(DIST)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 await new Promise(ok=>site.listen(8811,'127.0.0.1',ok));
 const SITE='http://127.0.0.1:8811',RELAY='http://127.0.0.1:8812';
+// A server room left running by an interrupted earlier run would answer instead of this run's (with an older build).
+try{await fetch(RELAY+'/status');console.log('FAIL port 8812 is already in use (a server room left by an earlier run?): stop it first');process.exit(1);}catch(e){}
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8812',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Sync test'},stdio:['ignore','pipe','pipe']});
+// The server room always stops with this run, also when a step fails or throws (it outlives the test otherwise).
+const running=()=>srv.exitCode===null&&srv.signalCode===null;
+const stopServer=async()=>{if(!running())return;srv.kill('SIGTERM');await Promise.race([new Promise(r=>srv.once('exit',r)),new Promise(r=>setTimeout(r,8000))]);if(running())srv.kill('SIGKILL');};
+process.on('exit',()=>{if(running())try{srv.kill('SIGKILL');}catch(e){}});
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,async()=>{try{await b.close();}catch(x){}await stopServer();process.exit(1);});
+for(const ev of ['uncaughtException','unhandledRejection'])process.on(ev,async e=>{console.log('FAIL',String(e?.message||e).split('\n')[0]);try{await b.close();}catch(x){}await stopServer();process.exit(1);});
 // Seeded so that runs before and after a change see the same delays and the same driving.
 const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
 async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newContext({viewport:{width:640,height:400}});
@@ -109,7 +117,7 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     ownPopCm:{p95:cm(pct(pop[0],.95)),p99:cm(pct(pop[0],.99)),max:cm(pct(pop[0],1)),over2cm:pop[0].filter(x=>x>.02).length},
     offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
   out.push(row);console.log(JSON.stringify(row));}
-await b.close();srv.kill();site.close();
+await b.close();await stopServer();site.close();
 const ok=out.every(r=>r.phase==='running'&&!r.fail&&r.mismatches===0);
 console.log('ERRORS',JSON.stringify(errs));
 if(!ok||errs.length){console.log('FAIL rollback sync room did not stay in rollback cleanly');process.exit(1);}
