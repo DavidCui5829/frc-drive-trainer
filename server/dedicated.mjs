@@ -37,7 +37,20 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 // [u8 droppable][message]; a droppable one (a snapshot between keyframes) is skipped while that player's link is backed up.
 const rooms = new Map();   // code -> room
 let nextPlayer = 1;
+// Tests only (TEST_VENDOR set and no tunnel, so never reachable from the internet): evaluate an expression in a room's
+// page, so a test can read the host side of a room (tests/rbtrace.mjs). POST /test/eval?room=CODE, body: a JS expression.
+const TEST_EVAL = !!process.env.TEST_VENDOR && process.env.TUNNEL === '0' && !BENCH;
+async function testEval(req, res) {
+  let body = '';
+  for await (const chunk of req) { body += chunk; if (body.length > 1 << 20) { res.writeHead(413); res.end(); return; } }
+  const room = rooms.get(String(new URL(req.url, 'http://x').searchParams.get('room') || '').toUpperCase());
+  let out;
+  try { if (!room?.page) throw Error('no such room'); out = { ok: true, value: await room.page.evaluate(body) }; } catch (e) { out = { ok: false, error: String(e.message || e).slice(0, 500) }; }
+  res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out));
+}
 const server = http.createServer((req, res) => {
+  // the custom header makes a browser ask first (CORS preflight, never granted), so no web page can post here
+  if (TEST_EVAL && req.method === 'POST' && req.url.startsWith('/test/eval') && req.headers['x-test-eval'] === '1') { testEval(req, res).catch(() => { try { res.writeHead(500); res.end(); } catch {} }); return; }
   if (req.url === '/' || req.url.startsWith('/status')) {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify({ name: NAME, rooms: [...rooms.values()].map(r => ({ code: r.code, ready: r.ready, drivers: r.drivers, match: r.match, rate: r.rate })) }));
