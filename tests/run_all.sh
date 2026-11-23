@@ -56,11 +56,13 @@ unit tests/netrollback.test.mjs || fail=1
 unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
 unit tests/netclock.test.mjs || fail=1
+unit tests/simmath.test.mjs || fail=1
 unit tests/netroomdraw.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
 run tests/netroomstate.mjs "$D"
+run tests/netmathdeterminism.mjs "$D"
 run tests/netrollbackroom.mjs "$D"
 run tests/netrollbackserver.mjs "$D"
 run tests/robotshadows.mjs "$D"

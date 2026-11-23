@@ -166,6 +166,8 @@ VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strfti
 # the What's new page: src/changelog.json, newest first (add an entry with every deployed change)
 CHANGELOG = json.load(open(os.path.join(ROOT, 'src', 'changelog.json'), encoding='utf-8'))
 fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+# first: deterministic Math.sin/Math.cos for the simulation (rollback pages on different Chrome versions compute the same bits)
+fielddata += open(os.path.join(ROOT, 'src', 'sim_math.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_interior.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_contacts.js'), encoding='utf-8').read()

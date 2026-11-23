@@ -3,6 +3,7 @@
   "date": "2026-11-23",
   "title": "Smoother online matches",
   "items": [
+   "Fixed a rare out-of-sync in online rooms when the host and the players run different Chrome versions (a server room usually does). Chrome 157 rounds a few cosine values one step differently from Chrome 153, so two computers could simulate a robot very slightly differently and the game then had to correct it. The game now works out sine and cosine itself, the same way in every browser.",
    "Online rooms now keep every player's game clock in step with the host's for the whole match. Before, a joiner's clock was set once at the start, from a ping measured while both computers were busy loading the match, and could start up to half a second off; the picture then moved in small stops and starts. In a test room the clocks were 300–700 ms apart before and are within about 25 ms now.",
    "When another driver's controls arrive late (common above about 50 ms ping), their robot now eases into its corrected spot over about a tenth of a second instead of jumping there. Near your own robot the easing is quicker, so bumping still looks right. The physics did not change.",
    "Fewer freezes online: catching up on late controls now finishes within one screen frame where it can, and when the game falls behind for a moment the picture slows briefly instead of stopping. In a test room at 160 ms ping, frozen frames went from 6–7 % to about 1 %.",
