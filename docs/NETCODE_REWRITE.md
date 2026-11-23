@@ -738,8 +738,21 @@ replays one frame for most of the 70 ms joiner's control changes. Earlier, joine
 replayed. A one-page reproduction did not show it: one- and two-frame replays of a 5829/9995 room with stops, and a
 start from a packed checkpoint, gave bit-identical results over 3×1,500 frames each. Ruled out by reading: the
 terrain shortcut, `simLoad` field handling, the steering history, `tick`, host-only code, the shared fuel grid and
-key-order loops. A substep trace of the host and a joiner around a mismatch would show where the two diverge. Three
-mismatches within 15 s move a room to snapshots; one per 30 s run did not.
+key-order loops. Three mismatches within 15 s move a room to snapshots; one per 30 s run did not.
+
+Follow-up the same day: one more mismatch was in held fuel instead (`balls.472.hvx/hvy` and its owner's `hb` entries,
+last digits). The cause is not specific to `_cax`. A per-substep trace of `physBot` on the host and both joiners
+recorded positions, velocities, `_pvx`, `_fx`, `_cax`, `alx`, wheel loads, modules, battery and enabled flags. With it
+running, about 670 s of play had no mismatch, against roughly one per 100 s without it, so the trigger depends on
+timing. More one-page checks were also bit-identical over 2×1,500 frames each: replays split after every frame (load
+present, reload the replay), and drawing the room after every frame as joiners do, including robot models a server
+host never positions or animates, with intake and shooting so CAD contact poses were recomputed. Also ruled out:
+deferred rollback effects (presentation only), the background shot-table warmer (tables are built on demand
+identically) and the checksum (exact number bits, −0 distinguished). The only timing-dependent inputs left are the
+network messages themselves; a lighter trace (input rows as applied, per frame) on the host and joiners is the next
+step. (Resolved in the next section: not timing but Chrome versions. The server room ran Chrome 153 and the joiners
+Chrome 157, which round some `Math.cos` results differently. Held fuel goes through the same robot-heading sines and
+cosines, and most one-ulp differences fade before the once-a-second checksum, so 670 s without a mismatch was chance.)
 
 Not changed: physics, the input-delay rule (1–3 frames), prediction (repeat the last known controls), checkpoints
 and the host's deadlines. While another driver's controls are in flight, their robot is still a prediction. At 80 ms
