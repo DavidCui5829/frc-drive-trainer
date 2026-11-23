@@ -84,7 +84,7 @@ await P[0].waitForTimeout(SECS*1000+2500);
 const pct=(a,q)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))];};
 const out=[];
 for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,mismatches:NETROOM?.mismatches||0,
-    clock:{err:NETROOM?.clockErr??null,rtt:ONL.clock?.rtt()??null,rttMin:ONL.clock?.rttMin??null,n:ONL.clock?.count||0,onlRtt:ONL.rtt},delayNow:NETROOM?.delay,go:window.__go,panel:(NETSTAT.el?.textContent||'').split('\n').find(l=>l.startsWith('rollback'))||null,head:NETROOM?.session?.head,nowAbs:performance.timeOrigin+performance.now()}));
+    clock:{err:NETROOM?.clockErr??null,rtt:ONL.clock?.rtt()??null,rttMin:ONL.clock?.rttMin??null,n:ONL.clock?.count||0,onlRtt:ONL.rtt},delayNow:NETROOM?.delay,diff:window.__rbDiff?{f:window.__rbDiff.f,first:window.__rbDiff.diff.slice(0,10)}:(NETROOM?.firstMismatch?{f:NETROOM.firstMismatch.f,first:null}:null),go:window.__go,panel:(NETSTAT.el?.textContent||'').split('\n').find(l=>l.startsWith('rollback'))||null,head:NETROOM?.session?.head,nowAbs:performance.timeOrigin+performance.now()}));
   const ids=m.ids,mi=ids.indexOf(m.me),oi=ids.findIndex(id=>id!==m.me),oneWay=i===0?ONE:ONE1;
   const at=(f)=>{const lo=Math.floor(f),u=f-lo,a=m.truth[lo],c=m.truth[lo+1];if(!a||!c)return null;return a.map((pa,j)=>pa&&c[j]?[pa[0]+(c[j][0]-pa[0])*u,pa[1]+(c[j][1]-pa[1])*u]:null);};
   const err=[[],[]],pop=[[],[]],dv=[[],[]];let frozen=0,prev=null,prevT=null,pv=[null,null];
@@ -115,7 +115,7 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     otherErrCm:{p50:cm(pct(err[1],.5)),p95:cm(pct(err[1],.95)),max:cm(pct(err[1],1))},ownErrCm:{p50:cm(pct(err[0],.5)),p95:cm(pct(err[0],.95)),max:cm(pct(err[0],1))},
     otherPopCm:{p95:cm(pct(pop[1],.95)),p99:cm(pct(pop[1],.99)),max:cm(pct(pop[1],1)),over2cm:pop[1].filter(x=>x>.02).length},
     ownPopCm:{p95:cm(pct(pop[0],.95)),p99:cm(pct(pop[0],.99)),max:cm(pct(pop[0],1)),over2cm:pop[0].filter(x=>x>.02).length},
-    offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
+    offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,diff:m.diff,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
   out.push(row);console.log(JSON.stringify(row));}
 await b.close();await stopServer();site.close();
 const ok=out.every(r=>r.phase==='running'&&!r.fail&&r.mismatches===0);
