@@ -41,6 +41,8 @@ R.off={alice:await ui(A),bob:await ui(B)};
 // Alice removes Bob: two clicks
 await A.evaluate(()=>{const k=document.querySelector('.lby-kick');k.click();k.click();});
 await B.waitForFunction(()=>!ONL.role&&!ONL.pend,null,{timeout:20000}).catch(()=>{});
+// Bob's page learns of the removal from its closed link; Alice's roster comes in a later message from the host
+await A.waitForFunction(()=>netRosterNow().length===1,null,{timeout:15000}).catch(()=>{});
 R.kicked={bobRole:await B.evaluate(()=>ONL.role),bobMsg:await B.evaluate(()=>document.getElementById('netStatus').textContent),aliceRoster:await A.evaluate(()=>netRosterNow().map(r=>r.name))};
 // Bob tries to come back: refused
 await B.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await B.waitForFunction(()=>!ONL.pend,null,{timeout:30000}).catch(()=>{});

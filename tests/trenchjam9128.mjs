@@ -21,10 +21,14 @@ try{const o=await openCommunity(browser,srv.url,'cbef0544f');errors=o.errors;
     return {minAfter:+minAfter.toFixed(2),v0:+(v0||0).toFixed(2),minV:+minV.toFixed(2),firstX:firstX==null?null:+firstX.toFixed(3),firstV:firstV==null?null:+firstV.toFixed(2),stopDistCm:firstX==null?null:+((stopX-firstX)*100).toFixed(1),maxCrushCm:+(maxCrush*100).toFixed(1),maxSpringN:Math.round(maxF),maxJammed:maxN,peakDecel:+peakDecel.toFixed(1),hard:P.barJam?[...P.barJam.values()].filter(e=>e.r!=null).length:0,loaded,topCm:+(top*100).toFixed(1),maxX:+maxX.toFixed(3),stopX:+stopX.toFixed(3),frontFuelPastBarEdgeCm:+((front+BALL_R-barX)*100).toFixed(1),kept,squeezed,turnDeg:+turn.toFixed(1),backX:+backX.toFixed(3),heldAfter:RS.held};};
   /* the full pile is filled five times from different seeds: how a pile lands decides how hard it pushes back on the bar
      (peak deceleration 20-33 m/s2 from the seed alone, on the deployed build too), and every other part of the sim that draws
-     a random number shifts which pile a single seed gives. The typical stop must stay soft and none may be wall-like. */
-  const fulls=[5829,5830,5831,1234,777].map(sd=>{state=sd;return trial('full');});const pk=fulls.map(f=>f.peakDecel).sort((a,b)=>a-b);
+     a random number shifts which pile a single seed gives. The typical stop must stay soft and none may be wall-like.
+     Each trial also seeds the simulation's own generator (simSeed, which the hopper fill draws from): it was left as page load
+     set it, so the same build gave different piles from run to run. (Hashed: it is the same generator as the Math.random above.) */
+  const seed=sd=>{state=sd;simSeed=Math.imul(sd,2654435761)>>>0;};
+  const fulls=[5829,5830,5831,1234,777].map(sd=>{seed(sd);return trial('full');});const pk=fulls.map(f=>f.peakDecel).sort((a,b)=>a-b);
   const full=Object.assign({},fulls[0],{peakDecel:pk[2],peakDecelMax:pk[4],peakDecels:fulls.map(f=>f.peakDecel)});
-  return {hx:P.hx,full,fulls,slight:trial('slight'),part:trial('part')};});
+  seed(4242);const slight=trial('slight');seed(4243);const part=trial('part');
+  return {hx:P.hx,full,fulls,slight,part};});
  console.log(JSON.stringify(R));
 }finally{await browser.close();srv.close();}
 const f=R.full,sl=R.slight,p=R.part,through=c=>c.stopX>5.5&&c.squeezed===0&&c.kept===c.loaded&&c.turnDeg<5;

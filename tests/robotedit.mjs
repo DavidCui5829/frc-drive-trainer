@@ -139,7 +139,9 @@ await page.waitForFunction(() => RP && RP.key === '5829', null, { timeout: 60000
 out.restored = true;
 // 6. reload: the draft is listed, the page started on 5829, and the draft's tile appears on the Robots screen
 await boot();
-out.reload = await page.evaluate(() => ({ robot: RP.key, mass: S.mass, inExtra: Object.keys(window.ROBOTS_EXTRA || {}) }));
+// stored: the drafts in browser storage at the reload (diagnostic: a 2026-11-23 run listed none, without saying whether
+// the draft was lost or only not listed; four reruns kept and listed it)
+out.reload = await page.evaluate(() => ({ robot: RP.key, mass: S.mass, inExtra: Object.keys(window.ROBOTS_EXTRA || {}), stored: Object.keys(JSON.parse(localStorage.getItem(RI_KEYS.drafts) || '{}')) }));
 await page.evaluate(() => nav('robots'));
 await page.waitForFunction(k => ROSTER.includes(k) && !!PV.models['draft:' + k], out.draft.key, { timeout: 60000 }).catch(() => {});
 out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.querySelector('#rGrid .rtile[data-k="' + k + '"]'); }, out.draft.key);
