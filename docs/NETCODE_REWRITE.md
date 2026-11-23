@@ -819,8 +819,48 @@ behaved the same on the previous build: `roomrules.mjs`, `online.mjs` and `robot
 (timing), and `trenchjam9128.mjs` failed on both (its pile measurements vary from run to run on the same build: once the
 median peak deceleration, once the slightly-full pile's height, each just past its limit).
 
-Not changed: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions). The other
-transcendental functions still come from the browser: they matched between Chrome 153 and 157, but no standard fixes them,
-and `rbtrace.mjs` shows where a future version would differ. The imported-shooter calibration worker uses the browser's
-functions; a difference there would change the robot's asset fingerprint, which keeps a room out of rollback instead of
-letting it drift.
+Not changed: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions). The
+imported-shooter calibration worker uses the browser's functions; a difference there would change the robot's asset
+fingerprint, which keeps a room out of rollback instead of letting it drift.
+
+#### The other math functions (follow-up the same day)
+
+Which browser functions does the room physics still read? One page at a time had one of them changed before load (half of
+its results one ulp nearer zero) and ran 200 frames of two-robot play on the full field with intakes and shooting against
+an unchanged page. With only sin and cos the page's own, `atan2` and `hypot` changed the physics from frame 0, `exp` and
+`tanh` from frame 1, and `atan` from frame 140 (terrain tilt). `log` feeds the human player's throw spread. `acos`, `asin`,
+`tan` and `cbrt` had no effect. `pow` is not on a per-frame physics path: stick shaping runs on the driver's own page before
+the control is rounded and sent, one use shapes the drawn net, and the `**` uses are squares (exactly `x*x` in fdlibm) or
+constants.
+
+These functions had also changed between V8 versions. V8 12.4 (Node 22; Chrome 124, April 2024) computes `exp`, `log`,
+`atan`, `atan2` and `tanh` with fdlibm: a JavaScript port of fdlibm matched it bit for bit on 3 million inputs each. Chrome 153
+and 157 return other last digits for 1–15 % of inputs; for `exp`, `log`, `atan` and `atan2` that was the correctly rounded value
+in every case checked against 60-digit references, while their `tanh` is correctly rounded about 75 % of the time. A room
+with an older and a newer Chromium therefore disagreed on a large share of these results, not one in 17 million.
+
+`src/sim_math.js` now has all of them: `exp`, `log`, `atan`, `atan2` and `tanh` as fdlibm (bit for bit V8 12.4's, including
+V8's `exp(1) === Math.E`), `hypot` as V8's own builtin algorithm (bit for bit Chrome 153's and 157's: each value divided by
+the largest, a Kahan-compensated sum of squares, square root times the largest). The hot ones test |x| against doubles
+equal to fdlibm's word thresholds and scale by exact powers of two instead of reading and writing double bits; the results
+were checked unchanged on every threshold ±64 ulps (5,598 inputs). Fingerprints over a million inputs per function are
+identical in Node, Chrome 153 and Chrome 157. Largest distance from Chrome 157's own results: 1 ulp (`tanh`: 3).
+
+- Physics cost (`simmath-bench.mjs`, six drivers, 456 fuel, intakes running; about 12,000 `hypot`, 14,600 sin/cos and 3,900
+  `tanh` calls per frame): 7.80 / 7.56 / 7.35 ms per frame with the page's functions against 8.35 / 7.81 / 7.65 ms with the
+  browser's (−6.6 %, −3.3 %, −3.9 %). The two-argument `hypot` is quicker than the builtin (about 19 against 22 ns a call);
+  `tanh` is about 11 ns slower, which this many calls do not show.
+- `netmathdeterminism.mjs` now changes all eight functions on its second page: identical over 200 frames; the build with only
+  sin and cos differed from frame 0. The per-function check above shows no effect for any of them.
+- `tests/netcrossversion.mjs` (new, in `run_all.sh`): the same 15 s six-driver room with intakes and shooting in the
+  `CHROME_PATH` browser and in Playwright's, every frame's checksum compared: identical in Chrome 153 and 157. It is a broad
+  check: the build before the sine and cosine fix also passed 2,000 frames of it, because a one-in-17-million rounding
+  case need not occur in a short scripted match. The perturbation test above is the one that fails on that build.
+
+Tests made reliable at the same time: `roomrules.mjs` read Alice's roster as soon as Bob's page saw its link close, before
+the host's roster message arrived; it now waits for the roster. `online.mjs` required exactly the 8 preloaded fuel on the
+host's robot; one run drew 9 on the joiner without recording what the host held, so it now requires the joiner's count to
+equal the host's (and at least 8). `trenchjam9128.mjs` seeded `Math.random` but not the simulation's own generator
+(`simSeed`, which the hopper fill draws from), so the same build gave different piles from run to run; it seeds both now
+and gives the same numbers every run (median peak deceleration 28.6 m/s², within its unchanged limits). `robotedit.mjs`
+once listed no drafts after its reload and passed four reruns; it now records the drafts in storage at the reload.
