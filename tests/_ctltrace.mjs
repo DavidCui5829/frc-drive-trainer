@@ -25,7 +25,7 @@ const hostEval=async code=>{const r=await (await fetch(RELAY+'/test/eval',{metho
 const TRACER=`(()=>{if(window.__ctl)return 'already';const T=window.__ctl={frames:new Map(),events:[]};const ev=(...a)=>{T.events.push(a);if(T.events.length>2000)T.events.shift();};
 let lastNeutral=0,lastRec=0,lastMis=0;
 const wrap=()=>{const R=NETROOM;if(!R?.session)return;
-  if(!R.session.__wrapped){R.session.__wrapped=true;const o=R.session.o,adv=o.advance;
+  if(!R.session.__wrapped){R.session.__wrapped=true;T.frames.clear();T.events.length=0;T.epoch=R.epoch;lastNeutral=0;lastRec=0;lastMis=0;const o=R.session.o,adv=o.advance;
     o.advance=(f,controls,replay)=>{const row={};for(const [id,v] of controls)row[id]=v.join(',');T.frames.set(f,{c:row,replay,rv:R.revision??0,arv:R.appliedRevision??0,t:Math.round(performance.now())});
       if(T.frames.size>600)for(const k of T.frames.keys()){if(k<f-600)T.frames.delete(k);else break;}return adv(f,controls,replay);};
     const corr=R.session.correct.bind(R.session);R.session.correct=(id,f,v)=>{const r=corr(id,f,v);ev('correct',id,f,NetRollback.control(v).join(','),r,R.session.head);return r;};
@@ -62,9 +62,17 @@ for(const p of P)await p.waitForFunction(()=>NETROOM?.phase==='running'&&NETROOM
 await Promise.all(P.map((p,i)=>p.evaluate(seed=>{let seq=seed>>>0,until=0;const r=()=>{seq=(seq*1664525+1013904223)>>>0;return seq/4294967296;};
   const moves=[{ly:-.9},{rx:.8},{ly:.9},{rx:-.8},{lx:.8},{ly:-.6,rx:.5},{lx:-.8},{ly:.6,rx:-.5},{}];let k=0;
   (function tick(){const now=performance.now();if(now>until){const m=moves[k++%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false};until=now+250+r()*650;}requestAnimationFrame(tick);})();},101+i*31)));
-let hit=null;const t0=Date.now();
-while(!hit&&Date.now()-t0<SECS*1000){await P[0].waitForTimeout(1000);
-  for(const [i,p] of P.entries()){const d=await p.evaluate(()=>window.__rbDiff?{f:window.__rbDiff.f,diff:window.__rbDiff.diff.slice(0,6)}:null);if(d){hit={page:i,...d};break;}}}
+let hit=null,starts=1;const t0=Date.now();
+while(!hit&&Date.now()-t0<SECS*1000){
+  for(let s=0;s<12&&!hit;s++){await P[0].waitForTimeout(1000);
+    for(const [i,p] of P.entries()){const d=await p.evaluate(()=>NETROOM?.mismatches?{f:NETROOM.firstMismatch?.f,epoch:NETROOM.epoch,diff:(window.__rbDiff&&window.__rbDiff.f===NETROOM.firstMismatch?.f)?window.__rbDiff.diff.slice(0,6):null}:null);if(d){hit={page:i,start:starts,...d};break;}}}
+  if(hit)break;
+  // next match: a new room epoch, booted and started like the first one
+  await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));starts++;
+  for(const p of P)await p.waitForFunction(ep=>NETROOM?.phase==='running'&&NETROOM.epoch!==ep&&NETROOM.session.head>10,await p.evaluate(()=>NETROOM?.epoch),{timeout:120000}).catch(()=>{});}
+await P[hit?.page??0].waitForTimeout(1500);   // let the joiner's diagnostic request (rbDiagReq) come back
+if(hit)hit.diff=await P[hit.page].evaluate(f=>window.__rbDiff&&window.__rbDiff.f===f?window.__rbDiff.diff.slice(0,8):null,hit.f);
+console.log('match starts',starts);
 console.log('elapsed',Math.round((Date.now()-t0)/1000),'s, mismatch:',JSON.stringify(hit));
 const DIAG=`(()=>{const k=[...__ctl.frames.keys()];return {n:k.length,first:k[0],last:k.at(-1),head:NETROOM?.session?.head,tickPhase:tick%80,players:NETROOM?.session?.players}})()`;
 console.log('host trace',JSON.stringify(await hostEval(DIAG)));for(const p of P)console.log('joiner trace',JSON.stringify(await p.evaluate(DIAG)));
