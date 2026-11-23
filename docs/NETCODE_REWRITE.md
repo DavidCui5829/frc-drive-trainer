@@ -729,7 +729,7 @@ the 60 ms input delay, not the clock. Simulation time per display frame (p99) fe
 80 ms it rose from 17 to 25 ms, because a replay now finishes in one frame (up to 24 ms) instead of holding the picture
 for several.
 
-**Open: rare checksum mismatch with uneven links.** With one joiner at 20 ms and one at 70 ms, 3 of 10 runs of this
+**Open (resolved in the next section): rare checksum mismatch with uneven links.** With one joiner at 20 ms and one at 70 ms, 3 of 10 runs of this
 build had one checksum mismatch, repaired by the existing checkpoint recovery. The November 22 build had 0 of 10;
 with a 150 ms joiner, both builds had 0 of 3. Each time, both joiners agreed with each other. The host differed only
 in `_cax`/`_cay` (the smoothed contact acceleration in `physBot`) of one robot, by about 1e-14 or less: player 2 at
@@ -746,3 +746,63 @@ and the host's deadlines. While another driver's controls are in flight, their r
 one way it can be about 30 cm off for a moment after a sharp change; it now eases back instead of jumping. All
 numbers come from one 4-core VM running the host and both joiners. Real networks and real players' computers were not
 measured.
+
+### Different Chrome versions: the page's own sine and cosine (November 23, 2026)
+
+The rare checksum mismatch above did not come from the host's replays. `tests/rbtrace.mjs` (new) runs `rbsync.mjs`'s room,
+records every robot's state at every 0.25 ms substep on the host and both joiners (the host page is read through a test
+hook in `server/dedicated.mjs`, only with `TEST_VENDOR` and `TUNNEL=0`) and compares the substeps that are final on all
+three pages. In this cloud environment the server room runs on Chrome for Testing 153 (`CHROME_PATH=/usr/bin/google-chrome`)
+and the joiners on Playwright's headless shell 157. At 20/70 ms the host twice differed from both joiners while the
+joiners agreed: once in a 120 s run (frame 3453; its trace in `_cax` was still there at frame 3470) and once in a 30 s run
+(frame 1284). At frame 3453, substep 8, robot 1's swerve module 1 had the same `th + az` on every page, but
+`ux = Math.cos(th + az)` was 0.9998609980975532 on the host and 0.9998609980975531 on the joiners; at frame 1284 one
+module's tire forces differed with every recorded input the same. The host had run both frames forward, not replayed them.
+
+- Chrome 153 and 157 return different `Math.cos` for about 1 input in 17 million (3 of 50 million random angles, all with
+  |x| < 0.05). For cos(-0.04804411204531789) Chrome 157 is 0.4996 units in the last place (ulp) from the exact value and
+  Chrome 153 0.5004: the newer V8 rounds these hard cases correctly. sin, tan, atan2, exp, tanh and hypot matched on
+  50 million inputs; atan, log, pow, sqrt, acos, asin, cbrt, sinh, cosh, expm1 and log1p on 3 million.
+- With the server room on the joiners' browser (`RB_SAME_BROWSER=1`), 150 s gave no real difference (610,960 substeps;
+  the one flag was the bit pattern of an unset field's NaN, which the trace now stores as one pattern).
+- Most of these differences never reach a checksum. The check runs once a second, and `_cax`/`_cay` (an acceleration
+  smoothed over 20 ms) forget a one-ulp difference within a few frames: the 120 s run above had no mismatch. The
+  November 22 build calls the same `Math.cos`, so its 0 of 10 was most likely chance.
+- Real rooms meet this all the time: a server room runs its own Chromium, and players run whatever Chrome, Edge or Opera
+  version they have. `SIMCODE` makes every page run the same simulation code, but nothing made the browser's math the same.
+
+Fix: `src/sim_math.js` is musl's `sin` and `cos` (fdlibm with the FreeBSD/musl kernels and musl's three-round pi/2
+reduction) written in plain double arithmetic. Every JavaScript engine evaluates + - * / identically (IEEE 754, round to
+nearest, no fused multiply-add), so the results are the same bits in every browser and version. `build.py` loads it before
+every other module and it replaces `Math.sin` and `Math.cos` in the page, so the robot physics, the contact code, the field
+geometry built at load and three.js matrices all use it. Arguments beyond 2^20·π/2 (1.6 million radians), NaN and
+infinities fall back to the browser. Accuracy: at most 1 ulp from the browser's own; against glibc's correctly rounded
+results, both V8's fdlibm and this port are off by one ulp for 1–5 % of inputs, depending on the range.
+
+Tests:
+
+- `tests/simmath.test.mjs`: fixed bits for the inputs where Chrome 153 and 157 disagree, special values, within 1 ulp of
+  Node on a million angles, and a fingerprint (`cdd0bbec`) that Chrome 153, Chrome 157 and Node all produce.
+- `tests/netmathdeterminism.mjs`: two pages run 200 frames of two-robot room physics (turns, stops, 540 robot-to-robot
+  pushes, floor fuel). On the second page the browser's `sin`/`cos` are changed before load so that half of their results
+  are one ulp nearer zero. Every frame's checksum must match. The previous build differed from frame 0.
+
+Results (same VM, seeded runs):
+
+- `rbtrace.mjs`, server room on Chrome 153, joiners on Chrome 157, 20/70 ms: before, the host drifted from both joiners
+  twice in 270 s of traced driving (runs of 30, 120 and 120 s; the last had none); after, 972,560 substeps (240 s, runs of
+  180 and 60 s) identical on all three pages, with no mismatch or recovery.
+- `RB_REPORT=1 RB_ONE_WAY=20 RB_JITTER=15 RB_ONE_WAY_1=70 node tests/rbsync.mjs dist 30`, 10 runs: no checksum mismatch
+  and no recovery on either joiner (before: 3 of 10 runs had one). Medians P0 / P1: clock 7 / 14 ms off the host's, 21 /
+  22 frozen frames of about 1,920, other robot's largest jump 4.6 / 2.8 cm, 1.63 / 1.76 replays a second. One pre-fix run on
+  the same VM: 23 / 26 frozen frames, 4.9 / 3.0 cm.
+- Physics cost (`tests/simmath-bench.mjs`: six drivers, 456 fuel, about 14,600 sin/cos calls per 20 ms frame, alternating
+  rounds in one page): median 6.34 / 6.30 / 5.77 ms per frame with the page's sin/cos against 6.29 / 6.08 / 6.21 ms with the
+  browser's (+0.9 %, +3.7 %, −7.1 %): no difference beyond the noise. In a loop shaped like `physBot` a call costs about
+  16 ns, the browser's about 24 ns (medians of five rounds). Speed was measured in SwiftShader pages on this VM, not on players' computers.
+
+Not changed: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions). The other
+transcendental functions still come from the browser: they matched between Chrome 153 and 157, but no standard fixes them,
+and `rbtrace.mjs` shows where a future version would differ. The imported-shooter calibration worker uses the browser's
+functions; a difference there would change the robot's asset fingerprint, which keeps a room out of rollback instead of
+letting it drift.

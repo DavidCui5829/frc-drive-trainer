@@ -4,8 +4,10 @@ picture, then jumped the other robots. Now the host stamps its time on pongs (`s
 host clock all match, corrections fade (0.12 s; 30 ms near your robot), replays fit in one frame up to 24 ms, and the
 draw clock no longer stops dead when the simulation is behind. Measured with the new `tests/rbsync.mjs` (local server
 room, two joiners, injected delay): [results](NETCODE_REWRITE.md#room-clock-replays-on-screen-and-draw-pacing-november-23-2026).
-**Open:** with one joiner at 20 ms and one at 70 ms, 3 of 10 runs had one checksum mismatch (only `_cax`/`_cay`, ~1e-14), repaired by
-checkpoint recovery; not reproduced on one page. Details and what was ruled out are in the same section.
+**Fixed later the same day:** the rare checksum mismatch (one joiner at 20 ms, one at 70 ms; only `_cax`/`_cay`) came from
+the server room running Chrome 153 and the joiners Chrome 157, which round some `Math.cos` results differently. The page now
+brings its own `sin`/`cos` (`src/sim_math.js`); `tests/rbtrace.mjs` compares host and joiner substeps.
+[Details](NETCODE_REWRITE.md#different-chrome-versions-the-pages-own-sine-and-cosine-november-23-2026).
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel
