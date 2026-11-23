@@ -187,3 +187,9 @@ Online matches run in rollback by default (Settings: Rollback netcode, host / ro
 room from numbered controls; the host relays controls, sends a checksum every second and repairs a disagreeing page
 from a checkpoint. A page that cannot keep up for 3 s moves the room to host snapshots for the rest of the room.
 Watchers always get host snapshots. Details and measurements: NETCODE_REWRITE.md.
+
+Since 2026-11-23 a joiner's room clock follows the host's clock for the whole match. The estimate comes from ping
+answers stamped with the host's time, using the fastest round trip. Robot corrections from late controls are drawn as
+a short fade (0.12 s; 30 ms near your own robot) instead of a jump. Replays finish within one display frame where they
+fit in 24 ms. The joiner's ping is now the median of recent answers, leaving out answers held up by a busy page.
+Measurements: [NETCODE_REWRITE.md](NETCODE_REWRITE.md#room-clock-replays-on-screen-and-draw-pacing-november-23-2026).

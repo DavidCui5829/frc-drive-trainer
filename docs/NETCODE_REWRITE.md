@@ -637,3 +637,67 @@ simulator's WebSocket codec over loopback with the same robots, controls and ass
 checkpoint recoveries, and the one common retained frame identical. In the other two runs the host CPU guard
 switched the room to snapshots before a final checksum comparison. Claude's original WebRTC run remains pending.
 The dedicated-server regression also detected a deliberately corrupted world and restored it from the server checkpoint.
+
+### Room clock, replays on screen and draw pacing (November 23, 2026)
+
+The owner reported that online play and synchronization still felt shaky. `tests/rbsync.mjs` (new) measures it: a
+local server room (ghost host, real WebSocket relay) with two joiners whose links get a one-way delay plus ordered
+jitter. Both drivers change their controls every 0.25–0.9 s. Each joiner's drawing is compared with the room's final
+confirmed history at the same moment. The delays and driving are seeded, so before and after runs see the same input.
+
+What the November 22 build did:
+
+- **Joiner clocks started 350–600 ms off the host's.** A joiner set its room clock once, at `rbGo`, from `ONL.rtt`.
+  That was an average of 1 Hz ping answers that started at 120 ms and kept 70 % per answer. Just before `rbGo` both
+  pages prepare the match (robot contexts, shot tables), so answers were read 1–2 s late: `ONL.rtt` was 860–2,000 ms
+  at the start message. The joiner's clock ran ahead and the `hostFrame + rtt/40 + 2` clamp became its pacing. The
+  simulation advanced in steps as host frame stamps arrived, and the picture stopped on 2 % (40 ms one way) to 6 %
+  (80 ms) of frames.
+- **Replays held the picture still, then jumped.** At 80 ms one way, controls between two joiners take 160–220 ms;
+  the room's input delay covers 60 ms (3 frames, the cap). Almost every control change replays 5–8 frames. A replay
+  that did not fit 8 ms was split over display frames with the picture held, then the other robot moved to its
+  corrected position in one frame.
+
+Changes:
+
+- **Host clock estimate** (`src/net_clock.js`, `tests/netclock.test.mjs`): the host stamps `performance.now()` on
+  every pong. The joiner keeps the newest 16 answers. The host-clock offset comes from the fastest round trip (NTP's
+  method). The typical round trip is the median of the newest seven, leaving out answers slower than twice the
+  fastest plus 50 ms (stalls). `ONL.rtt` is that median, so the ping shown in rooms and reported to the host for its
+  input-delay choice no longer carries a stall for seconds. Joiners ping twice a second during rollback matches.
+- **Room clock**: a joiner converts `rbGo.start` with that offset and keeps following the estimate for the whole
+  match. It slews at 2 % of real time (10 % beyond 50 ms off), so a better estimate never jumps the clock.
+- **Replays on screen** (`tests/netroomdraw.test.mjs`): a replay or recovery that moves a robot in the frames being
+  drawn gives that robot a fading offset: the shown pose minus the corrected pose at the same moment. It fades with a
+  0.12 s time constant (FRS's other-robot offset), and 30 ms for this page's robot and within 0.8 m of it, so contacts
+  look right. Headings of any size ease (late turning controls revise them by over 90° at 200 ms); a move over 1 m (a
+  recovery after a desync) is shown as it is. Presentation only: checkpoints and collisions use the simulated poses.
+- **Replay budget**: a replay may use up to 24 ms of one display frame (it yielded at 8 ms). Splitting it only kept
+  the same picture on screen for longer. Longer replays are still split.
+- **Draw clock**: while the simulation is behind its schedule, the last third of a frame before the newest frame is
+  approached gradually (50 ms time constant) instead of being run into. Afterwards the picture catches up at up to
+  1.5× (was 1.3×). On schedule the pacing is unchanged. An offline model of display and replay timing compared this
+  with a wall-clock target and stronger gains; it gave the fewest frozen frames without changing on-schedule pacing.
+- **Stats panel**: Settings → Performance and network stats has a rollback line in online matches: input delay,
+  replays per second, the share of other drivers' controls that arrived after their frame, and the room clock.
+
+Results, same machine and seeded runs, November 22 build → this build (P0 / P1):
+
+| 30 s each, two joiners | November 22 build | This build |
+| --- | ---: | ---: |
+| Joiner clock vs host, 40 ms one way (two runs) | −346 to −700 ms | −2 to −17 ms |
+| Joiner clock vs host, 80 ms one way (three runs) | −311 to −589 ms | +3 to −19 ms |
+| Frozen frames, 80 ms one way | 120–165 of ~1,950 | 32 / 42 |
+| Other robot's p99 jump in one frame, 80 ms | 5.7–10.4 cm | 3.1 / 3.6 cm |
+| Other robot's largest jump, 80 ms | 17–31 cm | 7.8 / 13 cm (5 / 3.2 cm in the next run) |
+| Drawn moment behind the newest frame (p95), 80 ms | about 7.5 frames | 3.1 / 3.6 frames |
+
+The picture error against the final history (p95) rose from 5.5–7.6 cm to 7.5–11 cm at 80 ms one way: the fading
+offset deliberately shows a corrected robot where it was for about a tenth of a second. Replays per second are the same
+(about 1.7 at these delays; they come from the 60 ms input delay, not the clock).
+
+Not changed: physics, the input-delay rule (1–3 frames), prediction (repeat the last known controls), checkpoints
+and the host's deadlines. While another driver's controls are in flight, their robot is still a prediction. At 80 ms
+one way it can be about 30 cm off for a moment after a sharp change; it now eases back instead of jumping. All
+numbers come from one 4-core VM running the host and both joiners. Real networks and real players' computers were not
+measured.

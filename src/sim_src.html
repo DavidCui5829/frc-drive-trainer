@@ -6244,6 +6244,11 @@ function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&
   if(ONL.host&&ONL.host.ws)L.push('server room '+(ONL.hostName||'')+' · WebSocket through its tunnel (no direct link or relay)');
   for(const [k,v] of Object.entries(N.pc))L.push(k+': '+(v.rtt!=null?v.rtt+' ms':'– ms')+' · '+v.route+' · '+v.state+' · up '+f(v.txs)+' / down '+f(v.rxs)+' KB/s');
   L.push('fast lane: '+Math.round(N.outM/sec)+' out / '+Math.round(N.inM/sec)+' in msg/s · '+f(N.outB/sec/1024)+' / '+f(N.inB/sec/1024)+' KB/s'+(N.drop?' · '+N.drop+' held back':''));
+  // rollback rooms: how far the controls are delayed, how often late controls make this page replay, and the room clock
+  if(NETROOM?.session){const R=NETROOM,st=R.session.stats,p=N.rbPrev||{},rows=R.rows||0,late=R.lateRows||0,dr=rows-(p.rows??rows),dl=late-(p.late??late);
+    L.push('rollback · input delay '+R.delay+' frames ('+R.delay*NET_ROOM_MS+' ms) · replays '+f((st.rewinds-(p.rw??st.rewinds))/sec)+'/s ('+f((st.replayed-(p.rp??st.replayed))/sec)+' frames/s) · late controls '+(dr?Math.round(100*dl/dr)+'%':'–')
+      +(ONL.role==='client'?' · clock '+(Math.abs(R.clockErr||0)<2?'in step':'adjusting '+Math.round(R.clockErr)+' ms'):'')+(R.recoveries?' · recoveries '+R.recoveries:''));
+    N.rbPrev={rw:st.rewinds,rp:st.replayed,rows,late};}else N.rbPrev=null;
   if(ONL.role==='client')L.push('ping (game) '+Math.round(ONL.rtt)+' ms · jitter p90 '+Math.round(ONL.lateMax||0)+' ms · buffer '+Math.round(ONL.delay||0)+' ms · lost '+(lost==null?'–':lost+'%')+' · host speed '+f((ONL.rate||1)*100)+'%');
   if(ONL.role==='client')L.push('corrections to my robot: '+f(N.corr/sec*100)+' cm/s'+(N.snaps?' · '+N.snaps+' big':''));
   // where the difference to the host comes from, over the last second (for reports: a screenshot of this panel says which case it is)
@@ -7187,7 +7192,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   add();}
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
   if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._eng=typeof d.eng==='string'?d.eng.slice(0,12):'';conn._code=typeof d.code==='string'?d.code.slice(0,16):'';conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
-  if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c});return;}
+  if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c,h:performance.now()});return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
   if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d,!!conn.ws);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
@@ -7440,7 +7445,7 @@ function netClientData(d,receivedAt){if(!d)return;if(netRoomClientData(d))return
   if(d.t==='seat'&&SPLIT){const A=SPLIT.c[0];netInCtx(A,()=>{const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;if(ch)rebuildRobots();if(!match.on){spawnPlayer();if(hasMech())resetMech();}});saveS();buildSigns();netUi();drawStart();return;}
   if(d.t==='go'){if(menuOpen&&mScreen==='online'&&!settingsOpen())closeMenu();else toast('The match started');return;}
   if(d.t==='room'){toRoom();toast('The host ended the match');return;}
-  if(d.t==='pong'){const r=performance.now()-d.c;if(r>0&&r<5000)ONL.rtt=ONL.rtt*0.7+r*0.3;return;}
+  if(d.t==='pong'){const C=ONL.clock||(ONL.clock=new NetClock.Clock());if(C.add(d.c,d.h,performance.now()))ONL.rtt=C.rtt();return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
   if(d.t==='lbteam'){const el=$('rsLb');if(el)el.textContent='Leaderboard · '+String(d.m||'').slice(0,160);return;}
@@ -8003,7 +8008,7 @@ function netLeave(quiet){netRoomStop();ONL.rbSlow=false;ONL.rbNote=null;const wa
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);
-  ONL.conns.clear();ONL.snaps=[];ONL.fuelCrowded=false;ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);netAliveClock(false);
+  ONL.conns.clear();ONL.snaps=[];ONL.fuelCrowded=false;ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.clock=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.code='';netBgClock(false);netAliveClock(false);
   if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}

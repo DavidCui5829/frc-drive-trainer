@@ -1,3 +1,14 @@
+> **November 23 state (Claude):** Online rollback rooms were shaky because a joiner's room clock was set once at the start
+from a ping average inflated by match preparation (350–600 ms off the host's), and replays of late controls froze the
+picture, then jumped the other robots. Now the host stamps its time on pongs (`src/net_clock.js`); joiners follow the
+host clock all match, corrections fade (0.12 s; 30 ms near your robot), replays fit in one frame up to 24 ms, and the
+draw clock no longer stops dead when the simulation is behind. Measured with the new `tests/rbsync.mjs` (local server
+room, two joiners, injected delay): [results](NETCODE_REWRITE.md#room-clock-replays-on-screen-and-draw-pacing-november-23-2026).
+**Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
+`dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
+token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel
+plugin's project list for `drive-trainer-5829`): `vercel link --yes` can create a new, empty project instead.
+
 > **November 22 state (Claude):** `main` is `6d93a54` (Cloudflare live, code `98a6fa67579c`). Since November 19: the rollback out-of-sync fix (a joiner's sent controls survive checkpoint recovery), 258 instead of 418 draw calls, 40% faster shot tables, Delete account, What's new → Licenses, and three stale tests fixed; the full suite is 212/218 with all six flags resolved ([results](CLAUDE_TEST_RESULTS_2026-11-22.md)). **Pending:** the Vercel copy still serves `eead01bb8e61` (this container had no Vercel login): `python3 build.py`, then `npx vercel deploy --prod` from `dist/vercel-cf`. Owner decisions before any monetization, starting with the public repository's teammate photos: [MONETIZATION_READINESS.md](MONETIZATION_READINESS.md). The cloud environment now has a setup script (npm ci in the root, `cf/` and `server/`, Playwright linked to `/opt/node-tools`); check it in a new session with `ls node_modules/playwright` and `node tests/licenses.mjs dist` after a build.
 
 > **November 18 rollback regression fix.** A stalled joiner samples through its simulated frame plus the negotiated input delay. Claude isolated the live-clock sampling regression under delayed input and neutral corrections. [Fix and verification](NETCODE_REWRITE.md#stalled-joiner-input-history-november-18-2026).

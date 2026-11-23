@@ -173,6 +173,7 @@ fielddata += open(os.path.join(ROOT, 'src', 'robot_coordinates.js'), encoding='u
 fielddata += open(os.path.join(ROOT, 'src', 'net_inputs.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_snapshot.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_rollback.js'), encoding='utf-8').read()
+fielddata += open(os.path.join(ROOT, 'src', 'net_clock.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'net_state.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_room.js'), encoding='utf-8').read()
 fielddata += 'window.ROBOTS_EXTRA=' + json.dumps(extra, separators=(',', ':')) + ';' + open(os.path.join(ROOT, 'src', 'robot_import.js'), encoding='utf-8').read()

@@ -1,0 +1,118 @@
+// Rollback room smoothness under network delay: a local server room (ghost host) and two joiners whose WebSocket links get
+// a one-way delay plus ordered jitter. Both drivers change their controls every 0.25-0.9 s for the whole run.
+// Measured on each joiner (all from the page's own drawing and checkpoints, nothing simulated outside the page):
+//   picture error  how far each robot was drawn from where the room's final (confirmed) history puts it at that moment
+//   pops           a drawn robot's frame-to-frame jump beyond its real motion (a rewind or recovery made visible)
+//   frozen frames  display frames whose drawn moment did not advance
+//   clock offset   this page's frame clock against the host's (estimated from the host's stamped frame numbers)
+//   rewinds        replays caused by controls that arrived after their frame was simulated
+//   node tests/rbsync.mjs [dist] [seconds]
+//   RB_ONE_WAY=40 RB_JITTER=15 (ms, both directions) RB_ONE_WAY_1=<ms> (second joiner's delay, default RB_ONE_WAY)
+//   Bounds (RB_REPORT=1: report only): each joiner's room clock within 40 ms of the host's, at most 3 % frozen frames, no
+//   single-frame jump of the other robot over 8 cm. The build before 2026-11-23 failed the clock bound by 300-600 ms.
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+if(!fs.existsSync(new URL('../server/node_modules/ws',import.meta.url).pathname)){console.log('SKIP: run npm install in server/ first');process.exit(0);}
+const ROOT=new URL('..',import.meta.url).pathname,DIST=path.resolve(process.argv[2]||path.join(ROOT,'dist')),VENDOR=path.join(ROOT,'tests/vendor');
+const SECS=+(process.argv[3]||30),ONE=+(process.env.RB_ONE_WAY??40),JIT=+(process.env.RB_JITTER??15),ONE1=+(process.env.RB_ONE_WAY_1??ONE);
+const types={'.html':'text/html','.js':'application/javascript','.json':'application/json','.glb':'model/gltf-binary','.png':'image/png','.jpg':'image/jpeg','.wasm':'application/wasm','.ttf':'font/ttf','.mp3':'audio/mpeg'};
+const site=http.createServer((q,r)=>{const p=new URL(q.url,'http://x').pathname,f=path.join(DIST,decodeURIComponent(p==='/'?'/index.html':p));
+  if(!f.startsWith(DIST)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+await new Promise(ok=>site.listen(8811,'127.0.0.1',ok));
+const SITE='http://127.0.0.1:8811',RELAY='http://127.0.0.1:8812';
+const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8812',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Sync test'},stdio:['ignore','pipe','pipe']});
+const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
+// Seeded so that runs before and after a change see the same delays and the same driving.
+const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newContext({viewport:{width:640,height:400}});
+  await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\//.test(u))return r.fulfill({status:200,contentType:'application/json',body:'{"rooms":[]}'});
+    for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});
+    return u.startsWith(SITE)||/^(data|blob):/.test(u)?r.continue():r.abort();});
+  await ctx.addInitScript(([n,rb,al])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb,alliance:al}));},[name,robot,alliance]);
+  const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
+  // Ordered delay (a WebSocket never reorders): each message leaves no earlier than the one before it.
+  const up=rng(seed),down=rng(seed+7);
+  if(oneWay>0||JIT>0)await p.routeWebSocket('ws://127.0.0.1:8812/**',socket=>{const host=socket.connectToServer();let live=true,nextUp=0,nextDown=0;
+    socket.onMessage(m=>{const now=performance.now();nextUp=Math.max(nextUp,now+oneWay+up()*JIT);setTimeout(()=>{if(live)host.send(m);},nextUp-now);});
+    host.onMessage(m=>{const now=performance.now();nextDown=Math.max(nextDown,now+oneWay+down()*JIT);setTimeout(()=>{if(live)socket.send(m);},nextDown-now);});
+    socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
+  await p.goto(SITE+'/',{waitUntil:'commit'});
+  await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
+const status=async()=>(await (await fetch(RELAY+'/status')).json());
+let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
+const code=st.rooms.find(r=>r.ready).code;
+const P=[await player('P0','5829','blue',ONE,11),await player('P1','9995','red',ONE1,23)];
+for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
+// Let the game's own ping estimate settle the way it would in a lobby before anyone presses start.
+await P[0].waitForTimeout(4000);
+for(const p of P)await p.evaluate(()=>{const recv0=window.netRoomClientData;window.netRoomClientData=d=>{if(d.t==='rbGo')window.__go={recv:performance.timeOrigin+performance.now(),ht:d.ht,start:d.start,rtt:ONL.rtt};return recv0(d);};});
+for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netRoomFail=why=>{window.__rbFailure=why;return fail(why);};window.__noDraw=1;S.netStats=true;if(menuOpen)closeMenu();window.__st={lx:0,ly:0,rx:0,a:false};window.__ap=()=>window.__st;});
+await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].waitForTimeout(300);await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));
+for(const p of P)await p.waitForFunction(()=>window.__rbFailure||NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:120000});
+// Instrument both pages: arrivals of other drivers' controls, own samples, every drawn frame and the confirmed history.
+await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG])=>{const R=NETROOM,S=R.session,me=ONL.me,abs=()=>performance.timeOrigin+performance.now();
+  const ids=S.players,M=window.__m={me,ids,start:performance.timeOrigin+R.startAt,delay:R.delay,arrive:[],sent:[],draws:[],truth:{},hf:[],t0:abs()};
+  M.adv=[];const advance=S.advance.bind(S);S.advance=(...a)=>{const t=performance.now(),r=advance(...a);M.adv.push(+(performance.now()-t).toFixed(2));return r;};
+  const submit=S.submit.bind(S);S.submit=(id,f,v)=>{const had=S.inputs.get(id)?.has(f),r=submit(id,f,v);
+    if(r==='accepted'&&!had){if(id===me)M.sent.push([f,abs()]);else M.arrive.push([id,f,abs(),S.head,S.work?1:0]);}return r;};
+  if(DEBUG){const rev=window.netRoomRobotRevisions;M.offLog=[];window.netRoomRobotRevisions=R2=>{const old=R2.draw,before=old&&{at:old.at,rw:old.rewinds,head:R2.session.head,oldest:R2.session.oldest,stats:R2.session.stats.rewinds};rev(R2);
+    if(before&&(before.rw!==R2.session.stats.rewinds))for(const id of ids)if(id!==me){const o=R2.robotOffsets?.get(id),lo=Math.floor(old.at),A=R2.session.states.get(lo),B=R2.session.states.get(Math.min(R2.session.head,lo+1));
+      M.offLog.push([+(abs()-M.t0).toFixed(0),o?+(Math.hypot(o.x,o.y)*100).toFixed(1):null,!!A,!!B,before.at,before.head,before.oldest]);}};}
+  const recv=window.netRoomClientData;window.netRoomClientData=d=>{if((d.t==='rbIn'||d.t==='rbAck')&&Number.isSafeInteger(d.hf))M.hf.push([d.hf,abs()]);return recv(d);};
+  const pose=p=>p?[+p.x.toFixed(5),+p.y.toFixed(5),+p.th.toFixed(5)]:null;
+  const end=window.netRoomEndDraw;window.netRoomEndDraw=()=>{const D=NETROOM?.draw;if(D)M.draws.push([performance.timeOrigin+ONL.lastRaf,D.at,...ids.map(id=>pose(D.ctx.get(id)?.player)),(S.work?1:0)|(S.dirty!=null?2:0)|(D.at>=S.head?4:0)]);
+    {const o=NETROOM?.robotOffsets?.get(ids.find(id=>id!==me));(M.offs||(M.offs=[])).push(o?Math.hypot(o.x,o.y):0);(M.gaps||(M.gaps=[])).push(D?S.head-D.at:0);}return end();};
+  let truthNext=S.head,seq=seed>>>0,until=0;const r=()=>{seq=(seq*1664525+1013904223)>>>0;return seq/4294967296;};
+  // Back-and-forth driving with turns keeps each robot near its starting spot while the controls keep changing.
+  const moves=[{ly:-.9},{rx:.8},{ly:.9},{rx:-.8},{lx:.8},{ly:-.6,rx:.5},{lx:-.8},{ly:.6,rx:-.5},{}];let k=0;
+  (function tick(){const now=performance.now();if(now>until){const m=moves[k++%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false};until=now+250+r()*650;}
+    if(NETROOM===R&&!S.work&&S.dirty==null)for(const lim=Math.min(S.confirmed+1,S.head);truthNext<=lim;truthNext++){const s=S.states.get(truthNext);if(s)M.truth[truthNext]=ids.map(id=>pose(s.r['player:'+id]));}
+    if(abs()-M.t0<secs*1000+500)requestAnimationFrame(tick);else window.__st={lx:0,ly:0,rx:0,a:false};})();
+},[101+i*31,SECS,process.env.RB_DUMP==='1'])));
+await P[0].waitForTimeout(SECS*1000+2500);
+const pct=(a,q)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))];};
+const out=[];
+for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,mismatches:NETROOM?.mismatches||0,
+    clock:{err:NETROOM?.clockErr??null,rtt:ONL.clock?.rtt()??null,rttMin:ONL.clock?.rttMin??null,n:ONL.clock?.count||0,onlRtt:ONL.rtt},delayNow:NETROOM?.delay,go:window.__go,panel:(NETSTAT.el?.textContent||'').split('\n').find(l=>l.startsWith('rollback'))||null,head:NETROOM?.session?.head,nowAbs:performance.timeOrigin+performance.now()}));
+  const ids=m.ids,mi=ids.indexOf(m.me),oi=ids.findIndex(id=>id!==m.me),oneWay=i===0?ONE:ONE1;
+  const at=(f)=>{const lo=Math.floor(f),u=f-lo,a=m.truth[lo],c=m.truth[lo+1];if(!a||!c)return null;return a.map((pa,j)=>pa&&c[j]?[pa[0]+(c[j][0]-pa[0])*u,pa[1]+(c[j][1]-pa[1])*u]:null);};
+  const err=[[],[]],pop=[[],[]],dv=[[],[]];let frozen=0,prev=null,prevT=null,pv=[null,null];
+  for(const d of m.draws){const t=at(d[1]),shown=d.slice(2,-1);
+    if(t)for(const [j,idx] of [mi,oi].entries()){const s=shown[idx],q=t[idx];if(s&&q)err[j].push(Math.hypot(s[0]-q[0],s[1]-q[1]));}
+    if(prev&&d[0]-prev[0]>5&&d[1]!==prev[1]&&(d[1]-prev[1])*20<(d[0]-prev[0])*.5)m.slowed=(m.slowed||0)+1;
+    // Snap: the drawn robot's own velocity (on screen, per real second) changes by more than 1 m/s from one frame to the next,
+    // which no robot does in 16 ms; a frozen frame is counted as frozen instead.
+    if(prev&&d[0]-prev[0]>5)for(const [j,idx] of [mi,oi].entries()){const s=shown[idx],s0=prev.slice(2,-1)[idx];if(!s||!s0)continue;
+      const v=[(s[0]-s0[0])/((d[0]-prev[0])/1000),(s[1]-s0[1])/((d[0]-prev[0])/1000)];if(pv[j]&&d[1]!==prev[1])dv[j].push(Math.hypot(v[0]-pv[j][0],v[1]-pv[j][1]));pv[j]=d[1]!==prev[1]?v:null;}
+    if(prev&&t&&prevT){if(d[1]===prev[1]&&d[0]-prev[0]>5){frozen++;const f=d.at(-1);(m.why||(m.why={replay:0,atHead:0,other:0}))[f&3?'replay':f&4?'atHead':'other']++;}
+      for(const [j,idx] of [mi,oi].entries()){const s=shown[idx],s0=prev.slice(2,-1)[idx],q=t[idx],q0=prevT[idx];if(s&&s0&&q&&q0)pop[j].push(Math.hypot((s[0]-s0[0])-(q[0]-q0[0]),(s[1]-s0[1])-(q[1]-q0[1])));}}
+    if(process.env.RB_DUMP==='1'&&prev&&t&&prevT){const s=shown[oi],s0=prev.slice(2,-1)[oi],q=t[oi],q0=prevT[oi];if(s&&s0&&q&&q0){const jump=Math.hypot((s[0]-s0[0])-(q[0]-q0[0]),(s[1]-s0[1])-(q[1]-q0[1]));
+      (m.dump||(m.dump=[])).push({jump:+(jump*100).toFixed(1),t:+(d[0]-m.t0).toFixed(0),dtWall:+(d[0]-prev[0]).toFixed(1),at:+d[1].toFixed(2),dAt:+(d[1]-prev[1]).toFixed(2),errBefore:+(Math.hypot(s0[0]-q0[0],s0[1]-q0[1])*100).toFixed(1),errAfter:+(Math.hypot(s[0]-q[0],s[1]-q[1])*100).toFixed(1)});}}
+    prev=d;prevT=t;}
+  if(process.env.RB_DUMP==='1'&&m.offLog)console.log('OFFLOG P'+i,JSON.stringify(m.offLog.filter(r=>r[0]<3000||r[1]==null).slice(0,30)));
+  if(m.dump)console.log('DUMP P'+i,JSON.stringify(m.dump.sort((x,y)=>y.jump-x.jump).slice(0,8)));
+  // The host's room clock: hostStart <= arrival - oneWay - hf*20 for every stamped message (it never sends a frame early).
+  const hostStart=Math.min(...m.hf.map(([hf,t])=>t-oneWay-hf*20)),clockMs=m.start-hostStart;
+  const late=m.arrive.filter(a=>a[3]>a[1]).length,run=(m.draws.at(-1)?.[0]-m.draws[0]?.[0])/1000||1;
+  const cm=x=>+(x*100).toFixed(1);
+  if(process.env.RB_DIAG==='1'){const h=m.hf,n=h.length,a=h[Math.floor(n*.1)],z=h[n-1];
+    console.log('DIAG P'+i,JSON.stringify({go:m.go,goStartMinusRecv:+(m.start-m.go.recv).toFixed(1),hostRateFps:+((z[0]-a[0])/((z[1]-a[1])/1000)).toFixed(1),
+      ownHeadVsClock:+(m.head-(m.nowAbs-m.start)/20).toFixed(1),hostHeadVsClockAtEnd:+(z[0]-(z[1]-oneWay-hostStart)/20).toFixed(1)}));}
+  const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
+    rewindsPerS:+(m.stats.rewinds/run).toFixed(2),replayedPerS:+(m.stats.replayed/run).toFixed(1),worstAdvanceMs:+m.stats.worstMs.toFixed(1),yields:m.stats.yields,msPerSimFrame:+(m.stats.totalMs/Math.max(1,m.stats.advanced+m.stats.replayed)).toFixed(2),recoveries:m.recoveries,mismatches:m.mismatches,
+    lateArrivalsPct:+(100*late/Math.max(1,m.arrive.length)).toFixed(1),drawnFrames:m.draws.length,frozenFrames:frozen,frozenWhy:m.why||null,slowedFrames:m.slowed||0,
+    otherErrCm:{p50:cm(pct(err[1],.5)),p95:cm(pct(err[1],.95)),max:cm(pct(err[1],1))},ownErrCm:{p50:cm(pct(err[0],.5)),p95:cm(pct(err[0],.95)),max:cm(pct(err[0],1))},
+    otherPopCm:{p95:cm(pct(pop[1],.95)),p99:cm(pct(pop[1],.99)),max:cm(pct(pop[1],1)),over2cm:pop[1].filter(x=>x>.02).length},
+    ownPopCm:{p95:cm(pct(pop[0],.95)),p99:cm(pct(pop[0],.99)),max:cm(pct(pop[0],1)),over2cm:pop[0].filter(x=>x>.02).length},
+    offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
+  out.push(row);console.log(JSON.stringify(row));}
+await b.close();srv.kill();site.close();
+const ok=out.every(r=>r.phase==='running'&&!r.fail&&r.mismatches===0);
+console.log('ERRORS',JSON.stringify(errs));
+if(!ok||errs.length){console.log('FAIL rollback sync room did not stay in rollback cleanly');process.exit(1);}
+if(process.env.RB_REPORT!=='1'){const bad=out.filter(r=>Math.abs(r.clockOffsetMs)>40||r.frozenFrames>r.drawnFrames*.03||r.otherPopCm.max>8);
+  if(bad.length){console.log('FAIL smoothness bounds',JSON.stringify(bad.map(r=>({page:r.page,clockOffsetMs:r.clockOffsetMs,frozen:r.frozenFrames+'/'+r.drawnFrames,otherJumpMaxCm:r.otherPopCm.max}))));process.exit(1);}}
+console.log('PASS rollback sync measurement (one-way '+ONE+'/'+ONE1+' ms, jitter '+JIT+' ms, '+SECS+' s)');

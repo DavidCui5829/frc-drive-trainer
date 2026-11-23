@@ -128,7 +128,8 @@ function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>16)return
   for(const a of rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
     // A delayed redundant copy of an already confirmed input needs no full-state recovery.
     if(a[0]<R.session.oldest&&a[0]<=(R.session.known.get(id)??-1))continue;
-    let result=R.session.submit(id,a[0],a.slice(1));if(result==='conflict'&&ONL.role==='client')result=R.session.correct(id,a[0],a.slice(1));if(result==='accepted'&&ONL.role==='host'&&a[0]>(R.neutralUntil?.get(id)??-1))R.suspended?.delete(id);
+    const late=a[0]<R.session.head;let result=R.session.submit(id,a[0],a.slice(1));if(result==='conflict'&&ONL.role==='client')result=R.session.correct(id,a[0],a.slice(1));
+    if(result==='accepted'&&id!==ONL.me){R.rows=(R.rows||0)+1;if(late)R.lateRows=(R.lateRows||0)+1;}if(result==='accepted'&&ONL.role==='host'&&a[0]>(R.neutralUntil?.get(id)??-1))R.suspended?.delete(id);
     if(result==='expired'||result==='conflict'&&ONL.role==='client')expired=true;}return expired;}
 function netRoomSend(R,now){
   const local=ONL.role==='client',latest=local?R.session.inputs.get(ONL.me)?.get(R.nextSample-1):null;
@@ -213,7 +214,7 @@ function netRoomFlushAcks(R){const pending=R.deferredAcks;if(pending&&pending.re
 function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return false;}if(d.t==='s'&&NETROOM&&!ONL.watch)return true;if(!/^rb/.test(d.t||''))return false;
   if(d.t==='rbBoot'&&ONL.role==='client'&&!ONL.watch){netRoomBoot(d);return true;}if(d.t==='rbStop'){netRoomStop();if(d.why)toast('Rollback: '+d.why+(/snapshots/.test(d.why)?'.':'. Continuing with host snapshots.'),true);return true;}
   const R=NETROOM;if(!R||d.ep!==R.epoch)return true;
-  if(d.t==='rbGo'){R.startAt=performance.now()+(d.start-d.ht)-(ONL.rtt||0)/2;R.phase='running';paused=false;netSay('');}
+  if(d.t==='rbGo'){R.hostStart=d.start;const at=ONL.clock?.toLocal(d.start);R.startAt=at??performance.now()+(d.start-d.ht)-(ONL.rtt||0)/2;R.phase='running';paused=false;netSay('');}
   else if(d.t==='rbOverride'&&R.session&&R.session.players.includes(d.id)&&Array.isArray(d.rows)&&d.rows.length<=16&&Number.isSafeInteger(d.rv)&&d.rv>(R.appliedRevision??0)){
     if(d.rv!==(R.appliedRevision??0)+1){netRoomRecover(R);return true;}
     for(const a of d.rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
@@ -250,8 +251,15 @@ function netRoomCommit(R){if(R.session.work||R.session.dirty!=null)return;const 
   const end=Math.min(R.session.head-1,R.session.confirmed,acknowledged),home=SPLIT.c[0];
   for(let f=R.emitted+1;f<=end;f++){for(const event of R.effects.get(f)||[]){const c=SPLIT.c.find(c=>c.netId===event.id);if(c)useCtx(c);try{event.fn(...event.args);}finally{useCtx(home);}}R.effects.delete(f);R.emitted=f;}
   for(const f of R.effects.keys())if(f<R.session.oldest)R.effects.delete(f);}
+// A joiner's room clock follows the host's (estimated from stamped ping answers, net_clock.js) for the whole match. A better
+// estimate never jumps the clock: a jump later would freeze the picture, a jump earlier would run a burst of frames at once.
+// It slews at 2 % of real time (10 % while more than 50 ms off), i.e. the page runs that much faster or slower until aligned.
+const NET_ROOM_REPLAY_MS=24,NET_ROOM_PING_MS=500,NET_ROOM_SLEW=.02,NET_ROOM_SLEW_FAST=.1,NET_ROOM_SLEW_FAST_MS=50;
+function netRoomClockFollow(R,dt){if(R.hostStart==null)return;const at=ONL.clock?.toLocal(R.hostStart);if(at==null)return;
+  const err=at-R.startAt,step=(dt||0)*1000*(Math.abs(err)>NET_ROOM_SLEW_FAST_MS?NET_ROOM_SLEW_FAST:NET_ROOM_SLEW);R.startAt+=clamp(err,-step,step);R.clockErr=err;}
 function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
-  if(ONL.role==='client'&&now-ONL.lastPing>1000){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:now});}
+  if(ONL.role==='client'&&now-ONL.lastPing>NET_ROOM_PING_MS){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:now});}
+  if(ONL.role==='client')netRoomClockFollow(R,dt);
   const changed=netRoomSignature()!==R.signature||!!R.identities&&SPLIT.c.some(c=>R.identities.get(c.netId)!==c.player||R.profiles.get(c.netId)!==c.RP||R.interiors.get(c.netId)!==c.RP._interior);
   if(ONL.role==='host'&&changed){netRoomStart({resetMatch:false});return;}
   if(ONL.role==='client'&&R.phase!=='prepare'&&changed){netRoomFail('local physics configuration changed');return;}
@@ -261,7 +269,7 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(R.recoveryPending&&now-R.lastRecovery>=1000)netRoomRecover(R);
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
   if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
-  target=Math.min(target,R.session.head+R.session.history);
+  target=Math.min(target,R.session.head+R.session.history);R.target=target;
   try{netRoomSample(R);const next=R.nextSample;
   if(ONL.role==='client')netRoomSend(R,now);
   netRoomDeadlines(R,now);
@@ -269,7 +277,10 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   // would only ever get one step), catch up with up to 14 ms: falling behind for good is worse than one longer frame.
   // A page that draws slowly (heavy graphics on a weak GPU) gets few display frames: while behind, it may use up to 60 % of
   // the time between them (14-45 ms), or it could never catch up even with most of its time idle.
-  const lag=target-R.session.head,begin=performance.now(),res=R.session.advance(target,{budgetMs:lag>=3?clamp((dt||0)*600,14,45):8,maxSteps:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;
+  // A replay (another driver's late controls) holds the picture still until it finishes: split over display frames it only
+  // shows the same picture for longer, so it may use up to 24 ms of one frame (a long replay is still split).
+  const lag=target-R.session.head,replay=!!R.session.work||R.session.dirty!=null,begin=performance.now(),
+    res=R.session.advance(target,{budgetMs:Math.max(lag>=3?clamp((dt||0)*600,14,45):8,replay?NET_ROOM_REPLAY_MS:0),maxSteps:replay?24:12});PERF.sim+=performance.now()-begin;if(NETROOM!==R)return;if(netRoomSlow(R,now,target,res))return;
   if(ONL.role==='host'||R.nextSample!==next)netRoomSend(R,now);
   netRoomCommit(R);
   if(ONL.role==='host'&&now-R.lastCheck>1000&&!R.session.work&&R.session.dirty==null){R.lastCheck=now;const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(state){const hash=NetState.checksum(state);(R.sentChecks||(R.sentChecks=new Map())).set(f,NetState.pack(state));if(R.sentChecks.size>4)R.sentChecks.delete(R.sentChecks.keys().next().value);for(const [conn,c]of ONL.conns)if(conn.open&&!c.watch&&conn._rbReady)netFastSend(conn,{t:'rbHash',ep:R.epoch,rv:R.revision??0,f,hash});}}
@@ -361,13 +372,40 @@ function netRoomFuelDrawBounds(q,ctx){for(const {player:p}of ctx.values()){
   const sd=FMAP.sdfB;if(sd&&q.z<=bumpAt(q.rx,q.ry)+BALL_R+.03){const target=Math.min(fuelAtPerimeter(q)?r:BALL_R,sdfAt(sd,q.rx,q.ry)),d=sdfAt(sd,q.x,q.y);
     if(d<target){const g=sdfGrad(sd,q.x,q.y),n=Math.hypot(g[0],g[1])||1;q.x+=g[0]*(target-d)/n;q.y+=g[1]*(target-d)/n;}}
 }
+// A rewind or checkpoint recovery can move a robot in the frames being drawn (another driver's controls arrived after their
+// frame was predicted). Drawn as it is, the robot jumps. Instead it is drawn from where it was just shown and eases onto the
+// corrected path: the offset is the shown pose minus the corrected pose at the same moment, and it fades (time constant 0.12 s,
+// FRS's offset for other robots; 30 ms for this page's robot and within 0.8 m of it, so contacts look right). The physics,
+// checkpoints and collision poses never see it. Late turning controls can revise the heading by over 90 degrees at 200 ms,
+// so any heading eases; a move over 1 m (a checkpoint recovery after a desync) is shown as it is.
+const NET_ROOM_DRAW_GAIN=.16,NET_ROOM_DRAW_FAST=1.5,NET_ROOM_DRAW_SOFT=1/3,NET_ROOM_DRAW_APPROACH=.05,NET_ROOM_DRAW_TAU=.12,NET_ROOM_DRAW_TAU_NEAR=.03,NET_ROOM_DRAW_NEAR=.8,NET_ROOM_DRAW_MAX=1;
+function netRoomRobotRevisions(R){const old=R.draw,offsets=R.robotOffsets||(R.robotOffsets=new Map());
+  if(!old||old.rewinds===R.session.stats.rewinds&&old.recoveries===(R.recoveries||0))return;
+  const lo=Math.floor(old.at),hi=Math.min(R.session.head,lo+1),A=R.session.states.get(lo),B=R.session.states.get(hi),u=old.at-lo;
+  for(const [id,view]of old.ctx){const shown=view.player,pa=A?.r['player:'+id],pb=B?.r['player:'+id];
+    if(!pa||!pb){offsets.delete(id);continue;}
+    const x=shown.x-(pa.x+(pb.x-pa.x)*u),y=shown.y-(pa.y+(pb.y-pa.y)*u),th=wrapPi(shown.th-(pa.th+wrapPi(pb.th-pa.th)*u));
+    if(Math.hypot(x,y)>NET_ROOM_DRAW_MAX)offsets.delete(id);else offsets.set(id,{x,y,th});}}
+function netRoomRobotOffset(R,id,p,dt){const o=R.robotOffsets?.get(id);if(!o)return;
+  const me=R.draw?.ctx.get(SPLIT.c[0].netId)?.player,near=id===SPLIT.c[0].netId||me&&Math.hypot(p.x-me.x,p.y-me.y)<NET_ROOM_DRAW_NEAR;
+  const k=Math.exp(-Math.max(0,Math.min(dt||0,.1))/(near?NET_ROOM_DRAW_TAU_NEAR:NET_ROOM_DRAW_TAU));o.x*=k;o.y*=k;o.th*=k;
+  if(Math.abs(o.x)+Math.abs(o.y)<1e-4&&Math.abs(o.th)<1e-4){R.robotOffsets.delete(id);return;}
+  p.x+=o.x;p.y+=o.y;p.th+=o.th;}
 function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='running'||!R.session.head)return false;
   if(!R.session.work&&R.session.dirty==null){const head=R.session.head,oldest=R.session.oldest;
-    if(R.drawAt==null)R.drawAt=Math.max(oldest,head-1);else R.drawAt=Math.max(oldest,Math.min(head,R.drawAt+dt*50*clamp(1+((head-1)-R.drawAt)*.12,.85,1.3)));
+    // The drawn moment trails the newest frame by about one frame. While the simulation is behind its schedule (a replay of
+    // late controls, a slow frame), the last third of a frame is approached gradually (time constant 50 ms): running into the
+    // newest frame stopped the picture dead until the next one. Afterwards it catches up at up to 1.5x (was 1.3x), so the
+    // picture and this page's own robot are not left 100+ ms behind for half a second after each stall. On schedule the
+    // pacing is unchanged.
+    if(R.drawAt==null)R.drawAt=Math.max(oldest,head-1);else{const gap=head-R.drawAt;let step=dt*50*clamp(1+(gap-1)*NET_ROOM_DRAW_GAIN,.85,NET_ROOM_DRAW_FAST);
+      if(head<(R.target??head))step=Math.min(step,Math.max(0,gap-NET_ROOM_DRAW_SOFT)+Math.min(gap,NET_ROOM_DRAW_SOFT)*(1-Math.exp(-Math.max(0,dt)/NET_ROOM_DRAW_APPROACH)));
+      R.drawAt=Math.max(oldest,Math.min(head,R.drawAt+Math.max(0,step)));}
     const lo=Math.floor(R.drawAt),hi=Math.min(head,lo+1),a=R.session.states.get(lo),b=R.session.states.get(hi);
     if(a&&b){const u=R.drawAt-lo,lerp=(x,y)=>(x||0)+((y||0)-(x||0))*u,ang=(x,y)=>(x||0)+wrapPi((y||0)-(x||0))*u,ctx=new Map(),holdersA=new Map(),holdersB=new Map(),views=new Map();
+      netRoomRobotRevisions(R);
       for(const c of SPLIT.c){const id=c.netId,pa=a.r['player:'+id],pb=b.r['player:'+id],ra=a.r['RS:'+id],rb=b.r['RS:'+id];if(!pa||!pb||!ra||!rb)continue;
-        const p={...pb};for(const k of ['x','y','tz','pitch','roll','vx','vy','w'])p[k]=lerp(pa[k],pb[k]);p.th=ang(pa.th,pb.th);p.mods=pb.mods.map((m,i)=>({...m,az:ang(pa.mods[i].az,m.az),spin:lerp(pa.mods[i].spin,m.spin)}));
+        const p={...pb};for(const k of ['x','y','tz','pitch','roll','vx','vy','w'])p[k]=lerp(pa[k],pb[k]);p.th=ang(pa.th,pb.th);netRoomRobotOffset(R,id,p,dt);p.mods=pb.mods.map((m,i)=>({...m,az:ang(pa.mods[i].az,m.az),spin:lerp(pa.mods[i].spin,m.spin)}));
         const rs={...rb,shot:{...rb.shot}};for(const k of ['deploy','slide','push','hoodDeg','rpm','rpmT','aimX','aimY'])rs[k]=lerp(ra[k],rb[k]);rs.turret=ang(ra.turret,rb.turret);
         if(rb.tur)rs.tur=rb.tur.map((t,i)=>({...t,turret:ang(ra.tur?.[i]?.turret,t.turret),hoodDeg:lerp(ra.tur?.[i]?.hoodDeg,t.hoodDeg)}));
         holdersA.set(ra,id);holdersB.set(rb,id);ctx.set(id,{player:p,RS:rs});

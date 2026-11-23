@@ -55,6 +55,8 @@ unit tests/netpredictionclock.test.mjs || fail=1
 unit tests/netrollback.test.mjs || fail=1
 unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
+unit tests/netclock.test.mjs || fail=1
+unit tests/netroomdraw.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
@@ -197,6 +199,7 @@ run tests/rbmixed.mjs "$D"
 run tests/rbversion.mjs "$D"
 run tests/slapstandin.mjs "$D"
 run tests/serverroom.mjs "$D"
+run tests/rbsync.mjs "$D"
 run tests/netmechlead.mjs "$D"
 run tests/netdrivesync.mjs "$D"
 run tests/netrejoin.mjs "$D"
