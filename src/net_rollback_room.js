@@ -56,17 +56,18 @@ function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide
 // before yielding, until frames are fast or the budget is spent. Nothing it simulates is kept, sent or played.
 // A page that has warmed up once (the next match, a restart after a roster change) only runs a few frames.
 const NET_ROOM_WARM_MS=1500,NET_ROOM_WARM_FRAMES=60,NET_ROOM_WARM_AGAIN=8;let NET_ROOM_WARMED=false;
-async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)return;let frames=0,best=Infinity,last=Infinity,first=0;
+async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)return;let frames=0,last=Infinity,first=0;const costs=[];
   const max=NET_ROOM_WARMED?NET_ROOM_WARM_AGAIN:NET_ROOM_WARM_FRAMES;
   // control rows (lx, ly, rx, a, b, intake, shoot, eject, retract, heading reset): drive, turn, intake and shoot, 12 frames each
   const pattern=[[0,-.8,0,0,0,1,0],[.5,0,.7,0,0,1,0],[0,.6,-.5,0,0,0,1],[-.6,-.5,.6,0,0,1,1]].map(m=>NetRollback.control([...m,0,0,0]));
   const controls=f=>new Map(R.session.players.map((id,i)=>[id,pattern[(Math.floor(f/12)+i)%pattern.length]]));
   while(NETROOM===R&&frames<max&&performance.now()-t0<NET_ROOM_WARM_MS){
-    const base=simSave(),t=performance.now();let k=0;
-    try{do{o.advance(frames+k,controls(frames+k));k++;}while(k<6&&performance.now()-t<30);}
+    const base=simSave();let k=0,stepMs=0;
+    try{do{const t=performance.now();o.advance(frames+k,controls(frames+k));stepMs+=performance.now()-t;k++;}while(k<12&&stepMs<40);}
     finally{simLoad(base);R.effects.clear();}
-    frames+=k;last=(performance.now()-t)/k;if(!first)first=last;best=Math.min(best,last);
-    if(frames>=24&&last<=best*1.25&&last<=first*.6)break;   // compiled: well under the first frames' cost, and no longer falling
+    frames+=k;last=stepMs/k;if(!first)first=last;costs.push(last);   // the step alone, without the save and restore around it
+    // compiled: the cost per frame has stopped falling (the last two chunks within 10 % of the two before them)
+    const n=costs.length;if(frames>=30&&n>=4&&costs[n-1]+costs[n-2]>=.9*(costs[n-3]+costs[n-4]))break;
     await netRoomYield();}
   if(NETROOM===R){NET_ROOM_WARMED=true;rebuildBallMesh();R.warm={frames,ms:Math.round(performance.now()-t0),firstMs:+first.toFixed(1),lastMs:+last.toFixed(1)};}}
 async function netRoomYield(){if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();

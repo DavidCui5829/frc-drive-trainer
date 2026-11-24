@@ -126,6 +126,9 @@ await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG,SHOOT])=>{const R=NE
     if(NETROOM===R&&!S.work&&S.dirty==null)for(const lim=Math.min(S.confirmed+1,S.head);truthNext<=lim;truthNext++){const s=S.states.get(truthNext);if(s)M.truth[truthNext]=ids.map(id=>pose(s.r['player:'+id]));}
     if(abs()-M.t0<secs*1000+500)requestAnimationFrame(tick);else{window.__st={lx:0,ly:0,rx:0,a:false};hold(window.__st);}})();
 },[101+i*31,SECS,process.env.RB_DUMP==='1',process.env.RB_SHOOT==='1'])));
+// The host's neutral fills in the room's first 3 s (frame 150), where pages that had not compiled the physics yet fell behind.
+const startNeutral=await (async()=>{for(let i=0;i<60;i++){const v=await hostEval('[NETROOM?.session?.head||0,NETROOM?.neutralFrames||0]').catch(()=>null);if(v&&v[0]>=150)return v[1];await new Promise(r=>setTimeout(r,100));}return null;})();
+console.log('host neutral frames in the first 3 s',startNeutral);
 await P[0].waitForTimeout(SECS*1000+2500);
 // Controls the host replaced with neutral because they came too late (read before the collection below, whose large reads
 // stall the joiner pages): before the pre-match warm-up, joiners compiling the physics in the first second lost 16+ frames.
