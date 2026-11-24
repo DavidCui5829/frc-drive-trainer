@@ -264,3 +264,15 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 4. The test failures once listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable, robot2910
    capacity) all passed in the 2026-11-24 full run: 225 of 225 checks, on the calibration-worker build before it was
    merged with that day's `main`.
+5. `tests/stressroom.mjs` (a host and three joiners in one snapshot room) can fail on this 4-core test machine when the
+   host's page stalls; it is not a code fault. In the 2026-11-24 full run on the merged `main` (`9225413`) it was the one
+   failure: J2 showed robot 9995 jump 58.7 cm in one frame, where the host's own screen had 27.1 and 24 cm in two frames
+   and J3 spread the same move over three (16, 20, 15 cm). Since the full run it passed in, the only code changes were
+   the stick curve's products, the math hash in `hello` and rollback-room code (this test plays with snapshots). Ten more
+   runs: nine passed; one, with extra measuring code, failed the frozen-frame check instead (J2 showed the host's robot
+   still in 41.2 % of frames, the host 36.1 %, limit +5). On one page with exact 60 Hz frames and the same robots and
+   sticks, no robot moved more than 9.6 cm in a frame in three whole matches. The measuring run that caught a big host
+   step showed why: after a hitch the host ran 50 ms of simulation in one frame (the cap), and a robot at 3.01 m/s moved
+   15.0 cm. 27 cm needs at least 58 ms of simulation at 9995's top speed (4.67 m/s), so the host had stalled. Most likely,
+   J2's 40 ms buffer ran dry during the stall and it showed the host's two catch-up frames at once. A fair fix would
+   compare joiners with the host outside measured host stalls only. Not done: the test is unchanged.

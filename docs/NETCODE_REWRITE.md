@@ -1014,6 +1014,9 @@ changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
   `netcrossversion` (no browser calls in the merged physics either), `rbmath`, `rbmixed`, `rbversion`, `importinterior`,
   `netroomsix`, `netstable`, `serverroom`, `rbroom`, `rbsync` and `netmechlead` passed; `netxengine` and `rbengines`
   skipped themselves (no Firefox or WebKit here).
+- Full suite on the merged `main` as deployed (`9225413`, build `fc5311f47a50`): 227 of 230 passed, `netxengine` and
+  `rbengines` skipped themselves, and `stressroom` failed once. That check is sensitive to this machine's load, not
+  to a code fault: it passed in nine of ten reruns (HANDOFF, open item 5).
 
 ### Watchers outside the rollback room; late joiners watch until the match ends (November 24, 2026)
 
