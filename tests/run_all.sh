@@ -57,6 +57,7 @@ unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
 unit tests/netclock.test.mjs || fail=1
 unit tests/simmath.test.mjs || fail=1
+unit tests/simmathfp.test.mjs || fail=1
 unit tests/netroomdraw.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
@@ -64,6 +65,7 @@ run tests/licenses.mjs "$D"
 run tests/netroomstate.mjs "$D"
 run tests/netmathdeterminism.mjs "$D"
 run tests/netcrossversion.mjs "$D"
+run tests/netxengine.mjs "$D"
 run tests/netrollbackroom.mjs "$D"
 run tests/netrollbackserver.mjs "$D"
 run tests/robotshadows.mjs "$D"
@@ -200,9 +202,11 @@ run tests/rbroom.mjs "$D" 30 1
 run tests/rbroom.mjs "$D" 20 3
 run tests/rbmixed.mjs "$D"
 run tests/rbversion.mjs "$D"
+run tests/rbmath.mjs "$D"
 run tests/slapstandin.mjs "$D"
 run tests/serverroom.mjs "$D"
 run tests/rbsync.mjs "$D"
+run tests/rbengines.mjs "$D"
 run tests/netmechlead.mjs "$D"
 run tests/netdrivesync.mjs "$D"
 run tests/netrejoin.mjs "$D"

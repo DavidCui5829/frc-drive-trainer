@@ -73,13 +73,15 @@ function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();for(co
 function netRoomFail(why){const host=ONL.role==='host',ep=NETROOM?.epoch;netRoomStop();if(host)netBroadcast({t:'rbStop',why:String(why).slice(0,180)});else netSend({t:'rbFail',ep,why:String(why).slice(0,180)});toast('Rollback: '+why+(/snapshots/.test(why)?'.':'. Continuing with host snapshots.'),true);}
 async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)return false;
   const drivers=[...ONL.conns].filter(([conn,c])=>conn.open&&!c.watch);
-  // Different browser engines compute the physics' math differently: such a room would only drift apart and fall back
-  // mid-match, so it uses host snapshots from the start (said once per room).
   // Rollback needs the same physics on every page. Tell the drivers why it is off: a server room's host page is never seen.
   const note=(conns,why)=>{if(NETROOM)netRoomStop();if(ONL.rbNote!==why){ONL.rbNote=why;toast('Rollback: '+why+'.');}for(const conn of conns)if(conn.open&&conn._rbNote!==why){conn._rbNote=why;conn.send({t:'rbStop',why});}return false;};
-  if(drivers.some(([conn])=>conn._eng!==SIM_ENGINE))return note(drivers.map(([conn])=>conn),'mixed browsers in this room (Chrome/Edge with Firefox or Safari), so it plays with host snapshots');
   const old=drivers.filter(([conn])=>conn._code!==(window.SIMCODE||''));
   if(old.length)return note(drivers.map(([conn])=>conn),(old.length===1&&drivers.length>1?(old[0][1].name||'A driver')+' has':'This room has')+' a different version of the game open (refresh the page to update), so it plays with host snapshots');
+  // Same game version, but a page that computes the physics' math differently would only drift apart and fall back mid-match,
+  // so the room uses host snapshots from the start (said once per room). The browser itself does not matter: with the
+  // page's own math functions Chrome, Edge, Firefox and Safari simulate the same bits, and their hashes (SIM_MATH) show it.
+  const odd=drivers.filter(([conn])=>conn._mth!==(window.SIM_MATH||''));
+  if(odd.length)return note(drivers.map(([conn])=>conn),(odd.length===1&&drivers.length>1?(odd[0][1].name||'A driver')+"'s browser computes":ONL.server&&odd.length===drivers.length?"This server's browser computes":'The browsers in this room compute')+' the physics math differently, so it plays with host snapshots');
   if(drivers.some(([conn])=>!conn._rb)){if(NETROOM)netRoomFail('drivers use different rollback protocols');toast('Drivers use different rollback protocols. Reload everyone before trying rollback.',true);return false;}
   // autoModeNow() already limits all online rooms to manual AUTO; a saved single-player PathPlanner
   // selection does not run a command scheduler here and must not disable the room's network mode.

@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-11-24",
+  "title": "Smooth online play in every browser",
+  "items": [
+   "Online rooms where players use different browsers (Chrome or Edge together with Firefox, Safari, or an iPhone or iPad) now use the smooth rollback mode too, instead of host snapshots. The game now does its physics math itself, the same way in every browser. In a test server room, a Firefox player and a Safari-engine player stayed exactly in step with a Chrome host for a whole minute of driving and shooting.",
+   "Before a match, every computer in the room now checks that it computes the physics the same way as the host. A room where one computer would not still uses host snapshots, and the message says whose browser is different."
+  ]
+ },
+ {
   "date": "2026-11-23",
   "title": "Smoother online matches",
   "items": [

@@ -193,3 +193,9 @@ answers stamped with the host's time, using the fastest round trip. Robot correc
 a short fade (0.12 s; 30 ms near your own robot) instead of a jump. Replays finish within one display frame where they
 fit in 24 ms. The joiner's ping is now the median of recent answers, leaving out answers held up by a busy page.
 Measurements: [NETCODE_REWRITE.md](NETCODE_REWRITE.md#room-clock-replays-on-screen-and-draw-pacing-november-23-2026).
+
+Since 2026-11-24 the browser does not decide whether a room uses rollback. Each page sends a hash of its physics math
+(`SIM_MATH`), and the host compares the hashes. With the page's own math functions, Chrome, Edge, Firefox and Safari's
+engine give the same hash and simulate the same bits. A driver whose hash differs puts the room on host snapshots from the
+start, with a message that names that driver.
+[Measurements](NETCODE_REWRITE.md#every-browser-engine-in-rollback-november-24-2026).

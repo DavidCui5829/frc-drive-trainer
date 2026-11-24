@@ -1,6 +1,7 @@
 // rbroom.mjs with variations: FAST_PAGE=<name> FAST_HZ=<hz> (that page draws at another refresh rate), HOST_GFX / J1_GFX (graphics
 // quality per page), J1_LAG (e.g. 300-900: the joiner's controls reach the host that many ms late), J1_RX_LAG (ms: the host's
-// neutral corrections reach the joiner late), J1_UA (joiner user agent), J1_CODE (joiner reports another code version), EXPECT_SNAP=1 (the room must use
+// neutral corrections reach the joiner late), J1_UA (joiner user agent), J1_CODE (joiner reports another code version), J1_MATH (joiner reports another
+// math hash, window.SIM_MATH), EXPECT_RB=1 (the room must be in rollback 8 s after the start), EXPECT_SNAP=1 (the room must use
 // host snapshots from the start), EXPECT_TOAST (regex the joiner must be shown).
 // Rollback (the online default since 2026-11-17) under the stressroom load: a host and 3 joiners, real connection server,
 // a match with every robot driving, intaking and shooting. Every page must stay in rollback (no fallback to snapshots),
@@ -30,6 +31,7 @@ async function mk(cfg){const b=await chromium.launch({args:['--use-gl=swiftshade
     window.netFastSend=(conn,m)=>{if(m&&m.t==='rbIn'){setTimeout(()=>send(conn,m),a+Math.random()*((b||a)-a));return;}return send(conn,m);};},process.env.J1_LAG);
   if(cfg.driverName==='J1'&&process.env.J1_RX_LAG)await page.evaluate(ms=>{const rx=window.netRoomClientData;   // the host's neutral corrections reach this driver late (in order)
     window.netRoomClientData=d=>{if(d&&d.t==='rbOverride'){setTimeout(()=>rx(d),ms);return true;}return rx(d);};},+process.env.J1_RX_LAG);
+  if(cfg.driverName==='J1'&&process.env.J1_MATH)await page.evaluate(m=>{window.SIM_MATH=m;},process.env.J1_MATH);   // a page whose browser computes the physics' math differently
   if(cfg.driverName==='J1'&&process.env.J1_CODE)await page.evaluate(c=>{window.SIMCODE=c;},process.env.J1_CODE);   // a tab opened before a deploy   // idle until all four are in (loading the others needs the CPU)
   return {b,page,name:cfg.driverName};}
 const cfgs=[{driverName:'Host',robot:'5829',alliance:'blue',station:2,gfx:process.env.HOST_GFX||'auto'},{driverName:'J1',robot:'9995',alliance:'red',station:2,gfx:process.env.J1_GFX||'auto'},{driverName:'J2',robot:'mk5n',alliance:'blue',station:1},{driverName:'J3',robot:'5829',alliance:'red',station:3}];
@@ -45,6 +47,9 @@ const drive=i=>{window.__ap=()=>{const t=performance.now()/1000+i;RS.want=true;R
 for(let i=0;i<P.length;i++)await P[i].page.evaluate(drive,i);
 await H.page.evaluate(()=>{if(!match.on)document.getElementById('netMatch')?.click();if(!match.on)$('b-match').click();if(menuOpen)closeMenu();});
 
+if(process.env.EXPECT_RB){await H.page.waitForTimeout(8000);const st=await Promise.all(P.map(x=>x.page.evaluate(()=>({rb:NETROOM?.phase||null,head:NETROOM?.session?.head||0,eng:SIM_ENGINE,ua:navigator.userAgent.slice(-24),math:window.SIM_MATH,toasts:(window.__toasts||[]).filter(t=>/Rollback/.test(t)).slice(-3)}))));
+  console.log('ROLLBACK',JSON.stringify(st));const ok=st.every(x=>x.rb==='running'&&x.head>100&&!x.toasts.length)&&!errs.length;
+  console.log((ok?'PASS '+(process.env.PASS_MSG||'rollback room'):'FAIL rollback expected')+' ERRORS '+JSON.stringify(errs));await Promise.all(P.map(p=>p.b.close()));process.exit(ok?0:1);}
 if(process.env.EXPECT_SNAP){await H.page.waitForTimeout(8000);const st=await Promise.all(P.map(x=>x.page.evaluate(()=>({rb:!!NETROOM,role:ONL.role,match:match.phase,snaps:ONL.snaps.length,eng:SIM_ENGINE,toast:[...document.querySelectorAll('.toast,#toast')].map(e=>e.textContent).join('|').slice(0,160),toasts:(window.__toasts||[]).filter(t=>/Rollback/.test(t)).slice(-3)}))));
   console.log('MIXED',JSON.stringify(st));const want=process.env.EXPECT_TOAST?new RegExp(process.env.EXPECT_TOAST):null,ok=st.every(x=>!x.rb)&&st[1].snaps>2&&st[0].match!=='idle'&&(!want||st[1].toasts.some(t=>want.test(t)))&&!errs.length;console.log((ok?'PASS '+(process.env.PASS_MSG||'mixed engines: snapshots from the start'):'FAIL mixed')+' ERRORS '+JSON.stringify(errs));await Promise.all(P.map(p=>p.b.close()));process.exit(ok?0:1);}
 for(const x of P)await x.page.evaluate(()=>{window.__rbDebug=true;});
