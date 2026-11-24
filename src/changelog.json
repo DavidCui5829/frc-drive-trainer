@@ -3,6 +3,9 @@
   "date": "2026-11-24",
   "title": "Smooth online play in every browser",
   "items": [
+   "If a player's computer falls behind for a moment but is still connected (for example while it is still getting ready at the start of a match), the host now waits about twice as long for that player's controls before it treats them as \"no input\", so their robot stops or snaps back less often. A frozen or closed tab still gets the short wait.",
+   "Online matches with lots of fuel are lighter for each computer: the physics skips work on fuel lying still far from every robot, and stops checking fuel against fuel once nothing is moving. Fuel moves exactly as before. In a six-robot test, each re-simulated frame took about 10% less time.",
+   "If a room ever does go out of sync, the message now names what was different in more cases.",
    "If you join a room while a match is being played, you now watch that match instead of popping onto the field in the middle of it, and you drive from the next match. The room screen shows who is waiting to drive.",
    "When a match finishes, the results stay up for about 10 seconds (with a countdown) and then everyone goes back to the room screen by themselves. The host no longer has to end the match.",
    "Someone joining to watch no longer makes a running match restart or jump back for the drivers.",

@@ -971,7 +971,8 @@ Still open: neutral fills at the start come down by about two thirds, not to zer
 first two seconds while both drivers started moving: each late control from the other driver rewinds and replays several
 frames, and here three browsers share four CPU cores. A next step would be for the host to wait longer, up to the history
 window, for a driver whose packets are still arriving, keeping the 300 ms deadline for a tab that has gone silent. That
-changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
+changes the deadline rules (`netroomdeadline.test.mjs`) and is not done. (Done later that day, with a bounded wait
+instead: "Drivers still sending packets…" below.)
 
 #### Fuel play traced, browser calls counted, the calibration worker (November 24, 2026)
 
@@ -1042,3 +1043,84 @@ left), which every page loads. A latecomer joins mid-match. The test checks:
 - the room keeps its epoch, the other driver sees no new robot, and no mismatch occurs;
 - the results count down and the match ends 10.0 s after it was over, with everyone back in the room;
 - the latecomer keeps its id, gets a station, and drives in the next rollback match.
+
+### Drivers still sending packets, cheaper fuel re-runs, a clearer mismatch report (November 24, 2026)
+
+**The host's deadline for a driver who is still sending.** `netRoomDeadlines` now treats a driver heard from in the last
+200 ms (`NET_ROOM_ALIVE_MS`) as behind, not gone. Every host connection type goes through `netHostData`, which sets
+`conn._heard`. Such a driver's missing controls wait `clamp(2 × grace, 600, 1500)` ms before neutral, where
+`grace = clamp(2 × ping + 100, 300, 1000)` ms is the old deadline. A silent driver (a frozen or closed tab) keeps `grace`.
+In both cases the expiry suspends the driver until a resume point, as before.
+
+Two versions were tried first and dropped:
+- Wait until a frame is about to leave the 32-frame history (the plan in the note above). The host's own session stops
+  12 frames past its last confirmed frame (`predict 12`), so it never got there, and the wait had no limit: one slow but
+  connected computer could hold the room until `netRoomSlow` (3 s) sent it to host snapshots. Its unit test had used a
+  31-frame prediction window. The test now uses the room's real window:
+  - 400 ms late and still sending: not filled;
+  - the late controls are then used;
+  - at 600 ms: filled and suspended;
+  - silent: filled after 300 ms.
+- Fill at the longer limit without suspending. A driver who stays late would get one frame filled per tick (each its own
+  correction message), and the room would alternate between running and waiting.
+
+Measured with `rbsync.mjs`: 6 alternating 20 s matches per build against `main` `a6efabf`; one-way 20 and 70 ms with 15 ms
+jitter; driving and shooting.
+
+| | `a6efabf` | this change |
+|---|---|---|
+| neutral frames filled, per match | 35, 0, 0, 0, 0, 10 (45 in all) | 0, 0, 0, 24, 0, 0 (24) |
+| frozen frames per page, mean | 43.4 | 38.8 |
+| mismatches, recoveries | 0, 0 | 0, 0 |
+
+Fills come in rare bursts, so 6 runs show a trend, not a rate. An earlier comparison (4 runs each, with the unbounded
+version) had 72 against 0.
+
+**Fuel at rest: the same physics with less work in every re-run.**
+- A coarse map of the floor in 0.5 m cells (`fuelNearMap`, built once per full fuel step) marks every cell that touches a
+  robot's wake square. A sleeping ball in an unmarked cell skips the per-robot distance test. The marked cells cover every
+  wake circle, so the result is the same.
+- The three fuel-to-fuel contact passes stop after a pass that moved nothing and woke nothing. `FUEL_WOKE` records a
+  stacked ball woken without a move. Such a pass changed no state, so the next pass would see the same positions,
+  velocities and sleep timers and do the same nothing.
+- Tried and dropped: letting fuel sleep sooner (countdown 0.2 → 0.06 s). About 100 floor balls a frame are slower than
+  4 cm/s but still counting down, and this cut about 18% of a frame. But it changes the physics (slow fuel stops up to
+  6 mm sooner), and the owner's rules keep the physics unless a change is asked for. The named constants hold the exact old
+  values; the re-sleep value is its own constant because `0.2 + 0.01` is not `0.21` in floating point.
+
+`node tests/fuelstep-bench.mjs dist a6efabf` alternates the old and new fuel functions in the same page:
+
+- the run: six robots, 456 fuel, 137 rewinds and 521 replayed frames;
+- both versions end at checksum `4ad06167`;
+- per simulated frame, over two runs: 18.05, 16.51, 17.80, 17.76 ms before and 15.93, 15.09, 16.57, 15.80 ms after (mean
+  17.53 → 15.85 ms, 9.6% less);
+- the 95th-percentile replay batch: 152.3 → 134.8 ms (11.5% lower).
+
+In rbsync's three-page room, with less fuel near robots, the difference was inside the noise: 6.12 against 6.25 ms per
+simulated frame, or 6.16 against 6.01 ms without the first pair (one slow run).
+
+A profile after the change (six robots, 200 frames) shows where the rest goes:
+- the fuel step's own code is 20 to 27% of a frame;
+- a third of that is the contact passes' pair loops;
+- the intake and bumper checks for awake fuel come next.
+
+Skipping those checks for awake fuel outside every robot's wake circle would extend to awake fuel the robot-reach
+assumption that sleeping fuel already relies on. Not done.
+
+**A mismatch report when the values agree.** One mismatch happened in the first comparison run of an earlier version of
+this change:
+- one joiner (70 ms) had one checksum mismatch at frame 963, then one recovery;
+- the host had filled no controls, so there were no corrections;
+- `netRoomStateDiff` found no different value: the two checkpoints were equal value for value, yet hashed differently.
+
+The checksum also covers structure that a value diff ignores:
+- an object shared on one page and copied on the other;
+- a key present but undefined;
+- a null prototype;
+- which asset a reference names.
+
+When the value diff is empty, `netRoomWireDiff` now compares the two packed graphs node by node (fuel spin skipped, as in
+the checksum) and names the key, for example `s.b host=same object as s.a here=object` (`netstate.test.mjs`). rbsync's
+`RB_DIFFDIR=dir` saves both checkpoints of a page's first mismatch. It did not happen again in 19 further runs of this
+change or in 12 runs of `main`, so the cause is unknown; the next one will show it.
+

@@ -3356,6 +3356,13 @@ const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32
    as on top of another (level pairs stay in the plane, as before). */
 const FUEL_STACK_Z=0.02,GLP=[],STK_O=[],STK_P=[];
 const GAWK=[],GOFF9=GOFF9_;
+// Coarse map of the floor (0.5 m cells) marking every cell that touches a robot's fuel wake square, built once per full fuel
+// step: a sleeping ball in an unmarked cell is certainly outside every robot's wake circle, so it skips the per-robot test.
+const FUEL_NEAR_CELL=0.5,FUEL_NEAR_NX=Math.ceil(17.5/FUEL_NEAR_CELL)+2,FUEL_NEAR_NY=Math.ceil(9/FUEL_NEAR_CELL)+2,FUEL_NEAR=new Uint8Array(FUEL_NEAR_NX*FUEL_NEAR_NY);
+function fuelNearCell(x,y){const i=Math.min(FUEL_NEAR_NX-1,Math.max(0,Math.floor(x/FUEL_NEAR_CELL)+1)),j=Math.min(FUEL_NEAR_NY-1,Math.max(0,Math.floor(y/FUEL_NEAR_CELL)+1));return i*FUEL_NEAR_NY+j;}
+function fuelNearMap(bots){FUEL_NEAR.fill(0);for(let k=0;k<bots.length;k++){const b=bots[k],r=Math.sqrt(FUEL_BUMPERS[k].wake2);
+  const i0=fuelNearCell(b.x-r,b.y-r),i1=fuelNearCell(b.x+r,b.y+r),x0=(i0/FUEL_NEAR_NY)|0,y0=i0%FUEL_NEAR_NY,x1=(i1/FUEL_NEAR_NY)|0,y1=i1%FUEL_NEAR_NY;
+  for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)FUEL_NEAR[i*FUEL_NEAR_NY+j]=1;}}
 // Scratch membership is rebuilt at the start of EVERY pass, before any contact can wake a neighbour.
 // Mutable sleep timers cannot tell us whether that neighbour already had a turn in the current pass.
 let GWAKE=new Uint8Array(1024);
@@ -3368,19 +3375,23 @@ function fuelGrid(n,reuse=false){if(GORD.length<n){GORD=new Int32Array(n*2);GKEY
   let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
   for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
 }
+/* Floor fuel asleep: slower than 4 cm/s for FUEL_SLEEP s it stops integrating (unless a robot is near), and from FUEL_DEEP s
+   contacts between two sleeping balls are skipped. Fuel asleep on other fuel re-checks its support at FUEL_RECHECK and goes
+   back to FUEL_RESLEEP (every 0.29 s). FUEL_WOKE: a contact pass woke a ball without moving any (see the passes below). */
+const FUEL_SLEEP=0.2,FUEL_DEEP=0.4,FUEL_RECHECK=0.5,FUEL_RESLEEP=0.21;let FUEL_WOKE=false;
 function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy,wake2=(2*BALL_R+0.02)**2;
   // Include the longer stack wake radius before rejecting a pair based only on its horizontal distance.
   if(d2>=R2&&d2>=wake2)return false;
   const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a,moved=d2<R2&&fuelOnFuel(U,Lo,pass);
-    if(U.sl>0.2&&Lo.sl<=0.2&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<wake2)U.sl=0;   // the fuel under it moved: wake up
+    if(U.sl>FUEL_SLEEP&&Lo.sl<=FUEL_SLEEP&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<wake2){U.sl=0;FUEL_WOKE=true;}   // the fuel under it moved: wake up
     return moved;}
-  if(d2>=R2||d2<=1e-10||a.sl>0.4&&c.sl>0.4)return false;
+  if(d2>=R2||d2<=1e-10||a.sl>FUEL_DEEP&&c.sl>FUEL_DEEP)return false;
   const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
   if(pen>0.004){a.sl=0;c.sl=0;}
   a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;
   // Later passes remove inward velocity passed on by neighbours without applying restitution again.
   const vn=(a.vx-c.vx)*nx+(a.vy-c.vy)*ny;
-  if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;if(a.sl>0.4)a.sl=0;if(c.sl>0.4)c.sl=0;}
+  if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;a.vx+=j2*nx;a.vy+=j2*ny;c.vx-=j2*nx;c.vy-=j2*ny;if(a.sl>FUEL_DEEP)a.sl=0;if(c.sl>FUEL_DEEP)c.sl=0;}
   return true;
 }
 const FUEL_PILE_UP=0.10;   // a joiner predicts loose fuel up to 10 cm above the carpet; fuel resting on other fuel (12-13 cm up) follows the host
@@ -3486,6 +3497,7 @@ function stepBallsRebuilt(dt0,full){
       const wake=Math.max(Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),b.hy),b.contactReach||0)+0.3;
       g.c=Math.cos(b.th);g.s=Math.sin(b.th);g.radius2=radius*radius;g.wake2=wake*wake;
     }
+    fuelNearMap(bots);
   }
   for(const o of balls){
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop){airVsBots(o,pz,bots,tops,ins,dt0);if(o.st==='air')airRecoverFuel(o,ins);}
@@ -3495,15 +3507,16 @@ function stepBallsRebuilt(dt0,full){
     let sp=o.vx===0&&o.vy===0?0:Math.hypot(o.vx,o.vy);
     let hz=o.z>BALL_R+FUEL_STACK_Z?bumpAt(o.x,o.y):null;
     const stk=hz!==null&&o.z>hz+BALL_R+FUEL_STACK_Z;
-    if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>0.2){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
+    if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>FUEL_SLEEP){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep below 4 cm/s: at the measured 0.128 m/s^2 it would have rolled at most 6 mm further (v^2/2a), and creeping fuel
       // kept ~10 balls awake per step for nothing. Only wakes if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       // near = within the robot's farthest reach (frame corner or deployed intake, any heading) + 0.3 m: a robot at 5 m/s
       // covers 2 cm per fuel step. Was a square of (reach + 0.3 + half width) per side, about twice the area, waking fuel
       // that no robot could touch in the next step.
-      let near=false;for(let i=0;i<bots.length;i++){const b=bots[i],ex=o.x-b.x,ey=o.y-b.y;if(ex*ex+ey*ey<FUEL_BUMPERS[i].wake2){near=true;break;}}
+      // the coarse map first (cells touching any robot's wake square): most sleeping fuel is far from every robot
+      let near=false;if(FUEL_NEAR[fuelNearCell(o.x,o.y)])for(let i=0;i<bots.length;i++){const b=bots[i],ex=o.x-b.x,ey=o.y-b.y;if(ex*ex+ey*ey<FUEL_BUMPERS[i].wake2){near=true;break;}}
       // fuel asleep on top of other fuel takes one step every 0.3 s to check it is still held up (the fuel under it may be gone)
-      if(!near&&!(stk&&o.sl>0.5)){GL.push(o);continue;}if(stk&&o.sl>0.5)o.sl=0.21;}}else o.sl=0;
+      if(!near&&!(stk&&o.sl>FUEL_RECHECK)){GL.push(o);continue;}if(stk&&o.sl>FUEL_RECHECK)o.sl=FUEL_RESLEEP;}}else o.sl=0;
     if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
     hz??=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
@@ -3542,13 +3555,13 @@ function stepBallsRebuilt(dt0,full){
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
     let separated=false;
-    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;separated=false;
-      for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK.push(p);}
+    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;separated=false;FUEL_WOKE=false;
+      for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>FUEL_DEEP)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
           for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]];
             if(q<p?fuelPair(c,a,pass,R2):fuelPair(a,c,pass,R2))separated=true;}}}
-      if(separated)fuelPileBumpers(bots,sd);
+      if(separated)fuelPileBumpers(bots,sd);else if(!FUEL_WOKE)break;   // nothing moved or woke: the next pass would do the same nothing
     }
     // Reindex for airborne queries only if the final pass moved fuel. Wake membership still refreshes every pass.
     if(separated)fuelGrid(n,true);}

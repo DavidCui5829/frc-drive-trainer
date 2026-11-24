@@ -25,6 +25,26 @@ assert.equal(host.inputs.get(2).get(2)[0],0);assert.ok(R.suspended.has(2));
 g.netRoomAccept(R,2,[[old+1,.5,0,0,0,0,0,0,0,0,0]]);assert.equal(R.suspended.has(2),false);
 assert.equal(host.inputs.get(2).get(old+1)[0],.5);assert.ok(R.missing.get(2).size<=host.history);
 console.log('PASS room deadlines: stalled open socket, busy-host grace, continuous neutral, host override replay and fresh-input resume ERRORS []');
+// A driver still sending packets (heard within 200 ms) is behind, not gone: its missing controls get twice the deadline
+// (at least 600 ms) before neutral and suspension. A driver gone silent keeps the 300 ms deadline. The room's real window
+// (predict 12): the host itself stops 12 frames past the last confirmed frame, so this wait is what the whole room waits.
+{const keepConns=g.ONL.conns,pk=[],p2={open:true,_rbReady:true,send:d=>pk.push(d)},d2={netId:2,ping:80};g.ONL.conns=new Map([[p2,d2]]);g.ONL.role='host';
+ const mk=()=>{let w={x:0,v:0};const s=new g.NetRollback.Session({players:[1,2],history:32,predict:12,save:()=>({...w}),load:q=>w={...q},advance:(f,c)=>{w.v+=(c.get(2)[0]-w.v)*.2;w.x+=w.v;}});
+   for(let f=0;f<200;f++)s.submit(1,f,{});s.submit(2,0,{lx:.8});s.advance(30,{budgetMs:Infinity,maxSteps:100});return s;};
+ const filled=()=>pk.flatMap(m=>m.rows.map(r=>r[0])),s=mk(),R3={epoch:'alive',session:s,startAt:0,acks:new Map(),delay:1};
+ assert.equal(s.head,13,'the prediction window stops the host 12 frames past the last confirmed frame');
+ p2._heard=5000;g.netRoomDeadlines(R3,5000);p2._heard=5390;g.netRoomDeadlines(R3,5400);
+ assert.deepEqual(filled(),[],'still sending: 400 ms late is not filled (a silent tab gets 300 ms)');assert.ok(!R3.suspended?.has(2));
+ g.netRoomAccept(R3,2,[[1,.6,0,0,0,0,0,0,0,0,0],[2,.6,0,0,0,0,0,0,0,0,0]]);assert.equal(s.inputs.get(2).get(2)[0],.6,'the late controls are used');
+ p2._heard=5590;g.netRoomDeadlines(R3,5595);assert.deepEqual(filled(),[]);
+ p2._heard=5600;g.netRoomDeadlines(R3,5605);assert.equal(filled()[0],3,'600 ms (twice the deadline): neutral from the first missing frame');
+ assert.ok(R3.suspended.has(2),'and suspended until a resume point, as before');
+ // silent (nothing heard for 200 ms): the 300 ms deadline, measured from the first missing frame
+ pk.length=0;const s2=mk(),R4={epoch:'silent',session:s2,startAt:0,acks:new Map(),delay:1};
+ p2._heard=7000;g.netRoomDeadlines(R4,7000);g.netRoomDeadlines(R4,7290);assert.deepEqual(filled(),[]);
+ g.netRoomDeadlines(R4,7310);assert.ok(filled().length>0&&R4.suspended.has(2),'a silent driver is filled after 300 ms and suspended');
+ g.ONL.conns=keepConns;}
+console.log('PASS a driver still sending packets gets twice the deadline (at least 600 ms); a silent one keeps 300 ms ERRORS []');
 // Resume handshake: the suspended driver's newest frames trail the host's neutral frontier. A newer packet sets
 // an agreed future frame; neutral stops before it and the driver's real input there is accepted.
 {g.ONL.role='host';g.NETROOM=R;host.advance(host.known.get(2)+4,{budgetMs:Infinity,maxSteps:100});g.netRoomDeadlines(R,1500);g.netRoomDeadlines(R,1900);assert.ok(R.suspended.has(2));const top=host.known.get(2);

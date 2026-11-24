@@ -25,11 +25,15 @@ Later on November 24 (`NETCODE_REWRITE.md`, "Test links that reordered messages�
   links now keep order (`tests/support/ordered-delay.mjs`).
 - Each page warms up the room step before a match.
 - Packets carry middle rows when more than 16 frames are unacknowledged.
-- Neutral fills at the start are about a third of before. A longer host deadline for drivers still sending packets is the
-  open next step.
+- Neutral fills at the start are about a third of before. Drivers still sending packets now get twice the deadline (at
+  least 0.6 s) before neutral; a silent tab keeps 0.3 s.
 - Drivers who join during a match watch it and drive from the next one.
 - Finished matches end by themselves after 10 s of results.
 - Watchers are no longer part of the rollback room (`simCtxs`), so joining to watch no longer restarts a match.
+- Fuel lying still far from robots costs less in every re-run, with the same physics: the six-robot fuel A/B
+  (`fuelstep-bench.mjs`) gives the same checksum and 9.6% less time per simulated frame.
+- A mismatch whose two checkpoints agree value for value (seen once, in 1 of 20 runs, not reproduced) now gets a structural
+  report (`netRoomWireDiff`); rbsync's `RB_DIFFDIR` saves both checkpoints. [Details](NETCODE_REWRITE.md#drivers-still-sending-packets-cheaper-fuel-re-runs-a-clearer-mismatch-report-november-24-2026).
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel

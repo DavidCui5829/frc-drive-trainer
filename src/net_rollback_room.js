@@ -192,11 +192,19 @@ function netRoomBeforeRosterChange(){const R=NETROOM;if(ONL.role!=='host'||!R?.s
 function netRoomCheckpoint(R,conn){const f=netRoomSafeFrame(R),state=R.session.states.get(f);if(!state)return;
   const inputs=R.session.players.map(id=>[id,[...R.session.inputs.get(id)].filter(([frame])=>frame>=f).map(([frame,v])=>[frame,...v])]);
   conn.send({t:'rbState',ep:R.epoch,rv:R.revision??0,f,wire:NetState.pack(state),inputs,base:Object.fromEntries(R.session.players.map(id=>[id,R.session.at(id,f-1)]))});}
+// A driver whose packets keep arriving is behind, not gone: a page still compiling the physics in a match's first second,
+// a busy laptop. Its missing controls get twice the deadline (at least 0.6 s, at most 1.5 s) before they are filled with
+// neutral and it is suspended (until a resume point, netRoomResume). Before, any control 300 ms late was filled the same way,
+// so a page that fell 15+ frames behind for a moment lost every control from there to about 13 frames past the host's newest
+// frame (rbsync: 16-30 frames in the first seconds). The wait stays bounded because past the 12-frame prediction window every
+// page stops for the late controls. A silent driver (a frozen tab: nothing heard for NET_ROOM_ALIVE_MS) keeps the short one.
+const NET_ROOM_ALIVE_MS=200;
 function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
   // A frozen tab can retain an open socket. Bound its authority by the shared frame clock, rather than waiting
   // for the much longer room disconnect timeout. Never overwrite input that arrived before its deadline.
   for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const id=c.netId,m=R.session.inputs.get(id);if(!m)continue;
-    const grace=clamp((c.ping||0)*2+100,300,1000),pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
+    const alive=now-(conn._heard||0)<NET_ROOM_ALIVE_MS;
+    const grace=clamp((c.ping||0)*2+100,300,1000),wait=alive?clamp(grace*2,600,1500):grace,pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
     const suspended=R.suspended||(R.suspended=new Set()),until=R.neutralUntil||(R.neutralUntil=new Map());
     // Age a missing input from its first actual prediction, not nominal wall time. A busy host may itself be
     // behind the clock; that must not invalidate controls for frames its peers have not simulated yet.
@@ -206,7 +214,7 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
     const resume=R.resumeAt?.get(id);if(resume!=null&&(!suspended.has(id)||now>R.resumeBy.get(id))){R.resumeAt.delete(id);R.resumeBy.delete(id);}
     const end=()=>suspended.has(id)?Math.min(R.session.head+(R.delay??NET_ROOM_DELAY)+1,R.resumeAt?.get(id)??Infinity):R.session.head;
     for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f<end()&&rows.length<16;f++)if(!m.has(f)){
-      if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<grace)continue;
+      if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<wait)continue;
       suspended.add(id);R.session.submit(id,f,NetRollback.ZERO);until.set(id,f);missing.delete(f);rows.push([f,...NetRollback.ZERO]);}
     if(rows.length){R.revision=(R.revision||0)+1;R.neutralFrames=(R.neutralFrames||0)+rows.length;
       // Reliable correction is needed even when the sender already ACKed its own different local input.
@@ -251,7 +259,7 @@ function netRoomClientData(d){if(d.t==='room'&&NETROOM){netRoomStop();return fal
     R.neutralFrames=(R.neutralFrames||0)+d.rows.length;R.appliedRevision=d.rv;netRoomFlushAcks(R);}
   else if((d.t==='rbIn'||d.t==='rbAck')&&R.session){if(d.t==='rbIn'&&R.session.players.includes(d.id)){if(netRoomAccept(R,d.id,d.rows))netRoomRecover(R);}
     netRoomMergeAcks(R,d.ak,d.rv);if(Number.isSafeInteger(d.hf))R.hostFrame=Math.max(R.hostFrame,d.hf);}
-  else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));window.__rbDiff={f:d.f,diff:R.diff,host:d.wire,mine:R.firstMismatch.wire};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
+  else if(d.t==='rbDiag'&&typeof d.wire==='string'&&R.firstMismatch?.f===d.f){try{R.diff=netRoomStateDiff(NetState.unpack(d.wire),NetState.unpack(R.firstMismatch.wire));if(!R.diff.length)R.diff=netRoomWireDiff(d.wire,R.firstMismatch.wire);window.__rbDiff={f:d.f,diff:R.diff,host:d.wire,mine:R.firstMismatch.wire};console.warn('Rollback: first differences from the host at frame '+d.f+':',R.diff.slice(0,8).join(' | '));}catch(e){}}
   else if(d.t==='rbHash'&&Number.isSafeInteger(d.f)&&typeof d.hash==='string'){if(!Number.isSafeInteger(d.rv)||d.rv<0)return true;R.checks.set(d.f,{hash:d.hash,revision:d.rv});while(R.checks.size>8)R.checks.delete(R.checks.keys().next().value);}
   else if(d.t==='rbState'&&R.session){try{if(!Number.isSafeInteger(d.rv)||d.rv<0)throw Error('Invalid checkpoint revision');if(d.rv<(R.appliedRevision??0))return true;
       // Everything this page already committed from the checkpoint on (the journal, then the longer own log), at ANY
@@ -459,6 +467,21 @@ function netRoomDrawContext(c){if(!c||!SPLIT)return;const view=NETROOM.draw.ctx.
 function netRoomEndDraw(){const R=NETROOM;if(!R?.inDraw)return;balls=R.realBalls;R.inDraw=false;CUR=null;useCtx(SPLIT.c[0]);}
 
 // Paths where the host's checked state and this page's state differ (first 40), for out-of-sync reports: "r.player:3.x host=1.2 here=1.3".
+// Equal values can still hash differently: a shared object on one page and two copies on the other, a key present but
+// undefined, a null-prototype object, another asset reference. netRoomStateDiff compares values only, so when it finds
+// nothing, compare the two packed graphs node by node (in the host's order; fuel spin skipped, as in the checksum).
+function netRoomWireDiff(host,mine){try{const a=JSON.parse(host),b=JSON.parse(mine),out=[],J=v=>String(JSON.stringify(v)).slice(0,60);
+  const kids=x=>x?.[0]==='a'||x?.[0]==='o'?x[2]:x?.[0]==='m'?x[1].map((e,j)=>[j,e[1]]):x?.[0]==='s'?x[1].map((e,j)=>[j,e]):[];
+  const paths=w=>{const p=new Map([[0,'s']]);w.nodes.forEach((x,i)=>{for(const [k,v]of kids(x))if(Array.isArray(v)&&v[0]==='r'&&!p.has(v[1]))p.set(v[1],(p.get(i)||'node '+i)+'.'+k);});return p;};
+  const pa=paths(a),pb=paths(b),say=(v,p,at)=>Array.isArray(v)&&v[0]==='r'?(p.get(v[1])===at?'object':'same object as '+p.get(v[1])):J(v);
+  for(let i=0;i<Math.max(a.nodes.length,b.nodes.length)&&out.length<8;i++){const x=a.nodes[i],y=b.nodes[i],at=pa.get(i)||'node '+i;
+    if(x?.[0]==='q'&&y?.[0]==='q'||JSON.stringify(x)===JSON.stringify(y))continue;
+    if(x?.[0]===y?.[0]&&(x[0]==='o'||x[0]==='a')){const k=[...Array(Math.max(x[2].length,y[2].length)).keys()].find(k=>JSON.stringify(x[2][k])!==JSON.stringify(y[2][k])),kx=x[2][k],ky=y[2][k];
+      if(k===undefined)out.push(at+(x[0]==='o'?' prototype':' length')+' host='+x[1]+' here='+y[1]);
+      else if(kx?.[0]===ky?.[0])out.push(at+'.'+kx[0]+' host='+say(kx[1],pa,at+'.'+kx[0])+' here='+say(ky[1],pb,at+'.'+kx[0]));
+      else out.push(at+' keys host='+(kx?.[0]??'none')+' here='+(ky?.[0]??'none'));}
+    else out.push(at+' host='+J(x)+' here='+J(y));}
+  return out;}catch(e){return [];}}
 function netRoomStateDiff(host,mine){const out=[],seen=new WeakMap();const walk=(a,b,p)=>{if(out.length>=40||Object.is(a,b)||a?.isQuaternion&&b?.isQuaternion)return;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'){out.push(p+' host='+String(JSON.stringify(a)).slice(0,40)+' here='+String(JSON.stringify(b)).slice(0,40));return;}if(seen.get(a)===b)return;seen.set(a,b);
     if(a instanceof Map&&b instanceof Map)return walk([...a],[...b],p+'.map');if(a instanceof Set&&b instanceof Set)return walk([...a],[...b],p+'.set');

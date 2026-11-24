@@ -14,7 +14,8 @@
 //   warm-up (2026-11-24) the host often replaced 16 or more frames in the first second.
 //   Options: RB_ENGINES=firefox,webkit (the joiners' browser engines), RB_SHOOT=1 (intake and shooting too),
 //   RB_STALL=ms[:everyS][:P0|P1|both|host|all] (busy main thread now and then), RB_HOSTDIAG=1 (host-side neutral fills,
-//   the first sends and frame costs after the start), RB_DUMP=1, RB_DIAG=1.
+//   the first sends and frame costs after the start), RB_DUMP=1, RB_DIAG=1, RB_DIFFDIR=dir (both packed
+//   checkpoints of a page's first checksum mismatch, to compare as text).
 import pw from 'playwright';
 import {orderedDelay} from './support/ordered-delay.mjs';
 import { spawn } from 'node:child_process';
@@ -162,6 +163,9 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     console.log('DIAG P'+i,JSON.stringify({go:m.go,goStartMinusRecv:+(m.start-m.go.recv).toFixed(1),hostRateFps:+((z[0]-a[0])/((z[1]-a[1])/1000)).toFixed(1),
       ownHeadVsClock:+(m.head-(m.nowAbs-m.start)/20).toFixed(1),hostHeadVsClockAtEnd:+(z[0]-(z[1]-oneWay-hostStart)/20).toFixed(1)}));}
   if(m.recs?.length)console.log('RECOVERY REQUESTS P'+i,JSON.stringify(m.recs));
+  // RB_DIFFDIR=dir: the host's and this page's packed checkpoints for the first mismatched frame (compare them as text)
+  if(process.env.RB_DIFFDIR){const d=await P[i].evaluate(()=>window.__rbDiff?{f:window.__rbDiff.f,host:window.__rbDiff.host,mine:window.__rbDiff.mine}:null);
+    if(d){fs.mkdirSync(process.env.RB_DIFFDIR,{recursive:true});fs.writeFileSync(path.join(process.env.RB_DIFFDIR,'P'+i+'-'+d.f+'-host.json'),d.host);fs.writeFileSync(path.join(process.env.RB_DIFFDIR,'P'+i+'-'+d.f+'-mine.json'),d.mine);}}
   if(process.env.RB_HOSTDIAG==='1'&&m.recs?.length)console.log('OVERRIDES P'+i+' [ms after start, rv, id, rows, applied before, same epoch, phase, session]',JSON.stringify(await P[i].evaluate(()=>window.__ovr)));
   if(process.env.RB_HOSTDIAG==='1')console.log('FIRST ADVANCES P'+i+' [ms after start, head before, after, replay, ms, confirmed]',JSON.stringify(await P[i].evaluate(()=>window.__adv)));
   if(process.env.RB_HOSTDIAG==='1'&&m.bk)console.log('FIRST SENDS P'+i+' [ms after start, head, ack, unacked, rows]',JSON.stringify(m.bk.first));
