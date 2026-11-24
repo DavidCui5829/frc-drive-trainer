@@ -1015,8 +1015,10 @@ changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
   `netroomsix`, `netstable`, `serverroom`, `rbroom`, `rbsync` and `netmechlead` passed; `netxengine` and `rbengines`
   skipped themselves (no Firefox or WebKit here).
 - Full suite on the merged `main` as deployed (`9225413`, build `fc5311f47a50`): 227 of 230 passed, `netxengine` and
-  `rbengines` skipped themselves, and `stressroom` failed once. That check is sensitive to this machine's load, not
-  to a code fault: it passed in nine of ten reruns (HANDOFF, open item 5).
+  `rbengines` skipped themselves, and `stressroom` failed once. That check was sensitive to this machine's load, not
+  to a code fault: it passed in nine of ten reruns. Fixed in the test the same day: the host's stalled frames, and the
+  joiner frames that show them with no newer snapshot to move toward, are left out of the comparison; checked with
+  injected host stalls and joiner faults, then ten plain runs (HANDOFF, open item 5).
 
 ### Watchers outside the rollback room; late joiners watch until the match ends (November 24, 2026)
 
