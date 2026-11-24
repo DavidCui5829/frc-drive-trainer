@@ -21,8 +21,10 @@ alliance*; your robot (changing it reloads the page and rejoins, or for the host
 joiners reconnect to on their own); your name; and the starting-spot map, which also shows where the other drivers
 are. Seats and robots change between matches only. The host has *Start match* (joiners are taken to the field),
 *Restart match* and *End match*; everyone can *Drive* while they wait. Menus never drive the robot. When a match ends,
-the results screen offers only *Return to lobby* (back to this room) and *Return to menu* (leaves the room; for the host
-this closes it). Rumble only follows your own robot: another driver's intake never shakes your controller.
+the results screen counts down from about 9 s ("Back to the room in N s"). Since 2026-11-24 the host then ends the match
+by itself, 10 s after it was over, and everyone is back in the room screen. *Return to lobby* (back to this room now) and
+*Return to menu* (leaves the room; for the host this closes it) still work during the countdown. A driver who joins while a
+match runs watches it and drives from the next match (see *Watching a room*). Rumble only follows your own robot: another driver's intake never shakes your controller.
 
 How it works (`ONL` and the `net*` functions in `src/sim_src.html`):
 
@@ -90,6 +92,13 @@ host authoritative; see `NETCODE_REWRITE.md` for the remaining input-only rollba
   most `NET_WATCH_MAX` = 6). The watcher's page draws every robot from snapshots (`netDraw` with me = -1), sends pings but no
   controls, keeps its own robot off the field and hidden, and its camera follows a driver (`netWatched`, Tab for the next).
   `tests/netwatch.mjs`.
+- **Joining during a match (2026-11-24):** a driver's hello while a match runs (`match.on && !match.over`) gets a watching
+  seat like the above, marked `late`. It counts toward the six drivers, and the roster's `wait` list names it on every room
+  screen. When the match ends (the automatic end, *End match*) or the next one starts, `netPromoteLate` gives each waiting
+  driver a free station (the one asked for if free) and sends a second `welcome` on the same link, so that page becomes a
+  driver's in the room screen without reconnecting. Watching seats are not part of a rollback room (`simCtxs`): before, every
+  watcher who joined during a rollback match restarted the room for everyone and rewound it to its last confirmed frame.
+  `tests/netlatejoin.mjs`.
 - **New netcode (rollback):** plan and progress in `docs/NETCODE_REWRITE.md`.
 - **Known gap:** fuel the joiner knocks follows the host's copy, where the joiner's controls arrive about a trip late:
   measured, the knocked ball's path runs ~35 cm off the host's and comes to rest ~30 cm away, then glides back. Fixing it

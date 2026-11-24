@@ -1014,3 +1014,26 @@ changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
   `netcrossversion` (no browser calls in the merged physics either), `rbmath`, `rbmixed`, `rbversion`, `importinterior`,
   `netroomsix`, `netstable`, `serverroom`, `rbroom`, `rbsync` and `netmechlead` passed; `netxengine` and `rbengines`
   skipped themselves (no Firefox or WebKit here).
+
+### Watchers outside the rollback room; late joiners watch until the match ends (November 24, 2026)
+
+A watcher's seat is a hidden robot off the field that only receives host snapshots. It was still in the rollback room's
+layout (`simLayout`), state roots (`simRoots`), roof flags, asset references (`simConfigureReferences`), boot roster and
+step order. So every watcher who joined during a rollback match changed the room's signature: the host rewound the live
+state to the last confirmed frame (`netRoomBeforeRosterChange`) and restarted the room for everyone. A driver joining
+mid-match did the same, and appeared on the field at once.
+
+- `simCtxs()` (every context but watchers; `c.watch` exists only on the host) now feeds all of those. A watcher's seat skips
+  the rewind (`netAddCtx(info, id, watch)`). Joiners never had watcher contexts once the boot roster leaves them out, so the
+  host and joiners still agree on the layout, the state and the asset hash.
+- A driver who joins during a match gets such a seat (`late`). They are promoted when the match ends or the next one starts.
+- A finished match ends by itself: the host calls `netEndMatch` `NET_ROOM_BACK_MS` (10 s) after `match.over`, which
+  promotes waiting drivers and sends the room back to the room screen.
+
+`tests/netlatejoin.mjs` covers this. A host and a joiner play a rollback match, shortened in the room's boot state (teleop, 24 s
+left), which every page loads. A latecomer joins mid-match. The test checks:
+
+- the latecomer watches from snapshots;
+- the room keeps its epoch, the other driver sees no new robot, and no mismatch occurs;
+- the results count down and the match ends 10.0 s after it was over, with everyone back in the room;
+- the latecomer keeps its id, gets a station, and drives in the next rollback match.

@@ -27,6 +27,9 @@ Later on November 24 (`NETCODE_REWRITE.md`, "Test links that reordered messages�
 - Packets carry middle rows when more than 16 frames are unacknowledged.
 - Neutral fills at the start are about a third of before. A longer host deadline for drivers still sending packets is the
   open next step.
+- Drivers who join during a match watch it and drive from the next one.
+- Finished matches end by themselves after 10 s of results.
+- Watchers are no longer part of the rollback room (`simCtxs`), so joining to watch no longer restarts a match.
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel

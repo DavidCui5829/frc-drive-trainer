@@ -3,6 +3,9 @@
   "date": "2026-11-24",
   "title": "Smooth online play in every browser",
   "items": [
+   "If you join a room while a match is being played, you now watch that match instead of popping onto the field in the middle of it, and you drive from the next match. The room screen shows who is waiting to drive.",
+   "When a match finishes, the results stay up for about 10 seconds (with a countdown) and then everyone goes back to the room screen by themselves. The host no longer has to end the match.",
+   "Someone joining to watch no longer makes a running match restart or jump back for the drivers.",
    "Online rooms where players use different browsers (Chrome or Edge together with Firefox, Safari, or an iPhone or iPad) now use the smooth rollback mode too, instead of host snapshots. The game now does its physics math itself, the same way in every browser. In a test server room, a Firefox player and a Safari-engine player stayed exactly in step with a Chrome host for a whole minute of driving and shooting.",
    "Before a match, every computer in the room now checks that it computes the physics the same way as the host. A room where one computer would not still uses host snapshots, and the message says whose browser is different.",
    "Online matches start more smoothly. Before a match, every computer now gets its physics ready (about half a second, while \"Preparing rollback physics…\" shows). Before, the first second of play was slow on every computer, and controls pressed right at the start were often lost, so robots snapped back. In test matches, about two thirds fewer controls were lost at the start.",
