@@ -857,7 +857,16 @@ identical in Node, Chrome 153 and Chrome 157. Largest distance from Chrome 157's
   check: the build before the sine and cosine fix also passed 2,000 frames of it, because a one-in-17-million rounding
   case need not occur in a short scripted match. The perturbation test above is the one that fails on that build.
 
-Tests made reliable at the same time: `roomrules.mjs` read Alice's roster as soon as Bob's page saw its link close, before
+- `rbsync.mjs` at 20/70 ms, alternating with the build that had only sin and cos, four runs each: no mismatch and no
+  recovery on either. Medians P0 / P1, this build against that one: 3.58 / 3.55 against 3.68 / 3.63 ms of simulation per
+  frame, 18 / 13 against 19.5 / 16.5 frozen frames of about 1,930, other robot's largest jump 1.9 / 2.8 against 2.4 / 3.6 cm.
+- Full suite on this build: 223 of 225 checks passed. `hood.mjs` started before the trench bar's height map had loaded (it
+  now waits for it; see below). `rbsync.mjs`'s default run failed its 8 cm jump limit with 10.7 cm, after one checkpoint
+  recovery during a 118 ms stall; rerun twice on this build and twice on the previous one, it passed every time with no
+  recovery (largest jumps 1.3–3.7 cm).
+
+Tests made reliable at the same time: `hood.mjs` waited only for `FMAP.ready`, but the trench bar's height map (`FMAP.top`,
+its own image decode) and the hood's trench collider come later; it waits for both now. `roomrules.mjs` read Alice's roster as soon as Bob's page saw its link close, before
 the host's roster message arrived; it now waits for the roster. `online.mjs` required exactly the 8 preloaded fuel on the
 host's robot; one run drew 9 on the joiner without recording what the host held, so it now requires the joiner's count to
 equal the host's (and at least 8). `trenchjam9128.mjs` seeded `Math.random` but not the simulation's own generator
