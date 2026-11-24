@@ -9,7 +9,7 @@ const R={},errs=[];
 for(const rob of ['9995','5829']){const page=await browser.newPage({ viewport:{ width:640, height:400 } });page.on('pageerror',e=>errs.push(rob+': '+e.message));
   await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});if(u.startsWith('file://')||u.startsWith('data:'))return r.continue();return r.abort();});
   await page.addInitScript(r=>{localStorage.setItem('drivetrainer5829',JSON.stringify({robot:r,_v:3,field:'rebuilt',alliance:'blue',quality:'low'}));},rob);
-  await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:200000});
+  await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&FMAP.top&&FMAP.sdfTr,null,{timeout:200000});   // the bar's height map and trench collider load after FMAP.ready
   R[rob]=await page.evaluate(()=>{closeMenu();const P=player,sh=RP.shot,out={prof:(hoodProfile(playerMesh)||[]).length};
     let barX=null;for(let x=3.9;x<5.4&&barX===null;x+=0.005)if(fieldTop(x,0.66)>0&&fieldLow(x,0.66)>=0.45&&fieldLow(x,0.66)<=0.7)barX=x;out.barX=barX;
     const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%20===0)f();}};
