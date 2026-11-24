@@ -33,11 +33,11 @@ function netRoomSample(R){if(R.home.ghost)return;useCtx(R.home);
     // Every committed own input, beyond the journal's history: recovery restores from this, never from a fresh poll.
     const kept=R.session.inputs.get(id)?.get(f),log=R.ownLog||(R.ownLog=new Map());log.set(f,kept?[...kept]:value);
     if(log.size>4*R.session.history+64)for(const k of log.keys()){if(k<f-4*R.session.history)log.delete(k);else break;}}}
-function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));R.profiles=new Map(SPLIT.c.map(c=>[c.netId,c.RP]));R.interiors=new Map(SPLIT.c.map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.order=[...SPLIT.c].sort((a,b)=>a.netId-b.netId);R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:()=>netRoomSample(R),
+function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map(simCtxs().map(c=>[c.netId,c.mesh]));R.profiles=new Map(simCtxs().map(c=>[c.netId,c.RP]));R.interiors=new Map(simCtxs().map(c=>[c.netId,c.RP._interior]));R.stateLayout=simLayout();R.order=simCtxs().sort((a,b)=>a.netId-b.netId);R.session=new NetRollback.Session({players:SPLIT.c.filter(c=>!c.ghost).map(c=>c.netId),history:32,predict:12,save:()=>simCapture(R),release:s=>simRelease(R,s),load:simLoad,beforeFrame:()=>netRoomSample(R),
   advance:(f,controls)=>{const C=SPLIT.c;R.home=C[0];R.inStep=true;R.frame=f;R.controls=controls;R.effects.set(f,[]);SPLIT.c=R.order;
     try{for(let i=0;i<80;i++)step();}finally{useCtx(R.home);SPLIT.c=C;R.inStep=false;}}});
   R.nextSample=R.delay;for(const id of R.session.players)for(let f=0;f<R.delay;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
-  R.identities=new Map(SPLIT.c.map(c=>[c.netId,c.player]));
+  R.identities=new Map(simCtxs().map(c=>[c.netId,c.player]));
 }
 function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide:RS.slide,hoodDeg:RS.hoodDeg,turret:RS.turret},tur=(RS.tur||[]).map(t=>[t,t.hoodDeg,t.turret]);
   // A host may already have an extended robot; a joiner starts stowed. Derive immutable geometry from the
@@ -74,19 +74,20 @@ async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)
 async function netRoomYield(){if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
   return new Promise(resolve=>{if(typeof MessageChannel!=='function'){setTimeout(resolve,0);return;}const q=new MessageChannel();q.port1.onmessage=()=>{q.port1.close();q.port2.close();resolve();};q.port2.postMessage(0);});}
 async function netRoomPrepare(R){
-  for(const c of SPLIT.c){if(NETROOM!==R)return;if(importedShooter(c.RP))await prepareImportedShooter(c.RP);if(NETROOM!==R)return;}
-  for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){if(NETROOM!==R)return;netInCtx(c,()=>{
+  // watchers' seats are not simulated (simCtxs): nothing to prepare for them
+  for(const c of simCtxs()){if(NETROOM!==R)return;if(importedShooter(c.RP))await prepareImportedShooter(c.RP);if(NETROOM!==R)return;}
+  for(const c of simCtxs().sort((a,b)=>a.netId-b.netId)){if(NETROOM!==R)return;netInCtx(c,()=>{
     // applyNet changes cap/hopper data. Give each driver its own mutable configuration, including drivers
     // using the same robot with different legal practice settings. Geometry fields themselves stay shared.
     const P=RP;RP={...P};if(P.hop)RP.hop={...P.hop};if(P.shot)RP.shot={...P.shot};if(P._base)RP._base={...P._base};ctxSave(c);applyNet();netRoomGeometry(true);
   });await netRoomYield();}
   // Geometry is identified by robot content, never by incidental object sharing on one page. Rebind each
   // driver's contacts to the same immutable fields/curves for that robot before assigning canonical IDs.
-  const geometry=new Map();for(const c of [...SPLIT.c].sort((a,b)=>a.netId-b.netId)){const key=simConfigOf(c.S,true).robot,P=c.RP,G=geometry.get(key);
+  const geometry=new Map();for(const c of simCtxs().sort((a,b)=>a.netId-b.netId)){const key=simConfigOf(c.S,true).robot,P=c.RP,G=geometry.get(key);
     if(!G)geometry.set(key,{fields:P._interior,hood:P._hoodProf,slap:P._slapF,slapAt:P._slapAt,mechs:P.mechs});
     else netInCtx(c,()=>{if(G.fields)RP._interior=G.fields;if(G.hood!==undefined)RP._hoodProf=G.hood;if(G.slap!==undefined){RP._slapF=G.slap;RP._slapAt=G.slapAt;}if(G.mechs)RP.mechs=G.mechs;
       RS.cadContacts=null;RS.cadMesh=null;RS._driven=null;RS.cadKey=null;cadFuelPose();hoodPts();});}
-  const q=[],seen=new Set();for(const c of SPLIT.c){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
+  const q=[],seen=new Set();for(const c of simCtxs()){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}
   let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await netRoomYield();t=performance.now();}}
   if(NETROOM!==R)return;shotTable(.86,0,HP_SH);R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
@@ -112,7 +113,7 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
   const R=netRoomCreate('r'+Date.now().toString(36)+'-'+(ONL.rbEpoch=(ONL.rbEpoch||0)+1));
   try{netSay('Preparing rollback physics…');await netRoomPrepare(R);if(NETROOM!==R)return false;
     R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));R.delay=netRoomDelayFor(drivers.map(([,c])=>c.ping||0));netRoomSession(R);
-    const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S,true)}));
+    const roster=simCtxs().sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S,true)}));
     const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,parts:SIM_ASSET_PARTS,roster,wire,initial:R.initial,delay:R.delay,fouls:ONL.fouls!==false});}
     await netRoomWarmup(R);if(NETROOM!==R)return false;
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
@@ -288,11 +289,11 @@ function netRoomClockFollow(R,dt){if(R.hostStart==null)return;const at=ONL.clock
 function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(ONL.role==='client'&&now-ONL.lastPing>NET_ROOM_PING_MS){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:now});}
   if(ONL.role==='client')netRoomClockFollow(R,dt);
-  const changed=netRoomSignature()!==R.signature||!!R.identities&&SPLIT.c.some(c=>R.identities.get(c.netId)!==c.player||R.profiles.get(c.netId)!==c.RP||R.interiors.get(c.netId)!==c.RP._interior);
+  const changed=netRoomSignature()!==R.signature||!!R.identities&&simCtxs().some(c=>R.identities.get(c.netId)!==c.player||R.profiles.get(c.netId)!==c.RP||R.interiors.get(c.netId)!==c.RP._interior);
   if(ONL.role==='host'&&changed){netRoomStart({resetMatch:false});return;}
   if(ONL.role==='client'&&R.phase!=='prepare'&&changed){netRoomFail('local physics configuration changed');return;}
   if(R.phase!=='running'){if(ONL.role==='host'&&now-R.born>20000)netRoomFail('a driver did not finish loading');return;}
-  if(R.meshes&&SPLIT.c.some(c=>R.meshes.get(c.netId)!==c.mesh)){try{simConfigureReferences(false);R.meshes=new Map(SPLIT.c.map(c=>[c.netId,c.mesh]));}catch(e){netRoomFail('robot asset references changed');return;}}
+  if(R.meshes&&simCtxs().some(c=>R.meshes.get(c.netId)!==c.mesh)){try{simConfigureReferences(false);R.meshes=new Map(simCtxs().map(c=>[c.netId,c.mesh]));}catch(e){netRoomFail('robot asset references changed');return;}}
   if(R.recoveryPending&&now-R.recoveryPending>NET_ROOM_RECOVERY_TIMEOUT){netRoomFail('checkpoint recovery did not complete');return;}
   if(R.recoveryPending&&now-R.lastRecovery>=1000)netRoomRecover(R);
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
@@ -325,6 +326,7 @@ function netRoomSlow(R,now,target,res){const behind=target-R.session.head;
   return true;}
 const NET_ROOM_SLOW_FRAMES=15;
 function netStartRoomMatch(){if(ONL.role!=='host'){if(netAmLead()){netSend({t:'lead',a:'start'});closeMenu();}return;}
+  netPromoteLate();ONL.overAt=0;   // drivers who joined during the last match start this one with everyone
   if(SPLIT.c[0].S.netRoomRollback&&!ONL.rbSlow){netRoomStart().then(ok=>{if(!ok&&!NETROOM)netStartRoomLegacy();});closeMenu();return;}netRoomStop();netStartRoomLegacy();}
 function netStartRoomLegacy(){if(match.on)$('b-match').click();$('b-match').click();netBroadcast({t:'go'});closeMenu();}
 function netRoomSetting(f,v){if(!NETROOM||ONL.role!=='client'||!SIM_CONFIG_KEYS.includes(f.k))return false;
