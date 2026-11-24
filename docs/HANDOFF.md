@@ -13,6 +13,13 @@ sin, cos, exp, log, atan, atan2, tanh and hypot (`src/sim_math.js`); `tests/rbtr
 of their physics math (`window.SIM_MATH`, sent in `hello`) instead. A server room with a Firefox 155 and a WebKit 26.6 joiner
 stayed in step for 60 s of driving and shooting: no mismatch and no recovery.
 [Details](NETCODE_REWRITE.md#every-browser-engine-in-rollback-november-24-2026).
+Later on November 24 (`NETCODE_REWRITE.md`, "Test links that reordered messages…"):
+- rbsync's delayed test links reordered messages, and every recovery without a mismatch in its runs came from that. The
+  links now keep order (`tests/support/ordered-delay.mjs`).
+- Each page warms up the room step before a match.
+- Packets carry middle rows when more than 16 frames are unacknowledged.
+- Neutral fills at the start are about a third of before. A longer host deadline for drivers still sending packets is the
+  open next step.
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel

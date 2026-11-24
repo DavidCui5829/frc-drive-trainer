@@ -921,3 +921,53 @@ The page's own functions use only exact IEEE arithmetic, so the operating system
 physics; the hash and the checksums check the rest. Also not measured: iPhone and iPad speed in rollback (the 3 s slow-page
 guard still moves such a room to snapshots). The imported-shooter calibration worker still uses the browser's functions;
 a difference there changes the robot's asset hash, which keeps a room out of rollback.
+
+### Test links that reordered messages, the match start and long input backlogs (November 24, 2026)
+
+**The test links reordered messages.** `tests/rbsync.mjs`, `tests/rbtrace.mjs` and `tests/netmechlead.mjs` delayed each
+WebSocket message with its own `setTimeout`, intending first-in-first-out. Node computes a timer's expiry from a "now" that
+is cached once per event-loop turn (up to about 1 ms stale). So of two messages arriving in one turn, the later one, due a
+little later but with a shorter delay left, could fire first. With jittered delays this happened often: logged on the
+joiners, host corrections (`rbOverride`) arrived as 6, 8, 7 and as 4, 7, 8, 9, 10, 5, 6. Each one that came early made the
+joiner request a full checkpoint recovery. Every "recovery without a mismatch" in these rbsync runs came from this,
+including the 10.7 cm jump on November 23 and the WebKit joiner's recovery above. Real WebSockets and the reliable WebRTC
+channel that carries corrections keep order, so the game itself was not affected.
+`tests/support/ordered-delay.mjs` queues each direction and keeps order. `tests/ordereddelay.test.mjs` checks it (1,000
+messages in order; one timer per message reordered 17 of the same bursts). With it, 10 runs had no recovery.
+
+**Joiners started every match slowly.** Logged per room frame (`RB_HOSTDIAG=1`), the first simulated frames on a joiner cost
+10–65 ms, against about 4 ms once compiled. Pages fell behind the room clock and waited on each other, and the host replaced
+a late page's controls with neutral (its deadline is 300 ms), often 16 or more frames in the first second: exactly when
+drivers push the stick. Now every page runs a warm-up (`netRoomWarmup`) before it says it is ready; the host runs its own
+after sending the boot state.
+
+- It runs the room's step, the history copy and the checksum on the page's own boot state, with scripted driving, intake
+  and shooting.
+- It works in chunks of up to 12 frames, each starting from a saved state and putting that exact state back before
+  yielding, as a replay does. Effects go to the room's per-frame effect list, which is cleared. Nothing is sent, shown or
+  played.
+- It stops when the cost per frame stops falling (at least 30 frames), at 60 frames or after 1.5 s. A page that has warmed
+  up before runs 8 frames.
+- On this VM it took 0.5–0.9 s, added to "Preparing rollback physics…". The host and the joiners warmed up different numbers
+  of frames, and their checksums still always matched.
+
+**Long input backlogs.** A packet carried at most the 8 oldest unacknowledged frames and the 8 newest. The frames in between
+waited for acknowledgements, which move 8 frames per round trip; at a 150 ms round trip that is no faster than the 50 frames a
+second being produced. The 70 ms joiner had more than 16 unacknowledged frames on 7–13 % of its sends. Now such a packet also
+carries 8 frames from between, in turn (at most 24 rows; the receiving side accepts 24). Every frame then goes out within
+⌈between / 8⌉ packets (`netroomdeadline.test.mjs` checks this).
+
+Before / after, alternating 20 s matches (20 / 70 ms, 15 ms jitter, driving and shooting, the order-keeping test links):
+
+| | Neutral frames in the first 3 s | Neutral frames in the match | Frozen frames (both joiners) | Recoveries |
+|---|---|---|---|---|
+| Before (5 runs) | 100, 5, 82, 114, 26 (total 327) | total 440 | 654 | 0 |
+| Warm-up and backlog rows (5 runs) | 56, 34, 0, 0, 22 (total 112) | total 175 | 563 | 0 |
+
+(Built after this comparison: the warm-up also exercises the history copy and the checksum. One run: 15 in the first 3 s.)
+
+Still open: neutral fills at the start come down by about two thirds, not to zero. Even warmed up, a joiner fell behind in the
+first two seconds while both drivers started moving: each late control from the other driver rewinds and replays several
+frames, and here three browsers share four CPU cores. A next step would be for the host to wait longer, up to the history
+window, for a driver whose packets are still arriving, keeping the 300 ms deadline for a tab that has gone silent. That
+changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
