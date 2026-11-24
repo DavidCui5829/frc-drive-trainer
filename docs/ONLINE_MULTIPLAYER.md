@@ -92,7 +92,7 @@ host authoritative; see `NETCODE_REWRITE.md` for the remaining input-only rollba
   most `NET_WATCH_MAX` = 6). The watcher's page draws every robot from snapshots (`netDraw` with me = -1), sends pings but no
   controls, keeps its own robot off the field and hidden, and its camera follows a driver (`netWatched`, Tab for the next).
   `tests/netwatch.mjs`.
-- **Joining during a match (2026-11-24):** a driver's hello while a match runs (`match.on && !match.over`) gets a watching
+- **Joining during a match (2026-11-24):** a driver's hello while a match runs or shows its results (`match.on`) gets a watching
   seat like the above, marked `late`. It counts toward the six drivers, and the roster's `wait` list names it on every room
   screen. When the match ends (the automatic end, *End match*) or the next one starts, `netPromoteLate` gives each waiting
   driver a free station (the one asked for if free) and sends a second `welcome` on the same link, so that page becomes a

@@ -7205,9 +7205,10 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
   if(!watch&&SPLIT.c.filter(c=>!c.ghost||c.late).length>=NET_MAX){no('The room is full (6 drivers).');return;}
   conn._adding=true;const t0=performance.now();try{conn.send({t:'wait',why:'Found the room. The host is setting up your robot…'});}catch(e){}
   const add=()=>{if(ONL.role!=='host'||!conn.open){conn._adding=false;return;}
-    // A driver who joins while a match runs watches it (late): no robot appears mid-match and the room is not restarted. At
-    // the end of the match (or when the next one starts) netPromoteLate gives them a station.
-    const late=!watch&&match.on&&!match.over;
+    // A driver who joins while a match runs, or during its results, watches it (late): no robot appears mid-match and the
+    // room is not restarted. When the match ends (by itself, 10 s after it is over) or the next one starts, netPromoteLate
+    // gives them a station.
+    const late=!watch&&match.on;
     const seat=watch||late?[d.alliance==='red'?'red':'blue',clamp(d.station|0||2,1,3)]:netSeat(d);if(!seat){conn._adding=false;no('No free driver station (3 per alliance).');return;}
     let c=null;try{c=netAddCtx(Object.assign({},d,{askedAl:d.alliance,alliance:seat[0],station:seat[1]}),ONL.nextId,watch||late);}
     catch(e){console.error(e);conn._adding=false;no("The host's sim hit an error adding your robot ("+(e.message||e)+'). The host should reload the page.');return;}
