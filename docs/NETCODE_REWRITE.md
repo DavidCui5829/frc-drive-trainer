@@ -1008,3 +1008,9 @@ changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
     9,000 times. `importinterior.mjs`: calibration 89 ms in the background, largest timer gap 23 ms (limit 150).
 - Only Chromium builds were run for these checks: Playwright's Firefox and WebKit are not installed in this session's
   environment, so the worker has not been run in them (the functions it now uses are the ones `netxengine.mjs` checked).
+- Full suite on this change before it was merged with the day's `main` (the engine and warm-up work above): 225 of 225
+  checks passed. On the merged build, the checks this touches and the other session's new ones: `simmath`, `simmathfp`
+  (hash `21b01169`, unchanged), `shotcalibration`, `ordereddelay`, `netroomdeadline`, `netmathdeterminism`,
+  `netcrossversion` (no browser calls in the merged physics either), `rbmath`, `rbmixed`, `rbversion`, `importinterior`,
+  `netroomsix`, `netstable`, `serverroom`, `rbroom`, `rbsync` and `netmechlead` passed; `netxengine` and `rbengines`
+  skipped themselves (no Firefox or WebKit here).
