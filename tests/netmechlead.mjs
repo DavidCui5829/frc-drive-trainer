@@ -1,6 +1,7 @@
 // Dedicated snapshot room: the joiner's intake mesh moves on the first button press, while remote snapshots keep their buffer.
 // node tests/netmechlead.mjs [dist]   (needs server/node_modules)
 import { chromium } from 'playwright';
+import {orderedDelay} from './support/ordered-delay.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -21,12 +22,13 @@ async function player(name,robot){const ctx=await b.newContext({viewport:{width:
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
   if(oneWayMs>0)await p.routeWebSocket('ws://127.0.0.1:8798/**',socket=>{
     const host=socket.connectToServer();let live=true,next=0,packets=0;
+    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);   // in order, as a WebSocket delivers
     socket.onMessage(message=>{
       const now=performance.now(),extra=++packets%5===0?inputJitterMs:0;
       next=Math.max(next+1,now+oneWayMs+extra);
-      setTimeout(()=>{if(live)host.send(message);},next-now);
+      toHost(next,message);
     });
-    host.onMessage(message=>setTimeout(()=>{if(live)socket.send(message);},oneWayMs));
+    host.onMessage(message=>toPage(performance.now()+oneWayMs,message));
     socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});
   });
   await p.goto(SITE+'/',{waitUntil:'commit'});

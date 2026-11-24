@@ -16,6 +16,7 @@
 //   RB_STALL=ms[:everyS][:P0|P1|both|host|all] (busy main thread now and then), RB_HOSTDIAG=1 (host-side neutral fills,
 //   the first sends and frame costs after the start), RB_DUMP=1, RB_DIAG=1.
 import pw from 'playwright';
+import {orderedDelay} from './support/ordered-delay.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -53,8 +54,9 @@ async function player(name,robot,alliance,oneWay,seed,eng='chromium'){const ctx=
   // Ordered delay (a WebSocket never reorders): each message leaves no earlier than the one before it.
   const up=rng(seed),down=rng(seed+7);
   if(oneWay>0||JIT>0)await p.routeWebSocket('ws://127.0.0.1:8812/**',socket=>{const host=socket.connectToServer();let live=true,nextUp=0,nextDown=0;
-    socket.onMessage(m=>{const now=performance.now();nextUp=Math.max(nextUp,now+oneWay+up()*JIT);setTimeout(()=>{if(live)host.send(m);},nextUp-now);});
-    host.onMessage(m=>{const now=performance.now();nextDown=Math.max(nextDown,now+oneWay+down()*JIT);setTimeout(()=>{if(live)socket.send(m);},nextDown-now);});
+    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);
+    socket.onMessage(m=>{nextUp=Math.max(nextUp,performance.now()+oneWay+up()*JIT);toHost(nextUp,m);});
+    host.onMessage(m=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,m);});
     socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
   await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
@@ -71,6 +73,11 @@ for(const p of P)await p.evaluate(()=>{const recv0=window.netRoomClientData;wind
 if(process.env.RB_HOSTDIAG==='1')for(const p of P)await p.evaluate(()=>{const A=NetRollback.Session.prototype.advance,log=window.__adv=[];NetRollback.Session.prototype.advance=function(...a){
   const h=this.head,w=!!this.work,t=performance.now(),r=A.apply(this,a),ms=performance.now()-t,R=NETROOM;
   if(R&&R.phase==='running'&&log.length<60){const st=this.stats;log.push([Math.round(t-R.startAt),h,this.head,w?1:0,+ms.toFixed(1),this.confirmed]);}return r;};});
+// RB_HOSTDIAG=1 also: every host correction (rbOverride) this joiner receives, with the revision it had applied.
+if(process.env.RB_HOSTDIAG==='1')for(const p of P)await p.evaluate(()=>{const rx=window.netRoomClientData,log=window.__ovr=[];window.netRoomClientData=d=>{
+  if(d&&d.t==='rbOverride'){const R=NETROOM;log.push([Math.round(performance.now()-(R?.startAt||0)),d.rv,d.id,d.rows?.length,R?.appliedRevision??null,R?.epoch===d.ep?1:0,R?.phase,!!R?.session]);if(log.length>80)log.shift();}
+  else if(d&&(d.t==='rbState'||d.t==='rbGo'||d.t==='rbBoot'))log.push([Math.round(performance.now()-(NETROOM?.startAt||0)),d.t,d.rv??null,NETROOM?.appliedRevision??null,NETROOM?.epoch===d.ep?1:0]);
+  return rx(d);};});
 // This page's own controls not yet acknowledged by the host at each send (a packet carries at most 16 rows), from the start.
 for(const p of P)await p.evaluate(()=>{const B=window.__bk={max:0,over16:0,sends:0,first:[]},rows0=window.netRoomRows;window.netRoomRows=(R2,id,ack)=>{const out=rows0(R2,id,ack);
   if(ONL.role==='client'&&id===ONL.me){const n=(R2.session.known.get(id)??ack)-ack;B.sends++;if(n>B.max)B.max=n;if(n>16)B.over16++;if(B.first.length<40)B.first.push([Math.round(performance.now()-R2.startAt),R2.session.head,ack,n,out.length]);}return out;};});
@@ -90,6 +97,7 @@ await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].wait
 for(const p of P)await p.waitForFunction(()=>window.__rbFailure||NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:120000});
 // RB_HOSTDIAG=1: on the server room's page, log each time it fills in neutral controls for a driver (how long since its
 // previous room frame, how long each missing control had waited, its pings).
+if(process.env.RB_HOSTDIAG==='1')await hostEval(`(()=>{window.__ovs=[];for(const [conn,c] of ONL.conns){const send=conn.send.bind(conn);conn.send=(m,drop)=>{if(m&&m.t==='rbOverride'){window.__ovs.push([Math.round(performance.now()),m.rv,m.id,c.netId,conn.open?1:0,conn._rbReady?1:0]);if(window.__ovs.length>200)window.__ovs.shift();}return send(m,drop);};}return true;})()`);
 if(process.env.RB_HOSTDIAG==='1')await hostEval(`(()=>{const D=window.netRoomDeadlines;window.__dl=[];let last=performance.now();
   window.netRoomDeadlines=(R,now)=>{const before=R.neutralFrames||0,miss=new Map([...(R.missing||[])].map(([id,m])=>[id,new Map(m)])),susp=[...(R.suspended||[])],gap=now-last;last=now;
     const out=D(R,now),added=(R.neutralFrames||0)-before;
@@ -151,6 +159,7 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     console.log('DIAG P'+i,JSON.stringify({go:m.go,goStartMinusRecv:+(m.start-m.go.recv).toFixed(1),hostRateFps:+((z[0]-a[0])/((z[1]-a[1])/1000)).toFixed(1),
       ownHeadVsClock:+(m.head-(m.nowAbs-m.start)/20).toFixed(1),hostHeadVsClockAtEnd:+(z[0]-(z[1]-oneWay-hostStart)/20).toFixed(1)}));}
   if(m.recs?.length)console.log('RECOVERY REQUESTS P'+i,JSON.stringify(m.recs));
+  if(process.env.RB_HOSTDIAG==='1'&&m.recs?.length)console.log('OVERRIDES P'+i+' [ms after start, rv, id, rows, applied before, same epoch, phase, session]',JSON.stringify(await P[i].evaluate(()=>window.__ovr)));
   if(process.env.RB_HOSTDIAG==='1')console.log('FIRST ADVANCES P'+i+' [ms after start, head before, after, replay, ms, confirmed]',JSON.stringify(await P[i].evaluate(()=>window.__adv)));
   if(process.env.RB_HOSTDIAG==='1'&&m.bk)console.log('FIRST SENDS P'+i+' [ms after start, head, ack, unacked, rows]',JSON.stringify(m.bk.first));
   const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,game:m.game,warm:m.warm,stalls:m.stalls,ownBacklog:{max:m.bk?.max,sendsOver16:m.bk?.over16,sends:m.bk?.sends},delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
@@ -161,6 +170,7 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     ownPopCm:{p95:cm(pct(pop[0],.95)),p99:cm(pct(pop[0],.99)),max:cm(pct(pop[0],1)),over2cm:pop[0].filter(x=>x>.02).length},
     offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,diff:m.diff,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
   out.push(row);console.log(JSON.stringify(row));}
+if(process.env.RB_HOSTDIAG==='1')console.log('HOST OVERRIDE SENDS [t, rv, id, to peer, open, ready]',JSON.stringify(await hostEval('window.__ovs').catch(e=>String(e.message))));
 if(process.env.RB_HOSTDIAG==='1')console.log('HOST WARM',JSON.stringify(await hostEval('NETROOM?.warm||null').catch(e=>String(e.message))));
 if(process.env.RB_HOSTDIAG==='1')console.log('HOST NEUTRAL',JSON.stringify(await hostEval('window.__dl').catch(e=>String(e.message))));
 if(process.env.RB_STALL)console.log('HOST',JSON.stringify(await hostEval('({stalls:window.__stalls||0,revision:NETROOM?.revision||0,neutralFrames:NETROOM?.neutralFrames||0,recoveries:NETROOM?.recoveriesSent||null})').catch(e=>String(e.message))));

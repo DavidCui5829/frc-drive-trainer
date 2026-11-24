@@ -86,7 +86,7 @@ for(const oldRow of [9000,[1,2,'snapshot']]){
 }
 // Invalid or expired packet rows cannot poison the fresh-input watermark and block future genuine controls.
 {const next={epoch:'invalid',session:world(),suspended:new Set([2])};
- for(const rows of [[[Number.MAX_SAFE_INTEGER,.4,0,0,0,0,0,0,0,0,0]],[[2]],[[2,NaN,0,0,0,0,0,0,0,0,0]],Array.from({length:17},()=>[1,.4,0,0,0,0,0,0,0,0,0])])g.netRoomResume(next,driver,rows);
+ for(const rows of [[[Number.MAX_SAFE_INTEGER,.4,0,0,0,0,0,0,0,0,0]],[[2]],[[2,NaN,0,0,0,0,0,0,0,0,0]],Array.from({length:25},()=>[1,.4,0,0,0,0,0,0,0,0,0])])g.netRoomResume(next,driver,rows);   // over 24 rows: not a packet this game sends
  assert.equal(next.resumeAt,undefined);assert.equal(next.resumeRows?.size||0,0);
  g.netRoomResume(next,driver,[[0,.4,0,0,0,0,0,0,0,0,0]]);assert.ok(next.resumeAt.has(2));}
 console.log('PASS resume across restarted matches, snapshot-state isolation and invalid-frame rejection ERRORS []');
@@ -105,15 +105,23 @@ console.log('PASS expired resume rows cannot advance the recovered epoch waterma
  assert.ok(R2.recoveryPending,'recovery pending although the request itself waited for the rate limit');assert.equal(sent.length,0);
  R2.lastRecovery=performance.now()-1500;g.netRoomRecover(R2);assert.equal(sent.at(-1)?.t,'rbRecover','repeated after a second');}
 console.log('PASS a correction older than the kept history makes recovery pending at once ERRORS []');
-// The packet carries at most the earliest and latest eight unacknowledged rows in frame order.
+// The packet carries every unacknowledged row up to 16; beyond that the earliest and latest eight and eight from between
+// them in turn (at most 24), in frame order. Over consecutive packets every frame between is sent within a few packets
+// (before 2026-11-24 they waited for acknowledgements, slower than frames are produced at a 150 ms round trip).
 {
  const session=world();
  function checkRows(){
    const map=session.inputs.get(2);
    for(let ack=-1;ack<=120;ack++){
      const pending=[...map.keys()].filter(f=>f>ack).sort((a,b)=>a-b);
-     const frames=pending.length<=16?pending:[...pending.slice(0,8),...pending.slice(-8)];
-     assert.deepEqual(Array.from(g.netRoomRows({session},2,ack),row=>[...row]),frames.map(f=>[f,...map.get(f)]));
+     let frames=pending;
+     if(pending.length>16){const mid=pending.slice(8,-8),at=8%mid.length,pick=[];for(let i=0;i<Math.min(8,mid.length);i++)pick.push(mid[(at+i)%mid.length]);frames=[...pending.slice(0,8),...pick.sort((a,b)=>a-b),...pending.slice(-8)];}
+     const rows=Array.from(g.netRoomRows({session},2,ack),row=>[...row]);
+     assert.ok(rows.length<=24,'at most 24 rows');assert.deepEqual(rows,frames.map(f=>[f,...map.get(f)]));
+     for(let i=1;i<rows.length;i++)assert.ok(rows[i][0]>rows[i-1][0],'frame order');
+     // the same sender over consecutive packets: every unacknowledged frame goes out within ceil(between/8)+1 packets
+     if(pending.length>16){const R={session},seen=new Set(),n=Math.ceil((pending.length-16)/8)+1;for(let k=0;k<n;k++)for(const r of g.netRoomRows(R,2,ack))seen.add(r[0]);
+       assert.equal(pending.filter(f=>!seen.has(f)).length,0,'every frame between is sent within '+n+' packets');}
    }
  }
  checkRows();

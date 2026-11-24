@@ -12,6 +12,7 @@
 // Exits 1 when the pages differed. It found the 2026-11-23 desync: a server room on Chrome 153 and joiners on Chrome 157
 // computed one swerve module's cos(heading + azimuth) one unit in the last place apart (src/sim_math.js fixes it).
 import { chromium } from 'playwright';
+import {orderedDelay} from './support/ordered-delay.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -41,8 +42,9 @@ async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newCont
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
   const up=rng(seed),down=rng(seed+7);
   if(oneWay>0||JIT>0)await p.routeWebSocket('ws://127.0.0.1:8812/**',socket=>{const host=socket.connectToServer();let live=true,nextUp=0,nextDown=0;
-    socket.onMessage(m=>{const now=performance.now();nextUp=Math.max(nextUp,now+oneWay+up()*JIT);setTimeout(()=>{if(live)host.send(m);},nextUp-now);});
-    host.onMessage(m=>{const now=performance.now();nextDown=Math.max(nextDown,now+oneWay+down()*JIT);setTimeout(()=>{if(live)socket.send(m);},nextDown-now);});
+    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);
+    socket.onMessage(m=>{nextUp=Math.max(nextUp,performance.now()+oneWay+up()*JIT);toHost(nextUp,m);});
+    host.onMessage(m=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,m);});
     socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
   await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}

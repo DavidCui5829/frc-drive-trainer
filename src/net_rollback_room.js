@@ -54,19 +54,21 @@ function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide
 // deadline), dropping what drivers did right after the start. So every page first runs the room's step on its own boot
 // state with scripted driving, intake and shooting, in short chunks that put the exact state back (as a replay does)
 // before yielding, until frames are fast or the budget is spent. Nothing it simulates is kept, sent or played.
-const NET_ROOM_WARM_MS=1500,NET_ROOM_WARM_FRAMES=60;
-async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)return;let frames=0,best=Infinity,last=Infinity;
+// A page that has warmed up once (the next match, a restart after a roster change) only runs a few frames.
+const NET_ROOM_WARM_MS=1500,NET_ROOM_WARM_FRAMES=60,NET_ROOM_WARM_AGAIN=8;let NET_ROOM_WARMED=false;
+async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)return;let frames=0,best=Infinity,last=Infinity,first=0;
+  const max=NET_ROOM_WARMED?NET_ROOM_WARM_AGAIN:NET_ROOM_WARM_FRAMES;
   // control rows (lx, ly, rx, a, b, intake, shoot, eject, retract, heading reset): drive, turn, intake and shoot, 12 frames each
   const pattern=[[0,-.8,0,0,0,1,0],[.5,0,.7,0,0,1,0],[0,.6,-.5,0,0,0,1],[-.6,-.5,.6,0,0,1,1]].map(m=>NetRollback.control([...m,0,0,0]));
   const controls=f=>new Map(R.session.players.map((id,i)=>[id,pattern[(Math.floor(f/12)+i)%pattern.length]]));
-  while(NETROOM===R&&frames<NET_ROOM_WARM_FRAMES&&performance.now()-t0<NET_ROOM_WARM_MS){
+  while(NETROOM===R&&frames<max&&performance.now()-t0<NET_ROOM_WARM_MS){
     const base=simSave(),t=performance.now();let k=0;
     try{do{o.advance(frames+k,controls(frames+k));k++;}while(k<6&&performance.now()-t<30);}
     finally{simLoad(base);R.effects.clear();}
-    frames+=k;last=(performance.now()-t)/k;best=Math.min(best,last);
-    if(frames>=24&&last<=best*1.25&&last<6)break;   // the step runs at its compiled speed
+    frames+=k;last=(performance.now()-t)/k;if(!first)first=last;best=Math.min(best,last);
+    if(frames>=24&&last<=best*1.25&&last<=first*.6)break;   // compiled: well under the first frames' cost, and no longer falling
     await netRoomYield();}
-  if(NETROOM===R){rebuildBallMesh();R.warm={frames,ms:Math.round(performance.now()-t0),lastMs:+last.toFixed(1)};}}
+  if(NETROOM===R){NET_ROOM_WARMED=true;rebuildBallMesh();R.warm={frames,ms:Math.round(performance.now()-t0),firstMs:+first.toFixed(1),lastMs:+last.toFixed(1)};}}
 async function netRoomYield(){if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
   return new Promise(resolve=>{if(typeof MessageChannel!=='function'){setTimeout(resolve,0);return;}const q=new MessageChannel();q.port1.onmessage=()=>{q.port1.close();q.port2.close();resolve();};q.port2.postMessage(0);});}
 async function netRoomPrepare(R){
@@ -129,25 +131,26 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();await netRoomWarmup(R);if(NETROOM!==R)return;
     R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
+// A packet carries the oldest unacknowledged frames (until the receiver confirms them), the newest ones and, when more than
+// 16 are unacknowledged, 8 from between them in turn. Before, the frames between waited until acknowledgements crept 8
+// frames forward per round trip: at a 150 ms round trip that is no faster than the 50 frames a second being produced, so
+// after any hiccup a joiner's frames stayed missing at the host, which filled them with neutral after 300 ms (the driver's
+// controls lost; measured 2026-11-24, tests/rbsync.mjs: the 70 ms joiner had over 16 unacknowledged on 7-13 % of sends).
+const NET_ROOM_ROWS=24;
+function netRoomRowsPick(R,frames){if(frames.length<=16)return frames;const mid=frames.slice(8,-8),k=Math.min(8,mid.length),at=R.rowTurn=((R.rowTurn||0)+8)%mid.length;
+  const pick=[];for(let i=0;i<k;i++)pick.push(mid[(at+i)%mid.length]);pick.sort((a,b)=>a-b);return [...frames.slice(0,8),...pick,...frames.slice(-8)];}
 function netRoomRows(R,id,ack){
   const {inputs,known,oldest}=R.session,map=inputs.get(id);
   if(!map?.size)return [];
   const last=known.get(id);
   // Every retained frame through 'known' exists. Equal size means there are no out-of-order rows beyond it.
-  if(map.size===last-oldest+1){
-    const start=Math.max(oldest,ack+1),firstEnd=Math.min(start+7,last),rows=[];
-    for(let f=start;f<=firstEnd;f++)rows.push([f,...map.get(f)]);
-    for(let f=Math.max(firstEnd+1,last-7);f<=last;f++)rows.push([f,...map.get(f)]);
-    return rows;
-  }
   const frames=[];
-  for(const f of map.keys())if(f>ack)frames.push(f);
-  frames.sort((a,b)=>a-b);
-  const chosen=frames.length<=16?frames:[...frames.slice(0,8),...frames.slice(-8)];
-  return chosen.map(f=>[f,...map.get(f)]);
+  if(map.size===last-oldest+1){for(let f=Math.max(oldest,ack+1);f<=last;f++)frames.push(f);}
+  else{for(const f of map.keys())if(f>ack)frames.push(f);frames.sort((a,b)=>a-b);}
+  return netRoomRowsPick(R,frames).map(f=>[f,...map.get(f)]);
 }
 function netRoomAck(R,rows){if(!Array.isArray(rows))return new Map();return new Map(rows.slice(0,6).filter(x=>Array.isArray(x)&&x.length===2&&R.session.players.includes(x[0])&&Number.isSafeInteger(x[1])&&x[1]>=-1&&x[1]<=R.session.head+64));}
-function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>16)return false;let expired=false;
+function netRoomAccept(R,id,rows){if(!Array.isArray(rows)||rows.length>NET_ROOM_ROWS)return false;let expired=false;
   for(const a of rows){if(!Array.isArray(a)||a.length!==11||!a.every(Number.isFinite)||!Number.isSafeInteger(a[0]))continue;
     // A delayed redundant copy of an already confirmed input needs no full-state recovery.
     if(a[0]<R.session.oldest&&a[0]<=(R.session.known.get(id)??-1))continue;
@@ -206,7 +209,7 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
       // Reliable correction is needed even when the sender already ACKed its own different local input.
       for(const [peer,p]of ONL.conns)if(peer.open&&!p.watch&&peer._rbReady)peer.send({t:'rbOverride',ep:R.epoch,rv:R.revision??0,id,rows});}}
 }
-function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>16)return;const id=c.netId,S=R.session;let top=-1;
+function netRoomResume(R,c,rows){if(!Array.isArray(rows)||rows.length>NET_ROOM_ROWS)return;const id=c.netId,S=R.session;let top=-1;
   for(const a of rows)if(Array.isArray(a)&&a.length===11&&a.every(Number.isFinite)&&Number.isSafeInteger(a[0])&&a[0]>=S.oldest&&a[0]<=S.head+S.history*2)top=Math.max(top,a[0]);
   // Frame numbers restart in every room epoch. Driver contexts survive match restarts, and c.rbRow belongs
   // to snapshot-mode prediction; neither can store this epoch's resume watermark.
