@@ -63,9 +63,10 @@ async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)
   const controls=f=>new Map(R.session.players.map((id,i)=>[id,pattern[(Math.floor(f/12)+i)%pattern.length]]));
   while(NETROOM===R&&frames<max&&performance.now()-t0<NET_ROOM_WARM_MS){
     const base=simSave();let k=0,stepMs=0;
-    try{do{const t=performance.now();o.advance(frames+k,controls(frames+k));stepMs+=performance.now()-t;k++;}while(k<12&&stepMs<40);}
+    // each frame as the session runs it: the step, then the history copy (released again); a checksum once per chunk
+    try{do{const t=performance.now();o.advance(frames+k,controls(frames+k));const st=o.save();if(!k)NetState.checksum(st);o.release?.(st);stepMs+=performance.now()-t;k++;}while(k<12&&stepMs<40);}
     finally{simLoad(base);R.effects.clear();}
-    frames+=k;last=stepMs/k;if(!first)first=last;costs.push(last);   // the step alone, without the save and restore around it
+    frames+=k;last=stepMs/k;if(!first)first=last;costs.push(last);   // per frame, without the chunk's own save and restore
     // compiled: the cost per frame has stopped falling (the last two chunks within 10 % of the two before them)
     const n=costs.length;if(frames>=30&&n>=4&&costs[n-1]+costs[n-2]>=.9*(costs[n-3]+costs[n-4]))break;
     await netRoomYield();}
