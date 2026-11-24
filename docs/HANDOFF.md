@@ -254,9 +254,10 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 ## Open items
 
 1. `tests/robotedit.mjs` fails on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
-   overfilled by the test's 16 preloaded fuel). The owner said not to worry about it.
+   overfilled by the test's 16 preloaded fuel). The owner said not to worry about it. It passed in the 2026-11-24 full run.
 2. 9128 (fuel showing through solid sides): fixed generically (hopper fuel collides with every CAD part); needs the
    9128 CAD (stowed + moved GLB) to confirm on that robot.
 3. Hood glitch slamming into the trench with the hood up: deferred by the owner.
-4. Pre-existing test failures listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable,
-   robot2910 capacity).
+4. The test failures once listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable, robot2910
+   capacity) all passed in the 2026-11-24 full run: 225 of 225 checks, on the calibration-worker build before it was
+   merged with that day's `main`.
