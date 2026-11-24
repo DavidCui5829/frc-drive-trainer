@@ -10,7 +10,7 @@
 //   RB_ONE_WAY=40 RB_JITTER=15 (ms, both directions) RB_ONE_WAY_1=<ms> (second joiner's delay, default RB_ONE_WAY)
 //   Bounds (RB_REPORT=1: report only): each joiner's room clock within 40 ms of the host's, at most 3 % frozen frames, no
 //   single-frame jump of the other robot over 8 cm. The build before 2026-11-23 failed the clock bound by 300-600 ms.
-import { chromium } from 'playwright';
+import pw from 'playwright';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -30,12 +30,16 @@ const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server')
 const running=()=>srv.exitCode===null&&srv.signalCode===null;
 const stopServer=async()=>{if(!running())return;srv.kill('SIGTERM');await Promise.race([new Promise(r=>srv.once('exit',r)),new Promise(r=>setTimeout(r,8000))]);if(running())srv.kill('SIGKILL');};
 process.on('exit',()=>{if(running())try{srv.kill('SIGKILL');}catch(e){}});
-const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
+// RB_ENGINES=firefox,webkit: the two joiners' browser engines (default chromium for both). Firefox and WebKit need a display
+// for WebGL here (xvfb-run; tests/rbengines.mjs starts one).
+const ENGINES=(process.env.RB_ENGINES||'chromium,chromium').split(',').map(e=>e.trim()),LAUNCH={chromium:{args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']},
+  firefox:{headless:!process.env.DISPLAY,firefoxUserPrefs:{'webgl.force-enabled':true,'gfx.blocklist.all':0}},webkit:{headless:!process.env.DISPLAY}};
+const browsers={};for(const e of new Set(ENGINES))browsers[e]=await pw[e].launch(LAUNCH[e]||{});const b={close:async()=>{for(const x of Object.values(browsers))await x.close();}};const errs=[];
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,async()=>{try{await b.close();}catch(x){}await stopServer();process.exit(1);});
 for(const ev of ['uncaughtException','unhandledRejection'])process.on(ev,async e=>{console.log('FAIL',String(e?.message||e).split('\n')[0]);try{await b.close();}catch(x){}await stopServer();process.exit(1);});
 // Seeded so that runs before and after a change see the same delays and the same driving.
 const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newContext({viewport:{width:640,height:400}});
+async function player(name,robot,alliance,oneWay,seed,eng='chromium'){const ctx=await browsers[eng].newContext({viewport:{width:640,height:400}});
   await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\//.test(u))return r.fulfill({status:200,contentType:'application/json',body:'{"rooms":[]}'});
     for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});
     return u.startsWith(SITE)||/^(data|blob):/.test(u)?r.continue():r.abort();});
@@ -52,7 +56,8 @@ async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newCont
 const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;
-const P=[await player('P0','5829','blue',ONE,11),await player('P1','9995','red',ONE1,23)];
+const P=[await player('P0','5829','blue',ONE,11,ENGINES[0]),await player('P1','9995','red',ONE1,23,ENGINES[1]||ENGINES[0])];
+if(process.env.RB_ENGINES)console.log('joiners',JSON.stringify(await Promise.all(P.map(p=>p.evaluate(()=>({engine:SIM_ENGINE,math:window.SIM_MATH,ua:navigator.userAgent.slice(-28)}))))));
 for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
 // Let the game's own ping estimate settle the way it would in a lobby before anyone presses start.
 await P[0].waitForTimeout(4000);
@@ -61,7 +66,7 @@ for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netR
 await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].waitForTimeout(300);await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));
 for(const p of P)await p.waitForFunction(()=>window.__rbFailure||NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:120000});
 // Instrument both pages: arrivals of other drivers' controls, own samples, every drawn frame and the confirmed history.
-await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG])=>{const R=NETROOM,S=R.session,me=ONL.me,abs=()=>performance.timeOrigin+performance.now();
+await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG,SHOOT])=>{const R=NETROOM,S=R.session,me=ONL.me,abs=()=>performance.timeOrigin+performance.now();
   const ids=S.players,M=window.__m={me,ids,start:performance.timeOrigin+R.startAt,delay:R.delay,arrive:[],sent:[],draws:[],truth:{},hf:[],t0:abs()};
   M.adv=[];const advance=S.advance.bind(S);S.advance=(...a)=>{const t=performance.now(),r=advance(...a);M.adv.push(+(performance.now()-t).toFixed(2));return r;};
   const submit=S.submit.bind(S);S.submit=(id,f,v)=>{const had=S.inputs.get(id)?.has(f),r=submit(id,f,v);
@@ -76,14 +81,16 @@ await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG])=>{const R=NETROOM,
   let truthNext=S.head,seq=seed>>>0,until=0;const r=()=>{seq=(seq*1664525+1013904223)>>>0;return seq/4294967296;};
   // Back-and-forth driving with turns keeps each robot near its starting spot while the controls keep changing.
   const moves=[{ly:-.9},{rx:.8},{ly:.9},{rx:-.8},{lx:.8},{ly:-.6,rx:.5},{lx:-.8},{ly:.6,rx:-.5},{}];let k=0;
-  (function tick(){const now=performance.now();if(now>until){const m=moves[k++%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false};until=now+250+r()*650;}
+  // RB_SHOOT=1: also run the intake on every third move and shoot on every fourth (fuel flight, scoring, intake contacts).
+  const hold=(st)=>{if(!SHOOT)return;const c=kbCode('intake');if(st.want)codes.add(c);else codes.delete(c);window.__forceShoot=!!st.shoot;};
+  (function tick(){const now=performance.now();if(now>until){const m=moves[k%moves.length];window.__st={lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false,want:SHOOT&&k%3===0,shoot:SHOOT&&k%4===2};k++;until=now+250+r()*650;}hold(window.__st);
     if(NETROOM===R&&!S.work&&S.dirty==null)for(const lim=Math.min(S.confirmed+1,S.head);truthNext<=lim;truthNext++){const s=S.states.get(truthNext);if(s)M.truth[truthNext]=ids.map(id=>pose(s.r['player:'+id]));}
-    if(abs()-M.t0<secs*1000+500)requestAnimationFrame(tick);else window.__st={lx:0,ly:0,rx:0,a:false};})();
-},[101+i*31,SECS,process.env.RB_DUMP==='1'])));
+    if(abs()-M.t0<secs*1000+500)requestAnimationFrame(tick);else{window.__st={lx:0,ly:0,rx:0,a:false};hold(window.__st);}})();
+},[101+i*31,SECS,process.env.RB_DUMP==='1',process.env.RB_SHOOT==='1'])));
 await P[0].waitForTimeout(SECS*1000+2500);
 const pct=(a,q)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))];};
 const out=[];
-for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,mismatches:NETROOM?.mismatches||0,
+for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,mismatches:NETROOM?.mismatches||0,game:{score:[GAME.score.blue,GAME.score.red],fuel:[GAME.fuel.blue,GAME.fuel.red],air:(typeof balls!=='undefined'?balls:[]).filter(q=>q.st==='air').length},
     clock:{err:NETROOM?.clockErr??null,rtt:ONL.clock?.rtt()??null,rttMin:ONL.clock?.rttMin??null,n:ONL.clock?.count||0,onlRtt:ONL.rtt},delayNow:NETROOM?.delay,diff:window.__rbDiff?{f:window.__rbDiff.f,first:window.__rbDiff.diff.slice(0,10)}:(NETROOM?.firstMismatch?{f:NETROOM.firstMismatch.f,first:null}:null),go:window.__go,panel:(NETSTAT.el?.textContent||'').split('\n').find(l=>l.startsWith('rollback'))||null,head:NETROOM?.session?.head,nowAbs:performance.timeOrigin+performance.now()}));
   const ids=m.ids,mi=ids.indexOf(m.me),oi=ids.findIndex(id=>id!==m.me),oneWay=i===0?ONE:ONE1;
   const at=(f)=>{const lo=Math.floor(f),u=f-lo,a=m.truth[lo],c=m.truth[lo+1];if(!a||!c)return null;return a.map((pa,j)=>pa&&c[j]?[pa[0]+(c[j][0]-pa[0])*u,pa[1]+(c[j][1]-pa[1])*u]:null);};
@@ -109,7 +116,7 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
   if(process.env.RB_DIAG==='1'){const h=m.hf,n=h.length,a=h[Math.floor(n*.1)],z=h[n-1];
     console.log('DIAG P'+i,JSON.stringify({go:m.go,goStartMinusRecv:+(m.start-m.go.recv).toFixed(1),hostRateFps:+((z[0]-a[0])/((z[1]-a[1])/1000)).toFixed(1),
       ownHeadVsClock:+(m.head-(m.nowAbs-m.start)/20).toFixed(1),hostHeadVsClockAtEnd:+(z[0]-(z[1]-oneWay-hostStart)/20).toFixed(1)}));}
-  const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
+  const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,game:m.game,delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
     rewindsPerS:+(m.stats.rewinds/run).toFixed(2),replayedPerS:+(m.stats.replayed/run).toFixed(1),worstAdvanceMs:+m.stats.worstMs.toFixed(1),yields:m.stats.yields,msPerSimFrame:+(m.stats.totalMs/Math.max(1,m.stats.advanced+m.stats.replayed)).toFixed(2),recoveries:m.recoveries,mismatches:m.mismatches,
     lateArrivalsPct:+(100*late/Math.max(1,m.arrive.length)).toFixed(1),drawnFrames:m.draws.length,frozenFrames:frozen,frozenWhy:m.why||null,slowedFrames:m.slowed||0,
     otherErrCm:{p50:cm(pct(err[1],.5)),p95:cm(pct(err[1],.95)),max:cm(pct(err[1],1))},ownErrCm:{p50:cm(pct(err[0],.5)),p95:cm(pct(err[0],.95)),max:cm(pct(err[0],1))},

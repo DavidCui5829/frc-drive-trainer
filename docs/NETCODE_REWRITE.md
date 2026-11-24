@@ -819,7 +819,8 @@ behaved the same on the previous build: `roomrules.mjs`, `online.mjs` and `robot
 (timing), and `trenchjam9128.mjs` failed on both (its pile measurements vary from run to run on the same build: once the
 median peak deceleration, once the slightly-full pile's height, each just past its limit).
 
-Not changed: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions). The
+Not changed then: rollback still needs every driver on a Blink browser (Firefox and Safari have their own math functions;
+changed November 24, see [every browser engine in rollback](#every-browser-engine-in-rollback-november-24-2026)). The
 imported-shooter calibration worker uses the browser's functions; a difference there would change the robot's asset
 fingerprint, which keeps a room out of rollback instead of letting it drift.
 
@@ -873,3 +874,50 @@ equal the host's (and at least 8). `trenchjam9128.mjs` seeded `Math.random` but 
 (`simSeed`, which the hopper fill draws from), so the same build gave different piles from run to run; it seeds both now
 and gives the same numbers every run (median peak deceleration 28.6 m/s², within its unchanged limits). `robotedit.mjs`
 once listed no drafts after its reload and passed four reruns; it now records the drafts in storage at the reload.
+
+### Every browser engine in rollback (November 24, 2026)
+
+Rollback rooms only ran when every driver had the host's browser engine, because Firefox and Safari have their own math
+functions. With `src/sim_math.js` the physics no longer calls them, so this was measured again with Playwright's Firefox
+155 and WebKit 26.6 (Safari's engine), installed next to Chromium (both draw through Mesa on Xvfb here).
+
+- The browsers' own functions still differ: on 300 fixed inputs Firefox 155 and Chrome 157 disagree in sin, cos, tan, atan,
+  atan2, exp, log and hypot (tanh and pow agree). Firefox's tan, atan, atan2, exp and log match V8 12.4 (both fdlibm).
+- With the page's own functions they simulate the same room: `tests/netxengine.mjs` (new) runs
+  `netmathdeterminism.mjs`'s two-robot room (turns, stops, 540 robot-to-robot pushes, floor fuel) in Chromium 157, Firefox
+  155 and WebKit 26.6, and all 200 frames' checksums are identical.
+- The one browser-dependent call left in the simulation path was `Math.pow(v, 3)` in `teleopShape` (the cubic stick
+  curve; powers 1 and 2 were already exact). It is a product now. `Math.tan` is only used by the robot preview camera.
+
+Change: the room compares what the pages compute instead of the browser's name.
+
+- `window.SIM_MATH` hashes the page's sin, cos, exp, log, atan, atan2, tanh, hypot and sqrt on 64 fixed inputs each, over
+  the ranges the physics uses. It takes about 0.35 ms, once, at load. Chromium 157, Firefox 155 and WebKit 26.6 all give
+  `21b01169`; Node's own Math (V8 12.4) gives `b462ec76`.
+- `hello` carries it as `mth`. `netRoomStart` checks the game version first ("refresh the page"), then the hash. A driver
+  with another hash puts the room on host snapshots from the start with "…'s browser computes the physics math
+  differently". When the server room's page is the one that differs from every driver, the message says "This server's
+  browser computes…". `SIM_ENGINE` stays in `hello` for diagnostics only.
+
+Server room matches (`tests/rbsync.mjs`, new options `RB_ENGINES` and `RB_SHOOT`): host page on Chrome 153 (`CHROME_PATH`),
+20 / 70 ms one-way, 15 ms jitter, 60 s, driving with the intake on every third move and shooting on every fourth. One run each.
+
+| Joiners (P0 / P1) | Score | Checksum mismatches | Recoveries | Clock vs host | Frozen frames | Other robot's largest jump | Physics per frame |
+|---|---|---|---|---|---|---|---|
+| Chromium 157 / Chromium 157 | 24–16 | 0 / 0 | 0 / 0 | −19.5 / −18.5 ms | 32 / 33 of ~3,700 | 5.6 / 5.0 cm | 3.99 / 3.80 ms |
+| Firefox 155 / WebKit 26.6 | 18–13 | 0 / 0 | 0 / 0 | −9.4 / −5.6 ms | 48 / 38 of ~3,660 | 7.0 / 8.9 cm | 4.48 / 4.14 ms |
+
+An earlier 30 s run at 40 / 40 ms without shooting also had no mismatch. Its WebKit joiner had one recovery, a repair of
+late or out-of-order input rows (checksums agreed). The Firefox and WebKit pages are somewhat less smooth here; they also
+draw through software GL on a virtual display, so that difference is not a measure of real browsers.
+
+Tests: `rbmixed.mjs` now requires rollback for a joiner that reports Safari's user agent (the same math), and `rbmath.mjs`
+(new) requires host snapshots from the start, and the message, for a joiner whose hash differs. `simmathfp.test.mjs` (new)
+pins the hash. `netxengine.mjs` and `rbengines.mjs` (new, a server-room match with a Firefox and a WebKit joiner) are skipped
+where Playwright's Firefox and WebKit are not installed (`tests/support/other-engines.mjs` starts Xvfb when needed).
+
+Not verified here: real Safari on macOS and iOS, and Firefox on Windows or macOS (only Playwright's Linux builds were run).
+The page's own functions use only exact IEEE arithmetic, so the operating system's math library no longer matters to the
+physics; the hash and the checksums check the rest. Also not measured: iPhone and iPad speed in rollback (the 3 s slow-page
+guard still moves such a room to snapshots). The imported-shooter calibration worker still uses the browser's functions;
+a difference there changes the robot's asset hash, which keeps a room out of rollback.

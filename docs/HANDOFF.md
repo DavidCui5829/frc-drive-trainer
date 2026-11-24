@@ -9,6 +9,10 @@ the server room running Chrome 153 and the joiners Chrome 157, which round some 
 Chromes (V8 12.4) also differ from newer ones in `exp`, `log`, `atan`, `atan2` and `tanh`. The page now brings its own
 sin, cos, exp, log, atan, atan2, tanh and hypot (`src/sim_math.js`); `tests/rbtrace.mjs` compares host and joiner substeps.
 [Details](NETCODE_REWRITE.md#different-chrome-versions-the-pages-own-sine-and-cosine-november-23-2026).
+**November 24:** rollback rooms no longer require every driver to use the host's browser engine. Pages compare a hash
+of their physics math (`window.SIM_MATH`, sent in `hello`) instead. A server room with a Firefox 155 and a WebKit 26.6 joiner
+stayed in step for 60 s of driving and shooting: no mismatch and no recovery.
+[Details](NETCODE_REWRITE.md#every-browser-engine-in-rollback-november-24-2026).
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel
