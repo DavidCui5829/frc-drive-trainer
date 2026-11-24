@@ -48,6 +48,25 @@ function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide
   }finally{Object.assign(RS,saved);for(const [t,h,r]of tur){t.hoodDeg=h;t.turret=r;}RS.cadKey=null;cadFuelPose();hoodPts();delete RS._roofP;RS._roofK=null;animateMechanisms(playerMesh);}
   FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;
 }
+// Before a match the room's frame step has not run on this page: the browser compiles the physics during the first second
+// of play, where room frames took 10-65 ms instead of about 4 ms (tests/rbsync.mjs RB_HOSTDIAG, 2026-11-24). Pages fell
+// behind the room clock and waited on each other, and the host replaced a late page's controls with neutral (its 300 ms
+// deadline), dropping what drivers did right after the start. So every page first runs the room's step on its own boot
+// state with scripted driving, intake and shooting, in short chunks that put the exact state back (as a replay does)
+// before yielding, until frames are fast or the budget is spent. Nothing it simulates is kept, sent or played.
+const NET_ROOM_WARM_MS=1500,NET_ROOM_WARM_FRAMES=60;
+async function netRoomWarmup(R){const t0=performance.now(),o=R.session?.o;if(!o)return;let frames=0,best=Infinity,last=Infinity;
+  // control rows (lx, ly, rx, a, b, intake, shoot, eject, retract, heading reset): drive, turn, intake and shoot, 12 frames each
+  const pattern=[[0,-.8,0,0,0,1,0],[.5,0,.7,0,0,1,0],[0,.6,-.5,0,0,0,1],[-.6,-.5,.6,0,0,1,1]].map(m=>NetRollback.control([...m,0,0,0]));
+  const controls=f=>new Map(R.session.players.map((id,i)=>[id,pattern[(Math.floor(f/12)+i)%pattern.length]]));
+  while(NETROOM===R&&frames<NET_ROOM_WARM_FRAMES&&performance.now()-t0<NET_ROOM_WARM_MS){
+    const base=simSave(),t=performance.now();let k=0;
+    try{do{o.advance(frames+k,controls(frames+k));k++;}while(k<6&&performance.now()-t<30);}
+    finally{simLoad(base);R.effects.clear();}
+    frames+=k;last=(performance.now()-t)/k;best=Math.min(best,last);
+    if(frames>=24&&last<=best*1.25&&last<6)break;   // the step runs at its compiled speed
+    await netRoomYield();}
+  if(NETROOM===R){rebuildBallMesh();R.warm={frames,ms:Math.round(performance.now()-t0),lastMs:+last.toFixed(1)};}}
 async function netRoomYield(){if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
   return new Promise(resolve=>{if(typeof MessageChannel!=='function'){setTimeout(resolve,0);return;}const q=new MessageChannel();q.port1.onmessage=()=>{q.port1.close();q.port2.close();resolve();};q.port2.postMessage(0);});}
 async function netRoomPrepare(R){
@@ -91,6 +110,7 @@ async function netRoomStart({resetMatch=true}={}){if(ONL.role!=='host'||!SPLIT)r
     R.initial=Object.fromEntries(SPLIT.c.filter(c=>!c.ghost).map(c=>[c.netId,netRoomControl(c)]));R.delay=netRoomDelayFor(drivers.map(([,c])=>c.ping||0));netRoomSession(R);
     const roster=[...SPLIT.c].sort((a,b)=>a.netId-b.netId).map(c=>({id:c.netId,name:c.name,station:c.S.station,ghost:!!c.ghost,config:simConfigOf(c.S,true)}));
     const wire=NetState.pack(R.session.present);R.bootBytes=wire.length;for(const [conn]of drivers){conn._rbReady=false;conn.send({t:'rbBoot',ep:R.epoch,cap:NET_RB_CAP,assets:R.assetHash,parts:SIM_ASSET_PARTS,roster,wire,initial:R.initial,delay:R.delay,fouls:ONL.fouls!==false});}
+    await netRoomWarmup(R);if(NETROOM!==R)return false;
     R.ready.add(R.home.netId);R.phase='ready';R.signature=netRoomSignature();netRoomMaybeGo(R);return true;
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not prepare');return false;}}
 function netRoomMaybeGo(R){if(NETROOM!==R||R.phase!=='ready')return;
@@ -106,7 +126,8 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     if(!Number.isInteger(d.delay)||d.delay<NET_ROOM_DELAY||d.delay>NET_ROOM_DELAY_MAX)throw Error('Invalid input delay');R.delay=d.delay;
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
     if(typeof d.assets!=='string'||d.assets!==R.assetHash){const what=simAssetDiff(d.parts);throw Error('Robot collision assets or physical configuration differ'+(what?' ('+what+')':''));}
-    simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
+    simLoad(NetState.unpack(d.wire));rebuildBallMesh();netRoomSession(R);saveS();await netRoomWarmup(R);if(NETROOM!==R)return;
+    R.phase='ready';R.signature=netRoomSignature();netSend({t:'rbReady',ep:R.epoch});
   }catch(e){if(NETROOM===R)netRoomFail(e.message||'could not load checkpoint');}}
 function netRoomRows(R,id,ack){
   const {inputs,known,oldest}=R.session,map=inputs.get(id);

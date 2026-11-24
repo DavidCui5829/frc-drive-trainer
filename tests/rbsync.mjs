@@ -9,7 +9,12 @@
 //   node tests/rbsync.mjs [dist] [seconds]
 //   RB_ONE_WAY=40 RB_JITTER=15 (ms, both directions) RB_ONE_WAY_1=<ms> (second joiner's delay, default RB_ONE_WAY)
 //   Bounds (RB_REPORT=1: report only): each joiner's room clock within 40 ms of the host's, at most 3 % frozen frames, no
-//   single-frame jump of the other robot over 8 cm. The build before 2026-11-23 failed the clock bound by 300-600 ms.
+//   single-frame jump of the other robot over 8 cm, and at most 8 frames of drivers' controls replaced with neutral by the
+//   host for arriving late. The build before 2026-11-23 failed the clock bound by 300-600 ms; before the pre-match
+//   warm-up (2026-11-24) the host often replaced 16 or more frames in the first second.
+//   Options: RB_ENGINES=firefox,webkit (the joiners' browser engines), RB_SHOOT=1 (intake and shooting too),
+//   RB_STALL=ms[:everyS][:P0|P1|both|host|all] (busy main thread now and then), RB_HOSTDIAG=1 (host-side neutral fills,
+//   the first sends and frame costs after the start), RB_DUMP=1, RB_DIAG=1.
 import pw from 'playwright';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
@@ -62,9 +67,35 @@ for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,R
 // Let the game's own ping estimate settle the way it would in a lobby before anyone presses start.
 await P[0].waitForTimeout(4000);
 for(const p of P)await p.evaluate(()=>{const recv0=window.netRoomClientData;window.netRoomClientData=d=>{if(d.t==='rbGo')window.__go={recv:performance.timeOrigin+performance.now(),ht:d.ht,start:d.start,rtt:ONL.rtt};return recv0(d);};});
+// RB_HOSTDIAG=1 also: the cost of each simulated frame in the first calls of the match (is a slow start computation?)
+if(process.env.RB_HOSTDIAG==='1')for(const p of P)await p.evaluate(()=>{const A=NetRollback.Session.prototype.advance,log=window.__adv=[];NetRollback.Session.prototype.advance=function(...a){
+  const h=this.head,w=!!this.work,t=performance.now(),r=A.apply(this,a),ms=performance.now()-t,R=NETROOM;
+  if(R&&R.phase==='running'&&log.length<60){const st=this.stats;log.push([Math.round(t-R.startAt),h,this.head,w?1:0,+ms.toFixed(1),this.confirmed]);}return r;};});
+// This page's own controls not yet acknowledged by the host at each send (a packet carries at most 16 rows), from the start.
+for(const p of P)await p.evaluate(()=>{const B=window.__bk={max:0,over16:0,sends:0,first:[]},rows0=window.netRoomRows;window.netRoomRows=(R2,id,ack)=>{const out=rows0(R2,id,ack);
+  if(ONL.role==='client'&&id===ONL.me){const n=(R2.session.known.get(id)??ack)-ack;B.sends++;if(n>B.max)B.max=n;if(n>16)B.over16++;if(B.first.length<40)B.first.push([Math.round(performance.now()-R2.startAt),R2.session.head,ack,n,out.length]);}return out;};});
+for(const p of P)await p.evaluate(()=>{const rec=window.netRoomRecover;window.__recs=[];window.netRoomRecover=R=>{const st=(new Error().stack||'').split('\n').slice(2,4).map(l=>l.trim().replace(/^at /,'').replace(/\(?(https?:)?\/\/[^ )]*\/([^/ )]*)\)?/,'$2')).join(' < ');
+    if(window.__recs.length<20)window.__recs.push({t:Math.round(performance.now()),from:st,head:R.session?.head,oldest:R.session?.oldest,confirmed:R.session?.confirmed,applied:R.appliedRevision??0,pending:!!R.recoveryPending});return rec(R);};});
+// RB_STALL=ms[:everyS][:P0|P1|both]: the page's main thread is busy for that long every few seconds (a garbage collection,
+// a background tab's work, a slow laptop), at a seeded random phase.
+const hostEval=async expr=>{const r=await (await fetch(RELAY+'/test/eval?room='+code,{method:'POST',headers:{'x-test-eval':'1'},body:expr})).json();if(!r.ok)throw Error('host eval: '+r.error);return r.value;};
+if(process.env.RB_STALL){const [ms,every='4',who='both']=process.env.RB_STALL.split(':');
+  // host: the server room's own page (its test hook, tests only), with the same stall loop and its own recovery log
+  if(who==='host'||who==='all')await hostEval(`(()=>{let s=55;const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};window.__stalls=0;
+    const go=()=>{setTimeout(()=>{const t=performance.now();while(performance.now()-t<${+ms});window.__stalls++;go();},${+every}*1000*(0.5+r()));};go();return true;})()`);
+  for(const [i,p] of P.entries())if(who==='both'||who==='all'||who==='P'+i)await p.evaluate(([ms,every,seed])=>{let s=seed>>>0;const r=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};window.__stalls=0;
+    const go=()=>{setTimeout(()=>{const t=performance.now();while(performance.now()-t<ms);window.__stalls++;go();},every*1000*(0.5+r()));};go();},[+ms,+every,77+i*13]);}
 for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netRoomFail=why=>{window.__rbFailure=why;return fail(why);};window.__noDraw=1;S.netStats=true;if(menuOpen)closeMenu();window.__st={lx:0,ly:0,rx:0,a:false};window.__ap=()=>window.__st;});
 await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].waitForTimeout(300);await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));
 for(const p of P)await p.waitForFunction(()=>window.__rbFailure||NETROOM?.phase==='running'&&NETROOM.session.head>10,null,{timeout:120000});
+// RB_HOSTDIAG=1: on the server room's page, log each time it fills in neutral controls for a driver (how long since its
+// previous room frame, how long each missing control had waited, its pings).
+if(process.env.RB_HOSTDIAG==='1')await hostEval(`(()=>{const D=window.netRoomDeadlines;window.__dl=[];let last=performance.now();
+  window.netRoomDeadlines=(R,now)=>{const before=R.neutralFrames||0,miss=new Map([...(R.missing||[])].map(([id,m])=>[id,new Map(m)])),susp=[...(R.suspended||[])],gap=now-last;last=now;
+    const out=D(R,now),added=(R.neutralFrames||0)-before;
+    if(added>0&&window.__dl.length<40){const ages=[];for(const [id,m] of miss)for(const [f,t] of m)ages.push([id,f,Math.round(now-t)]);
+      window.__dl.push({t:Math.round(now),gapMs:Math.round(gap),added,head:R.session.head,suspendedBefore:susp,known:[...R.session.known],ages:ages.slice(0,6),pings:[...ONL.conns].map(([c,p])=>[p.netId,Math.round(p.ping||0)])});}
+    return out;};return true;})()`);
 // Instrument both pages: arrivals of other drivers' controls, own samples, every drawn frame and the confirmed history.
 await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG,SHOOT])=>{const R=NETROOM,S=R.session,me=ONL.me,abs=()=>performance.timeOrigin+performance.now();
   const ids=S.players,M=window.__m={me,ids,start:performance.timeOrigin+R.startAt,delay:R.delay,arrive:[],sent:[],draws:[],truth:{},hf:[],t0:abs()};
@@ -88,9 +119,12 @@ await Promise.all(P.map((p,i)=>p.evaluate(([seed,secs,DEBUG,SHOOT])=>{const R=NE
     if(abs()-M.t0<secs*1000+500)requestAnimationFrame(tick);else{window.__st={lx:0,ly:0,rx:0,a:false};hold(window.__st);}})();
 },[101+i*31,SECS,process.env.RB_DUMP==='1',process.env.RB_SHOOT==='1'])));
 await P[0].waitForTimeout(SECS*1000+2500);
+// Controls the host replaced with neutral because they came too late (read before the collection below, whose large reads
+// stall the joiner pages): before the pre-match warm-up, joiners compiling the physics in the first second lost 16+ frames.
+const hostNeutral=await hostEval('NETROOM?.neutralFrames||0').catch(()=>null);console.log('host neutral frames during the match',hostNeutral);
 const pct=(a,q)=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))];};
 const out=[];
-for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,mismatches:NETROOM?.mismatches||0,game:{score:[GAME.score.blue,GAME.score.red],fuel:[GAME.fuel.blue,GAME.fuel.red],air:(typeof balls!=='undefined'?balls:[]).filter(q=>q.st==='air').length},
+for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,phase:NETROOM?.phase||'stopped',fail:window.__rbFailure||null,stats:NETROOM?.session?.stats,recoveries:NETROOM?.recoveries||0,recs:window.__recs,bk:window.__bk,warm:NETROOM?.warm||null,stalls:window.__stalls,mismatches:NETROOM?.mismatches||0,game:{score:[GAME.score.blue,GAME.score.red],fuel:[GAME.fuel.blue,GAME.fuel.red],air:(typeof balls!=='undefined'?balls:[]).filter(q=>q.st==='air').length},
     clock:{err:NETROOM?.clockErr??null,rtt:ONL.clock?.rtt()??null,rttMin:ONL.clock?.rttMin??null,n:ONL.clock?.count||0,onlRtt:ONL.rtt},delayNow:NETROOM?.delay,diff:window.__rbDiff?{f:window.__rbDiff.f,first:window.__rbDiff.diff.slice(0,10)}:(NETROOM?.firstMismatch?{f:NETROOM.firstMismatch.f,first:null}:null),go:window.__go,panel:(NETSTAT.el?.textContent||'').split('\n').find(l=>l.startsWith('rollback'))||null,head:NETROOM?.session?.head,nowAbs:performance.timeOrigin+performance.now()}));
   const ids=m.ids,mi=ids.indexOf(m.me),oi=ids.findIndex(id=>id!==m.me),oneWay=i===0?ONE:ONE1;
   const at=(f)=>{const lo=Math.floor(f),u=f-lo,a=m.truth[lo],c=m.truth[lo+1];if(!a||!c)return null;return a.map((pa,j)=>pa&&c[j]?[pa[0]+(c[j][0]-pa[0])*u,pa[1]+(c[j][1]-pa[1])*u]:null);};
@@ -116,7 +150,10 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
   if(process.env.RB_DIAG==='1'){const h=m.hf,n=h.length,a=h[Math.floor(n*.1)],z=h[n-1];
     console.log('DIAG P'+i,JSON.stringify({go:m.go,goStartMinusRecv:+(m.start-m.go.recv).toFixed(1),hostRateFps:+((z[0]-a[0])/((z[1]-a[1])/1000)).toFixed(1),
       ownHeadVsClock:+(m.head-(m.nowAbs-m.start)/20).toFixed(1),hostHeadVsClockAtEnd:+(z[0]-(z[1]-oneWay-hostStart)/20).toFixed(1)}));}
-  const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,game:m.game,delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
+  if(m.recs?.length)console.log('RECOVERY REQUESTS P'+i,JSON.stringify(m.recs));
+  if(process.env.RB_HOSTDIAG==='1')console.log('FIRST ADVANCES P'+i+' [ms after start, head before, after, replay, ms, confirmed]',JSON.stringify(await P[i].evaluate(()=>window.__adv)));
+  if(process.env.RB_HOSTDIAG==='1'&&m.bk)console.log('FIRST SENDS P'+i+' [ms after start, head, ack, unacked, rows]',JSON.stringify(m.bk.first));
+  const row={page:'P'+i,oneWay,phase:m.phase,fail:m.fail,game:m.game,warm:m.warm,stalls:m.stalls,ownBacklog:{max:m.bk?.max,sendsOver16:m.bk?.over16,sends:m.bk?.sends},delayFrames:m.delayNow,clockOffsetMs:+clockMs.toFixed(1),clockOffsetStartMs:+(m.start-hostStart).toFixed(1),
     rewindsPerS:+(m.stats.rewinds/run).toFixed(2),replayedPerS:+(m.stats.replayed/run).toFixed(1),worstAdvanceMs:+m.stats.worstMs.toFixed(1),yields:m.stats.yields,msPerSimFrame:+(m.stats.totalMs/Math.max(1,m.stats.advanced+m.stats.replayed)).toFixed(2),recoveries:m.recoveries,mismatches:m.mismatches,
     lateArrivalsPct:+(100*late/Math.max(1,m.arrive.length)).toFixed(1),drawnFrames:m.draws.length,frozenFrames:frozen,frozenWhy:m.why||null,slowedFrames:m.slowed||0,
     otherErrCm:{p50:cm(pct(err[1],.5)),p95:cm(pct(err[1],.95)),max:cm(pct(err[1],1))},ownErrCm:{p50:cm(pct(err[0],.5)),p95:cm(pct(err[0],.95)),max:cm(pct(err[0],1))},
@@ -124,10 +161,14 @@ for(const [i,p] of P.entries()){const m=await p.evaluate(()=>({...window.__m,pha
     ownPopCm:{p95:cm(pct(pop[0],.95)),p99:cm(pct(pop[0],.99)),max:cm(pct(pop[0],1)),over2cm:pop[0].filter(x=>x>.02).length},
     offsetCm:{p95:cm(pct(m.offs||[],.95)),max:cm(pct(m.offs||[],1))},drawGapFrames:{p5:+pct(m.gaps||[],.05).toFixed(2),p50:+pct(m.gaps||[],.5).toFixed(2),p95:+pct(m.gaps||[],.95).toFixed(2)},advanceMs:{p50:pct(m.adv,.5),p99:pct(m.adv,.99),over30:m.adv.filter(x=>x>30).length},panel:m.panel,diff:m.diff,otherSnaps:dv[1].filter(x=>x>1).length,otherDvP99:+pct(dv[1],.99).toFixed(2),ownSnaps:dv[0].filter(x=>x>1).length,ownDvP99:+pct(dv[0],.99).toFixed(2),clock:m.clock};
   out.push(row);console.log(JSON.stringify(row));}
+if(process.env.RB_HOSTDIAG==='1')console.log('HOST WARM',JSON.stringify(await hostEval('NETROOM?.warm||null').catch(e=>String(e.message))));
+if(process.env.RB_HOSTDIAG==='1')console.log('HOST NEUTRAL',JSON.stringify(await hostEval('window.__dl').catch(e=>String(e.message))));
+if(process.env.RB_STALL)console.log('HOST',JSON.stringify(await hostEval('({stalls:window.__stalls||0,revision:NETROOM?.revision||0,neutralFrames:NETROOM?.neutralFrames||0,recoveries:NETROOM?.recoveriesSent||null})').catch(e=>String(e.message))));
 await b.close();await stopServer();site.close();
 const ok=out.every(r=>r.phase==='running'&&!r.fail&&r.mismatches===0);
 console.log('ERRORS',JSON.stringify(errs));
 if(!ok||errs.length){console.log('FAIL rollback sync room did not stay in rollback cleanly');process.exit(1);}
+if(process.env.RB_REPORT!=='1'&&hostNeutral>8){console.log('FAIL the host replaced '+hostNeutral+' frames of drivers\' controls with neutral (late controls)');process.exit(1);}
 if(process.env.RB_REPORT!=='1'){const bad=out.filter(r=>Math.abs(r.clockOffsetMs)>40||r.frozenFrames>r.drawnFrames*.03||r.otherPopCm.max>8);
   if(bad.length){console.log('FAIL smoothness bounds',JSON.stringify(bad.map(r=>({page:r.page,clockOffsetMs:r.clockOffsetMs,frozen:r.frozenFrames+'/'+r.drawnFrames,otherJumpMaxCm:r.otherPopCm.max}))));process.exit(1);}}
 console.log('PASS rollback sync measurement (one-way '+ONE+'/'+ONE1+' ms, jitter '+JIT+' ms, '+SECS+' s)');
