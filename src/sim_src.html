@@ -3104,12 +3104,13 @@ function calibrateImportedShooter(SH,near,dz,travel,baseLift,far=near){if(near<=
     if(best!=null)break;}
   if(best==null)throw new Error('Requested hub range cannot clear the hub with this exit height and hood travel');
   return {hoodMin:90-best,hoodMax:Math.min(85,90-best+travel),lift:SH.lift};}
-// Calibration runs off the gameplay thread. The worker uses these exact numeric functions, not a second solver.
+// Calibration runs off the gameplay thread. The worker uses these exact numeric functions, not a second solver, and the
+// page's own Math functions (src/sim_math.js): the browser's differ between Chrome versions, and from the page's.
 const SHOTCALIB={worker:null,jobs:new Map()};
 function shotCalibration(key,params){let job=SHOTCALIB.jobs.get(key);if(job)return job;
   let resolve,reject;const promise=new Promise((ok,no)=>{resolve=ok;reject=no;});promise.catch(()=>{});job={promise,resolve,reject};SHOTCALIB.jobs.set(key,job);
   for(const [k,v]of SHOTCALIB.jobs)if(SHOTCALIB.jobs.size>32&&k!==key&&(v.result||v.error))SHOTCALIB.jobs.delete(k);
-  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='const GRAV='+GRAV+',BALL_R='+BALL_R+',RB='+JSON.stringify({hubHalf:RB.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
+  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='('+SimMath.source+')(self,true);\nconst GRAV='+GRAV+',BALL_R='+BALL_R+',RB='+JSON.stringify({hubHalf:RB.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
       const url=URL.createObjectURL(new Blob([code],{type:'application/javascript'})),w=SHOTCALIB.worker=new Worker(url);URL.revokeObjectURL(url);
       w.onmessage=e=>{const j=SHOTCALIB.jobs.get(e.data.key);if(!j)return;if(e.data.error){j.error=e.data.error;j.reject(new Error(j.error));}else{j.result=e.data.result;j.resolve(j.result);}};
       w.onerror=()=>{for(const j of SHOTCALIB.jobs.values())if(!j.result&&!j.error){j.error='Shooter calibration worker failed';j.reject(new Error(j.error));}w.terminate();SHOTCALIB.worker=null;};}

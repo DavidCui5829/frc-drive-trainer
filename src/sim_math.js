@@ -15,8 +15,9 @@
    of the browsers' own. Installed as Math.* before the simulation script runs, so the physics, the contact code and three.js
    matrices all use them. sin and cos beyond 2^20*pi/2 (1.6 million radians, never a robot angle) use the browser's
    function, as do NaN and infinities there (NaN either way). tests/simmath.test.mjs checks the bits;
-   tests/netmathdeterminism.mjs and tests/netcrossversion.mjs the room physics. */
-(function(root){'use strict';
+   tests/netmathdeterminism.mjs and tests/netcrossversion.mjs the room physics. The imported-shooter calibration worker
+   installs the same functions (SimMath.source), so its results match the page's in every browser. */
+(function simMath(root,install){'use strict';
 const NAMES=['sin','cos','exp','log','atan','atan2','tanh','hypot'],native=Object.freeze(Object.fromEntries(NAMES.map(k=>[k,root.Math[k]]))),nativeSin=native.sin,nativeCos=native.cos;
 const S1=-1.66666666666666324348e-01,S2=8.33333333332248946124e-03,S3=-1.98412698298579493134e-04,S4=2.75573137070700676789e-06,
   S5=-2.50507602534068634195e-08,S6=1.58969099521155010221e-10;
@@ -149,7 +150,8 @@ function hypot(x,y,z){const n=arguments.length;
   if(m===Infinity)return Infinity;if(nan)return NaN;if(m===0)return 0;
   let sum=0,comp=0;for(let i=0;i<n;i++){const q=abs[i]/m,s=q*q-comp,p=sum+s;comp=(p-sum)-s;sum=p;}
   return Math.sqrt(sum)*m;}
-root.SimMath=Object.freeze({sin,cos,exp,log,atan,atan2,tanh,hypot,native,nativeSin,nativeCos});
-// Browser pages only (Node tests load this file to check the functions without touching Node's Math).
-if(typeof root.document==='object')for(const k of NAMES)root.Math[k]=root.SimMath[k];
+// source: this whole module, for a worker that must compute as the page does: `(${SimMath.source})(self,true)`.
+root.SimMath=Object.freeze({sin,cos,exp,log,atan,atan2,tanh,hypot,native,nativeSin,nativeCos,source:String(simMath)});
+// Installed in browser pages and in workers that ask (install); Node tests load this file without touching Node's Math.
+if(install??typeof root.document==='object')for(const k of NAMES)root.Math[k]=root.SimMath[k];
 })(typeof globalThis==='object'?globalThis:this);

@@ -1,3 +1,10 @@
+> **November 24 (Claude):** The rest of the cross-version check. A traced server room (Chrome 153 host, Chrome 157 joiners)
+with intakes and shooting stayed bit-identical for 150 s (601,280 substeps); a whole room match calls no browser random
+number, clock or non-page Math function inside the physics (now checked by `tests/netcrossversion.mjs`); the
+imported-shooter calibration worker now uses the page's math as well (it used the browser's, so a room mixing browsers
+could have been kept out of rollback by a robot's shooter tuning).
+[Details](NETCODE_REWRITE.md#fuel-play-traced-browser-calls-counted-the-calibration-worker-november-24-2026).
+
 > **November 23 state (Claude):** Online rollback rooms were shaky because a joiner's room clock was set once at the start
 from a ping average inflated by match preparation (350–600 ms off the host's), and replays of late controls froze the
 picture, then jumped the other robots. Now the host stamps its time on pongs (`src/net_clock.js`); joiners follow the

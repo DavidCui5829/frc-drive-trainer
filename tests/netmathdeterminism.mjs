@@ -6,6 +6,7 @@
 // changed before the page loads: about half of their results are one unit in the last place nearer zero, as a different
 // browser version could round them. Every 20 ms frame's full-state checksum must be the same on both pages. (With only
 // sin and cos the page's own, atan2 and hypot changed the physics from the first frame; before that, sin and cos did.)
+// The imported-shooter calibration worker must use the same functions, and calibrate exactly as the page itself would.
 //   node tests/netmathdeterminism.mjs [dist]
 import path from 'node:path';import {chromium} from 'playwright';
 import {serveSite} from './support/static-site.mjs';
@@ -23,7 +24,7 @@ async function run(perturb){
     const shift=f=>function(...a){F[0]=+a[0];const odd=U[lo]&1,r=f(...a);if(!odd||!r||!Number.isFinite(r))return r;F[0]=r;I[0]-=1n;return F[0];};
     window.__trigShift=1;for(const k of ['sin','cos','exp','log','atan','atan2','tanh','hypot'])Math[k]=shift(Math[k]);},perturb);
   await page.goto(site.origin);await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
-  return page.evaluate(FRAMES=>{
+  const out=await page.evaluate(FRAMES=>{
     const names=['sin','cos','exp','log','atan','atan2','tanh','hypot'],own=typeof SimMath==='object'&&names.every(k=>Math[k]===SimMath[k]),
       nat=typeof SimMath==='object'&&SimMath.native||{},shifted=names.every(k=>nat[k]&&SimMath[k]&&[0.3,1.1,2.9,0.7,0.05,4.4,2.2,7.1].some(x=>nat[k](x,0.6)!==SimMath[k](x,0.6)));
     netBegin('host');closeMenu();paused=true;CDOWN.t=0;simSeed=0x2545f491;
@@ -41,17 +42,32 @@ async function run(perturb){
     for(let f=0;f<FRAMES;f++){for(let i=0;i<80;i++)step();hashes.push(NetState.checksum(simSave()));
       minGap=Math.min(minGap,Math.hypot(contexts[0].player.x-contexts[1].player.x,contexts[0].player.y-contexts[1].player.y));}
     const turned=contexts.map(c=>+c.player.th.toFixed(2));
-    RobotContacts.collide=collide;return {own,shifted,hashes,minGap:+minGap.toFixed(2),turned,pushes};},FRAMES);}
+    RobotContacts.collide=collide;return {own,shifted,hashes,minGap:+minGap.toFixed(2),turned,pushes};},FRAMES);
+  // The imported-shooter calibration worker computes hood limits that every page in a room derives for itself (and compares
+  // in the room's robot fingerprint), so it must use these functions too: a probe worker built from its code reports its
+  // Math, and its calibration must equal this page's own.
+  if(!perturb)out.worker=await page.evaluate(async()=>{const blobs=[],make=URL.createObjectURL,x=-0.04804411204531789,params=[{k:.06,lift:.7},1.1,1.409,22.8,.7,4.5];
+    if(SHOTCALIB.worker){SHOTCALIB.worker.terminate();SHOTCALIB.worker=null;}URL.createObjectURL=function(b){if(b instanceof Blob)blobs.push(b);return make.apply(this,arguments);};
+    let result;try{result=await shotCalibration('netmath-probe',params).promise;}finally{URL.createObjectURL=make;}
+    const code=(await Promise.all(blobs.map(b=>b.text()))).find(t=>t.includes('calibrateImportedShooter'));if(!code)return {error:'no worker code'};
+    const probe=new Worker(make(new Blob([code+"\nonmessage=()=>postMessage({own:typeof SimMath==='object'&&['sin','cos','exp','log','atan','atan2','tanh','hypot'].every(k=>Math[k]===SimMath[k]),cos:Math.cos("+x+")});"],{type:'application/javascript'})));
+    const seen=await new Promise(ok=>{probe.onmessage=e=>ok(e.data);probe.onerror=e=>{e.preventDefault();ok({own:false,error:e.message});};probe.postMessage(0);});probe.terminate();
+    const mine=calibrateImportedShooter({...params[0]},...params.slice(1));
+    return {own:seen.own,cos:seen.cos===SimMath.cos(x),browserCosDiffers:SimMath.native.cos(x)!==SimMath.cos(x),result,same:JSON.stringify(result)===JSON.stringify(mine),error:seen.error};});
+  return out;}
 let ok=false;
 try{
   const a=await run(false),b=await run(true);
   const first=a.hashes.findIndex((h,i)=>h!==b.hashes[i]);
   console.log(JSON.stringify({ownTrig:[a.own,b.own],browserTrigChanged:b.shifted,frames:a.hashes.length,firstDifferentFrame:first,closestRobotsM:a.minGap,robotPushes:a.pushes,headings:a.turned}));
+  console.log('calibration worker '+JSON.stringify(a.worker));
   if(!a.own||!b.own)console.log('FAIL the page does not use its own deterministic Math functions');
   else if(!b.shifted)console.log('FAIL the changed browser functions were not in effect, so the test proves nothing');
   else if(first>=0)console.log('FAIL room physics differ at frame '+first+' when the browser rounds its Math functions differently');
   else if(!a.pushes)console.log('FAIL the robots never pushed each other, so their contact code was not tested');
+  else if(!a.worker?.own||!a.worker.cos)console.log('FAIL the shooter calibration worker does not use the page\'s Math functions');
+  else if(!a.worker.same)console.log('FAIL the shooter calibration worker\'s hood limits differ from the page\'s own calculation');
   else ok=true;
 }finally{await browser.close();await site.close();}
 console.log('ERRORS',JSON.stringify(errors));
-if(ok&&!errors.length)console.log('PASS room physics identical over '+FRAMES+' frames with the browser\'s Math functions rounded differently');else process.exitCode=1;
+if(ok&&!errors.length)console.log('PASS room physics identical over '+FRAMES+' frames with the browser\'s Math functions rounded differently; the shooter calibration worker uses the page\'s');else process.exitCode=1;

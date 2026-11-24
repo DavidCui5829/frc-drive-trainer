@@ -920,7 +920,8 @@ Not verified here: real Safari on macOS and iOS, and Firefox on Windows or macOS
 The page's own functions use only exact IEEE arithmetic, so the operating system's math library no longer matters to the
 physics; the hash and the checksums check the rest. Also not measured: iPhone and iPad speed in rollback (the 3 s slow-page
 guard still moves such a room to snapshots). The imported-shooter calibration worker still uses the browser's functions;
-a difference there changes the robot's asset hash, which keeps a room out of rollback.
+a difference there changes the robot's asset hash, which keeps a room out of rollback. (Fixed the same day: the worker now uses the page's
+functions; see "Fuel play traced, browser calls counted, the calibration worker" below.)
 
 ### Test links that reordered messages, the match start and long input backlogs (November 24, 2026)
 
@@ -971,3 +972,39 @@ first two seconds while both drivers started moving: each late control from the 
 frames, and here three browsers share four CPU cores. A next step would be for the host to wait longer, up to the history
 window, for a driver whose packets are still arriving, keeping the 300 ms deadline for a tab that has gone silent. That
 changes the deadline rules (`netroomdeadline.test.mjs`) and is not done.
+
+#### Fuel play traced, browser calls counted, the calibration worker (November 24, 2026)
+
+- Fuel play under rollback across versions: `RB_FUEL=1 RB_ONE_WAY=20 RB_JITTER=5 node tests/rbtrace.mjs dist 150` (server
+  room on Chrome 153, joiners on Chrome 157, both drivers running their intakes and shooting): 601,280 substeps identical
+  on all three pages, 74 shots, 27–26, no checksum mismatch. One joiner made one checkpoint recovery at frame 55, during
+  the start; the comparison continued after it. The earlier attempt at 20/70 ms overloaded this 4-core VM (recoveries,
+  the trace ring wrapped) and compared only 10,240 substeps.
+- What else the room's frames read from the browser: one page played a whole six-driver match as a room session (auto,
+  delay, teleop with its hub shifts, the end; 123 shots, human-player points and fouls), counting every Math function
+  that is neither exact nor the page's own, `Date.now`, `new Date` and `crypto.getRandomValues` while `NETROOM.inStep`:
+  none was called. `performance.now` was, 14,124 times, only by the collision click's sound throttle (`playClack`), which
+  decides whether a click is queued and changes no saved state. `tests/netcrossversion.mjs` now makes the same count in
+  both of its runs and fails on any such call; a copy of the build with one `Math.acosh` added to `hit()` failed it
+  (257,333 calls).
+- The imported-shooter calibration worker (`shotCalibration`, the open point at the end of the section on browser engines
+  above) ran `shotTable`, `solveShot` and `calibrateImportedShooter` with the worker's own Math, the browser's, while the
+  page has used its own since November 23. Every page in a room calibrates each imported shooter itself
+  (`netRoomPrepare`), and the resulting `hoodMin`, `hoodMax` and `lift` are part of the room's robot fingerprint: a page
+  whose worker decided a case differently would have turned rollback off for the room ("Robot collision assets or physical
+  configuration differ (… shot)"). The results are whole degrees and lift steps, so only a case decided within an ulp
+  could differ; none was seen, but with Firefox and Safari in rollback rooms the browsers' functions differ far more often
+  than between Chrome versions. The worker now installs the page's functions: `src/sim_math.js` exposes its own source
+  (`SimMath.source`), and the worker's code starts with `(${SimMath.source})(self,true)`. Apart from them a calibration
+  uses only `sqrt`, `floor`, `round`, `abs`, `min` and `max`, which are exact.
+  - `tests/simmath.test.mjs`: the source installs the functions in a context without a document, with the same bits.
+  - `tests/netmathdeterminism.mjs`: a probe worker built from the calibration worker's own code must report the page's
+    functions as its `Math.*`, and its calibration must equal the page's own `calibrateImportedShooter`. The build
+    before failed it (`own: false`); this one passes (probe shooter: hood 10–32.8°, lift 0.7).
+  - Time: about 150 ms a calibration either way. In Chrome 157, four calibrations took 604 / 598 / 603 ms with the page's
+    functions against 569 / 557 / 599 ms with the browser's (medians of 10, 30 and 20 alternating rounds); in the last run
+    a control that wraps the browser's own functions took 565 ms, so the spread is this VM's noise (Chrome 153: 570
+    against 558 ms). A calibration is 2.9 million `sqrt` and 1.7 million `floor` calls; it calls the page's functions about
+    9,000 times. `importinterior.mjs`: calibration 89 ms in the background, largest timer gap 23 ms (limit 150).
+- Only Chromium builds were run for these checks: Playwright's Firefox and WebKit are not installed in this session's
+  environment, so the worker has not been run in them (the functions it now uses are the ones `netxengine.mjs` checked).

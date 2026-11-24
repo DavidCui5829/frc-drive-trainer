@@ -29,6 +29,12 @@ assert.equal(vm.runInContext('Math.sin===SimMath.nativeSin&&Math.cos===SimMath.n
 const page=vm.createContext({document:{}});vm.runInContext(SRC,page);
 assert.equal(vm.runInContext('Math.cos===SimMath.cos&&Math.sin===SimMath.sin&&SimMath.nativeCos!==SimMath.cos',page),true,'a page uses them as Math.sin/Math.cos');
 assert.equal(vm.runInContext("['exp','log','atan','atan2','tanh','hypot'].every(k=>Math[k]===SimMath[k]&&SimMath.native[k]!==SimMath[k])",page),true,'and as the other Math functions');
+// A worker (the shooter calibration) gets them from the module's own source, installed though it has no document.
+assert.ok(typeof M.source==='string'&&M.source.startsWith('function simMath('),'SimMath.source is the module');
+const worker=vm.createContext({});vm.runInContext('('+M.source+')(globalThis,true)',worker);
+assert.equal(vm.runInContext("['sin','cos','exp','log','atan','atan2','tanh','hypot'].every(k=>Math[k]===SimMath[k]&&SimMath.native[k]!==SimMath[k])",worker),true,'a worker that asks uses them as Math.*');
+for(const [k,x,v] of [['cos',-0.04804411204531789,0.9988461036300031],['sin',1e5,0.03574879797201651],['exp',0.5,1.6487212707001282],['tanh',0.5,0.46211715726000974]])
+  assert.equal(bits(vm.runInContext('Math.'+k+'('+x+')',worker)),bits(v),'the worker\'s Math.'+k+'('+x+') has the page\'s bits');
 // exp, log, atan, atan2, tanh: fdlibm as V8 12.4 has it; hypot: V8's own algorithm. Fixed values, special cases, then the same
 // million inputs (wide ranges, tiny and huge values) whose fingerprints every engine must reproduce.
 for(const [k,args,v] of [['exp',[1],2.718281828459045],['exp',[0.5],1.6487212707001282],['exp',[-745.1332191019412],0],['exp',[710],Infinity],['exp',[-Infinity],0],

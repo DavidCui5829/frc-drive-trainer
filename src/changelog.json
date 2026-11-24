@@ -6,7 +6,8 @@
    "Online rooms where players use different browsers (Chrome or Edge together with Firefox, Safari, or an iPhone or iPad) now use the smooth rollback mode too, instead of host snapshots. The game now does its physics math itself, the same way in every browser. In a test server room, a Firefox player and a Safari-engine player stayed exactly in step with a Chrome host for a whole minute of driving and shooting.",
    "Before a match, every computer in the room now checks that it computes the physics the same way as the host. A room where one computer would not still uses host snapshots, and the message says whose browser is different.",
    "Online matches start more smoothly. Before a match, every computer now gets its physics ready (about half a second, while \"Preparing rollback physics…\" shows). Before, the first second of play was slow on every computer, and controls pressed right at the start were often lost, so robots snapped back. In test matches, about two thirds fewer controls were lost at the start.",
-   "Players on slower connections lose fewer controls after a hiccup: when many of their controls are waiting to be confirmed, the game now sends the middle ones too instead of only the oldest and newest."
+   "Players on slower connections lose fewer controls after a hiccup: when many of their controls are waiting to be confirmed, the game now sends the middle ones too instead of only the oldest and newest.",
+   "Robots with imported shooters are now tuned with the game's own math too, the same in every browser. In an online room each computer tunes every such robot for itself; with the browser's own math, two browsers could in rare cases have tuned a hood differently, and the room would then have fallen back to host snapshots. Tuning still runs in the background and does not pause the game."
   ]
  },
  {
