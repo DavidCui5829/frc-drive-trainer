@@ -6,7 +6,8 @@
    "Fixed a problem from yesterday's update: if one player's controls always reached the host very late (half a second or more), the whole online room could slowly fall behind and feel slow for everyone. The longer wait is now only for a short hiccup: a player who is late all the time gets the normal wait again, and no single player can hold the room back for longer than that.",
    "The site owner can now remove a single leaderboard entry, for example a name that should not be on the board. Its replay is removed with it.",
    "Joining someone's online room no longer changes your own saved settings. In the room your robot still uses the room's settings, as before, but your AUTO choice (such as your PathPlanner auto) and the drills' aim-assist setting are kept, and they are back when you leave.",
-   "The version number at the bottom right of the home screen is now the date of the update (for example v2026.11.25), the same on the school-network copy and the main site. Before, the two showed different numbers for the same game."
+   "The version number at the bottom right of the home screen is now the date of the update (for example v2026.11.25), the same on the school-network copy and the main site. Before, the two showed different numbers for the same game.",
+   "Online team scores (2v0 and 3v0) now save from server rooms too. The server room saves the score under every driver's own name (it used to put its own name in place of one driver's, and never saved at all), and each driver's own page now checks its run: Driver station view and the real robot's settings for the whole match. Before, only the host's run was checked."
   ]
  },
  {

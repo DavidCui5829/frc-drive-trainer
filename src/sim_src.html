@@ -6419,7 +6419,7 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
 // right stick press in chase view: camera behind the robot <-> in front of it, looking back
 function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
-function setCam(c){if(rankedView(c)&&!rankedView(camMode))VIEW.backAt=simTime;if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
+function setCam(c){if(rankedView(c)&&!rankedView(camMode)){VIEW.backAt=simTime;VIEW.backAtW=performance.now();}if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 // online there is no robot reset (R / Start / X / pause menu): it moved every robot in the room and put the fuel back
@@ -7249,6 +7249,7 @@ function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
 function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard=performance.now();if(netRoomHostData(conn,d))return;
   if(d.t==='hello'){conn._rb=d.rb===NET_RB_CAP;conn._eng=typeof d.eng==='string'?d.eng.slice(0,12):'';conn._mth=typeof d.mth==='string'?d.mth.slice(0,16):'';conn._code=typeof d.code==='string'?d.code.slice(0,16):'';conn._cid=typeof d.cid==='string'?d.cid.slice(0,20):'';if(conn._cid&&ONL.kicked&&ONL.kicked.has(conn._cid)){try{conn.send({t:'bye',why:'The host removed you from this room.'});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);return;}netHello(conn,d);return;}
   if(d.t==='ping'){netFastSend(conn,{t:'pong',c:d.c,h:performance.now()});return;}
+  if(d.t==='lba'){const c=ONL.conns.get(conn);if(c&&LBASK.wait)LBASK.wait(c.netId,d.k,typeof d.why==='string'?d.why.replace(/[^\w .,:'()\/-]/g,'').slice(0,140):'');return;}
   if(d.t==='why'){const c=ONL.conns.get(conn);if(c)c.theirWhy=NET_WHY[d.w]?d.w:'';return;}
   const c=ONL.conns.get(conn);if(!c)return;
   if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d,!!conn.ws);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
@@ -7507,6 +7508,7 @@ function netClientData(d,receivedAt){if(!d)return;if(netRoomClientData(d))return
   if(d.t==='pong'){const C=ONL.clock||(ONL.clock=new NetClock.Clock());if(C.add(d.c,d.h,performance.now()))ONL.rtt=C.rtt();return;}
   if(d.t==='snd'){matchSnd(d.l);return;}
   if(d.t==='res'){match.over=true;match.phase='over';showResults();return;}
+  if(d.t==='lbq'){netSend({t:'lba',k:d.k,why:lbMine()});return;}   // the host asks whether this driver's run counts for a team board
   if(d.t==='lbteam'){const el=$('rsLb');if(el)el.textContent='Leaderboard · '+String(d.m||'').slice(0,160);return;}
   if(d.t==='foul'){if(typeof d.k==='string'&&/^(n\d+|i\d+|me|def)$/.test(d.k))refFlag(d.k,d.al,d.kind,d.rule);return;}
   if(d.t==='pins'){if(Array.isArray(d.p))REFUI.pins=d.p.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&/^n\d+$/.test(x[0])).slice(0,12).map(x=>[x[0],Math.max(1,Math.min(3,x[1]|0)),x[2]==='red'?'red':'blue']);return;}
@@ -8307,7 +8309,25 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
 /* online 2v0 / 3v0: 2 or 3 drivers all on one alliance and nobody on the other. The host posts the alliance's score once
    for the whole team (every driver's name and robot); the joiners' results screens show what it got */
 function lbTeamInfo(){if(!SPLIT||!SPLIT.online)return null;const C=SPLIT.c.filter(c=>!c.ghost),al=a=>C.filter(c=>(c.S.alliance==='red'?'red':'blue')===a);const B=al('blue'),Rr=al('red'),T=B.length?B:Rr;
-  if((B.length&&Rr.length)||T.length<2||T.length>3)return null;return {n:T.length,al:T===B?'blue':'red',names:T.map(c=>c===C[0]?S.driverName||'':c.name||''),robots:T.map(c=>c.RP&&(c.RP._draft?'draft':c.RP.key)||'mk5n')};}
+  if((B.length&&Rr.length)||T.length<2||T.length>3)return null;
+  // each driver's own name: the host's from its own settings, every other driver's from the room. (It gave the first driver
+  // the host's name, so a server room, whose own slot is no driver, listed itself in place of that driver.)
+  return {n:T.length,al:T===B?'blue':'red',ctx:T,names:T.map(c=>c===SPLIT.c[0]?S.driverName||'':c.name||''),robots:T.map(c=>c.RP&&(c.RP._draft?'draft':c.RP.key)||'mk5n')};}
+// whether this page's own run in the match that just ended counts ('' = it does): a driver name, the real robot, and
+// Driver station view and stock settings for the whole match. Only a driver's own page knows its view and settings, so
+// online the host asks every driver's page (lbAsk) instead of judging by its own (a server room has no run of its own).
+function lbMine(){const t0=LBX.t0w;if(!S.driverName||S.driverName==='Driver')return 'has no driver name';if(RP&&RP._draft)return 'drove a draft robot';
+  if(t0==null||!rankedView(camMode)||(VIEW.backAtW??-1e9)>=t0)return 'was not in Driver station view all match';const w=lbWhyNot(),d=s=>s.replace(/^Settings changed/,'changed settings');
+  if(w)return d(w);if(LBX.atW>=t0)return d(LBX.why)+' during the match';return '';}
+// the host asks the other drivers' pages (lbq) and waits up to 4 s for every answer (lba); the first "no" ends the wait
+const LBASK={k:0,wait:null};
+function lbAsk(T){const k=++LBASK.k,want=new Map();
+  for(let i=0;i<T.ctx.length;i++){const c=T.ctx[i];if(c===SPLIT.c[0]){const w=lbMine();if(w)return Promise.resolve(T.names[i]+' '+w);}else want.set(c.netId,T.names[i]);}
+  if(!want.size)return Promise.resolve('');
+  for(const [conn,c] of ONL.conns)if(want.has(c.netId)){try{conn.send({t:'lbq',k});}catch(e){}}
+  return new Promise(ok=>{const got=new Map(),done=v=>{if(LBASK.k===k)LBASK.wait=null;clearTimeout(tm);ok(v);};
+    const tm=setTimeout(()=>{const miss=[...want].filter(([id])=>!got.has(id)).map(([,n])=>n);done(miss.length?miss.join(' and ')+"'s page did not answer (reload it)":'');},4000);
+    LBASK.wait=(id,kk,why)=>{if(kk!==k||!want.has(id)||got.has(id))return;got.set(id,why);if(why)return done(want.get(id)+' '+why);if(got.size===want.size)done('');};});}
 function lbTeam(say){const T=lbTeamInfo();if(!T)return say('online matches are ranked with 2 or 3 drivers on one alliance and nobody on the other (2v0, 3v0)');
   if(ONL.role!=='host')return say('the host posts this '+T.n+'v0 score');
   const tell=t=>{say(t);try{netBroadcast({t:'lbteam',m:t});}catch(e){}};
@@ -8316,11 +8336,11 @@ function lbTeam(say){const T=lbTeamInfo();if(!T)return say('online matches are r
   if(T.names.some(n=>!n||n==='Driver'))return tell('every driver needs a driver name for the '+T.n+'v0 board');
   if(new Set(T.names.map(n=>n.toLowerCase())).size<T.n)return tell('two drivers share a name: not posted');
   if(T.robots.includes('draft'))return tell('a draft robot is not ranked');
-  const why=lbWhyNot();if(why)return tell('not counted. '+why);
-  const pts=GAME.score[T.al];tell('saving the '+T.n+'v0 score…');
-  fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:'match'+T.n+'v0',value:pts,names:T.names,robots:T.robots,view:'ds',rv:3,cfg:lbCfg(match.t0)})})
-    .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,status:r.status,...j}))).then(r=>{if(!r.ok)return tell('not saved'+(r.error?': '+r.error:''));
-      tell(r.improved?`new best for this team on ${T.n}v0: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`this team's best on ${T.n}v0 is ${r.best} pts (this run ${Math.round(pts)})`);}).catch(()=>tell('not saved: no connection'));}
+  const pts=GAME.score[T.al];tell('checking every driver…');
+  lbAsk(T).then(why=>{if(why)return tell('not counted: '+why);tell('saving the '+T.n+'v0 score…');
+    fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board:'match'+T.n+'v0',value:pts,names:T.names,robots:T.robots,view:'ds',rv:3,cfg:{auto:autoModeNow(),stock:true}})})
+      .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,status:r.status,...j}))).then(r=>{if(!r.ok)return tell('not saved'+(r.error?': '+r.error:''));
+        tell(r.improved?`new best for this team on ${T.n}v0: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`this team's best on ${T.n}v0 is ${r.best} pts (this run ${Math.round(pts)})`);}).catch(()=>tell('not saved: no connection'));});}
 function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · '+t;};const robot=RINFO[RP.key]?RINFO[RP.key].num:'MK5n';
   if(SPLIT&&SPLIT.online){lbTeam(say);return;}
   if(SPLIT)return say('splitscreen matches are not ranked');
@@ -8385,7 +8405,9 @@ function lbLegal(){return !lbWhyNot();}
 // ends still keeps that run off the leaderboard (LBX.at = the last moment anything was off, LBX.why = what)
 // the settings a run used (sent with each score and kept in its replay, so the owner page can show them)
 function lbCfg(t0){const c={auto:autoModeNow()};for(const [k] of LB_LOCK)c[k]=k==='pieces'?piecesOn:S[k];c.stock=!lbWhyNot()&&!(t0!=null&&LBX.at>=t0);return c;}
-const LBX={at:-1e9,why:'',last:null};function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}}   // keeps the Leaderboard settings button current
+const LBX={at:-1e9,why:'',last:null,on:false,t0w:null,atW:-1e9};function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.atW=performance.now();LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}
+  const on=!!(match.on&&!match.over);if(on&&!LBX.on)LBX.t0w=performance.now();LBX.on=on;}
+// online, a page's checks use its wall clock (…W): a joiner's game time is the room's and can go back when a new match boots   // keeps the Leaderboard settings button current
 // why a run would not count ('' = it counts): shown on the results screen
 // Ranked runs use the real robot: every setting that changes how the robot or the field plays must be at its default
 // (mass and inertia: the chosen robot's own values). Preferences that give no edge stay free: views, graphics, sound,

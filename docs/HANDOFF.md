@@ -12,6 +12,13 @@ they are not needed. Online AUTO stays manual.
 Also fixed: joining a rollback room saved the room's copy of the joiner's settings as the joiner's own (a single-player
 PathPlanner AUTO choice became "I drive" for good); `tests/roomsettings.mjs`, NETCODE_REWRITE "A room no longer changes".
 
+> **November 25, leaderboard (Claude):** The owner page removes a leaderboard entry (its score and its recording; owner
+key, logged as "score removed"; `cf.test.mjs`, `cfsite.mjs`). Online team scores (2v0, 3v0) now save from server rooms:
+the server room is the referee of record. Every driver's own page judges its run (Driver station view and stock settings
+all match), the host asks each one, and the score goes under the drivers' own names. Before, a server room judged its
+own (driverless) settings and never posted, and put its name in place of a driver's; the live team boards were empty.
+[Details](NETCODE_REWRITE.md#the-server-room-as-referee-of-record-for-the-team-boards-november-25-2026), `tests/serverroomlb.mjs`.
+
 > **November 25, test reliability (Claude):** Full suite on `main` `ae3a956` (the late-joiner work and the `stressroom`
 fix): 228 of 231 passed, `netxengine` and `rbengines` skipped themselves (no Firefox or WebKit in that environment), and
 `robotedit` lost its saved draft over the test's reload. That was the test, not the app: with file:// pages a reload

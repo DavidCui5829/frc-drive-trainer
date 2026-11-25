@@ -132,7 +132,8 @@ experiments remain at their prior defaults.
 ## Stage 4: make it the default
 
 - Measure against the current mode with the existing probes (drawn error, fuel jerk, input-to-motion delay) and in real rooms.
-- Server rooms: the dedicated host becomes a relay and referee of record.
+- Server rooms: the dedicated host becomes a relay and referee of record. (Referee of record for the online team boards: November 25,
+  2026, see "The server room as referee of record for the team boards".)
 
 ## Resumed integration, 2026-11-17
 
@@ -1197,3 +1198,38 @@ Now `netOwnKeep` keeps the driver's own value of each setting the room changes (
 those, and `netLeave` puts them back (`netOwnRestore`). A setting the driver changes while in the room is theirs and stays.
 `tests/roomsettings.mjs` checks this: before the fix the joiner's saved AUTO choice became "I drive" and stayed after
 leaving.
+
+### The server room as referee of record for the team boards (November 25, 2026)
+
+The 2v0 and 3v0 boards rank online practice matches with two or three drivers on one alliance. The host posts the team's
+score. A server room never posted one: `tests/serverroomlb.mjs` (a local server room, two drivers on blue) showed two
+faults.
+- The team's names gave the first driver the host's own name (`c===C[0]?S.driverName`): the server's name ("Test server")
+  in place of Alice's. On a server room, slot 0 is the server's own (a ghost), so `C[0]` was the first driver.
+- The ranking checks were the host's own view and settings (`rankedViewSince`, `lbWhyNot`). A server page has no run,
+  and its settings have the default mass and inertia (55 kg, 5.5), so every match was "not counted. Settings changed
+  from the real robot: mass, rotational inertia". In a player-hosted room the other drivers were not checked at all.
+
+The live 2v0 and 3v0 boards were empty.
+
+Now every driver's own page judges its own run (`lbMine`): a driver name, the real robot, Driver station view and stock
+settings for the whole match. At the end of the match the host asks each other driver (`lbq`) and waits up to 4 s for
+every answer (`lba`). The first "no" ends the wait. A page that does not answer (an older page) means not counted. The
+host judges its own run only if it is a driver; a server room has no run of its own, so it is only the referee. Names
+come from each driver: the host's own from its settings, every other driver's from the room.
+
+A page's moments (when the match started on it, when its view came back to Driver station, when a setting was last off)
+are kept on its wall clock (`LBX.t0w`, `VIEW.backAtW`, `LBX.atW`). A joiner's game time is the room's and can go back
+when a new match boots, which made a view change in the last match count against the next one. Single-player checks still
+use game time.
+
+`tests/serverroomlb.mjs` covers the server room. Both drivers clean: posted as "Alice, Bob" with their robots, and every
+page is told. Bob leaving Driver station view: "not counted: Bob was not in Driver station view all match", nothing
+posted. In the next match Bob counts again. Alice changing a robot setting during the match and putting it back: not
+counted. Bob's page not answering: "not counted: Bob's page did not answer (reload it)". A player-hosted rollback room
+(a scratch check, PeerJS) posted "Alice, Bob" and refused the host's own view change.
+
+The test drivers' settings matter: with `_mv: 2` and no mass, a page keeps the default 55 kg and 5.5, and every run is
+rightly "changed from the real robot". A real driver's mass and inertia come from its robot (the `_mv` migration, or
+choosing the robot); `serverroomlb` starts its drivers that way. With real values, the robots in the room drive with
+them (58.97 kg for 5829, 57 kg for 9995, on the server and on both pages).
