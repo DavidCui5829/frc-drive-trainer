@@ -1130,7 +1130,7 @@ Firefox and WebKit were installed for this run, so `netxengine` ("room physics i
 over 200 frames") and `rbengines` ran and passed instead of skipping. `main` had gained two commits meanwhile (notes and
 `stressroom.mjs` only). After the rebase, `stressroom`, `netroomdeadline` and `netstate` passed again on the deployed
 build. Deployed as `a748e76`: Vercel serves build `8de4175e19e7` and Cloudflare `e3d06f5c6e55`. Both have the same code
-(`SIMCODE` `91c3e7a2bda8`) and differ only in the version label (HANDOFF open item 6). Both loaded in headless Chromium
+(`SIMCODE` `91c3e7a2bda8`) and differ only in the version label (HANDOFF open item 7, fixed later that day). Both loaded in headless Chromium
 with no page errors.
 
 

@@ -200,6 +200,7 @@ run tests/pin.mjs "$D"
 run tests/fouls.mjs "$D"
 run tests/refsync.mjs "$D"
 run tests/stressroom.mjs "$D"
+STRESS_JITTER=30 run tests/stressroom.mjs "$D"   # snapshots up to 30 ms late, in order
 run tests/rbroom.mjs "$D" 30 1
 run tests/rbroom.mjs "$D" 20 3
 run tests/rbmixed.mjs "$D"

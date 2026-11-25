@@ -10,10 +10,17 @@
 // that had no newer snapshot while showing the host's game time from 0.1 s before a stall to 1 s after it; at most
 // 10 % of a joiner's frames may be left out. (2026-11-24: a joiner showed a 58.7 cm jump after the host had stalled,
 // where the host's own screen had 27 and 24 cm; docs/HANDOFF.md, open item 5.)
-//                                                         node tests/stressroom.mjs <dist>
+// On this steady local link a joiner drawing with no buffer, or with its draw clock moved, still looked smooth (drawn poses
+// are eased). So a joiner may draw at most STARVE_MAX of its frames at its newest snapshot with nothing newer to move
+// toward (healthy joiners 0-1.4 %, one with no buffer 88-98 %), and at most BUFMAX behind its newest snapshots (healthy
+// 23-62 ms; a clock moved 150 ms back stays smooth, only late: 190-211 ms). STRESS_JITTER=ms delays every snapshot to every
+// joiner by up to that much, in order, as a real link does. STRESS_FAULT=nobuffer|ahead|behind puts one of those faults
+// on J1, to check that the test still fails.
+//                                     [STRESS_JITTER=30] [STRESS_FAULT=...] node tests/stressroom.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR=new URL('./vendor',import.meta.url).pathname,URL0='file://'+path.resolve(process.argv[2]||'dist')+'/index.html',SECS=+(process.argv[3]||40);
+const JIT=+(process.env.STRESS_JITTER||0),FAULT=process.env.STRESS_FAULT||'',BUFMAX=120+2*JIT,STARVE_MAX=0.1;
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy,errs=[],ck=[];
 const STALL=0.034,BEFORE=0.1,AFTER=1.0,MAXOUT=0.1;   // a host stall: game seconds in one frame; the window around it (game s); share of joiner frames
 async function mk(cfg){const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'],...(proxy?{proxy:{server:proxy}}:{})});
@@ -45,12 +52,16 @@ await H.page.evaluate(STALL=>{const prev=new Map();let sim0=simTime;window.__HS=
   window.__S={t0:performance.now(),sim0:simTime,frames:0,workMax:0,work:0};const f0=frame;window.__hostWork=[];
   (function tick(){const s=__S;s.frames++;if(performance.now()-s.t0<99e9)requestAnimationFrame(tick);})();
   NETSTAT.work=0;NETSTAT.workMax=0;NETSTAT.fr=0;},STALL);
-for(const j of J)await j.page.evaluate(()=>{const W=window.__W={gaps:[],last:null,steps:new Map(),corr:0,drops:0,frames:0,t0:performance.now(),drawn:[],draw:null};
-  const orig=netClientData;window.netClientData=(d,at)=>{if(d&&d.t==='s'){const n=performance.now();if(W.last)W.gaps.push(n-W.last);W.last=n;}return orig(d,at);};
+for(const [k,j]of J.entries())await j.page.evaluate(({JIT,FAULT})=>{const W=window.__W={gaps:[],last:null,steps:new Map(),corr:0,drops:0,frames:0,t0:performance.now(),drawn:[],draw:null};
+  // a jittery link (STRESS_JITTER): each snapshot arrives up to JIT ms later, never before the one sent ahead of it
+  const orig=netClientData,got=(d,at)=>{const n=performance.now();if(W.last)W.gaps.push(n-W.last);W.last=n;return orig(d,at);};let due=0;
+  window.netClientData=(d,at)=>{if(!(d&&d.t==='s'))return orig(d,at);if(!JIT)return got(d,at);const n=performance.now();due=Math.max(due,n+Math.random()*JIT);setTimeout(()=>got(d),due-n);};
+  // a fault to check the test (STRESS_FAULT, this joiner only): no buffer, or the draw clock 150 ms ahead or behind
+  if(FAULT){const delay=netInterpolationDelay;window.netInterpolationDelay=(...a)=>FAULT==='nobuffer'?0:delay(...a)+(FAULT==='ahead'?-150:FAULT==='behind'?150:0);}
   // what each frame drew: whether this page had no newer snapshot to move toward, and the host's game time it showed
   const draw0=netDraw;window.netDraw=function(a,b,u,ext,me,now,dt,Q){W.draw=[!!Q&&a===b&&b===Q[Q.length-1],a.s.st+(b.s.st-a.s.st)*u];return draw0.apply(this,arguments);};
   const prev=new Map();let lastT=performance.now();(function tick(){const f=W.frames++;W.drawn.push(W.draw);W.draw=null;const tNow=performance.now(),fdt=tNow-lastT;lastT=tNow;for(const c of SPLIT.c){if(c===SPLIT.c[0])continue;const p=c.player,q=prev.get(c);if(q){const d=Math.hypot(p.x-q[0],p.y-q[1])*Math.min(1,16.7/Math.max(1,fdt));   /* per 60th of a second: a frame this page took 100 ms to draw (4 browsers on 4 cores) moves the robot as far as it drove in 100 ms */let a=W.steps.get(c.netId);if(!a)W.steps.set(c.netId,a=[]);a.push([d,f]);if(d>0.15)(W.big=W.big||[]).push([Math.round(performance.now()),c.netId,+d.toFixed(2),+(performance.now()-(W.last||0)).toFixed(0),f]);}prev.set(c,[p.x,p.y]);}
-    if(performance.now()-W.t0<99e9)requestAnimationFrame(tick);})();W.c0=NETSTAT.corr;});
+    if(performance.now()-W.t0<99e9)requestAnimationFrame(tick);})();W.c0=NETSTAT.corr;},{JIT,FAULT:k===0?FAULT:''});
 await H.page.waitForTimeout(SECS*1000);
 const host=await H.page.evaluate(()=>{const s=__S,wall=(performance.now()-s.t0)/1000;return {wallS:+wall.toFixed(1),simS:+(simTime-s.sim0).toFixed(1),realtime:+((simTime-s.sim0)/wall).toFixed(3),drivers:SPLIT.c.length,match:match.phase,
   fps:+(NETSTAT.fr/wall).toFixed(1),workMs:+(NETSTAT.work/Math.max(1,NETSTAT.fr)).toFixed(2),workMaxMs:+NETSTAT.workMax.toFixed(1),hostSteps:[...__HS.entries()].map(([id,a])=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return {id,frozen:+(a.filter(d=>d<m*.1).length/a.length).toFixed(3),maxCm:+(Math.max(...a)*100).toFixed(1)};}),hostBig:__HB.slice(0,8),
@@ -60,11 +71,13 @@ const joiners=[];for(const j of J)joiners.push(await j.page.evaluate(({win,BEFOR
   const out=W.drawn.map(x=>!!x&&x[0]&&win.some(([s0,s1])=>x[1]>=s0-BEFORE&&x[1]<=s1+AFTER)),left=out.filter(Boolean).length;
   const remote=[...W.steps.entries()].map(([id,all])=>{const a=all.filter(x=>!out[x[1]]).map(x=>x[0]),mean=a.reduce((x,y)=>x+y,0)/Math.max(1,a.length);return {id,frames:a.length,frozen:+(a.filter(d=>d<mean*.1).length/Math.max(1,a.length)).toFixed(3),maxStepCm:+(a.length?Math.max(...a)*100:0).toFixed(1),meanCm:+(mean*100).toFixed(2)};});
   return {role:ONL.role,snapsPerS:+(W.gaps.length/wall).toFixed(1),gapP50:q(W.gaps,.5),gapP90:q(W.gaps,.9),gapMax:q(W.gaps,1),fps:+(W.frames/wall).toFixed(1),rtt:Math.round(ONL.rtt),buffer:Math.round(ONL.delay||0),corrCmPerS:+((NETSTAT.corr-W.c0)/wall*100).toFixed(1),
-    frames:W.frames,leftOut:left,big:(W.big||[]).slice(0,8).map(b=>[b[0],b[1],b[2],b[3],+out[b[4]]]),remote};},{win:host.stallWin,BEFORE,AFTER}));
+    frames:W.frames,leftOut:left,starved:+(W.drawn.filter((x,i)=>x&&x[0]&&!out[i]).length/Math.max(1,W.drawn.filter((x,i)=>x&&!out[i]).length)).toFixed(3),big:(W.big||[]).slice(0,8).map(b=>[b[0],b[1],b[2],b[3],+out[b[4]]]),remote};},{win:host.stallWin,BEFORE,AFTER}));
 {const {stallWin,...h}=host;console.log(JSON.stringify({host:h},null,0));}for(let i=0;i<J.length;i++)console.log(J[i].name,JSON.stringify(joiners[i]));
 const ok=(c,m)=>{if(!c)ck.push(m);};
 ok(host.drivers===4,'all 4 drivers still in the room');ok(host.realtime>=0.95,'host simulation keeps real time ('+host.realtime+')');
 for(let i=0;i<J.length;i++){const j=joiners[i],n=J[i].name;ok(j.role==='client',n+' still connected');ok(j.snapsPerS>=15,n+' gets snapshots steadily ('+j.snapsPerS+'/s)');ok(j.gapP90<=120,n+' snapshot gap p90 '+j.gapP90+' ms');
+  ok(j.starved<=STARVE_MAX,n+' drew '+(j.starved*100).toFixed(1)+'% of its frames with no newer snapshot to move toward (at most '+STARVE_MAX*100+'%)');
+  ok(j.buffer<=BUFMAX,n+' draws '+j.buffer+' ms behind its newest snapshots (at most '+BUFMAX+')');
   ok(j.leftOut<=MAXOUT*j.frames,n+' had '+j.leftOut+' of '+j.frames+' frames left out for '+host.stalls+' host stalls (at most '+MAXOUT*100+' %)');
   // against the host's truth for the same robot: a robot really stopped against a wall is stopped on every screen
   for(const r of j.remote){const h=host.hostSteps.find(x=>x.id===r.id)||{frozen:0,maxCm:15};ok(r.frozen<=h.frozen+0.05,n+' sees driver '+r.id+' frozen '+(r.frozen*100).toFixed(1)+'% of frames (host '+(h.frozen*100).toFixed(1)+'%)');
