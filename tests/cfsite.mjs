@@ -1,6 +1,7 @@
 // The whole site on a local Cloudflare Worker (wrangler dev, fresh state): the page loads from the Worker, a practice
 // match posts its score to the Worker's leaderboard (rank, upload key), its recording uploads, the leaderboard shows the
-// Replay link and plays it, the open-rooms list answers, and the owner page opens with the owner key and lists the run; the old Vercel log file imports from its button.
+// Replay link and plays it, the open-rooms list answers, and the owner page opens with the owner key and lists the run,
+// removes it from the Leaderboard tab (asks twice; score and recording gone, logged); the old Vercel log file imports from its button.
 //   node tests/cfsite.mjs
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -46,6 +47,14 @@ try {
   await op.fill('#keyIn', 'wrong-key-000');await op.click('#keyForm button');await op.waitForFunction(() => /not accepted/.test(document.getElementById('keyMsg').textContent), null, { timeout: 15000 });
   await op.fill('#keyIn', KEY);await op.click('#keyForm button');await op.waitForFunction(() => /updated/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
   R.owner = await op.evaluate(() => ({ log: document.getElementById('logRows').textContent.includes('Cloud'), views: D.views.some(v => v.run.name === 'Cloud'), board: D.boards.match.some(e => e.name === 'Cloud' && e.rep) }));
+  // removing the run from the Leaderboard tab: Remove asks twice, then the score and its recording are gone everywhere
+  const cloudRep = await op.evaluate(() => (D.boards.match.find(e => e.name === 'Cloud') || {}).rep);
+  await op.click('nav button[data-t="board"]');const rmBtn = op.getByRole('button', { name: /^Remove Cloud / });
+  await rmBtn.click();R.askTwice = await rmBtn.textContent();await rmBtn.click();
+  await op.waitForFunction(() => /removed Cloud/.test(document.getElementById('st').textContent), null, { timeout: 15000 });
+  await op.evaluate(() => load());
+  R.removed = await op.evaluate(() => ({ board: !D.boards.match.some(e => e.name === 'Cloud'), log: D.logs.some(l => l.k === 'score removed' && l.name === 'Cloud' && l.rep === true) }));
+  R.publicGone = await page.evaluate(rep => Promise.all([fetch('/api/lb?board=match&robot=5829').then(r => r.json()).then(d => !d.entries.some(e => e.name === 'Cloud')), fetch('/api/lb?board=match&rep=' + rep).then(r => r.status)]), cloudRep);
   // importing the old Vercel log file (made-up sample) from the owner page's button
   const old = { logs: [{ at: '2026-10-27T03:00:00.000Z', k: 'new best', board: 'match', robot: '5829', name: 'OldSite', value: 500 }], views: [{ at: '2026-10-27T03:02:00.000Z', board: 'match', run: { robot: '5829', name: 'Cloud', ts: 1 }, viewer: 'Ann' }] };
   await op.setInputFiles('#impFile', { name: 'vercel-owner-logs.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(old)) });
@@ -54,5 +63,6 @@ try {
 } catch (e) { console.log('ERROR', e.stack, log.slice(-1500)); await stop(1); }
 console.log(JSON.stringify(R));
 const ok = R.api.join() === '/api/lb,/api/rooms,/api/turn,true' && /replay posted for everyone/.test(R.result) && /Cloud/.test(R.row || '') && R.replayPlays && R.rooms &&
-  R.owner.log && R.owner.views && R.owner.board && R.imported && !errs.length;
+  R.owner.log && R.owner.views && R.owner.board && R.askTwice === 'Click again to remove' && R.removed.board && R.removed.log && R.publicGone.join() === 'true,404' &&
+  R.imported && !errs.length;
 console.log(ok ? 'PASS' : 'FAIL', 'ERRORS', JSON.stringify(errs));await stop(ok ? 0 : 1);

@@ -1,6 +1,7 @@
 // Cloudflare Worker (cf/worker.js) end to end on a local Worker (wrangler dev, fresh local D1 + KV): the seeded scores and
 // recordings, ranks and upload keys (top 10 only), the old-page refusal, recordings (wrong key, not a replay, upload,
-// fetch, view record, pruning when a run leaves the top 10), the owner key for logs and views, the settings cleaned
+// fetch, view record, pruning when a run leaves the top 10), the owner key for logs and views, the owner's full board
+// listing and removing an entry with its recording (stale time refused, logged), the settings cleaned
 // into the log, the open-rooms list (register, refresh, code in use, wrong-key delete, delete) and TURN with no provider.
 //   node tests/cf.test.mjs        (runs python3 build.py first if dist/cf is missing)
 import { spawn, execSync } from 'node:child_process';
@@ -59,6 +60,27 @@ try {
   await j(`/api/lb?board=match&robot=5829&name=Pro11&ts=${last.ts}&key=${last.repKey}`, { method: 'PUT', body: gz });
   const e2 = (await j('/api/lb?board=match&robot=5829')).d.entries;R.acePruned = !(e2.find(e => e.name === 'Ace') || {}).rep;
   R.lateUp = (await j(q(a.repKey), { method: 'PUT', body: gz })).code;
+  // owner page: every entry of a board (all=1, owner key), and removing one entry with its recording. The run comes from
+  // another player (X-Vercel-Forwarded-For), so this player's posting budget for the flood check below is unchanged.
+  R.allNoKey = (await j('/api/lb?board=match&all=1')).code;
+  const pubM = (await j('/api/lb?board=match')).d.entries, everyM = (await j('/api/lb?board=match&all=1', { headers: { 'X-Admin-Key': KEY } })).d.entries;
+  R.allHasPublic = pubM.every(p => everyM.some(e => e.robot === p.robot && e.name === p.name && e.ts === p.ts)) && everyM.length >= pubM.length;
+  const other = { 'Content-Type': 'application/json', 'X-Vercel-Forwarded-For': '10.0.0.9' };
+  const rm = (await j('/api/lb', { method: 'POST', headers: other, body: JSON.stringify({ board: 'match', name: 'Remove Me', value: 2950, robot: '5829', view: 'ds', rv: 3 }) })).d;
+  R.rmUp = (await j(`/api/lb?board=match&robot=5829&name=Remove%20Me&ts=${rm.ts}&key=${rm.repKey}`, { method: 'PUT', headers: { 'X-Vercel-Forwarded-For': '10.0.0.9' }, body: gz })).code;
+  const rmE = (await j('/api/lb?board=match&robot=5829')).d.entries.find(e => e.name === 'Remove Me') || {};R.rmRep = !!rmE.rep;
+  const del = (o, key = KEY) => j('/api/lb?' + new URLSearchParams(o), { method: 'DELETE', headers: key ? { 'X-Admin-Key': key } : {} });
+  R.delNoKey = (await del({ board: 'match', robot: '5829', name: 'Remove Me', ts: rm.ts }, '')).code;
+  R.delStale = (await del({ board: 'match', robot: '5829', name: 'Remove Me', ts: rm.ts - 1 })).code;   // a newer best since the page loaded
+  R.delNone = (await del({ board: 'match', robot: '5829', name: 'Nobody Here', ts: 1 })).code;
+  R.delBadBoard = (await del({ board: 'nope', robot: '5829', name: 'Remove Me', ts: rm.ts })).code;
+  R.rmStill = (await j('/api/lb?board=match&robot=5829')).d.entries.some(e => e.name === 'Remove Me' && e.rep);
+  const dd = await del({ board: 'match', robot: '5829', name: 'remove me', ts: rm.ts });   // the name in any case
+  R.del = [dd.code, dd.d && dd.d.removed && dd.d.removed.name, dd.d && dd.d.removed && dd.d.removed.rep];
+  R.rmGone = !(await j('/api/lb?board=match&robot=5829')).d.entries.some(e => e.name === 'Remove Me');
+  R.rmRepGone = (await j('/api/lb?board=match&rep=' + rmE.rep)).code;
+  R.delAgain = (await del({ board: 'match', robot: '5829', name: 'Remove Me', ts: rm.ts })).code;
+  R.rmLog = (await j('/api/lb?logs=1', { headers: { 'X-Admin-Key': KEY } })).d.logs.some(l => l.k === 'score removed' && l.name === 'Remove Me' && l.value === 2950 && l.rep === true);
   // rooms
   const K1 = 'k'.repeat(20), K2 = 'z'.repeat(20), room = (b) => j('/api/rooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   R.reg = (await room({ code: 'ABCD', host: 'Sam <b>', drivers: 2, robot: '5829', key: K1 })).code;
@@ -122,6 +144,8 @@ const ok = R.seed.top.join() === 'David,891,true' && R.seed.n >= 10 && R.seedRep
   R.ace.rank === 1 && R.ace.key && !R.low.key && R.kept.improved === false && R.kept.best === 2000 && R.badKey === 403 && R.notRep === 400 && R.up === 200 && R.aceRep && R.fetched && R.missing === 404 &&
   R.logsNoKey === 404 && R.logsBadKey === 404 && R.logKinds.join() === 'new best,replay posted,replay refused,score kept,score refused' && R.cfg === '{"auto":"drive","stock":true,"mass":58.97,"rotCap":"bdriveb"}' &&
   R.viewers.join() === 'Seeder:David,Viewer x:Ace' && R.pro11.rank === 1 && R.pro11.key && R.acePruned && R.lateUp === 409 &&
+  R.allNoKey === 404 && R.allHasPublic && R.rmUp === 200 && R.rmRep && R.delNoKey === 404 && R.delStale === 409 && R.delNone === 404 && R.delBadBoard === 400 && R.rmStill &&
+  R.del.join() === '200,Remove Me,true' && R.rmGone && R.rmRepGone === 404 && R.delAgain === 404 && R.rmLog &&
   R.reg === 200 && JSON.stringify(R.list1) === '[["ABCD","Sam b",2,false]]' && JSON.stringify(R.list2) === '[["ABCD",3,true]]' && R.taken === 409 && R.afterBadDel === 1 && R.bad === 400 && R.afterDel === 0 && JSON.stringify(R.srv) === '[["SRVA",0,"https://quiet-moon-1234.trycloudflare.com"],["SRVB",1,null]]' &&
   R.turn.provider === null && R.admin === 200 && R.page === 'no-cache' && R.nosniff === 'nosniff' &&
   R.impNoKey === 404 && R.imp.join() === '200,1,1' && R.impAgain === 409 && R.impView &&

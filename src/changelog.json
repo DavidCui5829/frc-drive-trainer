@@ -3,7 +3,8 @@
   "date": "2026-11-25",
   "title": "Rooms keep time with a laggy player",
   "items": [
-   "Fixed a problem from yesterday's update: if one player's controls always reached the host very late (half a second or more), the whole online room could slowly fall behind and feel slow for everyone. The longer wait is now only for a short hiccup: a player who is late all the time gets the normal wait again, and no single player can hold the room back for longer than that."
+   "Fixed a problem from yesterday's update: if one player's controls always reached the host very late (half a second or more), the whole online room could slowly fall behind and feel slow for everyone. The longer wait is now only for a short hiccup: a player who is late all the time gets the normal wait again, and no single player can hold the room back for longer than that.",
+   "The site owner can now remove a single leaderboard entry, for example a name that should not be on the board. Its replay is removed with it."
   ]
  },
  {

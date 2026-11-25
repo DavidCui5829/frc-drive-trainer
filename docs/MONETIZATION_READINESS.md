@@ -68,8 +68,10 @@ Missing before money is involved:
    provider identities and the account itself (`route=delete` in `cf/auth.mjs`: POST, same origin, signed in). Leaderboard
    scores are saved under a typed driver name and were never part of the account, so they stay; a player who wants a
    score removed still needs the owner (see 4).
-4. **Moderation.** Usernames, leaderboard names and room names have no filter or report button, and the admin page can
-   delete robots but not leaderboard entries. Add an admin delete for scores/names at least.
+4. **Moderation.** Usernames, leaderboard names and room names have no filter or report button. Leaderboard entries: done
+   2026-11-25. The owner page's Leaderboard tab lists every entry of each board (search by driver or robot), and Remove
+   (asks twice) deletes the score and its recording and logs "score removed" (`DELETE /api/lb`, owner key; a driver's newer
+   best posted since the page loaded is not removed by mistake). Robots could already be removed there.
 5. **Upload terms.** The robot upload has no "I have the right to share this CAD" confirmation. Add one, with what the
    site may do with an upload.
 

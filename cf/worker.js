@@ -219,13 +219,35 @@ async function leaderboard(req, env, url) {
       await env.DB.prepare('INSERT INTO views (at, board, robot, name, ts, viewer) VALUES (?, ?, ?, ?, ?, ?)').bind(Date.now(), board, p[0], runName, +p[2] || 0, viewer).run().catch(() => {});
       return new Response(body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', ...CORS } });
     }
+    // every entry for the owner page (all=1, owner key), so any name the public boards can show can be found and removed
+    const every = !!q.get('all');
+    if (every && !(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
     const { all, top } = await ranked(env, board), rb = String(q.get('robot') || 'all');
     const { results: reps } = await env.DB.prepare('SELECT id FROM reps WHERE board = ?').bind(board).all(), have = new Set(reps.map(r => r.id));
-    const entries = all.filter(e => B.team || rb === 'all' || e.robot === rb).slice(0, 50).map(e => {
+    const entries = all.filter(e => B.team || rb === 'all' || e.robot === rb).slice(0, every ? Infinity : 50).map(e => {
       const id = repId(e.robot, e.name, e.ts), o = { value: e.value, robot: e.robot, name: e.name, ts: e.ts };
       return have.has(id) && top.has(id) ? { ...o, rep: id } : o;
     });
     return json({ board, entries });
+  }
+  // owner only: remove one entry (its score and its recording), e.g. a name that should not be on the board. The entry is
+  // named by board, robot and driver name, and its time: a driver's newer best posted since the owner page loaded is not
+  // removed by mistake (409, reload).
+  if (m === 'DELETE') {
+    if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
+    const board = String(q.get('board') || ''), robot = String(q.get('robot') || '').slice(0, 60), name = String(q.get('name') || '').slice(0, 80), ts = Number(q.get('ts'));
+    if (!BOARDS[board] || !robot || !name || !Number.isFinite(ts)) return json({ error: 'invalid entry' }, 400);
+    const row = await env.DB.prepare('SELECT name, value, ts FROM scores WHERE board = ? AND robot = ? AND lname = ?').bind(board, robot, name.toLowerCase()).first();
+    if (!row) return json({ error: 'no such entry' }, 404);
+    if (row.ts !== ts) return json({ error: 'this driver posted a newer score: reload' }, 409);
+    const id = repId(robot, row.name, row.ts), rep = await env.DB.prepare('SELECT src FROM reps WHERE board = ? AND id = ?').bind(board, id).first();
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM scores WHERE board = ? AND robot = ? AND lname = ? AND ts = ?').bind(board, robot, name.toLowerCase(), ts),
+      env.DB.prepare('DELETE FROM reps WHERE board = ? AND id = ?').bind(board, id),
+    ]);
+    if (rep && rep.src === 'kv') await env.REPLAYS.delete(`rep:${board}:${id}`).catch(() => {});
+    await logEv(env, { k: 'score removed', board, robot, name: row.name, value: row.value, ts: row.ts, rep: !!rep });
+    return json({ ok: true, removed: { board, robot, name: row.name, value: row.value, ts: row.ts, rep: !!rep } });
   }
   if (m === 'PUT') {
     if (tooMany(req, 'replay')) return json({ error: 'too many requests' }, 429);

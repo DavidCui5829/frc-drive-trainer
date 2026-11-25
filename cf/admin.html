@@ -7,7 +7,7 @@
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:14px 16px;border-bottom:1px solid var(--line);background:#0a120d;position:sticky;top:0;z-index:2}
 h1{margin:0;font-size:17px;color:var(--gold-2);letter-spacing:.02em}h1 small{color:var(--dim);font-weight:400;margin-left:8px;font-size:13px}
 nav{display:flex;flex-wrap:wrap;gap:6px}nav button{white-space:nowrap}nav button,.btn{background:transparent;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
-nav button[aria-selected=true]{background:var(--green);border-color:var(--green);color:#fff}.btn:hover,nav button:hover{color:var(--text)}
+nav button[aria-selected=true],.btn[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}.btn:hover,nav button:hover{color:var(--text)}
 .sp{flex:1}#st{color:var(--dim);font-size:12px}
 main{padding:16px;max-width:1200px;margin:0 auto}section[hidden]{display:none}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
@@ -38,7 +38,7 @@ h2{font-size:15px;margin:18px 0 8px;color:var(--gold)}a{color:var(--gold-2)}.emp
   <div class="two"><div><h2>Most watched runs</h2><div class="wrap"><table><thead><tr><th>Run</th><th>Robot</th><th class="num">Views</th><th>Viewers</th></tr></thead><tbody id="byRun"></tbody></table></div></div>
   <div><h2>Viewers</h2><div class="wrap"><table><thead><tr><th>Viewer</th><th class="num">Views</th><th>Last</th></tr></thead><tbody id="byViewer"></tbody></table></div></div></div>
   <h2>Every view</h2><div class="wrap"><table><thead><tr><th>When</th><th>Viewer</th><th>Watched</th><th>Robot</th><th>Run posted</th></tr></thead><tbody id="viewRows"></tbody></table></div></section>
-<section id="t-board" hidden><div id="boards"></div></section>
+<section id="t-board" hidden><div class="bar" id="lbBar" role="group" aria-label="Board"></div><div class="bar"><input id="lbq" placeholder="Search driver or robot…" aria-label="Search the board"></div><div id="boards"></div></section>
 <section id="t-robots" hidden><div class="cards" id="robCards"></div><div id="robots"></div></section>
 </main>
 <script>
@@ -69,13 +69,31 @@ function drawViews(){var V=D.views,byRun={},byV={};
   fill($('byViewer'),vw.map(function(x){return row([el('td',x[0]),num(x[1].n),el('td',ago(x[1].last))])}),3,'No viewers yet.');
   fill($('viewRows'),V.slice(0,800).map(function(v){return row([el('td',when(v.at)),el('td',v.viewer),el('td',v.run.name),el('td',v.run.robot),el('td',when(v.run.ts))])}),5,'No views yet.');
   var day=Date.now()-864e5;cards($('viewCards'),[['views, all time',V.length],['views, last 24 h',V.filter(function(v){return new Date(v.at)>day}).length],['different viewers',vw.length],['runs watched',runs.length]])}
-function drawBoards(){var box=$('boards');box.textContent='';var views={};D.views.forEach(function(v){var k=runKey(v.run);views[k]=(views[k]||0)+1});
-  ['5829','9995','mk5n'].forEach(function(robot){var E=(D.boards.match||[]).filter(function(e){return e.robot===robot}).slice(0,10);if(!E.length)return;
-    box.appendChild(el('h2','Practice match · '+(robot==='mk5n'?'MK5n':robot)));var w=el('div',null,'wrap'),t=document.createElement('table');
-    t.innerHTML='<thead><tr><th class="num">#</th><th>Driver</th><th class="num">Score</th><th>Posted</th><th>Replay</th><th class="num">Views</th></tr></thead>';var tb=document.createElement('tbody');
-    E.forEach(function(e,i){var rp;if(e.rep){rp=document.createElement('a');rp.href=PUB+'/?replay='+encodeURIComponent('match/'+e.rep).replace('%2F','/');rp.target='_blank';rp.rel='noopener';rp.textContent='Watch'}else rp=el('span','none','k bad');
-      tb.appendChild(row([num(i+1),el('td',e.name),num(e.value),el('td',when(e.ts)),rp,num(views[runKey(e)]||0)]))});
+// the boards: every entry of one board (owner key), ranked per robot as the game shows them, each with Remove (asks
+// twice; the score and its recording go, and the log keeps a "score removed" line)
+var BOARDS=[['match','Practice match'],['match2v0','2v0'],['match3v0','3v0'],['targets','Targets'],['gates','Gates'],['aim','Aim'],['snaps','Snaps'],['cycles','Cycles'],['calls','Calls']];D.board='match';
+function boardName(b){for(var i=0;i<BOARDS.length;i++)if(BOARDS[i][0]===b)return BOARDS[i][1];return b}
+function robotName(r){return String(r).split('+').map(function(x){return x==='mk5n'?'MK5n':x}).join(' + ')}
+function drawBoardBar(){var bar=$('lbBar');bar.textContent='';BOARDS.forEach(function(b){var x=btn(b[1],function(){D.board=b[0];loadBoard()});x.setAttribute('aria-pressed',String(D.board===b[0]));bar.appendChild(x)})}
+function boardUrl(b){return '/api/lb?board='+encodeURIComponent(b)+'&all=1'}
+function loadBoard(){drawBoardBar();$('st').textContent='loading…';var b=D.board;
+  return fetch(boardUrl(b),{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(!r.ok)throw new Error(String(r.status));return r.json()})
+    .then(function(d){D.boards[b]=d.entries||[];if(D.board===b)drawBoards();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){$('st').textContent='could not load: '+e.message})}
+function drawBoards(){drawBoardBar();var box=$('boards');box.textContent='';var views={};D.views.forEach(function(v){var k=runKey(v.run);views[k]=(views[k]||0)+1});
+  var b=D.board,team=/v0$/.test(b),E=D.boards[b]||[],q=($('lbq').value||'').trim().toLowerCase(),groups={},order=[];
+  if(!E.length){box.appendChild(el('p','No entries on this board yet.'));return}
+  E.forEach(function(e){var g=team?'*':e.robot;if(!groups[g]){groups[g]=[];order.push(g)}groups[g].push(e)});
+  order.forEach(function(g){var G=groups[g],shown=G.map(function(e,i){return [e,i+1]}).filter(function(x){return !q||x[0].name.toLowerCase().indexOf(q)>=0||robotName(x[0].robot).toLowerCase().indexOf(q)>=0});if(!shown.length)return;
+    box.appendChild(el('h2',boardName(b)+(team?'':' · '+robotName(g))+' · '+G.length+(G.length===1?' entry':' entries')));var w=el('div',null,'wrap'),t=document.createElement('table');
+    t.innerHTML='<thead><tr><th class="num">#</th><th>Driver</th>'+(team?'<th>Robots</th>':'')+'<th class="num">Score</th><th>Posted</th><th>Replay</th><th class="num">Views</th><th></th></tr></thead>';var tb=document.createElement('tbody');
+    shown.forEach(function(x){var e=x[0],rp;if(e.rep){rp=document.createElement('a');rp.href=PUB+'/?replay='+encodeURIComponent(b+'/'+e.rep).replace('%2F','/');rp.target='_blank';rp.rel='noopener';rp.textContent='Watch'}else rp=el('span','none','k bad');
+      var cells=[num(x[1]),el('td',e.name)];if(team)cells.push(el('td',robotName(e.robot)));cells.push(num(e.value),el('td',when(e.ts)),rp,num(views[runKey(e)]||0),removeBtn(b,e));tb.appendChild(row(cells))});
     t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
+function removeBtn(b,e){var td=el('td',null,'acts'),rm=btn('Remove',function(){if(!rm.dataset.sure){rm.dataset.sure='1';rm.textContent='Click again to remove';setTimeout(function(){delete rm.dataset.sure;rm.textContent='Remove'},4000);return}
+    $('st').textContent='removing…';fetch('/api/lb?'+new URLSearchParams({board:b,robot:e.robot,name:e.name,ts:String(e.ts)}),{method:'DELETE',cache:'no-store',headers:{'X-Admin-Key':key()}})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok)throw new Error(d.error||String(r.status));return loadBoard().then(function(){$('st').textContent='removed '+e.name+' ('+robotName(e.robot)+', '+e.value+') from '+boardName(b)})})})
+      .catch(function(err){$('st').textContent='could not remove: '+err.message})});
+  rm.setAttribute('aria-label','Remove '+e.name+' ('+robotName(e.robot)+') from '+boardName(b));td.appendChild(rm);return td}
 // community robots: waiting ones first; Test in sim opens the review link (the robot in test mode, even while pending)
 var KIND={turret:'turret shooter',dumper:'chassis-aimed shooter',none:'drive base'};
 function size(n){return n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'}
@@ -116,9 +134,9 @@ function drawRelay(d){var box=$('relay');box.hidden=false;var r=d&&d.relay;
   var end=r.end?new Date(r.end).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
   $('relayNote').textContent=(r.plan?r.plan.toLowerCase()+' plan':'')+(end?' · resets '+end:'')+' · about 0.1–0.2 GB per relayed player-hour; when it runs out, games use the slower Paris relay'}
 function load(){if(!key()){askKey('');return Promise.resolve()}$('keyForm').hidden=true;document.querySelector('main').hidden=false;$('st').textContent='loading…';
-  var j=function(u){return fetch(u,{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(r.status===404&&u.indexOf('board=')<0){var e=new Error('key');e.key=1;throw e}if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
+  var j=function(u){return fetch(u,{cache:'no-store',headers:{'X-Admin-Key':key()}}).then(function(r){if(r.status===404&&(u.indexOf('board=')<0||u.indexOf('all=1')>=0)){var e=new Error('key');e.key=1;throw e}if(!r.ok)throw new Error(u+' '+r.status);return r.json()})};
   j('/api/lb?relay=1').then(drawRelay).catch(function(){});
-  return Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j('/api/lb?board=match'),j('/api/robots?pending=1')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards.match=r[2].entries||[];D.robots=r[3].robots||[];
+  return Promise.all([j('/api/lb?logs=1'),j('/api/lb?views=1'),j(boardUrl(D.board)),j('/api/robots?pending=1')]).then(function(r){D.logs=r[0].logs||[];D.views=r[1].views||[];D.boards[D.board]=r[2].entries||[];D.robots=r[3].robots||[];
     var ks={};D.logs.forEach(function(e){ks[e.k]=1});var sel=$('kind'),cur=sel.value;sel.length=1;Object.keys(ks).sort().forEach(function(k){var o=el('option',k);o.value=k;sel.appendChild(o)});sel.value=cur;
     drawLog();drawViews();drawBoards();drawRobots();$('st').textContent='updated '+new Date().toLocaleTimeString()}).catch(function(e){if(e.key){try{sessionStorage.removeItem('dt-owner-key')}catch(x){}askKey('That key was not accepted.');return}$('st').textContent='could not load: '+e.message})}
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){document.querySelectorAll('nav button').forEach(function(x){x.setAttribute('aria-selected',x===b)});['log','views','board','robots'].forEach(function(t){$('t-'+t).hidden=t!==b.dataset.t})}});
@@ -127,5 +145,5 @@ $('impFile').onchange=function(){var f=this.files[0];this.value='';if(!f)return;
     .then(function(x){var d=x[1],msg=x[0]===200?'imported '+d.logs+' log entries and '+d.views+' views':x[0]===409?'old logs were already imported':'import failed: '+(d.error||x[0]);
       if(x[0]===200)load().then(function(){$('st').textContent=msg});else $('st').textContent=msg})
     .catch(function(e){$('st').textContent='import failed: '+e.message})};
-$('q').oninput=drawLog;$('kind').onchange=drawLog;$('re').onclick=load;load();
+$('q').oninput=drawLog;$('kind').onchange=drawLog;$('lbq').oninput=drawBoards;$('re').onclick=load;load();
 </script></body></html>
