@@ -12,6 +12,12 @@ they are not needed. Online AUTO stays manual.
 Also fixed: joining a rollback room saved the room's copy of the joiner's settings as the joiner's own (a single-player
 PathPlanner AUTO choice became "I drive" for good); `tests/roomsettings.mjs`, NETCODE_REWRITE "A room no longer changes".
 
+> **November 25, fuel re-runs (Claude):** Loose fuel runs only the checks of robots within reach (from each robot's
+current position), and the contact passes test a pair's distance before calling `fuelPair`. Same physics (every
+`fuelstep-bench` row ends in hash `4ad06167`); the fuel step fell from 28.1% to 23.5% of a six-robot re-run and the slow
+replay batches by 8-11%. The rollback history copy (`clone`, 14%) is now the largest single cost.
+[Details](NETCODE_REWRITE.md#cheaper-re-runs-of-moving-fuel-robot-checks-only-within-reach-the-pair-test-inline-november-25-2026).
+
 > **November 25, leaderboard (Claude):** The owner page removes a leaderboard entry (its score and its recording; owner
 key, logged as "score removed"; `cf.test.mjs`, `cfsite.mjs`). Online team scores (2v0, 3v0) now save from server rooms:
 the server room is the referee of record. Every driver's own page judges its run (Driver station view and stock settings

@@ -7,7 +7,8 @@
    "The site owner can now remove a single leaderboard entry, for example a name that should not be on the board. Its replay is removed with it.",
    "Joining someone's online room no longer changes your own saved settings. In the room your robot still uses the room's settings, as before, but your AUTO choice (such as your PathPlanner auto) and the drills' aim-assist setting are kept, and they are back when you leave.",
    "The version number at the bottom right of the home screen is now the date of the update (for example v2026.11.25), the same on the school-network copy and the main site. Before, the two showed different numbers for the same game.",
-   "Online team scores (2v0 and 3v0) now save from server rooms too. The server room saves the score under every driver's own name (it used to put its own name in place of one driver's, and never saved at all), and each driver's own page now checks its run: Driver station view and the real robot's settings for the whole match. Before, only the host's run was checked."
+   "Online team scores (2v0 and 3v0) now save from server rooms too. The server room saves the score under every driver's own name (it used to put its own name in place of one driver's, and never saved at all), and each driver's own page now checks its run: Driver station view and the real robot's settings for the whole match. Before, only the host's run was checked.",
+   "Online rooms do less work when they replay a moment to fit in a player's late controls: fuel that no robot can reach skips the robot checks, and fuel balls that are apart are passed over sooner. The fuel moves exactly as before. In a six-robot test room the fuel's part of the work fell by about a sixth, and the slowest catch-ups were 8 to 11% quicker."
   ]
  },
  {

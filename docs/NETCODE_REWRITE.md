@@ -1233,3 +1233,35 @@ The test drivers' settings matter: with `_mv: 2` and no mass, a page keeps the d
 rightly "changed from the real robot". A real driver's mass and inertia come from its robot (the `_mv` migration, or
 choosing the robot); `serverroomlb` starts its drivers that way. With real values, the robots in the room drive with
 them (58.97 kg for 5829, 57 kg for 9995, on the server and on both pages).
+
+### Cheaper re-runs of moving fuel: robot checks only within reach, the pair test inline (November 25, 2026)
+
+A CPU profile of `fuelstep-bench`'s room (six robots, 456 fuel, late controls: 137 rewinds and 521 replayed frames in 160)
+put the fuel step at 27.5-28.1% of the time, its own code at 13.8%. By line, inside the fuel step:
+- the contact passes' cell loops and `fuelPair` calls: about 38%; nearly half of `fuelPair`'s own time is its first line,
+  the distance test that rejects most neighbours;
+- the per-ball checks against the robots (bumpers, intake bodies, intake mouths): about 25%, most of them for fuel no
+  robot could touch.
+
+Two changes, with the same physics (every skipped call would have returned at its own first test, with no side effect):
+- Robot checks within reach. Each full fuel step takes, per robot, the largest of those checks' first tests (bumpers:
+  `radius2`; intake body: `appRadius2`; intake mouth: the corner of its box) plus 1 cm (`fuelTouchReach`). Each loose ball
+  then runs only the checks of robots within that distance of it, measured from where the robot is at that moment, and
+  measures again after anything moves it. Robots move a little during the fuel step (`impulsePair` moves both bodies), so a
+  coarse map built at its start could go stale; the distance from the robot's current position cannot. Moving intake parts
+  keep their own 1.3 m box test, and every check runs if an intake is not one of the robots.
+- `fuelPair`'s first test inline in the contact passes (`FUEL_PAIR_WAKE2` is its own expression, evaluated once). The
+  differences are exact negatives either way round, so the squared distance is the same number.
+
+`node tests/fuelstep-bench.mjs dist HEAD` (old and new fuel functions alternating in the same page): every row ended in the
+same state, hash `4ad06167`. Per simulated frame, before against after, two runs: 14.98 → 14.62 ms (−2.4%) and 14.74 →
+13.82 ms (−6.3%). The 95th-percentile replay batch: 131.5 → 121.2 ms (−7.9%) and 129.7 → 116.0 ms (−10.6%). Profiled again,
+the fuel step was 23.5% of the time (from 28.1%), its own code 11.7%; `circleVsBot` and `circleVsApp` left the top of the
+list, and the reach test costs 1.1%.
+
+Still the largest costs in a re-run: the state copy for the rollback history (`clone` in `src/net_snapshot.js`, 14.2%), the
+robots' physics (`stepSplit`, `physBot`, the field's depth lookups) and `stepHopper`. Not changed here.
+
+The fuel, intake and rollback tests of `run_all.sh` (38) passed except `rbsync`, on its clock bound only (a page's room
+clock more than 40 ms off the host's, set from pings before the match): 2 of 3 runs on this build, and 2 of 2 on the build
+without this change (`a3b0ad4`), with no mismatches in any run. It is not the fuel change; it was left as it is.

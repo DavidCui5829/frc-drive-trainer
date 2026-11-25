@@ -3369,6 +3369,21 @@ function fuelNearCell(x,y){const i=Math.min(FUEL_NEAR_NX-1,Math.max(0,Math.floor
 function fuelNearMap(bots){FUEL_NEAR.fill(0);for(let k=0;k<bots.length;k++){const b=bots[k],r=Math.sqrt(FUEL_BUMPERS[k].wake2);
   const i0=fuelNearCell(b.x-r,b.y-r),i1=fuelNearCell(b.x+r,b.y+r),x0=(i0/FUEL_NEAR_NY)|0,y0=i0%FUEL_NEAR_NY,x1=(i1/FUEL_NEAR_NY)|0,y1=i1%FUEL_NEAR_NY;
   for(let i=x0;i<=x1;i++)for(let j=y0;j<=y1;j++)FUEL_NEAR[i*FUEL_NEAR_NY+j]=1;}}
+// How far each robot's contact checks reach, for loose fuel (bit i = bots[i]): the largest of those checks' own first tests
+// (bumpers: radius2, intake body: appRadius2, intake mouth: the corner of its box) plus 1 cm. Fuel farther than that from
+// the robot's current position fails every one of them, so skipping them changes nothing. Robots move a little during the
+// fuel step (impulsePair moves both), so the distance is taken from where the robot is at that moment. Moving intake parts
+// keep their own box test. Without it (false: every check runs) when an intake is not one of the bots.
+const FUEL_TOUCH_R2=new Float64Array(16);
+function fuelTouchReach(bots,ins){if(bots.length>16)return false;
+  for(let k=0;k<bots.length;k++)FUEL_TOUCH_R2[k]=Math.sqrt(FUEL_BUMPERS[k].radius2);
+  for(const it of ins){it.bit=bots.indexOf(it.P);const live=it.mX1>0,body=it.appRadius2>0;if(!live&&!body)continue;if(it.bit<0)return false;
+    if(body)FUEL_TOUCH_R2[it.bit]=Math.max(FUEL_TOUCH_R2[it.bit],Math.sqrt(it.appRadius2));
+    if(live)FUEL_TOUCH_R2[it.bit]=Math.max(FUEL_TOUCH_R2[it.bit],Math.hypot(Math.max(Math.abs(it.mX0),Math.abs(it.mX1)),it.mHW));}
+  for(let k=0;k<bots.length;k++){const r=FUEL_TOUCH_R2[k]+0.01;FUEL_TOUCH_R2[k]=r*r;}
+  return true;}
+// fuelPair's own first test, as a constant (the same expression it evaluates on every call)
+const FUEL_PAIR_WAKE2=(2*BALL_R+0.02)**2;
 // Scratch membership is rebuilt at the start of EVERY pass, before any contact can wake a neighbour.
 // Mutable sleep timers cannot tell us whether that neighbour already had a turn in the current pass.
 let GWAKE=new Uint8Array(1024);
@@ -3505,6 +3520,8 @@ function stepBallsRebuilt(dt0,full){
     }
     fuelNearMap(bots);
   }
+  const cull=full&&fuelTouchReach(bots,ins),nb=bots.length,skip=(near,bit)=>cull&&!(near>>bit&1);
+  const touch=(x,y)=>{if(!cull)return 0;let m=0;for(let k=0;k<nb;k++){const b=bots[k],dx=x-b.x,dy=y-b.y;if(dx*dx+dy*dy<=FUEL_TOUCH_R2[k])m|=1<<k;}return m;};
   for(const o of balls){
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop){airVsBots(o,pz,bots,tops,ins,dt0);if(o.st==='air')airRecoverFuel(o,ins);}
       if(o.st==='air'&&o.vz<=0.5&&o.z<0.55&&!o.inHub)airOnFloorFuel(o);continue;}
@@ -3531,21 +3548,22 @@ function stepBallsRebuilt(dt0,full){
     const cor=FM==='rebuilt'&&corralStep(o);
     const wallX=o.x,wallY=o.y,wallHit=floorWalls(o,cor,sd,o.wg?FUEL_WALL_GIVE:0);if(o.wg&&!cor)fuelWallRelax(o,dt,sd);   // only fuel a robot pushed into the wall stays in it (fuel rolling into the wall bounces off the face)
     // intake: fuel in the mouth is grabbed by the spinning rollers and pulled in, not bumped away by the intake frame
-    let inMouth=null,got=false;
-    for(const it of openMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    let inMouth=null,got=false,near=touch(o.x,o.y);
+    for(const it of openMouths){if(skip(near,it.bit))continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){inMouth=it;if(it.c)useCtx(it.c);intakeLooseContact(o);
         if(intakeCapture(o,ly))got=true;else RS.full=RS.held+RS.intakeQ.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3;
         if(SPLIT)useCtx(SPLIT.c[0]);break;}}
-    if(got)continue;
+    if(got)continue;if(inMouth)near=touch(o.x,o.y);   // the rollers' contact may have moved it
     // a full robot's rollers still spin: fuel under the intake (between the bumper and the front roller) is rolled back out
     // of the front, instead of lying there inside the intake (9128: it sat under the slid-out hopper's front)
-    if(!inMouth)for(const it of fullMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    if(!inMouth)for(const it of fullMouths){if(skip(near,it.bit))continue;const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){const rvx=o.vx-P.vx,rvy=o.vy-P.vy,vf=rvx*it.pc+rvy*it.ps;if(vf<1.2){const k=Math.min(1.2-vf,8*dt);o.vx+=it.pc*k;o.vy+=it.ps*k;o.rvx=o.vx;o.rvy=o.vy;}o.sl=0;break;}}
-    for(const it of movers)if(it!==inMouth&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){
+    for(const it of movers)if(it!==inMouth&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){near=-1;
       if(it.state.cadContacts?.length)airVsCAD(o,it,dt);else movingIntakeFuel(o,it,dt);const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z>floor+.002)o.st='air';else if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}}
     if(o.st==='air')continue; // a lifted fuel now uses the 3D contacts, rather than a second floor-only bumper impulse
-    for(let i=0;i<bots.length;i++){const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
-    for(const it of intakeBodies){if(inMouth===it)continue;const P=it.P,r=circleVsApp(P,o.x,o.y,BALL_R,it);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}
+    if(near<0)near=touch(o.x,o.y);   // a moving intake part may have moved it
+    if(!cull||near){for(let i=0;i<bots.length;i++){if(skip(near,i))continue;const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r){impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);near=touch(o.x,o.y);}}
+      for(const it of intakeBodies){if(inMouth===it||skip(near,it.bit))continue;const P=it.P,r=circleVsApp(P,o.x,o.y,BALL_R,it);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;near=touch(o.x,o.y);}}}
     // the walls win over a robot's push, after a little give: a robot or an intake can press fuel up to 3 cm into the
     // perimeter (FUEL_WALL_GIVE, never further and never out of the field), and it eases back out once let go. Pressed that
     // far, the fuel is a solid block for the robot: it squeezes 3 cm (foam) and then holds the robot off
@@ -3565,7 +3583,8 @@ function stepBallsRebuilt(dt0,full){
       for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>FUEL_DEEP)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
-          for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]];
+          for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]],ex=a.x-c.x,ey=a.y-c.y,e2=ex*ex+ey*ey;
+            if(e2>=R2&&e2>=FUEL_PAIR_WAKE2)continue;   // fuelPair would return false at its first test (the same numbers either way round)
             if(q<p?fuelPair(c,a,pass,R2):fuelPair(a,c,pass,R2))separated=true;}}}
       if(separated)fuelPileBumpers(bots,sd);else if(!FUEL_WOKE)break;   // nothing moved or woke: the next pass would do the same nothing
     }
