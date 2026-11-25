@@ -34,6 +34,8 @@ Later on November 24 (`NETCODE_REWRITE.md`, "Test links that reordered messages�
   (`fuelstep-bench.mjs`) gives the same checksum and 9.6% less time per simulated frame.
 - A mismatch whose two checkpoints agree value for value (seen once, in 1 of 20 runs, not reproduced) now gets a structural
   report (`netRoomWireDiff`); rbsync's `RB_DIFFDIR` saves both checkpoints. [Details](NETCODE_REWRITE.md#drivers-still-sending-packets-cheaper-fuel-re-runs-a-clearer-mismatch-report-november-24-2026).
+- Those three passed the full suite (231 of 231, Firefox and WebKit checks included) and are deployed: `main` `a748e76`,
+  Vercel build `8de4175e19e7`, Cloudflare `e3d06f5c6e55`. Both sites run the same code (`SIMCODE` `91c3e7a2bda8`).
 **Vercel from a cloud session:** the environment has an `api.vercel.com` network secret (team-scoped token); deploy
 `dist/vercel-cf` with `npx vercel deploy --prod --yes --token placeholder0000000000000000` (the proxy swaps in the real
 token). Link first by writing `dist/vercel-cf/.vercel/project.json` (`{"projectId":…,"orgId":…}`, both from the Vercel
@@ -285,3 +287,7 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    - Ten plain runs: all passed; two had a natural 50 ms host stall, with 3 frames left out per joiner.
    Neither version of the test notices a joiner drawing with no buffer or with its clock moved 150 ms: on this local
    link both still look smooth.
+6. The Cloudflare copy's version label (bottom right of the home screen) reads `v1.1`, while Vercel's reads `v1.93`
+   (seen 2026-11-25 on `a748e76`). `build.py` numbers the version with `git rev-list --count HEAD`, and Cloudflare's build
+   checkout holds a single commit. The code is the same (`SIMCODE` matches); only the label and the build id differ.
+   Not fixed.

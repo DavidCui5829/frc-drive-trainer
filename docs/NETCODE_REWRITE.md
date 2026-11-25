@@ -1124,3 +1124,11 @@ the checksum) and names the key, for example `s.b host=same object as s.a here=o
 `RB_DIFFDIR=dir` saves both checkpoints of a page's first mismatch. It did not happen again in 19 further runs of this
 change or in 12 runs of `main`, so the cause is unknown; the next one will show it.
 
+**Tests and deployment.** The full suite on this change (`881e1fb`, build `9bda6025e610`) passed 231 of 231 checks.
+Firefox and WebKit were installed for this run, so `netxengine` ("room physics identical in chromium, firefox, webkit
+over 200 frames") and `rbengines` ran and passed instead of skipping. `main` had gained two commits meanwhile (notes and
+`stressroom.mjs` only). After the rebase, `stressroom`, `netroomdeadline` and `netstate` passed again on the deployed
+build. Deployed as `a748e76`: Vercel serves build `8de4175e19e7` and Cloudflare `e3d06f5c6e55`. Both have the same code
+(`SIMCODE` `91c3e7a2bda8`) and differ only in the version label (HANDOFF open item 6). Both loaded in headless Chromium
+with no page errors.
+
