@@ -158,11 +158,15 @@ src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>\n<script>\n(()=>{\n
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]
 tags = [{'id': t['id'], 'c': [round(v, 4) for v in t['c']], 'ext': [round(v, 4) for v in t['ext']], 'thin': t['thin']} for t in fj['tags']]
-# version shown on the home screen: 1.<number of commits> (so every pushed change gets a new number), and the build date
+# version shown on the home screen: the date of the commit this page is built from (UTC), as 2026.11.25; the build id shown
+# next to it tells two builds of one day apart. The old 1.<number of commits> depended on how much history the build
+# machine had downloaded: Cloudflare builds from a one-commit checkout (v1.1), a cloud session from about a hundred (v1.95).
+# Built from the same commit, both sites now serve the same page (the same build id too). No git: no version ('dev').
 import subprocess as _sp, datetime as _dt
-try: _count = _sp.run(['git', 'rev-list', '--count', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip() or '0'
-except Exception: _count = '0'
-VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
+try: _ct = int(_sp.run(['git', 'log', '-1', '--format=%ct'], cwd=ROOT, capture_output=True, text=True).stdout.strip())
+except Exception: _ct = 0
+_day = _dt.datetime.fromtimestamp(_ct, _dt.timezone.utc) if _ct else None
+VERSION = {'v': _day.strftime('%Y.%m.%d') if _day else '', 'date': (_day or _dt.datetime.now(_dt.timezone.utc)).strftime('%Y-%m-%d')}
 # the What's new page: src/changelog.json, newest first (add an entry with every deployed change)
 CHANGELOG = json.load(open(os.path.join(ROOT, 'src', 'changelog.json'), encoding='utf-8'))
 fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'

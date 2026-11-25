@@ -315,7 +315,6 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    - Ten plain runs: all passed; two had a natural 50 ms host stall, with 3 frames left out per joiner.
    Neither version of the test notices a joiner drawing with no buffer or with its clock moved 150 ms: on this local
    link both still look smooth.
-6. The Cloudflare copy's version label (bottom right of the home screen) reads `v1.1`, while Vercel's reads `v1.93`
-   (seen 2026-11-25 on `a748e76`). `build.py` numbers the version with `git rev-list --count HEAD`, and Cloudflare's build
-   checkout holds a single commit. The code is the same (`SIMCODE` matches); only the label and the build id differ.
-   Not fixed.
+6. Fixed 2026-11-25: the version label is the date of the commit the page is built from (`build.py`), so both sites
+   show the same one and serve the same page (same build id). It used to count commits, which depends on the build
+   machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.
