@@ -5,9 +5,10 @@ for a driver counts too. The jittery-link check (`J1_LAG=300-900 J1_RX_LAG=800 r
 The November 22 "shared-frame check" failures were a test artifact (a page in the middle of a replay had no settled frames
 to hash); `rbvariants` and `rbroom` now take the snapshot again.
 [Details](NETCODE_REWRITE.md#a-late-driver-can-no-longer-hold-the-room-behind-the-clock-november-25-2026).
-The owner's queue for the rest of November 25, most impact first: PathPlanner autos in online matches, deleting
-leaderboard entries from the admin page, cheaper re-runs for moving fuel, the server room as referee of record, one
-version label on both sites, and deleting merged branches.
+The owner's queue for the rest of November 25, most impact first: deleting leaderboard entries from the admin page,
+cheaper re-runs for moving fuel, the server room as referee of record (all three with another session), one version
+label on both sites, and deleting merged branches. PathPlanner autos in online matches were dropped: the owner said
+they are not needed. Online AUTO stays manual.
 
 > **November 25, test reliability (Claude):** Full suite on `main` `ae3a956` (the late-joiner work and the `stressroom`
 fix): 228 of 231 passed, `netxengine` and `rbengines` skipped themselves (no Firefox or WebKit in that environment), and
