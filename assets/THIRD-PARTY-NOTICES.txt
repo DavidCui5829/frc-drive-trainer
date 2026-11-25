@@ -3,7 +3,7 @@
 The simulator uses the open-source software and fonts below. Each is used under its own license, reproduced here.
 
 FIRST(R), FIRST(R) Robotics Competition and FRC(R) are trademarks of FIRST (For Inspiration and Recognition of Science
-and Technology), as is the name of its 2026 game. This simulator is a team project of FRC 5829 AwtyBots. It is not
+and Technology), as are the names of its 2025 and 2026 games (REEFSCAPE and REBUILT). This simulator is a team project of FRC 5829 AwtyBots. It is not
 affiliated with, sponsored by or endorsed by FIRST.
 
 ==============================================================================

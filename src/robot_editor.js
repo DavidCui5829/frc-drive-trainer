@@ -99,7 +99,8 @@ const CSS=`#scr-rimport .ri-grid{display:grid;grid-template-columns:minmax(0,1.2
 function buildScreen(){if($('scr-rimport'))return;
   const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);
   const sec=document.createElement('section');sec.className='mscr';sec.id='scr-rimport';sec.hidden=true;
-  sec.innerHTML=`<header class="mbar">Drive Trainer<span>2026 Rebuilt</span></header><h2 class="mh" id="riTitle">Import robot</h2>
+  const reef=typeof FM!=='undefined'&&FM==='reefscape';   // REEFSCAPE page: imported robots drive as their drive base for now
+  sec.innerHTML=`<header class="mbar">Drive Trainer<span>${reef?'2025 Reefscape':'2026 Rebuilt'}</span></header><h2 class="mh" id="riTitle">Import robot</h2>${reef?'<p class="mhint" id="riReefNote">On REEFSCAPE an imported robot drives as its drive base; mechanisms work on REBUILT.</p>':''}
     <div class="sx-tabs ri-steps" id="riSteps" role="tablist">${STEPS.map((s,i)=>`<button role="tab" data-i="${i}">${i+1} · ${s}</button>`).join('')}</div>
     <div class="ri-grid"><div class="ri-left"><div class="ri-view"><canvas id="riCv" width="640" height="480" aria-label="Robot preview: drag to turn, wheel to zoom"></canvas><div class="ri-cap" id="riCap">Drag to turn · wheel to zoom · gold arrow = front</div></div><div class="mhint" id="riStatus" role="status"></div></div>
     <div class="ri-panel" id="riPanel"></div></div>

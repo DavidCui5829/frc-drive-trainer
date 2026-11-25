@@ -36,3 +36,13 @@
  #menu #scr-drills>.elastic-status .input-hint{display:none}
 }
 @media(prefers-reduced-motion:reduce){#menu #scr-drills .dcard{transition:none}}
+/* REEFSCAPE pages only (html[data-game=reefscape]): REBUILT drills stay listed but read as unavailable. */
+html[data-game=reefscape] #menu #scr-drills .drills-not-yet{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:0;padding:16px;border:1px solid rgba(182,207,255,.28);border-radius:12px;background:rgba(28,75,143,.24)}
+html[data-game=reefscape] #menu #scr-drills .drills-not-yet p{margin:0;flex:1 1 32ch;font:500 14px/1.5 Inter,"Segoe UI",sans-serif;color:#f4f7ff}
+html[data-game=reefscape] #menu #scr-drills .drills-not-yet button{flex:none;min-height:40px;padding:8px 16px;border:1px solid rgba(255,255,255,.24);border-radius:6px;background:#1c4b8f;color:#f4f7ff;font:600 13px/1.4 Inter,"Segoe UI",sans-serif;cursor:pointer}
+html[data-game=reefscape] #menu #scr-drills .drills-not-yet button:hover{background:#245aa8}
+html[data-game=reefscape] #menu #scr-drills .drills-not-yet button:focus-visible,html[data-game=reefscape] #menu #scr-drills .drills-not-yet button.gpf{outline:2px solid #b6cfff;outline-offset:2px}
+html[data-game=reefscape] #menu #scr-drills .dcard[aria-disabled=true]{opacity:.56;cursor:not-allowed}
+html[data-game=reefscape] #menu #scr-drills .dcard[aria-disabled=true]:hover{background:transparent}
+html[data-game=reefscape] #menu #scr-drills .dcard[aria-disabled=true]>.drill-start{text-decoration:none}
+html[data-game=reefscape] #menu #scr-drills .elastic-tabs button[aria-disabled=true]{opacity:.56}

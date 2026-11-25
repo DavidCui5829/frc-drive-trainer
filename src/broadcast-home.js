@@ -3,7 +3,8 @@ home.classList.add('broadcast-home');
 home.querySelector('.home-title')?.remove();
 const broadcastHero=document.createElement('section');broadcastHero.className='broadcast-hero';
 broadcastHero.setAttribute('aria-labelledby','broadcastHomeTitle');
-broadcastHero.innerHTML='<h1 id="broadcastHomeTitle">Drive Trainer<span aria-hidden="true">.</span></h1><p class="home-season">REBUILT / 2026</p>';
+broadcastHero.innerHTML='<h1 id="broadcastHomeTitle">Drive Trainer<span aria-hidden="true">.</span></h1><p class="home-season">'+(FM==='reefscape'?'REEFSCAPE / 2025':'REBUILT / 2026')+'</p>'
+  +(FM==='reefscape'?'<p class="home-season home-season-note">Free drive preview. Scoring is on the way.</p>':'');
 home.querySelector('.home-main').prepend(broadcastHero);
 // Original CAD assemblies, rendered once by tools/capture-home-robots.mjs. No menu WebGL scene.
 const homeArtwork=document.createElement('div');homeArtwork.className='home-artwork';homeArtwork.setAttribute('aria-hidden','true');

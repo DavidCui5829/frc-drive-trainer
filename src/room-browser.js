@@ -44,6 +44,8 @@ function renderRoomBrowser(){
  if(before&&window.MultiplayerUI?.animateCard)window.MultiplayerUI.animateCard(before,onlineCard);
 }
 async function refreshRoomBrowser(){
+ // REEFSCAPE has no online rooms yet and its Online card hides this list, so it never fetches the directory.
+ if(typeof FM!=='undefined'&&FM==='reefscape')return;
  if(roomBrowserLoading)return;roomBrowserRefreshAt=Date.now();const focusedRoom=document.activeElement?.dataset?.roomCode;roomBrowserLoading=true;renderRoomBrowser();const sequence=++ROOMS.seq;
  try{const response=await fetch(ROOMS_URL,{cache:'no-store'});if(!response.ok)throw Error('Room directory unavailable');const result=await response.json();if(sequence!==ROOMS.seq)return;ROOMS.list=publicDirectoryRooms(result.rooms);ROOMS.at=Date.now();ROOMS.err=false;}
  catch(error){if(sequence===ROOMS.seq){ROOMS.err=true;ROOMS.list=null;}}

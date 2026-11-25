@@ -45,6 +45,9 @@ FILES = {
     'a_result':  ('audio/match_result.mp3', 'audio/mpeg'),    # right before the results screen
 }
 
+# REEFSCAPE field (FIRST's official 2025 CAD, pipeline/REEFSCAPE_FIELD.md): only fetched on a REEFSCAPE page
+for _k, _f, _mt in [('field_reef', 'field_reef.glb', 'model/gltf-binary'), ('fieldmap_reef', 'fieldmap_reef.png', 'image/png'), ('fieldtop_reef', 'fieldtop_reef.png', 'image/png')]:
+    if os.path.exists(os.path.join(A, _f)): FILES[_k] = (_f, _mt)
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
     # Use the authentic green/gold artwork supplied by AwtyBots.
@@ -83,6 +86,13 @@ src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 
 src = open(SRC, encoding='utf-8').read()
 src = src.replace('/*__NET_ROLLBACK_ROOM__*/', open(os.path.join(ROOT, 'src', 'net_rollback_room.js'), encoding='utf-8').read())
+# FRC 2025 REEFSCAPE (src/games/reefscape/, in this order): spliced inside the main script right after FM is fixed, so it
+# sees the sim's globals. It shifts the main script's later line numbers by REEF_LINES in a syntax error message.
+REEF_FILES = ['field.js', 'pieces.js']
+reef_js = '\n'.join(open(os.path.join(ROOT, 'src', 'games', 'reefscape', f), encoding='utf-8').read() for f in REEF_FILES)
+assert src.count('/*__GAME_REEFSCAPE__*/') == 1
+REEF_LINES = reef_js.count('\n')
+src = src.replace('/*__GAME_REEFSCAPE__*/', reef_js)
 menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
 menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css', 'workspace-ui.css', 'screen-news.css', 'home-input.css', 'builder-layout.css', 'static-home.css']
 menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', 'lan-card.css']
@@ -90,7 +100,10 @@ menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css
 menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
 menu_styles += ['broadcast-home.css']
-src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
+menu_css = '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles)
+MENU_LINES = menu_css.count('\n')   # the menu CSS goes into <style>: subtracted from the line numbers of the scripts after it
+MENU_AT = src.index('/* __MENU_STYLES__ */')   # scripts before this point (the pre-paint game flag) are not shifted
+src = src.replace('/* __MENU_STYLES__ */', menu_css)
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-carpet.js'), encoding='utf-8').read()
@@ -133,16 +146,16 @@ assert src.count('window.ASSETS=__ASSETS__;') == 1
 # off the rest of a line) stops the build here instead of shipping a page that never finishes loading
 import re, subprocess, tempfile
 for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
-    line0 = src.count('\n', 0, m.start(1))
+    line0 = src.count('\n', 0, m.start(1)) - (MENU_LINES if m.start(1) > MENU_AT else 0)
     with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f:
         f.write('\n' * line0 + m.group(1))   # padded so error line numbers match src/sim_src.html
     r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
     os.unlink(f.name)
     if r.returncode:
-        raise SystemExit('build stopped: script error in src/sim_src.html\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
+        raise SystemExit('build stopped: script error in src/sim_src.html (lines after the __GAME_REEFSCAPE__ marker are shifted by ' + str(REEF_LINES) + ')\n' + r.stderr.replace(f.name, 'src/sim_src.html'))
 # the same for the server functions and the tests (a broken test or API file fails here, not halfway through a run)
 import glob
-for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'src', '*.mjs')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
+for js in sorted(glob.glob(os.path.join(ROOT, 'src', '*.js')) + glob.glob(os.path.join(ROOT, 'src', '*.mjs')) + glob.glob(os.path.join(ROOT, 'src', 'games', '*', '*.js')) + glob.glob(os.path.join(ROOT, 'deploy', 'api', '*.js')) + glob.glob(os.path.join(ROOT, 'cf', '*.js')) + glob.glob(os.path.join(ROOT, 'tests', '*.mjs')) + glob.glob(os.path.join(ROOT, 'tests', 'api', '*.cjs'))):
     r = subprocess.run(['node', '--check', js], capture_output=True, text=True)
     if r.returncode:
         raise SystemExit('build stopped: script error in ' + os.path.relpath(js, ROOT) + '\n' + r.stderr)
@@ -165,7 +178,10 @@ except Exception: _count = '0'
 VERSION = {'v': '1.' + _count, 'date': _dt.datetime.now(_dt.timezone.utc).strftime('%Y-%m-%d')}
 # the What's new page: src/changelog.json, newest first (add an entry with every deployed change)
 CHANGELOG = json.load(open(os.path.join(ROOT, 'src', 'changelog.json'), encoding='utf-8'))
-fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+# REEFSCAPE field data (assets/field_reef.json, CAD coordinates; src/games/reefscape/field.js converts): only when built
+REEF_JSON = os.path.join(A, 'field_reef.json')
+reefdata = ('window.FIELDDATA_REEF=' + json.dumps(json.load(open(REEF_JSON, encoding='utf-8')), separators=(',', ':')) + ';') if os.path.exists(REEF_JSON) else ''
+fielddata = reefdata + 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
 # first: deterministic Math.sin/Math.cos for the simulation (rollback pages on different Chrome versions compute the same bits)
 fielddata += open(os.path.join(ROOT, 'src', 'sim_math.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()

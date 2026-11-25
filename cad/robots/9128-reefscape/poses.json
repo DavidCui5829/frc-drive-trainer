@@ -1,0 +1,67 @@
+{
+  "robot": "9128-reefscape",
+  "description": "FRC 9128's 2025 REEFSCAPE robot, a clone of 4414 HighTide. Onshape document '4414 2025 clone'.",
+  "recorded": "2026-11-24",
+  "source": "Onshape web viewer, anonymous link session (view only). Values read from each mate's own dialog (double-click the mate in the assembly list; the dialog opens read-only) with the Configuration panel set to each option. See SOURCE.md.",
+  "climb": "none. luq (2026-11-24): this robot has no climber; no climb pose is recorded.",
+  "usage": "Scoring positions come from the 'block' (block-CAD / simplified) assembly and are to be applied to the full 'top level assembly' export, which was exported once in its default state.",
+  "units": "Values copied exactly as Onshape shows them (inches, degrees).",
+  "elements": {
+    "block": {
+      "elementId": "2cf212fcf9594f0cd21dae55",
+      "role": "block-CAD assembly holding the scoring positions",
+      "configurationInputs": [
+        {
+          "name": "Configuration",
+          "type": "enum (list)",
+          "shownAsDefaultOnOpen": "L4",
+          "options": ["Stow", "Coral Ground Intake", "L4", "L3", "L2", "L1", "Algae Ground Intake", "Net Scoring", "Free"]
+        }
+      ],
+      "instances": ["Origin Cube <1>", "drivetrain <1>", "bumper <1>", "intake pivot forearm <1>", "intake pivot bicep <1>", "intake pivot gearbox <1>", "intake <1>", "intake floating roller <1>", "indexer <1>", "elevator stage 0 <1>", "elevator stage 1 <1>", "elevator carriage <1>", "end effector <1>", "CORAL (GE-25500) <1>", "ALGAE (GE-25501) <1>", "Reef <1>", "Barge <1>"],
+      "mates": {
+        "Intake Pivot": {"type": "Revolute", "offset": true, "offsetZ": "-0.1875 in", "rotateAboutX": "0 deg", "limits": "configured (min/max below)", "joint": "ground intake pivot"},
+        "Arm Revolute": {"type": "Revolute", "offset": true, "offsetZ": "-0.25 in", "rotateAboutX": "0 deg", "limits": "configured (min/max below)", "joint": "end-effector arm pivot on the elevator carriage"},
+        "Stage 1 Slider": {"type": "Slider (axis Z)", "offset": false, "limits": "configured (min/max below)", "joint": "elevator stage 1 travel"},
+        "Carriage Slider": {"type": "Slider", "offset": false, "limits": "none", "joint": "elevator carriage travel on stage 1; driven by Linear 1"},
+        "Linear 1": {"type": "Linear relation", "relationRatio": "1", "reverseDirection": true, "note": "couples Carriage Slider to Stage 1 Slider (cascade: carriage moves the same distance again relative to stage 1)"},
+        "Revolute 1": {"type": "Revolute", "offset": true, "offsetZ": "-0.8125 in", "rotateAboutX": "0 deg", "limits": "none", "note": "not configured"},
+        "Revolute 2": {"type": "Revolute", "offset": false, "limits": "none", "note": "not configured"},
+        "Revolute 4": {"type": "Revolute", "offset": false, "limits": "none", "note": "not configured"},
+        "Floating Roller": {"type": "Fastened", "offset": false},
+        "Coral": {"type": "Fastened", "offset": true, "offsetXYZ": ["0 in", "0 in", "1 in"], "rotateAboutX": "0 deg", "note": "game piece held in end effector; same in L3 and L4 (read)"},
+        "Algae": {"type": "Fastened", "offset": true, "rotateAboutX": "0 deg", "offsetXYZByConfiguration": {"Algae Ground Intake": ["0 in", "9.5 in", "0 in"], "Net Scoring": ["0 in", "8 in", "0 in"]}},
+        "Reef": {"type": "Fastened", "offset": true, "offsetXYZ": ["-6.5 in", "17.25 in", "0 in"], "rotateAboutX": "0 deg", "note": "places a REEF relative to the robot; identical in L1, L2, L3 and L4 (read in each)"},
+        "Barge": {"type": "Fastened", "offset": true, "offsetXYZ": ["50 in", "-34 in", "0 in"], "rotateAboutX": "0 deg", "note": "read in Net Scoring"}
+      },
+      "notRead": "fixed stuff and Fastened 1 dialogs were not opened (fixed/fastening mates, not configured).",
+      "poses": {
+        "Stow":                {"Intake Pivot": "137.749079 deg", "Arm Revolute": "160 deg",    "Stage 1 Slider": "-0.375 in", "suppressed": ["ALGAE (GE-25501) <1>", "Reef <1>", "Barge <1>", "Algae", "Reef", "Barge"]},
+        "Coral Ground Intake": {"Intake Pivot": "0 deg",          "Arm Revolute": "0 deg",      "Stage 1 Slider": "-4.3 in",   "suppressed": ["CORAL (GE-25500) <1>", "ALGAE (GE-25501) <1>", "Reef <1>", "Barge <1>", "Coral", "Algae", "Reef", "Barge"]},
+        "L4":                  {"Intake Pivot": "0 deg",          "Arm Revolute": "105 deg",    "Stage 1 Slider": "-25.5 in",  "suppressed": ["ALGAE (GE-25501) <1>", "Barge <1>", "Algae", "Barge"]},
+        "L3":                  {"Intake Pivot": "0 deg",          "Arm Revolute": "120.75 deg", "Stage 1 Slider": "-10.875 in","suppressed": ["ALGAE (GE-25501) <1>", "Barge <1>", "Algae", "Barge"]},
+        "L2":                  {"Intake Pivot": "0 deg",          "Arm Revolute": "127.5 deg",  "Stage 1 Slider": "-2 in",     "suppressed": ["ALGAE (GE-25501) <1>", "Barge <1>", "Algae", "Barge"]},
+        "L1":                  {"Intake Pivot": "0 deg",          "Arm Revolute": "100.25 deg", "Stage 1 Slider": "-0.375 in", "suppressed": ["ALGAE (GE-25501) <1>", "Barge <1>", "Algae", "Barge"]},
+        "Algae Ground Intake": {"Intake Pivot": "0 deg",          "Arm Revolute": "62.85 deg",  "Stage 1 Slider": "-0.375 in", "suppressed": ["CORAL (GE-25500) <1>", "Reef <1>", "Barge <1>", "Coral", "Reef", "Barge"]},
+        "Net Scoring":         {"Intake Pivot": "0 deg",          "Arm Revolute": "145.75 deg", "Stage 1 Slider": "-27 in",    "suppressed": ["CORAL (GE-25500) <1>", "Reef <1>", "Coral", "Reef"]},
+        "Free":                {"Intake Pivot": "min 0 deg / max 137.749079 deg", "Arm Revolute": "No minimum / No maximum", "Stage 1 Slider": "min -27 in / max -0.375 in", "suppressed": ["CORAL (GE-25500) <1>", "ALGAE (GE-25501) <1>", "Reef <1>", "Barge <1>", "Coral", "Algae", "Reef", "Barge"]}
+      },
+      "poseNotes": [
+        "Each configured mate has Limits ticked; in every option except Free the minimum equals the maximum, so the value shown is the locked joint position (both min and max were read and are equal).",
+        "Free shows the travel ranges: intake 0 to 137.749079 deg, stage 1 from -27 in to -0.375 in, arm unlimited.",
+        "Carriage travel is not configured directly: Linear 1 (ratio 1, reversed) makes the carriage move the same distance again relative to stage 1, so carriage travel above stow is about twice the stage 1 travel.",
+        "No coral station, processor, reef-algae (low/high) or climb option exists in this document."
+      ]
+    },
+    "top level assembly": {
+      "elementId": "905c4a9f8302c3f5e844a961",
+      "role": "full robot; exported once in its default state",
+      "configurationInputs": [
+        {"name": "battery and bumpers", "type": "boolean (checkbox)", "shownAsDefaultOnOpen": true}
+      ],
+      "instances": ["bumpers <1>", "drivetrain <1>", "intake top level assembly <1>", "indexer <1>", "end effector <1>", "elevator top level assembly <1>"],
+      "mates": ["Fastened 1", "Fastened 2", "Fastened 3", "Fastened 4", "Fastened 5", "Revolute 1"],
+      "note": "Revolute 1 (arm) dialog could not be read: the heavy page stopped rendering. Its default arm angle must be measured from the export before applying the block poses."
+    }
+  }
+}

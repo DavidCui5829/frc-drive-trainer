@@ -1,0 +1,2003 @@
+{
+ "robot": "9128 2025 REEFSCAPE (a clone of 4414 HighTide's 2025 robot; Onshape \"4414 2025 clone\")",
+ "generated": "2026-11-24",
+ "status": "One Onshape GLB export of the full 'top level assembly' in its default state (work/cad/9128-reefscape/9128_reefscape_default.glb, git-ignored). Every pose comes from the block-CAD assembly's mate values (poses.json), applied to that mesh with the kinematics measured here. No climber (luq, 2026-11-24). The export contains NO bumpers: see geometry.bumpers.",
+ "units": {
+  "length": "m",
+  "angle": "deg"
+ },
+ "frame": {
+  "name": "robot",
+  "x": "forward = the ground-intake side (GLB +Z). Scoring (reef, net, algae pickup) happens over the REAR (-x).",
+  "y": "left (GLB +X; the elevator is on the left side, the battery on the right)",
+  "z": "up",
+  "origin": "centre of the frame footprint, on the floor (bellypan and frame rails are centred on it; wheel tread bottoms at z = 0.000)",
+  "fromGlb": "robot (x, y, z) = GLB (z, x, y). The GLB is Onshape 'Y up'; its origin is already the footprint centre on the floor. Every sub-assembly node has an identity transform; parts carry world transforms.",
+  "angles": "All joints rotate about the robot +y axis. Right-hand rule: a positive rotation turns +x toward -z. Same convention as cad/robots/2910/setpoints.json."
+ },
+ "file": {
+  "bytes": 144938104,
+  "generator": "ONSHAPE BY PTC INC, 1.224",
+  "extensions": [
+   "PTC_onshape_metadata"
+  ],
+  "nodes": 3638,
+  "meshNodes": 1768,
+  "meshes": 348,
+  "primitives": 35105,
+  "materials": 84,
+  "textures": 0,
+  "trianglesInstanced": 7785552,
+  "trianglesUnique": 2480074,
+  "verticesUnique": 2251971,
+  "binBytes": 101823960,
+  "subAssemblies": [
+   {
+    "node": 1,
+    "name": "drivetrain <1>",
+    "triangles": 2817158,
+    "parts": 450,
+    "role": "static: frame, 4 x SDS MK5n, PDP 2.0, battery, electronics"
+   },
+   {
+    "node": 925,
+    "name": "indexer <1>",
+    "triangles": 775722,
+    "parts": 256,
+    "role": "static: funnel rollers and the 'cradle' where a coral waits for the arm"
+   },
+   {
+    "node": 1853,
+    "name": "intake top level assembly <1>",
+    "triangles": 1470404,
+    "parts": 341,
+    "role": "four-bar ground intake: 'intake static' (1879), 'intake pivot bicep' (2092), 'intake pivot forearm' (1854), 'intake' (2181), 'intake floating  roller' (2487)"
+   },
+   {
+    "node": 2558,
+    "name": "elevator top level assembly <1>",
+    "triangles": 2178458,
+    "parts": 522,
+    "role": "cascade elevator on the left side: 'elevator stage 0' (3089, static), 'elevator stage 1' (2559), 'elevator carriage' (2748)"
+   },
+   {
+    "node": 1451,
+    "name": "end effector <1>",
+    "triangles": 543810,
+    "parts": 199,
+    "role": "the arm and its roller gripper (all of it rotates about the arm pivot)"
+   }
+  ]
+ },
+ "geometry": {
+  "frame": {
+   "rails_m": {
+    "x": [
+     -0.3556,
+     0.3556
+    ],
+    "y": [
+     -0.3556,
+     0.3556
+    ]
+   },
+   "size_m": [
+    0.711,
+    0.711
+   ],
+   "size_in": [
+    28,
+    28
+   ],
+   "source": "SWYFT tube rails (centre +-0.343, 25 mm wide) and the 0.711 m square bellypan"
+  },
+  "bumpers": {
+   "inExport": false,
+   "why": "The GLB has no bumper nodes and nothing outside the frame except the deployed intake (|y| <= 0.364). The 'battery and bumpers' configuration was ticked (the battery is there), so the 'bumpers <1>' instance was most likely hidden in the workspace and dropped by the export option 'hidden instances off'.",
+   "outline_m": {
+    "xMin": -0.4381,
+    "xMax": 0.4381,
+    "yMin": -0.4381,
+    "yMax": 0.4381
+   },
+   "size_in": [
+    34.5,
+    34.5
+   ],
+   "thicknessFromFrame_m": 0.0825,
+   "outlineSource": "block assembly 'Reef' mate offset 17.25 in = robot centre to reef face with the bumper touching it (= 14 in half-frame + 3.25 in bumper). Assumed the same on all four sides (square frame).",
+   "zMin_suggested": 0.02,
+   "zMax_suggested": 0.147,
+   "heightSource": "not in the CAD; a typical 5 in bumper inside the bumper zone. Replace with measured values after a re-export.",
+   "materials": [],
+   "tagRule": "none possible on this file. Integration: build the bumper ring (outline above) as its own mesh with material name 'bumper' so buildRealRobot/bumperShell recolour it to the alliance colour (blue = ALLI.blue 0x2350d8, the same blue the 2026 9128 robot shows), or re-export the top level assembly with the bumpers instance shown and tag its fabric material then."
+  },
+  "swerve": {
+   "type": "SDS MK5n, Kraken X60 drive and Kraken X44 steer (motor names in the CAD), 4 in wheels",
+   "wheelRadius_m": 0.0508,
+   "modules_xy_m": {
+    "FL": [
+     0.2889,
+     0.2889
+    ],
+    "FR": [
+     0.2889,
+     -0.2889
+    ],
+    "BL": [
+     -0.2889,
+     0.2889
+    ],
+    "BR": [
+     -0.2889,
+     -0.2889
+    ]
+   },
+   "wheelbase_m": 0.5778,
+   "trackwidth_m": 0.5778,
+   "wheelCentreZ_m": 0.0508
+  },
+  "heights": {
+   "stow_m": 1.067,
+   "stowNote": "top of the end effector wheels and of elevator stage 1 (1.066)",
+   "max_m": 2.372,
+   "maxPose": "Net Scoring (end effector top)"
+  },
+  "stowFootprint_m": {
+   "x": [
+    -0.356,
+    0.356
+   ],
+   "y": [
+    -0.364,
+    0.364
+   ],
+   "note": "stowed intake ends flush with the front rail (x 0.356); its side plates stick out 8 mm past the side rails"
+  },
+  "battery_m": {
+   "centre": [
+    0,
+    -0.24,
+    0.063
+   ],
+   "note": "right side, opposite the elevator"
+  }
+ },
+ "groups": {
+  "elevatorStage1": {
+   "node": 2559,
+   "name": "elevator stage 1 <1>",
+   "type": "linear",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "parent": "static (stage 0, node 3089)",
+   "travel_m": [
+    0,
+    0.6763
+   ],
+   "value": "stage1Rise_m = (-0.375 - Stage1Slider_in) x 0.0254. Block range -0.375 (bottom) to -27 in (top)"
+  },
+  "carriage": {
+   "node": 2748,
+   "name": "elevator carriage <1>",
+   "type": "linear",
+   "axis": [
+    0,
+    0,
+    1
+   ],
+   "parent": "elevatorStage1",
+   "travel_m": [
+    0,
+    1.3526
+   ],
+   "value": "carriageRise_m = 2 x stage1Rise_m (block relation 'Linear 1', ratio 1: the carriage moves on stage 1 as far again; a cascade)"
+  },
+  "arm": {
+   "node": 1451,
+   "name": "end effector <1>",
+   "type": "rotary",
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "parent": "carriage",
+   "pivot_m": [
+    0,
+    0.2349,
+    0.5334
+   ],
+   "pivotSource": "centre of the two 6 in X-contact bearings in the carriage (nodes 2752, 2863) = centre of the 84T arm gear (1634); z is for the stowed carriage, add carriageRise_m",
+   "meshAngle_blockDeg": 160,
+   "value": "rotY_fromMesh = ArmRevolute_deg - 160. Block 0 = arm straight down (end effector over the indexer), 90 = horizontal toward the rear (-x), 180 = straight up. The top-level mesh's arm parts are rotated exactly 160.000 deg about +y, the block Stow value.",
+   "endEffectorFrame": "arm-down frame, relative to the pivot: tip at -0.545 along the arm; wheel axles at -0.506 (two 5 in shafts at y = +-0.086, along the swing plane); coral seat (top of a round notch in the 'gripper' plates) centre at -0.475, coral axis perpendicular to the arm in the swing plane (robot x when the arm points down)",
+   "coralSeat_armDown_m": [
+    0,
+    0,
+    -0.475
+   ],
+   "algaeHeld_armDown_m": [
+    0,
+    0,
+    -0.709
+   ],
+   "algaeIntake_armDown_m": [
+    0,
+    0,
+    -0.747
+   ],
+   "algaeSource": "block 'Algae' mate offsets 8 in (held, Net Scoring) and 9.5 in (Algae Ground Intake), taken along the arm from the wheel-axle line; checked against the floor and the net in both poses"
+  },
+  "wrist": {
+   "present": false,
+   "note": "no wrist joint: the gripper is rigid on the arm"
+  },
+  "intake": {
+   "type": "four-bar; the intake itself is the rocker and turns rigidly about D",
+   "joints_xz_m": {
+    "A_bicepOnStatic": [
+     0.1892,
+     0.1478
+    ],
+    "B_bicepForearm": [
+     0.197,
+     0.2936
+    ],
+    "C_forearmIntake": [
+     0.3187,
+     0.33
+    ],
+    "D_intakeOnStatic": [
+     0.2996,
+     0.3141
+    ]
+   },
+   "links_m": {
+    "AB": 0.146,
+    "BC": 0.127,
+    "CD": 0.0248,
+    "AD": 0.1996
+   },
+   "moving": {
+    "intake": [
+     2181,
+     2487
+    ],
+    "bicep": [
+     2092
+    ],
+    "forearm": [
+     1854
+    ]
+   },
+   "static": [
+    1879
+   ],
+   "value": "intake rotY about D = -IntakePivot_deg (mesh = 0 deg, deployed; Stow = 137.749 deg, rotY -137.75). The bicep and forearm follow the four-bar (see poses.*.intake). 'Intake Pivot' must be the intake-on-static joint: a 137.7 deg bicep turn is impossible in this linkage.",
+   "stowCheck": "with rotY -137.75 the stowed intake spans x 0.123..0.356 and z 0.265..0.698: flush with the front frame rail"
+  },
+  "climber": {
+   "present": false,
+   "note": "no climber (luq, 2026-11-24)"
+  }
+ },
+ "poses": {
+  "Stow": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 137.7491,
+    "armRevolute_deg": 160,
+    "stage1Slider_in": -0.375
+   },
+   "elevator": {
+    "stage1Rise_m": 0,
+    "carriageRise_m": 0
+   },
+   "arm": {
+    "fromDown_deg": 160,
+    "rotY_fromStow_deg": 0,
+    "elevationAboveHorizontal_rear_deg": 70,
+    "direction": [
+     -0.342,
+     0,
+     0.9397
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 137.7491,
+    "rotY_aboutD_fromMesh_deg": -137.75,
+    "rotY_fromStow_deg": 0,
+    "bicep_rotY_aboutA_fromMesh_deg": -18.36,
+    "forearm_rotY_fromMesh_deg": 4.58,
+    "forearmPinB_xz_m": [
+     0.1506,
+     0.2886
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.5334
+   ],
+   "coral_m": [
+    -0.1625,
+    0,
+    0.9798
+   ],
+   "coralAxis": [
+    -0.9397,
+    0,
+    -0.342
+   ],
+   "coralEnds_m": [
+    [
+     -0.3042,
+     0,
+     0.9282
+    ],
+    [
+     -0.0208,
+     0,
+     1.0313
+    ]
+   ],
+   "algae_m": [
+    -0.2426,
+    0,
+    1.1998
+   ],
+   "endEffectorTip_m": [
+    -0.1864,
+    0,
+    1.0455
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.356,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.356,
+     0.364,
+     1.067
+    ]
+   },
+   "note": "Matches the exported mesh exactly for the elevator and arm (the mesh's arm is at 160.000 deg). The intake must be rotated up from the mesh (the mesh has it deployed)."
+  },
+  "Coral Ground Intake": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 0,
+    "stage1Slider_in": -4.3
+   },
+   "elevator": {
+    "stage1Rise_m": 0.0997,
+    "carriageRise_m": 0.1994
+   },
+   "arm": {
+    "fromDown_deg": 0,
+    "rotY_fromStow_deg": -160,
+    "elevationAboveHorizontal_rear_deg": -90,
+    "direction": [
+     0,
+     0,
+     -1
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.7328
+   ],
+   "coral_m": [
+    0,
+    0,
+    0.2578
+   ],
+   "coralAxis": [
+    1,
+    0,
+    0
+   ],
+   "coralEnds_m": [
+    [
+     0.1508,
+     0,
+     0.2578
+    ],
+    [
+     -0.1508,
+     0,
+     0.2578
+    ]
+   ],
+   "algae_m": [
+    0,
+    0,
+    0.0236
+   ],
+   "endEffectorTip_m": [
+    0,
+    0,
+    0.1878
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.356,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     1.166
+    ]
+   },
+   "note": "Intake deployed (as in the mesh), arm straight down over the indexer cradle. The coral seat is 5 cm above a coral resting in the cradle (centre 0.206 m); the wheel axles (0.227 m) straddle it and pull it up into the seat."
+  },
+  "L4": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 105,
+    "stage1Slider_in": -25.5
+   },
+   "elevator": {
+    "stage1Rise_m": 0.6382,
+    "carriageRise_m": 1.2763
+   },
+   "arm": {
+    "fromDown_deg": 105,
+    "rotY_fromStow_deg": -55,
+    "elevationAboveHorizontal_rear_deg": 15,
+    "direction": [
+     -0.9659,
+     0,
+     0.2588
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    1.8097
+   ],
+   "coral_m": [
+    -0.4588,
+    0,
+    1.9327
+   ],
+   "coralAxis": [
+    -0.2588,
+    0,
+    -0.9659
+   ],
+   "coralEnds_m": [
+    [
+     -0.4978,
+     0,
+     1.787
+    ],
+    [
+     -0.4198,
+     0,
+     2.0784
+    ]
+   ],
+   "algae_m": [
+    -0.685,
+    0,
+    1.9933
+   ],
+   "endEffectorTip_m": [
+    -0.5264,
+    0,
+    1.9508
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.542,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     2.012
+    ]
+   },
+   "note": "Reef side is robot rear (-x). L4 branch tip lies 3.5 mm off the coral's axis, 0.109 m from the coral centre (coral half-length 0.151 m)."
+  },
+  "L3": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 120.75,
+    "stage1Slider_in": -10.875
+   },
+   "elevator": {
+    "stage1Rise_m": 0.2667,
+    "carriageRise_m": 0.5334
+   },
+   "arm": {
+    "fromDown_deg": 120.75,
+    "rotY_fromStow_deg": -39.25,
+    "elevationAboveHorizontal_rear_deg": 30.75,
+    "direction": [
+     -0.8594,
+     0,
+     0.5113
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    1.0668
+   ],
+   "coral_m": [
+    -0.4082,
+    0,
+    1.3097
+   ],
+   "coralAxis": [
+    -0.5113,
+    0,
+    -0.8594
+   ],
+   "coralEnds_m": [
+    [
+     -0.4853,
+     0,
+     1.1801
+    ],
+    [
+     -0.3311,
+     0,
+     1.4393
+    ]
+   ],
+   "algae_m": [
+    -0.6095,
+    0,
+    1.4294
+   ],
+   "endEffectorTip_m": [
+    -0.4684,
+    0,
+    1.3455
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.5,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     1.399
+    ]
+   },
+   "note": "Branch tip 14 mm off the coral axis, 0.140 m from its centre."
+  },
+  "L2": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 127.5,
+    "stage1Slider_in": -2
+   },
+   "elevator": {
+    "stage1Rise_m": 0.0413,
+    "carriageRise_m": 0.0826
+   },
+   "arm": {
+    "fromDown_deg": 127.5,
+    "rotY_fromStow_deg": -32.5,
+    "elevationAboveHorizontal_rear_deg": 37.5,
+    "direction": [
+     -0.7934,
+     0,
+     0.6088
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.6159
+   ],
+   "coral_m": [
+    -0.3768,
+    0,
+    0.9051
+   ],
+   "coralAxis": [
+    -0.6088,
+    0,
+    -0.7934
+   ],
+   "coralEnds_m": [
+    [
+     -0.4686,
+     0,
+     0.7855
+    ],
+    [
+     -0.285,
+     0,
+     1.0247
+    ]
+   ],
+   "algae_m": [
+    -0.5626,
+    0,
+    1.0477
+   ],
+   "endEffectorTip_m": [
+    -0.4324,
+    0,
+    0.9477
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.47,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     1.107
+    ]
+   },
+   "note": "Branch tip 23 mm off the coral axis, 0.159 m from its centre (8 mm past the coral's end)."
+  },
+  "L1": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 100.25,
+    "stage1Slider_in": -0.375
+   },
+   "elevator": {
+    "stage1Rise_m": 0,
+    "carriageRise_m": 0
+   },
+   "arm": {
+    "fromDown_deg": 100.25,
+    "rotY_fromStow_deg": -59.75,
+    "elevationAboveHorizontal_rear_deg": 10.25,
+    "direction": [
+     -0.984,
+     0,
+     0.1779
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.5334
+   ],
+   "coral_m": [
+    -0.4674,
+    0,
+    0.6179
+   ],
+   "coralAxis": [
+    -0.1779,
+    0,
+    -0.984
+   ],
+   "coralEnds_m": [
+    [
+     -0.4943,
+     0,
+     0.4695
+    ],
+    [
+     -0.4406,
+     0,
+     0.7663
+    ]
+   ],
+   "algae_m": [
+    -0.6979,
+    0,
+    0.6596
+   ],
+   "endEffectorTip_m": [
+    -0.5363,
+    0,
+    0.6304
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.547,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     1.066
+    ]
+   },
+   "note": "Coral hangs nearly vertical over the trough; its low end is 12 mm above the trough top and 5.6 cm inside the face plane."
+  },
+  "Algae Ground Intake": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 62.85,
+    "stage1Slider_in": -0.375
+   },
+   "elevator": {
+    "stage1Rise_m": 0,
+    "carriageRise_m": 0
+   },
+   "arm": {
+    "fromDown_deg": 62.85,
+    "rotY_fromStow_deg": -97.15,
+    "elevationAboveHorizontal_rear_deg": -27.15,
+    "direction": [
+     -0.8898,
+     0,
+     -0.4563
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.5334
+   ],
+   "coral_m": [
+    -0.4227,
+    0,
+    0.3166
+   ],
+   "coralAxis": [
+    0.4563,
+    0,
+    -0.8898
+   ],
+   "coralEnds_m": [
+    [
+     -0.3538,
+     0,
+     0.1825
+    ],
+    [
+     -0.4915,
+     0,
+     0.4508
+    ]
+   ],
+   "algae_m": [
+    -0.665,
+    0,
+    0.1924
+   ],
+   "endEffectorTip_m": [
+    -0.4849,
+    0,
+    0.2847
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.513,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     1.066
+    ]
+   },
+   "note": "Algae centre 0.192 m high (a floor algae is 0.203 m) and 2.4 cm clear of the rear bumper."
+  },
+  "Net Scoring": {
+   "source": "block assembly mate values (cad/robots/9128-reefscape/poses.json)",
+   "block": {
+    "intakePivot_deg": 0,
+    "armRevolute_deg": 145.75,
+    "stage1Slider_in": -27
+   },
+   "elevator": {
+    "stage1Rise_m": 0.6763,
+    "carriageRise_m": 1.3526
+   },
+   "arm": {
+    "fromDown_deg": 145.75,
+    "rotY_fromStow_deg": -14.25,
+    "elevationAboveHorizontal_rear_deg": 55.75,
+    "direction": [
+     -0.5628,
+     0,
+     0.8266
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 0,
+    "rotY_aboutD_fromMesh_deg": 0,
+    "rotY_fromStow_deg": 137.75,
+    "bicep_rotY_aboutA_fromMesh_deg": 0,
+    "forearm_rotY_fromMesh_deg": 0,
+    "forearmPinB_xz_m": [
+     0.197,
+     0.2936
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    1.8859
+   ],
+   "coral_m": [
+    -0.2673,
+    0,
+    2.2786
+   ],
+   "coralAxis": [
+    -0.8266,
+    0,
+    -0.5628
+   ],
+   "coralEnds_m": [
+    [
+     -0.392,
+     0,
+     2.1937
+    ],
+    [
+     -0.1427,
+     0,
+     2.3635
+    ]
+   ],
+   "algae_m": [
+    -0.3991,
+    0,
+    2.4722
+   ],
+   "endEffectorTip_m": [
+    -0.3067,
+    0,
+    2.3364
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.359,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.643,
+     0.364,
+     2.372
+    ]
+   },
+   "note": "Algae bottom 2.269 m, 3 cm above the net top (2.239 m)."
+  },
+  "L4 Forward": {
+   "source": "Not a block-CAD value: the L4 rear pose with the arm mirrored front-to-back (direction x flipped; block 105 -> 255, i.e. -105, reached by swinging over the top from Stow), the same elevator value, and the intake RETRACTED (stow value), per luq 2026-11-25. Collision-checked against the real meshes of 9128_default_bumpers.glb: see forwardCheck.levels.L4.",
+   "block": {
+    "intakePivot_deg": 137.7491,
+    "armRevolute_deg": 255,
+    "armRevolute_equivalent_deg": -105,
+    "stage1Slider_in": -25.5
+   },
+   "elevator": {
+    "stage1Rise_m": 0.6382,
+    "carriageRise_m": 1.2763
+   },
+   "arm": {
+    "fromDown_deg": 255,
+    "rotY_fromStow_deg": 95,
+    "elevationAboveHorizontal_front_deg": 15,
+    "direction": [
+     0.9659,
+     0,
+     0.2588
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 137.7491,
+    "rotY_aboutD_fromMesh_deg": -137.75,
+    "rotY_fromStow_deg": 0,
+    "bicep_rotY_aboutA_fromMesh_deg": -18.36,
+    "forearm_rotY_fromMesh_deg": 4.58,
+    "forearmPinB_xz_m": [
+     0.1506,
+     0.2886
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    1.8097
+   ],
+   "coral_m": [
+    0.4588,
+    0,
+    1.9327
+   ],
+   "coralAxis": [
+    -0.2588,
+    0,
+    0.9659
+   ],
+   "coralEnds_m": [
+    [
+     0.4198,
+     0,
+     2.0784
+    ],
+    [
+     0.4978,
+     0,
+     1.787
+    ]
+   ],
+   "algae_m": [
+    0.685,
+    0,
+    1.9933
+   ],
+   "endEffectorTip_m": [
+    0.5264,
+    0,
+    1.9508
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.356,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.542,
+     0.364,
+     2.012
+    ]
+   },
+   "clearance": {
+    "finalPose_min_mm": 54.2,
+    "finalPose_scope": "swinging arm, gripper and held coral against the stowed intake, bumpers, frame, indexer and elevator stages 0/1",
+    "swingFromStow_min_mm": 42.4,
+    "swingContactAtThisHeight": false
+   },
+   "note": "Final pose and the direct swing from Stow at this height are clear."
+  },
+  "L3 Forward": {
+   "source": "Not a block-CAD value: the L3 rear pose with the arm mirrored front-to-back (direction x flipped; block 120.75 -> 239.25, i.e. -120.75, reached by swinging over the top from Stow), the same elevator value, and the intake RETRACTED (stow value), per luq 2026-11-25. Collision-checked against the real meshes of 9128_default_bumpers.glb: see forwardCheck.levels.L3.",
+   "block": {
+    "intakePivot_deg": 137.7491,
+    "armRevolute_deg": 239.25,
+    "armRevolute_equivalent_deg": -120.75,
+    "stage1Slider_in": -10.875
+   },
+   "elevator": {
+    "stage1Rise_m": 0.2667,
+    "carriageRise_m": 0.5334
+   },
+   "arm": {
+    "fromDown_deg": 239.25,
+    "rotY_fromStow_deg": 79.25,
+    "elevationAboveHorizontal_front_deg": 30.8,
+    "direction": [
+     0.8594,
+     0,
+     0.5113
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 137.7491,
+    "rotY_aboutD_fromMesh_deg": -137.75,
+    "rotY_fromStow_deg": 0,
+    "bicep_rotY_aboutA_fromMesh_deg": -18.36,
+    "forearm_rotY_fromMesh_deg": 4.58,
+    "forearmPinB_xz_m": [
+     0.1506,
+     0.2886
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    1.0668
+   ],
+   "coral_m": [
+    0.4082,
+    0,
+    1.3097
+   ],
+   "coralAxis": [
+    -0.5113,
+    0,
+    0.8594
+   ],
+   "coralEnds_m": [
+    [
+     0.3311,
+     0,
+     1.4393
+    ],
+    [
+     0.4853,
+     0,
+     1.1801
+    ]
+   ],
+   "algae_m": [
+    0.6095,
+    0,
+    1.4294
+   ],
+   "endEffectorTip_m": [
+    0.4684,
+    0,
+    1.3455
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.356,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.5,
+     0.364,
+     1.399
+    ]
+   },
+   "clearance": {
+    "finalPose_min_mm": 10.3,
+    "finalPose_scope": "swinging arm, gripper and held coral against the stowed intake, bumpers, frame, indexer and elevator stages 0/1",
+    "swingFromStow_min_mm": 0,
+    "swingContactAtThisHeight": true
+   },
+   "note": "The final pose is clear, but swinging from Stow at this elevator height touches the stage 0 e-chain mount: raise the carriage to >= 0.58 m, swing forward there, then lower to L3 with the arm held (forwardCheck.levels.L3.safeSwing)."
+  },
+  "L2 Forward": {
+   "source": "Not a block-CAD value: the L2 rear pose with the arm mirrored front-to-back (direction x flipped; block 127.5 -> 232.5, i.e. -127.5, reached by swinging over the top from Stow), the same elevator value, and the intake RETRACTED (stow value), per luq 2026-11-25. Collision-checked against the real meshes of 9128_default_bumpers.glb: see forwardCheck.levels.L2.",
+   "block": {
+    "intakePivot_deg": 137.7491,
+    "armRevolute_deg": 232.5,
+    "armRevolute_equivalent_deg": -127.5,
+    "stage1Slider_in": -2
+   },
+   "elevator": {
+    "stage1Rise_m": 0.0413,
+    "carriageRise_m": 0.0826
+   },
+   "arm": {
+    "fromDown_deg": 232.5,
+    "rotY_fromStow_deg": 72.5,
+    "elevationAboveHorizontal_front_deg": 37.5,
+    "direction": [
+     0.7934,
+     0,
+     0.6088
+    ]
+   },
+   "wrist": null,
+   "intake": {
+    "blockDeg": 137.7491,
+    "rotY_aboutD_fromMesh_deg": -137.75,
+    "rotY_fromStow_deg": 0,
+    "bicep_rotY_aboutA_fromMesh_deg": -18.36,
+    "forearm_rotY_fromMesh_deg": 4.58,
+    "forearmPinB_xz_m": [
+     0.1506,
+     0.2886
+    ]
+   },
+   "armPivot_m": [
+    0,
+    0,
+    0.616
+   ],
+   "coral_m": [
+    0.3768,
+    0,
+    0.9051
+   ],
+   "coralAxis": [
+    -0.6088,
+    0,
+    0.7934
+   ],
+   "coralEnds_m": [
+    [
+     0.285,
+     0,
+     1.0247
+    ],
+    [
+     0.4686,
+     0,
+     0.7855
+    ]
+   ],
+   "algae_m": [
+    0.5626,
+    0,
+    1.0477
+   ],
+   "endEffectorTip_m": [
+    0.4324,
+    0,
+    0.9477
+   ],
+   "robotBounds_m": {
+    "min": [
+     -0.356,
+     -0.364,
+     0
+    ],
+    "max": [
+     0.47,
+     0.364,
+     1.107
+    ]
+   },
+   "clearance": {
+    "finalPose_min_mm": 19.1,
+    "finalPose_scope": "swinging arm, gripper and held coral against the stowed intake, bumpers, frame, indexer and elevator stages 0/1",
+    "swingFromStow_min_mm": 19.1,
+    "swingContactAtThisHeight": false
+   },
+   "note": "Final pose and the direct swing from Stow at this height are clear."
+  }
+ },
+ "missingPoses": {
+  "note": "The block assembly has no coral station, processor, low/high reef algae or climb option. M3 must derive those (e.g. coral station = Coral Ground Intake arm with the elevator kept low, reef algae = arm about 90 deg with the elevator between L2/L3 and L3/L4). They are not CAD values.",
+  "list": [
+   "coral station",
+   "processor",
+   "low algae",
+   "high algae",
+   "climb"
+  ]
+ },
+ "reefCheck": {
+  "method": "Rear bumper flat against blue reef face A/B (tag 18), robot centreline on branch A (the block 'Reef' mate's -6.5 in lateral offset is the branch offset), robot centre 0.8317 + 0.4381 = 1.2699 m from the reef centre. n = distance from the reef centre along the face normal, h = height.",
+  "faceN": 0.8317,
+  "robotCentreN": 1.2699,
+  "branch": "A (blue), robot centreline on the branch",
+  "L2": {
+   "tip": {
+    "n": 0.7781,
+    "h": 0.793
+   },
+   "coralCentre": {
+    "n": 0.8931,
+    "h": 0.9051
+   },
+   "centreToTip_m": 0.1606,
+   "dn": -0.115,
+   "dh": -0.1121,
+   "tipAlongCoralAxis_m": 0.1589,
+   "tipOffCoralAxis_m": 0.023,
+   "coralHalfLength_m": 0.1508,
+   "branchElevation_deg": 35,
+   "coralAxisElevation_deg_pointingOut": 52.5
+  },
+  "L3": {
+   "tip": {
+    "n": 0.7781,
+    "h": 1.1961
+   },
+   "coralCentre": {
+    "n": 0.8617,
+    "h": 1.3097
+   },
+   "centreToTip_m": 0.141,
+   "dn": -0.0836,
+   "dh": -0.1136,
+   "tipAlongCoralAxis_m": 0.1403,
+   "tipOffCoralAxis_m": 0.0137,
+   "coralHalfLength_m": 0.1508,
+   "branchElevation_deg": 35,
+   "coralAxisElevation_deg_pointingOut": 59.25
+  },
+  "L4": {
+   "tip": {
+    "n": 0.7796,
+    "h": 1.8287
+   },
+   "coralCentre": {
+    "n": 0.8111,
+    "h": 1.9327
+   },
+   "centreToTip_m": 0.1087,
+   "dn": -0.0315,
+   "dh": -0.104,
+   "tipAlongCoralAxis_m": 0.1086,
+   "tipOffCoralAxis_m": 0.0035,
+   "coralHalfLength_m": 0.1508,
+   "branchElevation_deg": 90,
+   "coralAxisElevation_deg_pointingOut": 75
+  },
+  "L1": {
+   "troughTop_h": 0.4572,
+   "faceN": 0.8317,
+   "coralCentre": {
+    "n": 0.8025,
+    "h": 0.6179
+   },
+   "coralLowEnd": {
+    "n": 0.7756,
+    "h": 0.4695
+   },
+   "lowEndAboveTroughTop_m": 0.0123
+  }
+ },
+ "bargeCheck": {
+  "netTop": 2.2386,
+  "netBottom": 1.9084,
+  "netHalfDepth": 0.5227,
+  "algaeCentre": [
+   -0.3991,
+   0,
+   2.4722
+  ],
+  "algaeBottom": 2.269
+ },
+ "handoffCheck": {
+  "coralSeat": [
+   0,
+   0,
+   0.2578
+  ],
+  "cradleFloorZ": 0.149,
+  "coralRestingCentreZ": 0.2062,
+  "wheelAxleZ": 0.2268
+ },
+ "algaeGroundCheck": {
+  "algae": [
+   -0.665,
+   0,
+   0.1924
+  ],
+  "floorCentreZ": 0.2032,
+  "rearBumperX": -0.4381
+ },
+ "forwardCheck": {
+  "generated": "2026-11-25",
+  "what": "Forward (intake-side) reef scoring: each rear L2/L3/L4 arm angle mirrored front-to-back, same elevator value, intake retracted (137.7491). Asked by luq: add forward scoring positions with the arm mirrored, intake retracted, and check whether the arm hits the intake on L2.",
+  "method": "Meshes from work/cad/9128-reefscape/9128_default_bumpers.glb (Origin Cubes dropped). Stowed intake posed by the four-bar (intake about D, bicep about A, forearm), elevator stage 1 +rise, carriage +2x rise, arm rotated about its pivot; held coral = 0.3016 m x 0.1143 m OD cylinder (32 sides) at the gripper seat. Exact triangle-triangle distance (0 = interpenetrating) from the arm/end effector/coral to the intake, bumpers, frame/drivetrain, indexer and elevator stages 0 and 1 (carriage excluded: the arm is mounted on it), with a part-box broad phase; clearances above the search margin (60 mm, 30 mm in the height scan) are reported as >. Swing sampled every 2.5 deg from Stow (160) over the top to the forward angle at the pose height. The elevator string and e-chain meshes are excluded (static meshes that do not follow the elevator; with them included even the existing rear poses and Stow touch). Arm-hub parts within 0.12 m of the pivot axis (84T gear, bearings) look the same at every arm angle and are listed separately.",
+  "reachMethod": "Front bumper flat against blue reef face A/B (tag 18), robot +x (intake side) toward the reef, robot centreline on branch A, robot centre 0.8317 + 0.4381 = 1.2699 m from the reef centre (same as reefCheck, mirrored). n = distance from the reef centre along the face normal, h = height. The coral position mirrors exactly, so every number equals the rear reefCheck.",
+  "levels": {
+   "L4": {
+    "finalPose": {
+     "swingingArmAndGripper": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": ">60"
+      },
+      "stage1": {
+       "clearance_mm": 54.2,
+       "arm": "arm mount",
+       "obstacle": "stage 1 brace [stage1]"
+      }
+     },
+     "heldCoral": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": ">60"
+      },
+      "stage1": {
+       "clearance_mm": ">60"
+      }
+     },
+     "armHub_angleIndependent": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": ">60"
+      },
+      "stage1": {
+       "clearance_mm": 34.4,
+       "arm": "encaser  plate",
+       "obstacle": "stage 1 brace [stage1]"
+      }
+     }
+    },
+    "swingFromStow": {
+     "arm_deg": [
+      160,
+      255
+     ],
+     "step_deg": 2.5,
+     "elevator": "held at this pose",
+     "minClearance_mm": 42.4,
+     "at": {
+      "armDeg": 207.5,
+      "arm": "arm mount",
+      "obstacle": "stage 1 brace [stage1]"
+     },
+     "contact_armDeg": []
+    },
+    "reach": {
+     "coralCentre": {
+      "n": 0.811,
+      "h": 1.9327
+     },
+     "tip": {
+      "n": 0.7796,
+      "h": 1.8287
+     },
+     "centreToTip_m": 0.1086,
+     "tipAlongCoralAxis_m": 0.1086,
+     "tipOffCoralAxis_m": 0.0034,
+     "sameAsRearReefCheck": true
+    }
+   },
+   "L3": {
+    "finalPose": {
+     "swingingArmAndGripper": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": 10.3,
+       "arm": "arm mount",
+       "obstacle": "8mm ID Bearing (19mm OD, 6mm WD, Shielded) [stage0]"
+      },
+      "stage1": {
+       "clearance_mm": 19.1,
+       "arm": "arm mount",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      }
+     },
+     "heldCoral": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": ">60"
+      },
+      "stage1": {
+       "clearance_mm": ">60"
+      }
+     },
+     "armHub_angleIndependent": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": 8.8,
+       "arm": "Nut Strip (1/2\" Square ,1.75\"  , #10-32 Tapped, Alternating .5\" Hole Spacing)",
+       "obstacle": "8mm ID Bearing (19mm OD, 6mm WD, Shielded) [stage0]"
+      },
+      "stage1": {
+       "clearance_mm": 12.7,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      }
+     }
+    },
+    "swingFromStow": {
+     "arm_deg": [
+      160,
+      239.25
+     ],
+     "step_deg": 2.5,
+     "elevator": "held at this pose",
+     "minClearance_mm": 0,
+     "at": {
+      "armDeg": 220,
+      "arm": "Kraken X44 Brushless Motor",
+      "obstacle": "e-chain mount [stage0]"
+     },
+     "contact_armDeg": [
+      220,
+      222.5
+     ]
+    },
+    "reach": {
+     "coralCentre": {
+      "n": 0.8616,
+      "h": 1.3097
+     },
+     "tip": {
+      "n": 0.7781,
+      "h": 1.1961
+     },
+     "centreToTip_m": 0.141,
+     "tipAlongCoralAxis_m": 0.1403,
+     "tipOffCoralAxis_m": 0.0137,
+     "sameAsRearReefCheck": true
+    },
+    "safeSwing": {
+     "finding": "At the L3 elevator height the arm's Kraken X44 (on the far side of the pivot from the gripper) passes the fixed e-chain mount at the top of elevator stage 0 (x -0.171..-0.165, y 0.146..0.260, z 1.022..1.048) while the arm swings forward; contact is shallow (a few mm).",
+     "contactFoundAt_carriageRise_m": [
+      0.47,
+      0.48,
+      0.52,
+      0.5334
+     ],
+     "contactBandNote": "contact at every sampled height from 0.47 to 0.52 m and at L3 itself (0.5334); 0.46 m has 3.0 mm and 0.56 m 3.9 mm left, so the recommended swing height keeps about 1 cm",
+     "clearAtOrAbove": {
+      "carriageRise_m": 0.58,
+      "stage1Slider_in": -11.792,
+      "minClearance_mm": 10.5
+     },
+     "armHeldAt239_25_elevatorTravel": {
+      "contact_carriageRise_m": [
+       0.465,
+       0.485
+      ],
+      "from0_58ToL3_minClearance_mm": 9.3,
+      "note": "with the arm already at the L3-forward angle the Kraken touches the mount for carriage rise 0.465-0.485 m (5 mm steps), so the route from below is NOT clear; the route from above (0.58 m down to 0.5334 m) is"
+     },
+     "recommendation": "Raise the elevator (arm at Stow, as for the rear poses) to carriage rise 0.58 m or more (stage 1 slider -11.792 in or lower), swing the arm forward to 239.25 there (whole swing >= 10.5 mm clear), then lower to L3 with the arm held (>= 9.3 mm clear on the way down). Do not swing at or below the band and then raise: with the arm forward the Kraken hits the mount at carriage rise 0.465-0.485 m.",
+     "caveat": "The flexible e-chain is not modelled (static mesh) and it leaves this mount right where the Kraken passes, so treat the band as a keep-out with some margin.",
+     "scan_2p5deg": [
+      {
+       "carriageRise_m": 0.04,
+       "minClearance_mm": 0,
+       "armDeg": 235,
+       "arm": "arm tube",
+       "obstacle": "5\" Star Flex Wheel (30A, 1.25\" Round Stretch Bore) [intake]"
+      },
+      {
+       "carriageRise_m": 0.08,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.12,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.16,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.2,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.24,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.28,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.32,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.36,
+       "minClearance_mm": 7.9,
+       "armDeg": 180,
+       "arm": "encaser  plate",
+       "obstacle": "1/2\" Rounded Hex (2.5\" L, 13.75mm OD) [stage0]"
+      },
+      {
+       "carriageRise_m": 0.4,
+       "minClearance_mm": 0,
+       "armDeg": 160,
+       "arm": "encaser  plate",
+       "obstacle": "1/2\" Rounded Hex (2.5\" L, 13.75mm OD) [stage0]"
+      },
+      {
+       "carriageRise_m": 0.44,
+       "minClearance_mm": 5.2,
+       "armDeg": 190,
+       "arm": "encaser  plate",
+       "obstacle": "1/2\" Rounded Hex (2.5\" L, 13.75mm OD) [stage0]"
+      },
+      {
+       "carriageRise_m": 0.44,
+       "minClearance_mm": 5.2,
+       "armDeg": 190,
+       "arm": "encaser  plate",
+       "obstacle": "1/2\" Rounded Hex (2.5\" L, 13.75mm OD) [stage0]"
+      },
+      {
+       "carriageRise_m": 0.45,
+       "minClearance_mm": 9.7,
+       "armDeg": 160,
+       "arm": "encaser  plate",
+       "obstacle": "1/2\" Rounded Hex (2.5\" L, 13.75mm OD) [stage0]"
+      },
+      {
+       "carriageRise_m": 0.46,
+       "minClearance_mm": 3,
+       "armDeg": 239.25,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.47,
+       "minClearance_mm": 0,
+       "armDeg": 237.5,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.48,
+       "minClearance_mm": 0,
+       "armDeg": 235,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.48,
+       "minClearance_mm": 0,
+       "armDeg": 235,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.52,
+       "minClearance_mm": 0,
+       "armDeg": 225,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.56,
+       "minClearance_mm": 3.9,
+       "armDeg": 215,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.56,
+       "minClearance_mm": 3.9,
+       "armDeg": 215,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.57,
+       "minClearance_mm": 7,
+       "armDeg": 212.5,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.58,
+       "minClearance_mm": 10.5,
+       "armDeg": 207.5,
+       "arm": "Kraken X44 Brushless Motor",
+       "obstacle": "e-chain mount [stage0]"
+      },
+      {
+       "carriageRise_m": 0.59,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.6,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.6,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.64,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.68,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.72,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.76,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.8,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.84,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.88,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.92,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 0.96,
+       "minClearance_mm": 12.2,
+       "armDeg": 239.25,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "#10-32 x 1/4\" L BHCS (Steel, Black Oxide) [stage1]"
+      },
+      {
+       "carriageRise_m": 1,
+       "minClearance_mm": 10.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "#10-32 x 1/4\" L BHCS (Steel, Black Oxide) [stage1]"
+      },
+      {
+       "carriageRise_m": 1.04,
+       "minClearance_mm": 10.6,
+       "armDeg": 200,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "#10-32 x 1/4\" L BHCS (Steel, Black Oxide) [stage1]"
+      },
+      {
+       "carriageRise_m": 1.08,
+       "minClearance_mm": 11.9,
+       "armDeg": 170,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "#10-32 x 1/4\" L BHCS (Steel, Black Oxide) [stage1]"
+      },
+      {
+       "carriageRise_m": 1.12,
+       "minClearance_mm": 12.7,
+       "armDeg": 160,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 1.16,
+       "minClearance_mm": 14.4,
+       "armDeg": 220,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      },
+      {
+       "carriageRise_m": 1.2,
+       "minClearance_mm": 14.9,
+       "armDeg": 165,
+       "arm": "#10-32 x 5/8\" L BHCS (Steel, Black Oxide)",
+       "obstacle": "stage 1 brace [stage1]"
+      },
+      {
+       "carriageRise_m": 1.24,
+       "minClearance_mm": 20.9,
+       "armDeg": 180,
+       "arm": "encaser  plate",
+       "obstacle": "stage 1 brace [stage1]"
+      },
+      {
+       "carriageRise_m": 1.28,
+       "minClearance_mm": ">30",
+       "armDeg": null,
+       "arm": null,
+       "obstacle": null
+      },
+      {
+       "carriageRise_m": 1.32,
+       "minClearance_mm": ">30",
+       "armDeg": null,
+       "arm": null,
+       "obstacle": null
+      }
+     ]
+    }
+   },
+   "L2": {
+    "finalPose": {
+     "swingingArmAndGripper": {
+      "intake": {
+       "clearance_mm": 32.2,
+       "arm": "arm tube",
+       "obstacle": "5\" Star Flex Wheel (30A, 1.25\" Round Stretch Bore) [intake]"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": 34.4,
+       "arm": "arm mount",
+       "obstacle": "SWYFT Tube-39,0in. 1/16in.-Grid [stage0]"
+      },
+      "stage1": {
+       "clearance_mm": 19.1,
+       "arm": "arm mount",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      }
+     },
+     "heldCoral": {
+      "intake": {
+       "clearance_mm": ">60"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": ">60"
+      },
+      "stage1": {
+       "clearance_mm": ">60"
+      }
+     },
+     "armHub_angleIndependent": {
+      "intake": {
+       "clearance_mm": 16.8,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "5\" Star Flex Wheel (30A, 1.25\" Round Stretch Bore) [intake]"
+      },
+      "bumpers": {
+       "clearance_mm": ">60"
+      },
+      "frame": {
+       "clearance_mm": ">60"
+      },
+      "indexer": {
+       "clearance_mm": ">60"
+      },
+      "stage0": {
+       "clearance_mm": 24.1,
+       "arm": "encaser  plate",
+       "obstacle": "0.625\" ID x 0.75\" OD Aluminum Round Tube (34.75\" L) [stage0]"
+      },
+      "stage1": {
+       "clearance_mm": 12.7,
+       "arm": "Spur Gear, 84T",
+       "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+      }
+     }
+    },
+    "swingFromStow": {
+     "arm_deg": [
+      160,
+      232.5
+     ],
+     "step_deg": 2.5,
+     "elevator": "held at this pose",
+     "minClearance_mm": 19.1,
+     "at": {
+      "armDeg": 230,
+      "arm": "arm mount",
+      "obstacle": "SWYFT Tube-39,0in. .035in.-Grid [stage1]"
+     },
+     "contact_armDeg": []
+    },
+    "reach": {
+     "coralCentre": {
+      "n": 0.893,
+      "h": 0.9051
+     },
+     "tip": {
+      "n": 0.7781,
+      "h": 0.793
+     },
+     "centreToTip_m": 0.1605,
+     "tipAlongCoralAxis_m": 0.1589,
+     "tipOffCoralAxis_m": 0.0229,
+     "sameAsRearReefCheck": true
+    },
+    "verdict": "CLEAR: the arm does not hit the retracted intake at L2. The closest swinging part is the arm tube, 32.2 mm above the stowed intake's 5 in star wheel; the held coral is more than 60 mm from everything; the direct swing from Stow at L2 height has no contact.",
+    "margins": {
+     "vertical_mm": 40.5,
+     "verticalNote": "at the L2-forward arm angle the arm tube first touches the star wheel with the carriage 40.5 mm lower (carriage rise 0.042 m instead of 0.0826 m)",
+     "angle_deg": 12.7,
+     "angleNote": "at the L2 height the arm can droop to block 245.2 deg before the arm tube touches the intake"
+    }
+   }
+  },
+  "summary": {
+   "L4": "clear: final pose 54.2 mm, swing 42.4 mm; reach same as rear",
+   "L3": "final pose clear (10.3 mm) but the direct swing at L3 height touches the stage 0 e-chain mount; swing at carriage rise >= 0.58 m then lower to L3; reach same as rear",
+   "L2": "clear: arm tube 32.2 mm above the stowed intake; swing 19.1 mm; reach same as rear"
+  },
+  "otherFinding": "Elevator travel near carriage rise 0.40 m: the arm-hub \"encaser plate\" touches a stage 0 1/2 in rounded hex shaft even with the arm at Stow. It does not depend on the arm angle, so it concerns every pose, not just forward ones; possibly one of the hidden shafts in this export. Not investigated further."
+ }
+}

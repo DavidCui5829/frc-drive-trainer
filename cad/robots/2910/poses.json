@@ -1,0 +1,164 @@
+{
+  "robot": "2910",
+  "recorded": "2026-11-24",
+  "source": "Onshape Configurations panel, viewed anonymously (link share, view only). See SOURCE.md.",
+  "elements": {
+    "2025 Top Level Assembly": {
+      "elementId": "415a66cb7efdf4aba6199086",
+      "configurationInputs": [
+        {
+          "name": "Configuration",
+          "type": "enum (list)",
+          "shownAsDefaultOnOpen": "Stowed",
+          "hiddenInputs": "none (Configuration visibility conditions dialog with 'Show hidden inputs' ticked lists only this input)",
+          "options": [
+            "Starting Config",
+            "Stowed",
+            "Coral Transit",
+            "Algae Transit",
+            "Coral Ground Intake",
+            "Coral Station Intake",
+            "L1 Scoring",
+            "L2 Scoring Forwards",
+            "L2 Scoring Backwards",
+            "L3 Scoring Forwards",
+            "L3 Scoring Backwards",
+            "L4 Scoring Forwards",
+            "L4 Scoring Backwards",
+            "L2 Reef Algae Intake Backwards",
+            "L2 Reef Algae Intake Forwards",
+            "L3 Reef Algae Intake Backwards",
+            "L3 Reef Algae Intake Forwards",
+            "Ground Algae Intake",
+            "Mark Algae Intake",
+            "Net Algae Scoring",
+            "Processor Algae Scoring",
+            "Climb Start",
+            "Climb Lock",
+            "Posable",
+            "T-Shirt"
+          ],
+          "parameterId": "List_7bO4l4uixLs43V",
+          "optionIdSeen": {
+            "Copy_of_Climb_Start": "seen in the page's own request URL (configuration=List_7bO4l4uixLs43V=Copy_of_Climb_Start) after an earlier run showed Climb Lock; presumed to be Climb Lock"
+          }
+        }
+      ],
+      "numericValuesPerOption": "Not shown to a view-only visitor: the configuration is one list input with no numeric columns, the visibility-conditions dialog lists only that input, double-clicking a mate feature (Arm Angle etc.) opens no dialog, and the Onshape REST configuration/mate-value endpoints answer 401 Unauthenticated for an anonymous link-share session (checked 2026-11-24). Values below are MEASURED from the exported GLBs instead.",
+      "mateFeatures": [
+        "Fastened 1",
+        "Fastened 2",
+        "Arm Angle",
+        "Climber ... (truncated)",
+        "Kickstand ... (truncated)",
+        "Wrist Angle",
+        "Arm Extension"
+      ],
+      "exported": {
+        "Stowed": "work/cad/2910/2910_stowed.glb",
+        "L4 Scoring Forwards": "work/cad/2910/2910_L4_Scoring_Forwards.glb",
+        "Climb Lock": "work/cad/2910/2910_climb_lock.glb"
+      },
+      "measured": {
+        "method": "Rigid-body deltas of every mesh node between each export and the Stowed export (GLB JSON node transforms only; script in the session scratchpad, not in the repo). Frame: the GLB world frame (Y up, as exported with \"Y axis up\"), metres. Angles are rotations about the GLB +X axis, measured RELATIVE TO THE STOWED POSE (Stowed = 0 for every joint); the sign convention is the CAD frame, front/back of the robot not yet identified.",
+        "joints": {
+          "armPivot": {
+            "what": "parts of \"41 - 2025 Climber\" (358 meshes) and both \"61 - 2025 Arm\" stages rotate together about this axis",
+            "axis": "GLB X",
+            "pointYZ_m": [
+              0.3238,
+              -0.2604
+            ]
+          },
+          "armExtension": {
+            "what": "cascade: two stages of \"61 - 2025 Arm\", each moves by the same amount, so the carriage moves 2x one stage",
+            "directionInStowedFrame": "GLB +Z (the arm lies along +Z when stowed)"
+          },
+          "wristPivot": {
+            "what": "\"53 - 2025 Intake & Wrist V3\" (299 meshes), carried by the last arm stage",
+            "axis": "GLB X",
+            "pointYZ_inStowedFrame_m": [
+              0.1969,
+              0.3683
+            ],
+            "check": "the same point solves both the L4 Scoring Forwards and Climb Lock exports to 0.1 mm"
+          },
+          "notMoving": "\"21 - 2025 Drivebase\" and \"31 - 2025 Pivot\" do not move in either measured pose; the Climber and Kickstand mates do not move any part between Stowed and Climb Lock (the Climb Lock export adds a field CAGE (GE-25231) subassembly inside \"41 - 2025 Climber\")"
+        },
+        "poses": {
+          "Stowed": {
+            "armDeg": 0,
+            "extension_m": 0,
+            "wristRelArmDeg": 0,
+            "source": "reference export"
+          },
+          "L4 Scoring Forwards": {
+            "armDeg": -68,
+            "extensionPerStage_m": 0.5049,
+            "extensionCarriage_m": 1.0098,
+            "extensionCarriage_in": 39.76,
+            "wristWorldDeg": 12,
+            "wristRelArmDeg": 80,
+            "source": "measured: 2910_L4_Scoring_Forwards.glb vs 2910_stowed.glb"
+          },
+          "Climb Lock": {
+            "armDeg": 0,
+            "extensionPerStage_m": 0.0365,
+            "extensionCarriage_m": 0.073,
+            "extensionCarriage_in": 2.87,
+            "wristRelArmDeg": 125,
+            "addsFieldCage": true,
+            "source": "measured: 2910_climb_lock.glb vs 2910_stowed.glb"
+          }
+        },
+        "notMeasured": [
+          "Starting Config",
+          "Coral Transit",
+          "Algae Transit",
+          "Coral Ground Intake",
+          "Coral Station Intake",
+          "L1 Scoring",
+          "L2 Scoring Forwards",
+          "L2 Scoring Backwards",
+          "L3 Scoring Forwards",
+          "L3 Scoring Backwards",
+          "L4 Scoring Backwards",
+          "L2 Reef Algae Intake Backwards",
+          "L2 Reef Algae Intake Forwards",
+          "L3 Reef Algae Intake Backwards",
+          "L3 Reef Algae Intake Forwards",
+          "Ground Algae Intake",
+          "Mark Algae Intake",
+          "Net Algae Scoring",
+          "Processor Algae Scoring",
+          "Climb Start",
+          "Posable",
+          "T-Shirt"
+        ],
+        "notMeasuredNote": "No numeric source for these options exists in the view-only page; each would need its own ~400 MB export (about 10 minutes each), or a signed-in 2910 member reading the mate values. Until then use the MoSim table (5.4) for them."
+      }
+    },
+    "Scoring Positions": {
+      "elementId": "54598a0ed9dd23f1933582ac",
+      "what": "Assembly of the robot (2025 Top Level Assembly) placed against a REEF, with coral/algae/barge instances; configured per scoring position.",
+      "configurationInputs": [
+        {
+          "name": "Configuration",
+          "type": "enum (list)",
+          "shownOnOpen": "L4 Scoring Forwards",
+          "options": [
+            "L4 Scoring Forwards",
+            "L4 Scoring Backwards",
+            "L3 Scoring Forwards",
+            "L3 Scoring Backwards",
+            "L2 Scoring Forwards",
+            "L2 Scoring Backwards",
+            "L1 Scoring",
+            "HP Load",
+            "Net Scoring"
+          ]
+        }
+      ]
+    }
+  }
+}

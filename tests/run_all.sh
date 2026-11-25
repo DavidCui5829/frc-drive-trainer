@@ -82,6 +82,11 @@ run tests/mousebinds.mjs "$D"
 run tests/roomrules.mjs "$D"
 run tests/contactflow.mjs "$D"
 run tests/fuelrubberband.mjs "$D"
+run tests/reef_field.mjs "$D"    # REEFSCAPE (?game=reefscape): field, start pose, collision, step cost vs REBUILT
+run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot contact, coral stations
+run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
+run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid
+run tests/glcontextloss.mjs "$D"   # WebGL context loss mid-frame: no throw, loop keeps running, redraws after restore
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run tests/full.mjs "$D" $r $f; done; done
 run tests/intk.mjs "$D" 5829
 run tests/intk.mjs "$D" 9995

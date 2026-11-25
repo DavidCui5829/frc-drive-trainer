@@ -31,5 +31,18 @@ curriculum.onclick=()=>nav('plan');
 const curriculumAction=document.createElement('span');curriculumAction.className='drill-start';curriculumAction.textContent='Open plan';curriculumAction.setAttribute('aria-hidden','true');
 curriculum.appendChild(curriculumAction);drillsGrid.appendChild(curriculum);
 const drillsStatus=document.createElement('div');drillsStatus.className='elastic-status';
-drillsStatus.innerHTML='<span><b>Drive Trainer</b> · 2026 REBUILT</span><span class="input-hint">D-pad Navigate · A Select · B Back · LB/RB Tabs</span><span>Singleplayer training</span>';
+drillsStatus.innerHTML='<span><b>Drive Trainer</b> · '+(FM==='reefscape'?'2025 REEFSCAPE':'2026 REBUILT')+'</span><span class="input-hint">D-pad Navigate · A Select · B Back · LB/RB Tabs</span><span>Singleplayer training</span>';
 drillsScreen.appendChild(drillsStatus);
+// REEFSCAPE: the drills are REBUILT drills. Keep every card in the DOM, mark it unavailable and stop its launch,
+// and point the driver at what works today. REBUILT and practice pages never enter this block.
+if(FM==='reefscape'){
+  for(const card of drillsScreen.querySelectorAll('.dcard')){card.setAttribute('aria-disabled','true');card.title='Not in REEFSCAPE yet';}
+  for(const tab of drillsTabs.querySelectorAll('button'))if(tab.textContent==='Training plan'){tab.setAttribute('aria-disabled','true');tab.title='Not in REEFSCAPE yet';}
+  drillsGrid.addEventListener('click',event=>{
+    if(event.target.closest('.dcard[aria-disabled="true"]')){event.preventDefault();event.stopPropagation();}
+  },true);
+  const notYet=document.createElement('section');notYet.className='drills-not-yet';notYet.setAttribute('role','note');
+  const notYetText=document.createElement('p');notYetText.textContent='Drills are not in REEFSCAPE yet. Free drive and practice matches work now.';
+  const notYetGo=document.createElement('button');notYetGo.type='button';notYetGo.textContent='Open Practice setup';notYetGo.onclick=()=>nav('single');
+  notYet.append(notYetText,notYetGo);drillsGrid.prepend(notYet);
+}

@@ -21,7 +21,10 @@ function syncHomeField(){
 }
 homeFieldImage.addEventListener('load',()=>{homeFieldReady=homeFieldImage.naturalWidth>0;syncHomeField();});
 homeFieldImage.addEventListener('error',()=>{homeFieldFailed=true;syncHomeField();});
-homeFieldImage.src=window.ASSETS.menu_field;
+// The pre-rendered backdrop is the REBUILT field. A REEFSCAPE page shows the plain menu background instead
+// (not ready, so the main render still runs); REBUILT and practice pages load the image as before.
+if(FM==='reefscape'){homeFieldFailed=true;syncHomeField();}
+else homeFieldImage.src=window.ASSETS.menu_field;
 const baseStaticHomeNav=nav;nav=function(screen,push){baseStaticHomeNav(screen,push);syncHomeField();};window.nav=nav;
 const homeFieldObserver=new MutationObserver(syncHomeField);
 homeFieldObserver.observe(menuRoot,{attributes:true,attributeFilter:['hidden']});

@@ -112,6 +112,8 @@ const roomOriginalUi=netUi;
 netUi=function(...args){const result=roomOriginalUi(...args);renderRoomRequests();return result;};window.netUi=netUi;
 // Keep the existing public heartbeat cadence; private rooms never publish a directory entry.
 roomsPublish=function(force){
+ // REEFSCAPE pages never list a room that REBUILT drivers would find but could not join.
+ if(typeof FM!=='undefined'&&FM==='reefscape'){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
  if(ONL.role!=='host'||!ONL.code)return;
  if((!ONL.server&&roomPrivacy==='private')||!roomsPubOn()){if(ROOMS.listed)roomsUnlist(ONL.code);return;}
  const code=ONL.code,ws=ONL.server&&ONL.server.ws||undefined,drivers=netRosterNow().length,signature=[code,S.driverName,drivers,match.on,roomPrivacy,ws].join('|'),now=performance.now();

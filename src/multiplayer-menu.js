@@ -1,6 +1,22 @@
 /* Multiplayer navigation and layout only. Existing PeerJS and simulation paths stay intact. */
 const multiplayerEntryRoutes=['online-menu','lan','rooms','room-requests'];
 let multiplayerConnectionMode='online',multiplayerCardAnimation;
+// REEFSCAPE rooms are not online yet: REBUILT pages never take these branches.
+const multiplayerReef=typeof FM!=='undefined'&&FM==='reefscape';
+const multiplayerReefTitle='REEFSCAPE online is coming',multiplayerReefNote='REBUILT only for now';
+function multiplayerReefBlock(id){
+  const block=document.createElement('section');block.id=id;block.className='reef-online-state';block.setAttribute('aria-labelledby',id+'Title');
+  const heading=document.createElement('h3');heading.id=id+'Title';heading.textContent=multiplayerReefTitle;
+  const body=document.createElement('p');body.textContent='Online rooms are REBUILT only for now. Split screen works on REEFSCAPE today.';
+  // The current address without the game choice; nothing else is added to it.
+  const link=document.createElement('a');link.className='reef-online-link';link.textContent='Play REBUILT online';
+  try{const url=new URL(location.href);url.searchParams.delete('game');link.href=url.href;}catch(error){link.href=location.pathname;}
+  block.append(heading,body,link);return block;
+}
+function multiplayerReefDisable(control,text){
+  control.setAttribute('aria-disabled','true');control.title=multiplayerReefTitle;control.classList.add('reef-online-off');
+  if(text)control.textContent=text;
+}
 function animateMultiplayerCard(fromRect,surface,direction='peer'){
   multiplayerCardAnimation?.cancel();
   if(!fromRect||!surface||reducedMotion.matches)return;
@@ -27,6 +43,7 @@ for(const route of multiplayerEntryRoutes)if(multiplayerBackdropScreens&&!multip
 const multiplayerOptions=document.querySelector('#scr-multiplayer .hub-options');
 const onlineOption=multiplayerOptions.querySelector('[data-nav="online"]');onlineOption.dataset.nav='online-menu';
 const lanOption=document.createElement('button');lanOption.dataset.nav='lan';lanOption.innerHTML='<span>LAN<small>Connect computers on the same network.</small></span>';lanOption.onclick=()=>nav('lan');multiplayerOptions.appendChild(lanOption);
+if(multiplayerReef)for(const option of [onlineOption,lanOption]){const note=option.querySelector('small');if(note)note.textContent=multiplayerReefNote;}
 
 // Reuse the original identity and code fields rather than duplicating their IDs.
 const onlineIdentity=document.getElementById('netName').closest('.netrow');onlineEntry.body.appendChild(onlineIdentity);
@@ -46,6 +63,7 @@ function chooseMultiplayerVisibility(value){
   else{const checkbox=document.getElementById('netPub');checkbox.checked=value==='public';checkbox.dispatchEvent(new Event('change',{bubbles:true}));}
 }
 function hostFromMultiplayerMenu(visibility,mode='online'){
+  if(typeof FM!=='undefined'&&FM==='reefscape'){(mode==='lan'?lanEntryStatus:onlineEntryStatus).textContent='REEFSCAPE online is coming.';return;}
   multiplayerConnectionMode=mode;chooseMultiplayerVisibility(visibility);
   const listing=document.getElementById('netPub');listing.checked=visibility==='public'&&mode!=='lan';listing.dispatchEvent(new Event('change',{bubbles:true}));
   openMultiplayerSetup();
@@ -54,6 +72,7 @@ function hostFromMultiplayerMenu(visibility,mode='online'){
   if(visibility==='public'&&mode!=='lan')netHostAuto();else netHost();
 }
 function joinFromMultiplayerMenu(code,mode='online'){
+  if(typeof FM!=='undefined'&&FM==='reefscape'){(mode==='lan'?lanEntryStatus:onlineEntryStatus).textContent='REEFSCAPE online is coming.';return;}
   code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);
   if(code.length!==4){(mode==='lan'?lanEntryStatus:onlineEntryStatus).textContent='Enter the four-letter room code.';return;}
   multiplayerConnectionMode=mode;openMultiplayerSetup();netJoin(code);
@@ -77,6 +96,7 @@ lanCode.addEventListener('input',()=>lanCode.value=lanCode.value.toUpperCase().r
 const lanJoin=document.createElement('button');lanJoin.type='button';lanJoin.id='lanJoin';lanJoin.textContent='Join';lanJoin.onclick=()=>joinFromMultiplayerMenu(lanCode.value,'lan');
 lanCode.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Enter'){event.preventDefault();joinFromMultiplayerMenu(lanCode.value,'lan');}});
 lanJoinRow.append(lanCode,lanJoin);lanEntry.body.appendChild(lanJoinRow);
+if(multiplayerReef){multiplayerReefDisable(lanHost,'Host LAN (not in REEFSCAPE yet)');multiplayerReefDisable(lanJoin);multiplayerReefDisable(lanCode);lanCode.readOnly=true;}
 const lanEntryStatus=document.createElement('p');lanEntryStatus.className='multiplayer-entry-note';lanEntryStatus.setAttribute('role','status');lanEntry.body.appendChild(lanEntryStatus);
 lanEntry.body.appendChild(document.getElementById('netChkBox'));
 document.getElementById('onNetworkPane').remove();
@@ -86,6 +106,8 @@ for(const key of ['multi','online']){
   const screen=document.getElementById('scr-'+key);screen.classList.add('multiplayer-tabless');delete screen.dataset.fit;
   screen.querySelectorAll(':scope > .elastic-tabs,:scope > .fit-tabs').forEach(tab=>tab.remove());
 }
+// The setup screen is reached only through a room; on REEFSCAPE it explains why none opens.
+if(multiplayerReef){document.getElementById('onSetup').prepend(multiplayerReefBlock('reefOnlineSetupState'));document.getElementById('netRoomsBox').hidden=true;}
 const splitBody=document.createElement('div');splitBody.id='multiplayerSetupBody';splitBody.className='multiplayer-setup-body';
 const splitScreen=document.getElementById('scr-multi');splitScreen.querySelector('.mpgrid').before(splitBody);
 splitBody.append(splitScreen.querySelector('.mpgrid'),document.getElementById('mpStartSlot'));
@@ -130,6 +152,10 @@ nav=function(screen,push){
   }
   else if(multiplayerEntryRoutes.includes(from)&&!home.hidden)animateMultiplayerCard(previousRect,homeSubmenu.hidden?homeList:homeSubmenu,'exit');
   document.body.classList.toggle('multiplayer-home-extension',extension);
+  if(multiplayerReef&&mScreen==='multiplayer')for(const button of homeSubmenu.querySelectorAll('[data-nav="online-menu"],[data-nav="lan"]')){
+    if(button.querySelector('.reef-only-note'))continue;
+    const note=document.createElement('small');note.className='reef-only-note';note.textContent=multiplayerReefNote;button.classList.add('has-reef-note');button.appendChild(note);
+  }
   if(typeof syncHomeField==='function')syncHomeField();else if(typeof syncShowcase==='function')syncShowcase();
 };window.nav=nav;
 // Restore synthetic activation focus after the legacy document-wide button blur.
@@ -137,4 +163,4 @@ menuRoot.addEventListener('click',event=>{
   if(!multiplayerEntryRoutes.includes(mScreen)||event.detail!==0)return;
   const button=event.target.closest('button');if(button?.offsetParent&&button.closest('#scr-'+mScreen))focusControl(button);
 });
-window.MultiplayerUI={openOnline(mode='online'){nav(mode==='lan'?'lan':'online-menu');},openSetup:openMultiplayerSetup,animateCard:animateMultiplayerCard,get mode(){return multiplayerConnectionMode;}};
+window.MultiplayerUI={reefBlock:multiplayerReefBlock,reefDisable:multiplayerReefDisable,openOnline(mode='online'){nav(mode==='lan'?'lan':'online-menu');},openSetup:openMultiplayerSetup,animateCard:animateMultiplayerCard,get mode(){return multiplayerConnectionMode;}};

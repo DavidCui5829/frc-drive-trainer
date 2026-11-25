@@ -21,6 +21,11 @@ const compactOnlineHosts=compactOnline.querySelector('.multiplayer-host-actions'
 compactOnlineFooter.prepend(compactOnlineHosts);
 for(const button of compactOnlineFooter.querySelectorAll('button'))button.classList.add('connection-main-action');
 document.getElementById('netIdle').hidden=true;
+// REEFSCAPE: one honest state in place of hosting, the room list and the code form (ids stay for REBUILT code paths).
+if(typeof FM!=='undefined'&&FM==='reefscape'&&window.MultiplayerUI?.reefBlock){
+ for(const node of [compactOnlineHosts,compactOnlineCode,window.RoomBrowser.element,compactOnlineNameRow])node.hidden=true;
+ compactOnlineBody.prepend(window.MultiplayerUI.reefBlock('reefOnlineState'));
+}
 function setMultiplayerDriverName(value){
  const name=String(value||'').replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,20);
  const changed=S.driverName!==name;S.driverName=name;S.askedName=true;saveS();

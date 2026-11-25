@@ -7,6 +7,23 @@ const navigationMotionTokens=Object.freeze({entryDuration:280,exitDuration:224,p
 const homeList=document.getElementById('homeList'),homeSubmenu=document.createElement('nav');
 homeSubmenu.id='homeSubmenu';homeSubmenu.className='mlist';homeSubmenu.hidden=true;homeSubmenu.setAttribute('aria-label','Section options');homeList.after(homeSubmenu);
 const homeHubScreens=['solo','multiplayer','robot'];
+// REEFSCAPE pages (?game=reefscape): brand bars name the game and REBUILT-only hub entries say so. REBUILT and practice pages skip all of this.
+// FM comes from the main script; tests that load this module alone have no FM, so read it safely.
+const IS_REEF=typeof FM!=='undefined'&&FM==='reefscape';
+const reefNotYetNav=IS_REEF?['drills','plan','autos']:[];
+// Same sub-text pattern as the Multiplayer entries (multiplayer-menu.js): a small line under the label.
+function reefNotYetNote(button){if(button.querySelector('.reef-only-note'))return;const note=document.createElement('small');note.className='reef-only-note';note.textContent='Not in REEFSCAPE yet';button.classList.add('has-reef-note');button.appendChild(note);}
+// One rule for every REEFSCAPE not-yet control (hub entries here, #tools and #b-plan in the sim): aria-disabled plus the title.
+// Hub entries keep their click, which opens the honest not-yet screen for that feature.
+let reefNoteN=0;
+function reefNotYetMark(button){button.title='Not in REEFSCAPE yet';const note=button.querySelector('small');if(note){if(!note.id)note.id='reefNotYet'+(++reefNoteN);button.setAttribute('aria-describedby',note.id);}}   // they still open a screen that explains, so not aria-disabled
+if(IS_REEF){
+  document.querySelectorAll('#menu .mbar>span').forEach(s=>s.textContent='2025 Reefscape');
+  for(const key of reefNotYetNav)for(const button of document.querySelectorAll(`#menu .hub-options [data-nav="${key}"]`)){
+    const note=button.querySelector('small');if(note)note.textContent='Not in REEFSCAPE yet';else reefNotYetNote(button);
+    reefNotYetMark(button);
+  }
+}
 function activeMenuSurface(){return homeHubScreens.includes(mScreen)?homeSubmenu:document.getElementById('scr-'+mScreen);}
 let homeMenuAnimations=[];
 function captureHomeMenu(){
@@ -64,6 +81,7 @@ function syncHomeSubmenu(previous){
   for(const source of originalScreen.querySelectorAll('.hub-options button')){
     const button=document.createElement('button');button.className='mitem';button.dataset.nav=source.dataset.nav;
     button.textContent=source.querySelector('span').childNodes[0].textContent.trim();button.onclick=()=>nav(button.dataset.nav);homeSubmenu.appendChild(button);
+    if(reefNotYetNav.includes(button.dataset.nav)){reefNotYetNote(button);reefNotYetMark(button);}
   }
   const back=document.createElement('button');back.className='mitem';back.dataset.nav='back';back.textContent='Back';back.onclick=()=>nav('back');homeSubmenu.appendChild(back);
   animateHomeMenu(previous,homeSubmenu,mScreen);
@@ -79,7 +97,7 @@ document.getElementById('settingsControls').onclick=()=>{closeSettings();openHel
 for(const screen of document.querySelectorAll('.elastic-screen')){
   const bar=document.createElement('div');bar.className='elastic-status';
   const launchHint=screen.id==='scr-online'?'':' · Start Launch';
-  bar.innerHTML='<span><b>Drive Trainer</b> · 2026 REBUILT</span><span class="input-hint">D-pad Navigate · A Select · B Back · LB/RB Tabs'+launchHint+'</span><span>Pre-match configuration</span>';
+  bar.innerHTML='<span><b>Drive Trainer</b> · '+(IS_REEF?'2025 REEFSCAPE':'2026 REBUILT')+'</span><span class="input-hint">D-pad Navigate · A Select · B Back · LB/RB Tabs'+launchHint+'</span><span>Pre-match configuration</span>';
   screen.appendChild(bar);
 }
 const baseSyncMenu=syncMenu;
@@ -105,7 +123,7 @@ document.addEventListener('keydown',event=>{
 },true);
 
 // Controller sections follow the same visible groups as pointer navigation.
-const visibleControls=root=>[...root.querySelectorAll('button,input,select,canvas[data-placement]')].filter(el=>!el.disabled&&el.offsetParent!==null&&!el.hidden);
+const visibleControls=root=>[...root.querySelectorAll('button,input,select,canvas[data-placement],a.reef-online-link')].filter(el=>!el.disabled&&el.offsetParent!==null&&!el.hidden);
 document.addEventListener('keydown',event=>{
   if(event.key!=='Tab'||(!menuOpen&&!settingsOpen()&&!helpOpen&&!planOpen))return;
   const root=helpOpen?document.getElementById('help'):settingsOpen()?document.getElementById('drawer'):planOpen?document.getElementById('plan'):!document.getElementById('nameDlg').hidden?document.getElementById('nameDlg'):activeMenuSurface();

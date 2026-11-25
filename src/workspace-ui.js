@@ -5,13 +5,13 @@ for(const id of ['onRob','lbyRobs'])document.getElementById(id)?.setAttribute('a
 document.getElementById('onAll').setAttribute('aria-label','Alliance');
 function makeWorkspaceTabs(current){
  const tabs=document.createElement('nav');tabs.className='elastic-tabs';tabs.setAttribute('aria-label','Singleplayer training');
- for(const [label,target] of workspaceTabs){const button=document.createElement('button');button.type='button';button.textContent=label;if(current===target)button.setAttribute('aria-current','page');button.onclick=()=>nav(target);tabs.appendChild(button);}
+ for(const [label,target] of workspaceTabs){const button=document.createElement('button');button.type='button';button.textContent=label;if(current===target)button.setAttribute('aria-current','page');button.onclick=()=>nav(target);if(FM==='reefscape'&&target==='plan'){button.setAttribute('aria-disabled','true');button.title='Not in REEFSCAPE yet';}tabs.appendChild(button);}
  return tabs;
 }
 document.querySelector('#scr-single>.elastic-tabs').replaceWith(makeWorkspaceTabs('single'));
 document.querySelector('#scr-single>.mh').textContent='Practice';
 const planHeader=trainingPlanCard.querySelector('.phead');
-const planBrand=document.createElement('div');planBrand.className='workspace-brand';planBrand.textContent='Drive Trainer  |  2026 Rebuilt';planHeader.before(planBrand);
+const planBrand=document.createElement('div');planBrand.className='workspace-brand';planBrand.textContent='Drive Trainer  |  '+(FM==='reefscape'?'2025 Reefscape':'2026 Rebuilt');planHeader.before(planBrand);
 planHeader.after(makeWorkspaceTabs('plan'));
 const planBack=planHeader.querySelector('button');planBack.textContent='Back';trainingPlanFooter.prepend(planBack);
 const originalWorkspaceClosePlan=closePlan;

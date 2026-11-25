@@ -1,0 +1,150 @@
+/* =========================================================================
+   REEFSCAPE game pieces: CORAL (a PVC tube) and ALGAE (a large ball). Field coordinates (x from the blue wall, y, z up).
+   Sizes from the 2025 game manual (CORAL 30.16 cm x 11.43 cm OD; ALGAE 41 cm); masses, bounce and the CORAL STATION
+   timing from MoSimulator's tuning (docs/REEFSCAPE_MOSIM_NOTES.md). Our own code, a simple fixed-step model:
+
+   - each piece is a plain object {t:'coral'|'algae', st, x,y,z, vx,vy,vz, ax,ay,az (CORAL axis), roll}
+   - st: 'stand' (CORAL upright on a CORAL MARK), 'perch' (ALGAE resting on a standing CORAL), 'reef' (ALGAE in the REEF,
+         held until a robot takes or knocks it), 'air' (flying), 'floor' (on the carpet or a structure top)
+   - walls and structures below 0.5 m come from the field's distance field (FMAP.sdfD); higher up the 2 cm field maps
+     (fieldLow / fieldTop) say whether a cell is solid at the piece's height
+   - a lying CORAL is three spheres along its axis: it rolls across its axis and slides along it
+   - robots push pieces; the pieces are light (1.5 kg vs ~55 kg), so they do not push back
+   ========================================================================= */
+const CORAL_LEN=0.3016,CORAL_R=0.05715,ALGAE_R=0.2032,PIECE_G=9.81;
+const CORAL_E=0.2,ALGAE_E=0.8;           // bounce (MoSim physics materials; ALGAE combines with Maximum, so 0.8 on carpet too)
+const CORAL_DRAG=1.25,ALGAE_DRAG=0.5;    // 1/s linear drag (MoSim rigidbodies)
+const PIECE_BOUNCE_MIN=2.0;              // m/s: slower impacts do not bounce (Unity's default bounce threshold; MoSim's own value not extracted)
+const CORAL_SLIDE=4.0,CORAL_ROLL=0.6;    // m/s^2: sliding along the tube vs rolling across it
+const ALGAE_ROLL=0.5;                    // m/s^2 rolling resistance of the foam ball on carpet
+const STATION_DT=3.0,STATION_MAX=3,STATION_V=3.2;   // a CORAL every 3 s while fewer than 3 wait at the chute
+const STATION_BOX={out:0.80,depth:1.60,width:2.03}; // MoSim's station trigger: 2.03 x 1.60 m on the carpet, centred 0.80 m out from the chute exit (MoSim measures 1.09 m from its spawn point, 0.29 m behind the exit)
+const REEFP={pieces:[],stations:[],pool:{blue:0,red:0},seed:12345,t:0};
+// deterministic pseudo-random (rollback-friendly later): [0,1)
+function reefRand(){REEFP.seed=(REEFP.seed*1103515245+12345)>>>0;return ((REEFP.seed>>>8)&0xffff)/65536;}
+
+/* ---------------- layout ---------------- */
+function reefSpawnPieces(){
+  const D=REEF.D,P=REEFP.pieces;P.length=0;REEFP.seed=12345;REEFP.t=0;
+  if(!piecesOn){reefPiecesDirty();return;}
+  const c=([x,y,z])=>[REEF.fx([x,y]),REEF.fy([x,y]),z];
+  // CORAL MARKS: an upright CORAL with an ALGAE on top (manual 6.3.4)
+  for(const m of D.marks){const [x,y]=c(m.pos);const cr={t:'coral',st:'stand',x,y,z:CORAL_LEN/2,vx:0,vy:0,vz:0,ax:0,ay:0,az:1,roll:0};P.push(cr);
+    P.push({t:'algae',st:'perch',on:cr,x,y,z:CORAL_LEN+ALGAE_R-0.03,vx:0,vy:0,vz:0,roll:0,rax:1,ray:0});}
+  // ALGAE in the REEF (6 per REEF): from the CAD, minus the six on the marks (those sit at z < 0.6)
+  for(const a of D.algae){if(a[2]<0.6)continue;const [x,y,z]=c(a);P.push({t:'algae',st:'reef',x,y,z,vx:0,vy:0,vz:0,roll:0,rax:1,ray:0});}
+  // CORAL STATIONS: chute exit, direction (CAD chute vector, x and y flip to field axes), alliance supply
+  REEFP.stations=D.stations.map(s=>{const [x,y,z]=c(s.opening),ch=[-s.chute[0],-s.chute[1],s.chute[2]],n=Math.hypot(s.inward[0],s.inward[1])||1;
+    return {al:s.alliance,side:s.side,x,y,z,ch,ix:-s.inward[0]/n,iy:-s.inward[1]/n,tm:STATION_DT*0.5};});
+  const sup={blue:0,red:0};for(const p of D.coral){if(Math.abs(p[0])>7.7){const al=p[0]>0?'blue':'red';sup[al]++;}}   // the human player's CORAL holders
+  REEFP.pool=sup;
+  reefPiecesDirty();
+}
+
+/* ---------------- physics ---------------- */
+// is a CORAL waiting in front of a CORAL STATION (inside MoSim's trigger box)
+function reefAtStation(s,p){const dx=p.x-s.x,dy=p.y-s.y,a=dx*s.ix+dy*s.iy-STATION_BOX.out,b=-dx*s.iy+dy*s.ix;return p.z<0.4&&Math.abs(a)<=STATION_BOX.depth/2&&Math.abs(b)<=STATION_BOX.width/2;}
+function reefStationCount(s){let n=0;for(const p of REEFP.pieces)if(p.t==='coral'&&p.st!=='held'&&p.st!=='scored'&&reefAtStation(s,p))n++;return n;}
+function reefBots(){if(SPLIT)return SPLIT.c.filter(c=>!c.ghost).map(c=>c.player);const a=[player];if(defOn)a.push(defender);return a;}
+// sample spheres of a piece: ALGAE one, CORAL lying three along its axis, CORAL upright one (tall)
+function pieceSamples(p,out){out.length=0;
+  if(p.t==='algae'){out.push(p.x,p.y,p.z,ALGAE_R);return out;}
+  const h=CORAL_LEN/2-CORAL_R;out.push(p.x,p.y,p.z,CORAL_R);out.push(p.x+p.ax*h,p.y+p.ay*h,p.z+p.az*h,CORAL_R,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,CORAL_R);return out;}
+const _ps=[],_qs=[];
+// half height of a piece (centre to its lowest point)
+const pieceHalf=p=>p.t==='algae'?ALGAE_R:Math.abs(p.az)*(CORAL_LEN/2-CORAL_R)+CORAL_R;
+// push a piece out of walls and structures below 0.5 m (FMAP.sdfD), bouncing its velocity off them; true if it moved
+function pieceWalls(p,e,sdf){if(!sdf||p.z-pieceHalf(p)>=0.5)return false;const S2=pieceSamples(p,_ps);let mx=0,my=0;
+  for(let k=0;k<S2.length;k+=4){const d=sdfAt(sdf,S2[k],S2[k+1]),rr=S2[k+3];if(d<rr){const [gx,gy]=sdfGrad(sdf,S2[k],S2[k+1]),n=Math.hypot(gx,gy)||1,pen=rr-d;
+    // the nearest solid cell: a structure whose top is at or below this sample's bottom is under the piece (it rests on it, e.g. the L1 trough), not beside it
+    const st=d+0.5*FMAP.RES,wx=S2[k]-gx/n*st,wy=S2[k+1]-gy/n*st;if(fieldTop(wx,wy)<=S2[k+2]-rr+0.02)continue;
+    if(pen*pen>mx*mx+my*my){mx=pen*gx/n;my=pen*gy/n;}}}
+  if(!mx&&!my)return false;p.x+=mx;p.y+=my;const n=Math.hypot(mx,my),nx=mx/n,ny=my/n,vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=(1+e)*vn*nx;p.vy-=(1+e)*vn*ny;}return true;}
+/* pieces jammed between a robot and a wall hold the robot off, like REBUILT's pinned fuel (collidePinned): spheres x,y,r and how
+   far each may squeeze (rigid PVC 1 cm, the foam ALGAE PIN_SQ). Filled each piece step, collided every physics tick. */
+const REEF_PINNED=[],CORAL_SQ=0.01;
+function collideReefPinned(b){const Q=REEF_PINNED;for(let k=0;k<Q.length;k+=4){const r=circleVsBot(b,Q[k],Q[k+1],Q[k+2]);if(r&&r.pen>Q[k+3])impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-Q[k+3],0.1,PIN_MU);}}
+// support height under (x,y) for something whose bottom is at zb: the carpet, or a structure top just below it
+function pieceGround(x,y,zb){const t=fieldTop(x,y);return t>0.02&&t<=zb+0.06&&fieldLow(x,y)<t+0.01?t:0;}
+// is the field solid at (x,y) between heights z0..z1
+function fieldSolid(x,y,z0,z1){const lo=fieldLow(x,y);if(lo>=8.9||lo>z1)return false;const t=fieldTop(x,y);return t<=0||t>z0;}
+
+function reefStep(dt){
+  const P=REEFP.pieces;if(!P.length&&!REEFP.stations.length)return;
+  if(!FMAP.ready)return;   // pieces and station timers wait for the collision map (it loads after the pieces spawn)
+  REEFP.t+=dt;
+  const bots=reefBots(),sdf=FMAP.ready?FMAP.sdfD:null;REEF_PINNED.length=0;
+  for(const p of P){
+    if(p.st==='reef'||p.st==='held'||p.st==='scored')continue;
+    if(p.st==='perch'){if(p.on.st!=='stand'){p.st='air';p.vx=p.on.vx+(reefRand()-0.5)*0.4;p.vy=p.on.vy+(reefRand()-0.5)*0.4;}else continue;}
+    const isA=p.t==='algae',r=isA?ALGAE_R:CORAL_R,e=isA?ALGAE_E:CORAL_E;
+    if(p.st==='stand')continue;    // upright CORAL stays until something hits it (robot contact below)
+    // integrate
+    if(p.st==='air'){p.vz-=PIECE_G*dt;}
+    const dk=Math.exp(-(isA?ALGAE_DRAG:CORAL_DRAG)*dt);p.vx*=dk;p.vy*=dk;p.vz*=dk;
+    const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+    // ground / structure tops
+    const half=pieceHalf(p),g=pieceGround(p.x,p.y,p.z-half);
+    if(p.z-half<=g){p.z=g+half;
+      if(p.vz<-PIECE_BOUNCE_MIN){p.vz=-p.vz*e;p.st='air';}
+      else{p.vz=0;if(p.st==='air'){p.st='floor';if(!isA&&Math.abs(p.az)>0.05){let hx=p.ax,hy=p.ay,n=Math.hypot(hx,hy);if(n<1e-3){hx=-p.vy;hy=p.vx;n=Math.hypot(hx,hy);}if(n<1e-3){hx=1;hy=0;n=1;}p.ax=hx/n;p.ay=hy/n;p.az=0;p.z=g+CORAL_R;}}}}
+    else if(p.st==='floor'&&p.z-half>g+0.02)p.st='air';
+    // carpet: ALGAE rolls, CORAL rolls across its axis and slides along it
+    if(p.st==='floor'){
+      if(isA){const v=Math.hypot(p.vx,p.vy);if(v>1e-4){const k=Math.max(0,v-ALGAE_ROLL*dt)/v;p.vx*=k;p.vy*=k;p.roll+=v*dt/ALGAE_R;p.rax=-p.vy/v;p.ray=p.vx/v;}else{p.vx=p.vy=0;}}
+      else{const va=p.vx*p.ax+p.vy*p.ay,pxv=p.vx-va*p.ax,pyv=p.vy-va*p.ay,vp=Math.hypot(pxv,pyv);
+        const na=Math.sign(va)*Math.max(0,Math.abs(va)-CORAL_SLIDE*dt),kp=vp>1e-4?Math.max(0,vp-CORAL_ROLL*dt)/vp:0;
+        p.vx=na*p.ax+pxv*kp;p.vy=na*p.ay+pyv*kp;p.roll+=(pxv*p.ay-pyv*p.ax)*kp*dt/CORAL_R;}}
+    // walls and structures
+    if(sdf&&p.z-half<0.5)pieceWalls(p,e,sdf);
+    else if(p.st==='air'&&fieldSolid(p.x,p.y,p.z-half,p.z+half)){p.x=ox;p.y=oy;p.vx*=-e;p.vy*=-e;}
+    // keep it on the field
+    const lim=0.02+r;if(p.x<lim){p.x=lim;p.vx=Math.abs(p.vx)*e;}if(p.x>L-lim){p.x=L-lim;p.vx=-Math.abs(p.vx)*e;}if(p.y<lim){p.y=lim;p.vy=Math.abs(p.vy)*e;}if(p.y>W-lim){p.y=W-lim;p.vy=-Math.abs(p.vy)*e;}
+  }
+  // robots push pieces (bumpers and frame, up to the robot's body height)
+  for(const b of bots){if(!b||b.x<-20)continue;const top=Math.max(0.3,bodyHeight()),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
+    for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='scored')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
+      const S2=pieceSamples(p,_ps);let hit=null;
+      for(let k=0;k<S2.length;k+=4){if(S2[k+2]-S2[k+3]>top)continue;const h=circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(h&&(!hit||h.pen>hit.pen))hit=h;}
+      if(!hit)continue;
+      if(p.st==='perch')continue;   // the CORAL under it takes the hit
+      const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
+      const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
+      if(rel<0){const k=-(1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
+      if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
+        const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
+      // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / PIN_SQ)
+      if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),sq=p.t==='algae'?PIN_SQ:CORAL_SQ;
+        for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h&&h.pen>sq)impulseStatic(b,h.px,h.py,h.nx,h.ny,h.pen-sq,0.1,PIN_MU);}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
+  // pieces against each other (spheres; equal masses)
+  for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='scored'||a.st==='perch')continue;const A=pieceSamples(a,_ps);
+    for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='scored'||b.st==='perch')continue;
+      const dx0=b.x-a.x,dy0=b.y-a.y;if(dx0*dx0+dy0*dy0>0.7*0.7)continue;const B=pieceSamples(b,_qs);
+      for(let k=0;k<A.length;k+=4)for(let m=0;m<B.length;m+=4){const dx=B[m]-A[k],dy=B[m+1]-A[k+1],dz=B[m+2]-A[k+2],rr=A[k+3]+B[m+3],d2=dx*dx+dy*dy+dz*dz;if(d2>=rr*rr||d2<1e-10)continue;
+        const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(rr-d)/2;
+        if(a.st!=='stand'){a.x-=nx*pen;a.y-=ny*pen;if(a.st==='air')a.z-=nz*pen;}if(b.st!=='stand'){b.x+=nx*pen;b.y+=ny*pen;if(b.st==='air')b.z+=nz*pen;}
+        const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;if(rel<0){const e=0.5*(a.t==='algae'&&b.t==='algae'?ALGAE_E:CORAL_E),k=-(1+e)*rel/2;a.vx-=k*nx;a.vy-=k*ny;b.vx+=k*nx;b.vy+=k*ny;if(a.st==='air')a.vz-=k*nz;if(b.st==='air')b.vz+=k*nz;}
+        if(a.st==='stand'&&Math.hypot(b.vx,b.vy)>0.8){a.st='air';a.ax=nx;a.ay=ny;a.az=0.3;}if(b.st==='stand'&&Math.hypot(a.vx,a.vy)>0.8){b.st='air';b.ax=-nx;b.ay=-ny;b.az=0.3;}}}}
+  // CORAL STATIONS: the human player drops a CORAL down the chute every 3 s while fewer than 3 wait near its exit
+  if(piecesOn)for(const s of REEFP.stations){s.tm+=dt;if(s.tm<STATION_DT||REEFP.pool[s.al]<=0)continue;
+    if(reefStationCount(s)>=STATION_MAX)continue;s.tm=0;REEFP.pool[s.al]--;
+    const v=STATION_V*(0.85+0.3*reefRand()),hx=s.ch[0],hy=s.ch[1],hn=Math.hypot(hx,hy)||1;
+    P.push({t:'coral',st:'air',x:s.x+s.ch[0]*0.12,y:s.y+s.ch[1]*0.12,z:s.z,vx:s.ch[0]*v,vy:s.ch[1]*v,vz:s.ch[2]*v,ax:-hy/hn,ay:hx/hn,az:0,roll:0});
+    reefPiecesDirty();}
+}
+
+/* ---------------- drawing ---------------- */
+let REEF_MESH=null;
+function reefPiecesDirty(){if(REEF_MESH)REEF_MESH.dirty=true;}
+function reefBuildMeshes(){if(REEF_MESH)return;
+  const cm=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.42,metalness:0}),am=new THREE.MeshStandardMaterial({color:0x3fae8c,roughness:0.85,metalness:0});
+  const coral=new THREE.InstancedMesh(new THREE.CylinderGeometry(CORAL_R,CORAL_R,CORAL_LEN,18,1,false),cm,160),algae=new THREE.InstancedMesh(new THREE.SphereGeometry(ALGAE_R,24,16),am,40);
+  for(const m of [coral,algae]){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);}
+  REEF_MESH={coral,algae,dirty:true,M:new THREE.Matrix4(),Q:new THREE.Quaternion(),Q2:new THREE.Quaternion(),V:new THREE.Vector3(),A:new THREE.Vector3(),Y:new THREE.Vector3(0,1,0),one:new THREE.Vector3(1,1,1)};}
+function reefDraw(){if(!REEF_MESH)reefBuildMeshes();const R=REEF_MESH,P=REEFP.pieces;let nc=0,na=0;
+  // draw only when something moved since the last frame (resting pieces cost nothing)
+  let h=P.length;for(const p of P)h+=p.x*31.7+p.y*17.3+p.z*13.1+(p.roll||0)+(p.az||0)*7.9+(p.st==='held'||p.st==='scored'?5:0);if(h===R.h&&!R.dirty)return;R.h=h;
+  for(const p of P){if(p.st==='held'||p.st==='scored')continue;   // not on the field (pickup and scoring, M3)
+    if(p.t==='coral'){if(nc>=R.coral.instanceMatrix.count)continue;R.V.set(p.x-L/2,p.z,-(p.y-W/2));R.A.set(p.ax,p.az,-p.ay).normalize();R.Q.setFromUnitVectors(R.Y,R.A);R.Q2.setFromAxisAngle(R.Y,p.roll||0);R.Q.multiply(R.Q2);R.M.compose(R.V,R.Q,R.one);R.coral.setMatrixAt(nc++,R.M);}
+    else{if(na>=R.algae.instanceMatrix.count)continue;R.V.set(p.x-L/2,p.z,-(p.y-W/2));R.A.set(p.rax||1,0,-(p.ray||0)).normalize();R.Q.setFromAxisAngle(R.A,p.roll||0);R.M.compose(R.V,R.Q,R.one);R.algae.setMatrixAt(na++,R.M);}}
+  R.coral.count=nc;R.algae.count=na;R.coral.instanceMatrix.needsUpdate=true;R.algae.instanceMatrix.needsUpdate=true;R.dirty=false;}

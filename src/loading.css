@@ -30,6 +30,8 @@
   text-align:left;
   text-transform:uppercase;
 }
+/* REEFSCAPE pages only: the 9-letter word is smaller so it fits the same 640 px column (REBUILT never matches). */
+html[data-game=reefscape] #loader .ld-word{font-size:clamp(48px,7.4vw,92px)}
 /* Keep the existing title-fill layer intact, but let the bar carry progress clearly. */
 #loader .ld-word .o{color:#f0f0f1;-webkit-text-stroke:0}
 #loader .ld-word .f{color:#fff;text-shadow:none}
@@ -71,6 +73,7 @@
   #loader .loader-header>span{font-size:11px}
   #loader .ld-in{transform:none}
   #loader .ld-word{font-size:clamp(48px,13.5vw,72px);letter-spacing:-.035em}
+  html[data-game=reefscape] #loader .ld-word{font-size:clamp(40px,13vw,64px)}
   #loader .loader-progress{margin-top:32px;padding-top:24px;gap:8px;flex-direction:column;align-items:flex-start}
   #loader .ld-txt{font-size:15px}
   #loader .loader-progress>span{font-size:12px}
@@ -83,6 +86,7 @@
   #loader .loader-header{top:16px}
   #loader .loader-footer{bottom:var(--team-footer-bottom,16px);padding:0}
   #loader .ld-word{font-size:56px}
+  html[data-game=reefscape] #loader .ld-word{font-size:48px}
   #loader .loader-progress{margin-top:16px;padding-top:16px}
 }
 @media(prefers-reduced-motion:reduce){#loader,#loader *{animation:none!important;transition:none!important}}

@@ -79,3 +79,15 @@ menuPad=function(edge){
   if(planOpen&&(edge(4)||edge(5))){selectTrainingPlanLevel(trainingPlanLevel+(edge(4)?-1:1),true);return;}
   trainingPlanMenuPad(edge);
 };
+// REEFSCAPE: the training plan is built from REBUILT drills. Whenever the plan is shown (nav('plan'), the Drills tab or a
+// shortcut) it holds one honest state; the plan's own Back button (#closePlan) closes it. REBUILT and practice pages skip this.
+if(FM==='reefscape'){
+  buildPlan=function(){
+    const note=document.createElement('p');note.className='sub plan-not-yet';note.setAttribute('role','note');
+    note.textContent='The training plan uses REBUILT drills; it is not in REEFSCAPE yet.';
+    document.getElementById('planBody').replaceChildren(note);
+    trainingPlanTabs.replaceChildren();trainingPlanTabs.hidden=true;
+    trainingPlanProgress.textContent='';trainingPlanGuide.hidden=true;
+  };
+  openPlan=function(){buildPlan();planOpen=true;document.getElementById('plan').hidden=false;};
+}

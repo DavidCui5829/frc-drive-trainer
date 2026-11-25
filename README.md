@@ -357,10 +357,12 @@ pipeline/                 Node scripts that turn CAD exports into assets/ (secti
 robots/<key>/             imported robots: robot.json (input), profile.json + report.md (+ model.glb); build.py adds them
 src/robot_import.js       imported, draft and community robots before the sim reads ROBOTS (build.py injects it)
 src/robot_editor.js       the in-page robot editor (6.7), injected after the sim's script with src/robot_cad.js (CAD maths)
+src/games/reefscape/      FRC 2025 REEFSCAPE (?game=reefscape for now): field.js, pieces.js; build.py splices them into the sim
   inspect/                measuring helpers used while tuning (footprints, widths, node trees, materials)
 cad/                      the raw inputs the assets were built from
   field/andymark_perimeter.glb        FE-2026-03 AndyMark perimeter assembly (REUSABLE NEXT YEAR)
   field/rebuilt_2026_field_elements.glb  FE-2026 REBUILT playing field (game-specific)
+  field/reefscape_2025_field.glb      FE-2025 REEFSCAPE field from FIRST's STEP, perimeter included (pipeline/REEFSCAPE_FIELD.md)
   drivebase/mk5n_drivebase.glb        Onshape export of the MK5n drive base
   robots/9995/  robots/5829/          AdvantageScope custom-asset exports (config.json + model*.glb)
   robots/5829/painted.glb             fully painted Goldfire4 used only to transfer colours
@@ -663,7 +665,10 @@ Install once: `npm install` (repo root). All scripts take paths as arguments; ru
 ### 6.1 Field (visuals + fuel/tag positions)
 
 Export the official field assemblies from Onshape as **GLB** (units metres): the game's playing field and the AndyMark
-perimeter. Then:
+perimeter. The per-game rules below (game-piece and AprilTag node names, parts to skip, clear panels, simplification
+budgets, the collision classifier) live in `pipeline/field_games.mjs`, one entry per game, picked with `--game` (default
+`rebuilt`, so the commands here are unchanged). The 2025 field (REEFSCAPE, `--game reefscape`) is the worked example of a
+second game: `pipeline/REEFSCAPE_FIELD.md`. Then:
 
 ```bash
 cd pipeline
@@ -688,8 +693,8 @@ node raster.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andyma
 python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png ../assets/fieldtop.png   # + top heights for fuel in the air
 ```
 
-`raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
-is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
+`raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (the game's `raster` entry in
+`pipeline/field_games.mjs`) decides what each CAD part is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
 everything else is a solid obstacle with its lowest surface height recorded. `partKind` overrides single parts: the
 tower base plates and hook tape are drivable (robots pass behind the tower over them). The lane behind each tower (between its uprights and
 the alliance wall) is 0.98 m wide, about 5 cm a side for 5829, so the sim helps a driver going along it without turning:
@@ -1113,10 +1118,11 @@ and the whole pipeline carry over. The field elements, game piece, scoring and r
 1. **Get the new field CAD.** Export the official playing-field assembly from Onshape as GLB into `cad/field/`.
    Keep the perimeter file. Open the GLB node names (`node pipeline/inspect/tree.mjs <glb>`) to learn how the new
    game pieces, tags and traversable terrain are named.
-2. **Field visuals** (6.1): update `build_field.mjs`: the game-piece node regex (`GE-26900: Fuel`), the AprilTag
-   regex, the parts to skip, and the per-element simplification budgets. Rebuild `assets/field_m.glb` + `.json`.
-3. **Collision grid** (6.2): update the classifier at the bottom of `raster.mjs` (what is ignored, what is drivable
-   terrain like bumps/ramps/charge stations, what is solid), rebuild `fieldmap.png`. If the new game has terrain that
+2. **Field visuals** (6.1): add the new game to `pipeline/field_games.mjs` (its `build` entry: the game-piece node regex,
+   e.g. `GE-26900: Fuel`, the AprilTag regex, the parts to skip, and the per-element simplification budgets) and run
+   `build_field.mjs` with `--game <name>`; `pipeline/REEFSCAPE_FIELD.md` is a worked example. Rebuild `assets/field_m.glb` + `.json`.
+3. **Collision grid** (6.2): fill in the game's `raster` entry in `pipeline/field_games.mjs` (what is ignored, what is
+   drivable terrain like bumps/ramps/charge stations, what is solid) and its `grid`, rebuild `fieldmap.png`. If the new game has terrain that
    moves (a tilting platform), it needs its own code in `bump terrain`.
 4. **Field constants:** replace `RB` (element positions, zones, stations) with the new layout. Everything else that is
    REBUILT-specific is grouped and greppable: `REBUILT gameplay`, `hubPhase`/`SHIFT` (match timeline), `START_LINE` /

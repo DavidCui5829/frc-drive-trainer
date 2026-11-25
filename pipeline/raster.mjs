@@ -2,8 +2,11 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import fs from 'fs';
+import { parseArgs, game, gridFrom } from './field_games.mjs';
+// usage: node raster.mjs <field.glb> <perimeter.glb | -> <outdir> [--game rebuilt|...] [--res m --x0 m --y0 m --nx n --ny n]
+const {pos:ARGS,opt:OPT}=parseArgs(process.argv.slice(2));const G=game(OPT.game);const GRID=gridFrom(G,OPT);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder': await draco3d.createDecoderModule()});
-const RES=0.02,X0=-8.40,Y0=-4.20,NX=Math.round(16.8/RES),NY=Math.round(8.4/RES);
+const RES=GRID.res,X0=GRID.x0,Y0=GRID.y0,NX=GRID.nx,NY=GRID.ny;
 const occ=new Uint8Array(NX*NY), bump=new Float32Array(NX*NY), minz=new Float32Array(NX*NY).fill(9), maxz=new Float32Array(NX*NY).fill(-1);
 const ZLO=0.006,ZHI=0.25;
 const t=[0,0,0];
@@ -15,9 +18,11 @@ function rasterTri(a,b,c,fn){const minx=Math.max(0,Math.floor((Math.min(a[0],b[0
     const e=-0.02; if(l1>=e&&l2>=e&&l3>=e)fn(j*NX+i,l1*a[2]+l2*b[2]+l3*c[2]);}
   // thin triangles may miss cell centers: also stamp vertices
   for(const p of [a,b,c]){const i=Math.floor((p[0]-X0)/RES),j=Math.floor((p[1]-Y0)/RES);if(i>=0&&i<NX&&j>=0&&j<NY)fn(j*NX+i,p[2]);}}
+// world-space bbox of a mesh node (for game rules that classify parts by where they are)
+function nodeBBox(mesh,w){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const p of mesh.listPrimitives()){const a=p.getAttribute('POSITION');for(let i=0;i<a.getCount();i++){a.getElement(i,t);for(let k=0;k<3;k++){const v=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}}return {mn,mx};}
 async function proc(file,filter){const doc=await io.read(file);const top=doc.getRoot().listScenes()[0].listChildren();let n=0;
   for(const g of top)for(const el of g.listChildren()){const nm=el.getName().replace(/^occurrence of /,'');const kind0=filter(nm);if(!kind0)continue;
-    el.traverse(c=>{if(!c.getMesh())return;const w=c.getWorldMatrix();const kind=partKind(c.getName(),kind0);if(!kind)return;for(const p of c.getMesh().listPrimitives()){const pa=p.getAttribute('POSITION');const ix=p.getIndices();const cnt=ix?ix.getCount():pa.getCount();
+    el.traverse(c=>{if(!c.getMesh())return;const w=c.getWorldMatrix();const kind=partKind(c.getName(),kind0,{el:nm,bbox:()=>nodeBBox(c.getMesh(),w)});if(!kind)return;for(const p of c.getMesh().listPrimitives()){const pa=p.getAttribute('POSITION');const ix=p.getIndices();const cnt=ix?ix.getCount():pa.getCount();
       const V=new Float32Array(pa.getCount()*3);for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++)V[i*3+k]=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];}
       for(let f=0;f<cnt;f+=3){const ia=ix?ix.getScalar(f):f,ib=ix?ix.getScalar(f+1):f+1,ic=ix?ix.getScalar(f+2):f+2;const a=[V[ia*3],V[ia*3+1],V[ia*3+2]],b=[V[ib*3],V[ib*3+1],V[ib*3+2]],c2=[V[ic*3],V[ic*3+1],V[ic*3+2]];n++;
         const zmin=Math.min(a[2],b[2],c2[2]),zmax=Math.max(a[2],b[2],c2[2]);
@@ -26,15 +31,10 @@ async function proc(file,filter){const doc=await io.read(file);const top=doc.get
         else if(zmax>=ZLO&&zmin<=2.0){const zl=Math.max(ZLO,zmin);rasterTri(a,b,c2,(k,z)=>{const zz=Math.max(zl,Math.min(z,zmax));if(zz<minz[k])minz[k]=zz;if(zz>maxz[k])maxz[k]=zz;if(zmin<=ZHI)occ[k]=1;});}
       }}});}
   console.log(file.split('/').pop(),'tris processed',n);}
-// per-part overrides: the TOWER BASE is a floor plate with 0.5-0.8 cm edges (manual 5.8), robots drive over it
-// TOWER BASE: a thin floor plate (manual 5.8: 0.5-0.8 cm edges) that robots drive over; its brackets would read as 4-5 cm bumps,
-// so it is rasterized as a plate capped at 6 mm. Hook tape on the carpet is ignored.
-const partKind=(n,k)=>/Hook Tape/.test(n)?null:/Tower Base/.test(n)?'plate':k;
-const field=n=>/Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter/.test(n)?null:/Bump/.test(n)?'bump':/Depot/.test(n)?'depot':'solid';
-await proc(process.argv[2],field);
-await proc(process.argv[3],n=>'solid');
-fs.writeFileSync(process.argv[4]+'/occ.bin',occ);fs.writeFileSync(process.argv[4]+'/minz.bin',Buffer.from(minz.buffer));fs.writeFileSync(process.argv[4]+'/bump.bin',Buffer.from(bump.buffer));fs.writeFileSync(process.argv[4]+'/maxz.bin',Buffer.from(maxz.buffer));
+const partKind=G.raster.partKind;
+await proc(ARGS[0],G.raster.field);
+if(ARGS[1]&&ARGS[1]!=='-')await proc(ARGS[1],G.raster.perim);
+fs.writeFileSync(ARGS[2]+'/occ.bin',occ);fs.writeFileSync(ARGS[2]+'/minz.bin',Buffer.from(minz.buffer));fs.writeFileSync(ARGS[2]+'/bump.bin',Buffer.from(bump.buffer));fs.writeFileSync(ARGS[2]+'/maxz.bin',Buffer.from(maxz.buffer));
 console.log('grid',NX,NY,'occupied cells',occ.reduce((a,b)=>a+b,0));
-// bump profile across x at y=1.6 (center of +y bump at +x)
-for(const yy of [1.6,0.7,2.6]){const j=Math.floor((yy-Y0)/RES);let s='';for(let x=2.9;x<=4.4;x+=0.05){const i=Math.floor((x-X0)/RES);s+=bump[j*NX+i].toFixed(3)+' ';}console.log('bump z along x @y='+yy+':',s);}
-{const i=Math.floor((3.645-X0)/RES);let s='';for(let y=0.3;y<=3.0;y+=0.1){const j=Math.floor((y-Y0)/RES);s+=bump[j*NX+i].toFixed(3)+' ';}console.log('bump z along y @x=3.645:',s);}
+fs.writeFileSync(ARGS[2]+'/grid.json',JSON.stringify({res:RES,x0:X0,y0:Y0,nx:NX,ny:NY}));
+if(G.raster.debug)G.raster.debug({bump,RES,X0,Y0,NX});

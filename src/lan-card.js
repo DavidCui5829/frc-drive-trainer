@@ -16,11 +16,13 @@ lanDriverInput.addEventListener('input',saveLanDriverName);
 lanDriverInput.addEventListener('change',()=>{lanDriverInput.value=saveLanDriverName();});
 lanDriverInput.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Enter'){event.preventDefault();lanDriverInput.value=saveLanDriverName();focusControl(document.getElementById('lanHost'));}});
 
-const lanCardDescription=lanCardBody.querySelector('p');lanCardDescription.textContent='Same-network play. Internet is needed to set up the room.';
+const lanCardDescription=lanCardBody.querySelector('p');lanCardDescription.textContent=typeof FM!=='undefined'&&FM==='reefscape'?'LAN rooms are REBUILT only for now. Split screen works on REEFSCAPE today.':'Same-network play. Internet is needed to set up the room.';
 const lanPermissionCopy=[...lanCardBody.querySelectorAll(':scope > p')].find(p=>p!==lanCardDescription&&!p.hasAttribute('role'));
 lanPermissionCopy?.remove();
 const lanCardHost=document.getElementById('lanHost'),lanCardAllow=document.getElementById('lanAllowLinks'),lanCardCheck=document.getElementById('netChkGo');
-lanCardHost.textContent='Host LAN';lanCardCheck.textContent='Check network';
+const lanCardReef=typeof FM!=='undefined'&&FM==='reefscape';
+// The REEFSCAPE label is set once, in multiplayer-menu.js.
+if(!lanCardReef)lanCardHost.textContent='Host LAN';lanCardCheck.textContent='Check network';
 const lanCardJoin=document.getElementById('lanCode').parentElement;
 const lanCardStatus=lanCardBody.querySelector(':scope > [role="status"]');lanCardStatus.id='lanEntryStatus';
 const lanReadPanel=document.createElement('div');lanReadPanel.className='lan-read-panel';lanReadPanel.hidden=true;
@@ -36,6 +38,7 @@ const lanCardActions=lanCard.querySelector('.multiplayer-entry-footer');
 lanCardActions.classList.add('connection-action-group');
 lanCardActions.setAttribute('role','group');lanCardActions.setAttribute('aria-label','LAN actions');
 lanCardActions.prepend(lanCardHost,lanCardAllow,lanCardCheck);
+if(lanCardReef)lanCardAllow.hidden=true;   // REEFSCAPE: no LAN rooms yet, so no permission to ask for
 for(const button of lanCardActions.querySelectorAll(':scope > button'))button.classList.add('connection-main-action');
 // Read the explanation before the existing permission function is allowed to run.
 const grantLanPermission=lanCardAllow.onclick;
