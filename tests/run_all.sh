@@ -55,6 +55,7 @@ unit tests/netpredictionclock.test.mjs || fail=1
 unit tests/netrollback.test.mjs || fail=1
 unit tests/netroomdeadline.test.mjs || fail=1
 unit tests/netstate.test.mjs || fail=1
+unit tests/netsnapshot.test.mjs || fail=1
 unit tests/netclock.test.mjs || fail=1
 unit tests/simmath.test.mjs || fail=1
 unit tests/simmathfp.test.mjs || fail=1

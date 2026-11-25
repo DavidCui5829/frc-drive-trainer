@@ -120,7 +120,11 @@ try {
         session.advance(Math.min(frames, f + 1), { budgetMs: Infinity, maxSteps: 1000 });
         times.push(performance.now() - start);
       }
-      const hash = NetState.checksum(session.states.get(frames)), { rewinds, expired, advanced, replayed } = session.stats;
+      // An older stepHopper (shared scope) also left its net points in the robot state (RS.netPts, read nowhere else; a local
+      // since 2026-11-25): hash a copy without them, so both versions' states compare.
+      const end = NetState.unpack(NetState.pack(session.states.get(frames)));
+      for (const [key, root] of Object.entries(end.r)) if (key.startsWith('RS:')) delete root.netPts;
+      const hash = NetState.checksum(end), { rewinds, expired, advanced, replayed } = session.stats;
       netRoomStop();
       const perFrame = times.reduce((sum, t) => sum + t, 0) / (advanced + replayed);
       times.sort((a, b) => a - b);

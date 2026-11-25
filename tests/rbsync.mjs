@@ -60,7 +60,13 @@ async function player(name,robot,alliance,oneWay,seed,eng='chromium'){const ctx=
     host.onMessage(m=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,m);});
     socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
   await p.goto(SITE+'/',{waitUntil:'commit'});
-  await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
+  await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
+  // No drawing, in the lobby as in the match (set again below): drawn in software here (SwiftShader), a lobby frame held the
+  // page's main thread ~235 ms for ~7 ms of the page's own work (4-5 frames a second, measured 2026-11-25). The delayed link
+  // below sends a page's messages only when the page is free, so every ping before the match was held up by part of such a
+  // frame, and the joiner's start clock came from lopsided round trips (40-92 ms off in about half the runs, on every build
+  // since the clock bound came in). A computer with a graphics card draws in a few ms.
+  await p.evaluate(()=>{window.__noDraw=1;});return p;}
 const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;

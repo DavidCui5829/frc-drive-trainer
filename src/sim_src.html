@@ -1394,9 +1394,13 @@ const bumpAt=(x,y)=>FMAP.ready?gridAt(FMAP.bump,x,y,0):0;
 function bumpGrad(x,y){const h=0.02;return [(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h),(bumpAt(x,y+h)-bumpAt(x,y-h))/(2*h)];}
 
 /* robot vs CAD obstacles: sample the bumper outline every 2.5 cm against the signed distance field */
-function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p;const p=[],st=0.01;   // 1 cm: a thin post (a trench upright) slipped 1.4 cm between 2.5 cm samples before it was felt, then shoved the robot out in one step
+// The point caches below are kept beside their body (WeakMaps), not on it: each depends only on values the saved state has
+// (here the body's size), so the rollback history need not copy their points on every frame (2026-11-25: 4,212 of the
+// 5,870 objects a six-robot frame copied were these caches, the hood's, the field's fuel layout and RS.netPts).
+const EDGE_POINTS=new WeakMap();
+function edgePoints(b){const C=EDGE_POINTS.get(b);if(C&&C.hx===b.hx&&C.hy===b.hy)return C.p;const p=[],st=0.01;   // 1 cm: a thin post (a trench upright) slipped 1.4 cm between 2.5 cm samples before it was felt, then shoved the robot out in one step
   for(let u=-b.hx;u<=b.hx+1e-9;u+=st){p.push([u,b.hy],[u,-b.hy]);}for(let v=-b.hy+st;v<b.hy-1e-9;v+=st){p.push([b.hx,v],[-b.hx,v]);}
-  b._ep={hx:b.hx,hy:b.hy,p};return p;}
+  EDGE_POINTS.set(b,{hx:b.hx,hy:b.hy,p});return p;}
 // height-aware: the bumper outline is checked against obstacles lower than the robot body, and wherever fuel pushes the
 // hopper net up, those points of the net against the trench (0.565 m) or the tower supports (0.72 m) by their height.
 /* how high the net is pushed, on a 5 cm grid over the net (robot frame): only fuel above the hopper's own limit (the
@@ -1437,11 +1441,12 @@ function hoodProfile(M){if(RP._hoodProf!==undefined)return RP._hoodProf;if(!M||!
 // Samples move with their triangles. Interpolating heights in fixed XY cells made thin rollers disappear mid-stroke.
 function hoodDepth(b,deg){const keep=RS.hoodDeg;RS.hoodDeg=deg;let m=1;try{const hp=hoodPts();if(hp&&hp.length){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [lx,ly] of hp){const d=sdfAt(FMAP.sdfTr,b.x+lx*c-ly*s,b.y+lx*s+ly*c);if(d<m)m=d;}}}finally{RS.hoodDeg=keep;}return m;}
 function hoodPts(){const pr=hoodProfile(playerMesh);if(!pr||!pr.length)return null;const sh=RP.shot,u=clamp(((RS.hoodDeg??sh.hoodMin)-sh.hoodMin)/(sh.hoodMax-sh.hoodMin),0,1),f=u*4,i0=Math.min(3,Math.floor(f)),w=f-i0;
-  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,cache=RS.hoodPoints;if(cache&&cache.pr===pr&&cache.u===u&&cache.a===a&&cache.tx===(tur?RP.turret.x:0)&&cache.ty===(tur?RP.turret.y:0))return cache.points;
+  const tur=RP.kind==='turret',a=tur?(RS.turret||0):0,cache=HOOD_POINTS.get(RS);if(cache&&cache.pr===pr&&cache.u===u&&cache.a===a&&cache.tx===(tur?RP.turret.x:0)&&cache.ty===(tur?RP.turret.y:0))return cache.points;
   const ca=Math.cos(a),sa=Math.sin(a),tx=tur?RP.turret.x:0,ty=tur?RP.turret.y:0,out=cache?.points||[],pool=cache?.pool||[],cells=cache?.cells||new Map();cells.clear();let n=0;
   for(const t of pr){const i=i0*3,x=t[i]+(t[i+3]-t[i])*w,y=t[i+1]+(t[i+4]-t[i+1])*w,h=t[i+2]+(t[i+5]-t[i+2])*w;if(h<=TRENCH_CLEAR)continue;
     const lx=tur?tx+x*ca-y*sa:x,ly=tur?ty+x*sa+y*ca:y,key=Math.round(lx/.025)*10000+Math.round(ly/.025),old=cells.get(key);if(old&&old[2]>=h)continue;const row=old||(pool[n]||(pool[n]=[0,0,0]));row[0]=lx;row[1]=ly;row[2]=h;if(!old){cells.set(key,row);out[n++]=row;}}
-  out.length=n;RS.hoodPoints={pr,u,a,tx,ty,points:out,pool,cells};return out;}
+  out.length=n;HOOD_POINTS.set(RS,{pr,u,a,tx,ty,points:out,pool,cells});return out;}
+const HOOD_POINTS=new WeakMap();   // hoodPts' cache, beside each robot state (see edgePoints)
 // Signed distance supplies a wall normal before the panel centre enters an occupied cell. Sample the
 // obstacle side of the face for its height, so interpolation with empty space cannot toggle contact.
 function fieldWallSpan(map,x,y,z0,z1,d){
@@ -1524,13 +1529,13 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
    The resting plane is the lowest plane that stays above every contact candidate; its value under the
    centre of mass is the max over candidate triangles containing the CG (LP duality), and the triangle's
    barycentric weights are the load fractions. A robot whose belly reaches the bump crest high-centres. */
-function terrainPoints(b){if(b._tp&&b._tpk===b.hx+'_'+b.hy)return b._tp;const tp=[],fh=(b.frameHX||b.hx-0.08),fv=(b.frameHY||b.hy-0.08);
+function terrainPoints(b){const k=b.hx+'_'+b.hy,C=TERRAIN_POINTS.get(b);if(C&&C.k===k)return C.tp;const tp=[],fh=(b.frameHX||b.hx-0.08),fv=(b.frameHY||b.hy-0.08);
   b.mods.forEach((md,i)=>tp.push({u:md.px,v:md.py,c:0,w:i}));
   for(const u of [-fh*0.85,0,fh*0.85])for(const v of [-fv*0.85,0,fv*0.85])tp.push({u,v,c:b.belly||0.038,w:-1});
   const n=6;for(let k=0;k<=n;k++){const u=-b.hx+2*b.hx*k/n,v=-b.hy+2*b.hy*k/n;tp.push({u,v:b.hy,c:b.bumperBottom||0.03,w:-1},{u,v:-b.hy,c:b.bumperBottom||0.03,w:-1});if(k>0&&k<n)tp.push({u:b.hx,v,c:b.bumperBottom||0.03,w:-1},{u:-b.hx,v,c:b.bumperBottom||0.03,w:-1});}
-  b._tp=tp;b._tpk=b.hx+'_'+b.hy;return tp;}
+  TERRAIN_POINTS.set(b,{k,tp});return tp;}
 // Fully overwritten scratch buffers are not physics history. Keep them off the robot/state graph.
-const TERRAIN_SCRATCH=new WeakMap();
+const TERRAIN_POINTS=new WeakMap(),TERRAIN_SCRATCH=new WeakMap();   // terrainPoints' cache (see edgePoints), the solver's scratch
 // The centre can move within this patch, or turn through any heading, while every support point
 // stays inside the tested square. A raised tile anywhere in the square keeps the exact solver.
 function terrainFlatRegion(b,tp,scratch){
@@ -2186,7 +2191,9 @@ let balls=[];
 /* ---------------- REBUILT gameplay: fuel states, intake, hopper, shooting / dumping, hub scoring ----------------
    fuel states: 'floor' (rolling on carpet / bumps), 'air' (ballistic), 'held' (in a robot hopper),
    'hub' (inside a hub, exits on the neutral side), 'store' (outpost supply behind the alliance wall) */
-const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},hpPts:{blue:0,red:0},fuelLayout:null,shotsFired:0,scoredByMe:0,inactiveHits:0,foulAl:{blue:0,red:0},foulN:{blue:0,red:0}};
+// the rebuilt field's starting fuel spots (FIELDDATA): fixed data, kept out of GAME so the rollback history does not copy it
+let FUEL_LAYOUT=null;
+const GAME={autoFuel:{blue:0,red:0},score:{blue:0,red:0},fuel:{blue:0,red:0},outpost:{blue:0,red:0},hpPts:{blue:0,red:0},shotsFired:0,scoredByMe:0,inactiveHits:0,foulAl:{blue:0,red:0},foulN:{blue:0,red:0}};
 let RS={held:0,deploy:0,want:false,shoot:false,eject:false,turret:0,turretT:0,hood:0,cool:0,capTok:0,ejCool:0,feedCool:0,lastShot:-9,inZone:false,ferry:false};
 const hasMech=()=>RP.kind!=='none';
 const hubOf=al=>RB.hubs.find(h=>h.alliance===al);
@@ -2199,10 +2206,10 @@ function spawnFuelRebuilt(){
   for(const state of SPLIT?SPLIT.c.map(c=>c.RS):[RS]){
     state.held=0;state.hb.length=0;state.intakeQ.length=0;state.feedQ.length=0;state.tur=null;state.chanFull=-9;
   }
-  if(!piecesOn||!GAME.fuelLayout)return;
-  const want=Math.min(S.fuelCount||456,GAME.fuelLayout.length);
+  if(!piecesOn||!FUEL_LAYOUT)return;
+  const want=Math.min(S.fuelCount||456,FUEL_LAYOUT.length);
   // keep depot + outpost fuel, thin out the neutral pile evenly if fewer were asked for
-  const floor=GAME.fuelLayout.filter(p=>p[0]>=0&&p[0]<=L),store=GAME.fuelLayout.filter(p=>p[0]<0||p[0]>L);
+  const floor=FUEL_LAYOUT.filter(p=>p[0]>=0&&p[0]<=L),store=FUEL_LAYOUT.filter(p=>p[0]<0||p[0]>L);
   const neutral=floor.filter(p=>p[0]>RB.zoneX&&p[0]<L-RB.zoneX),zones=floor.filter(p=>!(p[0]>RB.zoneX&&p[0]<L-RB.zoneX));
   const nWant=Math.max(0,want-zones.length-store.length);const step=neutral.length/Math.max(1,nWant);
   const pick=[...zones];for(let k=0;k<nWant&&k<neutral.length;k++)pick.push(neutral[Math.floor(k*step)]);
@@ -2506,7 +2513,7 @@ function stepHopper(dt){
   stepIntake(dt);RS.jam=0;RS.pack=0;const n=RS.hb.length;
   // something low overhead (trench bar, tower supports) within a metre: hopCeil presses the fuel under it
   RS.nearBar=!!FMAP.sdfH&&(sdfAt(FMAP.sdfH,b.x,b.y)<1||sdfAt(FMAP.sdfT,b.x,b.y)<1);{const z=netZone(),fz=flopZone()||z;let mt=0;if(fz)for(const o of RS.hb)if(o.hx>fz.x0&&o.hx<fz.x1&&o.hy>fz.y0&&o.hy<fz.y1&&o.hz+BALL_R>mt)mt=o.hz+BALL_R;RS.fuelTop=mt;   // a flopper's height: the pile under it
-    RS.netPts=netField(RP.flopper&&(!RP.flopperNet||RP._flopGeo&&RP._tentH)?null:z);RS.netH=0;for(const q of RS.netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=RS.netPts.length>0;}  // fuel pushing the net up
+    const netPts=netField(RP.flopper&&(!RP.flopperNet||RP._flopGeo&&RP._tentH)?null:z);RS.netH=0;for(const q of netPts)if(q[2]>RS.netH)RS.netH=q[2];RS.netUp=netPts.length>0;}  // fuel pushing the net up
   const c=Math.cos(b.th),s=Math.sin(b.th),k=1-Math.exp(-dt/0.03);
   const awx=(b.vx-RS.pvx)/dt,awy=(b.vy-RS.pvy)/dt;RS.pvx=b.vx;RS.pvy=b.vy;RS.ax+=(clamp(awx,-40,40)-RS.ax)*k;RS.ay+=(clamp(awy,-40,40)-RS.ay)*k;
   const alx=RS.ax*c+RS.ay*s,aly=-RS.ax*s+RS.ay*c,w=b.w||0,aw=clamp((w-RS.pw)/dt,-60,60);RS.pw=w;
@@ -3086,7 +3093,8 @@ function updateApp(){const b=player;b.app=null;if(RP.app&&hasMech()){let x1;
   if(RP._interior){cadFuelPose();const A=RS.cadIntake;if(RS.cadContacts?.some(c=>c.intakeJoints?.some(j=>j.m.rate!=='hopper'))){const hw=A?Math.max(Math.abs(A.y0),Math.abs(A.y1)):0;b.app=A&&A.x1>b.hx+.01?{x0:b.hx-.03,x1:A.x1,hw,hwW:hw,z0:Math.max(.02,A.z0),z1:A.z1}:null;}}}
   RobotContacts.update(b,RP,RS);}
 
-function appPoints(b){const A=b.app,W2=A.hwW||A.hw,C=b._appPoints;if(C&&C.x0===A.x0&&C.x1===A.x1&&C.hw===W2)return C.points;const p=[],st=0.01;for(let y=-W2;y<=W2+1e-9;y+=st)p.push([A.x1,y]);for(let x=A.x0;x<A.x1;x+=st)p.push([x,W2],[x,-W2]);b._appPoints={x0:A.x0,x1:A.x1,hw:W2,points:p};return p;}
+function appPoints(b){const A=b.app,W2=A.hwW||A.hw,C=APP_POINTS.get(b);if(C&&C.x0===A.x0&&C.x1===A.x1&&C.hw===W2)return C.points;const p=[],st=0.01;for(let y=-W2;y<=W2+1e-9;y+=st)p.push([A.x1,y]);for(let x=A.x0;x<A.x1;x+=st)p.push([x,W2],[x,-W2]);APP_POINTS.set(b,{x0:A.x0,x1:A.x1,hw:W2,points:p});return p;}
+const APP_POINTS=new WeakMap();   // appPoints' cache, beside each body (see edgePoints)
 function circleVsApp(b,cx,cy,cr,geometry){const A=b.app,dx=cx-b.x,dy=cy-b.y;let radius2=geometry?.appRadius2;
   if(radius2==null){const radius=Math.hypot(Math.max(Math.abs(A.x0),Math.abs(A.x1)),A.hw)+cr+1e-6;radius2=radius*radius;}
   if(dx*dx+dy*dy>radius2)return null;
@@ -8500,7 +8508,7 @@ $('rsMenu').onclick=()=>{hideResults();if(typeof netLive==='function'&&netLive()
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
 buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();spawnPlayer();spawnBalls();rebuildBallMesh();buildGateVisuals();buildDrillVisuals();buildSettings();linearize(scene);
 loadCad();
-if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
+if(FM==='rebuilt'){loadFieldModel();FUEL_LAYOUT=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
 loadRobotModels();
 setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);

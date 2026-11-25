@@ -1260,8 +1260,128 @@ the fuel step was 23.5% of the time (from 28.1%), its own code 11.7%; `circleVsB
 list, and the reach test costs 1.1%.
 
 Still the largest costs in a re-run: the state copy for the rollback history (`clone` in `src/net_snapshot.js`, 14.2%), the
-robots' physics (`stepSplit`, `physBot`, the field's depth lookups) and `stepHopper`. Not changed here.
+robots' physics (`stepSplit`, `physBot`, the field's depth lookups) and `stepHopper`. Not changed here (the copy was made
+cheaper the same day: [rollback history](#cheaper-rollback-history-caches-kept-beside-the-robots-and-a-quicker-copy-november-25-2026)).
 
 The fuel, intake and rollback tests of `run_all.sh` (38) passed except `rbsync`, on its clock bound only (a page's room
 clock more than 40 ms off the host's, set from pings before the match): 2 of 3 runs on this build, and 2 of 2 on the build
-without this change (`a3b0ad4`), with no mismatches in any run. It is not the fuel change; it was left as it is.
+without this change (`a3b0ad4`), with no mismatches in any run. It is not the fuel change; it was left as it is (explained
+and fixed the same day: [the room clock at the start](#the-room-clock-at-the-start-of-a-match-on-the-test-machine-november-25-2026)).
+
+### The room clock at the start of a match on the test machine (November 25, 2026)
+
+`tests/rbsync.mjs` failed its clock bound now and then: a joiner's room clock was more than 40 ms off the host's at the
+start of the match, with no mismatches. Four seeded runs per build on this machine:
+
+| Build | Runs over the bound | Offsets over 40 ms (ms) |
+| --- | ---: | --- |
+| `f8a9c40` (November 23, the day the bound came in) | 1 of 4 | −64.6 |
+| `ffb3e3b` (November 24, before the pre-match warm-up) | 2 of 4 | −92, −77.7 |
+| `a422fb1` (November 24, with the warm-up) | 4 of 4 | −56.7; −57.5 and −75.9; −63; −42 |
+| `2dfa2d2` (November 25) | 2 of 4 | −58.9, −52.3 |
+
+So the November 25 changes did not cause it. A negative offset means the joiner started early. A copy of the test logged
+every ping's three times (sent, answered, read; the pages' clocks agree on one computer) and each page's main-thread gaps:
+- The joiners drew the lobby in software (SwiftShader). A lobby frame held the main thread about 235 ms for about 7 ms of
+  the page's own work: 4-5 frames a second (60 a second with no drawing, 0.7 ms each). The match itself was already run
+  without drawing.
+- The test's delayed link (Playwright's `routeWebSocket` with `connectToServer`) runs the connection to the server
+  through the page. A message the page sends leaves only when its main thread is free; a message it receives waits for
+  that twice. Measured with a page that sends and then stays busy, round trips to a local server with no added delay:
+
+  | The page is busy with | Real WebSocket: out, back (ms) | Test link: out, back (ms) |
+  | --- | --- | --- |
+  | 200 ms frames | 0, 200 | 200, 400 |
+  | chunks that yield with `scheduler.yield()` for 2.5 s (as the warm-up does) | 0, up to 2,262 | up to 2,283, 135 |
+
+- The pre-match warm-up yields with `scheduler.yield()`, which runs its next chunk ahead of the page's other tasks, so
+  messages and timers wait until it ends: 1.5-1.8 s on each joiner here, 1.0 s on the server room's page.
+
+So every ping before the match was held on its way out by part of a 235 ms frame. In six logged starts the fastest round
+trip before the start took 108-464 ms (the link itself: 80-110 ms), and the clock was off by half the difference between
+its way out and its way back (up to 41 ms there; 40-92 ms in the failing runs above). The joiner's clock then follows the
+host's within a few seconds, as designed, but the test checks it at the start.
+
+Changes:
+- `tests/rbsync.mjs`: the joiners do not draw in the lobby either. The lobby runs at 60 frames a second here, as it does
+  on a computer with a graphics card. The bound stays 40 ms.
+- `src/net_rollback_room.js`: during a room a joiner's ping is stamped when it is sent (`performance.now()`), not with the
+  frame's start time. That time was earlier by whatever the frame had done before, so the trip out looked longer by that
+  and the clock was set early by half of it. Lobby pings were already stamped when sent.
+
+Six runs afterwards (this build, which also has the history-copy change below): all passed. Joiner clocks −4.4 to −12.1 ms
+(12 starts), no mismatches, no neutral fills, 7-15 frozen frames of about 2,000. The test's own figure reads 7.5-10 ms
+lower than the pages' clocks show (it takes the host's start from frame stamps, which leave after their frame is
+simulated), so about −8 ms is on time.
+
+Not changed (for the netcode work):
+- The test link holds a joiner's messages until its main thread is free (up to one frame during the match here), so the
+  link is slower than the delay it is set to. A delaying proxy outside the page (a real WebSocket) would remove that, but
+  would also change the test's other figures.
+- The warm-up holds a page's messages and timers until it ends. Ping answers read then are left out by the fastest-trip
+  rule, and the match waits for every page's warm-up anyway.
+
+### Cheaper rollback history: caches kept beside the robots, and a quicker copy (November 25, 2026)
+
+After the fuel change above, the copy of the whole state that the rollback history saves every simulated frame (`clone`
+in `src/net_snapshot.js`) was the largest single cost of a re-run (14.2% in the profile). A six-robot full-field frame
+copied 5,870 objects (the arena's own count). Most were not game state but caches of points the physics samples, and one
+piece of fixed field data. By the key that holds them, points only:
+
+| Holder | Objects per frame | What it is |
+| --- | ---: | --- |
+| `player._ep` | 2,112 | each robot's 352 bumper sample points; a cache of the body's size |
+| `player._appPoints` | 717 | the intake's sample points; a cache of the intake box |
+| `GAME.fuelLayout` | 456 | the field's starting fuel spots; fixed data |
+| `player._wallPoints` | 330 | wall sample points; a cache of the robot's parts list (kept) |
+| `RS.netPts` | 323 | `netField`'s scratch output, read only on the line that fills it |
+| `player._tp` | 222 | terrain sample points; a cache of the body's size |
+| `RS.hoodPoints` | 321 | the hood's sample points (its pool and points); a cache of the hood's profile and position |
+| `player._outlinePoints` | 84 | outline points; a cache of the robot's parts list (kept) |
+
+Changes, with the same physics:
+- `edgePoints`, `terrainPoints` and `appPoints` keep their caches in WeakMaps keyed by the body, and `hoodPts` in one keyed by
+  the robot state, as `TERRAIN_SCRATCH` and `NET_FIELD_SCRATCH` already did. Each is checked against the same key as
+  before, which (except the terrain points', the body's size) is everything it is built from; the terrain points' other
+  inputs are the robot's configuration, which restarts a room when it changes. After a rewind the cached points are those
+  the physics would build again. A room's preparation no longer has to build the hood cache on every page so that their
+  states match (it still calls `hoodPts()`, which now only warms the cache).
+- `netField`'s points are a local variable; `RS.netPts` was not read anywhere else.
+- The field's starting fuel spots are `FUEL_LAYOUT`, outside `GAME`.
+- Kept in the state: the wall and outline points. Their key is the identity of the parts list, which a restore replaces;
+  in the state they come back together with it.
+- The copy itself: one lookup in the seen map per object (it never holds undefined); the external-reference check after it
+  (an external reference is never a key of the seen map), with `NetState.referenceId` read once per copy; no Map lookup for
+  an array or a plain object in an arena (their pool records are held in fields during a copy); a plain object goes
+  straight to its copy instead of past the Map / Set / buffer / THREE tests. A plain object whose keys include
+  `isQuaternion`, `isVector3` or `isMatrix4` still goes the THREE way if one of them is set, as before.
+
+A frame now copies 1,658 objects (−72%): the fuel, the hopper's fuel, the wall and outline points, robot parts and modules.
+
+Checked:
+- The same physics in the build before this (`2dfa2d2`) and this one: a six-robot session with late controls (341 rewinds,
+  1,312 replayed frames), and every one of its 399 confirmed frames had the same state checksum (the older build's states
+  with the moved caches removed). The final robot poses, held fuel, scores and shots are the same. This is a scratch
+  comparison, not part of the suite: a later build has nothing older to strip.
+- `tests/netsnapshot.test.mjs` (new, in `run_all.sh`): the copy against the one it replaced (kept in the test), on random
+  graphs with every kind of value the copy handles, changed between 12 rounds the way physics changes objects. Same
+  graphs, same pool use, and the same failure for a plain object marked as a THREE value that cannot be copied. It fails
+  for a reuse without the key-order check, the roof key copied, the external check skipped or the THREE mark ignored.
+- `tests/snapshotclone-bench.mjs` (new, timing only, not in the suite): both copies in one page, on the same state.
+  Every saved state must be the same graph (fresh, into a reused arena, and the whole history ring of a re-run), and
+  every re-run must end at the same state.
+
+Timing, same machine. Two builds' pages, trials alternating, medians of four:
+
+| | `2dfa2d2` | This build |
+| --- | ---: | ---: |
+| Copy of one frame (`simCapture`) | 1.355 ms | 0.689 ms |
+| Restore (`simLoad`) | 2.282 ms | 1.313 ms |
+| Re-runs, per simulated frame | 13.82 ms | 13.02 ms |
+| Re-runs, 95th-percentile batch | 109.8 ms | 111.5 ms |
+
+The slow batches did not change beyond noise; they are physics. In one page with the same (smaller) state, the new copy
+alone took 0.562 ms against the old copy's 0.783 ms (`snapshotclone-bench`). The copy is now about 5% of a re-run frame.
+What is left of it is the per-object work on real state: reading and writing each key (35%) and each pooled object's
+key-order check (18%). A copy generated per object shape (named instead of keyed property access) might save about 1% of
+a frame; not done.

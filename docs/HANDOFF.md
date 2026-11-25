@@ -18,6 +18,18 @@ current position), and the contact passes test a pair's distance before calling 
 replay batches by 8-11%. The rollback history copy (`clone`, 14%) is now the largest single cost.
 [Details](NETCODE_REWRITE.md#cheaper-re-runs-of-moving-fuel-robot-checks-only-within-reach-the-pair-test-inline-november-25-2026).
 
+> **November 25, rollback history and room clock (Claude):** The rollback history copies 72% fewer objects a frame (1,658
+of 5,870 with six robots). The physics' point caches (bumper, intake, terrain and hood samples) are kept beside the robots
+instead of on them, the net's scratch points are no longer kept, the field's starting fuel spots are fixed data outside
+`GAME`, and the copy does less per object. Same physics: 399 of 399 confirmed frames matched `2dfa2d2`'s, through 341
+rewinds. One frame's copy went from 1.36 to 0.69 ms and a restore from 2.28 to 1.31 ms; re-runs are 5.8% cheaper a frame.
+`rbsync`'s clock bound had failed in about half its runs on every build since November 23: its joiner pages drew the lobby
+in software at 4-5 frames a second, and its WebSocket route sends a page's messages only when the page is free, so every
+ping before the match was lopsided. The test no longer draws the lobby (it already did not draw the match), and 6 of 6
+runs pass at −4 to −12 ms. In-room pings are now stamped when they are sent.
+[Clock](NETCODE_REWRITE.md#the-room-clock-at-the-start-of-a-match-on-the-test-machine-november-25-2026),
+[history](NETCODE_REWRITE.md#cheaper-rollback-history-caches-kept-beside-the-robots-and-a-quicker-copy-november-25-2026), open item 8.
+
 > **November 25, leaderboard (Claude):** The owner page removes a leaderboard entry (its score and its recording; owner
 key, logged as "score removed"; `cf.test.mjs`, `cfsite.mjs`). Online team scores (2v0, 3v0) now save from server rooms:
 the server room is the referee of record. Every driver's own page judges its run (Driver station view and stock settings
@@ -338,3 +350,10 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 7. Fixed 2026-11-25: the version label is the date of the commit the page is built from (`build.py`), so both sites
    show the same one and serve the same page (same build id). It used to count commits, which depends on the build
    machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.
+
+8. `tests/rbsync.mjs` delays each joiner's link with Playwright's `routeWebSocket` (`connectToServer`), which runs the
+   connection to the server through the page: a message the page sends leaves only when its main thread is free (a real
+   WebSocket sends at once). During a match a joiner's controls can wait up to one of its frames that way (25-100 ms
+   frames here), so the link is slower than the delay it is set to. The clock bound no longer depends on it (2026-11-25:
+   the lobby is no longer drawn; NETCODE_REWRITE "The room clock at the start"). A delaying proxy outside the page would
+   remove it but would also change the test's other figures; left for the netcode work.

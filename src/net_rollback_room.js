@@ -310,7 +310,8 @@ const NET_ROOM_REPLAY_MS=24,NET_ROOM_PING_MS=500,NET_ROOM_SLEW=.02,NET_ROOM_SLEW
 function netRoomClockFollow(R,dt){if(R.hostStart==null)return;const at=ONL.clock?.toLocal(R.hostStart);if(at==null)return;
   const err=at-R.startAt,step=(dt||0)*1000*(Math.abs(err)>NET_ROOM_SLEW_FAST_MS?NET_ROOM_SLEW_FAST:NET_ROOM_SLEW);R.startAt+=clamp(err,-step,step);R.clockErr=err;}
 function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
-  if(ONL.role==='client'&&now-ONL.lastPing>NET_ROOM_PING_MS){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:now});}
+  // stamped when it leaves (net_clock.js): now is this frame's start, earlier by the work the frame did before this point
+  if(ONL.role==='client'&&now-ONL.lastPing>NET_ROOM_PING_MS){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});}
   if(ONL.role==='client')netRoomClockFollow(R,dt);
   const changed=netRoomSignature()!==R.signature||!!R.identities&&simCtxs().some(c=>R.identities.get(c.netId)!==c.player||R.profiles.get(c.netId)!==c.RP||R.interiors.get(c.netId)!==c.RP._interior);
   if(ONL.role==='host'&&changed){netRoomStart({resetMatch:false});return;}
