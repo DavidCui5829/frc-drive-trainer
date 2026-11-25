@@ -45,6 +45,35 @@ console.log('PASS room deadlines: stalled open socket, busy-host grace, continuo
  g.netRoomDeadlines(R4,7310);assert.ok(filled().length>0&&R4.suspended.has(2),'a silent driver is filled after 300 ms and suspended');
  g.ONL.conns=keepConns;}
 console.log('PASS a driver still sending packets gets twice the deadline (at least 600 ms); a silent one keeps 300 ms ERRORS []');
+// The extra wait is a budget that comes back after 3 s with nothing late: a driver late again right away gets the normal
+// deadline, and after a quiet stretch the whole extra wait is back. The time the host is stopped at the prediction limit for one
+// driver counts too, so controls that each arrive inside the deadline cannot hold the room behind the clock for long.
+{const keepConns=g.ONL.conns,pk=[],p2={open:true,_rbReady:true,send:d=>pk.push(d)},d2={netId:2,ping:80};g.ONL.conns=new Map([[p2,d2]]);g.ONL.role='host';
+ const mk=()=>{let w={x:0,v:0};const s=new g.NetRollback.Session({players:[1,2],history:32,predict:12,save:()=>({...w}),load:q=>w={...q},advance:(f,c)=>{w.v+=(c.get(2)[0]-w.v)*.2;w.x+=w.v;}});
+   for(let f=0;f<400;f++)s.submit(1,f,{});s.submit(2,0,{lx:.8});s.advance(30,{budgetMs:Infinity,maxSteps:100});return s;};
+ const row=f=>[f,.6,0,0,0,0,0,0,0,0,0],rows=(a,b)=>Array.from({length:b-a+1},(_,i)=>row(a+i)),MS=20;
+ // advance to the prediction limit (a changed past control replays first)
+ const adv=s=>{for(let i=0;i<20&&(s.head<s.confirmed+1+12||s.dirty!=null||s.work);i++)s.advance(s.confirmed+1+12,{budgetMs:Infinity,maxSteps:100});};
+ // deadline checks every 10 ms with the driver heard; the time of the first neutral fill, or null
+ const run=(R,t0,t1,each)=>{for(let t=t0;t<=t1;t+=10){p2._heard=t;const n=pk.length;g.netRoomDeadlines(R,t);if(pk.length>n)return t;each?.(t);}return null;};
+ const s=mk(),R5={epoch:'budget',session:s,startAt:10000-13*MS,acks:new Map(),delay:1};
+ assert.equal(run(R5,10000,11000),10600,'first late stretch: the whole extra wait (600 ms)');
+ // resumed, caught up with the clock (the hold time clears), then late again at once
+ g.netRoomAccept(R5,2,rows(s.known.get(2)+1,20));assert.ok(!R5.suspended.has(2));R5.startAt=10650-s.head*MS;g.netRoomDeadlines(R5,10650);
+ adv(s);const again=run(R5,10700,11700);
+ assert.equal(again,11000,'late again right away: the normal deadline (300 ms)');
+ // a quiet stretch of 3.5 s with every control on time refills the budget
+ g.netRoomAccept(R5,2,rows(s.known.get(2)+1,s.head+8));R5.startAt=11800-s.head*MS;for(let t=11800;t<=15300;t+=100){p2._heard=t;g.netRoomDeadlines(R5,t);}
+ adv(s);assert.equal(run(R5,15400,16400),16000,'after a quiet stretch, the whole extra wait again');
+ // Controls that always arrive 240 ms after the host stopped for them: no single control reaches the 300 ms deadline, yet
+ // the room loses 0.5 frame a cycle. The hold time uses the extra budget (300 ms past the deadline), then fills.
+ const s3=mk(),R6={epoch:'hold',session:s3,startAt:20000-13*MS,acks:new Map(),delay:1};let worst=0;
+ const hold=run(R6,20000,23000,t=>{for(const a of R6.missing.get(2)?.values()||[])worst=Math.max(worst,t-a);
+   if((t-20000)%250===240){g.netRoomAccept(R6,2,rows(s3.known.get(2)+1,s3.confirmed+12));adv(s3);}});
+ assert.ok(worst<300,'every control arrived inside the normal deadline ('+worst+' ms)');
+ assert.equal(hold,20600,'held for the normal deadline plus the extra budget, then neutral');assert.ok(R6.suspended.has(2));
+ g.ONL.conns=keepConns;}
+console.log('PASS the extra wait comes back only after 3 s on time (a driver late all the time is back on the normal deadline); stopping the room counts too ERRORS []');
 // Resume handshake: the suspended driver's newest frames trail the host's neutral frontier. A newer packet sets
 // an agreed future frame; neutral stops before it and the driver's real input there is accepted.
 {g.ONL.role='host';g.NETROOM=R;host.advance(host.known.get(2)+4,{budgetMs:Infinity,maxSteps:100});g.netRoomDeadlines(R,1500);g.netRoomDeadlines(R,1900);assert.ok(R.suspended.has(2));const top=host.known.get(2);

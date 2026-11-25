@@ -88,7 +88,10 @@ Missing before money is involved:
 
 - Custom PathPlanner autos run offline only (online rooms use manual AUTO).
 - No full six-person test on real devices yet.
-- A rollback room with 300-900 ms of input lag sometimes fails its shared-frame check (old build too: 0/2 passed vs 1/2).
+- A rollback room with 300-900 ms of input lag sometimes failed its shared-frame check. Resolved 2026-11-25: a page in the
+  middle of a replay had no settled frames to compare at the moment the test looked (a test artifact; the test now looks
+  again). While checking it, a real fault from 2026-11-24 was fixed: a driver whose controls were always 0.3-0.9 s late
+  could hold the whole room behind the clock (`NETCODE_REWRITE.md`, November 25).
 
 ## Order to work in
 

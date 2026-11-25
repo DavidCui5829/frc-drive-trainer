@@ -193,28 +193,43 @@ function netRoomCheckpoint(R,conn){const f=netRoomSafeFrame(R),state=R.session.s
   const inputs=R.session.players.map(id=>[id,[...R.session.inputs.get(id)].filter(([frame])=>frame>=f).map(([frame,v])=>[frame,...v])]);
   conn.send({t:'rbState',ep:R.epoch,rv:R.revision??0,f,wire:NetState.pack(state),inputs,base:Object.fromEntries(R.session.players.map(id=>[id,R.session.at(id,f-1)]))});}
 // A driver whose packets keep arriving is behind, not gone: a page still compiling the physics in a match's first second,
-// a busy laptop. Its missing controls get twice the deadline (at least 0.6 s, at most 1.5 s) before they are filled with
-// neutral and it is suspended (until a resume point, netRoomResume). Before, any control 300 ms late was filled the same way,
-// so a page that fell 15+ frames behind for a moment lost every control from there to about 13 frames past the host's newest
-// frame (rbsync: 16-30 frames in the first seconds). The wait stays bounded because past the 12-frame prediction window every
-// page stops for the late controls. A silent driver (a frozen tab: nothing heard for NET_ROOM_ALIVE_MS) keeps the short one.
-const NET_ROOM_ALIVE_MS=200;
+// a busy laptop. Its missing controls may wait up to twice the deadline (at least 0.6 s, at most 1.5 s) before they are
+// filled with neutral and it is suspended (until a resume point, netRoomResume). Before, any control 300 ms late was filled
+// the same way, so a page that fell 15+ frames behind for a moment lost every control from there to about 13 frames past the
+// host's newest frame (rbsync: 16-30 frames in the first seconds). The extra wait is a budget: it is used up while one of the
+// driver's controls is older than the normal deadline (or the driver holds the room, below), and comes back whole after 3 s
+// with nothing past that deadline. A driver that is late all the time uses it up and is back on the normal deadline (a
+// gradual refill, 0.1 s per second, still let the room end 17 frames behind in rbvariants J1_LAG=300-900). A silent driver
+// (a frozen tab: nothing heard for NET_ROOM_ALIVE_MS) gets none.
+// Missing controls age from their first prediction because a busy host may itself be behind the clock. That age alone does
+// not bound how long one driver holds the room: with controls 300-900 ms late, each wait stayed under 0.6 s while the room
+// fell 8 s behind the clock in 30 s (rbvariants J1_LAG=300-900). So the time the host spends stopped at the prediction limit
+// for a driver's missing control counts too, until the room is back on the clock. A busy host is not stopped there, and every
+// page may sample controls a few frames past the host's newest frame, so a host stopped there is waiting on that driver.
+const NET_ROOM_ALIVE_MS=200,NET_ROOM_PATIENCE_QUIET=3000;
 function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
   // A frozen tab can retain an open socket. Bound its authority by the shared frame clock, rather than waiting
   // for the much longer room disconnect timeout. Never overwrite input that arrived before its deadline.
+  const S=R.session,stopped=S.head>=S.confirmed+1+S.predict,behind=Math.floor((now-(R.startAt||0))/NET_ROOM_MS)-S.head,patience=R.patience||(R.patience=new Map());
   for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const id=c.netId,m=R.session.inputs.get(id);if(!m)continue;
     const alive=now-(conn._heard||0)<NET_ROOM_ALIVE_MS;
-    const grace=clamp((c.ping||0)*2+100,300,1000),wait=alive?clamp(grace*2,600,1500):grace,pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
+    const grace=clamp((c.ping||0)*2+100,300,1000),most=clamp(grace*2,600,1500)-grace,pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
     const suspended=R.suspended||(R.suspended=new Set()),until=R.neutralUntil||(R.neutralUntil=new Map());
     // Age a missing input from its first actual prediction, not nominal wall time. A busy host may itself be
     // behind the clock; that must not invalidate controls for frames its peers have not simulated yet.
     for(const f of missing.keys())if(f<R.session.oldest||m.has(f))missing.delete(f);
+    // Hold time and the extra-wait budget (above). Only the time past the normal deadline uses the budget.
+    let p=patience.get(id);if(!p)patience.set(id,p={left:most,held:0,at:now,used:-Infinity});const dt=Math.max(0,now-p.at);p.at=now;
+    if(stopped&&(S.known.get(id)??-1)<=S.confirmed){if(p.stop)p.held+=dt;p.stop=true;}else{p.stop=false;if(behind<=2)p.held=0;}
+    let oldest=0;for(const t of missing.values())oldest=Math.max(oldest,now-t);
+    const over=Math.max(oldest,p.held)-grace;if(over>0){p.left=Math.max(0,Math.min(most,p.left)-Math.min(dt,over));p.used=now;}else if(now-p.used>=NET_ROOM_PATIENCE_QUIET)p.left=most;
+    const patient=alive&&p.left>0;
     // Resume: a suspended driver's fresh input is always a few frames behind the host's neutral frontier. Once a
     // newer packet arrives, the host stops neutral at an agreed future frame (netRoomResume) so it can land there.
     const resume=R.resumeAt?.get(id);if(resume!=null&&(!suspended.has(id)||now>R.resumeBy.get(id))){R.resumeAt.delete(id);R.resumeBy.delete(id);}
     const end=()=>suspended.has(id)?Math.min(R.session.head+(R.delay??NET_ROOM_DELAY)+1,R.resumeAt?.get(id)??Infinity):R.session.head;
     for(let f=Math.max(R.session.oldest,(R.session.known.get(id)??-1)+1);f<end()&&rows.length<16;f++)if(!m.has(f)){
-      if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&now-missing.get(f)<wait)continue;
+      if(!missing.has(f))missing.set(f,now);if(!suspended.has(id)&&(patient||now-missing.get(f)<grace&&p.held<grace))continue;
       suspended.add(id);R.session.submit(id,f,NetRollback.ZERO);until.set(id,f);missing.delete(f);rows.push([f,...NetRollback.ZERO]);}
     if(rows.length){R.revision=(R.revision||0)+1;R.neutralFrames=(R.neutralFrames||0)+rows.length;
       // Reliable correction is needed even when the sender already ACKed its own different local input.

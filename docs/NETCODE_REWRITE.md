@@ -1132,3 +1132,54 @@ build. Deployed as `a748e76`: Vercel serves build `8de4175e19e7` and Cloudflare 
 (`SIMCODE` `91c3e7a2bda8`) and differ only in the version label (HANDOFF open item 6). Both loaded in headless Chromium
 with no page errors.
 
+
+### A late driver can no longer hold the room behind the clock (November 25, 2026)
+
+Found while re-checking the November 22 note "a rollback room with 300-900 ms of input lag sometimes fails its shared-frame
+check" (`J1_LAG=300-900 J1_RX_LAG=800 node tests/rbvariants.mjs dist 30 1`). With the previous day's deadline change, 6 of 7
+runs failed: the host and the joiner ended 464-530 frames (9-11 s) behind the room clock, and the host had filled no
+controls at all. The build before that change (`a6efabf`) passed 4 of 4.
+
+The cause:
+- A missing control ages from the host's first prediction of its frame, so a busy host that is itself behind the clock does
+  not fill controls its peers have not reached yet.
+- A joiner samples controls only up to its own head plus the input delay, and its head follows the host's frame. A host
+  stopped at the prediction limit therefore sees the next controls only after one trip of the joiner's lateness.
+- Each of those waits stayed under the doubled deadline (0.6 s), so nothing was filled, and the room moved about 15 frames
+  per trip. It fell behind for good. The old 0.3 s deadline had cut those waits short.
+
+The fix, in `netRoomDeadlines`:
+- The extra wait is a budget per driver (up to twice the deadline in all, as before). It is used up only for the time one of
+  the driver's controls is past the normal deadline, and comes back whole after 3 s with nothing past it. A driver that is
+  late all the time is back on the normal deadline. A gradual refill (0.1 s per second) still left the room 17 frames behind
+  in one of six runs, so it was dropped.
+- The time the host is stopped at the prediction limit with a driver's control missing counts as that driver's wait, until
+  the room is back within 2 frames of the clock. A busy host is not stopped there.
+- `netroomdeadline.test.mjs` checks both. A driver late again right away is filled after 300 ms; after 3.5 s on time it
+  gets 600 ms again. Controls that each arrive 240 ms after the host stopped for them (none past the deadline) are filled
+  after 600 ms of holding. The previous day's code fails the first check.
+
+The shared-frame check itself was a test artifact. Each page hashed its settled frames once at the end, and a page in the
+middle of a replay has none. With constant replays the host often had none, giving "COMMON FRAMES 0" while no corrections
+were in flight. `rbvariants` and `rbroom` now take another snapshot, 0.1 s apart for up to 3 s, until every page has settled
+frames to compare.
+
+Results with controls 300-900 ms late (`J1_LAG=300-900 J1_RX_LAG=800`, 30 s, one joiner):
+
+| Build | Passed | Host frames behind the clock at the end | Mismatches |
+| --- | --- | --- | --- |
+| `a6efabf` (before November 24) | 4 of 4 | 0-11 | 0 |
+| `a748e76` (November 24) | 1 of 7 | 8 in the passing run; 464-530 in the others | one run had 1 (recovered) |
+| first fix (gradual refill) | 4 of 6 | 0-17 | 0 |
+| this fix | 8 of 8 | 1-11 | 0 |
+
+The host still fills about 1,300-1,500 of the joiner's 1,540 frames with neutral, as the old build did (1,400-1,480). With
+controls that late a driver cannot really drive, but the room keeps time for everyone else. In 4 of the 8 runs the frames
+were compared on a later snapshot (the 3rd to 19th).
+
+Normal links (rbsync, 20 and 70 ms one way plus 15 ms jitter, 6 pairs against `a6efabf`): no mismatches in any of the
+12 runs, and no neutral fills in either build this time. Frozen frames per page were 28.5 before and 23.8 after; the time
+per simulated frame was 5.02 and 4.99 ms. All 61 Node unit tests passed.
+The multiplayer browser checks passed on the final build: `netstable`, `netroomsix`, `rbroom` (2 pages, and 4 pages where
+the CPU guard moves the room to snapshots), `rbmixed`, `rbversion`, `serverroom`, `rbsync`, `rbengines`, `netxengine`
+and `rbvariants`.

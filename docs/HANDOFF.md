@@ -1,3 +1,14 @@
+> **November 25 (Claude):** A rollback room could fall behind the clock for good when one driver's controls were always
+0.3-0.9 s late. This was a regression from the November 24 "twice the deadline" change: each wait stayed under 0.6 s, so
+nothing was filled. The extra wait is now a budget that comes back after 3 s on time, and the time the host is stopped
+for a driver counts too. The jittery-link check (`J1_LAG=300-900 J1_RX_LAG=800 rbvariants`) passes 8 of 8 (was 1 of 7).
+The November 22 "shared-frame check" failures were a test artifact (a page in the middle of a replay had no settled frames
+to hash); `rbvariants` and `rbroom` now take the snapshot again.
+[Details](NETCODE_REWRITE.md#a-late-driver-can-no-longer-hold-the-room-behind-the-clock-november-25-2026).
+The owner's queue for the rest of November 25, most impact first: PathPlanner autos in online matches, deleting
+leaderboard entries from the admin page, cheaper re-runs for moving fuel, the server room as referee of record, one
+version label on both sites, and deleting merged branches.
+
 > **November 24 (Claude):** The rest of the cross-version check. A traced server room (Chrome 153 host, Chrome 157 joiners)
 with intakes and shooting stayed bit-identical for 150 s (601,280 substeps); a whole room match calls no browser random
 number, clock or non-page Math function inside the physics (now checked by `tests/netcrossversion.mjs`); the
