@@ -326,8 +326,15 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    - A joiner fault still fails, as before: one frame with a robot moved 30 cm ("jump 30.4 cm, host at most 5.2") and
      a joiner updating the others every second frame ("frozen 32.5 %, host 26.4 %").
    - Ten plain runs: all passed; two had a natural 50 ms host stall, with 3 frames left out per joiner.
-   Neither version of the test notices a joiner drawing with no buffer or with its clock moved 150 ms: on this local
-   link both still look smooth.
-6. Fixed 2026-11-25: the version label is the date of the commit the page is built from (`build.py`), so both sites
+   Neither version of the test noticed a joiner drawing with no buffer or with its clock moved 150 ms: on this local
+   link both still looked smooth. Fixed in the test 2026-11-25. A joiner may draw at most 10 % of its frames at its newest
+   snapshot with nothing newer to move toward (healthy 0-1.4 %, no buffer 88-98 %, drawing ahead 93 %), and at most 120 ms behind its newest
+   snapshots (healthy 23-62 ms, a clock moved back 190-211 ms). `STRESS_JITTER=30` (also in `run_all.sh`) delays snapshots
+   up to 30 ms, in order; `STRESS_FAULT=nobuffer|ahead|behind` puts a fault on J1, and each of the three fails.
+6. `tests/robotedit.mjs` checked the part roles by printing `m.sel[0].comp`, which a part found by its motion between the
+   two exports does not have: every role read `undefined@...` and passed. Fixed 2026-11-25: each role must hold exactly
+   the parts of the fixture component that had it (slap 21 of 21, hood 2 of 2, hopper 5 of 5); one part moved to the
+   wrong role fails.
+7. Fixed 2026-11-25: the version label is the date of the commit the page is built from (`build.py`), so both sites
    show the same one and serve the same page (same build id). It used to count commits, which depends on the build
    machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.

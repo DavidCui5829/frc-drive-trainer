@@ -98,9 +98,14 @@ await page.click('#riNext');
 await page.waitForFunction(() => RI_EDITOR.step === 1 && RI_EDITOR.M && !RI_EDITOR.busy, null, { timeout: 240000 });
 out.readMs = Date.now() - t0;
 out.measured = await page.evaluate(() => { const M = RI_EDITOR.M, r = x => x == null ? null : +x.toFixed(4); return { modX: r(M.modX), modY: r(M.modY), hx: r(M.hx), hy: r(M.hy), height: r(M.heightCAD), belly: r(M.belly), notes: M.notes, panel: !!document.querySelector('#riPanel [data-m="hx"]'), statusWithPreview: (l => !!l && l.contains($('riStatus')) && !$('riPanel').contains($('riStatus')))(document.querySelector('#scr-rimport .ri-left')) }; });
-// 2. parts: the AdvantageScope components get the robot type's roles in order
+// 2. parts: the parts that move between the two exports get the robot type's roles, each role exactly the parts of the
+// fixture component that had it (the fixture names them Mechanism_<component>_part_<n>, components in the robot type's order).
+// This used to print m.sel[0].comp, which a part found by its motion does not have: every role read "undefined@..." and passed.
 await page.evaluate(() => { __ri.go(2); document.querySelector('#riPanel [data-kind="dumper"]').click(); });
-out.roles = await page.evaluate(() => Object.fromEntries(RI_EDITOR.mechs.map(m => [m.type, (m.sel[0] && m.sel[0].comp) + '@' + m.pivot.map(x => +x.toFixed(3)).join(',')])));
+out.roles = await page.evaluate(() => { const name = x => x.e && x.e.mesh && x.e.mesh.name || '', comp = n => { const m = /^Mechanism_(\d+)_part_/.exec(n); return m ? +m[1] : n || '?'; }, all = {};
+  for (const e of RI_EDITOR.meshes) { const c = comp(e.mesh.name || ''); if (typeof c === 'number') (all[c] = all[c] || new Set()).add(e.mesh.name); }
+  return Object.fromEntries(RI_EDITOR.mechs.map(m => { const comps = [...new Set(m.sel.map(x => comp(name(x))))], parts = new Set(m.sel.map(name)).size;
+    return [m.type, { comps, parts, of: comps.length === 1 && all[comps[0]] ? all[comps[0]].size : null, pivot: m.pivot.map(x => +x.toFixed(3)) }]; })); });
 // try-it slider moves the hood in the preview without errors
 await page.evaluate(() => { const m = RI_EDITOR.mechs.find(x => x.type === 'hood'), s = m && document.querySelector('[data-try="' + m.id + '"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
 // 3. values, then save (builds the model); change a visible material and rebuild defaults to test auto-detection
@@ -161,9 +166,12 @@ out.reload.tile = await page.evaluate(k => { syncMenu(); return !!document.query
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(JSON.stringify(out));
 const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
+// every role of the robot type has exactly the parts of the component that had it in the fixture (fixtureRoles: in component order)
+const want = (out.extended.fixtureRoles || []).map(r => r.split(':')[0]), rolesOk = want.length === 3 && want.every((t, i) => out.roles[t] && out.roles[t].comps.length === 1 && out.roles[t].comps[0] === i && out.roles[t].parts > 0 && out.roles[t].parts === out.roles[t].of);
+if (!rolesOk) console.log('ROLES', JSON.stringify({ want, roles: out.roles }));
 const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.statusWithPreview &&
   out.controls.capMax === '120' && out.controls.fireMax === '60' && +out.controls.netLengthMax < 1.4 && +out.controls.netWidthMax < 1.4 && out.controls.exitX && out.controls.exitZ && out.controls.autoClear && out.preview.selected && out.preview.rendered &&
-  out.roles.hood && out.roles.slap && out.roles.hopper && out.draft.key && out.draft.tris <= 300000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
+  rolesOk && out.draft.key && out.draft.tris <= 300000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
   out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.preload > 0 && out.test.shot === out.test.preload && out.test.left === 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;
