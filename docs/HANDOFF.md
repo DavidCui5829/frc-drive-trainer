@@ -11,6 +11,13 @@ label on both sites, and deleting merged branches. PathPlanner autos in online m
 they are not needed. Online AUTO stays manual.
 Also fixed: joining a rollback room saved the room's copy of the joiner's settings as the joiner's own (a single-player
 PathPlanner AUTO choice became "I drive" for good); `tests/roomsettings.mjs`, NETCODE_REWRITE "A room no longer changes".
+Branches: the owner approved deleting the 25 merged AI branches (claude/drive-revamp, frs-netcode, fuel-cap8,
+inspiring-volta-5d8sml, rb-diag, settings-cleanup, monetization-readiness, late-join, room-warmup; codex/intake-plane-preview,
+cad-import-quality-20261101, multiplayer-intake-wip, shooter-restoration-preview, collision-stability, drivebase-review,
+fuel-surfaces, gameplay-regression, intake-hopper-review, multiplayer-interactions, physics-review, ui-redesign,
+frs-netcode-integration, rollback-hotpath, rollback-state-performance, multiplayer-fuel-piles). All are fully merged and
+none has an open pull request. A cloud session's GitHub access refuses branch deletion (HTTP 403), so they are still
+there for the owner to delete. Their own branches, teammates' and the 13 unmerged ones stay.
 
 > **November 25, fuel re-runs (Claude):** Loose fuel runs only the checks of robots within reach (from each robot's
 current position), and the contact passes test a pair's distance before calling `fuelPair`. Same physics (every
