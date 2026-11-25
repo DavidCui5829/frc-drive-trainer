@@ -11,10 +11,20 @@ import { chromium } from 'playwright';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import http from 'node:http';
 import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), VENDOR = path.join(HERE, 'vendor');
 const dir = path.resolve(process.argv[2] || path.join(HERE, '..', 'dist')), cad = path.resolve(process.argv[3] || path.join(HERE, '..', 'cad', 'robots', '5829'));
 const LIBS = ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js', 'DRACOLoader.js', 'GLTFExporter.js', 'meshopt_simplifier.js', 'draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'];
+// The pages come from a local web server, not file:// URLs: with file:// pages, a reload sometimes read an older copy of
+// localStorage (without the saved draft, or empty) although nothing had removed it; 4 of 10 runs on 2026-11-25. Over
+// HTTP: 10 of 10 kept it. The real sites are HTTPS.
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf', '.txt': 'text/plain' };
+const server = http.createServer((q, s) => { const f = path.join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  if (!f.startsWith(dir + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { s.writeHead(404); return s.end(); }
+  s.writeHead(200, { 'Content-Type': TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); });
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const ORIGIN = 'http://127.0.0.1:' + server.address().port, PAGE = ORIGIN + '/index.html';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
 const errs = [], api = { posts: [], puts: [] };
@@ -26,13 +36,16 @@ await ctx.route('**/*', async r => { const u = r.request().url();
     if (m === 'PUT') { const b = r.request().postDataBuffer(); api.puts.push(b ? b.length : 0); return j({ ok: true, status: 'pending' }); }
     if (/status=/.test(u)) return j({ status: 'pending' });
     return j({ robots: [] }); }
-  if (u.startsWith('file://') || u.startsWith('data:') || u.startsWith('blob:')) return r.continue();
+  if (u.startsWith(ORIGIN + '/') || u.startsWith('file://') || u.startsWith('data:') || u.startsWith('blob:')) return r.continue();
   return r.abort(); });
 const page = await ctx.newPage();
 page.on('pageerror', e => errs.push('PAGE: ' + e.message));
 page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED|net::/.test(m.text())) errs.push('console: ' + m.text()); });
-await page.addInitScript(() => { if (!sessionStorage.getItem('re')) { sessionStorage.setItem('re', '1'); localStorage.clear(); localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, askedName: true, quality: 'low', driverName: 'Tester' })); } });
-const boot = async () => { await page.goto('file://' + dir + '/index.html', { waitUntil: 'commit', timeout: 120000 }); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
+// settings on the first load only. The context starts with empty storage, so "first" is "no settings saved yet". (It was
+// a flag in sessionStorage, and the script cleared localStorage when the flag was missing: 2026-11-25 a page.goto reload
+// came up with empty sessionStorage, and the script wiped the saved draft.)
+await page.addInitScript(() => { if (localStorage.getItem('drivetrainer5829') === null) localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, askedName: true, quality: 'low', driverName: 'Tester' })); });
+const boot = async reload => { if (reload) await page.reload({ waitUntil: 'commit', timeout: 120000 }); else await page.goto(PAGE, { waitUntil: 'commit', timeout: 120000 }); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 }); await page.evaluate(() => { window.__noReload = 1; }); };
 await boot();
 const out = {};
 // 1. CAD: the Robots screen has the Import button; the Robot Builder takes the team and name, the stowed GLB, then the
@@ -43,7 +56,7 @@ await page.evaluate(() => $('rImport').click());
 await page.locator('#builderTeamNumber').fill('7777'); await page.locator('#builderRobotName').fill('Test Bot');
 const files = fs.readdirSync(cad).filter(f => /^(config\.json|model(_\d+)?\.glb)$/.test(f)).map(f => path.join(cad, f));
 const fixture = await ctx.newPage(); fixture.on('pageerror', e => errs.push('FIXTURE: ' + e.message));
-await fixture.goto('file://' + dir + '/index.html', { waitUntil: 'commit', timeout: 120000 });
+await fixture.goto(PAGE, { waitUntil: 'commit', timeout: 120000 });
 await fixture.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 240000 });
 await fixture.evaluate(() => { window.__noReload = 1; window.__noDraw = 1; nav('rimport'); });
 await fixture.setInputFiles('#riFileIn', files);
@@ -137,10 +150,10 @@ out.submit = { posts: api.posts.length, team: api.posts[0] && api.posts[0].team,
 await page.evaluate(() => nav('back'));
 await page.waitForFunction(() => RP && RP.key === '5829', null, { timeout: 60000 });
 out.restored = true;
-// 6. reload: the draft is listed, the page started on 5829, and the draft's tile appears on the Robots screen
-await boot();
-// stored: the drafts in browser storage at the reload (diagnostic: a 2026-11-23 run listed none, without saying whether
-// the draft was lost or only not listed; four reruns kept and listed it)
+// 6. reload, as a driver does: the draft is listed, the page started on 5829, and the draft's tile appears on the Robots
+// screen
+await boot(true);
+// stored: the drafts in browser storage at the reload (tells a lost draft from one that is stored but not listed)
 out.reload = await page.evaluate(() => ({ robot: RP.key, mass: S.mass, inExtra: Object.keys(window.ROBOTS_EXTRA || {}), stored: Object.keys(JSON.parse(localStorage.getItem(RI_KEYS.drafts) || '{}')) }));
 await page.evaluate(() => nav('robots'));
 await page.waitForFunction(k => ROSTER.includes(k) && !!PV.models['draft:' + k], out.draft.key, { timeout: 60000 }).catch(() => {});
@@ -155,4 +168,4 @@ const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.m
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
   out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;
 console.log('ERRORS', JSON.stringify(errs));
-console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); process.exit(ok ? 0 : 1);
+console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); server.close(); process.exit(ok ? 0 : 1);

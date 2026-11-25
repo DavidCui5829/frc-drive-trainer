@@ -9,6 +9,12 @@ The owner's queue for the rest of November 25, most impact first: PathPlanner au
 leaderboard entries from the admin page, cheaper re-runs for moving fuel, the server room as referee of record, one
 version label on both sites, and deleting merged branches.
 
+> **November 25, test reliability (Claude):** Full suite on `main` `ae3a956` (the late-joiner work and the `stressroom`
+fix): 228 of 231 passed, `netxengine` and `rbengines` skipped themselves (no Firefox or WebKit in that environment), and
+`robotedit` lost its saved draft over the test's reload. That was the test, not the app: with file:// pages a reload
+sometimes read an older copy of localStorage. The test now serves its pages over HTTP (open item 1). `stressroom` passed
+with its new rule (open item 5).
+
 > **November 24 (Claude):** The rest of the cross-version check. A traced server room (Chrome 153 host, Chrome 157 joiners)
 with intakes and shooting stayed bit-identical for 150 s (601,280 substeps); a whole room match calls no browser random
 number, clock or non-page Math function inside the physics (now checked by `tests/netcrossversion.mjs`); the
@@ -273,8 +279,16 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 
 ## Open items
 
-1. `tests/robotedit.mjs` fails on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
-   overfilled by the test's 16 preloaded fuel). The owner said not to worry about it. It passed in the 2026-11-24 full run.
+1. `tests/robotedit.mjs` once failed on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
+   overfilled by the test's 16 preloaded fuel). The owner said not to worry about it; it has not come back.
+   A different, intermittent failure (2026-11-23 and 11-25: the saved draft gone after the test's reload) came from the
+   test, not the app. Logged runs showed the page before the reload holding the draft, settings and community keys, and
+   nothing removing them; the reloaded page then read storage without the draft key, or empty. With file:// pages 4 of 10
+   such runs lost the draft (also with the fixture page in a browser context of its own); served over HTTP, 0 of 10. Fixed
+   2026-11-25: the test serves `dist` from a web server of its own on 127.0.0.1 (any free port), reloads with
+   `page.reload()`, and seeds its settings only when none are saved (it used to clear localStorage whenever a
+   sessionStorage flag was missing, and one reload came up with empty sessionStorage). 12 of 12 runs passed, 45-47 s each
+   as before. The real sites are HTTPS, so drivers were not affected.
 2. 9128 (fuel showing through solid sides): fixed generically (hopper fuel collides with every CAD part); needs the
    9128 CAD (stowed + moved GLB) to confirm on that robot.
 3. Hood glitch slamming into the trench with the hood up: deferred by the owner.
