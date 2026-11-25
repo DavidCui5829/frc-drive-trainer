@@ -127,7 +127,7 @@ async function netRoomBoot(d){const R=netRoomCreate(d.ep);
     for(const c of SPLIT.c.slice(1))if(!ids.has(c.netId))netDropCtx(c);
     for(const row of d.roster){let c=SPLIT.c.find(c=>c.netId===row.id);if(!c){pvLoadAll();const until=performance.now()+15000;while(!c&&performance.now()<until){if(NETROOM!==R)return;c=netAddCtx({robot:row.config.robot,name:row.name,alliance:row.config.alliance,station:row.station},row.id);if(!c)await new Promise(ok=>setTimeout(ok,50));}}
       if(!c)throw Error('Robot is not loaded');if(c.S.robot!==row.config.robot){const until=performance.now()+15000;while(!ctxSetRobot(c,row.config.robot)){if(NETROOM!==R)return;if(performance.now()>=until)throw Error('Robot could not change');await new Promise(ok=>setTimeout(ok,50));}}
-      Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
+      if(c===SPLIT.c[0])netOwnKeep(c.S,row.config);Object.assign(c.S,row.config);c.name=row.name;c.ghost=!!row.ghost;if(c.mesh)c.mesh.visible=!c.ghost;}
     if(!Number.isInteger(d.delay)||d.delay<NET_ROOM_DELAY||d.delay>NET_ROOM_DELAY_MAX)throw Error('Invalid input delay');R.delay=d.delay;
     ONL.fouls=d.fouls!==false;R.initial=d.initial;await netRoomPrepare(R);if(NETROOM!==R)return;
     if(typeof d.assets!=='string'||d.assets!==R.assetHash){const what=simAssetDiff(d.parts);throw Error('Robot collision assets or physical configuration differ'+(what?' ('+what+')':''));}

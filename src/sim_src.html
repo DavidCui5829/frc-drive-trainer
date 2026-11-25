@@ -930,7 +930,13 @@ if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
 for(const k of ['bumperIn','mu','battR','supplyLimit','slipCurrent','steerKP','steerKD','pro','vectors','defSpeed'])if(k in DEFAULTS)S[k]=DEFAULTS[k];   // Robot auto, Hold still and Skip AUTO are gone: you drive AUTO, or your PathPlanner auto does
 if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
-function saveS(){try{localStorage.setItem('drivetrainer5829',JSON.stringify(typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S));}catch(e){}}
+// A joiner's own robot runs on the room's copy of its settings (rbBoot), which are the room's, not the driver's. NET_OWN keeps
+// the driver's own value of each one the room changed (netOwnKeep); saveS saves those, and leaving the room puts them back
+// (netOwnRestore). Before 2026-11-25 the room's values were saved, so a single-player PathPlanner AUTO choice became
+// "I drive" for good. A setting the driver changes while in the room is theirs and is saved as it is.
+let NET_OWN=null;
+function netOwnSaved(s){const out={...s};for(const [k,v]of Object.entries(NET_OWN.own))if(JSON.stringify(s[k])===JSON.stringify(NET_OWN.room[k])){if(v===undefined)delete out[k];else out[k]=v;}return out;}
+function saveS(){try{const s=typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S;localStorage.setItem('drivetrainer5829',JSON.stringify(NET_OWN?netOwnSaved(s):s));}catch(e){}}
 let BEST={targets:null,gates:null,aim:null,snaps:null,cycles:null,calls:null};
 try{const b=localStorage.getItem('drivetrainer5829best');if(b)Object.assign(BEST,JSON.parse(b));}catch(e){}
 function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}if(typeof lbSyncBest==='function')lbSyncBest();}
@@ -7015,6 +7021,16 @@ function netCid(){try{let c=localStorage.getItem('drivetrainer5829cid');if(!c){c
    rate, field- or robot-centric, auto-align), while each joiner's page predicted its robot with its own: with a host set
    differently the two disagreed the whole time the joiner drove (measured: 53 cm/s of corrections with a 60 % limit on one
    side, and a robot that did not drive the way its driver had set it). Checked and clamped by the host. */
+// rbBoot: the room's settings for this driver's own robot replace the driver's (they must match the host's). Keep the
+// driver's own value of each one that changes (robot and alliance are the driver's own choices in the room).
+function netOwnKeep(s,config){const N=NET_OWN||(NET_OWN={own:{},room:{}});
+  for(const [k,v]of Object.entries(config)){if(k==='robot'||k==='alliance')continue;
+    if(!(k in N.own)&&JSON.stringify(s[k])!==JSON.stringify(v))N.own[k]=Object.hasOwn(s,k)?structuredClone(s[k]):undefined;
+    if(k in N.own)N.room[k]=structuredClone(v);}}
+// leaving the room: the driver's own settings come back, except one the driver changed while in the room
+function netOwnRestore(){if(!NET_OWN)return;const s=SPLIT?SPLIT.c[0].S:S;
+  for(const [k,v]of Object.entries(NET_OWN.own))if(JSON.stringify(s[k])===JSON.stringify(NET_OWN.room[k])){if(v===undefined)delete s[k];else s[k]=v;}
+  NET_OWN=null;saveS();autoPickSync();}
 function netDrvOf(s){s=s||{};return {fieldCentric:s.fieldCentric!==false,speedLimit:clamp(+s.speedLimit||100,30,100),speedAt12:clamp(+s.speedAt12||DEFAULTS.speedAt12,3,6.5),autoAlign:s.autoAlign!==false,rotCap:['drive','code','custom'].includes(s.rotCap)?s.rotCap:'drive',maxRot:clamp(+s.maxRot||0.75,0.25,2.5),
   ...(isFinite(+s.mass)&&+s.mass>0?{mass:clamp(+s.mass,25,70)}:{}),...(isFinite(+s.moi)&&+s.moi>0?{moi:clamp(+s.moi,2,15)}:{})};}   // mass (the Robot mass slider) and its inertia: the host used the robot's stock weight whatever the driver had set
 /* Watching a room (2026-11-16): a joiner with no robot. The host keeps it as a driverless seat (ghost: not simulated, not in
@@ -8046,7 +8062,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
   const m=b.s.m,ma=a.s.m;if(!!m[0]!==match.on)setTimeout(netUi,0);match.on=!!m[0];match.phase=m[1];match.t=ma[1]===m[1]?ma[2]+(m[2]-ma[2])*u:m[2];match.ph=m[3];match.over=!!m[4];if(m[5])ONL.autoMode=m[5];SHIFT.first=b.s.sh;
   GAME.score.blue=b.s.sc[0];GAME.score.red=b.s.sc[1];GAME.fuel.blue=b.s.fu[0];GAME.fuel.red=b.s.fu[1];GAME.autoFuel.blue=b.s.af[0];GAME.autoFuel.red=b.s.af[1];if(b.s.hp){GAME.hpPts.blue=b.s.hp[0];GAME.hpPts.red=b.s.hp[1];}if(b.s.fo){GAME.foulAl.blue=b.s.fo[0];GAME.foulAl.red=b.s.fo[1];}}
 // leave the room (or stop a join in progress). The other side hears about it first, so nobody waits on a dead link.
-function netLeave(quiet){netRoomStop();ONL.rbSlow=false;ONL.rbNote=null;ONL.late=false;ONL.overAt=0;const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
+function netLeave(quiet){netRoomStop();netOwnRestore();ONL.rbSlow=false;ONL.rbNote=null;ONL.late=false;ONL.overAt=0;const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
   if(ONL.lookup){clearTimeout(ONL.lookup.timer);ONL.lookup=null;}
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
   if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}

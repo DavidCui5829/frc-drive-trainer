@@ -1183,3 +1183,17 @@ per simulated frame was 5.02 and 4.99 ms. All 61 Node unit tests passed.
 The multiplayer browser checks passed on the final build: `netstable`, `netroomsix`, `rbroom` (2 pages, and 4 pages where
 the CPU guard moves the room to snapshots), `rbmixed`, `rbversion`, `serverroom`, `rbsync`, `rbengines`, `netxengine`
 and `rbvariants`.
+
+### A room no longer changes a joiner's saved settings (November 25, 2026)
+
+When a joiner loads the room (`rbBoot`), its own robot takes the room's copy of its settings, which is the host's for
+everything but the driver's own driving setup (`netDrvOf`) and robot. Every page must simulate that robot the same way.
+The boot then saved them, so a joiner kept the room's values after leaving. In practice that was the AUTO choice (a
+single-player PathPlanner pick became "I drive", since online AUTO is manual) and a drill's aim-assist setting. The other
+room-wide settings (brownout, battery, steering, tire wear and so on) are reset to their defaults on every page load, so
+they never differed.
+
+Now `netOwnKeep` keeps the driver's own value of each setting the room changes (not robot or alliance). `saveS` saves
+those, and `netLeave` puts them back (`netOwnRestore`). A setting the driver changes while in the room is theirs and stays.
+`tests/roomsettings.mjs` checks this: before the fix the joiner's saved AUTO choice became "I drive" and stayed after
+leaving.
