@@ -53,7 +53,7 @@ body.no-tools #tools,body.no-info #drill,body.no-tele #tele{display:none!importa
 .seg button,.btn{font:600 12px var(--f-body);letter-spacing:.04em;color:var(--text);background:transparent;border:0;border-radius:4px;padding:6px 10px;cursor:pointer;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--gold);color:#0b0f0a}
 .seg button:hover:not([aria-pressed="true"]),.btn:hover{background:rgba(255,255,255,.08)}
-.seg .lbl{font:600 10px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:7px 6px 0 6px}
+.seg .lbl{font:600 11px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:7px 6px 0 6px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 /* drill panel */
 #drill{top:calc(10px + env(safe-area-inset-top,0px));left:calc(10px + env(safe-area-inset-left,0px));width:270px;padding:12px 14px}
@@ -350,7 +350,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 .dcard b{display:block;font:var(--t-h);text-transform:uppercase;letter-spacing:.02em}.dcard span{color:var(--fg-2);font-size:14px;line-height:1.45}
 .dcard:hover{border-color:var(--accent);background:var(--s-2)}
 #menu .gpf{outline:2px solid var(--mY);outline-offset:2px}
-.rules{max-width:920px;margin:0 auto 10px;font-size:16px;line-height:1.6;color:#d6d7da}.rules h3{font:800 26px var(--f-display);text-transform:uppercase;margin:20px 0 6px;color:#fff}.rules table{border-collapse:collapse;width:100%}.rules td,.rules th{border-bottom:1px solid var(--stroke);padding:6px 8px;text-align:left}.rules small{color:var(--fg-2)}
+.rules{max-width:920px;margin:0 auto 10px;font-size:16px;line-height:1.6;color:#d6d7da}.rules h3{font:800 26px var(--f-display);text-transform:uppercase;margin:20px 0 6px;color:#fff}.rules table{border-collapse:collapse;width:100%}.rules td,.rules th{border-bottom:1px solid var(--stroke);padding:8px;text-align:left;vertical-align:top}.rules td:nth-child(2){white-space:nowrap;font-variant-numeric:tabular-nums}@media (max-width:600px){.rules{font-size:15px}.rules td,.rules th{padding:8px 4px}}.rules small{color:var(--fg-2)}
 @media (max-width:860px){.msingle,.mrob{grid-template-columns:1fr}.mbig2{min-width:0;flex:1 1 40%}.mfoot2 .sp{display:none}.mitem{font-size:34px}}
 /* phones: a compact button bar (three to a row, the main action full width) so it covers less of the screen */
 @media (max-width:560px){.mfoot2{gap:8px;padding-top:14px}.mbig2{height:44px;flex:1 1 28%;padding:0 6px;font-size:14px;letter-spacing:.03em;white-space:normal;text-align:center;line-height:1.1}.mbig2.go{flex-basis:100%}}
@@ -445,6 +445,8 @@ html[data-game=reefscape] :is(#startMap,#spReset,#spAuto,#placementHint){display
 html[data-game=reefscape] #menu .elastic-screen #startPicker .placement-detail{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
 html[data-game=reefscape] #results .rs-game{color:#0a6db3}   /* REEFSCAPE blue, as on the arena screens' game tab */
 html[data-game=reefscape] #tools [aria-disabled=true],html[data-game=reefscape] #b-plan[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+html[data-game=reefscape] #menu #scr-multi .mfoot2 [aria-disabled=true]{opacity:.55;cursor:not-allowed}
+html[data-game=reefscape] #menu #scr-single #spReefNote{margin:0;padding:8px 16px 16px}   /* under the full-bleed robot preview: inset like the card's other text */
 /* REEFSCAPE pages: the loader's game words stay hidden until the script right after #loader has swapped them (no REBUILT flash) */
 html[data-game=reefscape] #loader:not(.g-ok) :is(.loader-header>span,.ld-word,.loader-footer>span:last-child){visibility:hidden}
 .ld-bar{height:3px;background:#0f1a12;margin-top:22px;border-radius:2px;overflow:hidden}
@@ -470,6 +472,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 .rs-tab{grid-column:2/4;grid-row:2;align-self:start;width:100%;border-collapse:collapse;background:#fff;color:#0b0b0b;font:800 clamp(14px,2.1vw,30px) var(--f-display);text-transform:uppercase}
 .rs-tab th{background:#d9dbe0;padding:.18em 0;text-align:center}.rs-tab td{padding:.12em .4em;border-top:1px solid #e3e5e9}
 .rs-tab td:first-child{text-align:left;font-size:1.25em}.rs-tab td:last-child{text-align:right;font-size:1.25em}.rs-tab td:nth-child(2){text-align:center;font-size:.8em}
+@media (max-width:600px){.rs-tab td{padding-inline:12px}}
 .rs-tab tr.na td{color:#7b8089;font:600 clamp(11px,1.1vw,15px) var(--f-body);text-transform:none;text-align:center}
 .rs-teams{grid-row:2;display:grid;grid-template-columns:repeat(2,minmax(0,clamp(110px,12vw,190px)));gap:10px;align-content:center;justify-content:center;padding:12px}
 .rs-teams.b{grid-column:1}.rs-teams.r{grid-column:4}
@@ -794,7 +797,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <div class="msingle">
       <div>
         <div class="mlab">Your PathPlanner project</div>
-        <div class="ppimp"><button class="mbtn" id="ppFolder">Import pathplanner folder</button><button class="mbtn" id="ppFiles">Add files</button><button class="mlink" id="ppClear">Clear</button>
+        <div class="ppimp"><button class="mbtn" id="ppFolder">Import PathPlanner folder</button><button class="mbtn" id="ppFiles">Add files</button><button class="mlink" id="ppClear">Clear</button>
           <input type="file" id="ppFolderIn" webkitdirectory multiple hidden><input type="file" id="ppFilesIn" multiple accept=".auto,.path,.json" hidden></div>
         <div class="mhint" id="ppLib"></div>
         <div class="ppimp"><button class="mbtn" id="ppNew">New auto</button><button class="mbtn" id="ppEdit">Edit</button><button class="mbtn" id="ppZip">Download for PathPlanner</button></div>
@@ -6561,13 +6564,15 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&
   const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   const D=P.drive?dtBuild(P.drive):null,sp=D?D.vmax:S.speedAt12;
   return [['Speed',(sp*3.2808).toFixed(1)+' ft/s',sp/6],['Acceleration','~22 ft/s²',0.72],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
-    ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]];}
+    ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',(maxAngRate(player)/TAU).toFixed(2)+' rot/s',maxAngRate(player)/TAU/2.5]]
+    /*reef-hook*/.filter(r=>!(FM==='reefscape'&&['Fire rate','Intake rate','Capacity','Shoot on move'].includes(r[0])));}
 // the note under a robot's spec: what drives it and where its mechanism numbers come from
 // what drives a robot, in a sentence (its Robot Builder drivetrain, or 5829's MK5n)
 function dtNote(sp){if(!sp)return 'Drives on the MK5n swerve model.';const D=dtBuild(sp),T=(D.tank?DT_TANK:DT_MOD)[D.spec.mod];
   return D.tank?`Tank drive: ${T.l}, ${D.n} ${D.motor} a side at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`:`${T.l} swerve, ${D.motor} at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`;}
 function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerve drive base on its own, with no mechanisms.';
   const imported=!!(P._draft||P._community)||!['5829','9995'].includes(k);
+  /*reef-hook*/if(FM==='reefscape')return dtNote(P.drive)+(P.ss?' Its elevator and arm move through poses taken from the team\'s CAD.':'');
   return dtNote(P.drive)+' '+(imported?'Its mechanisms use the settings it was imported with.':'Its mechanisms follow the team\'s robot code.')+
     (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
@@ -6760,7 +6765,7 @@ function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classLis
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
-function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
+function lbFixState(){const b=$('lbFix');if(!b)return;/*reef-hook*/if(FM==='reefscape'){b.disabled=true;b.textContent='Leaderboard: REBUILT only';b.title='REEFSCAPE runs are not ranked yet.';return;}const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
 $('lbFix').onclick=()=>{const why=lbWhyNot();if(!why){toast('Your settings already count for the leaderboard');lbFixState();return;}
   if(RP&&RP._draft){toast('A draft robot is not ranked: pick a team robot or publish this one');return;}const was={fuel:S.fuelCount,pieces:piecesOn};for(const [k] of LB_LOCK)S[k]=lbDefault(k);if(S.autoMode==='pp')S.autoMode=DEFAULTS.autoMode;saveS();
   applyNet();rebuildRobots();rebuildSDFs();buildGhost();if(was.fuel!==S.fuelCount&&piecesOn)spawnBalls(),rebuildBallMesh();syncToggles();buildSettings();const left=lbWhyNot();lbFixState();toast(left?'Still not ranked: '+left.replace(/^Settings changed from the real robot: /,''):'Leaderboard settings restored: '+why.replace(/^Settings changed from the real robot: /,''));};
@@ -6933,8 +6938,9 @@ if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=
     if(D[2])D[2].innerHTML='<dt>Free</dt><dd>Drive the 2025 field and score with the 2910 or 9128 arm. Matches are 0:15 AUTO and 2:15 TELEOP, scored as in the 2025 manual.</dd><dt>Drills</dt><dd>Not in REEFSCAPE yet.</dd>';}
   // rules, leaderboard, robots
   {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>Scoring follows the 2025 game manual: coral on the branches (L2 to L4) and in the trough (L1), algae in the processor and the net, LEAVE in AUTO, PARK and the DEEP CAGE climb. A coral touching algae does not count. Robots start on the ROBOT STARTING LINE. No fouls are simulated, and every cage is a deep cage here.</p>';}
-  $('lbNote').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
-  {const t='REEFSCAPE robots: 2910 (telescoping arm with a wrist) and 9128 (elevator and arm, scores over the back, no climber), each drawn from its own CAD (chassis, swerve modules, bumpers and moving parts), and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
+  $('lbBoards').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
+  {const t='REEFSCAPE robots: 2910 (telescoping arm with a wrist) and 9128 (elevator and arm, scores over the back, no climber), each drawn from its own CAD (chassis, swerve modules, bumpers and moving parts), and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','Split screen is REBUILT only for now: REEFSCAPE is singleplayer.'));}
+  for(const id of ['mpGo','mpFree']){const b=$(id);if(b){b.setAttribute('aria-disabled','true');b.title='Not in REEFSCAPE yet';}}{const b=$('mpGo');if(b)b.textContent='Not in REEFSCAPE yet';}
   // autos: import, edit and download stay; running one needs the REBUILT field
   $('ppRun').textContent='Not in REEFSCAPE yet';$('ppRun').disabled=true;$('ppPick').appendChild(note('ppReefNote','Autos run on the REBUILT field for now.'));
   // results header

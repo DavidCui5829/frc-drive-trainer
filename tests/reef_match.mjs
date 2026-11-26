@@ -8,9 +8,9 @@ const page = await openPage(browser, '?game=reefscape', {}, errs);
 const out = {};
 // ---------------- match 1: natural timing, idle on the line ----------------
 out.m1 = await page.evaluate(() => {
-  const H = window.__R, B = H.B, P = REEFP.pieces, V = REEF.vol, o = {}; let big = 1e9; const hud = () => { updateHud(big += 1000); return $('clock').textContent; };
+  const H = window.__R, B = H.B, P = REEFP.pieces, V = REEF.vol, o = {}; let big = 1e9; const hud = () => { updateHud(big += 1000); return $('rfbClock').textContent; };
   REEFP.stations.forEach(s => s.tm = -1e9); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 });
-  $('b-match').click(); CDOWN.t = 0; o.start = { on: match.on, phase: match.phase, t: match.t, clock: hud(), mode: $('modeLbl').textContent, x: +player.x.toFixed(3) };
+  $('b-match').click(); CDOWN.t = 0; o.start = { on: match.on, phase: match.phase, t: match.t, clock: hud(), mode: $('rfbPhase').textContent, x: +player.x.toFixed(3) };
   let sim = 0, prev = match.phase; const sw = {}, en = {}, t0 = simTime; let cue = null, clockDelay = '';   // sim = simulated time since the click
   const step = s => { for (let i = 0, n = Math.round(4000 * s); i < n && !match.over; i++) { __sim.step(); sim = simTime - t0;
     if (match.phase !== prev) { prev = match.phase; sw[prev] = +sim.toFixed(3); if (prev === 'delay') { clockDelay = hud(); en.delay = robotsEnabled(); } if (prev === 'post') en.post = robotsEnabled(); }
@@ -31,7 +31,7 @@ out.m1 = await page.evaluate(() => {
   const T = V.trough.find(x => x.al === 'blue' && x.face === 2), cl = { t: 'coral', st: 'air', x: T.cx - T.nx * 0.12, y: T.cy - T.ny * 0.12, z: 1.4, vx: 0, vy: 0, vz: 0, ax: -T.ny, ay: T.nx, az: 0, roll: 0 }; P.push(cl);
   step(160); o.lateCoral = { st: cl.st, k: cl.sc && cl.sc.k, auto: cl.sc && cl.sc.auto };
   o.sw = sw; o.en = en; o.cue = cue; o.clockDelay = clockDelay; o.over = match.over; o.game = JSON.parse(JSON.stringify(REEF_GAME)); o.score = { ...GAME.score };
-  o.sum = reefSummary().pts; o.mode = (hud(), $('modeLbl').textContent);
+  o.sum = reefSummary().pts; o.mode = (hud(), $('rfbPhase').textContent);
   return o; });
 await page.waitForFunction(() => document.getElementById('results').classList.contains('on'), null, { timeout: 15000 }).catch(() => {});   // it opens 1.2 s after the end
 out.r1 = await page.evaluate(() => ({ on: document.getElementById('results').classList.contains('on'), tab: document.getElementById('rsTab').innerText, b: document.getElementById('rsScB').textContent, r: document.getElementById('rsScR').textContent }));

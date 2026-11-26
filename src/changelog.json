@@ -9,7 +9,9 @@
    "Scoring and matches follow the 2025 manual: coral on L1 to L4, algae in the processor and the net, LEAVE in AUTO, PARK, and the deep cage climb. A practice match is 0:15 AUTO that you drive yourself and 2:15 TELEOP, and the results show your points and ranking points.",
    "REEFSCAPE has its own controls (U I O P for L1 to L4, Shift to intake, K to place, and so on; A B X Y on a controller), and every key and controller button can be changed in Settings without touching your REBUILT controls.",
    "REEFSCAPE is singleplayer for now: online rooms, split screen, leaderboards, drills and autos stay on REBUILT. Only deep cages are in (no shallow climb), and fouls are not simulated.",
-   "The AprilTags on both fields are now the real ones: each shows its true tag36h11 pattern for its ID, at the real size (6.5 in black square), facing the way it does on the field and only on that side. They stay sharp up close."
+   "The AprilTags on both fields are now the real ones: each shows its true tag36h11 pattern for its ID, at the real size (6.5 in black square), facing the way it does on the field and only on that side. They stay sharp up close.",
+   "REEFSCAPE has its own scoreboard at the top, laid out like the 2025 broadcast: the match and phase on a thin strip, then the blue alliance with its team numbers, both scores either side of the clock, and the red alliance. In free drive it shows each alliance's practice points. The piece you hold and the arm's position moved to the row of chips just under it. REBUILT keeps its scoreboard and timer as they were.",
+   "Menu fixes: on REEFSCAPE, Splitscreen now says it is REBUILT only (its start button says so too, instead of a message after you click), and the LAN card no longer says split screen works there. The robot details skip the REBUILT fuel numbers (fire rate, capacity and so on) and the hopper net on REEFSCAPE, the leaderboard says it is REBUILT only at the top and in Settings, the rules table lines up its rows on a phone, and a few small labels got easier to read."
   ]
  },
  {
