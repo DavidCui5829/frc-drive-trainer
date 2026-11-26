@@ -1702,7 +1702,8 @@ function makeBot(isPlayer){
   return {isPlayer,x:0,y:0,th:0,vx:0,vy:0,w:0,m:S.mass,I:S.moi,hx:0.42,hy:0.42,mods,offset:0,req:{type:'field',vx:0,vy:0,w:0},hist:[],disabled:false,contact:-9,lastHit:-9};
 }
 function sizeBot(b){const h=S.bumperIn*IN/2;b.hx=h;b.hy=h;b.m=b.isPlayer?S.mass:55;b.I=b.isPlayer?S.moi:5.5;b.belly=0.038;b.bumperBottom=0.03;b.frameHX=null;b.frameHY=null;
-  if(b.isPlayer&&RP.hx){b.hx=RP.hx;b.hy=RP.hy;b.frameHX=RP.frameHX;b.frameHY=RP.frameHY;}if(b.isPlayer){b.belly=RP.belly;b.bumperBottom=RP.bumperBottom;}}
+  if(b.isPlayer&&RP.hx){b.hx=RP.hx;b.hy=RP.hy;b.frameHX=RP.frameHX;b.frameHY=RP.frameHY;}if(b.isPlayer){b.belly=RP.belly;b.bumperBottom=RP.bumperBottom;}
+  /*reef-hook*/if(FM==='reefscape'&&b.isPlayer&&RP.ss&&RP.mass){b.m=RP.mass;b.I=RP.moi;}}   // a REEFSCAPE robot's own mass (the Settings' mass is the REBUILT robot's)
 let player=makeBot(true);const defender=makeBot(false);
 let battery={V:12.6,Isum:0,ah:0,brown:false,brownT:0};
 
@@ -5151,8 +5152,8 @@ const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
 // one download per model: a Draco-compressed model (what the robot editor builds) is decoded from the same bytes once the
 // decoder is ready (the robot importer's riParse loads it on first use); anything else goes straight to the glTF parser
-function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
-  const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);},done=g=>{window.__assets[key]='ok';cb(g);};
+function loadGLB(key,cb,onErr){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';if(onErr)onErr();return;}
+  const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);if(onErr)onErr(e);},done=g=>{window.__assets[key]='ok';cb(g);};
   glbBytes(u).then(b=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no))).then(done,fail);}
 // one download per file, shared by callers asking at the same time (each still parses its own copy of the scene, which
 // callers change); the browser's cache serves later requests
@@ -5537,9 +5538,9 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
       const M0=ms[0].material.clone();M0.vertexColors=true;M0.color.setRGB(1,1,1);M0.userData.lin=1;M0.needsUpdate=true;const mesh=new THREE.Mesh(G,M0);mesh.castShadow=ms[0].castShadow;mesh.receiveShadow=true;P.add(mesh);after++;}}
   return [before,after];}
 // team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
-function loadRobotGLB(model,cb){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));});}
+function loadRobotGLB(model,cb,onErr){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));},onErr);}
 function loadRobotModels(){if(robotUsesCad(RP))return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
-  loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
+  loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();},/*reef-hook*/FM==='reefscape'?reefModelLost(RP.model):null);   // REEFSCAPE: a robot CAD that does not load falls back to the placeholder
   loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
 // split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
 // the mesh itself when every triangle passes, or null when none does
@@ -5702,11 +5703,16 @@ function buildRealRobot(bot,colorMat,label){
   const tex=numberTex(label),nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
   for(const [x,z,r,wd] of [[bot.hx+0.003,0,Math.PI/2,0.46],[-bot.hx-0.003,0,-Math.PI/2,0.46],[0,-bot.hy-0.003,Math.PI,0.5],[0,bot.hy+0.003,0,0.5]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(wd,wd*0.25),nm);p.position.set(x,(bot.bumperBottom||0.036)+0.064,z);p.rotation.y=r;grp.add(p);}
   }
-  const modGroups=[];const MC=MODS3D.clone(true);const nodes=MC.children.filter(o=>/^mod_\d$/.test(o.name));
+  const modGroups=[];
+  /*reef-hook*/if(FM==='reefscape'&&RP.ownMods){const own=[];R.traverse(o=>{if(/^mod_\d$/.test(o.name))own.push(o);});
+    bot.mods.forEach(md=>{const node=own.find(o=>Math.sign(o.position.x)===Math.sign(md.px)&&Math.sign(-o.position.z)===Math.sign(md.py)),k=node&&node.name.slice(4),steer=node&&node.getObjectByName('steer_'+k),wheelNode=steer&&steer.getObjectByName('wheel_'+k);if(!wheelNode)return;
+      const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
+      const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});}
+  else{const MC=MODS3D.clone(true);const nodes=MC.children.filter(o=>/^mod_\d$/.test(o.name));
   bot.mods.forEach(md=>{const node=nodes.find(o=>Math.sign(o.userData.cadX)===Math.sign(md.px)&&Math.sign(-o.userData.cadY)===Math.sign(-md.py));if(!node)return;
     node.position.set(md.px,0,-md.py);grp.add(node);const k=node.name.slice(4);const steer=node.getObjectByName('steer_'+k);const wheelNode=steer.getObjectByName('wheel_'+k);
     const pivot=new THREE.Group();pivot.position.set(0,K.wheelR,0);steer.add(pivot);wheelNode.position.y-=K.wheelR;pivot.add(wheelNode);
-    const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});
+    const arrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0.3,0),0.2,0xffd21f,0.06,0.04);arrow.visible=false;steer.add(arrow);modGroups.push({steer,wheel:pivot,arrow});});}
   const comps={};R.traverse(o=>{if(/^comp_\d$/.test(o.name))comps[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});grp.userData.comps=comps;
   {const hd=R.getObjectByName('hood');if(hd)grp.userData.hood=hd;}
   {const fls=[];R.traverse(o=>{if(/^flopper(_\d+)?$/.test(o.name))fls.push(o);});if(fls.length&&RP.flopper){grp.userData.flopper=fls;grp.updateMatrixWorld(true);const b3=new THREE.Box3(),inv=new THREE.Matrix4().copy(grp.matrixWorld).invert();for(const fl of fls)b3.union(new THREE.Box3().setFromObject(fl));b3.applyMatrix4(inv);
@@ -6660,11 +6666,11 @@ function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,pr
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
 function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
-  for(const k of ROSTER){const P=ROBOTS[k];if(P._community&&window.commModel){commModel(k).catch(()=>{});continue;}if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
+  for(const k of ROSTER){const P=ROBOTS[k];if(P._community&&window.commModel){commModel(k).catch(()=>{});continue;}if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);},/*reef-hook*/FM==='reefscape'?reefModelLost(P.model):null);}}
 function pvClear(){for(const o of Object.values(PV.objs))if(PV.scene)PV.scene.remove(o);PV.objs={};}
 function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(robotUsesCad(P)?!PV.cad:!PV.models[P.model]))return null;pvInit();
-  const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
-    if(g.userData.net)updateNetStatic(g,b);linearize(g);const hh=(P.height||0.55)+0.02;g.userData.pvR=Math.max(0.45,Math.hypot(b.hx+0.04,b.hy+0.04,hh/2));g.userData.pvY=hh/2;}finally{RP=sRP;ROBOT3D=sR3;CAD=sCAD;applyNet();}
+  const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');/*reef-hook*/if(FM==='reefscape'&&P.ss)reefPoseRest(g,P);
+    if(g.userData.net)updateNetStatic(g,b);linearize(g);const hh=(/*reef-hook*/FM==='reefscape'&&P.heightCAD||P.height||0.55)+0.02;g.userData.pvR=Math.max(0.45,Math.hypot(b.hx+0.04,b.hy+0.04,hh/2));g.userData.pvY=hh/2;}finally{RP=sRP;ROBOT3D=sR3;CAD=sCAD;applyNet();}
   PV.scene.add(g);PV.objs[k]=g;return g;}
 // render at the canvas's own shape and frame the whole robot (bounding sphere fits both the width and the height)
 function pvWait(cv){if(cv.dataset.wait==='1')return;cv.dataset.wait='1';const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 '+Math.round(cv.height*0.085)+'px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Loading 3D preview…',cv.width/2,cv.height/2);}
@@ -6910,7 +6916,7 @@ if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=
   // rules, leaderboard, robots
   {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>Scoring follows the 2025 game manual: coral on the branches (L2 to L4) and in the trough (L1), algae in the processor and the net, LEAVE in AUTO, PARK and the DEEP CAGE climb. A coral touching algae does not count. Robots start on the ROBOT STARTING LINE. No fouls are simulated, and every cage is a deep cage here.</p>';}
   $('lbNote').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
-  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and 9128 (elevator and arm, scores over the back, no climber), both drawn as a placeholder arm, and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
+  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and 9128 (elevator and arm, scores over the back, no climber), each drawn from its own CAD (chassis, swerve modules, bumpers and moving parts), and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
   // autos: import, edit and download stay; running one needs the REBUILT field
   $('ppRun').textContent='Not in REEFSCAPE yet';$('ppRun').disabled=true;$('ppPick').appendChild(note('ppReefNote','Autos run on the REBUILT field for now.'));
   // results header

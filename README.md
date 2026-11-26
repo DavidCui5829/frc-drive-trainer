@@ -350,10 +350,13 @@ assets/                   Build-ready models the page loads (output of pipeline/
   mk5n_base.glb           bare MK5n drive base
   mk5n_mods.glb           MK5n modules (Kraken X60 + X44) with separate steer nodes
   r5829.glb / r9995.glb   team robots with their moving parts as comp_0, comp_1, comp_2
+  r2910_25.glb / r9128_25.glb  REEFSCAPE 2025 robots from their own Onshape CAD (own chassis, modules, bumpers;
+                          joint nodes arm/st1/st2/wrist, st1/car/arm/intake); pipeline/build_reef_robot.mjs
 build.py                  src + assets -> dist/index.html, dist/standalone.html, dist/vercel/
 deploy/vercel.json        static hosting config (cache headers)
 pipeline/                 Node scripts that turn CAD exports into assets/ (section 6)
   import_robot.mjs, import/  team robot importer: CAD + robot code -> robots/<key>/ (6.6)
+  build_reef_robot.mjs    whole-robot Onshape GLB (150-400 MB) -> REEFSCAPE robot GLB, from cad/robots/<team>/model.json
 robots/<key>/             imported robots: robot.json (input), profile.json + report.md (+ model.glb); build.py adds them
 src/robot_import.js       imported, draft and community robots before the sim reads ROBOTS (build.py injects it)
 src/robot_editor.js       the in-page robot editor (6.7), injected after the sim's script with src/robot_cad.js (CAD maths)
@@ -365,6 +368,7 @@ cad/                      the raw inputs the assets were built from
   field/reefscape_2025_field.glb      FE-2025 REEFSCAPE field from FIRST's STEP, perimeter included (pipeline/REEFSCAPE_FIELD.md)
   drivebase/mk5n_drivebase.glb        Onshape export of the MK5n drive base
   robots/9995/  robots/5829/          AdvantageScope custom-asset exports (config.json + model*.glb)
+  robots/2910/  robots/9128-reefscape/  2025 robots: source records, poses, model.json (raw exports in work/cad/)
   robots/5829/painted.glb             fully painted Goldfire4 used only to transfer colours
 tests/                    headless Playwright checks + offline three.js copies in tests/vendor/
 tools/calibration/        WPILOG reader and the fits that produced the drive/steer constants, with the logs

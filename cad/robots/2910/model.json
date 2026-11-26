@@ -1,0 +1,39 @@
+{
+  "name": "2910 Jack in the Bot (2025)",
+  "credit": "Team 2910 Jack in the Bot, 2025 robot Onshape CAD (cad/robots/2910/SOURCE.md)",
+  "source": "work/cad/2910/2910_stowed.glb",
+  "out": "assets/r2910_25.glb",
+  "abs": 0.003,
+  "drop": {
+    "names": "screw|bolt|\\bnut\\b|locknut|jam nut|tee nut|washer|rivet|shim|shcs|bhcs|fhcs|origin cube|wing nut|retaining|e-clip|cotter|grommet|zip tie|^9[0-9]{4}A[0-9]+|cancoder pca|^magnet$|set screw|insert",
+    "paths": "GE-25231|Origin Cube",
+    "minDiag": 0.012
+  },
+  "modules": {
+    "path": "SDS MK4i Swerve Module \\(Configurable\\) <(\\d)>",
+    "wheel": "^Wheel, SDS|^Tread|MK4 Wheel Spacer|Bevel Gear, 4515",
+    "steer": "Wheel Mount|Bevel Gear, 1545|Base Pulley",
+    "fixed": "Kraken|Master Part|CANcoder|Semi-Circle|Configurable Aluminum Spacer|Steering Shaft|Belt|Gear, 50T|Double Gear|Gear, 17T|Intermediate Shaft|Drive Idler|Center Column",
+    "steerR": 0.06,
+    "steerTop": 0.105
+  },
+  "bumper": {
+    "path": "21-04 Bumpers Assy",
+    "name": "Bumper Foam|^21-03-(15|16|17|28)$"
+  },
+  "joints": {
+    "arm": { "type": "rot", "pivot": [-0.2604, 0, 0.3239], "axis": [0, -1, 0], "what": "arm pivot: stage 0 of the arm and the climber; deg, + = front up, 0 = Stowed" },
+    "st1": { "type": "lin", "parent": "arm", "origin": [-0.2604, 0, 0.3239], "dir": [1, 0, 0], "what": "cascade stage 1: half the carriage travel, along the arm (m)" },
+    "st2": { "type": "lin", "parent": "st1", "origin": [-0.2604, 0, 0.3239], "dir": [1, 0, 0], "what": "cascade stage 2 (carriage): the other half, on stage 1 (m)" },
+    "wrist": { "type": "rot", "parent": "st2", "pivot": [0.3683, 0, 0.1969], "axis": [0, 1, 0], "what": "wrist on the carriage; deg relative to the arm, + = gripper tips down (world angle = arm - wrist)" }
+  },
+  "assign": [
+    { "path": "53 - 2025 Intake & Wrist", "to": ["wrist"] },
+    { "path": "61 - 2025 Arm|41 - 2025 Climber", "to": ["arm", "st1", "st2"] }
+  ],
+  "checks": [
+    { "file": "work/cad/2910/2910_L4_Scoring_Forwards.glb", "values": { "arm": 68, "st1": 0.5049, "st2": 0.5049, "wrist": 80 } },
+    { "file": "work/cad/2910/2910_climb_lock.glb", "values": { "arm": 0, "st1": 0.0365, "st2": 0.0365, "wrist": 125 } }
+  ],
+  "fitTol": 0.004
+}

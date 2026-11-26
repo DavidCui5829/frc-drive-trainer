@@ -40,7 +40,8 @@ function reefScoreFree(p,i){if(match.on&&match.over)return false;const V=REEF.vo
   return false;}
 // 50 Hz: a CORAL at rest on a trough (or on a trough coral) scores L1; no cap per trough
 function reefScoreSlow(){if(match.on&&match.over)return;const V=REEF.vol;if(!V)return;const P=REEFP.pieces;
-  for(const p of P){if(p.t!=='coral'||(p.st!=='floor'&&p.st!=='air')||p.z<0.3)continue;   // 'air': at rest on another (trough) coralif(p.vx*p.vx+p.vy*p.vy+p.vz*p.vz>0.0025)continue;
+  for(const p of P){if(p.t!=='coral'||(p.st!=='floor'&&p.st!=='air')||p.z<0.3)continue;   // 'air': at rest on another (trough) coral
+    if(p.vx*p.vx+p.vy*p.vy>0.0025||Math.abs(p.vz)>(p.st==='air'?0.15:0.05))continue;   // at rest (a coral resting on another coral carries up to a step of gravity in vz)   // at rest only (this check had slipped into the comment above: a coral flying through the box scored L1)
     for(const T of V.trough){const dx=p.x-T.cx,dy=p.y-T.cy,u=-dx*T.ny+dy*T.nx,dep=-(dx*T.nx+dy*T.ny);
       if(Math.abs(u)<=T.half&&dep>=-0.05&&dep<=T.depth&&p.z>=T.z0&&p.z<=T.z1){p.st='scored';p.vx=p.vy=p.vz=0;p.sc={k:'L1',al:T.al,auto:reefAutoNow()};reefPiecesDirty();break;}}}}
 // the score from the pieces as they are now: counts at the AUTO and TELEOP value, per level totals (CORAL RP), NET and PROCESSOR

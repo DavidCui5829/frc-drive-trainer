@@ -1,0 +1,81 @@
+// REEFSCAPE robot models (?game=reefscape): 2910 and 9128 are drawn from their own CAD (assets/r2910_25.glb,
+// assets/r9128_25.glb, pipeline/build_reef_robot.mjs). Each model loads; its own chassis, swerve modules and bumpers are
+// there and match the profile (bumper box, wheel centres); its moving parts exist and move with the joints; the held coral
+// sits in the drawn gripper (the model's coral seat within 3 cm of the hold pose the scoring uses) at L2, L3 and L4 on
+// every side the robot scores from; and a model that cannot load falls back to the placeholder arm on the MK5n base.
+//   node tests/reef_robots.mjs <dist>
+import { launch, openPage, report } from './reef_lib.mjs';
+const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
+const R = {};
+for (const [key, sides] of [['2910r', [false, true]], ['9128r', [true, false]]]) {
+  const page = await openPage(browser, '?game=reefscape', { reefRobot: key }, errs);
+  R[key] = await page.evaluate(sides => {
+    const H = window.__R, B = H.B, P = REEFP.pieces, o = {}, v = new THREE.Vector3(), v2 = new THREE.Vector3(), field = w => [w.x + L / 2, W / 2 - w.z, w.y];
+    const draw = () => { syncBotMesh(player, playerMesh); reefDrawRobots(); playerMesh.updateMatrixWorld(true); };
+    for (const p of P) if (p.t === 'algae' && p.st === 'reef') Object.assign(p, { st: 'floor', x: 0.8, y: 0.6, z: ALGAE_R, vx: 0, vy: 0, vz: 0 });
+    reefPiecesDirty();
+    o.key = RP.key; o.model = RP.model; o.asset = window.__assets[RP.model]; o.ownMods = !!RP.ownMods;
+    // the model: its scene extras (bumper box, wheel centres) against the profile and the physics footprint
+    const ex = ROBOT3D && ROBOT3D.userData ? ROBOT3D.userData : {}; o.extras = { bumper: ex.bumper, modules: ex.modules, height: ex.height };
+    o.profile = { hx: RP.hx, hy: RP.hy, modX: RP.modX, modY: RP.modY, mass: player.m, moi: player.I, drive: RP.drive && RP.drive.mod, bot: { hx: player.hx, hy: player.hy, mods: player.mods.map(m => [+m.mx.toFixed(4), +m.my.toFixed(4)]) } };
+    // own modules drawn (not the MK5n ones): four steer groups from the model, turning with the azimuth
+    draw(); const mg = playerMesh.userData.mods; o.mods = mg.length; player.mods[0].az = 0.7; draw(); o.steerTurns = +mg[0].steer.rotation.y.toFixed(3); player.mods[0].az = 0; draw();
+    o.mk5nModsDrawn = (() => { let n = 0; playerMesh.traverse(x => { if (/^mod_\d$/.test(x.name) && x.userData.cadX !== undefined) n++; }); return n; })();
+    // the joint nodes move with the joints
+    const N = playerMesh.userData.reefCad, A = playerMesh.userData.reefSS; o.nodes = N ? Object.keys(N).filter(k => N[k] && N[k].o).sort() : [];
+    const at = x => { x.getWorldPosition(v2); return [v2.x, v2.y, v2.z]; }, moved = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    const ee0 = at(A.ee), st0 = at(A.st[1]); H.flush('blue', 'A', sides[0]); reefGive('coral'); H.press(B.L4); H.waitU(4); for (let i = 0; i < 30; i++) draw();
+    o.moves = { gripper: +moved(ee0, at(A.ee)).toFixed(3), carriage: +moved(st0, at(A.st[1])).toFixed(3), arm: +(A.piv.rotation.z * 180 / Math.PI).toFixed(1), wrist: A.wr ? +(A.wr.rotation.z * 180 / Math.PI).toFixed(1) : null, intake: A.ik ? +(A.ik.rotation.z * 180 / Math.PI).toFixed(1) : null };
+    H.stash('hc'); H.stow();
+    // the held coral in the drawn gripper at L2-L4, each side
+    o.hold = {};
+    for (const back of sides) for (const l of [2, 3, 4]) {
+      H.stow(); H.flush('blue', 'B', back); H.run(0.1); reefGive('coral'); H.press(B['L' + l]); H.waitU(4); for (let i = 0; i < 30; i++) draw();
+      const E = reefHoldPose(player, RS.ss, null, {}); A.ee.getWorldPosition(v); const d = field(v);
+      o.hold[RS.ss.pose] = +Math.hypot(d[0] - E.x, d[1] - E.y, d[2] - E.z).toFixed(4); H.stash('hc'); }
+    // stow and the ground pickup hold come from the model's gripper too (where the profile takes them from the CAD)
+    for (const sp of ['stow', 'intake']) { H.stow(); H.waitU(4); if (sp === 'intake') { H.intake(true); H.run(1.5); } for (let i = 0; i < 30; i++) draw();
+      const E = reefHoldPose(player, RS.ss, null, {}); A.ee.getWorldPosition(v); const d = field(v); if (!RP.ss.kin.table[RS.ss.pose]) o.hold[RS.ss.pose] = +Math.hypot(d[0] - E.x, d[1] - E.y, d[2] - E.z).toFixed(4); H.intake(false); H.run(0.2); }   // 9128's ground pickup is its front intake (table hold), not the gripper
+    // the four-bar (9128): folded for stow, the bicep turns about A as the CAD notes say (-18.4 deg)
+    if (A.ik) { H.stow(); H.waitU(4); for (let i = 0; i < 40; i++) draw(); const N2 = playerMesh.userData.reefCad; o.fourBar = { intake: +(N2.intake.o.rotation.z * 180 / Math.PI).toFixed(2), bicep: +(N2.bicep.o.rotation.z * 180 / Math.PI).toFixed(2), forearm: +(N2.forearm.o.rotation.z * 180 / Math.PI).toFixed(2) }; }
+    // model triangles and draw calls (the robot's meshes after the page merges them)
+    let tris = 0, meshes = 0; playerMesh.traverse(x => { if (x.isMesh && x.visible && !x.userData.shadowProxy) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
+    o.drawn = { tris, meshes };
+    return o; }, sides);
+  await page.close();
+}
+// fallback: the model is not in the build -> the placeholder arm on the MK5n base, and the page still loads
+{
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  page.on('pageerror', e => errs.push('PAGE: ' + e.message));
+  const { VENDOR, DIST } = await import('./reef_lib.mjs'); const path = (await import('node:path')).default, { pathToFileURL } = await import('node:url');
+  await page.route('**/*', r => { const u = r.request().url(); for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith(f)) return r.fulfill({ path: path.join(VENDOR, f), contentType: 'application/javascript' }); if (u.startsWith('file://') || u.startsWith('data:')) return r.continue(); return r.abort(); });
+  await page.addInitScript(() => { localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: 'mk5n', _v: 3, field: 'rebuilt', alliance: 'blue', station: 2, askedName: true, reefRobot: '2910r' }));
+    let A0; Object.defineProperty(window, 'ASSETS', { configurable: true, get: () => A0, set: v => { if (v) delete v.r2910_25; A0 = v; } }); });
+  await page.goto(pathToFileURL(path.join(DIST, 'index.html')).href + '?game=reefscape', { waitUntil: 'commit', timeout: 120000 });
+  await page.waitForFunction(() => window.__cadLoaded === true && FMAP.ready && REEF.ready, null, { timeout: 200000 });
+  R.fallback = await page.evaluate(() => { if (menuOpen) closeMenu(); if (!paused) togglePause(); reefDrawRobots(); const A = playerMesh.userData.reefSS, roles = [];
+    if (A && A.G) A.G.traverse(x => { if (x.userData.role) roles.push(x.userData.role); });
+    return { key: RP.key, model: RP.model, asset: window.__assets.r2910_25, usesCad: robotUsesCad(RP), roles: roles.sort(), hx: RP.hx }; });
+  await page.close();
+}
+await browser.close();
+for (const key of ['2910r', '9128r']) {
+  const o = R[key], b = o.extras.bumper || {}, near = (a, c, t) => Math.abs(a - c) <= t;
+  ok(o.key === key && o.asset === 'ok' && /^r(2910|9128)_25$/.test(o.model), `${key}: its CAD model loaded ${JSON.stringify([o.model, o.asset])}`);
+  ok(near(b.x1, o.profile.hx, 0.003) && near(-b.x0, o.profile.hx, 0.003) && near(b.y1, o.profile.hy, 0.003) && near(-b.y0, o.profile.hy, 0.003) && near(o.profile.bot.hx, o.profile.hx, 1e-9), `${key}: bumper box of the model = profile footprint ${JSON.stringify([b, o.profile.hx, o.profile.hy])}`);
+  ok((o.extras.modules || []).length === 4 && o.extras.modules.every(m => near(Math.abs(m.x), o.profile.modX, 0.002) && near(Math.abs(m.y), o.profile.modY, 0.002)), `${key}: wheel centres of the model = profile modX/modY ${JSON.stringify(o.extras.modules)}`);
+  ok(o.ownMods && o.mods === 4 && o.mk5nModsDrawn === 0 && o.steerTurns === 0.7, `${key}: its own four modules steer (no MK5n modules) ${JSON.stringify([o.mods, o.mk5nModsDrawn, o.steerTurns])}`);
+  ok(near(o.profile.mass, key === '2910r' ? 62 : 60, 1e-9), `${key}: its own mass ${o.profile.mass}`);
+  const want = key === '2910r' ? ['arm', 'st1', 'st2', 'wrist'] : ['arm', 'bicep', 'car', 'forearm', 'intake', 'st1'];
+  ok(want.every(k => o.nodes.includes(k)), `${key}: moving parts ${JSON.stringify(o.nodes)}`);
+  ok(o.moves.gripper > 0.5 && o.moves.carriage > 0.5 && Math.abs(o.moves.arm) > 1, `${key}: arm, carriage and gripper move to L4 ${JSON.stringify(o.moves)}`);
+  const poses = Object.keys(o.hold), lv = poses.filter(p => /^l[234][FB]$/.test(p));
+  ok(lv.length === 6, `${key}: L2-L4 on both sides reached ${JSON.stringify(poses)}`);
+  for (const p of poses) ok(o.hold[p] <= 0.03, `${key}: held piece within 3 cm of the drawn gripper at ${p}: ${o.hold[p]} m`);
+}
+ok(R['9128r'].fourBar && Math.abs(R['9128r'].fourBar.intake - 137.75) < 1 && Math.abs(Math.abs(R['9128r'].fourBar.bicep) - 18.4) < 3, '9128: intake folded for stow, the bicep follows (CAD: 18.4 deg) ' + JSON.stringify(R['9128r'].fourBar));
+ok(R['2910r'].moves.wrist !== null && Math.abs(R['2910r'].moves.wrist) > 10, '2910: the wrist turns at L4 ' + R['2910r'].moves.wrist);
+ok(R.fallback.model === 'mk5n_base' && R.fallback.usesCad && R.fallback.asset === 'missing' && R.fallback.roles.includes('arm-pivot') && R.fallback.hx === R['2910r'].profile.hx, 'missing model: placeholder arm on the MK5n base, own footprint kept ' + JSON.stringify(R.fallback));
+report(R, fails, errs);
+process.exit(fails.length || errs.length ? 1 : 0);

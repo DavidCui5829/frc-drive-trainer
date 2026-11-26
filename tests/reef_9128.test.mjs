@@ -105,7 +105,7 @@ A.reset();A.player.th=back;{const ci=A.give('coral');A.tick(B.L4);A.tick(0);A.ti
   for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(was==='held'&&A.REEFP.pieces[ci].st==='air'&&rel<0){rel=t;uAt=A.ss.u;}}
   ok(rel>0&&uAt>=0.98,`place at L4 back releases only at the pose (t ${rel.toFixed(3)} s, u ${uAt.toFixed(3)})`);}
 // ---- 2910 keeps its behaviour: wrist moves, CLIMB works, the front is the front ----
-A.use('2910r');press(B.CLIMB);ok(A.ss.sp==='climb','2910: CLIMB still deploys');A.reset();A.player.th=front;A.give('coral');press(B.L2);settle();ok(A.ss.pose==='l2F'&&Math.abs(A.ss.j.wrist-11.5)<1,'2910: L2 front with its wrist ('+A.ss.j.wrist.toFixed(1)+')');
+A.use('2910r');press(B.CLIMB);ok(A.ss.sp==='climb','2910: CLIMB still deploys');A.reset();A.player.th=front;A.give('coral');press(B.L2);settle();ok(A.ss.pose==='l2F'&&Math.abs(A.ss.j.wrist-5.55)<1,'2910: L2 front with its wrist ('+A.ss.j.wrist.toFixed(1)+')');
 ok(!P2910.guard&&!P2910.rear&&!P2910.placeGate,'2910 profile has no guard, rear or place gate');
 console.log(JSON.stringify({cad:cadRows,reachS:reach}));
 for(const f of fails)console.log('FAIL',f);

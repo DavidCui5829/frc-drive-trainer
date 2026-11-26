@@ -8,6 +8,19 @@ affiliated with, sponsored by or endorsed by FIRST.
 
 ==============================================================================
 
+Robot CAD models (REEFSCAPE 2025)
+
+assets/r2910_25.glb: Team 2910 Jack in the Bot's 2025 robot, built (simplified, optimised) from the team's link-shared
+Onshape CAD ("11 - 2025 Robot Top Level Assembly"). Credit and thanks to FRC Team 2910 Jack in the Bot. Shown here as
+their robot in a driver-practice simulator; no licence was stated with the CAD. Source record: cad/robots/2910/SOURCE.md.
+
+assets/r9128_25.glb: Team 9128's 2025 robot, a clone of FRC Team 4414 HighTide's 2025 design, built from 9128's Onshape
+CAD. Credit and thanks to FRC Team 4414 HighTide for the original design. Source record: cad/robots/9128-reefscape/SOURCE.md.
+
+The swerve modules in these models are Swerve Drive Specialties MK4i (2910) and MK5n (9128) as modelled in the teams' CAD.
+
+==============================================================================
+
 three.js r128 (including GLTFLoader and DRACOLoader), loaded from cdnjs/jsDelivr and served with the site
 The MIT License
 

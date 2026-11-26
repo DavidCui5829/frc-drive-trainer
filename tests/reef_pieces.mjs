@@ -63,7 +63,9 @@ ok(R.start.coralStand === 6 && R.start.algaePerch === 6 && R.start.algaeReef ===
 ok(R.start.pool.blue > 0 && R.start.pool.red > 0, 'human player CORAL supply for both alliances');
 ok(R.algaeDrop.st === 'floor' && Math.abs(R.algaeDrop.z - 0.2032) < 0.01 && R.algaeDrop.minZ > 0.18 && R.algaeDrop.bounced, 'ALGAE bounces, then rests on the carpet ' + JSON.stringify(R.algaeDrop));
 ok(R.coralDrop.st === 'floor' && Math.abs(R.coralDrop.z - 0.05715) < 0.01 && Math.abs(R.coralDrop.az) < 0.01 && R.coralDrop.v < 0.05, 'CORAL lands lying down and stops ' + JSON.stringify(R.coralDrop));
-ok(R.mark.coral !== 'stand' && R.mark.algae !== 'perch' && R.mark.deepestPen < 0.03, 'robot knocks the mark over without pieces passing into it ' + JSON.stringify(R.mark));
+// 3.5 cm: 2910 now drives its own MK4i L3 (5.2 m/s, 2.1 cm per 4 ms piece step) with a 0.48 m body that also meets the
+// ALGAE on the mark (the MK5n base it borrowed before was 0.17 m tall and slower)
+ok(R.mark.coral !== 'stand' && R.mark.algae !== 'perch' && R.mark.deepestPen < 0.035, 'robot knocks the mark over without pieces passing into it ' + JSON.stringify(R.mark));
 ok(R.fast.algaeMinSdf > 0.2032 - 0.05 && R.fast.coralMinSdf > 0.05715 - 0.04, 'fast pieces do not tunnel into the REEF or the wall ' + JSON.stringify(R.fast));
 ok(R.stations.every(s => s.near <= 3 && s.near >= 1 && s.minSdf > -0.01), 'each CORAL STATION feeds, at most 3 waiting, none inside a wall ' + JSON.stringify(R.stations));
 ok(R.poolUsed.blue > 0 && R.poolUsed.red > 0, 'stations draw from the alliance supply');

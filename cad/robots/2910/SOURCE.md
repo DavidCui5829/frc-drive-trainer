@@ -11,8 +11,13 @@ Recorded 2026-11-24.
 - **Owner shown:** 2910 (team company on 2910.onshape.com). Document created 2025-01-04, last modified 2026-09-17.
 - **Sharing shown on the page:** "This document was shared via a link and is view only." Viewed without signing in
   (anonymous link access; the document is not marked public). No licence statement was shown on the page or in the
-  document description (empty). Treat the CAD as all rights reserved by Team 2910: use it for this simulator's local
-  modelling only and ask before redistributing raw meshes.
+  document description (empty).
+- **Shipping decision (luq, owner, 2026-11-26):** ship a model built from this CAD ("use both": the real CAD for 2910 and
+  9128). The simulator ships only `assets/r2910_25.glb`, an optimised, simplified mesh built by
+  `pipeline/build_reef_robot.mjs` from the Stowed export (`cad/robots/2910/model.json`), credited to Team 2910 Jack in
+  the Bot in `assets/THIRD-PARTY-NOTICES.txt` (shown on the site's What's new > Licenses). The raw exports stay
+  git-ignored in `work/cad/2910/` and are not redistributed. Team 2910 has not been asked; if they object, remove the
+  asset and its build.py entry (the robot then falls back to the placeholder arm on the MK5n base).
 
 ## Exports
 

@@ -12,6 +12,9 @@ Recorded 2026-11-24.
 - **Sharing shown on the page:** "This document was shared via a link and is view only." Viewed without signing in.
   The design is a clone of FRC 4414 HighTide's 2025 robot; no licence statement was shown. Use it for this
   simulator's local modelling only and ask before redistributing raw meshes.
+- **Shipping decision (luq, owner of this document, 2026-11-26):** ship a model built from this CAD. The simulator ships
+  only `assets/r9128_25.glb` (optimised, simplified; `pipeline/build_reef_robot.mjs`, `model.json` here), crediting
+  4414 HighTide's original design in `assets/THIRD-PARTY-NOTICES.txt`. The raw exports stay git-ignored in `work/`.
 
 Other tabs: master, drivetrain, intake, indexer, elevator, end effector (folders), BOM tables.
 

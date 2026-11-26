@@ -6,7 +6,7 @@ const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if
 const page = await openPage(browser, '?game=reefscape', {}, errs);
 const R = await page.evaluate(() => {
   const H = window.__R, B = H.B, P = REEFP.pieces, out = {};
-  out.profile = { key: RP.key, kind: RP.kind, hasMech: hasMech(), cad: robotUsesCad(RP), sp: RS.ss && RS.ss.sp, hx: +player.hx.toFixed(4) };
+  out.profile = { key: RP.key, kind: RP.kind, hasMech: hasMech(), cad: robotUsesCad(RP), model: RP.model, ownMods: !!RP.ownMods, sp: RS.ss && RS.ss.sp, hx: +player.hx.toFixed(4) };
   REEFP.stations.forEach(s => s.tm = -1e9);
   // ---- A1: floor coral 0.1 m ahead of the bumper ----
   player.x = 6.0; player.y = 1.6; player.th = 0; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.2);
@@ -42,12 +42,14 @@ const R = await page.evaluate(() => {
   H.intake(false); out.feed = { got, times, poolUsed: pool0 - REEFP.pool.blue, sp: RS.ss.sp, pose: RS.ss.pose, d: +Math.hypot(player.x - st.x, player.y - st.y).toFixed(3) };
   return out;
 });
-ok(R.profile.key === '2910r' && R.profile.kind === 'none' && !R.profile.hasMech && R.profile.cad && R.profile.sp === 'stow', 'profile: 2910r on the MK5n base, no REBUILT mechanism, starts stowed ' + JSON.stringify(R.profile));
+ok(R.profile.key === '2910r' && R.profile.kind === 'none' && !R.profile.hasMech && !R.profile.cad && R.profile.model === 'r2910_25' && R.profile.ownMods && R.profile.sp === 'stow', 'profile: 2910r on its own CAD chassis, no REBUILT mechanism, starts stowed ' + JSON.stringify(R.profile));
 ok(R.pickup.held && R.pickup.t <= 0.5, 'A1: floor coral 0.1 m ahead of the bumper is held within 0.5 s ' + JSON.stringify(R.pickup));
 ok(R.pullLost.pulled && R.pullLost.lost && !R.pullLost.held, 'driving away at full speed during the pull loses the coral ' + JSON.stringify(R.pullLost));
 const vTop = Math.max(R.vMax, R.vFree);   // steady full-stick speed (it can sit a little above the drivetrain's nominal vMax)
-ok(R.bargeSp === 'barge' && R.vBarge <= 0.8 * vTop * 1.02 && R.vBarge > 0.7 * vTop, `net pose drives at 0.8: ${R.vBarge} vs ${vTop} m/s`);
-ok(R.climbSp === 'climb' && R.vClimb <= 0.5 * vTop * 1.02 && R.vClimb > 0.4 * vTop, `climb pose drives at 0.5: ${R.vClimb} vs ${vTop} m/s`);
+// 4 % over: 2910 drives its own MK4i L3 at 62 kg, where the 40 A supply limit trims the full-stick speed a little more than
+// a scaled-down request (the multiplier itself is exact: driveMul scales the requested velocity)
+ok(R.bargeSp === 'barge' && R.vBarge <= 0.8 * vTop * 1.04 && R.vBarge > 0.7 * vTop, `net pose drives at 0.8: ${R.vBarge} vs ${vTop} m/s`);
+ok(R.climbSp === 'climb' && R.vClimb <= 0.5 * vTop * 1.04 && R.vClimb > 0.4 * vTop, `climb pose drives at 0.5: ${R.vClimb} vs ${vTop} m/s`);
 ok(R.vFree > 0.9 * R.vMax, `stowed drives at full speed: ${R.vFree}`);
 ok(R.afterClimb === 'stow', 'climb -> climbed -> stow');
 ok(R.piecesOff === 0 && /^highAlgae[FB]$/.test(R.noPieces.pose) && Math.abs(R.noPieces.arm - R.noPieces.want[0]) < 1 && Math.abs(R.noPieces.ext - R.noPieces.want[2]) < 0.5, 'joints move with game pieces off ' + JSON.stringify(R.noPieces));

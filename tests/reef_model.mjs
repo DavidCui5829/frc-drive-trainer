@@ -1,15 +1,14 @@
-// REEFSCAPE M3 drawing (?game=reefscape): the 2910 placeholder arm on the MK5n base has every role (elevator stages,
-// arm pivot, wrist, end effector, climber), its drawn end effector at L4 front is within 0.15 m of the hold pose the
-// scoring uses (drawing is forward kinematics, scoring is data), the climb lift raises the drawn robot, and the MK5n
-// drive base draws no arm.
+// REEFSCAPE drawing (?game=reefscape): 2910 is drawn from its CAD model with every moving part (arm pivot, both cascade
+// stages, wrist; the climber rides the arm), its drawn gripper at L4 front is within 3 cm of the hold pose the scoring
+// uses, the climb lift raises the drawn robot, and the MK5n drive base draws no arm. (The placeholder arm, drawn when
+// the model cannot load, is checked in tests/reef_robots.mjs.)
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const page = await openPage(browser, '?game=reefscape', {}, errs);
 const R = await page.evaluate(() => {
   const H = window.__R, B = H.B, o = {}, v = new THREE.Vector3(), field = w => [w.x + L / 2, W / 2 - w.z, w.y];
   const draw = () => { syncBotMesh(player, playerMesh); reefDrawRobots(); playerMesh.updateMatrixWorld(true); };
-  draw(); const A = playerMesh.userData.reefSS; const roles = []; A.G.traverse(x => { if (x.userData.role) roles.push(x.userData.role); });
-  o.roles = roles.sort();
+  draw(); const A = playerMesh.userData.reefSS, N = playerMesh.userData.reefCad; o.cad = !!(A && A.cad); o.roles = N ? Object.keys(N).filter(k => N[k] && N[k].o).sort() : [];
   H.flush('blue', 'A'); reefGive('coral'); H.press(B.L4); H.waitU(2); draw();
   const E = reefHoldPose(player, RS.ss, null, {}); A.ee.getWorldPosition(v); const d = field(v);
   o.l4 = { pose: RS.ss.pose, drawn: d.map(x => +x.toFixed(3)), hold: [E.x, E.y, E.z].map(x => +x.toFixed(3)), dist: +Math.hypot(d[0] - E.x, d[1] - E.y, d[2] - E.z).toFixed(3) };
@@ -22,8 +21,8 @@ const R = await page.evaluate(() => {
 // the drive base: no superstructure, no arm drawn
 await page.evaluate(() => new Promise(r => swapRobot('mk5n', r)));
 R.mk5n = await page.evaluate(() => { reefDrawRobots(); const A = playerMesh.userData.reefSS; return { key: RP.key, ss: RS.ss, arm: !!(A && A.G.visible) }; });
-ok(['arm-pivot', 'climber', 'elevator-stage', 'elevator-stage', 'end-effector', 'wrist'].every((r, i, a) => R.roles.filter(x => x === r).length >= a.filter(x => x === r).length), 'placeholder arm has every role ' + JSON.stringify(R.roles));
-ok(R.l4.pose === 'l4F' && R.l4.dist <= 0.15, 'drawn end effector at L4 front within 0.15 m of the hold pose ' + JSON.stringify(R.l4));
+ok(R.cad && ['arm', 'st1', 'st2', 'wrist'].every(r => R.roles.includes(r)), 'CAD model with every moving part ' + JSON.stringify(R.roles));
+ok(R.l4.pose === 'l4F' && R.l4.dist <= 0.03, 'drawn gripper at L4 front within 3 cm of the hold pose ' + JSON.stringify(R.l4));
 ok(R.lift.sp === 'climbed' && R.lift.lift > 0.1 && Math.abs(R.lift.dy - R.lift.lift) < 0.02 && Math.abs(R.dropped) < 0.02, 'climb lift raises the drawn robot, and it comes down again ' + JSON.stringify([R.lift, R.dropped]));
 ok(R.mk5n.key === 'mk5n' && R.mk5n.ss === null && !R.mk5n.arm, 'MK5n drive base: no superstructure, no arm ' + JSON.stringify(R.mk5n));
 report(R, fails, errs);

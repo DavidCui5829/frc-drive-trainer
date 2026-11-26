@@ -45,9 +45,24 @@ function reefHoldTable(hx){const key=hx.toFixed(4);if(REEF_HOLD_C[key])return RE
   for(const k of ['l2','l3','l4','lowAlgae','highAlgae']){const f=T[k+'F'];T[k+'B']={x:-f.x,y:0,z:f.z,ax:-f.ax,ay:f.ay,az:f.az};}
   T.l4BPlace=T.l4B;
   return REEF_HOLD_C[key]=T;}
+/* the CAD gripper (profile kin, the robot's model): where its coral seat (centre and axis) or algae centre is for joints
+   arm, wrist (deg) and extension (m), robot frame. 'arm' (2910): arm pivot, the wrist pivot riding the carriage along the
+   arm, the seat on the wrist; 'elevator' (9128): the arm pivot on the carriage, the seat down the arm. */
+const REEF_ALGAE_POSE={algaeStow:1,groundAlgae:1,stackAlgae:1,processor:1,barge:1,bargePlace:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
+function reefKinFK(K,arm,wrist,ext,algae,out){const R=Math.PI/180,a=arm*R;out=out||{};
+  if(K.kind==='elevator'){const d=algae?K.algae:K.seat,c=Math.cos(a),s=Math.sin(a);out.x=K.pivot[0]+d*c;out.z=K.pivot[1]+ext+d*s;out.ax=-s;out.az=c;return out;}
+  const P=K.pivot,W=K.wrist,q=algae?K.algae:K.coral,ca=Math.cos(a),sa=Math.sin(a),vx=W[0]-P[0]+ext,vz=W[1]-P[1],f=(arm-wrist)*R,cf=Math.cos(f),sf=Math.sin(f),dx=q[0]-W[0],dz=q[1]-W[1];
+  out.x=P[0]+vx*ca-vz*sa+dx*cf-dz*sf;out.z=P[1]+vx*sa+vz*ca+dx*sf+dz*cf;out.ax=K.coralAx[0]*cf-K.coralAx[1]*sf;out.az=K.coralAx[0]*sf+K.coralAx[1]*cf;return out;}
+// the hold of a pose from the CAD gripper at the pose's setpoint (cached on the profile), or null where the profile keeps
+// the field table (kin.table: 2910's scoring poses, whose setpoints are solved so the gripper lands on the table hold).
+// kin.axis: poses whose coral axis is the table's (along the branch, so the release goes into it) while the place is the
+// gripper's (9128's reef poses: its rigid gripper holds the coral 15-24 deg off the branch; the release slides it on)
+function reefKinHold(pr,pose,H){const K=pr.kin,s=pr.sp[pose];if(!K||!s||K.table[pose])return null;const C=pr._kinHold||(pr._kinHold={});if(C[pose])return C[pose];
+  const al=!!REEF_ALGAE_POSE[pose],f=reefKinFK(K,s[0],s[1],s[2]*REEF_IN,al),t=K.axis&&K.axis[pose]&&H&&H[pose];
+  return C[pose]=al?{x:f.x,y:0,z:f.z,ax:0,ay:1,az:0}:t?{x:f.x,y:0,z:f.z,ax:t.ax,ay:t.ay,az:t.az}:{x:f.x,y:0,z:f.z,ax:f.ax,ay:0,az:f.az};}
 // current hold (robot frame): last pose -> target pose by joint progress u
-function reefHoldLocal(b,ss,out){const H=reefHoldTable(b.hx),pr=REEF_SS[ss.key],t0=H[ss.pose]||H.stow,f=ss.fh,u=ss.u;
-  const t=pr&&pr.rear&&pr.rear[ss.pose]?reefMirror(t0):t0;
+function reefHoldLocal(b,ss,out){const H=reefHoldTable(b.hx),pr=REEF_SS[ss.key],k=pr&&pr.kin?reefKinHold(pr,ss.pose,H):null,t0=k||H[ss.pose]||H.stow,f=ss.fh,u=ss.u;
+  const t=!k&&pr&&pr.rear&&pr.rear[ss.pose]?reefMirror(t0):t0;   // a CAD hold is already on its own side
   out.x=f.x+(t.x-f.x)*u;out.y=f.y+(t.y-f.y)*u;out.z=f.z+(t.z-f.z)*u;
   let ax=f.ax+(t.ax-f.ax)*u,ay=f.ay+(t.ay-f.ay)*u,az=f.az+(t.az-f.az)*u;const n=Math.sqrt(ax*ax+ay*ay+az*az);
   if(n<1e-6){ax=t.ax;ay=t.ay;az=t.az;}else{ax/=n;ay/=n;az/=n;}out.ax=ax;out.ay=ay;out.az=az;return out;}
@@ -196,7 +211,11 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
     if(ss.ha>=0){if(at&&(last!=='barge'||ss.placeT>=pr.placeTiming.bargeWait)){const p=P[ss.ha],sg=last==='barge'?ss.barge:last==='processor'?rs:ss.face,k=R.algae*sg;
         reefLetGo(p,E.vx+c*k,E.vy+s*k,0,slot);ss.ha=-1;ss.place=2;ss.rollT=0;}}
     else if(ss.hc>=0){if(at&&ss.esT>=ss.esNeed){const p=P[ss.hc];let dx,dy,dz,k;
-        if(last==='l2'||last==='l3'||last==='l4'){dx=-E.ax;dy=-E.ay;dz=-E.az;k=R.coralReef;}      // into the branch
+        if(last==='l2'||last==='l3'||last==='l4'){dx=-E.ax;dy=-E.ay;dz=-E.az;k=R.coralReef;      // into the branch
+          // a gripper that holds the coral short of the branch (kin.axis, 9128): placing slides it onto the branch, so it
+          // leaves from the scoring hold (the field table: on the branch, 0.06 m short of the tip), as every robot's does
+          const K=pr.kin,T0=K&&K.axis&&K.axis[ss.pose]?reefHoldTable(b.hx)[ss.pose]:null;
+          if(T0){p.x=b.x+T0.x*c-T0.y*s;p.y=b.y+T0.x*s+T0.y*c;p.z=T0.z+(C.lift||0);}}
         else if(ss.imode==='l1'){dx=-s;dy=c;dz=0;k=R.coralTrough;}                                  // trough mode: sideways
         else{dx=c*rs;dy=s*rs;dz=0;k=R.coralL1Vert;}
         reefLetGo(p,E.vx+dx*k,E.vy+dy*k,dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;}}

@@ -1,0 +1,44 @@
+{
+  "name": "9128 (2025, 4414 HighTide clone)",
+  "credit": "Team 9128's 2025 robot, a clone of FRC 4414 HighTide's design (cad/robots/9128-reefscape/SOURCE.md)",
+  "source": "work/cad/9128-reefscape/9128_default_bumpers.glb",
+  "out": "assets/r9128_25.glb",
+  "abs": 0.003,
+  "drop": {
+    "names": "screw|bolt|\\bnut\\b|locknut|jam nut|tee nut|washer|rivet|shim|shcs|bhcs|fhcs|origin cube|wing nut|retaining|e-clip|cotter|grommet|zip tie|^9[0-9]{4}A[0-9]+|set screw|insert",
+    "paths": "Origin Cube",
+    "minDiag": 0.012
+  },
+  "modules": {
+    "path": "SDS MK5n <(\\d)>",
+    "wheel": "Molded Wheel",
+    "steer": "Turret Assembly",
+    "fixed": "Kraken|Top Assembly|L Plate",
+    "steerR": 0.06,
+    "steerTop": 0.11
+  },
+  "bumper": {
+    "path": "bumpers <1>",
+    "name": "^PE Foam$",
+    "letters": "^[1289]$",
+    "letterName": "9128",
+    "drop": "Aluminum Bracket|Final Bumper Block|PEM|Wing Nut|SHCS",
+    "color": [0.121569, 0.247059, 0.749020]
+  },
+  "joints": {
+    "st1": { "type": "lin", "origin": [0, 0, 0], "dir": [0, 0, 1], "what": "elevator stage 1: half the carriage rise (m)" },
+    "car": { "type": "lin", "parent": "st1", "origin": [0, 0, 0], "dir": [0, 0, 1], "what": "carriage: the other half, on stage 1 (m)" },
+    "arm": { "type": "rot", "parent": "car", "pivot": [0, 0, 0.5334], "axis": [0, -1, 0], "what": "arm (whole end effector) on the carriage; deg, + = up and over, 0 = the export (profile arm 110, block Stow 160)" },
+    "intake": { "type": "rot", "pivot": [0.2996, 0, 0.3141], "axis": [0, -1, 0], "what": "four-bar ground intake (rocker) about D; deg, + = folds up, 0 = deployed (the export), stow 137.75" },
+    "bicep": { "type": "rot", "pivot": [0.189, 0, 0.148], "axis": [0, -1, 0], "what": "four-bar bicep about A (follows the intake)" },
+    "forearm": { "type": "rot", "pivot": [0.197, 0, 0.294], "axis": [0, -1, 0], "what": "four-bar coupler B-C (follows the intake; moves and turns)" }
+  },
+  "assign": [
+    { "path": "elevator top level assembly <1>/elevator stage 1 <1>", "to": ["st1"] },
+    { "path": "elevator top level assembly <1>/elevator carriage <1>", "to": ["car"] },
+    { "path": "/end effector <1>", "to": ["arm"] },
+    { "path": "intake top level assembly <1>/intake <1>|intake floating  roller <1>", "to": ["intake"] },
+    { "path": "intake pivot bicep <1>", "to": ["bicep"] },
+    { "path": "intake pivot forearm <1>", "to": ["forearm"] }
+  ]
+}
