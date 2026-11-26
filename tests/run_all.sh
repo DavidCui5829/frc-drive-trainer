@@ -217,6 +217,7 @@ run tests/netmechlead.mjs "$D"
 run tests/netdrivesync.mjs "$D"
 run tests/roomsettings.mjs "$D"
 run tests/crashsafe.mjs "$D"
+run tests/drawskip.mjs "$D"
 run tests/netrejoin.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1

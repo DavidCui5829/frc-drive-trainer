@@ -1,8 +1,12 @@
 [
  {
   "date": "2026-11-26",
-  "title": "Safer on phones, and a problem report",
+  "title": "Safer and lighter on phones, and a problem report",
   "items": [
+   "The Practice and Splitscreen menus (and an online room's setup screen) cover the whole field, but the game kept drawing the hidden 3D field behind them every frame. It no longer does: the menus look the same, and phones and laptops do much less work there, so they stay cooler and save battery.",
+   "With the pause menu open (when you are not playing online), the paused field behind it is drawn once and then kept, instead of being drawn again every frame under the blur. It is drawn again as soon as something changes, such as the window size or a setting.",
+   "Auto graphics now judge your device only by frames drawn while you play. Before, time spent in the menus could raise the graphics level, so a match could start at a level your device could not keep up with.",
+   "Robot pictures in the menus are no longer drawn while they are scrolled out of view; they turn again as soon as you scroll back to them.",
    "If the game's 3D graphics stop on a phone or tablet (this can happen when the graphics chip resets), the game now picks them back up at a lower quality instead of staying frozen.",
    "If the game closed unexpectedly while you were playing, it now starts with lower graphics next time and tells you why. Choosing a graphics level in Settings undoes that.",
    "If your browser cannot start 3D graphics at all, the loading screen now says so and what to try, instead of loading forever.",

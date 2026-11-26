@@ -1,3 +1,21 @@
+> **November 26, lighter menus (Claude):** Measured the GPU work on each screen by counting WebGL calls in the page (this
+machine draws in software, so its frame rates are only relative). The Practice and Splitscreen menus and a room's setup
+screen cover the whole 3D view with an opaque backdrop, yet the field was drawn behind them every frame: about 220 draw
+calls and 400k triangles a frame in the phone layout. The offline pause menu drew the unchanged scene again every frame
+under a full-screen blur. Now (`drawSkip` in `sim_src.html`):
+- a menu that covers the view (worked out from the menu's computed style whenever the screen, the classes or the size
+  change) does not draw it; loading, warm-up and the replay video recorder still draw;
+- the offline pause menu draws the paused scene until it has been still for 4 frames, then keeps it until a camera, the
+  canvas size, a setting (`saveS`), restarted 3D or the tab coming back changes it; online, the match keeps drawing;
+- Auto graphics count only frames that drew the 3D view in play (menu frames could raise the level before a match);
+- menu robot previews scrolled out of view are not drawn (they are within 60 ms of coming back).
+Software-rendered phone layout, old build against new: Practice 2.7 against 26.5 fps and 592 against 0 main draw calls a
+second; the pause menu 617 against 0 after its first frames; matches unchanged. `tests/drawskip.mjs` (in `run_all.sh`)
+fails 6 checks on the old build. The preview copy itself takes about 1 ms here; the 45 ms measured before was the
+software renderer drawing the 262k-triangle robot, which the copy waited for. With a GPU the copy stays on the GPU, so
+previews through OffscreenCanvas and `bitmaprenderer` were not done (little to gain, untested in Safari and Firefox).
+Biggest gap left: the robot models, open item 9.
+
 > **November 26 (Claude):** Reports of the site crashing in Chrome on a Xiaomi 15 (Snapdragon 8 Elite, Adreno 830). Not
 reproducible here (no device; this machine's Chrome draws on the CPU). A phone emulation of that screen (400x890 at 3x,
 touch, Android Chrome) loaded the live site, played two matches and opened the Robots screen with no page errors: JS heap
@@ -13,8 +31,8 @@ off for a site after its GPU process crashed a few times) the page stayed on "Lo
 - Settings, Help, Problem report: device, browser, GPU string, graphics and the recorded problems, copied by the driver
   (stored on the device only, never sent).
 Next step: ask the reporters to update, reproduce, then copy the Problem report, and to say what they saw (black, frozen,
-"Aw, Snap!", Chrome closing) and when. Not changed: the robot previews copy a WebGL canvas into the menus every 60 ms (a
-GPU readback on each copy); a candidate if phones struggle on the menus.
+"Aw, Snap!", Chrome closing) and when. (The menu work this note once blamed on the robot previews' copy is in the note
+above: the copy is cheap; the hidden field behind the menus was not.)
 
 > **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
 proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
@@ -396,3 +414,11 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
      ⌈rtt/40⌉+2 frames past the host's last stamped frame (`netRoomFrame`), so each 200 ms host stall stops both joiners
      for about 150 ms. That is the room's design (a netcode decision), not a test fault.
    - `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
+
+9. Robot detail, for the owner to decide (2026-11-26). The robot models are most of the GPU work in play: 5829 has 316k
+   triangles, 9995 302k, MK5n 109k. In a match the robot is about 334k of 458k visible triangles and the shadow pass
+   draws about 210k more every second frame; a 6-robot room draws about 1.8M robot triangles a frame. No graphics level
+   reduces them (Potato draws the full robot). A coarser copy of each robot made by the same pipeline
+   (`pipeline/build_robot.mjs`, meshoptimizer, a larger error than its 2.5 mm `ABS`), drawn at the lower graphics levels
+   and/or beyond a few metres, would remove most of that. It changes how robots look up close at those levels and adds a
+   small download per robot, so it waits for the owner. Physics (fuel against the robot's parts) must keep the full shapes.

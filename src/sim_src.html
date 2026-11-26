@@ -936,7 +936,7 @@ if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S
 // "I drive" for good. A setting the driver changes while in the room is theirs and is saved as it is.
 let NET_OWN=null;
 function netOwnSaved(s){const out={...s};for(const [k,v]of Object.entries(NET_OWN.own))if(JSON.stringify(s[k])===JSON.stringify(NET_OWN.room[k])){if(v===undefined)delete out[k];else out[k]=v;}return out;}
-function saveS(){try{const s=typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S;localStorage.setItem('drivetrainer5829',JSON.stringify(NET_OWN?netOwnSaved(s):s));}catch(e){}}
+function saveS(){if(PZ)PZ.dirty=true;try{const s=typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S;localStorage.setItem('drivetrainer5829',JSON.stringify(NET_OWN?netOwnSaved(s):s));}catch(e){}}
 /* Problem reports (Settings, Problem report): what went wrong on this device, kept here only: recent page errors, lost 3D
    graphics, and a page that stopped while on screen (the tab crashed, or the phone closed it), plus on request the device,
    browser and graphics details, to copy into a message. Nothing is sent anywhere. (2026-11-25: reports of the site
@@ -4833,7 +4833,7 @@ const renderer=(()=>{for(const o of [{antialias:true,powerPreference:'high-perfo
 // lost 3D (a GPU reset): three.js asks the browser for it back and draws again once it is restored. Note it, and with Auto
 // graphics come back one level lower and stay at or below it on this device (S._gfxCap).
 renderer.domElement.addEventListener('webglcontextlost',()=>{diagLog('3d-lost','3D graphics stopped (WebGL context lost, '+runWhere()+')');toast('3D graphics stopped; the browser is restarting them…',true,5000);});
-renderer.domElement.addEventListener('webglcontextrestored',()=>{diagLog('3d-back','3D graphics restarted');if((S.gfx||'auto')==='auto'&&GFXL){const lower=GFX_ORDER[Math.max(0,GFX_ORDER.indexOf(GFXL)-1)];S._gfxCap=gfxCapped(lower);gfxApply(S._gfxCap);toast('3D graphics restarted at '+GFX_NAME[S._gfxCap]+' quality',true,5000);}});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{if(PZ)PZ.dirty=true;diagLog('3d-back','3D graphics restarted');if((S.gfx||'auto')==='auto'&&GFXL){const lower=GFX_ORDER[Math.max(0,GFX_ORDER.indexOf(GFXL)-1)];S._gfxCap=gfxCapped(lower);gfxApply(S._gfxCap);toast('3D graphics restarted at '+GFX_NAME[S._gfxCap]+' quality',true,5000);}});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -6417,7 +6417,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
-  if(!window.__noDraw){const pr0=performance.now();if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}PERF.ren+=performance.now()-pr0;}  // __noDraw: tests that only check the netcode
+  QUAL.drew=false;if(!window.__noDraw){const pr0=performance.now();if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}PERF.ren+=performance.now()-pr0;}  // __noDraw: tests that only check the netcode
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
@@ -6458,6 +6458,7 @@ function gfxApply(level){const P=GFX_P[level];if(!P)return;GFXL=level;let real=f
 function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto';
   if(want!=='auto'){if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
   if(!LD.done||performance.now()-LD.doneT<3000)return;
+  if(menuOpen||pmOpen||!QUAL.drew){QUAL.acc=QUAL.n=QUAL.good=QUAL.bad=0;return;}   // only frames that drew the 3D view in play say how fast it draws (a new count after a menu)
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
   const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf(gfxCapped('high')),calm=now-(QUAL.changed||0)>3000;
   if(fps<48){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
@@ -6737,13 +6738,15 @@ function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o
   const cam=PV.cam,fv=cam.fov*Math.PI/180,fh=2*Math.atan(Math.tan(fv/2)*da),dist=o.userData.pvR/Math.sin(Math.min(fv,fh)/2)*1.04,dir=new THREE.Vector3(2.15,1.25,2.15).normalize();
   cam.aspect=da;cam.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0,o.userData.pvY,0));cam.near=Math.max(0.05,dist-3);cam.far=dist+3;cam.lookAt(0,o.userData.pvY,0);cam.updateProjectionMatrix();
   PV.r.render(PV.scene,cam);const g2=cv.getContext('2d');g2.clearRect(0,0,w,h);g2.drawImage(PV.r.domElement,0,0,w,h);return true;}
+// a menu preview out of view (scrolled away) is not drawn; it is drawn again within 60 ms of coming back, at the turntable's angle then
+function pvSeen(cv){if(!cv||!cv.offsetParent)return false;const b=cv.getBoundingClientRect();return b.bottom>0&&b.top<innerHeight&&b.right>0&&b.left<innerWidth;}
 function menuFrame(now,dt){if(rotHold){const c=startCfg();S.start=Object.assign(c,{th:c.th+rotHold*120*dt});startDirty=true;if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();}drawStart();}else if(startDirty){startDirty=false;saveS();}
   if(now-PV.last<60||window.__noDraw)return;PV.last=now;const a=now/1000*0.55;
-  if(mScreen==='single'){pvLoadAll();pvDraw(rkey(),$('spPrev'),a);}
+  if(mScreen==='single'){pvLoadAll();if(pvSeen($('spPrev')))pvDraw(rkey(),$('spPrev'),a);}
   // roster: only the selected robot turns; the others are drawn once (each preview is a full WebGL render)
-  else if(mScreen==='robots')document.querySelectorAll('#rGrid .rtile').forEach(t=>{const cv=t.querySelector('canvas'),sel=t.dataset.k===robSel;if(sel||cv.dataset.still!=='1'){const ok=pvDraw(t.dataset.k,cv,sel?a:0.7);cv.dataset.still=!sel&&ok?'1':'0';}});
-  else if(mScreen==='multi'){pvLoadAll();pvDraw(rkey(),$('p1Prev'),a);pvDraw(ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995',$('p2Prev'),a);}
-  else if(mScreen==='online'){pvLoadAll();pvDraw(rkey(),$(netLive()?'onPrevL':'onPrev'),a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
+  else if(mScreen==='robots')document.querySelectorAll('#rGrid .rtile').forEach(t=>{const cv=t.querySelector('canvas'),sel=t.dataset.k===robSel;if((sel||cv.dataset.still!=='1')&&pvSeen(cv)){const ok=pvDraw(t.dataset.k,cv,sel?a:0.7);cv.dataset.still=!sel&&ok?'1':'0';}});
+  else if(mScreen==='multi'){pvLoadAll();if(pvSeen($('p1Prev')))pvDraw(rkey(),$('p1Prev'),a);if(pvSeen($('p2Prev')))pvDraw(ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995',$('p2Prev'),a);}
+  else if(mScreen==='online'){pvLoadAll();const cv=$(netLive()?'onPrevL':'onPrev');if(pvSeen(cv))pvDraw(rkey(),cv,a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
 /* starting spot: the whole field from above (blue on the left), like the real field drawings */
 function setStart(c){S.start=Object.assign(startCfg(),c);saveS();if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();if(hasMech())resetMech();}drawStart();}
 // the REBUILT field from above (alliance zones, bumps, trenches, hubs, towers, depots) on a 2D canvas; returns the field-to-canvas map
@@ -6985,7 +6988,27 @@ function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
   for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
   document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});}
-function renderMain(){fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}
+/* Frames with nothing new to show are not drawn. The menu's opaque screens (Practice, Splitscreen, a room's setup) cover the whole
+   3D view; the offline pause menu covers a paused scene with a blur, and drawing the same picture again also makes the browser blur
+   the whole screen again. Covered: not drawn. Paused: drawn when something it shows changes (a camera, the size, a setting, 3D
+   restarted) and kept otherwise. The menu check is redone only when the screen, the menu's or the page's classes or the size change. */
+const MCOV={k:'',v:false,el:null};
+function menuCovers(){if(!menuOpen||!LD.done)return false;const m=MCOV.el||(MCOV.el=document.getElementById('menu'));if(!m)return false;
+  const k=mScreen+'|'+document.body.className+'|'+m.className+'|'+m.hidden+'|'+innerWidth+'x'+innerHeight;if(k===MCOV.k)return MCOV.v;MCOV.k=k;
+  const cs=getComputedStyle(m),bg=(cs.backgroundColor.match(/[\d.]+/g)||[]).map(Number),r=m.getBoundingClientRect();
+  MCOV.v=!m.hidden&&cs.display!=='none'&&cs.visibility==='visible'&&cs.opacity==='1'&&cs.backgroundImage==='none'&&bg.length>=3&&(bg.length<4||bg[3]===1)&&
+    r.left<=0&&r.top<=0&&r.right>=innerWidth&&r.bottom>=innerHeight&&(+cs.zIndex||0)>Math.max(zIdx(renderer.domElement),zIdx(renderer.domElement.parentElement));return MCOV.v;}   // and above the 3D view
+function zIdx(e){return e?+getComputedStyle(e).zIndex||0:0;}
+var PZ={m:new Float64Array(0),same:0,dirty:true};
+function pauseKeep(){if(!(pmOpen&&paused)||!LD.done){PZ.dirty=true;return false;}
+  const cams=SPLIT&&!SPLIT.online?SPLIT.c.map(c=>c===CUR?camera:c.camera):[camera],cv=renderer.domElement,n=cams.length*18+2;
+  if(PZ.m.length!==n){PZ.m=new Float64Array(n);PZ.dirty=true;}const v=PZ.m;let ch=PZ.dirty,j=0;PZ.dirty=false;
+  const put=x=>{if(Math.abs(v[j]-x)>1e-6){v[j]=x;ch=true;}j++;};
+  for(const cm of cams){for(const x of cm.matrixWorld.elements)put(x);put(cm.projectionMatrix.elements[0]);put(cm.projectionMatrix.elements[5]);}
+  put(cv.width);put(cv.height);if(ch){PZ.same=0;return false;}return ++PZ.same>3;}   // a few more frames after a change: shadows update every other frame
+function drawSkip(){return !REP.vg&&(menuCovers()||pauseKeep());}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)PZ.dirty=true;});   // back in a tab: the kept picture is drawn again
+function renderMain(){if(drawSkip())return;fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);QUAL.drew=true;}
 
 /* ---------------- local splitscreen: two drivers, one screen ----------------
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
@@ -7051,9 +7074,9 @@ function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the
   if(tick%80===0){matchTick(0.02);refStep(0.02);}
   if(tick%4===0)for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)if(!C[i].ghost&&!C[j].ghost)collideBots(C[i].player,C[j].player);  // every pair of drivers
   if(tick%8===0&&balls.length&&FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full){for(const c of C){if(c.ghost)continue;useCtx(c);stepHopper(0.004);}useCtx(A);}}}
-function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2);renderer.setScissorTest(true);
-  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);renderer.render(scene,camera);});
-  useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);}
+function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2),skip=drawSkip();renderer.setScissorTest(true);
+  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);if(skip)return;renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);renderer.render(scene,camera);});
+  useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);if(!skip)QUAL.drew=true;}
 /* ---------------- online multiplayer: one driver hosts, the others join with a room code ----------------
    WebRTC data channels through PeerJS (its public signalling server and default STUN/TURN; nothing for us to run).
    The host's page runs the whole match (host authoritative): each joiner is one more driver context there, fed by the
