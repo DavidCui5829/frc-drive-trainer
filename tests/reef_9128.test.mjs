@@ -1,0 +1,113 @@
+// REEFSCAPE M4, node vm (no browser): the 9128 profile. Its setpoints are the block-CAD values from
+// cad/robots/9128-reefscape/setpoints.json (arm = 270 - block angle, extension = carriage rise), every pose is reached,
+// rear poses when the back faces the REEF and the forward poses when the front does, L3 forward raises above 0.58 m before
+// the arm swings and lowers afterwards (and comes back the same way), CLIMB does nothing, no wrist moves, a place waits
+// for the pose, and 2910 is unchanged by the new optional profile parts.   node tests/reef_9128.test.mjs
+import fs from 'node:fs';import vm from 'node:vm';
+const rd=f=>fs.readFileSync(new URL('../src/games/reefscape/'+f,import.meta.url),'utf8');
+const CAD=JSON.parse(fs.readFileSync(new URL('../cad/robots/9128-reefscape/setpoints.json',import.meta.url),'utf8'));
+const L=17.5482,W=8.0517,fails=[];const ok=(c,m)=>{if(!c)fails.push(m);};
+const mk5n={key:'mk5n',name:'MK5n drive base',team:null,model:'mk5n_base',mass:55,moi:5.5,kind:'none'};
+const g=vm.createContext({Math,console,L,W,FM:'reefscape',window:{},ROBOTS:{mk5n},SPLIT:null,CUR:null,piecesOn:true,ALGAE_R:0.2032,CORAL_LEN:0.3016,CORAL_R:0.05715,
+  REEF:{D:{reef:{blue:{centre:[4.2848,0]},red:{centre:[-4.2848,0]}}},fx:c=>L/2-c[0],fy:c=>W/2-c[1],vol:null},
+  REEFP:{pieces:[],stations:[],pool:{blue:0,red:0},seed:1},reefRand:()=>0.5,reefPiecesDirty:()=>{},rumble:()=>{},
+  S:{alliance:'blue'},battery:{brown:false},stick:{rb:0},ownAl:()=>'blue',kbCode:()=>null,kdA:()=>false});
+vm.runInContext(rd('controls.js')+rd('robots.js')+rd('superstructure.js')+`
+  var EN=true;function robotsEnabled(){return EN;}
+  var BOTS=reefRobots(),RP=BOTS['9128r'];var RS={want:false,shoot:false};
+  var player={x:3,y:W/2,th:Math.PI,vx:0,vy:0,w:0,hx:0.4255,hy:0.4255,req:{type:'field',vx:1,vy:0,w:0}};
+  this.api={reset(){reefSSReset();},use(k){RP=BOTS[k];reefSSReset();},get ss(){return RS.ss;},RS,player,stick,REEF_BTN,REEFP,REEF_SS,REEF_ROSTER,REEF_RINFO,
+    tick(bits,{want=false,shoot=false}={}){stick.rb=bits;RS.want=want;RS.shoot=shoot;reefControl(0.02);for(let i=0;i<5;i++)reefSSPhysAll(0.004);},
+    step(){reefSSPhysAll(0.004);},joints(dt){reefJoints(RS.ss,RP.ss,dt);},give:k=>reefGive(k),view:()=>reefSSView(RS.ss),hold:()=>reefHoldLocal(player,RS.ss,{}),poseName:sp=>reefPoseName(RS.ss,sp)};`,g);
+const A=g.api,B=A.REEF_BTN,IN=0.0254,P=A.REEF_SS['9128r'],P2910=A.REEF_SS['2910r'];
+const press=(bit,o)=>{A.tick(bit,o);A.tick(0,o);};
+const ext=()=>A.ss.j.e1+A.ss.j.e2;
+const settle=(s=3)=>{for(let k=0;k<s/0.02&&A.ss.u<0.995;k++)A.tick(0);for(let k=0;k<10;k++)A.tick(0);};
+// ---- roster and profile shape ----
+ok(A.REEF_ROSTER.join()==='2910r,9128r,mk5n','roster: 2910, 9128, MK5n ('+A.REEF_ROSTER+')');
+ok(A.REEF_RINFO['9128r']&&A.REEF_RINFO['9128r'].num==='9128'&&/No climber/.test(A.REEF_RINFO['9128r'].tags.join()),'robot picker info for 9128 says no climber');
+ok(JSON.stringify(P)===JSON.stringify(JSON.parse(JSON.stringify(P))),'9128 profile is data only (JSON-safe)');
+ok(!P.joints.wrist&&!P.joints.climber&&!P.climb&&!P.sp.climb&&!P.sp.climbed,'9128 profile: no wrist joint, no climber, no climb poses');
+// ---- setpoints are the CAD values (arm = 270 - block, extension = carriage rise) ----
+const MAP={'Stow':'stow','Coral Ground Intake':'groundCoral','L1':'l1Vert','L2':'l2B','L3':'l3B','L4':'l4B','Algae Ground Intake':'groundAlgae','Net Scoring':'barge','L2 Forward':'l2F','L3 Forward':'l3F','L4 Forward':'l4F'};
+const cadRows=[];
+for(const [name,key] of Object.entries(MAP)){const c=CAD.poses[name];if(!c){fails.push('setpoints.json has no pose '+name);continue;}
+  const want=[270-c.block.armRevolute_deg,c.elevator.carriageRise_m/IN],sp=P.sp[key];cadRows.push([name,key,sp,want.map(x=>+x.toFixed(3))]);
+  ok(sp&&Math.abs(sp[0]-want[0])<0.01&&sp[1]===0&&Math.abs(sp[2]-want[1])<0.02,`${key} = CAD ${name}: ${JSON.stringify(sp)} vs ${want.map(x=>x.toFixed(3))}`);}
+// ---- each pose is reached from stow (arm within 1 deg, carriage within 0.5 in), the wrist never moves ----
+const reach={};let wristMoved=false;
+for(const key of Object.keys(P.sp)){A.reset();const ss=A.ss;
+  // drive the joints straight at the pose (the state machine paths are tested below; the order guard may add a detour)
+  ss.tg.arm=P.sp[key][0];ss.tg.wrist=0;ss.tg.ext=P.sp[key][2]*IN;
+  let t=0;for(;t<4;t+=0.004){A.joints(0.004);if(A.ss.j.wrist!==0)wristMoved=true;if(Math.abs(A.ss.j.arm-ss.tg.arm)<1&&Math.abs(ext()-ss.tg.ext)<0.5*IN)break;}
+  reach[key]=+t.toFixed(2);ok(t<4,`${key} reached from stow (arm ${A.ss.j.arm.toFixed(1)}/${ss.tg.arm}, ext ${(ext()/IN).toFixed(2)}/${P.sp[key][2]} in)`);}
+ok(!wristMoved,'the rigid gripper: wrist stays at 0');
+// ---- rear by default, forward poses facing the reef ----
+const faceCase=(th,bit,piece)=>{A.reset();A.player.th=th;if(piece)A.give(piece);press(bit);settle();return {sp:A.ss.sp,pose:A.ss.pose,u:A.ss.u};};
+const back=Math.PI,front=0;   // blue robot at x 3: the blue reef is ahead in +x
+for(const [bit,l] of [[B.L2,'l2'],[B.L3,'l3'],[B.L4,'l4']]){
+  const r=faceCase(back,bit,'coral');ok(r.pose===l+'B'&&r.u>0.98,`back to the reef, ${l} -> ${l}B (${JSON.stringify(r)})`);
+  const f=faceCase(front,bit,'coral');ok(f.pose===l+'F'&&f.u>0.98,`front to the reef, ${l} -> ${l}F (${JSON.stringify(f)})`);}
+{const r=faceCase(front,B.L2);ok(r.sp==='lowAlgae'&&r.pose==='lowAlgaeB','reef algae only over the rear: facing the reef, L2 empty -> lowAlgaeB ('+r.pose+')');
+ const h=faceCase(front,B.L3);ok(h.pose==='highAlgaeB','high algae over the rear ('+h.pose+')');}
+// hold points: L1, processor and the net are reached over the rear (mirrored), ground coral at the front intake
+{A.reset();A.player.th=back;A.give('coral');press(B.L1);settle();const hl=A.hold();ok(A.ss.pose==='l1Vert'&&hl.x<-0.4,'L1 coral held behind the robot ('+hl.x.toFixed(3)+')');}
+{A.reset();A.give('algae');press(B.L1);settle();ok(A.ss.pose==='processor'&&A.hold().x<-0.4,'processor over the rear ('+A.hold().x.toFixed(3)+')');}
+{A.reset();A.player.th=front;A.give('algae');press(B.L4);settle();ok(A.ss.sp==='barge'&&A.ss.barge===-1&&A.hold().x<0,'net over the rear even facing the barge (side '+A.ss.barge+')');}
+{A.reset();for(let k=0;k<100;k++)A.tick(0,{want:true});ok(A.ss.pose==='groundCoral'&&A.hold().x>0.4,'coral ground intake at the front ('+A.hold().x.toFixed(3)+')');A.tick(0);}
+// ---- L3 forward ordering: raise to >= 0.58 m with the arm held, swing, then lower; and back the same way ----
+const G=P.guard;
+function trace(){const T=[];let pa=A.ss.j.arm;for(let t=0;t<5;t+=0.004){A.step();const a=A.ss.j.arm,e=ext();T.push({t,a,e,da:Math.abs(a-pa)});pa=a;}return T;}
+function checkOrder(T,tag){let swingInBand=0,fwdInHold=0,ex=[];const fin=T[T.length-1].a;for(const s of T){if(s.da>0.02&&Math.abs(s.a-fin)>G.tol&&s.e>=G.swing[0]&&s.e<G.swing[1]&&s.a<G.fwd+s.da&&ex.length<4)ex.push([s.t.toFixed(3),s.a.toFixed(2),s.e.toFixed(3),s.da.toFixed(3)]);if(s.da>0.02&&Math.abs(s.a-fin)>G.tol&&s.e>=G.swing[0]&&s.e<G.swing[1]&&(s.a<G.fwd||s.a<G.fwd+s.da))swingInBand++;if(s.a<G.fwd&&s.e>G.hold[0]&&s.e<G.hold[1])fwdInHold++;}
+  ok(!swingInBand,`${tag}: the arm never swings through the front with the carriage in ${G.swing} m (${swingInBand} steps ${JSON.stringify(ex)})`);
+  ok(!fwdInHold,`${tag}: a forward arm never rides the carriage through ${G.hold} m (${fwdInHold} steps)`);}
+A.reset();A.player.th=front;A.give('coral');A.tick(B.L3);A.tick(0);
+const up=trace();checkOrder(up,'stow -> L3F');
+{const firstFwd=up.find(s=>s.a<G.fwd),peak=Math.max(...up.map(s=>s.e)),end=up[up.length-1];
+  ok(firstFwd&&firstFwd.e>=0.58,'the arm first goes forward above 0.58 m ('+(firstFwd&&firstFwd.e.toFixed(3))+')');
+  ok(peak>=0.58&&Math.abs(end.e-21*IN)<0.005&&Math.abs(end.a-30.75)<1&&A.ss.pose==='l3F','then lowers to L3 forward: peak '+peak.toFixed(3)+' m, end '+end.e.toFixed(3)+' m, arm '+end.a.toFixed(1));
+  const tL3=up.find(s=>Math.abs(s.e-21*IN)<0.005&&Math.abs(s.a-30.75)<1);reach.l3F_ordered=tL3?+tL3.t.toFixed(2):null;}
+A.tick(B.L3);A.tick(0);const down=trace();checkOrder(down,'L3F -> stow');
+{const end=down[down.length-1];ok(Math.max(...down.map(s=>s.e))>=0.58&&Math.abs(end.a-110)<1&&end.e<0.01,'L3F -> stow raises, swings back, lowers (end arm '+end.a.toFixed(1)+')');}
+// L3F -> L2F (both forward, the carriage must pass the hold band): the arm goes back to the safe angle on the way
+A.tick(B.L3);A.tick(0);trace();A.ss.tg.arm;A.tick(B.L2);A.tick(0);const l3l2=trace();checkOrder(l3l2,'L3F -> L2F');
+ok(A.ss.pose==='l2F'&&Math.abs(ext()-3.25*IN)<0.005&&Math.abs(A.ss.j.arm-37.5)<1,'L3F -> L2F arrives ('+A.ss.pose+' '+(ext()/IN).toFixed(2)+' in)');
+// L2F -> L3F and L4F -> L2F
+A.tick(B.L3);A.tick(0);checkOrder(trace(),'L2F -> L3F');ok(A.ss.pose==='l3F','L2F -> L3F arrives');
+A.tick(B.L4);A.tick(0);checkOrder(trace(),'L3F -> L4F');ok(A.ss.pose==='l4F'&&Math.abs(A.ss.j.arm-15)<1,'L3F -> L4F arrives');
+A.tick(B.L2);A.tick(0);checkOrder(trace(),'L4F -> L2F');ok(A.ss.pose==='l2F'&&Math.abs(A.ss.j.arm-37.5)<1,'L4F -> L2F arrives');
+// fuzz: 60 random target changes (any pose, sometimes before the last one is reached): never a guard violation, never stuck
+{let seed=7;const rnd=()=>((seed=(seed*1103515245+12345)%2147483648)/2147483648);const keys=Object.keys(P.sp);let stuck=[];A.reset();
+  const T=[];for(let n=0;n<60;n++){const k=keys[Math.floor(rnd()*keys.length)],ss=A.ss;ss.tg.arm=P.sp[k][0];ss.tg.ext=P.sp[k][2]*IN;
+    const dur=rnd()<0.3?0.3:4;let pa=ss.j.arm,done=false;for(let t=0;t<dur;t+=0.004){A.joints(0.004);const a=ss.j.arm,e=ext();T.push({t,a,e,da:Math.abs(a-pa),fin:ss.tg.arm});pa=a;if(Math.abs(a-ss.tg.arm)<0.5&&Math.abs(e-ss.tg.ext)<0.003){done=true;break;}}
+    if(dur===4&&!done)stuck.push(k+' arm '+ss.j.arm.toFixed(1)+' ext '+ext().toFixed(3));}
+  let bad=0;for(const s of T){if(s.da>0.02&&Math.abs(s.a-s.fin)>G.tol&&s.e>=G.swing[0]&&s.e<G.swing[1]&&s.a<G.fwd+s.da)bad++;if(s.a<G.fwd&&s.e>G.hold[0]&&s.e<G.hold[1])bad++;}
+  ok(!bad&&!stuck.length,'fuzz: '+bad+' guard violations, stuck: '+JSON.stringify(stuck));}
+// every pose to every pose, settled first and also retargeted mid-move (0.06 / 0.15 / 0.3 s): no guard violation, never stuck
+// (the seeded fuzz above missed L3F -> L3B, where the arm swung back through the front with the carriage in the swing band)
+{const keys=Object.keys(P.sp),bad=[],stuck=[];
+  const go=(k,T,log)=>{const ss=A.ss;ss.tg.arm=P.sp[k][0];ss.tg.ext=P.sp[k][2]*IN;let pa=ss.j.arm;
+    for(let t=0;t<T;t+=0.004){A.joints(0.004);const a=ss.j.arm,e=ext(),da=Math.abs(a-pa);pa=a;
+      if((da>0.02&&Math.abs(a-ss.tg.arm)>G.tol&&e>=G.swing[0]&&e<G.swing[1]&&a<G.fwd)||(a<G.fwd&&e>G.hold[0]&&e<G.hold[1]))log.n++;
+      if(T>1&&Math.abs(a-ss.tg.arm)<0.5&&Math.abs(e-ss.tg.ext)<0.003)return true;}return T<=1;};
+  for(const k1 of keys)for(const k2 of keys){if(k1===k2)continue;for(const mid of [4,0.06,0.15,0.3]){A.reset();const log={n:0};go(k1,mid,log);
+    if(!go(k2,4,log))stuck.push(k1+'>'+k2+'@'+mid);if(log.n)bad.push(k1+'>'+k2+'@'+mid+':'+log.n);}}
+  ok(!bad.length&&!stuck.length,'all pose pairs (settled and mid-move): violations '+JSON.stringify(bad.slice(0,6))+' stuck '+JSON.stringify(stuck.slice(0,6)));}
+// rear moves are not slowed by the guard: stow -> L4 back goes straight (arm and carriage together)
+A.reset();A.player.th=back;A.give('coral');A.tick(B.L4);A.tick(0);{const T=trace();const both=T.find(s=>s.da>0.02&&s.e>0.05&&s.e<1.2);ok(!!both,'rear L4: the arm and the elevator move together');
+  const t=T.find(s=>Math.abs(s.e-50.25*IN)<0.5*IN&&Math.abs(s.a-165)<1);reach.l4B_fromStow=t?+t.t.toFixed(2):null;ok(t&&t.t<1.5,'stow -> L4 back within 1.5 s ('+(t&&t.t.toFixed(2))+' s)');}
+// ---- no climb ----
+A.reset();press(B.CLIMB);for(let k=0;k<50;k++)A.tick(0);ok(A.ss.sp==='stow'&&A.ss.climb.ph==='none'&&A.ss.j.cl===0,'CLIMB does nothing on 9128 ('+A.ss.sp+', '+A.ss.climb.ph+')');
+press(B.CLIMB|B.STOW);ok(A.ss.sp==='stow','D-pad down (stow+climb) stays at stow');
+ok(A.view().climber===false&&A.view().clOut===false,'view: no climber');
+// ---- place waits for the pose; then releases into the branch ----
+A.reset();A.player.th=back;{const ci=A.give('coral');A.tick(B.L4);A.tick(0);A.tick(0,{shoot:true});let rel=-1,uAt=0;
+  for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(was==='held'&&A.REEFP.pieces[ci].st==='air'&&rel<0){rel=t;uAt=A.ss.u;}}
+  ok(rel>0&&uAt>=0.98,`place at L4 back releases only at the pose (t ${rel.toFixed(3)} s, u ${uAt.toFixed(3)})`);}
+// ---- 2910 keeps its behaviour: wrist moves, CLIMB works, the front is the front ----
+A.use('2910r');press(B.CLIMB);ok(A.ss.sp==='climb','2910: CLIMB still deploys');A.reset();A.player.th=front;A.give('coral');press(B.L2);settle();ok(A.ss.pose==='l2F'&&Math.abs(A.ss.j.wrist-11.5)<1,'2910: L2 front with its wrist ('+A.ss.j.wrist.toFixed(1)+')');
+ok(!P2910.guard&&!P2910.rear&&!P2910.placeGate,'2910 profile has no guard, rear or place gate');
+console.log(JSON.stringify({cad:cadRows,reachS:reach}));
+for(const f of fails)console.log('FAIL',f);
+console.log(fails.length?'FAIL':'PASS','reef_9128.test: CAD setpoints, faces, L3-forward order, no climb, place gate');
+process.exit(fails.length?1:0);

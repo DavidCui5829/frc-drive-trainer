@@ -13,7 +13,8 @@ function reefHudEl(){if(REEF_HUD)return REEF_HUD;
     'body.split #reefHud,body.menu-on #reefHud{display:none!important}@media (max-width:560px){#reefHud{font-size:11px;top:calc(64px + env(safe-area-inset-top,0px))}}';
   document.head.appendChild(st);const el=document.createElement('div');el.id='reefHud';el.className='hud panel';el.setAttribute('aria-live','off');document.body.appendChild(el);
   return REEF_HUD={el,key:''};}
-function reefSpLabel(v){if(!v)return 'drive base';const base=v.sp==='place'?(RS.ss.last||'stow'):v.sp,n=REEF_SP_NAME[base]||base,fb=/^(l2|l3|l4|lowAlgae|highAlgae)$/.test(base)?(v.face>0?' · front':' · back'):'';
+function reefSpLabel(v){if(!v)return 'drive base';const base=v.sp==='place'?(RS.ss.last||'stow'):v.sp,n=REEF_SP_NAME[base]||base,side=/(F|B)(Place)?$/.exec(v.pose||''),
+    fb=/^(l2|l3|l4|lowAlgae|highAlgae)$/.test(base)?((side?side[1]==='F':v.face>0)?' · front':' · back'):'';   // the pose's side (9128 has reef algae over its back only)
   if(v.sp==='place')return n+fb+(v.placing?' · placing…':' · placed');if(v.sp==='climb')return v.hookT>0?'Climb · hooked':v.clOut?'Climb · find a cage':'Climb · deploying';if(v.sp==='climbed')return v.cage>=0?'CLIMBED':'Climbed · no cage';
   return n+fb+(v.sp==='stow'?'':v.ready?' · ready':' · moving');}
 function reefHud(){const ss=RS.ss,v=reefSSView(ss),T=reefTally(),al=ownAl(),R=reefRpSet();
@@ -39,8 +40,9 @@ function reefResultsRows(){const M=REEF_GAME.final||reefSummary(),R=reefRpSet();
   h+='<tr><th colspan="3">Ranking points</th></tr>'+rp('Auto','auto')+rp('Coral ('+R.coral+' per level'+((M.rp.blue.coop)?', 3 levels with coopertition':'')+')','coral')+rp('Barge ('+R.barge+' points)','barge')+rp('Coopertition (2 processor each)','coop')+
     `<tr><td>${M.rp.blue.win}</td><td>Win / tie</td><td>${M.rp.red.win}</td></tr><tr><td>${M.rp.blue.total}</td><td>Ranking points</td><td>${M.rp.red.total}</td></tr>`;
   const solo=Object.keys(REEF_GAME.al).length<2;
-  h+=`<tr class="na"><td colspan="3">${solo?'Barge and coopertition RPs are not reachable with one robot · ':''}Deep cage only (shallow cage, 6 pts, is not in this trainer) · No fouls simulated · Processor human-player shot not simulated</td></tr>`;
+  const noClimb=RP.ss&&!RP.ss.climb?esc(RP.team||'This robot')+' has no climber, so it can only PARK for barge points · ':'';
+  h+=`<tr class="na"><td colspan="3">${solo?'Barge and coopertition RPs are not reachable with one robot · ':''}${noClimb}Deep cage only (shallow cage, 6 pts, is not in this trainer) · No fouls simulated · Processor human-player shot not simulated</td></tr>`;
   return h;}
 // free drive panel: the superstructure's controls in a line
 function reefFreeExtra(){if(!RP.ss)return '';const n=a=>esc(keyName(kbCode(a)));
-  return `<p class="dim" style="margin-top:8px">${n('intake')} intake · ${n('shoot')} place · ${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')} levels (empty: algae) · ${n('rStow')} stow · ${n('rClimb')} climb · ${n('rMode')} coral / algae · ${n('rSpecial')} station mode</p>`;}
+  return `<p class="dim" style="margin-top:8px">${n('intake')} intake · ${n('shoot')} place · ${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')} levels (empty: algae) · ${n('rStow')} stow${RP.ss.climb?` · ${n('rClimb')} climb`:''} · ${n('rMode')} coral / algae · ${n('rSpecial')} station mode${RP.ss.climb?'':' · no climber'}</p>`;}

@@ -7,10 +7,12 @@ const multiplayerReefTitle='REEFSCAPE online is coming',multiplayerReefNote='REB
 function multiplayerReefBlock(id){
   const block=document.createElement('section');block.id=id;block.className='reef-online-state';block.setAttribute('aria-labelledby',id+'Title');
   const heading=document.createElement('h3');heading.id=id+'Title';heading.textContent=multiplayerReefTitle;
-  const body=document.createElement('p');body.textContent='Online rooms are REBUILT only for now. Split screen works on REEFSCAPE today.';
-  // The current address without the game choice; nothing else is added to it.
+  const body=document.createElement('p');body.textContent='Online rooms and split screen are REBUILT only for now. REEFSCAPE is singleplayer.';
+  // The current address without the game choice; following it also saves REBUILT as the game (the saved choice would
+  // otherwise open REEFSCAPE again), the same as the home screen's game switcher.
   const link=document.createElement('a');link.className='reef-online-link';link.textContent='Play REBUILT online';
   try{const url=new URL(location.href);url.searchParams.delete('game');link.href=url.href;}catch(error){link.href=location.pathname;}
+  link.addEventListener('click',event=>{event.preventDefault();S._mscr='online';gameSwitch('rebuilt');});   // lands on Online after the reload
   block.append(heading,body,link);return block;
 }
 function multiplayerReefDisable(control,text){

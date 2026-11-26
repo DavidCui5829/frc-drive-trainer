@@ -2,7 +2,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Saira+Condensed:wght@600;700;800&display=swap">
-<script>try{if((new URLSearchParams(location.search).get('game')||'').toLowerCase()==='reefscape')document.documentElement.dataset.game='reefscape'}catch(e){}</script>
+<script>try{const q=new URLSearchParams(location.search);let g=(q.get('game')||'').toLowerCase();if(g!=='reefscape'&&g!=='rebuilt'&&['room','replay','rj','rh','serverRoom'].some(k=>q.has(k)))g='rebuilt';if(g!=='reefscape'&&g!=='rebuilt'){try{g=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}').game||''}catch(e){g=''}}if(g==='reefscape')document.documentElement.dataset.game='reefscape'}catch(e){}</script>
 <style>
 /* Layout: full-bleed 3D field with an FRC-scoreboard bar on top, telemetry bottom-left, tools top-right, settings drawer on the right. Single dark look. */
 :root{
@@ -940,10 +940,18 @@ if(S.start&&S.start.free){S.start.free=false;S.start.x=null;}
 if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S.field='rebuilt';S.robot='5829';S.fuelCount=456;S.mass=57;S.moi=8.2;S._v=DEFAULTS._v;}
 /* which game this page plays, fixed for the life of the page (changing it reloads); after the settings migrations above,
    which may reset S.field: 'rebuilt' (FRC 2026, official CAD),
-   'practice' (generic polygon field) or 'reefscape' (FRC 2025, official CAD; for now only through ?game=reefscape) */
-const FM=(()=>{let g='';try{g=(new URLSearchParams(location.search).get('game')||'').toLowerCase();}catch(e){}
-  // REEFSCAPE only with its whole data set: the field JSON and the model and both collision maps (a partial build plays REBUILT)
-  const D=window.FIELDDATA_REEF,A=window.ASSETS||{};if(g==='reefscape'&&D&&D.field&&D.grid&&D.marks&&D.stations&&D.algae&&D.coral&&A.field_reef&&A.fieldmap_reef&&A.fieldtop_reef)return 'reefscape';return S.field==='practice'?'practice':'rebuilt';})();
+   'practice' (generic polygon field) or 'reefscape' (FRC 2025, official CAD). The game is ?game=rebuilt|reefscape in the
+   address if there is one, else the saved choice S.game (the home switcher and Settings > Game; not in DEFAULTS, so a new
+   visitor plays REBUILT); the practice field is a REBUILT option (S.field). */
+// REEFSCAPE only with its whole data set: the field JSON and the model and both collision maps (a partial build plays REBUILT)
+const REEF_OK=(()=>{const D=window.FIELDDATA_REEF,A=window.ASSETS||{};return !!(D&&D.field&&D.grid&&D.marks&&D.stations&&D.algae&&D.coral&&A.field_reef&&A.fieldmap_reef&&A.fieldtop_reef);})();
+const GAME_Q=(()=>{try{const q=new URLSearchParams(location.search),g=(q.get('game')||'').toLowerCase();if(g==='reefscape'||g==='rebuilt')return g;
+  return ['room','replay','rj','rh','serverRoom'].some(k=>q.has(k))?'rebuilt':'';}catch(e){return '';}})();   // invite, replay and server-room links are REBUILT links (online and replays are REBUILT-only): they win over a saved REEFSCAPE choice
+const FM=(()=>{const g=GAME_Q||(S.game==='reefscape'?'reefscape':'rebuilt');if(g==='reefscape'&&REEF_OK)return 'reefscape';return S.field==='practice'?'practice':'rebuilt';})();
+// change the game: save it, take ?game= out of the address (it would override the choice) and reload, as the field option does
+function gameSwitch(g){g=g==='reefscape'?'reefscape':'rebuilt';S.game=g;saveS();let u=null;try{u=new URL(location.href);u.searchParams.delete('game');}catch(e){}
+  setTimeout(()=>{if(!u||u.href===location.href)location.reload();else location.replace(u.href);},60);}
+const GAME_NAMES={rebuilt:'REBUILT 2026',reefscape:'REEFSCAPE 2025'};
 const CADF=FM!=='practice';   // a field built from official CAD: collision/terrain maps, field model, carpet
 // the page's game, for CSS (html[data-game=reefscape]) and labels; this, not the pre-paint flag by the loader, is authoritative
 if(FM==='reefscape')document.documentElement.dataset.game='reefscape';else{delete document.documentElement.dataset.game;
@@ -6724,7 +6732,7 @@ function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList
 function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){/*reef-hook:alias*/S[KEYS_K]=null;/*reef-hook*/if(FM==='reefscape')S.padReef=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
-  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','reefRobot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
+  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['game','robot','reefRobot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat (or the game)
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
@@ -6735,6 +6743,7 @@ $('lbFix').onclick=()=>{const why=lbWhyNot();if(!why){toast('Your settings alrea
 
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
+  {k:'game',l:'Game',t:'select',o:[['rebuilt','REBUILT 2026'],['reefscape','REEFSCAPE 2025']],rebuild:18,hint:'Changing the game reloads the page. Your other settings stay.'},
   {k:'robot',l:'Robot',t:'select',o:[['5829','5829 · dumper, slapdown intake'],['9995','9995 · turret shooter, rack intake'],['mk5n','MK5n drive base only']],rebuild:9,hint:'All three drive on your MK5n swerve (TunerConstants).'},
   {k:'field',l:'Field',t:'select',o:[['rebuilt','REBUILT 2026 (official CAD)'],['practice','Generic practice field']],rebuild:9},
   {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
@@ -6781,7 +6790,7 @@ const SCHEMA=[
 let setTab='general',rebindA=null;
 // REEFSCAPE pages: REBUILT-only rows left out, and hints that say what applies on this field (SCHEMA itself is shared)
 const REEF_SKIP=new Set(['fuelCount','autoMode','autoAlign']);
-const REEF_HINT={field:'Opened with ?game=reefscape. A game switcher is coming.',robot:'REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and the MK5n drive base.',
+const REEF_HINT={field:'The practice field is for REBUILT: change the game above to use it.',robot:'REEFSCAPE robots: 2910 (arm on a 2-stage elevator), 9128 (elevator and arm, no climber) and the MK5n drive base.',
   defLevel:'An AI defender. REEFSCAPE defense rules come with scoring.'};
 const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
@@ -6789,6 +6798,7 @@ const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
+  if(f.k==='game'){if(v!==(FM==='reefscape'?'reefscape':'rebuilt'))gameSwitch(v);return;}
   if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
@@ -6803,6 +6813,7 @@ function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&O
   if(f.rebuild===17)applyHud();
   if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}
   if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
+const sval=f=>f.k==='game'?(FM==='reefscape'?'reefscape':'rebuilt'):S[f.k];   // the Game row shows the page's game (?game= may differ from the saved one)
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState,0);
@@ -6819,9 +6830,10 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
       h+=`<div class="sx-gh"><span>${esc(f.g)}</span>${st}</div><div class="sx-card">`;open=true;continue;}
     if(tab!==setTab)continue;
     if(RF&&REEF_SKIP.has(f.k))continue;
-    // REEFSCAPE is opened with ?game=reefscape, not chosen here: the field row reads out the game (no f-field control to wire)
+    if(f.k==='game'&&!REEF_OK)continue;   // a build without the REEFSCAPE data has one game
+    // the practice field is a REBUILT option: on REEFSCAPE the field row reads out the game (no f-field control to wire)
     if(RF&&f.k==='field'){h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><div class="sx-box"><span>REEFSCAPE 2025 (official CAD)</span></div></div></div>`;continue;}
-    const v=S[f.k],id='f-'+f.k;
+    const v=sval(f),id='f-'+f.k;
     if(f.t==='range'){const pc=((v-f.min)/(f.max-f.min)*100).toFixed(1);
       h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><div class="sx-box"><input type="range" id="${id}" aria-label="${esc(f.l)}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}" style="--p:${pc}%"><output id="v-${f.k}">${rangeTxt(f,v)}</output></div></div></div>`;}
     else if(f.t==='check')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><div class="sx-tog" role="group" aria-label="${esc(f.l)}" id="${id}"><button data-v="0" aria-pressed="${!v}">Off</button><button data-v="1" aria-pressed="${!!v}">On</button></div></div></div>`;
@@ -6830,7 +6842,7 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
       h+=`<div class="sx-row">${lab(f,sub)}<div class="sx-ctl"><div class="sx-box sx-cyc" id="${id}"><button data-d="-1" aria-label="Previous">‹</button><span data-d="1">${esc(o[i][1])}</span><button data-d="1" aria-label="Next">›</button></div></div></div>`;}
     else if(f.t==='text')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><input class="sx-txt" type="text" id="${id}" value="${esc(v==null?'':v)}" maxlength="${f.max||5}"${f.max>5?' style="width:240px"':''}></div></div>`;
     else if(f.t==='action')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><button class="sx-act" id="${id}">${esc(f.b)}</button></div></div>`;
-    else if(f.t==='keys'){let first=true;for(const [a,l] of (/*reef-hook*/FM==='reefscape'?REEF_KEYLAB:KEYLAB)){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;if(RF&&a==='Mechanisms')h+=`<div class="sx-row"><div class="sx-lab"><small>The 2910 arm's buttons, in MoSimulator's layout. The MK5n drive base has no mechanism.</small></div></div>`;}first=false;continue;}
+    else if(f.t==='keys'){let first=true;for(const [a,l] of (/*reef-hook*/FM==='reefscape'?REEF_KEYLAB:KEYLAB)){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;if(RF&&a==='Mechanisms')h+=`<div class="sx-row"><div class="sx-lab"><small>The 2910 and 9128 buttons, in MoSimulator's layout. 9128 has no climber, so Climb does nothing on it. The MK5n drive base has no mechanism.</small></div></div>`;}first=false;continue;}
         h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key or mouse button…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
     else if(f.t==='padmap')h+=(RF?`<div class="sx-row"><div class="sx-lab"><small>Click an action, then press a controller button. Two actions can share a button: Stow and Climb both use D-pad ↓ and the robot's state decides.</small></div></div>`+reefPadRows()+`</div><div class="sx-gh"><span>Sticks</span></div><div class="sx-card">`:'')+`<div class="sx-map">${(/*reef-hook*/FM==='reefscape'?REEF_PADMAP:PADMAP).map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
   }
@@ -6840,7 +6852,7 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
   for(const f of SCHEMA){if(!f.k)continue;const el=$('f-'+f.k);if(!el)continue;
     if(f.t==='range')el.addEventListener('input',()=>{const v=parseFloat(el.value);el.style.setProperty('--p',((v-f.min)/(f.max-f.min)*100).toFixed(1)+'%');$('v-'+f.k).textContent=rangeTxt(f,v);setVal(f,v);});
     else if(f.t==='check')el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v==='1';el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));setVal(f,v);});
-    else if(f.t==='select'||f.t==='device')el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const o=f.t==='device'?padList():optsOf(f);let i=o.findIndex(x=>String(x[0])===String(S[f.k]));i=((i<0?0:i)+(+b.dataset.d)+o.length)%o.length;
+    else if(f.t==='select'||f.t==='device')el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const o=f.t==='device'?padList():optsOf(f);let i=o.findIndex(x=>String(x[0])===String(sval(f)));i=((i<0?0:i)+(+b.dataset.d)+o.length)%o.length;
       el.querySelector('span').textContent=o[i][1];setVal(f,f.t==='device'?o[i][0]:o[i][0]);});
     else if(f.t==='text')el.addEventListener('change',()=>setVal(f,el.value));
     else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};}
@@ -6894,11 +6906,11 @@ if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=
   // help card
   {const D=document.querySelectorAll('#help .cols dl');
     for(const dl of [D[0],D[1]])if(dl)for(const dd of dl.querySelectorAll('dd'))if(/^(Intake|Shoot|Outtake|Retract)/.test(dd.textContent))dd.textContent=/\(team robots\)/.test(dd.textContent)?dd.textContent.replace('(team robots)','(REBUILT robots)'):dd.textContent+' (REBUILT robots)';
-    if(D[2])D[2].innerHTML='<dt>Free</dt><dd>Drive the 2025 field and score with the 2910 arm. Matches are 0:15 AUTO and 2:15 TELEOP, scored as in the 2025 manual.</dd><dt>Drills</dt><dd>Not in REEFSCAPE yet.</dd>';}
+    if(D[2])D[2].innerHTML='<dt>Free</dt><dd>Drive the 2025 field and score with the 2910 or 9128 arm. Matches are 0:15 AUTO and 2:15 TELEOP, scored as in the 2025 manual.</dd><dt>Drills</dt><dd>Not in REEFSCAPE yet.</dd>';}
   // rules, leaderboard, robots
   {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>Scoring follows the 2025 game manual: coral on the branches (L2 to L4) and in the trough (L1), algae in the processor and the net, LEAVE in AUTO, PARK and the DEEP CAGE climb. A coral touching algae does not count. Robots start on the ROBOT STARTING LINE. No fouls are simulated, and every cage is a deep cage here.</p>';}
   $('lbNote').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
-  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator, drawn as a placeholder arm) and the MK5n drive base. 9128 arrives later.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
+  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and 9128 (elevator and arm, scores over the back, no climber), both drawn as a placeholder arm, and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
   // autos: import, edit and download stay; running one needs the REBUILT field
   $('ppRun').textContent='Not in REEFSCAPE yet';$('ppRun').disabled=true;$('ppPick').appendChild(note('ppReefNote','Autos run on the REBUILT field for now.'));
   // results header
@@ -7249,7 +7261,7 @@ function splitSetRobot(i,k,tries=0){const P=ROBOTS[k];if(!P)return;
 function netSeat(d){const taken=new Set(SPLIT.c.filter(c=>!c.ghost).map(c=>c.S.alliance+c.S.station)),al=d.alliance==='red'?'red':'blue';if(!taken.has(al+d.station))return [al,d.station];
   for(const a of [al,al==='red'?'blue':'red'])for(const st of [1,2,3])if(!taken.has(a+st))return [a,st];return null;}
 // ---- host ----
-function netHost(code0){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Open the trainer without ?game=reefscape to play REBUILT online.');return;}const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true);ONL.pend='host';ONL.try=()=>netHost();if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
+function netHost(code0){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Change the game to REBUILT on the home screen to play online.');return;}const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true);ONL.pend='host';ONL.try=()=>netHost();if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
   netLoad(()=>netIce(ice=>{if(ONL.pend!=='host')return;pvLoadAll();const code=code0||netCode();let peer;
     try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open',re?'Reopening room '+code+'…':'Opening a room…');
     peer.on('open',()=>{if(ONL.peer!==peer)return;ONL.rehostUntil=0;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netRoomRestore();netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
@@ -7449,7 +7461,7 @@ function srvP2PSet(on){try{if(on)localStorage.setItem(SRV_P2P_KEY,String(Date.no
 // Host a room: while a server is up, take its empty waiting room (no relay: the server runs the match; the first driver
 // in is its leader) and fall back to hosting here when there is none, the list can't be read in 6 s or the server room
 // doesn't answer. A room kept out of the public list (the checkbox) is always hosted here: server rooms are listed.
-function netHostAuto(){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Open the trainer without ?game=reefscape to play REBUILT online.');return;}if(ONL.pend||netLive())return;if(!roomsPubOn()){netHost();return;}
+function netHostAuto(){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Change the game to REBUILT on the home screen to play online.');return;}if(ONL.pend||netLive())return;if(!roomsPubOn()){netHost();return;}
   const free=list=>(list||[]).find(x=>x.ws&&!x.drivers&&!x.match);
   const use=r=>{(ONL.srvMap||(ONL.srvMap={}))[r.code]=r.ws;if(srvP2PRecent()){ONL.autoHost=true;netJoin(r.code,false,true);return;}ONL.autoHost=true;netJoinWs(r.code,r.ws);};   // PeerJS route where WebSockets to servers were blocked
   // the Online screen's list, if read in the last 20 s, answers at once; else read it (up to 6 s: a slow network or a
@@ -7482,7 +7494,7 @@ function netJoinWs(code,url,re){/*reef-hook*/if(FM==='reefscape'){toast('REEFSCA
 {let q=null;try{q=new URLSearchParams(location.search);}catch(e){}const sc=q?(q.get('serverRoom')||'').toUpperCase().replace(/[^A-Z]/g,''):'',relay=q?q.get('relay')||'':'';
   if(sc.length===4&&/^wss?:\/\//.test(relay)){window.__noDraw=true;window.__serverPage=true;const go=()=>{if(!(window.__robotLoaded&&FMAP.ready&&LD.done)){setTimeout(go,300);return;}netHostServer(sc,relay,q.get('ws')||'');};setTimeout(go,0);}}
 // ---- joiner ----
-function netJoin(code,re,lookedUp){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Open the trainer without ?game=reefscape to play REBUILT online.');return;}code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
+function netJoin(code,re,lookedUp){if(typeof FM!=='undefined'&&FM==='reefscape'){toast('REEFSCAPE online is coming. Change the game to REBUILT on the home screen to play online.');return;}code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);if(code.length!==4){netSay('Enter the 4-letter room code.');return;}
   if(!re&&!lookedUp)ONL.autoHost=false;   // a code typed or picked from the list: never falls back to hosting (lookedUp: a step of a join already under way)
   {const srv=netServerFor(code);if(srv&&!(ONL.srvP2P&&ONL.srvP2P[code])&&!srvP2PRecent()){netJoinWs(code,srv,re);return;}}   // a server room (server/dedicated.mjs); over PeerJS where WebSockets to it are blocked
   // An unknown code can be a server opened since this page last read the list. Look it up once, with a deadline;

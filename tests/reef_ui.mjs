@@ -17,8 +17,9 @@ const perf = {};
 
 // Honest mentions of REBUILT that a REEFSCAPE page may show (e.g. "Play REBUILT online"). Anything else matching
 // /REBUILT/i on a checked REEFSCAPE screen is a leftover REBUILT label and fails the test.
-const ALLOWED_REBUILT = ['Play REBUILT online', 'REBUILT only', 'REBUILT robots', 'on REBUILT', 'for REBUILT', 'REBUILT drills', 'REBUILT field for now'];
-const leftovers = text => { let t = String(text || ''); for (const a of ALLOWED_REBUILT) t = t.split(a).join(' '); const out = [];
+const ALLOWED_REBUILT = ['Play REBUILT online', 'REBUILT only', 'REBUILT robots', 'on REBUILT', 'for REBUILT', 'REBUILT drills', 'REBUILT field for now',
+  'Switch to REBUILT 2026'];   // M4: the home game switcher offers the other game (tests/game_switch.mjs)
+const leftovers = text => { let t = String(text || '').replace(/\s+/g, ' '); /* allowed phrases may wrap or sit in separate flex items */ for (const a of ALLOWED_REBUILT) t = t.split(a).join(' '); const out = [];
   const re = /REBUILT/gi; let m; while ((m = re.exec(t))) out.push(t.slice(Math.max(0, m.index - 30), m.index + 37).replace(/\s+/g, ' ')); return out; };
 
 async function newPage(seed, viewport) {

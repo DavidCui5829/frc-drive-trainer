@@ -22,7 +22,7 @@ const reefInZone=(b,Z)=>{const ex=extX(b.th,b),ey=extY(b.th,b);return b.x+ex>Z.x
 function reefJudgePark(){const V=REEF.vol;reefDrivers((b,al,slot,ss)=>{REEF_GAME.al[slot]=al;REEF_GAME.park[slot]=reefInZone(b,V.bargeZone[al])?1:0;});REEF_GAME.judged|=2;}
 // DEEP CAGE 3 s later: hanging from one of the alliance's own cages, off the carpet; it replaces PARK
 function reefJudgeDeep(){const V=REEF.vol;reefDrivers((b,al,slot,ss)=>{const C=ss&&ss.climb,pr=RP.ss;
-  const on=!!(C&&C.ph==='climbed'&&C.cage>=0&&V.cage[C.cage].al===al&&pr&&C.lift>=0.9*pr.climb.lift);REEF_GAME.deep[slot]=on?1:0;if(on)REEF_GAME.park[slot]=0;});REEF_GAME.judged|=4;}
+  const on=!!(C&&C.ph==='climbed'&&C.cage>=0&&V.cage[C.cage].al===al&&pr&&pr.climb&&C.lift>=0.9*pr.climb.lift);REEF_GAME.deep[slot]=on?1:0;if(on)REEF_GAME.park[slot]=0;});REEF_GAME.judged|=4;}
 // match.t has just gone down by dt (matchTick). Each phase starts from what is left of the last (no lost ticks), and a
 // phase ends within a micro-second of 0 (sums of 0.02 do not land exactly on it)
 const REEF_T_EPS=1e-6;

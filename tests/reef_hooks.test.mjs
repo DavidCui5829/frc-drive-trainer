@@ -20,7 +20,8 @@ if(base){const line=(s,start)=>{const i=s.indexOf(start);return i<0?null:s.slice
   for(const k of ['const KEYDEF=','const KEYLAB=','const PADMAP='])ok(line(src,k)!==null&&line(src,k)===line(base,k),k+' differs from main');
   {const i=src.indexOf('const KEYLAB='),j=base.indexOf('const KEYLAB=');ok(src.slice(i,src.indexOf('];',i))===base.slice(j,base.indexOf('];',j)),'KEYLAB (both lines) differs from main');}
   const ks=s=>{const i=s.indexOf('const SCHEMA=['),j=s.indexOf('\n];',i);return [...s.slice(i,j).matchAll(/\{k:'([^']+)'/g)].map(m=>m[1]).join(',');};
-  ok(ks(src)===ks(base),'SCHEMA keys differ from main: '+ks(src));
+  // M4 adds one row on purpose: the game switcher (Settings > Game), first in Robot & field
+  ok(ks(src)==='game,'+ks(base),'SCHEMA keys differ from main (other than the M4 game row): '+ks(src));
   // the number of FM==='reefscape' uses grew only at marked hooks
   const cnt=s=>(s.match(/FM==='reefscape'/g)||[]).length,added=cnt(src)-cnt(base),marked=[...src.matchAll(/\/\*reef-hook(:alias)?\*\//g)].length;
   ok(added<=marked*3,`FM==='reefscape' uses added outside markers? added ${added}, markers ${marked}`);}

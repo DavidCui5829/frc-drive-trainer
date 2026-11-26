@@ -3,8 +3,16 @@ home.classList.add('broadcast-home');
 home.querySelector('.home-title')?.remove();
 const broadcastHero=document.createElement('section');broadcastHero.className='broadcast-hero';
 broadcastHero.setAttribute('aria-labelledby','broadcastHomeTitle');
-broadcastHero.innerHTML='<h1 id="broadcastHomeTitle">Drive Trainer<span aria-hidden="true">.</span></h1><p class="home-season">'+(FM==='reefscape'?'REEFSCAPE / 2025':'REBUILT / 2026')+'</p>'
-  +(FM==='reefscape'?'<p class="home-season home-season-note">Free drive preview. Scoring is on the way.</p>':'');
+broadcastHero.innerHTML='<h1 id="broadcastHomeTitle">Drive Trainer<span aria-hidden="true">.</span></h1><p class="home-season">'+(FM==='reefscape'?'REEFSCAPE / 2025':'REBUILT / 2026')+'</p>';
+// The game switcher (like a "Change game" button): it offers the other game and reloads into it (gameSwitch saves the
+// choice, so reopening the site keeps it). Not shown on a build without the REEFSCAPE data.
+const homeGameOther=FM==='reefscape'?'rebuilt':'reefscape';
+const homeGameSwitch=REEF_OK?document.createElement('button'):null;
+if(homeGameSwitch){homeGameSwitch.type='button';homeGameSwitch.id='hGame';homeGameSwitch.className='home-game-switch';homeGameSwitch.dataset.game=homeGameOther;
+  homeGameSwitch.removeAttribute('aria-label');homeGameSwitch.title='The page reloads';
+  homeGameSwitch.innerHTML='<span class="hg-k">Switch to</span> <span class="hg-v">'+GAME_NAMES[homeGameOther]+'</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13l-4-4M20 16H7l4 4"/></svg>';
+  homeGameSwitch.onclick=()=>{homeGameSwitch.disabled=true;homeGameSwitch.querySelector('.hg-k').textContent='Loading';gameSwitch(homeGameOther);};
+  broadcastHero.appendChild(homeGameSwitch);}
 home.querySelector('.home-main').prepend(broadcastHero);
 // Original CAD assemblies, rendered once by tools/capture-home-robots.mjs. No menu WebGL scene.
 const homeArtwork=document.createElement('div');homeArtwork.className='home-artwork';homeArtwork.setAttribute('aria-hidden','true');
@@ -44,6 +52,7 @@ const broadcastNav=nav;nav=function(...args){
 };window.nav=nav;
 const launcherMenuKey=menuKey;menuKey=function(event,key){
   if(key==='enter'&&menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden&&document.activeElement===$('hNews')){event.preventDefault();$('hNews').click();return;}
+  if(key==='enter'&&menuOpen&&mScreen==='home'&&!settingsOpen()&&!helpOpen&&$('nameDlg').hidden&&homeGameSwitch&&document.activeElement===homeGameSwitch){event.preventDefault();homeGameSwitch.click();return;}
   return launcherMenuKey(event,key);
 };
 // Three equal primary actions on desktop; portrait uses a vertical primary stack and one tools row.
@@ -53,13 +62,14 @@ const launcherMove=mMove;mMove=function(dx,dy){
     const primary=[...homeList.querySelectorAll('[data-nav=solo],[data-nav=multiplayer],[data-nav=robot]')];
     const tools=rows.filter(b=>!['resume','solo','multiplayer','robot'].includes(b.dataset.nav));
     const primaryGroups=matchMedia('(max-width:700px)').matches?primary.map(button=>[button]):[primary];
-    const groups=[$('hResume').hidden?[]:[$('hResume')],...primaryGroups,tools].filter(g=>g.length);
+    // the game switcher is the top row (above Resume), so up from the first row reaches it
+    const groups=[homeGameSwitch&&homeGameSwitch.offsetParent?[homeGameSwitch]:[],$('hResume').hidden?[]:[$('hResume')],...primaryGroups,tools].filter(g=>g.length);
     let row=groups.findIndex(g=>g.includes(current));
     if(row<0){focusControl(rows[0]);highlightHomeInput(rows[0]);return;}
     const col=groups[row].indexOf(current);let target;
     if(dx)target=groups[row][(col+dx+groups[row].length)%groups[row].length];
     else {const next=(row+dy+groups.length)%groups.length,ratio=(col+.5)/groups[row].length;target=groups[next][Math.min(groups[next].length-1,Math.floor(ratio*groups[next].length))];}
-    homeSel(rows.indexOf(target));focusControl(target);highlightHomeInput(target);return;
+    if(rows.includes(target))homeSel(rows.indexOf(target));focusControl(target);highlightHomeInput(target);return;
   }
   return launcherMove(dx,dy);
 };

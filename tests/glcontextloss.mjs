@@ -4,7 +4,8 @@
 // 'trim')"), and that throw ended the animation loop for good. This test loses the context and, before the event
 // arrives, draws a frame that needs a brand-new shader program. Then: no exception, the animation loop keeps going while
 // the context is lost, the field's reflection map is not built on a lost context, and after the context is restored the
-// frames draw again and the field materials get a freshly rendered reflection map. No page errors at any point.
+// frames draw again and the field materials get a freshly rendered reflection map. No page errors at any point. A control
+// case first: with the context fine, a real error in a draw still throws (the guard does not hide real bugs).
 //   node tests/glcontextloss.mjs [dist]
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -25,6 +26,16 @@ for (const q of ['', '?game=reefscape']) {
   await page.evaluate(() => { closeMenu(); });   // menu closed: every frame draws the field (with the menu open some frames skip it)
   await wait(1500);   // a few normal frames first (programs compiled, reflection map built)
   const before = await page.evaluate(() => ({ frames: frameN, env: !!FIELD_ENV, renders: renderer.info.render.frame, menu: menuOpen }));
+  // 0. control: with the context NOT lost, a real error in a draw still throws out of frame() (the guard only swallows
+  // throws while the context is being lost). The throwing probe is added and removed in one synchronous step, so the
+  // page's own animation loop never draws it.
+  const control = await page.evaluate(() => {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial()); mesh.frustumCulled = false; let reached = false;
+    mesh.onBeforeRender = () => { reached = true; throw new Error('control: a real draw error'); }; scene.add(mesh);
+    let threw = null; try { frame(performance.now()); } catch (e) { threw = String(e && e.message || e); } scene.remove(mesh);
+    return { lost: renderer.getContext().isContextLost(), reached, threw }; });
+  console.log(tag, 'control', JSON.stringify(control));
+  ok(!control.lost && control.reached && control.threw === 'control: a real draw error', tag + ': a real (non-context-loss) error still throws out of frame() ' + JSON.stringify(control));
   // 1. lose the context and draw a frame before three hears about it
   const race = await page.evaluate(() => {
     // keep the extension object: getExtension() returns null while the context is lost (WebGL spec), so restore needs this one

@@ -55,13 +55,15 @@ function reefPoll(gp){if(window.__reefIn){REEF_TAP=0;return window.__reefIn()|0;
 function reefPadEdges(edge){if(REEF_PCAP)return;const e=a=>{const i=reefPadBtn(a);return i!=null&&(S.padFlip&&i<4?[1,0,3,2][i]:i)!==REEF_PHOLD&&edge(i);};if(e('reset'))fullReset();if(e('pause'))openPause();if(e('view'))cycleCam();if(e('seed'))seed();}
 function reefKeyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> place`;
-  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')}</b> L1–L4 · <b>${n('rStow')}</b> stow · <b>${n('rClimb')}</b> climb · <b>${n('rMode')}</b> coral/algae · <b>${n('rSpecial')}</b> station mode · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
+  const climb=RP&&RP.ss&&!RP.ss.climb?'':` · <b>${n('rClimb')}</b> climb`;   // no climber (9128): no climb key to show
+  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')}</b> L1–L4 · <b>${n('rStow')}</b> stow${climb} · <b>${n('rMode')}</b> coral/algae · <b>${n('rSpecial')}</b> station mode · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
   $('hintMin').innerHTML=`${base} · <b>${n('rL1')}–${n('rL4')}</b> levels · <b>Esc</b> pause · <b>H</b> all controls`;}
 // Settings on a REEFSCAPE page (SCHEMA is edited in place once; FM never changes on a page). The field row stays: it reads
 // out the game. Not in DEFAULTS, so REBUILT's saved settings keep their shape.
 function reefSchema(SC){const drop=new Set(['robot','autoMode','fuelCount','autoAlign','tol']);
   const ri=SC.findIndex(f=>f.k==='robot');
-  const robot={k:'reefRobot',l:'Robot',t:'select',o:[['2910r','2910 · arm on a 2-stage elevator (placeholder arm)'],['mk5n','MK5n drive base only']],rebuild:9,hint:'Both drive on your MK5n swerve. The 2910 arm uses its MoSimulator tuning and the poses measured from its CAD.'};
+  const robot={k:'reefRobot',l:'Robot',t:'select',o:[['2910r','2910 · arm on a 2-stage elevator (placeholder arm)'],['9128r','9128 · elevator and arm, scores over the back, no climber (placeholder arm)'],['mk5n','MK5n drive base only']],rebuild:9,
+    hint:'All drive on your MK5n swerve. 2910 uses its MoSimulator tuning and the poses measured from its CAD; 9128 uses the poses from its team CAD.'};
   for(let i=SC.length-1;i>=0;i--)if(drop.has(SC[i].k))SC.splice(i,1);
   SC.splice(ri<0?1:ri,0,robot);
   const mi=SC.findIndex(f=>f.g==='Match');

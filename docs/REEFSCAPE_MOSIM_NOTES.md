@@ -25,5 +25,8 @@ Values the shipped code uses (`src/games/reefscape/`):
 | climb: the hook on a cage for 0.1 s latches; the extension follows the arm 0.65 s later | deep climb |
 | branch trigger lengths 0.194 m (L4) and 0.277 m (L2, L3); BARGE ZONE 1.17 × 3.72 m | scoring volumes |
 | the setpoint state machine and the default keys (U I O P levels, K place, Z stow, C climb, ; ' V modes) | REEFSCAPE controls |
+| 9128 (4414 V2): arm kP 0.2, top speed 5.25 rad/s; elevator 2.85 m/s a stage | 9128 joints |
+| 9128 (4414 V2): algae stow arm 180° / 1.6 in, algae on a mark 75° / 7 in, processor 75° / 2 in (block-CAD angles) | 9128 poses the CAD lacks |
+| 9128 (4414 V2): coral intake 80 in/s, algae intake 40 in/s, × 0.6 drive at the net, release only at the place pose | 9128 pickup, driving, placing |
 
 Match timing and points follow the official 2025 game manual (`docs/REEFSCAPE_RULES_2025.md`).

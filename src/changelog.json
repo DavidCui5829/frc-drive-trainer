@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-11-25",
+  "title": "REEFSCAPE, the 2025 game",
+  "items": [
+   "You can now play REEFSCAPE, the 2025 game. Use Change game on the home screen, or Game in Settings, to switch between REBUILT and REEFSCAPE. The page reloads into the game you picked and remembers it next time.",
+   "The 2025 field is built from the official CAD: the REEF with its branches and troughs, the coral stations, the processors, the net and the cages. Coral and algae start where the manual puts them, the human player feeds coral at the stations, and pieces bounce, roll and stack.",
+   "Two robots with real mechanisms: 2910 Jack in the Bot (an arm with a wrist on an elevator, deep climb) and 9128 (an elevator with an arm that scores over the back and can also reach forward for L2 to L4; it has no climber). Both use poses from their teams' CAD and are drawn as a simple arm on the MK5n drive base for now. The MK5n drive base is there too.",
+   "Scoring and matches follow the 2025 manual: coral on L1 to L4, algae in the processor and the net, LEAVE in AUTO, PARK, and the deep cage climb. A practice match is 0:15 AUTO that you drive yourself and 2:15 TELEOP, and the results show your points and ranking points.",
+   "REEFSCAPE has its own controls (U I O P for L1 to L4, Shift to intake, K to place, and so on; A B X Y on a controller), and every key and controller button can be changed in Settings without touching your REBUILT controls.",
+   "REEFSCAPE is singleplayer for now: online rooms, split screen, leaderboards, drills and autos stay on REBUILT. Only deep cages are in (no shallow climb), and fouls are not simulated."
+  ]
+ },
+ {
   "date": "2026-11-23",
   "title": "Smoother online matches",
   "items": [

@@ -24,7 +24,7 @@ Onshape assembly Export (right-click the tab > Export...), with the Configuratio
 | Stowed | work/cad/2910/2910_stowed.glb (399,490,124 bytes, exported 2026-11-24 06:15 by an earlier run) | GLB, Y axis up, Medium resolution, not compressed (options inferred from the file: Y extent 0 to 0.92 m, no Draco extension) |
 | L4 Scoring Forwards | work/cad/2910/2910_L4_Scoring_Forwards.glb (399,496,376 bytes, 2026-11-24 19:33) | GLB, "Export models oriented Y axis up" ticked, Resolution Medium, Compress off, Download, unique parts as individual files off, hidden instances off |
 
-| Climb Lock | work/cad/2910/2910_climb_lock.glb (397,658,636 bytes, 2026-11-24 19:46) | same options as L4 Scoring Forwards; this configuration also places a field CAGE in the assembly |
+| Climb Lock | work/cad/2910/2910_climb_lock.glb (400,186,284 bytes on disk, 2026-11-24 21:46; an earlier note said 397,658,636) | same options as L4 Scoring Forwards; this configuration also places a field CAGE in the assembly |
 
 All three files: glTF 2.0 binary, generator "ONSHAPE BY PTC INC, 1.224", extension PTC_onshape_metadata only (no
 Draco or meshopt compression). work/cad/2910/ also holds "2910 Stowed (download).glb" and
