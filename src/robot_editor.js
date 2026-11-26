@@ -510,6 +510,7 @@ function driveSpec(d){const sp=Object.assign({},DT_DEF,d||{}),tank=sp.type==='ta
   if(!T.dm.includes(sp.dm))sp.dm=T.dm[0];
   if(tank){delete sp.sm;sp.n=clamp(Math.round(+sp.n||T.n),1,3);sp.wheel=[3,3.5,4,5,6,8].includes(+sp.wheel)?+sp.wheel:T.w;sp.ctl='duty';}
   else{if(!T.sm.includes(sp.sm))sp.sm=T.sm[0];delete sp.n;delete sp.wheel;if(!['auto','voltage','velocity'].includes(sp.ctl))sp.ctl='auto';}
+  delete sp.v12;   // the robot code's own top speed: only the built-in 2025 robots set it
   if(!DT_TREAD[sp.tread])sp.tread='grip';return sp;}
 function driveUI(v){const sp=v.drive=driveSpec(v.drive),tank=sp.type==='tank',T=(tank?DT_TANK:DT_MOD)[sp.mod],D=dtBuild(sp),custom=+sp.ratio>0;
   const sel=(k,l,opts,cur,hint)=>`<label>${l}</label><select data-dt="${k}" aria-label="${h(l)}">${opts.map(([x,t])=>`<option value="${h(x)}"${String(x)===String(cur)?' selected':''}>${h(t)}</option>`).join('')}</select><small>${hint||''}</small>`;

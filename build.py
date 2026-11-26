@@ -48,7 +48,9 @@ FILES = {
 # REEFSCAPE field (FIRST's official 2025 CAD, pipeline/REEFSCAPE_FIELD.md): only fetched on a REEFSCAPE page
 for _k, _f, _mt in [('field_reef', 'field_reef.glb', 'model/gltf-binary'), ('fieldmap_reef', 'fieldmap_reef.png', 'image/png'), ('fieldtop_reef', 'fieldtop_reef.png', 'image/png'),
                     # the 2025 robots' own CAD (pipeline/build_reef_robot.mjs): fetched only when a REEFSCAPE page draws them
-                    ('r2910_25', 'r2910_25.glb', 'model/gltf-binary'), ('r9128_25', 'r9128_25.glb', 'model/gltf-binary')]:
+                    ('r2910_25', 'r2910_25.glb', 'model/gltf-binary'), ('r9128_25', 'r9128_25.glb', 'model/gltf-binary'),
+                    # 9128's SRPP plate texture (luq's image, 30 in a tile): fetched only when 9128's model is drawn
+                    ('srpp_30in', 'srpp_30in.webp', 'image/webp')]:
     if os.path.exists(os.path.join(A, _f)): FILES[_k] = (_f, _mt)
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
@@ -210,7 +212,7 @@ def wrap(page):
             + page[:i] + '\n</head><body>\n' + page[i:] + '\n</body></html>\n')
 
 os.makedirs(DIST, exist_ok=True)
-NO_ART = {'r2910_25', 'r9128_25'}   # 2025 robot CAD: not in standalone.html (the claude.ai artifact stays under its size limit; REEFSCAPE there draws the placeholder arm)
+NO_ART = {'r2910_25', 'r9128_25', 'srpp_30in'}   # 2025 robot CAD: not in standalone.html (the claude.ai artifact stays under its size limit; REEFSCAPE there draws the placeholder arm)
 emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(src_of(f), 'rb').read()).decode() for k, (f, mt) in FILES.items()}
 art_of = lambda E: src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(E) + ';' + fielddata)
 art = art_of(emb)

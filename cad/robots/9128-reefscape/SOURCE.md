@@ -54,3 +54,5 @@ The top level assembly's own Revolute 1 (arm) value was not read (the page stopp
 arm angle and elevator height from the export before applying block-assembly values.
 
 Browser downloads land in C:\Users\flowo\Downloads; the file was moved to work/cad/9128-reefscape/.
+
+- **Plate texture (2026-11-26):** the white SRPP plates (CAD colour 234,234,234; parts listed in `model.json` `texture`) are drawn with luq's SRPP twill image (supplied by luq, 30 in across; shipped as `assets/srpp_30in.webp`, 1024 px).

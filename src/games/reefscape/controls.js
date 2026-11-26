@@ -62,8 +62,8 @@ function reefKeyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','bac
 // out the game. Not in DEFAULTS, so REBUILT's saved settings keep their shape.
 function reefSchema(SC){const drop=new Set(['robot','autoMode','fuelCount','autoAlign','tol']);
   const ri=SC.findIndex(f=>f.k==='robot');
-  const robot={k:'reefRobot',l:'Robot',t:'select',o:[['2910r','2910 · arm on a 2-stage elevator (placeholder arm)'],['9128r','9128 · elevator and arm, scores over the back, no climber (placeholder arm)'],['mk5n','MK5n drive base only']],rebuild:9,
-    hint:'All drive on your MK5n swerve. 2910 uses its MoSimulator tuning and the poses measured from its CAD; 9128 uses the poses from its team CAD.'};
+  const robot={k:'reefRobot',l:'Robot',t:'select',o:[['2910r','2910 · telescoping arm with a wrist (placeholder arm)'],['9128r','9128 · elevator and arm, scores over the back, no climber (placeholder arm)'],['mk5n','MK5n drive base only']],rebuild:9,
+    hint:'2910 drives, moves and climbs with the numbers from its own 2025 robot code and its CAD; 9128 uses the poses from its team CAD.'};
   for(let i=SC.length-1;i>=0;i--)if(drop.has(SC[i].k))SC.splice(i,1);
   SC.splice(ri<0?1:ri,0,robot);
   const mi=SC.findIndex(f=>f.g==='Match');

@@ -184,14 +184,20 @@ function addTo(group, mat, col, V, I) {
   for (let i = 0; i < V.length; i++) B.P.push(V[i]); for (let i = 0; i < I.length; i++) B.I.push(I[i] + B.nv); B.nv += V.length / 3;
 }
 let srcTri = 0, stage1 = 0;   // source triangles of the kept parts (each instance), and after the per-mesh pass
+// cfg.texture (9128: its white SRPP plates): faces of that CAD colour on parts not named by exclude get their own material
+// (named cfg.texture.name, one per group); the page gives it the texture and box-projected UVs (model.js reefSrppMat)
+const TX = cfg.texture || null, txEx = TX && re(TX.exclude), txParts = new Map();
+const txHit = (n, col) => TX && Math.abs(col[0] - TX.color[0]) < 0.004 && Math.abs(col[1] - TX.color[1]) < 0.004 && Math.abs(col[2] - TX.color[2]) < 0.004 && !(txEx && txEx.test(n.name));
 for (const n of nodes) {
   if (!n.group) continue; const o = groupOrigin(n.group), g = n.group, M = n.M;
   for (const P of meshGeo(n.mesh, !!(n.mat && n.mat.startsWith('letter_')))) {
     srcTri += P.tri0; stage1 += P.I.length / 3; const V = new Float32Array(P.V.length);
     for (let i = 0; i < V.length; i += 3) { const p = xf(M, P.V[i], P.V[i + 1], P.V[i + 2]); V[i] = p[0] - o[0]; V[i + 1] = p[1] - o[1]; V[i + 2] = p[2] - o[2]; }
-    addTo(g, n.mat, P.col, V, P.I);
+    const tx = !n.mat && txHit(n, P.col); if (tx) txParts.set(n.name, (txParts.get(n.name) || 0) + 1);
+    addTo(g, tx ? TX.name : n.mat, P.col, V, P.I);
   }
 }
+if (TX) console.log('textured (' + TX.name + ') parts', JSON.stringify(Object.fromEntries([...txParts].sort())));
 // the wheel's axle: the direction its vertices spread least (in the floor plane); turn steer + wheel so it lies along z
 for (const m of modOut) {
   const W = [...buckets.values()].filter(B => B.group === 'wheel_' + m.k); let sxx = 0, szz = 0, sxz = 0, n = 0;

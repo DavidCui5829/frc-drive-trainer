@@ -43,14 +43,29 @@ function reefBuildElev(mesh,pr){const D=pr.draw,G=new THREE.Group(),
   ik.add(box(D.intakeLen,0.05,0.62,mE,D.intakeLen/2-0.02,-0.04,0),box(0.05,0.05,0.62,mC,D.intakeLen-0.04,-0.06,0));
   mesh.add(G);return mesh.userData.reefSS={G,piv,st,ee,ik,wr:null,cl:null,elev:true};}
 /* ---------------- the CAD model ---------------- */
+// 9128's white SRPP plates (pipeline material 'srpp'): luq's twill texture (assets/srpp_30in.webp, the full image = 30 in =
+// 0.762 m), repeat-wrapped and mipmapped, one shared material; UVs are box-projected from the mesh's own frame (metres /
+// 0.762 on the two axes across each face's main normal). Without the asset the plates are drawn dark grey.
+const REEF_SRPP_TILE=0.762;let REEF_SRPP=null;
+function reefSrppMat(o){const g=o.geometry,pa=g.attributes.position,na=g.attributes.normal;
+  if(pa&&!g.attributes.uv){const dp=deqOf(pa),dn=na?deqOf(na):1,uv=new Float32Array(pa.count*2),k=1/REEF_SRPP_TILE,v=new THREE.Vector3(),n=new THREE.Vector3(),N3=new THREE.Matrix3();
+    o.updateMatrix();N3.getNormalMatrix(o.matrix);   // the node's own transform holds the quantization scale: metres in the part's frame
+    for(let i=0;i<pa.count;i++){v.set(pa.getX(i)/dp,pa.getY(i)/dp,pa.getZ(i)/dp).applyMatrix4(o.matrix);if(na)n.set(na.getX(i)/dn,na.getY(i)/dn,na.getZ(i)/dn).applyMatrix3(N3);else n.set(0,1,0);
+      const ax=Math.abs(n.x),ay=Math.abs(n.y),az=Math.abs(n.z);
+      if(ax>=ay&&ax>=az){uv[2*i]=v.z*k;uv[2*i+1]=v.y*k;}else if(ay>=az){uv[2*i]=v.x*k;uv[2*i+1]=v.z*k;}else{uv[2*i]=v.x*k;uv[2*i+1]=v.y*k;}}
+    g.setAttribute('uv',new THREE.BufferAttribute(uv,2));}
+  if(!REEF_SRPP){const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.42,metalness:0.05});m.name='srpp';const u=assetURL('srpp_30in');
+    if(u){const t=new THREE.TextureLoader().load(u,()=>{m.needsUpdate=true;});t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;m.map=t;}else m.color.setHex(0x2b2b2b);
+    REEF_SRPP=m;}
+  o.material=REEF_SRPP;}
 // the model's joint nodes (with their rest place), a marker at the coral seat and one at the algae centre; null for a
 // robot drawn without its CAD (placeholder or drive base). Cached on the mesh (a rebuilt robot is a new mesh).
 function reefCadNodes(mesh,pr){if(mesh.userData.reefCad!==undefined)return mesh.userData.reefCad;const N={};
   mesh.traverse(o=>{if(/^(arm|st1|st2|wrist|car|intake|bicep|forearm)$/.test(o.name)&&!N[o.name])N[o.name]={o,p:o.position.clone()};});
   const K=pr&&pr.kin,need=K&&(K.kind==='elevator'?['arm','st1','car']:['arm','st1','st2','wrist']);if(!K||!need.every(k=>N[k]))return mesh.userData.reefCad=null;
   const mark=(node,x,z,name)=>{const m=new THREE.Object3D();m.name=name;m.position.set(x,z,0);node.add(m);return m;},R=Math.PI/180;
-  if(K.kind==='elevator'){const a=K.armRest*R;   // the export's arm sits at armRest; markers down the arm from its pivot
-    N.seat=mark(N.arm.o,K.seat*Math.cos(a),K.seat*Math.sin(a),'reef_seat');N.alg=mark(N.arm.o,K.algae*Math.cos(a),K.algae*Math.sin(a),'reef_algae');N.fold=0;}
+  if(K.kind==='elevator'){const a=K.armRest*R,o=K.coralOff||0;   // the export's arm sits at armRest; markers down the arm from its pivot (the coral centre coralOff along its axis)
+    N.seat=mark(N.arm.o,K.seat*Math.cos(a)-o*Math.sin(a),K.seat*Math.sin(a)+o*Math.cos(a),'reef_seat');N.alg=mark(N.arm.o,K.algae*Math.cos(a),K.algae*Math.sin(a),'reef_algae');N.fold=0;}
   else{N.seat=mark(N.wrist.o,K.coral[0]-K.wrist[0],K.coral[1]-K.wrist[1],'reef_seat');N.alg=mark(N.wrist.o,K.algae[0]-K.wrist[0],K.algae[1]-K.wrist[1],'reef_algae');}
   // the shape the tests and the placeholder share (roles of the posed parts)
   mesh.userData.reefSS={cad:true,G:null,piv:N.arm.o,st:[N.st1.o,(N.st2||N.car).o],wr:N.wrist?N.wrist.o:null,ee:N.seat,alg:N.alg,ik:N.intake?N.intake.o:null,cl:null,elev:K.kind==='elevator'};
@@ -69,8 +84,8 @@ function reefFourBar(N,K,deg){const b=K.bar,A=b.A,B0=b.B,C0=b.C,D=b.D,a=deg*Math
 // pose the model from the joints j {arm, wrist (deg), ext (m)}; ease: the intake fold follows its target over frames
 function reefPoseCad(N,pr,j,pose,ease){const R=Math.PI/180,K=pr.kin;
   if(K.kind==='elevator'){N.st1.o.position.y=N.st1.p.y+j.ext/2;N.car.o.position.y=N.car.p.y+j.ext/2;N.arm.o.rotation.z=(j.arm-K.armRest)*R;
-    // the intake folds up in stow and for the forward poses, else it lies out (drawing only)
-    const want=pr.draw.intakeUp[pose]?K.fold:0;N.fold=ease?N.fold+(want-N.fold)*0.25:want;if(N.intake)reefFourBar(N,K,N.fold);return;}
+    // the intake fold is a joint of the superstructure (j.fold: up only for the forward poses); a menu preview (no joints) is deployed
+    N.fold=j.fold!==undefined?j.fold:pr.draw.intakeUp[pose]?K.fold:0;if(N.intake)reefFourBar(N,K,N.fold);return;}
   N.arm.o.rotation.z=j.arm*R;N.st1.o.position.x=N.st1.p.x+j.ext/2;N.st2.o.position.x=N.st2.p.x+j.ext/2;N.wrist.o.rotation.z=-j.wrist*R;}   // wrist: relative to the arm, measured the other way
 // a menu preview (not in the sim): the robot at its stow pose
 function reefPoseRest(g,P){const N=reefCadNodes(g,P.ss);if(!N)return;const st=P.ss.sp.stow;reefPoseCad(N,P.ss,{arm:st[0],wrist:st[1],ext:st[2]*REEF_IN},'stow',false);}
@@ -86,8 +101,8 @@ function reefDrawBot(mesh,ss,pr,b){if(!mesh)return;
   if(!A)A=reefBuildArm(mesh,pr);A.G.visible=true;
   const v=reefSSView(ss),D=pr.draw,R=Math.PI/180;
   if(A.elev){A.st[0].position.y=v.j.ext/2;A.st[1].position.y=v.j.ext;A.piv.rotation.z=v.j.arm*R;
-    // the intake folds up (137.7 deg) in stow and for the forward poses, else it lies flat (drawing only, eased per frame)
-    const up=D.intakeUp[ss.pose]?137.75*R:0,cur=A.ik.rotation.z;A.ik.rotation.z=cur+(up-cur)*0.25;
+    // the intake fold joint (up 137.7 deg only for the forward poses, else flat)
+    A.ik.rotation.z=(v.j.fold||0)*R;
     if(v.lift)mesh.position.y+=v.lift;return;}
   A.piv.rotation.z=v.j.arm*R;
   const half=v.j.ext/2;A.st[0].position.x=half;A.st[1].position.x=v.j.ext;

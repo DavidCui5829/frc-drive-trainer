@@ -25,6 +25,12 @@
     "drop": "Aluminum Bracket|Final Bumper Block|PEM|Wing Nut|SHCS",
     "color": [0.121569, 0.247059, 0.749020]
   },
+  "texture": {
+    "name": "srpp",
+    "what": "the white SRPP sheet plates (CAD colour 234,234,234): luq's SRPP twill texture, 30 in a tile (assets/srpp_30in.webp, applied in the page)",
+    "color": [0.917647, 0.917647, 0.917647],
+    "exclude": "Rounded Hex|AXLE|BOARD|Spacer|^Minimal$"
+  },
   "joints": {
     "st1": { "type": "lin", "origin": [0, 0, 0], "dir": [0, 0, 1], "what": "elevator stage 1: half the carriage rise (m)" },
     "car": { "type": "lin", "parent": "st1", "origin": [0, 0, 0], "dir": [0, 0, 1], "what": "carriage: the other half, on stage 1 (m)" },

@@ -2,7 +2,8 @@
 // assets/r9128_25.glb, pipeline/build_reef_robot.mjs). Each model loads; its own chassis, swerve modules and bumpers are
 // there and match the profile (bumper box, wheel centres); its moving parts exist and move with the joints; the held coral
 // sits in the drawn gripper (the model's coral seat within 3 cm of the hold pose the scoring uses) at L2, L3 and L4 on
-// every side the robot scores from; and a model that cannot load falls back to the placeholder arm on the MK5n base.
+// every side the robot scores from; the held coral is gripped rigidly through stow -> L4 and Intake with a coral held does
+// nothing; and a model that cannot load falls back to the placeholder arm on the MK5n base.
 //   node tests/reef_robots.mjs <dist>
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
@@ -36,8 +37,24 @@ for (const [key, sides] of [['2910r', [false, true]], ['9128r', [true, false]]])
     // stow and the ground pickup hold come from the model's gripper too (where the profile takes them from the CAD)
     for (const sp of ['stow', 'intake']) { H.stow(); H.waitU(4); if (sp === 'intake') { H.intake(true); H.run(1.5); } for (let i = 0; i < 30; i++) draw();
       const E = reefHoldPose(player, RS.ss, null, {}); A.ee.getWorldPosition(v); const d = field(v); if (!RP.ss.kin.table[RS.ss.pose]) o.hold[RS.ss.pose] = +Math.hypot(d[0] - E.x, d[1] - E.y, d[2] - E.z).toFixed(4); H.intake(false); H.run(0.2); }   // 9128's ground pickup is its front intake (table hold), not the gripper
-    // the four-bar (9128): folded for stow, the bicep turns about A as the CAD notes say (-18.4 deg)
-    if (A.ik) { H.stow(); H.waitU(4); for (let i = 0; i < 40; i++) draw(); const N2 = playerMesh.userData.reefCad; o.fourBar = { intake: +(N2.intake.o.rotation.z * 180 / Math.PI).toFixed(2), bicep: +(N2.bicep.o.rotation.z * 180 / Math.PI).toFixed(2), forearm: +(N2.forearm.o.rotation.z * 180 / Math.PI).toFixed(2) }; }
+    // the four-bar (9128): deployed at stow (luq), folded for L4 forward; the bicep turns about A as the CAD notes say (-18.4 deg)
+    if (A.ik) { const N2 = playerMesh.userData.reefCad, fb = () => ({ intake: +(N2.intake.o.rotation.z * 180 / Math.PI).toFixed(2), bicep: +(N2.bicep.o.rotation.z * 180 / Math.PI).toFixed(2), forearm: +(N2.forearm.o.rotation.z * 180 / Math.PI).toFixed(2) });
+      H.stow(); H.waitU(4); draw(); o.fourBarStow = fb(); H.flush('blue', 'A', false); reefGive('coral'); H.press(B.L4); H.waitU(4); draw(); o.fourBar = fb(); H.stash('hc'); H.stow(); H.waitU(4); }
+    // rigid grip (luq: "it can't shift angles irl"): the held coral's pose in the drawn gripper's frame stays the same through
+    // a whole stow -> L4 move (front and back), sampled every physics step
+    const M4 = new THREE.Matrix4(), P3 = new THREE.Vector3(), A3 = new THREE.Vector3(), Q = new THREE.Quaternion();
+    const rel = p => { draw(); M4.copy(A.ee.matrixWorld).invert(); P3.set(p.x - L / 2, p.z, -(p.y - W / 2)).applyMatrix4(M4); A.ee.getWorldQuaternion(Q); A3.set(p.ax, p.az, -p.ay).applyQuaternion(Q.invert()); return [P3.x, P3.y, P3.z, A3.x, A3.y, A3.z]; };
+    o.rigid = {};
+    for (const back of sides) { H.stow(); H.waitU(4); H.flush('blue', back ? 'E' : 'C', back); H.run(0.1); const ci = reefGive('coral'), p = P[ci]; H.run(0.1); const r0 = rel(p); let dp = 0, da = 0, n = 0;
+      H.press(B.L4); for (let i = 0; i < 4000 * 3; i++) { __sim.step(); if (i % 16) continue; const r = rel(p); n++; dp = Math.max(dp, Math.hypot(r[0] - r0[0], r[1] - r0[1], r[2] - r0[2]));
+        const c = Math.min(1, Math.abs(r[3] * r0[3] + r[4] * r0[4] + r[5] * r0[5])); da = Math.max(da, Math.acos(c) * 180 / Math.PI); }
+      o.rigid[back ? 'back' : 'front'] = { pose: RS.ss.pose, dp: +dp.toFixed(5), deg: +da.toFixed(3), n, offset: +Math.hypot(r0[0], r0[1], r0[2]).toFixed(4) };
+      // holding Intake with a coral held: nothing moves, the coral stays in the gripper, still held
+      const sp0 = RS.ss.sp, pose0 = RS.ss.pose, j0 = Object.assign({}, RS.ss.j), rA = rel(p); H.intake(true); H.run(1); const rB = rel(p); H.intake(false); H.run(0.1);
+      o.rigid[(back ? 'back' : 'front') + 'Intake'] = { sp: [sp0, RS.ss.sp], pose: [pose0, RS.ss.pose], jointsSame: Object.keys(j0).every(k => Math.abs(RS.ss.j[k] - j0[k]) < 0.01), held: p.st === 'held' && RS.ss.hc === ci, dp: +Math.hypot(rB[0] - rA[0], rB[1] - rA[1], rB[2] - rA[2]).toFixed(5) };
+      // place: it leaves from where it is gripped
+      H.place(); H.run(0.5); o.rigid[(back ? 'back' : 'front') + 'Placed'] = { st: p.st, lvl: p.sc && p.sc.lvl };
+      if (p.st === 'held') H.stash('hc'); H.stow(); }
     // model triangles and draw calls (the robot's meshes after the page merges them)
     let tris = 0, meshes = 0; playerMesh.traverse(x => { if (x.isMesh && x.visible && !x.userData.shadowProxy) { meshes++; const g = x.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } });
     o.drawn = { tris, meshes };
@@ -66,7 +83,11 @@ for (const key of ['2910r', '9128r']) {
   ok(near(b.x1, o.profile.hx, 0.003) && near(-b.x0, o.profile.hx, 0.003) && near(b.y1, o.profile.hy, 0.003) && near(-b.y0, o.profile.hy, 0.003) && near(o.profile.bot.hx, o.profile.hx, 1e-9), `${key}: bumper box of the model = profile footprint ${JSON.stringify([b, o.profile.hx, o.profile.hy])}`);
   ok((o.extras.modules || []).length === 4 && o.extras.modules.every(m => near(Math.abs(m.x), o.profile.modX, 0.002) && near(Math.abs(m.y), o.profile.modY, 0.002)), `${key}: wheel centres of the model = profile modX/modY ${JSON.stringify(o.extras.modules)}`);
   ok(o.ownMods && o.mods === 4 && o.mk5nModsDrawn === 0 && o.steerTurns === 0.7, `${key}: its own four modules steer (no MK5n modules) ${JSON.stringify([o.mods, o.mk5nModsDrawn, o.steerTurns])}`);
-  ok(near(o.profile.mass, key === '2910r' ? 62 : 60, 1e-9), `${key}: its own mass ${o.profile.mass}`);
+  ok(near(o.profile.mass, key === '2910r' ? 64.41 : 60, 1e-9), `${key}: its own mass ${o.profile.mass}`);
+  for (const [k, r] of Object.entries(o.rigid)) {
+    if (/Intake$/.test(k)) ok(r.sp[0] === r.sp[1] && r.pose[0] === r.pose[1] && r.jointsSame && r.held && r.dp <= 0.001, `${key} ${k}: Intake with a coral held changes nothing ${JSON.stringify(r)}`);
+    else if (/Placed$/.test(k)) ok(r.st === 'scored' && r.lvl === 4, `${key} ${k}: the gripped coral scores L4 ${JSON.stringify(r)}`);
+    else ok(r.pose && /^l4/.test(r.pose) && r.dp <= 0.001 && r.deg <= 0.5, `${key} ${k}: held coral fixed in the gripper through stow -> L4 (1 mm / 0.5 deg) ${JSON.stringify(r)}`); }
   const want = key === '2910r' ? ['arm', 'st1', 'st2', 'wrist'] : ['arm', 'bicep', 'car', 'forearm', 'intake', 'st1'];
   ok(want.every(k => o.nodes.includes(k)), `${key}: moving parts ${JSON.stringify(o.nodes)}`);
   ok(o.moves.gripper > 0.5 && o.moves.carriage > 0.5 && Math.abs(o.moves.arm) > 1, `${key}: arm, carriage and gripper move to L4 ${JSON.stringify(o.moves)}`);
@@ -74,7 +95,7 @@ for (const key of ['2910r', '9128r']) {
   ok(lv.length === 6, `${key}: L2-L4 on both sides reached ${JSON.stringify(poses)}`);
   for (const p of poses) ok(o.hold[p] <= 0.03, `${key}: held piece within 3 cm of the drawn gripper at ${p}: ${o.hold[p]} m`);
 }
-ok(R['9128r'].fourBar && Math.abs(R['9128r'].fourBar.intake - 137.75) < 1 && Math.abs(Math.abs(R['9128r'].fourBar.bicep) - 18.4) < 3, '9128: intake folded for stow, the bicep follows (CAD: 18.4 deg) ' + JSON.stringify(R['9128r'].fourBar));
+ok(R['9128r'].fourBar && Math.abs(R['9128r'].fourBar.intake - 137.75) < 1 && Math.abs(Math.abs(R['9128r'].fourBar.bicep) - 18.4) < 3 && Math.abs(R['9128r'].fourBarStow.intake) < 1, '9128: intake deployed at stow, folded for L4 forward, the bicep follows (CAD: 18.4 deg) ' + JSON.stringify([R['9128r'].fourBarStow, R['9128r'].fourBar]));
 ok(R['2910r'].moves.wrist !== null && Math.abs(R['2910r'].moves.wrist) > 10, '2910: the wrist turns at L4 ' + R['2910r'].moves.wrist);
 ok(R.fallback.model === 'mk5n_base' && R.fallback.usesCad && R.fallback.asset === 'missing' && R.fallback.roles.includes('arm-pivot') && R.fallback.hx === R['2910r'].profile.hx, 'missing model: placeholder arm on the MK5n base, own footprint kept ' + JSON.stringify(R.fallback));
 report(R, fails, errs);

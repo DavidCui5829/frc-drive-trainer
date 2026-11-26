@@ -1019,9 +1019,9 @@ function dtObj(o){const D={spec:null,tank:false,n:1,driveRatio:0,wheelR:0,R:0,kT
   for(const k in D)if(o[k]!==undefined&&o[k]!==null)D[k]=o[k];return D;}
 function dtBuild(sp){sp=Object.assign({},DT_DEF,sp||{});const tank=sp.type==='tank',T=tank?DT_TANK[sp.mod]||DT_TANK.kitbot:DT_MOD[sp.mod]||DT_MOD.mk5n;
   const dmK=T.dm.includes(sp.dm)?sp.dm:T.dm[0],m=DT_MOT[dmK],G=dtRatio(sp),n=tank?clamp(Math.round(+sp.n||T.n||2),1,3):1;
-  const wIn=tank?clamp(+sp.wheel||T.w,3,8):T.w,wheelR=wIn/2*IN,R=12/m[2],kT=m[1]/m[2],ws=m[4]/60*TAU,ke=m[6]?m[6]/TAU:(12-R*m[3])/ws;
+  const wIn=tank?clamp(+sp.wheel||T.w,3,8):+sp.wheel>0?clamp(+sp.wheel,2,6):T.w,wheelR=wIn/2*IN,R=12/m[2],kT=m[1]/m[2],ws=m[4]/60*TAU,ke=m[6]?m[6]/TAU:(12-R*m[3])/ws;
   const ven=m[5],ctl=sp.ctl&&sp.ctl!=='auto'?sp.ctl:tank?'duty':ven==='rev'?'velocity':'voltage';
-  const vfree=m[4]/60/G*TAU*wheelR;   // CTRE's kSpeedAt12Volts: free speed through the gearing
+  const vfree=+sp.v12>0?+sp.v12:m[4]/60/G*TAU*wheelR;   // CTRE's kSpeedAt12Volts: free speed through the gearing, or the robot code's own (v12)
   const D=Object.assign({},K,{spec:sp,tank,n,driveRatio:G,wheelR,R,kT,ke,Jr:m[7],motor:m[0],ven,ctl,vfree,vmax:ctl==='velocity'?0.9*vfree:vfree,
     mu:(DT_TREAD[sp.tread]||DT_TREAD.grip)[1],slip:ven==='ctre'?120:ven==='rev'?50:m[2],supply:ven==='ctre'?40:1e9,vKP:ctl==='velocity'?0.04*12:0,
     drop:tank,modX:tank?null:K.modX,Jwheel:tank?K.Jwheel*3*(wIn/4)**2:K.Jwheel*(wIn/4)**2});
@@ -5521,7 +5521,7 @@ function drawDash(t,d){const g=t.userData.c.getContext('2d'),W2=512,H2=320;d=d||
   if(d.x!=null){const px=14+(L-d.x)/L*178,py=132-(W-d.y)/W*82;g.save();g.translate(px,py);g.rotate(-d.th-Math.PI);   // the field image has red on the left: the field turned 180 degrees from the sim's blue-origin frame
 g.fillStyle='#f5f5f5';g.fillRect(-5,-4,10,8);g.fillStyle='#ff9f1c';g.fillRect(3,-4,2,8);g.restore();}
   const bool=(x,y,title,on,cOn)=>{tile(x,y,62,46,title);g.fillStyle=on?cOn:'#ff7a29';g.fillRect(x+6,y+16,50,24);};
-  if(FM==='reefscape'){tile(204,34,128,98,'Mechanisms');g.fillStyle='#e8eaee';g.font='700 13px sans-serif';g.textAlign='center';g.fillText(RP.ss?'Elevator · arm':'Drive base only',268,88);}
+  if(FM==='reefscape'){tile(204,34,128,98,'Mechanisms');g.fillStyle='#e8eaee';g.font='700 13px sans-serif';g.textAlign='center';g.fillText(RP.ss?(RP.ss.kin&&RP.ss.kin.kind==='arm'?'Telescoping arm':'Elevator · arm'):'Drive base only',268,88);}
   else{bool(204,34,'Has Fuel',d.fuel>0,'#36c25b');bool(270,34,'Shooter Ready',!!d.ready,'#36c25b');bool(204,86,'Intake Down',!!d.intake,'#36c25b');
   tile(270,86,62,46,'Fuel Held');g.fillStyle='#e8eaee';g.font='700 22px sans-serif';g.textAlign='center';g.fillText(d.fuel!=null?String(d.fuel):'-1.0',301,122);}
   for(const [x,ttl] of [[338,'Limelight-front'],[424,'Limelight-back']]){tile(x,34,82,98,ttl);const gr=g.createLinearGradient(x,45,x+82,132);gr.addColorStop(0,'#1a1c22');gr.addColorStop(1,'#353944');g.fillStyle=gr;g.fillRect(x+4,48,74,80);}
@@ -5577,6 +5577,7 @@ function applyRecolor(root,P){if(!P||!P.recolor)return;const list=[];root.traver
 function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';applyRecolor(root,P);
   if(P&&root._riFields)P._interior=root._riFields;
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
+      if(m.name==='srpp'&&/*reef-hook*/FM==='reefscape'){reefSrppMat(o);return;}   // 9128's SRPP plates: textured (model.js), kept out of the merge
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
       m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);root.traverse(o=>{if(o.isMesh)o.userData.shadowLegacyClustered=true;});return root;}
@@ -6813,7 +6814,7 @@ const SCHEMA=[
 let setTab='general',rebindA=null;
 // REEFSCAPE pages: REBUILT-only rows left out, and hints that say what applies on this field (SCHEMA itself is shared)
 const REEF_SKIP=new Set(['fuelCount','autoMode','autoAlign']);
-const REEF_HINT={field:'The practice field is for REBUILT: change the game above to use it.',robot:'REEFSCAPE robots: 2910 (arm on a 2-stage elevator), 9128 (elevator and arm, no climber) and the MK5n drive base.',
+const REEF_HINT={field:'The practice field is for REBUILT: change the game above to use it.',robot:'REEFSCAPE robots: 2910 (telescoping arm with a wrist), 9128 (elevator and arm, no climber) and the MK5n drive base.',
   defLevel:'An AI defender. REEFSCAPE defense rules come with scoring.'};
 const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
@@ -6933,7 +6934,7 @@ if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=
   // rules, leaderboard, robots
   {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>Scoring follows the 2025 game manual: coral on the branches (L2 to L4) and in the trough (L1), algae in the processor and the net, LEAVE in AUTO, PARK and the DEEP CAGE climb. A coral touching algae does not count. Robots start on the ROBOT STARTING LINE. No fouls are simulated, and every cage is a deep cage here.</p>';}
   $('lbNote').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
-  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and 9128 (elevator and arm, scores over the back, no climber), each drawn from its own CAD (chassis, swerve modules, bumpers and moving parts), and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
+  {const t='REEFSCAPE robots: 2910 (telescoping arm with a wrist) and 9128 (elevator and arm, scores over the back, no climber), each drawn from its own CAD (chassis, swerve modules, bumpers and moving parts), and the MK5n drive base.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
   // autos: import, edit and download stay; running one needs the REBUILT field
   $('ppRun').textContent='Not in REEFSCAPE yet';$('ppRun').disabled=true;$('ppPick').appendChild(note('ppReefNote','Autos run on the REBUILT field for now.'));
   // results header

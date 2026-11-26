@@ -80,6 +80,7 @@ function reefStep(dt){
   const bots=reefBots(),sdf=FMAP.ready?FMAP.sdfD:null;REEF_PINNED.length=0;
   if(REEF_DK.dt!==dt){REEF_DK.dt=dt;REEF_DK.c=Math.exp(-CORAL_DRAG*dt);REEF_DK.a=Math.exp(-ALGAE_DRAG*dt);}
   for(let i=0;i<P.length;i++){const p=P[i];
+    if(p.st==='slide'){reefSlideStep(p,i,dt);continue;}   // sliding down a branch from its tip (scoring.js)
     if(p.st==='reef'||p.st==='held'||p.st==='scored'||p.st==='scoredHidden')continue;
     if(p.st==='perch'){if(p.on.st!=='stand'){p.st='air';p.vx=p.on.vx+(reefRand()-0.5)*0.4;p.vy=p.on.vy+(reefRand()-0.5)*0.4;}else continue;}
     const isA=p.t==='algae',r=isA?ALGAE_R:CORAL_R,e=isA?ALGAE_E:CORAL_E;
@@ -90,6 +91,7 @@ function reefStep(dt){
     const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
     // scored in flight (branch, NET, PROCESSOR): before the ground and walls, which would bounce it back out
     if(p.st==='air'&&reefScoreFree(p,i))continue;
+    if(p.st==='air'&&!isA&&reefSlideCatch(p,i))continue;   // one end dropped on a branch tip: it slides down onto it
     const mouth=isA&&reefProcMouth(p);   // an ALGAE going into a PROCESSOR passes the guardrail line
     // ground / structure tops
     const half=pieceHalf(p),g=pieceGround(p.x,p.y,p.z-half);
@@ -112,7 +114,7 @@ function reefStep(dt){
   }
   // robots push pieces (bumpers and frame, up to the robot's body height)
   for(const b of bots){if(!b||b.x<-20)continue;const top=Math.max(0.3,bodyHeight()),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
-    for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
+    for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='slide'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
       const S2=pieceSamples(p,_ps);let hit=null;
       for(let k=0;k<S2.length;k+=4){if(S2[k+2]-S2[k+3]>top)continue;const h=circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(h&&(!hit||h.pen>hit.pen))hit=h;}
       if(!hit)continue;
@@ -126,8 +128,8 @@ function reefStep(dt){
       if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),sq=p.t==='algae'?PIN_SQ:CORAL_SQ;
         for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h&&h.pen>sq)impulseStatic(b,h.px,h.py,h.nx,h.ny,h.pen-sq,0.1,PIN_MU);}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
   // pieces against each other (spheres, weighted by mass: a coral moves an algae less than another coral). Scored pieces are static: they collide but never move.
-  for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
-    for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
+  for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='slide'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
+    for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='slide'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
       const dx0=b.x-a.x,dy0=b.y-a.y;if(dx0*dx0+dy0*dy0>0.7*0.7)continue;const B=pieceSamples(b,_qs);
       for(let k=0;k<A.length;k+=4)for(let m=0;m<B.length;m+=4){const dx=B[m]-A[k],dy=B[m+1]-A[k+1],dz=B[m+2]-A[k+2],rr=A[k+3]+B[m+3],d2=dx*dx+dy*dy+dz*dz;if(d2>=rr*rr||d2<1e-10)continue;
         const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;

@@ -19,7 +19,7 @@ const R = await page.evaluate(() => {
   const vm = vMax(player); let pulled = false, lost = false; t = 0;
   for (let k = 0; k < 25 && !pulled; k++) { H.run(0.004); pulled = RS.ss.pc === di; }      // found: the pull starts
   window.__ap = () => ({ lx: 0, ly: 1, rx: 0 }); player.vx = -vm;                             // full speed away from it
-  for (let k = 0; k < 75 && pulled; k++) { H.run(0.004); t += 0.004; if (RS.ss.pc !== di) { lost = d.st === 'air'; break; } }
+  for (let k = 0; k < 75 && pulled; k++) { H.run(0.004); t += 0.004; if (RS.ss.pc !== di) { lost = d.st === 'air' || d.st === 'floor'; break; } }
   window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.intake(false); H.run(0.3);
   out.pullLost = { pulled, lost, held: RS.ss.hc === di, t: +t.toFixed(3) }; if (RS.ss.hc === di) H.stash('hc');
   // ---- drive multiplier: steady full-stick speed at the net pose (0.8) and the climb pose (0.5) ----
@@ -48,8 +48,8 @@ ok(R.pullLost.pulled && R.pullLost.lost && !R.pullLost.held, 'driving away at fu
 const vTop = Math.max(R.vMax, R.vFree);   // steady full-stick speed (it can sit a little above the drivetrain's nominal vMax)
 // 4 % over: 2910 drives its own MK4i L3 at 62 kg, where the 40 A supply limit trims the full-stick speed a little more than
 // a scaled-down request (the multiplier itself is exact: driveMul scales the requested velocity)
-ok(R.bargeSp === 'barge' && R.vBarge <= 0.8 * vTop * 1.04 && R.vBarge > 0.7 * vTop, `net pose drives at 0.8: ${R.vBarge} vs ${vTop} m/s`);
-ok(R.climbSp === 'climb' && R.vClimb <= 0.5 * vTop * 1.04 && R.vClimb > 0.4 * vTop, `climb pose drives at 0.5: ${R.vClimb} vs ${vTop} m/s`);
+ok(R.bargeSp === 'barge' && R.vBarge <= 0.4 * vTop * 1.04 && R.vBarge > 0.3 * vTop, `net pose drives at 0.4 (2910 code): ${R.vBarge} vs ${vTop} m/s`);
+ok(R.climbSp === 'climb' && R.vClimb > 0.95 * vTop, `climb pose drives at full speed (2910 code): ${R.vClimb} vs ${vTop} m/s`);
 ok(R.vFree > 0.9 * R.vMax, `stowed drives at full speed: ${R.vFree}`);
 ok(R.afterClimb === 'stow', 'climb -> climbed -> stow');
 ok(R.piecesOff === 0 && /^highAlgae[FB]$/.test(R.noPieces.pose) && Math.abs(R.noPieces.arm - R.noPieces.want[0]) < 1 && Math.abs(R.noPieces.ext - R.noPieces.want[2]) < 0.5, 'joints move with game pieces off ' + JSON.stringify(R.noPieces));

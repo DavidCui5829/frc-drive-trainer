@@ -1,5 +1,9 @@
 // REEFSCAPE M4 in the browser (?game=reefscape, robot 9128): it is on the roster, in the robot picker and in Settings; it
-// scores coral on L2, L3 and L4 over its rear and on L4 and L2 (and L3, after the raise-swing-lower order) from the front;
+// scores coral on L2, L3 and L4 over its rear and on L4 and L2 (and L3, after the raise-swing-lower order) from the front,
+// with the bumper flush and 1 cm off, each within 1.5 s: L4 held on the seat by the solved setpoints, L2 / L3 from the CAD
+// poses sliding down the branch from its tip once let go (RA1-RA3, RA14); the coral is gripped rigidly and leaves from the
+// drawn gripper (no step over 3 cm); a coral dropped crosswise or thrown fast at a branch tip does not score; the four-bar intake is down at stow and rear L4 and up
+// before the arm swings forward for L4 forward (RA12);
 // CLIMB does nothing next to a cage, the HUD, key hints and results do not offer a climb; its CAD model (stage 1, carriage,
 // arm, four-bar intake) puts the gripper within 3 cm of the hold pose at L4 rear and front; its bumpers are the alliance
 // blue every built-in and recoloured imported bumper gets (0x1f3fbf), with the CAD's own "9128" lettering.
@@ -13,10 +17,35 @@ const R = await page.evaluate(() => {
   // the starting algae would block L2 / L3 on some faces (tested in reef_score): take them off the REEF for this test
   for (const p of P) if (p.t === 'algae' && p.st === 'reef') Object.assign(p, { st: 'floor', x: 0.8, y: 0.6, z: ALGAE_R, vx: 0, vy: 0, vz: 0 });
   reefPiecesDirty(); REEFP.stations.forEach(s => s.tm = -1e9);
-  const score = (letter, lvl, back) => { H.stow(); H.flush('blue', letter, back); H.run(0.1); reefGive('coral'); H.press(B['L' + lvl]); const ready = H.waitU(4); const pose = RS.ss.pose, ci = RS.ss.hc;
-    H.place(); let t = 0.06; while (P[ci].st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } const r = { pose, ready, st: P[ci].st, sc: P[ci].sc, t: +t.toFixed(2) }; H.stow(); return r; };
+  const score = (letter, lvl, back, gap) => { H.stow(); const fl = H.flush('blue', letter, back); if (gap === 0) { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x += k * c * 0.01; player.y += k * s * 0.01; } H.run(0.1); reefGive('coral'); H.press(B['L' + lvl]); const ready = H.waitU(4); const pose = RS.ss.pose, ci = RS.ss.hc, p = P[ci];
+    // place, following the coral every sim step: where it leaves the gripper, its largest move in one step (the scoring snap included)
+    const sx = { seat: V.br.find(q => q.al === 'blue' && q.letter === letter && q.lvl === lvl).seat }, cp = () => ({ x: p.x, y: p.y, z: p.z }), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    let prev = cp(), held = cp(), rel = null, maxStep = 0, t = 0; window.__forceShoot = true;
+    for (let i = 0; i < 4000 * 1.5 && p.st !== 'scored'; i++) { if (i === 160) window.__forceShoot = false; __sim.step(); t += 1 / 4000; const q = cp();
+      if (p.st === 'held') held = q; else { if (rel === null) rel = dist(q, held); maxStep = Math.max(maxStep, dist(q, prev)); }
+      prev = q; }
+    window.__forceShoot = false; H.run(0.02);
+    const r = { pose, ready, st: p.st, sc: p.sc, t: +t.toFixed(3), leave: rel === null ? null : +rel.toFixed(4), maxStep: +maxStep.toFixed(4), seat: +Math.hypot(held.x - sx.seat[0], held.y - sx.seat[1], held.z - sx.seat[2]).toFixed(4) };
+    if (p.st !== 'scored') Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 });   // a coral that did not score leaves the field (it would shove the next flush robot)
+    H.stow(); return r; };
   out.rear = { L2: score('A', 2, true), L3: score('A', 3, true), L4: score('A', 4, true) };
   out.front = { L4: score('B', 4, false), L2: score('B', 2, false), L3: score('C', 3, false) };
+  // the bumper flush (0 gap) too, on other branches
+  out.rear0 = { L2: score('E', 2, true, 0), L3: score('E', 3, true, 0), L4: score('E', 4, true, 0) };
+  out.front0 = { L2: score('G', 2, false, 0), L3: score('G', 3, false, 0), L4: score('G', 4, false, 0) };
+  // a coral dropped crosswise onto a free branch tip, and one lined up but thrown at it fast from 1 m out: neither scores
+  { const br = V.br.find(b => b.al === 'blue' && b.letter === 'K' && b.lvl === 2), t = br.tip, d = br.dir, cx = d[1], cy = -d[0], n = Math.hypot(cx, cy) || 1, sc = [];
+    H.stow(); player.x = 1.0; player.y = 1.0; H.still();
+    const drop = (q) => { P.push(q); const i = P.length - 1; reefPiecesDirty(); H.run(1.5); const st = P[i].st; Object.assign(P[i], { st: 'floor', x: 1.2, y: 7, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); delete P[i].sc; return st; };
+    sc.push(drop({ t: 'coral', st: 'air', x: t[0] + cx / n * 0.15, y: t[1] + cy / n * 0.15, z: t[2] + 0.01, vx: 0, vy: 0, vz: 0, ax: cx / n, ay: cy / n, az: 0, roll: 0 }));   // crosswise, one end on the tip (its centre 0.15 m to the side: outside the 0.10 m scoring radius)
+    sc.push(drop({ t: 'coral', st: 'air', x: t[0] + d[0] * 1.0, y: t[1] + d[1] * 1.0, z: t[2] + d[2] * 1.0, vx: -d[0] * 6, vy: -d[1] * 6, vz: -d[2] * 6, ax: d[0], ay: d[1], az: d[2], roll: 0 }));
+    // and the same coral lined up, end on the tip, dropped gently: it slides on
+    sc.push(drop({ t: 'coral', st: 'air', x: t[0] + d[0] * 0.16, y: t[1] + d[1] * 0.16, z: t[2] + d[2] * 0.16 + 0.01, vx: 0, vy: 0, vz: 0, ax: d[0], ay: d[1], az: d[2], roll: 0 }));
+    out.drops = sc; }
+  // the four-bar intake fold joint: stow, rear L4, and forward L4 (up before the arm passes guard.fwd), back to stow
+  { const G = RP.ss.guard, f = {}; H.stow(); H.waitU(4); f.stow = +RS.ss.j.fold.toFixed(2); H.flush('blue', 'A', true); reefGive('coral'); H.press(B.L4); H.waitU(4); f.l4B = +RS.ss.j.fold.toFixed(2); H.stash('hc'); H.stow(); H.waitU(4);
+    H.flush('blue', 'A', false); reefGive('coral'); H.press(B.L4); f.atSwing = null; for (let i = 0; i < 4000 * 3; i++) { const a0 = RS.ss.j.arm; __sim.step(); if (f.atSwing === null && a0 >= G.fwd && RS.ss.j.arm < G.fwd) f.atSwing = +RS.ss.j.fold.toFixed(2); }
+    f.l4F = +RS.ss.j.fold.toFixed(2); f.l4Fpose = RS.ss.pose; H.stash('hc'); H.stow(); H.waitU(4); H.run(1); f.back = +RS.ss.j.fold.toFixed(2); out.fold = f; }
   // the drawn CAD gripper vs the hold pose at L4 rear and front
   const v = new THREE.Vector3(), field = w => [w.x + L / 2, W / 2 - w.z, w.y], draw = () => { syncBotMesh(player, playerMesh); reefDrawRobots(); playerMesh.updateMatrixWorld(true); };
   const drawn = back => { H.stow(); H.flush('blue', 'D', back); reefGive('coral'); H.press(B.L4); H.waitU(4); for (let i = 0; i < 30; i++) draw();
@@ -42,8 +71,12 @@ const R = await page.evaluate(() => {
   return out; });
 ok(R.robot === '9128r' && R.team === '9128', 'robot is 9128 ' + JSON.stringify([R.robot, R.team]));
 ok(R.roster.includes('9128r') && R.rinfo === '9128' && R.settingsOpt.includes('9128r'), 'roster, picker and Settings list 9128 ' + JSON.stringify([R.roster, R.settingsOpt]));
-for (const [l, r] of Object.entries(R.rear)) ok(r.ready && r.pose === l.toLowerCase() + 'B' && r.st === 'scored' && r.sc && r.sc.lvl === +l[1], `rear ${l} scores ${JSON.stringify(r)}`);
-for (const [l, r] of Object.entries(R.front)) ok(r.ready && r.pose === l.toLowerCase() + 'F' && r.st === 'scored' && r.sc && r.sc.lvl === +l[1], `front ${l} scores ${JSON.stringify(r)}`);
+for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.rear0], ['front flush', R.front0]]) for (const [l, r] of Object.entries(S)) ok(r.ready && r.st === 'scored' && r.sc && r.sc.lvl === +l[1] && r.t <= 1.5 && r.leave !== null && r.leave <= 0.03 && r.maxStep <= 0.03, `${side} ${l}: scores within 1.5 s from the gripper, no step over 3 cm (L2/L3 slide down the branch, RA14) ${JSON.stringify(r)}`);
+ok(R.drops[0] !== 'scored' && R.drops[1] !== 'scored' && R.drops[2] === 'scored', 'a coral dropped crosswise with an end on a branch tip or thrown at it fast does not score; one lined up on the tip slides on ' + JSON.stringify(R.drops));
+for (const [l, r] of Object.entries(R.rear)) ok(r.ready && r.pose === l.toLowerCase() + 'B', `rear ${l} pose ${JSON.stringify(r)}`);
+for (const [l, r] of Object.entries(R.front)) ok(r.ready && r.pose === l.toLowerCase() + 'F', `front ${l} pose ${JSON.stringify(r)}`);
+for (const [side, S] of [['rear', R.rear], ['front', R.front]]) for (const [l, r] of Object.entries(S)) ok(r.leave !== null && r.leave <= 0.03 && (l !== 'L4' || r.seat <= 0.03), `${side} ${l}: leaves from the gripper and never jumps (> 3 cm in a step; L4 held within 3 cm of the seat) ${JSON.stringify([r.leave, r.maxStep, r.seat])}`);
+ok(R.fold.stow < 1 && R.fold.l4B < 1 && R.fold.l4F > 137 && R.fold.atSwing > 137.25 && R.fold.back < 1, 'intake down at stow and rear L4, fully up before the arm passes forward for L4 forward, down again at stow ' + JSON.stringify(R.fold));
 ok(R.drawL4B.pose === 'l4B' && R.drawL4B.dist <= 0.03 && R.drawL4F.pose === 'l4F' && R.drawL4F.dist <= 0.03, 'drawn gripper within 3 cm of the hold pose at L4 rear and front ' + JSON.stringify([R.drawL4B, R.drawL4F]));
 ok(Math.abs(R.drawL4B.intakeDeg) < 5 && Math.abs(R.drawL4F.intakeDeg - 137.75) < 5, 'intake deployed at rear L4, folded for front L4 (as in the CAD) ' + JSON.stringify([R.drawL4B.intakeDeg, R.drawL4F.intakeDeg]));
 ok(['arm', 'bicep', 'car', 'forearm', 'intake', 'st1'].every(r => R.roles.includes(r)) && !R.roles.includes('wrist'), 'CAD moving parts: stage 1, carriage, arm, four-bar intake; no wrist ' + JSON.stringify(R.roles));
