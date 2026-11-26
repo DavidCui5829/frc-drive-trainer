@@ -1,3 +1,21 @@
+> **November 26 (Claude):** Reports of the site crashing in Chrome on a Xiaomi 15 (Snapdragon 8 Elite, Adreno 830). Not
+reproducible here (no device; this machine's Chrome draws on the CPU). A phone emulation of that screen (400x890 at 3x,
+touch, Android Chrome) loaded the live site, played two matches and opened the Robots screen with no page errors: JS heap
+197-221 MB, about 80 MB of textures and geometry; a forced WebGL context loss and restore recovered on its own (three.js
+r128 does that). A web search found no known Chrome crash on that GPU. Found and fixed: with no WebGL at all (Chrome turns it
+off for a site after its GPU process crashed a few times) the page stayed on "Loading" for ever. Added, with
+`tests/crashsafe.mjs`:
+- the loading screen says 3D graphics could not start and what to try;
+- a lost WebGL context is noted, and once restored Auto graphics come back one level lower and stay at or below it
+  (`S._gfxCap`; picking a level in Settings ends that);
+- each tab keeps a run record while on screen (cleared on hide and pagehide), so the next page in that tab notices one that
+  stopped while on screen: Auto starts one level lower and a notice says why;
+- Settings, Help, Problem report: device, browser, GPU string, graphics and the recorded problems, copied by the driver
+  (stored on the device only, never sent).
+Next step: ask the reporters to update, reproduce, then copy the Problem report, and to say what they saw (black, frozen,
+"Aw, Snap!", Chrome closing) and when. Not changed: the robot previews copy a WebGL canvas into the menus every 60 ms (a
+GPU readback on each copy); a candidate if phones struggle on the menus.
+
 > **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
 proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
 Playwright's `routeWebSocket`, which ran the link through the page's main thread. Same delays and seeds. In 38 alternating

@@ -937,6 +937,49 @@ if(S._v!==DEFAULTS._v){S.frameIn=DEFAULTS.frameIn;S.bumperIn=DEFAULTS.bumperIn;S
 let NET_OWN=null;
 function netOwnSaved(s){const out={...s};for(const [k,v]of Object.entries(NET_OWN.own))if(JSON.stringify(s[k])===JSON.stringify(NET_OWN.room[k])){if(v===undefined)delete out[k];else out[k]=v;}return out;}
 function saveS(){try{const s=typeof SPLIT!=='undefined'&&SPLIT?SPLIT.c[0].S:S;localStorage.setItem('drivetrainer5829',JSON.stringify(NET_OWN?netOwnSaved(s):s));}catch(e){}}
+/* Problem reports (Settings, Problem report): what went wrong on this device, kept here only: recent page errors, lost 3D
+   graphics, and a page that stopped while on screen (the tab crashed, or the phone closed it), plus on request the device,
+   browser and graphics details, to copy into a message. Nothing is sent anywhere. (2026-11-25: reports of the site
+   crashing in Chrome on a Xiaomi 15, with no way to see what had happened.) */
+const DIAG_KEY='drivetrainer5829diag';
+function diagEvents(){try{return JSON.parse(localStorage.getItem(DIAG_KEY)||'[]');}catch(e){return [];}}
+// the same problem again within 2 s is only counted (an error in every frame must not write storage 60 times a second)
+let DIAG_HOLD=null;
+function diagLog(k,m){let g=null;try{g=GFXL;}catch(e){}const msg=String(m??'').slice(0,240),now=Date.now(),same=DIAG_HOLD&&DIAG_HOLD.k===k&&DIAG_HOLD.m===msg;
+  if(same&&now-DIAG_HOLD.at<2000){DIAG_HOLD.skip++;return;}const more=same?DIAG_HOLD.skip:0;DIAG_HOLD={k,m:msg,at:now,skip:0};
+  try{const a=diagEvents(),e={t:new Date().toISOString().slice(0,19)+'Z',k,m:msg};if(g)e.gfx=g;
+    const last=a[a.length-1];if(last&&last.k===k&&last.m===e.m){last.n=(last.n||1)+1+more;last.t=e.t;}else a.push(e);while(a.length>30)a.shift();localStorage.setItem(DIAG_KEY,JSON.stringify(a));}catch(e){}}
+addEventListener('error',e=>diagLog('error',(e.message||'error')+(e.filename?' @'+String(e.filename).split('/').pop()+':'+e.lineno:'')));
+addEventListener('unhandledrejection',e=>diagLog('error',e.reason&&(e.reason.message||e.reason)||'rejected'));
+// Each tab keeps a run record while it is on screen; hiding or closing the page removes it. Finding this tab's record at
+// startup means its last page stopped while on screen: a crash (Chrome's Reload after "Aw, Snap" keeps the tab). A phone
+// closing a tab in the background does not count: the page was hidden first.
+let RUN_KEY=null,CRASHED=null;
+try{let tab=sessionStorage.getItem('drivetrainer5829tab');if(!tab){tab=Math.random().toString(36).slice(2,10);sessionStorage.setItem('drivetrainer5829tab',tab);}RUN_KEY='drivetrainer5829run:'+tab;
+  const r=JSON.parse(localStorage.getItem(RUN_KEY)||'null');if(r&&r.t){CRASHED=r;diagLog('stopped','The page stopped while on screen ('+(r.where||'?')+(r.gfx?', graphics '+r.gfx:'')+')');}
+  for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('drivetrainer5829run:')&&k!==RUN_KEY){let o={};try{o=JSON.parse(localStorage.getItem(k)||'{}');}catch(e){}if(!(o.t>Date.now()-7*864e5))localStorage.removeItem(k);}}}catch(e){}
+function runWhere(){try{return (match.on?'in a match':'menu '+mScreen)+(SPLIT&&SPLIT.online?', online':'');}catch(e){return 'loading';}}
+function runMark(){if(!RUN_KEY||document.visibilityState!=='visible')return;let g=null;try{g=GFXL;}catch(e){}try{localStorage.setItem(RUN_KEY,JSON.stringify({t:Date.now(),gfx:g,where:runWhere()}));}catch(e){}}
+function runClear(){try{if(RUN_KEY)localStorage.removeItem(RUN_KEY);}catch(e){}}
+addEventListener('pagehide',runClear);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?runMark():runClear());
+runMark();setInterval(runMark,5000);
+// no WebGL at all: say so on the loading screen instead of loading forever
+function noWebGL(){try{const t=document.getElementById('ldTxt'),d=t&&t.nextElementSibling,bar=document.querySelector('#loader .ld-bar');if(t)t.textContent='3D graphics could not start';
+  if(d)d.textContent='This browser would not start WebGL, which the trainer needs. Reload the page. If that does not help, close the browser completely (also from recent apps), open it again and make sure it is up to date. On a computer, turn on graphics acceleration in the browser settings.';
+  if(bar)bar.style.visibility='hidden';}catch(e){}}
+async function diagReport(){const v=window.VERSION||{},n=navigator,L=[];let gl=null,dbg=null,ua=null;
+  try{gl=renderer.getContext();dbg=gl.getExtension('WEBGL_debug_renderer_info');}catch(e){}
+  try{if(n.userAgentData&&n.userAgentData.getHighEntropyValues)ua=await n.userAgentData.getHighEntropyValues(['model','platformVersion','fullVersionList']);}catch(e){}
+  const browsers=ua&&ua.fullVersionList?ua.fullVersionList.filter(b=>!/not.a.brand/i.test(b.brand)).map(b=>b.brand+' '+b.version).join(', '):'';
+  L.push('Drive Trainer problem report','Version '+(v.v||'dev')+' · build '+(window.BUILD||'?')+' · '+location.host,'Time '+new Date().toISOString().slice(0,19)+'Z','Browser '+n.userAgent);
+  if(ua)L.push('Device '+[ua.model,ua.platform,ua.platformVersion].filter(Boolean).join(' ')+(browsers?' · '+browsers:''));
+  L.push('Screen '+innerWidth+'x'+innerHeight+' at '+devicePixelRatio+'x'+(matchMedia('(pointer:coarse)').matches?', touch':'')+(n.deviceMemory?' · about '+n.deviceMemory+' GB memory':'')+(performance.memory?' · page '+Math.round(performance.memory.usedJSHeapSize/1e6)+' MB':''));
+  try{if(gl)L.push('3D '+(dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)+' ('+gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL)+')':gl.getParameter(gl.RENDERER))+' · WebGL '+(typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext?2:1)+' · max texture '+gl.getParameter(gl.MAX_TEXTURE_SIZE)+(gl.isContextLost()?' · context LOST':''));}catch(e){}
+  try{L.push('Graphics '+(S.gfx||'auto')+(GFXL?', now '+GFX_NAME[GFXL]:'')+(S._gfxCap?', Auto at most '+GFX_NAME[S._gfxCap]:'')+' · pixel ratio '+renderer.getPixelRatio()+' · shadows '+(renderer.shadowMap.enabled?'on':'off'));}catch(e){}
+  L.push('Now '+runWhere());const ev=diagEvents();L.push(ev.length?'Recent problems (oldest first):':'No problems recorded on this device.');
+  for(const e of ev)L.push('  '+e.t+' '+e.k+(e.n>1?' (x'+e.n+')':'')+': '+e.m+(e.gfx?' [graphics '+e.gfx+']':''));
+  return L.join('\n');}
+async function diagCopy(){const t=await diagReport();try{await navigator.clipboard.writeText(t);toast('Problem report copied: paste it into a message to the team',false,4000);}catch(e){window.prompt('Copy this problem report and send it to the team:',t);}}
 let BEST={targets:null,gates:null,aim:null,snaps:null,cycles:null,calls:null};
 try{const b=localStorage.getItem('drivetrainer5829best');if(b)Object.assign(BEST,JSON.parse(b));}catch(e){}
 function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}if(typeof lbSyncBest==='function')lbSyncBest();}
@@ -4783,7 +4826,14 @@ const stageEl=$('stage');
    graphics). The materials stay what they are, so every colour, emissive and opacity change still works. */
 const PBR_SHADER={v:THREE.ShaderLib.physical.vertexShader,f:THREE.ShaderLib.physical.fragmentShader};   // the field keeps it (fieldPBR)
 THREE.ShaderLib.physical.vertexShader=THREE.ShaderLib.lambert.vertexShader;THREE.ShaderLib.physical.fragmentShader=THREE.ShaderLib.lambert.fragmentShader;
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+// A phone's GPU can refuse a WebGL context: Chrome turns WebGL off for a site after its GPU process crashed a few times,
+// until Chrome restarts. Try a plainer context first; with none, say so instead of "Loading" forever (2026-11-25).
+const renderer=(()=>{for(const o of [{antialias:true,powerPreference:'high-performance'},{antialias:false}])try{return new THREE.WebGLRenderer(o);}catch(e){diagLog('3d','No WebGL context '+JSON.stringify(o)+': '+(e&&e.message||e));}
+  noWebGL();throw new Error('WebGL unavailable');})();
+// lost 3D (a GPU reset): three.js asks the browser for it back and draws again once it is restored. Note it, and with Auto
+// graphics come back one level lower and stay at or below it on this device (S._gfxCap).
+renderer.domElement.addEventListener('webglcontextlost',()=>{diagLog('3d-lost','3D graphics stopped (WebGL context lost, '+runWhere()+')');toast('3D graphics stopped; the browser is restarting them…',true,5000);});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{diagLog('3d-back','3D graphics restarted');if((S.gfx||'auto')==='auto'&&GFXL){const lower=GFX_ORDER[Math.max(0,GFX_ORDER.indexOf(GFXL)-1)];S._gfxCap=gfxCapped(lower);gfxApply(S._gfxCap);toast('3D graphics restarted at '+GFX_NAME[S._gfxCap]+' quality',true,5000);}});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
@@ -6260,7 +6310,7 @@ function drawDrill(){
   if(planTask)h=h.replace('</h2>',`</h2><p><em class="chip">Plan</em> ${planTask.goal}</p>`);
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;const ag=$('again');if(ag)ag.onclick=()=>{if(['aim','snaps','cycles','calls'].includes(mode)){resetAll();}else if(mode==='targets'){resetPlayerKeep();startTargets();}else{gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};resetPlayerKeep();}};}
 }
-let toastT=0;function toast(msg,warn){if(netRoomEffect(toast,arguments))return;const t=$('toast');t.textContent=msg;t.style.color=warn?'var(--warn)':'var(--text)';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),1400);}
+let toastT=0;function toast(msg,warn,ms){if(netRoomEffect(toast,arguments))return;const t=$('toast');t.textContent=msg;t.style.color=warn?'var(--warn)':'var(--text)';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||1400);}
 
 /* ---------------- render loop ---------------- */
 function syncBotMesh(bot,mesh){
@@ -6391,7 +6441,14 @@ const GFX_P={ultra:{realistic:true,shadows:true,robotShadow:'detailed',arena:tru
   potato:{realistic:false,shadows:false,robotShadow:'block',arena:false,quality:'low',pr:0.5}};
 const GFX_ORDER=['potato','low','medium','high','ultra'],GFX_NAME={ultra:'Ultra',high:'High',medium:'Medium',low:'Low',potato:'Potato'};
 let GFXL=null;
-function gfxStart(){const a=S._gfxAuto;return S.gfx&&S.gfx!=='auto'&&GFX_P[S.gfx]?S.gfx:GFX_P[a]&&a!=='ultra'?a:'high';}
+function gfxCapped(level){const c=GFX_ORDER.indexOf(S._gfxCap);return c>=0&&GFX_ORDER.indexOf(level)>c?S._gfxCap:level;}
+function gfxStart(){const a=S._gfxAuto;return S.gfx&&S.gfx!=='auto'&&GFX_P[S.gfx]?S.gfx:gfxCapped(GFX_P[a]&&a!=='ultra'?a:'high');}
+// A page that stopped while on screen last time (CRASHED): with Auto graphics start one level lower than it was using and
+// stay at or below that on this device (S._gfxCap) until the driver picks a level in Settings; say so once loaded.
+let CRASH_NOTE=null;
+if(CRASHED){if((S.gfx||'auto')==='auto'){const i=GFX_ORDER.indexOf(CRASHED.gfx),lower=GFX_ORDER[Math.max(0,(i<0?GFX_ORDER.indexOf('high'):i)-1)];S._gfxCap=gfxCapped(lower);saveS();
+    CRASH_NOTE='The game stopped unexpectedly last time, so graphics now stay at '+GFX_NAME[S._gfxCap]+' or lower on this device. Pick a level in Settings → Display to change that.';}
+  else CRASH_NOTE='The game stopped unexpectedly last time. If it happens again, try a lower Graphics quality in Settings → Display.';}
 function gfxApply(level){const P=GFX_P[level];if(!P)return;GFXL=level;let real=false,robot=false;
   const T=[S];if(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c[0]&&SPLIT.c[0].S!==S)T.push(SPLIT.c[0].S);
   for(const t of T){if(t.realistic!==P.realistic||t.shadows!==P.shadows)real=true;if(t.robotShadow!==P.robotShadow)robot=true;
@@ -6402,7 +6459,7 @@ function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto'
   if(want!=='auto'){if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
   if(!LD.done||performance.now()-LD.doneT<3000)return;
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
-  const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf('high'),calm=now-(QUAL.changed||0)>3000;
+  const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf(gfxCapped('high')),calm=now-(QUAL.changed||0)>3000;
   if(fps<48){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
   else{QUAL.bad=0;if(fps>57){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
@@ -6659,7 +6716,7 @@ $('b-menu').onclick=()=>openPause();
 window.closeMenu=closeMenu;window.openMenu=openMenu;window.nav=nav;
 /* 3D robot previews: one small renderer draws each robot on a turntable into the menu canvases */
 const PV={r:null,scene:null,cam:null,objs:{},models:{},cad:null,last:0,loading:false};
-function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});PV.r.setPixelRatio(1);PV.r.setSize(520,390,false);PV.r.outputEncoding=THREE.sRGBEncoding;PV.r.toneMapping=THREE.ACESFilmicToneMapping;PV.r.toneMappingExposure=1.15;
+function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});PV.r.domElement.addEventListener('webglcontextlost',()=>diagLog('3d-lost','Robot preview graphics stopped (WebGL context lost)'));PV.r.setPixelRatio(1);PV.r.setSize(520,390,false);PV.r.outputEncoding=THREE.sRGBEncoding;PV.r.toneMapping=THREE.ACESFilmicToneMapping;PV.r.toneMappingExposure=1.15;
   PV.scene=new THREE.Scene();PV.scene.background=new THREE.Color(0x1b1d21);PV.scene.add(new THREE.HemisphereLight(0xffffff,0x2b2b2b,1.0));const d=new THREE.DirectionalLight(0xffffff,1.7);d.position.set(2,4,3);PV.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.6);d2.position.set(-3,2,-2);PV.scene.add(d2);
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
@@ -6765,6 +6822,8 @@ const SCHEMA=[
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
+  {g:'Help',tab:'general'},
+  {k:'_report',l:'Problem report',t:'action',b:'Copy',hint:'If the game crashes or acts strangely, copy this and send it to the team. It lists this device, its browser and graphics, and the last problems this page noticed. Nothing is sent by itself.'},
   {g:'Graphics',tab:'display'},
   {k:'gfx',l:'Graphics quality',t:'select',get o(){const now=GFXL&&(S.gfx||'auto')==='auto'?' · now '+GFX_NAME[GFXL]:'';return [['auto','Auto (default)'+now],['ultra','Ultra · realistic lighting, crowd, sharpest'],['high','High'],['medium','Medium'],['low','Low · no shadows, simple shading'],['potato','Potato · lowest resolution']];},rebuild:16,hint:'Auto picks the level from your frame rate: it steps down when the game slows and back up when there is room.'},
   {k:'fov',l:'Driver station field of view',t:'range',min:40,max:85,step:1,u:'°'},
@@ -6795,7 +6854,7 @@ const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
-  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
+  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
@@ -6845,7 +6904,8 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
     else if(f.t==='select'||f.t==='device')el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const o=f.t==='device'?padList():f.o;let i=o.findIndex(x=>String(x[0])===String(S[f.k]));i=((i<0?0:i)+(+b.dataset.d)+o.length)%o.length;
       el.querySelector('span').textContent=o[i][1];setVal(f,f.t==='device'?o[i][0]:o[i][0]);});
     else if(f.t==='text')el.addEventListener('change',()=>setVal(f,el.value));
-    else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};}
+    else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};
+    else if(f.k==='_report')el.onclick=()=>diagCopy();}
   body.querySelectorAll('.sx-key').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;buildSettings();});
 }
 function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
@@ -6894,7 +6954,7 @@ function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=t
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
-  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);}}
+  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();if(CRASH_NOTE){const m=CRASH_NOTE;CRASH_NOTE=null;setTimeout(()=>toast(m,true,9000),600);}el.classList.add('out');setTimeout(()=>el.remove(),700);}}
 
 /* ---------------- realistic graphics (opt-in: Settings → Display → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every

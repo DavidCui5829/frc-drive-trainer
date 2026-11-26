@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-11-26",
+  "title": "Safer on phones, and a problem report",
+  "items": [
+   "If the game's 3D graphics stop on a phone or tablet (this can happen when the graphics chip resets), the game now picks them back up at a lower quality instead of staying frozen.",
+   "If the game closed unexpectedly while you were playing, it now starts with lower graphics next time and tells you why. Choosing a graphics level in Settings undoes that.",
+   "If your browser cannot start 3D graphics at all, the loading screen now says so and what to try, instead of loading forever.",
+   "Settings → Help → Problem report copies a short report about your device, your browser's 3D graphics and any problems the game noticed, so you can send it to the team when something goes wrong. Nothing is sent by itself."
+  ]
+ },
+ {
   "date": "2026-11-25",
   "title": "Steadier online rooms, your settings kept",
   "items": [
