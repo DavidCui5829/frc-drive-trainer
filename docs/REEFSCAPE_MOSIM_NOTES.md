@@ -8,8 +8,8 @@ Values the shipped code uses (`src/games/reefscape/`):
 
 | Value | Used for |
 |---|---|
-| CORAL 1.5 kg, bounce 0.2, linear drag 1.25 /s | coral physics |
-| ALGAE 1.5 kg, radius 0.203 m, bounce 0.8, linear drag 0.5 /s | algae physics |
+| CORAL bounce 0.2, linear drag 1.25 /s (mass 0.65 kg from luq, not MoSim) | coral physics |
+| ALGAE radius 0.203 m, bounce 0.8, linear drag 0.5 /s (mass 1.09 kg from luq, not MoSim) | algae physics |
 | a CORAL every 3 s while fewer than 3 wait; trigger 2.03 × 1.60 m | coral stations |
 | 2910 setpoints (arm°, wrist°, extension in) except stow, L4 front and climbed (those three are measured from the team's CAD) | superstructure poses (`robots.js`) |
 | arm PID kP 0.5, kD 1e-5, top speed 3.9 rad/s, 3.1 rad/s within 15° | 2910 arm |
@@ -18,7 +18,7 @@ Values the shipped code uses (`src/games/reefscape/`):
 | coral intake 84.6 in/s, captured within 0.53 in, lost beyond 2.76 in; aligns at up to 32 rad/s | 2910 coral pickup |
 | algae intake 39.4 in/s, capture box 5 × 3 × 3 in, lost beyond 3 × the box | 2910 algae pickup |
 | coral moves inside the effector at 25 in/s (10 in/s to the L1 state) and is released only once it gets there | release timing |
-| release impulses 5 N·s at L2 to L4, 2 N·s at L1, 1 N·s in trough mode, 4 N·s for algae (pieces 1.5 kg) | placing |
+| release impulses 5 N·s at L2 to L4, 2 N·s at L1, 1 N·s in trough mode, 4 N·s for algae (on MoSim's 1.5 kg pieces), shipped as the exit speeds they give: 3.33 / 1.33 / 0.67 / 2.67 m/s | placing |
 | net place waits 0.075 s; L4-back place pose 0.05 s after release; rollers stop after 0.5 s | placing |
 | drive speed × 0.5 while climbing, × 0.8 at the net pose | 2910 driving |
 | station mode: within 1.35 m, a coral every 2 s, 5 ± 1 N·s, chute exit slides up to 0.8 m toward the robot, coral upright | coral station feed |

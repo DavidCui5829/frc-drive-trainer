@@ -193,13 +193,13 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   // place: release once the piece has reached its state (not when the joints arrive)
   if(ss.place===1&&en){ss.placeT+=dt;const R=pr.release,last=ss.last,at=pr.placeGate!=='pose'||ss.u>=0.98,
       rs=pr.rear&&pr.rear[reefPoseName(ss,last)]?-1:1;   // a pose over the rear releases backwards
-    if(ss.ha>=0){if(at&&(last!=='barge'||ss.placeT>=pr.placeTiming.bargeWait)){const p=P[ss.ha],sg=last==='barge'?ss.barge:last==='processor'?rs:ss.face,k=R.algae/R.mass*sg;
+    if(ss.ha>=0){if(at&&(last!=='barge'||ss.placeT>=pr.placeTiming.bargeWait)){const p=P[ss.ha],sg=last==='barge'?ss.barge:last==='processor'?rs:ss.face,k=R.algae*sg;
         reefLetGo(p,E.vx+c*k,E.vy+s*k,0,slot);ss.ha=-1;ss.place=2;ss.rollT=0;}}
     else if(ss.hc>=0){if(at&&ss.esT>=ss.esNeed){const p=P[ss.hc];let dx,dy,dz,k;
         if(last==='l2'||last==='l3'||last==='l4'){dx=-E.ax;dy=-E.ay;dz=-E.az;k=R.coralReef;}      // into the branch
         else if(ss.imode==='l1'){dx=-s;dy=c;dz=0;k=R.coralTrough;}                                  // trough mode: sideways
         else{dx=c*rs;dy=s*rs;dz=0;k=R.coralL1Vert;}
-        k/=R.mass;reefLetGo(p,E.vx+dx*k,E.vy+dy*k,dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;}}
+        reefLetGo(p,E.vx+dx*k,E.vy+dy*k,dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;}}
     else{ss.place=2;ss.rollT=0;}}
   else if(ss.place===2&&en)ss.rollT+=dt;
   // knock-off: the end effector (a 0.08 m sphere at the hold point) driven into an ALGAE in the REEF faster than 0.5 m/s frees it
@@ -211,7 +211,7 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
       if(a>=0&&a<=F.dropDist&&Math.abs(l)<=(q.w||1.93)/2+F.maxXOff){st=q;lat=l;break;}}
     if(st){ss.stT+=dt;
       if(ss.stT>=F.interval&&ss.hc<0&&ss.ha<0&&ss.pc<0&&ss.pa<0){ss.stT=0;REEFP.pool[al]--;st.tm=0;
-        const o=lat>F.maxXOff?F.maxXOff:lat<-F.maxXOff?-F.maxXOff:lat,v=(F.strength+F.var*(2*reefRand()-1))/pr.release.mass,px=-st.iy,py=st.ix;
+        const o=lat>F.maxXOff?F.maxXOff:lat<-F.maxXOff?-F.maxXOff:lat,v=F.strength+F.var*(2*reefRand()-1),px=-st.iy,py=st.ix;
         P.push({t:'coral',st:'air',x:st.x+st.ch[0]*0.12+px*o,y:st.y+st.ch[1]*0.12+py*o,z:st.z,vx:st.ch[0]*v,vy:st.ch[1]*v,vz:st.ch[2]*v,ax:0,ay:0,az:1,roll:0});
         reefPiecesDirty();}}}
   // deep climb: the climber out, the hook on one of the alliance's own cages for 0.1 s latches; then the robot hangs

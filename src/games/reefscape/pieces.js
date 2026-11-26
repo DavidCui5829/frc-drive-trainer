@@ -9,9 +9,10 @@
    - walls and structures below 0.5 m come from the field's distance field (FMAP.sdfD); higher up the 2 cm field maps
      (fieldLow / fieldTop) say whether a cell is solid at the piece's height
    - a lying CORAL is three spheres along its axis: it rolls across its axis and slides along it
-   - robots push pieces; the pieces are light (1.5 kg vs ~55 kg), so they do not push back
+   - robots push pieces; the pieces are light (0.65 kg coral, 1.09 kg algae vs ~55 kg), so they do not push back
    ========================================================================= */
 const CORAL_LEN=0.3016,CORAL_R=0.05715,ALGAE_R=0.2032,PIECE_G=9.81;
+const CORAL_M=0.65,ALGAE_M=1.09;         // kg (luq, 2026-11-26: coral about 0.5-0.8 kg, algae about 1.09 kg)
 const CORAL_E=0.2,ALGAE_E=0.8;           // bounce (MoSim physics materials; ALGAE combines with Maximum, so 0.8 on carpet too)
 const CORAL_DRAG=1.25,ALGAE_DRAG=0.5;    // 1/s linear drag (MoSim rigidbodies)
 const PIECE_BOUNCE_MIN=2.0;              // m/s: slower impacts do not bounce (Unity's default bounce threshold; MoSim's own value not extracted)
@@ -124,7 +125,7 @@ function reefStep(dt){
       // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / PIN_SQ)
       if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),sq=p.t==='algae'?PIN_SQ:CORAL_SQ;
         for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h&&h.pen>sq)impulseStatic(b,h.px,h.py,h.nx,h.ny,h.pen-sq,0.1,PIN_MU);}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
-  // pieces against each other (spheres; equal masses). Scored pieces are static: they collide but never move.
+  // pieces against each other (spheres, weighted by mass: a coral moves an algae less than another coral). Scored pieces are static: they collide but never move.
   for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
     for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
       const dx0=b.x-a.x,dy0=b.y-a.y;if(dx0*dx0+dy0*dy0>0.7*0.7)continue;const B=pieceSamples(b,_qs);
@@ -132,9 +133,9 @@ function reefStep(dt){
         const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;
         if(sa||sb){const pen=rr-d,o=sa?b:a,sg=sa?1:-1;o.x+=sg*nx*pen;o.y+=sg*ny*pen;if(o.st==='air')o.z+=sg*nz*pen;   // the free one moves out, bouncing off
           const vn=(o.vx*nx+o.vy*ny+o.vz*nz)*sg;if(vn<0){const e=o.t==='algae'?ALGAE_E:CORAL_E,k=-(1+e)*vn*sg;o.vx+=k*nx;o.vy+=k*ny;if(o.st==='air')o.vz+=k*nz;}continue;}
-        const pen=(rr-d)/2;
-        if(a.st!=='stand'){a.x-=nx*pen;a.y-=ny*pen;if(a.st==='air')a.z-=nz*pen;}if(b.st!=='stand'){b.x+=nx*pen;b.y+=ny*pen;if(b.st==='air')b.z+=nz*pen;}
-        const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;if(rel<0){const e=0.5*(a.t==='algae'&&b.t==='algae'?ALGAE_E:CORAL_E),k=-(1+e)*rel/2;a.vx-=k*nx;a.vy-=k*ny;b.vx+=k*nx;b.vy+=k*ny;if(a.st==='air')a.vz-=k*nz;if(b.st==='air')b.vz+=k*nz;}
+        const ma=a.t==='algae'?ALGAE_M:CORAL_M,mb=b.t==='algae'?ALGAE_M:CORAL_M,wa=mb/(ma+mb),wb=ma/(ma+mb),pen=rr-d;   // the lighter piece gives way more
+        if(a.st!=='stand'){a.x-=nx*pen*wa;a.y-=ny*pen*wa;if(a.st==='air')a.z-=nz*pen*wa;}if(b.st!=='stand'){b.x+=nx*pen*wb;b.y+=ny*pen*wb;if(b.st==='air')b.z+=nz*pen*wb;}
+        const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;if(rel<0){const e=0.5*(a.t==='algae'&&b.t==='algae'?ALGAE_E:CORAL_E),k=-(1+e)*rel,ka=k*wa,kb=k*wb;a.vx-=ka*nx;a.vy-=ka*ny;b.vx+=kb*nx;b.vy+=kb*ny;if(a.st==='air')a.vz-=ka*nz;if(b.st==='air')b.vz+=kb*nz;}
         if(a.st==='stand'&&Math.hypot(b.vx,b.vy)>0.8){a.st='air';a.ax=nx;a.ay=ny;a.az=0.3;}if(b.st==='stand'&&Math.hypot(a.vx,a.vy)>0.8){b.st='air';b.ax=-nx;b.ay=-ny;b.az=0.3;}}}}
   // CORAL STATIONS: the human player drops a CORAL down the chute every 3 s while fewer than 3 wait near its exit
   if(piecesOn)for(const s of REEFP.stations){s.tm+=dt;if(s.tm<STATION_DT||REEFP.pool[s.al]<=0)continue;

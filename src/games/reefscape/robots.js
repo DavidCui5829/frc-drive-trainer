@@ -36,10 +36,10 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
          algae:{speed:39.4,box:[5,3,3],lostMul:3,zone:[0.40,0.40,0.40]}},
  stateSpeed:{coral:25,coralL1:10,algae:30},                             // in/s inside the end effector
  eState:{stow_front:0.10,stow_back:0.10,front_back:0.20,stow_L1:0.05},  // m of travel inside the effector [placeholder]
- release:{coralReef:5,coralL1Vert:2,coralTrough:1,algae:4,mass:1.5},    // N*s, kg
+ release:{coralReef:3.333,coralL1Vert:1.333,coralTrough:0.667,algae:2.667},   // m/s exit speeds (MoSim's 5 / 2 / 1 / 4 N*s on its 1.5 kg pieces)
  placeTiming:{bargeWait:0.075,l4BackAfter:0.05,rollerMax:0.5},          // s
  driveMul:{climb:0.5,climbed:0.5,barge:0.8},                            // translation only
- station:{dropDist:1.35,interval:2.0,strength:5,var:1,rotVar:0.1,vertical:true,maxXOff:0.8},
+ station:{dropDist:1.35,interval:2.0,strength:3.333,var:0.667,rotVar:0.1,vertical:true,maxXOff:0.8},   // strength/var: m/s down the chute
  climb:{latch:0.1,wingTol:3,extFollow:0.65,hook:[-0.05,0,0.45],hookR:[0.12,0.15],lift:0.12,liftT:0.4},  // hook x behind the back bumper [placeholder]
  draw:{pivot:[-0.20,0.30],armBase:0.62,wrist:0.12}},   // placeholder drawing only (scoring uses the hold poses, superstructure.js)
 
@@ -84,10 +84,10 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
          algae:{speed:40,box:[5,3,3],lostMul:3,zone:[0.40,0.40,0.40]}},
  stateSpeed:{coral:25,coralL1:10,algae:30},
  eState:{stow_front:0,stow_back:0,front_back:0,stow_L1:0},            // the gripper holds the coral where it scores it
- release:{coralReef:5,coralL1Vert:2,coralTrough:1,algae:4,mass:1.5},  // as 2910 (the scoring was tuned on these)
+ release:{coralReef:3.333,coralL1Vert:1.333,coralTrough:0.667,algae:2.667},  // m/s, as 2910 (the scoring was tuned on these)
  placeTiming:{bargeWait:0.075,l4BackAfter:0.05,rollerMax:0.5},
  driveMul:{barge:0.6},                                                 // MoSim 4414: x 0.6 at the net
- station:{dropDist:1.35,interval:2.0,strength:5,var:1,rotVar:0.1,vertical:true,maxXOff:0.8},
+ station:{dropDist:1.35,interval:2.0,strength:3.333,var:0.667,rotVar:0.1,vertical:true,maxXOff:0.8},   // strength/var: m/s down the chute
  // placeholder drawing (model.js 'elevator'): CAD kinematics, robot frame metres. Stage 0 on the left (y 0.235), the
  // arm pivot on the carriage (z 0.533 stowed), the coral seat 0.475 m and the tip 0.545 m down the arm; the four-bar
  // intake turns about D (x 0.300, z 0.314), deployed flat to x 0.643, stowed 137.7 deg up.
