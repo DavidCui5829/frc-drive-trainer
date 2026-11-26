@@ -20,7 +20,11 @@ footer. Changes, all in the new `src/space-fill.css` (loaded last) except where 
 Across the first 144 screen/size cases the median largest empty area went from 24.7 % to 16.4 % of the screen, empty bands
 of 120 px or more from 81 to 41 cases (most left are the home screen's own margins, empty states such as "No replays yet",
 long documents and the field picture around the desktop panels). `tests/spacefill.mjs` (in `run_all.sh`) fails 11 checks on
-the previous build.
+the previous build. UI tests outside `run_all.sh`, run on the previous and the new build: menu-collapse, account-ui,
+team-theme, broadcast-hud-layout and menu-cleanup-review pass on both; broadcast-home passed before and failed on its check
+that the Singleplayer menu hides the title, now changed to the new requirement. Eight fail on both builds at the same line
+(stale, not caused by this): multiplayer-menu (null width), rooms-ui:21, training-ui:39, menu-polish:21,
+builder-integrated:26, workspace-review:20, broadcast-review:9, multiplayer-review:25.
 
 > **November 26, lighter menus (Claude):** Measured the GPU work on each screen by counting WebGL calls in the page (this
 machine draws in software, so its frame rates are only relative). The Practice and Splitscreen menus and a room's setup
