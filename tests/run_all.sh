@@ -61,6 +61,7 @@ unit tests/simmath.test.mjs || fail=1
 unit tests/simmathfp.test.mjs || fail=1
 unit tests/netroomdraw.test.mjs || fail=1
 unit tests/ordereddelay.test.mjs || fail=1
+unit tests/delayproxy.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"

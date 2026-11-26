@@ -1,3 +1,13 @@
+> **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
+proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
+Playwright's `routeWebSocket`, which ran the link through the page's main thread. Same delays and seeds. In 38 alternating
+runs (40, 20/70 and 80 ms links, joiner and host stalls, lobby drawing) the route had added 4-7 ms to the driver-to-driver
+trip's median while the pages were idle, and up to a stall's length when they were busy (95th percentile 286 against 177 ms
+with 200 ms joiner stalls). No bound changed from pass to fail. The other robot's largest jump halved on the 40 ms link
+(1.55 to 0.8 cm); the clock, frozen frames (within noise), neutral fills (none), late arrivals and rewinds stayed the same.
+200 ms host stalls fail the frozen-frames bound with either link: a joiner runs at most ⌈rtt/40⌉+2 frames past the host.
+[Details](NETCODE_REWRITE.md#rbsyncs-links-a-delaying-proxy-instead-of-playwrights-route-november-26-2026), open item 8.
+
 > **November 25 (Claude):** A rollback room could fall behind the clock for good when one driver's controls were always
 0.3-0.9 s late. This was a regression from the November 24 "twice the deadline" change: each wait stayed under 0.6 s, so
 nothing was filled. The extra wait is now a budget that comes back after 3 s on time, and the time the host is stopped
@@ -358,9 +368,13 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    show the same one and serve the same page (same build id). It used to count commits, which depends on the build
    machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.
 
-8. `tests/rbsync.mjs` delays each joiner's link with Playwright's `routeWebSocket` (`connectToServer`), which runs the
-   connection to the server through the page: a message the page sends leaves only when its main thread is free (a real
-   WebSocket sends at once). During a match a joiner's controls can wait up to one of its frames that way (25-100 ms
-   frames here), so the link is slower than the delay it is set to. The clock bound no longer depends on it (2026-11-25:
-   the lobby is no longer drawn; NETCODE_REWRITE "The room clock at the start"). A delaying proxy outside the page would
-   remove it but would also change the test's other figures; left for the netcode work.
+8. Fixed 2026-11-26: `tests/rbsync.mjs` delays each joiner's link with a WebSocket proxy in the test's own process
+   (`tests/support/delay-proxy.mjs`, `tests/delayproxy.test.mjs`) instead of Playwright's `routeWebSocket`
+   (`connectToServer`), which ran the connection through the page's main thread. The route had added 4-7 ms to the
+   driver-to-driver trip's median while the pages were idle and up to a stall's length when they were busy; no bound
+   changed from pass to fail (NETCODE_REWRITE "rbsync's links"). Drawing the lobby in software still skews a joiner's start
+   clock through a real WebSocket (late instead of early), so the test still does not draw it. Still open:
+   - `RB_STALL=200:4:host` fails the frozen-frames bound with either link (4.0-4.6 % of frames): a joiner runs at most
+     ⌈rtt/40⌉+2 frames past the host's last stamped frame (`netRoomFrame`), so each 200 ms host stall stops both joiners
+     for about 150 ms. That is the room's design (a netcode decision), not a test fault.
+   - `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
