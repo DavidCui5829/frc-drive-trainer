@@ -86,6 +86,7 @@ run tests/reef_field.mjs "$D"    # REEFSCAPE (?game=reefscape): field, start pos
 run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot contact, coral stations
 run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
 run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid
+run tests/apriltags.mjs "$D"     # both fields: real tag36h11 codes read back from the texture, WPILib facing, size, one face, one draw call
 run tests/glcontextloss.mjs "$D"   # WebGL context loss mid-frame: no throw, loop keeps running, redraws after restore
 unit tests/reef_ss.test.mjs || fail=1      # REEFSCAPE M3 (node): 2910 state machine, joints, wrist no-wrap, release gate
 unit tests/reef_score.test.mjs || fail=1   # REEFSCAPE M3 (node): scoring volumes, algae blocking, branch locking, tally, RPs

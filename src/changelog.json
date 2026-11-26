@@ -8,7 +8,8 @@
    "Two robots with real mechanisms: 2910 Jack in the Bot (an arm with a wrist on an elevator, deep climb) and 9128 (an elevator with an arm that scores over the back and can also reach forward for L2 to L4; it has no climber). Both use poses from their teams' CAD and are drawn as a simple arm on the MK5n drive base for now. The MK5n drive base is there too.",
    "Scoring and matches follow the 2025 manual: coral on L1 to L4, algae in the processor and the net, LEAVE in AUTO, PARK, and the deep cage climb. A practice match is 0:15 AUTO that you drive yourself and 2:15 TELEOP, and the results show your points and ranking points.",
    "REEFSCAPE has its own controls (U I O P for L1 to L4, Shift to intake, K to place, and so on; A B X Y on a controller), and every key and controller button can be changed in Settings without touching your REBUILT controls.",
-   "REEFSCAPE is singleplayer for now: online rooms, split screen, leaderboards, drills and autos stay on REBUILT. Only deep cages are in (no shallow climb), and fouls are not simulated."
+   "REEFSCAPE is singleplayer for now: online rooms, split screen, leaderboards, drills and autos stay on REBUILT. Only deep cages are in (no shallow climb), and fouls are not simulated.",
+   "The AprilTags on both fields are now the real ones: each shows its true tag36h11 pattern for its ID, at the real size (6.5 in black square), facing the way it does on the field and only on that side. They stay sharp up close."
   ]
  },
  {
