@@ -25,7 +25,9 @@ await page.waitForTimeout(600);ok((await st()).t===t0,'game stopped under the pa
 await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');s=await st();ok(s.sel==='settings','arrows move');
 await page.keyboard.press('Enter');await page.waitForTimeout(200);s=await st();ok(s.set&&s.pm,'Settings opens over it');
 await page.keyboard.press('Escape');await page.waitForTimeout(200);s=await st();ok(!s.set&&s.pm,'Esc closes Settings back to the pause menu');
-await page.keyboard.press('Escape');await page.waitForTimeout(400);s=await st();ok(!s.pm&&!s.paused&&!s.vis&&s.t>t0,'Esc resumes');
+// (the game time moves on the first frames after the menu closes; drawn in software here a frame can take most of a second,
+// so the check waits for it, up to 3 s)
+await page.keyboard.press('Escape');await page.waitForTimeout(400);s=await st();for(let i=0;i<13&&!(s.t>t0);i++){await page.waitForTimeout(200);s=await st();}ok(!s.pm&&!s.paused&&!s.vis&&s.t>t0,'Esc resumes');
 // controller: B resumes, D-pad + A select
 await page.keyboard.press('Escape');await page.waitForTimeout(200);await btn(1);s=await st();ok(!s.pm,'B resumes');
 await page.evaluate(()=>{player.x=3;player.y=3;});
