@@ -5298,18 +5298,35 @@ function prepField(root){
   linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);cutMaterial(o.material);}});if(window.CARPET)fieldPBR(CARPET);}   // the carpet too, as it was
 function loadFieldModel(){if(!CADF)return;
   loadGLB(FM==='reefscape'?'field_reef':'field',g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);hubLightsFromCAD();});}
-/* AprilTags at their CAD positions (pattern is illustrative) */
-function addTags(tags){const n=tags.length,cols=8,rows=Math.max(1,Math.ceil(n/cols)),cs=64;const c=document.createElement('canvas');c.width=cols*cs;c.height=rows*cs;const g=c.getContext('2d');
-  tags.forEach((t,i)=>{const ox=(i%cols)*cs,oy=Math.floor(i/cols)*cs;seedR=(t.id||1)*977+11;const s2=cs/10;g.fillStyle='#fff';g.fillRect(ox,oy,cs,cs);g.fillStyle='#000';g.fillRect(ox+s2,oy+s2,8*s2,8*s2);g.fillStyle='#fff';for(let y=0;y<6;y++)for(let x=0;x<6;x++)if(rnd()>0.5)g.fillRect(ox+(x+2)*s2,oy+(y+2)*s2,s2,s2);});
-  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;const pos=[],uv=[],o=new THREE.Object3D(),v=new THREE.Vector3();
-  tags.forEach((t,i)=>{const p=new THREE.Vector3(-t.c[0],t.c[2],t.c[1]);const ex=[t.ext[0],t.ext[2],t.ext[1]];const thin=t.thin===0?0:t.thin===1?2:1;
-    const size=Math.max(0.12,Math.min(0.24,[...ex].sort((a,b)=>b-a)[1])),h=size/2,u0=(i%cols)/cols,v0=1-(Math.floor(i/cols)+1)/rows,du=1/cols,dv=1/rows;
-    const cr=[[-h,-h],[h,-h],[h,h],[-h,h]],uvs=[[u0,v0],[u0+du,v0],[u0+du,v0+dv],[u0,v0+dv]];
-    for(const sgn2 of [1,-1]){o.position.copy(p);o.rotation.set(0,0,0);
-      if(thin===0){o.rotation.y=sgn2>0?Math.PI/2:-Math.PI/2;o.position.x+=sgn2*0.004;}else if(thin===2){o.rotation.y=sgn2>0?0:Math.PI;o.position.z+=sgn2*0.004;}else{o.rotation.x=-Math.PI/2*sgn2;o.position.y+=sgn2*0.004;}
-      o.updateMatrix();for(const k of [0,1,2,0,2,3]){v.set(cr[k][0],cr[k][1],0).applyMatrix4(o.matrix);pos.push(v.x,v.y,v.z);uv.push(uvs[k][0],uvs[k][1]);}}});
+/* AprilTags: the real tag36h11 codes (AprilRobotics apriltag, tag36h11.c, BSD 2-clause; ids 1-32 only), drawn like the
+   library's apriltag_to_image: 10x10 cells = white ring, black ring, 6x6 data bits, bit i (most significant first) at cell
+   (TAG_BX[i]+1, TAG_BY[i]+1), 1 = white. Pose (yaw, pitch in degrees) from WPILib's welded layouts (2025-reefscape-welded,
+   2026-rebuilt-welded; field-centred frame = the CAD frame of the field JSON), position from the CAD tag face that faces the
+   field. One face per tag, 0.2064 m with its white border (0.1651 m black), one draw call for all of them. */
+const TAG36H11='dda664ca7 dc4a1c821 e17b470e9 ef91d01b1 f429cdd73 05da29225 1106cba43 223bed79d 21f51213c 33eb19ca6 3f76eb0f8 469a97414 45dcfe0b0 4a6465f72 51801db96 5eb946b4e 68a7cc2ec 6f0ba2652 78765559d 87b83d129 86cc4a5c5 8b64df90f 9c577b611 a3810f2f5 af4d75b83 b59a03fef bb1096f85 d1b92fc76 d0dd509d2 e2cfda160 2ff497c63 47240671b'.split(' '),
+  TAG_BX='123452343666665554654325434111112223',TAG_BY='111112223123452343666665554654325434',TAG_SIZE=0.2064;
+const TAG_POSE={reefscape:{yaw:[-54,54,90,180,180,120,180,-120,-60,0,60,-126,126,0,0,-90,60,0,-60,-120,180,120],pitch:{4:30,5:30,14:30,15:30}},
+  rebuilt:{yaw:[0,-90,0,0,90,0,180,90,180,180,-90,180,0,0,0,0,180,90,180,180,-90,180,0,-90,0,0,90,0,180,180,180,180],pitch:{}}};
+function tagCells(id){const code=parseInt(TAG36H11[id-1],16),g=[];for(let r=0;r<10;r++){g.push([]);for(let c=0;c<10;c++)g[r].push(r===0||r===9||c===0||c===9?1:0);}
+  for(let i=0;i<36;i++)if(Math.floor(code/2**(35-i))%2)g[+TAG_BY[i]+1][+TAG_BX[i]+1]=1;return g;}   // rows top to bottom, 1 = white
+function addTags(tags,game){const P=TAG_POSE[game];if(!P||!tags||!tags.length)return;
+  const ids=[...new Set(tags.map(t=>t.id))].filter(id=>id>=1&&id<=TAG36H11.length&&P.yaw[id-1]!=null).sort((a,b)=>a-b);
+  const cols=8,cs=64,px=6,pad=2,rows=2**Math.ceil(Math.log2(Math.max(1,Math.ceil(ids.length/cols))));   // power-of-two atlas (512 x 256): 6 texels a cell, nearest up close, mipmapped far away
+  const c=document.createElement('canvas');c.width=cols*cs;c.height=rows*cs;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.fillStyle='#000';
+  ids.forEach((id,i)=>{const ox=(i%cols)*cs+pad,oy=Math.floor(i/cols)*cs+pad,m=tagCells(id);for(let r=0;r<10;r++)for(let k=0;k<10;k++)if(!m[r][k])g.fillRect(ox+k*px,oy+r*px,px,px);});
+  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const pos=[],uv=[],h=TAG_SIZE/2,D=Math.PI/180,T=v=>[-v[0],v[2],v[1]],info=[];   // CAD/WPILib (x, y, z up) -> scene (-x, z, y)
+  ids.forEach((id,i)=>{const yw=P.yaw[id-1]*D,pt=(P.pitch[id]||0)*D,cy=Math.cos(yw),sy=Math.sin(yw),cp=Math.cos(pt),sp=Math.sin(pt);
+    const n=[cy*cp,sy*cp,-sp],up=[cy*sp,sy*sp,cp],rt=[-sy,cy,0];   // WPILib tag frame: x out of the face, z up, y to the viewer's right
+    const f=tags.filter(t=>t.id===id).reduce((a,t)=>t.c[0]*n[0]+t.c[1]*n[1]+t.c[2]*n[2]>a.c[0]*n[0]+a.c[1]*n[1]+a.c[2]*n[2]?t:a);   // the face toward the field
+    const ctr=f.c.map((v,k)=>v+n[k]*0.004);   // 4 mm in front of the vinyl, as before: no z-fighting with the panel
+    const u0=((i%cols)*cs+pad)/c.width,u1=u0+10*px/c.width,vt=1-(Math.floor(i/cols)*cs+pad)/c.height,vb=vt-10*px/c.height;
+    const cr=[[-h,-h,u0,vb],[h,-h,u1,vb],[h,h,u1,vt],[-h,h,u0,vt]];   // counter-clockwise seen from the front: back face culled
+    for(const k of [0,1,2,0,2,3]){const [a,b,uu,vv]=cr[k];pos.push(...T([0,1,2].map(j=>ctr[j]+a*rt[j]+b*up[j])));uv.push(uu,vv);}
+    info.push({id,i});});
+  {const last=tags[tags.length-1];let s=(last.id||1)*977+11;for(let k=0;k<36;k++)s=(s*16807)%2147483647;seedR=s;}   // the RNG state the old drawing left (seedR is in the sim snapshot)
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));G.computeBoundingSphere();
-  const tm=new THREE.MeshBasicMaterial({map:tex});cutMaterial(tm);const tg=new THREE.Mesh(G,tm);tg.name='aprilTags';scene.add(tg);}   // see-through with the field in the chase view
+  const tm=new THREE.MeshBasicMaterial({map:tex});cutMaterial(tm);const tg=new THREE.Mesh(G,tm);tg.name='aprilTags';tg.userData.tags=info;scene.add(tg);}   // see-through with the field in the chase view
 /* carpet ambient occlusion from the CAD obstacle map (soft dark halos at walls and field elements) */
 function carpetAOFromMap(){if(!FMAP.ready)return;const W2=1024,H2=512,c=document.createElement('canvas');c.width=W2;c.height=H2;const g=c.getContext('2d');const img=g.createImageData(W2,H2);
   for(let v=0;v<H2;v++)for(let u=0;u<W2;u++){const x=(u+0.5)/W2*L,y=(1-(v+0.5)/H2)*W;const blocked=gridAt(FMAP.minz,x,y,0)<600;const hb=bumpAt(x,y);const k=(v*W2+u)*4;const val=blocked?40:hb>0.01?190:255;img.data[k]=img.data[k+1]=img.data[k+2]=val;img.data[k+3]=255;}
@@ -8506,8 +8523,8 @@ $('rsMenu').onclick=()=>{hideResults();if(typeof netLive==='function'&&netLive()
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
 buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();spawnPlayer();spawnBalls();rebuildBallMesh();buildGateVisuals();buildDrillVisuals();buildSettings();linearize(scene);
 loadCad();
-if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
-if(FM==='reefscape'){loadFieldModel();addTags(REEF.tags);loadFieldMap(assetURL('fieldmap_reef'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop_reef'));reefInit();}
+if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags,'rebuilt');addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
+if(FM==='reefscape'){loadFieldModel();addTags(REEF.tags,'reefscape');loadFieldMap(assetURL('fieldmap_reef'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop_reef'));reefInit();}
 loadRobotModels();
 setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
