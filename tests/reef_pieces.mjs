@@ -13,7 +13,7 @@ await page.route('**/*', r => { const u = r.request().url(); for (const f of ['t
 await page.addInitScript(() => { localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: 'mk5n', _v: 3, field: 'rebuilt', alliance: 'blue', station: 2, askedName: true })); });
 await page.goto('file://' + dir + '/index.html?game=reefscape', { waitUntil: 'commit', timeout: 120000 });
 await page.waitForFunction(() => (window.__robotLoaded === true || window.__cadLoaded === true) && FMAP.ready && REEF.ready, null, { timeout: 200000 });
-await page.keyboard.press('Enter'); await page.keyboard.press('p');
+await page.keyboard.press('Enter'); await page.evaluate(() => togglePause());   // P is L4 on REEFSCAPE
 
 const R = await page.evaluate(() => {
   const P = REEFP.pieces, out = {}, run = s => { for (let i = 0; i < 4000 * s; i++) __sim.step(); };

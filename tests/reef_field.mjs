@@ -1,5 +1,5 @@
 // REEFSCAPE (FRC 2025) field, milestone 1: ?game=reefscape loads FIRST's official field (model, collision maps, AprilTags),
-// the robot starts behind its ROBOT STARTING LINE, and full-speed drives into the REEF and an alliance wall stop at the
+// the robot starts on its ROBOT STARTING LINE, and full-speed drives into the REEF and an alliance wall stop at the
 // structure. The same page without ?game stays REBUILT with its original collision grid. Also times the physics step on
 // both fields (ms of computer time per simulated second; not a frame rate).
 import { chromium } from 'playwright';
@@ -16,7 +16,7 @@ async function open(q) {
   await page.addInitScript(r => { localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: r, _v: 3, field: 'rebuilt', alliance: 'blue', station: 2, askedName: true })); }, robot);
   await page.goto('file://' + dir + '/index.html' + q, { waitUntil: 'commit', timeout: 120000 });
   await page.waitForFunction(() => (window.__robotLoaded === true || window.__cadLoaded === true) && FMAP.ready, null, { timeout: 200000 });
-  await page.keyboard.press('Enter'); await page.keyboard.press('p');
+  await page.keyboard.press('Enter'); await page.evaluate(() => togglePause());   // P is L4 on REEFSCAPE
   return page;
 }
 // physics cost: 2 simulated seconds of driving in a circle, best of 3
@@ -38,7 +38,7 @@ const R = await pg.evaluate(() => {
   const P = player, D = REEF.D, out = {};
   out.fm = FM; out.L = FIELD.L; out.W = FIELD.W; out.nx = FMAP.NX; out.ny = FMAP.NY; out.grid = REEF.grid; out.model = !!FIELD3D;
   out.tags = [...new Set(REEF.tags.map(t => t.id))].length; out.balls = balls.length;
-  out.start = { x: +P.x.toFixed(3), y: +P.y.toFixed(3), th: +P.th.toFixed(3), line: +REEF.lineX('blue').toFixed(3), sdf: +sdfAt(FMAP.sdfP, P.x, P.y).toFixed(3) };
+  out.start = { x: +P.x.toFixed(3), y: +P.y.toFixed(3), th: +P.th.toFixed(3), line: +REEF.lineX('blue').toFixed(3), sdf: +sdfAt(FMAP.sdfP, P.x, P.y).toFixed(3), ext: +extX(P.th, P).toFixed(3) };
   const run = s => { for (let i = 0; i < 4000 * s; i++) __sim.step(); };
   const drive = (x, y, th, lx, ly, s) => { window.__ap = () => ({ lx, ly, rx: 0 }); P.x = x; P.y = y; P.th = th; P.vx = P.vy = P.w = 0; run(s); window.__ap = null;
     return { end: [+P.x.toFixed(3), +P.y.toFixed(3)], sdf: +sdfAt(FMAP.sdfP, P.x, P.y).toFixed(3) }; };
@@ -61,7 +61,7 @@ ok(R.nx === R.grid.nx && R.ny === R.grid.ny, 'collision grid sized from field_re
 ok(R.model, 'field model loaded');
 ok(R.tags === 22, '22 AprilTags (got ' + R.tags + ')');
 ok(R.balls === 0, 'no REBUILT fuel on the REEFSCAPE field');
-ok(R.start.x < R.start.line && R.start.th > 3 && R.start.sdf > 0.3, 'starts behind the blue starting line, facing the reef, clear of obstacles');
+ok(Math.abs(R.start.x - R.start.line) <= R.start.ext + 0.0254 && R.start.th > 3 && R.start.sdf > 0.3, 'starts with its bumpers on the blue starting line (LEAVE needs a move), facing the reef, clear of obstacles ' + JSON.stringify(R.start));
 ok(R.reefC && R.reefHit && R.reefHit.dist > 0.9 && R.reefHit.dist < 1.6 && R.reefHit.sdf > 0.3, 'REEF stops the robot after it drives up to it (started 3 m away) ' + JSON.stringify(R.reefHit));
 ok(R.wallHit.end[0] > 0.3 && R.wallHit.end[0] < 1.0 && R.wallHit.sdf > 0.3, 'alliance wall stops the robot after it drives up to it (started at x = 3 m) ' + JSON.stringify(R.wallHit));
 ok(R.stepMs <= R0.stepMs * 1.10 + 0.5, `REEFSCAPE physics step within 10% of REBUILT (${R.stepMs} vs ${R0.stepMs} ms per simulated s)`);

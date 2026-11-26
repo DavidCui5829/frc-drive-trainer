@@ -87,6 +87,16 @@ run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot c
 run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
 run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid
 run tests/glcontextloss.mjs "$D"   # WebGL context loss mid-frame: no throw, loop keeps running, redraws after restore
+unit tests/reef_ss.test.mjs || fail=1      # REEFSCAPE M3 (node): 2910 state machine, joints, wrist no-wrap, release gate
+unit tests/reef_score.test.mjs || fail=1   # REEFSCAPE M3 (node): scoring volumes, algae blocking, branch locking, tally, RPs
+unit tests/reef_hooks.test.mjs || fail=1   # REEFSCAPE M3 (node): every hook guarded, REBUILT key/button/settings tables as on main
+run tests/reef_ss.mjs "$D"         # REEFSCAPE M3: pickup, lost pull, drive multiplier, station feed
+run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
+run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
+run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, controller; REBUILT controller unchanged
+run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn effector vs hold pose, climb lift
+run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture recorded from main
+# run tests/reef_perf.mjs "$D"     # REEFSCAPE M3 cost vs REBUILT: run alone on a quiet machine, after the suite
 for r in 5829 9995 mk5n; do for f in rebuilt practice; do run tests/full.mjs "$D" $r $f; done; done
 run tests/intk.mjs "$D" 5829
 run tests/intk.mjs "$D" 9995

@@ -1093,7 +1093,7 @@ const ROBOTS={
       ferryRpm:[[2,1065],[2.5,1240],[3,1400],[4,1680],[5,1930],[6,2160],[7,2375],[8,2575],[9,2770],[10,2955]]}}};
 function robotUsesCad(p){return p.kind==='none'&&(!p.model||p.model==='mk5n_base');}
 Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
-let RP=ROBOTS[S.robot]||ROBOTS['5829'];
+/*reef-hook*/if(FM==='reefscape')Object.assign(ROBOTS,reefRobots());let RP=FM==='reefscape'?(ROBOTS[S.reefRobot]||ROBOTS['2910r']):(ROBOTS[S.robot]||ROBOTS['5829']);
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
 if(!S._arenaOff){S.arena=false;S._arenaOff=1;saveS();}   // the crowd / staff / big screen are off by default (heavy on slower computers); turned on again in Settings
 if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS['5829'];S.mass=P0.mass;S.moi=P0.moi;S._mv=2;saveS();}
@@ -1707,7 +1707,7 @@ function spawnPlayer(){
   player.x=red?L-(FM==='rebuilt'?2.1:1.3):(FM==='rebuilt'?2.1:1.3);player.y=W/2;player.th=red?Math.PI:0;
   // free drive and practice matches start where the driver set it (matches always on the ROBOT STARTING LINE, G303)
   if(FM==='rebuilt'&&mode==='free'){const p=startPose(match.on);player.x=ax(p.x);player.y=ay(p.y);player.th=wrapPi(p.th+(red?Math.PI:0));}
-  if(FM==='reefscape'){const p=reefStartPose(red,player);player.x=p.x;player.y=p.y;player.th=p.th;}
+  /*reef-hook*/if(FM==='reefscape'){const p=reefStartPose(red,player);player.x=p.x;player.y=p.y;player.th=p.th;reefSSReset();}
   player.vx=player.vy=player.w=0;player.offset=0;
   for(const md of player.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.measV=md.wr=0;md.vcmd=0;}
   player.hn=0;
@@ -2853,6 +2853,7 @@ function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
 function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;if(match.startSnd){match.startSnd=false;matchSnd(['a_start']);}match.t-=dt;
+  /*reef-hook*/if(FM==='reefscape'){reefMatchTick(dt);return;}
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
   if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(simRandom()<0.5?'red':'blue');
@@ -4062,14 +4063,15 @@ function kbRamp(kb,tgt,dt){const t=Math.max(0,dt);for(const k of ['lx','ly','rx'
 const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'KeyE',intake:'ShiftLeft',shoot:'Space',eject:'KeyO',retract:'KeyG',brake:'KeyX',slow:'KeyZ',seed:'KeyF',reset:'KeyR',view:'KeyC',flip:'KeyV',pause:'KeyP',hideUI:'KeyU'};
 const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
   ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['flip','Chase view: turn 180° (driving turns with it)'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
-const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
+/*reef-hook:alias*/const KEYDEF_A=FM==='reefscape'?REEF_KEYDEF:KEYDEF,KEYS_K=FM==='reefscape'?'keysReef':'keys';   // REEFSCAPE keeps its own layout and its own saved keys
+/*reef-hook:alias*/const kbCode=a=>(S[KEYS_K]&&S[KEYS_K][a])||KEYDEF_A[a],kdA=a=>codes.has(kbCode(a));
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
-const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
+const kAlt=c=>codes.has(c)&&!Object.keys(/*reef-hook:alias*/KEYDEF_A).some(a=>kbCode(a)===c);
 function keyName(c){if(!c)return '—';if(/^Mouse\d$/.test(c))return MOUSE_NAMES[+c[5]]||'Mouse '+(+c[5]+1);const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
   return m[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');}
 const MOUSE_NAMES=['Left click','Middle click','Right click','Mouse back','Mouse forward'];
 // mouse buttons bind like keys: code 'Mouse0'..'Mouse4' (left, middle, right, back, forward) in the same held-codes set
-const kbBound=c=>Object.keys(KEYDEF).some(a=>kbCode(a)===c);
+const kbBound=c=>Object.keys(/*reef-hook:alias*/KEYDEF_A).some(a=>kbCode(a)===c);
 const kb={lx:0,ly:0,rx:0};
 let pad={on:false,blocked:false,id:''}, prevBtn=[], helpOpen=false, paused=false, menuOpen=true, menuStarted=false;
 addEventListener('keydown',e=>{
@@ -4082,7 +4084,7 @@ addEventListener('keydown',e=>{
   if(settingsOpen()){if(k==='escape')closeSettings();return;}
   if(pmOpen){pauseKey(e,k);return;}
   if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
-  const ec=e.code;
+  const ec=e.code;/*reef-hook*/if(FM==='reefscape')reefKeyLatch(ec);
   if(codeAction(ec)){}
   else if(k==='\\'&&SPLIT&&!SPLIT.online&&SPLIT.c[1]){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
   else if(k==='h')helpOpen?closeHelp():openHelp();
@@ -4121,14 +4123,15 @@ function pollInput(dt,controlsOnly=false){
     const ax=gp.axes;const glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;
     if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed);
-    a=a||bt(0);b=bt(1);
-    const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;RS.want=av(6)>0.3||kIntake();RS.shoot=av(7)>0.3||kShoot();RS.eject=bt(5)||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
+    /*reef-hook*/if(FM==='reefscape')a=a||reefPadHeld(gp,'brake');else{a=a||bt(0);b=bt(1);}   // REEFSCAPE: buttons from S.padReef (A/B/X/Y are L1-L4)
+    const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;/*reef-hook*/RS.want=(FM==='reefscape'?reefPadHeld(gp,'intake'):av(6)>0.3)||kIntake();RS.shoot=(FM==='reefscape'?reefPadHeld(gp,'shoot'):av(7)>0.3)||kShoot();RS.eject=(FM!=='reefscape'&&bt(5))||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
     if(!controlsOnly){
       const edge=i=>bt(i)&&!prevBtn[mb(i)];
       if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
       else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
       else if(menuOpen)menuPad(edge);
       else if(pmOpen)pausePad(edge);
+      /*reef-hook*/else if(FM==='reefscape')reefPadEdges(edge);
       else{
         if(edge(4)&&!hasMech())seed();
         if(edge(2))userResetAll();
@@ -4149,6 +4152,7 @@ function pollInput(dt,controlsOnly=false){
   if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
+  /*reef-hook*/if(FM==='reefscape')stick.rb=reefPadCapture(gp)||(pmOpen||menuOpen&&!window.__ap)?0:reefPoll(gp);   // superstructure buttons as level bits
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
 /* preload AUTO: back straight off the starting line (out of the trench lane if it starts under the trench) until the
@@ -4730,7 +4734,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape')reefControl(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -5491,7 +5495,7 @@ function drawDash(t,d){const g=t.userData.c.getContext('2d'),W2=512,H2=320;d=d||
   if(d.x!=null){const px=14+(L-d.x)/L*178,py=132-(W-d.y)/W*82;g.save();g.translate(px,py);g.rotate(-d.th-Math.PI);   // the field image has red on the left: the field turned 180 degrees from the sim's blue-origin frame
 g.fillStyle='#f5f5f5';g.fillRect(-5,-4,10,8);g.fillStyle='#ff9f1c';g.fillRect(3,-4,2,8);g.restore();}
   const bool=(x,y,title,on,cOn)=>{tile(x,y,62,46,title);g.fillStyle=on?cOn:'#ff7a29';g.fillRect(x+6,y+16,50,24);};
-  if(FM==='reefscape'){tile(204,34,128,98,'Mechanisms');g.fillStyle='#e8eaee';g.font='700 13px sans-serif';g.textAlign='center';g.fillText('Drive base only',268,88);}
+  if(FM==='reefscape'){tile(204,34,128,98,'Mechanisms');g.fillStyle='#e8eaee';g.font='700 13px sans-serif';g.textAlign='center';g.fillText(RP.ss?'Elevator · arm':'Drive base only',268,88);}
   else{bool(204,34,'Has Fuel',d.fuel>0,'#36c25b');bool(270,34,'Shooter Ready',!!d.ready,'#36c25b');bool(204,86,'Intake Down',!!d.intake,'#36c25b');
   tile(270,86,62,46,'Fuel Held');g.fillStyle='#e8eaee';g.font='700 22px sans-serif';g.textAlign='center';g.fillText(d.fuel!=null?String(d.fuel):'-1.0',301,122);}
   for(const [x,ttl] of [[338,'Limelight-front'],[424,'Limelight-back']]){tile(x,34,82,98,ttl);const gr=g.createLinearGradient(x,45,x+82,132);gr.addColorStop(0,'#1a1c22');gr.addColorStop(1,'#353944');g.fillStyle=gr;g.fillRect(x+4,48,74,80);}
@@ -6204,7 +6208,7 @@ function updateHud(now){pinHud();
   $('teamName').textContent=(RP&&RP.team)||S.team||'5829';
   const l=document.querySelector('#score .side.l');l.style.background=S.alliance==='red'?'var(--red)':'var(--blue)';
   if(match.on){$('clock').textContent=fmtClock(match.t);}
-  if(mode==='free'){if(!match.on)$('clock').textContent='0:00';{const ph=hubPhase();$('modeLbl').textContent=match.on?(match.over?'Match over':(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive';$('modeLbl').style.color=match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'';}if(FM==='rebuilt'){$('scoreL').textContent=String(GAME.score[ownAl()]);$('scoreR').textContent=hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']);$('scoreRLbl').textContent=hasMech()?'fuel in robot':'other alliance';}else if(FM==='reefscape'){$('scoreL').textContent='—';$('scoreR').textContent='—';$('scoreRLbl').textContent='no scoring yet';}else{$('scoreL').textContent=balls.length?String(countPiecesInZone()):'0';$('scoreR').textContent='—';$('scoreRLbl').textContent=balls.length?'pieces in hubs':'';}}
+  if(mode==='free'){if(!match.on)$('clock').textContent='0:00';{const ph=hubPhase();$('modeLbl').textContent=match.on?(match.over?'Match over':(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive';$('modeLbl').style.color=match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'';}if(FM==='rebuilt'){$('scoreL').textContent=String(GAME.score[ownAl()]);$('scoreR').textContent=hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']);$('scoreRLbl').textContent=hasMech()?'fuel in robot':'other alliance';}/*reef-hook*/else if(FM==='reefscape')reefHud();else{$('scoreL').textContent=balls.length?String(countPiecesInZone()):'0';$('scoreR').textContent='—';$('scoreRLbl').textContent=balls.length?'pieces in hubs':'';}}
   else if(mode==='targets'){const T=targetState;if(!match.on)$('clock').textContent=fmtClock(T.t,true);$('modeLbl').textContent='Target drill';$('scoreL').textContent=T.i+'/'+(T.list.length||10);$('scoreR').textContent=BEST.targets!==null?BEST.targets.toFixed(2):'—';$('scoreRLbl').textContent='Best s/tgt';}
   else if(mode==='aim'){const A=aimState;if(!match.on)$('clock').textContent=fmtClock(A.t,true);$('modeLbl').textContent='Aim on the move';$('scoreL').textContent=A.i+'/16';$('scoreR').textContent=A.moveT>0?(100*A.aimT/A.moveT).toFixed(0)+'%':'—';$('scoreRLbl').textContent='aimed';}
   else if(mode==='snaps'){const N=snapState;if(!match.on)$('clock').textContent=fmtClock(N.tt,true);$('modeLbl').textContent='Heading snaps';$('scoreL').textContent=N.i+'/12';$('scoreR').textContent=BEST.snaps!=null?BEST.snaps.toFixed(2):'—';$('scoreRLbl').textContent='Best s/snap';}
@@ -6337,7 +6341,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
-  if(FM==='reefscape')reefDraw();
+  /*reef-hook*/if(FM==='reefscape'){reefDraw();reefDrawRobots();}
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);tmpV.copy(fp(...o._drawWorld));tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
@@ -6458,7 +6462,8 @@ function userResetAll(){if(netRoomOn()){toast('No reset in online rooms');return
 function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
 function toggleUI(force){const off=force!==undefined?force:!document.body.classList.contains('ui-off');document.body.classList.toggle('ui-off',off);S.uiOff=off;saveS();}
 $('b-ui').onclick=()=>toggleUI(true);$('uiShow').onclick=()=>toggleUI(false);if(S.uiOff)document.body.classList.add('ui-off');
-function togglePause(){if(pmOpen){closePause();return;}paused=!paused;$('pausedTag').hidden=!paused;}
+function togglePause(){if(pmOpen){closePause();return;}paused=!paused;/*reef-hook*/if(FM==='reefscape')REEF_TAP=0;   // no level or climb tap saved up across a pause
+$('pausedTag').hidden=!paused;}
 /* in-game pause menu (Esc / Menu button): stops the game where it is (single player and splitscreen; online the game keeps
    running for everyone else, so your robot just stops taking input) and offers the few things you want mid-game, instead of
    dropping you on the main menu */
@@ -6499,7 +6504,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;/*reef-hook*/match.t=FM==='rebuilt'?20:FM==='reefscape'?15:135;match.phase=FM==='rebuilt'||FM==='reefscape'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;/*reef-hook*/if(FM==='reefscape')reefMatchStart();else if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>userResetAll();
@@ -6516,9 +6521,9 @@ let mScreen='home';const mStack=[];let robSel=null,rotHold=0,startDirty=false;
 const RINFO={'5829':{num:'5829',name:'Goldfire 4',loc:'awtybots · Goldfire4-Rookie robot code',tags:['Aims with the chassis','Adjustable hood','4 lanes','Slapdown intake','Sliding hopper','Ferries 2–10 m']},
   '9995':{num:'9995',name:'Kraken (Offseason)',loc:'awtybots · Offseason-Kraken NTX robot code',tags:['Turret','Adjustable hood','Shoots on the move','Rack-and-pinion intake','Ferries 1–13 m']},
   mk5n:{num:'MK5n',name:'Drive base',loc:'SDS MK5n R2 · Kraken X60 + X44',tags:['Drive base only','TunerConstants','SysId-fitted']}};
-const ROSTER=['5829','9995','mk5n'];
-if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
-const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
+/*reef-hook*/if(FM==='reefscape')Object.assign(RINFO,REEF_RINFO);const ROSTER=FM==='reefscape'?REEF_ROSTER.slice():['5829','9995','mk5n'];
+/*reef-hook*/if(window.robotImportMenu&&!(FM==='reefscape'))robotImportMenu(RINFO,ROSTER);   // REEFSCAPE lists only robots with a 2025 superstructure, plus the drive base
+/*reef-hook*/const rkey=()=>FM==='reefscape'?(ROBOTS[S.reefRobot]?S.reefRobot:'2910r'):ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
   const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
@@ -6605,7 +6610,7 @@ function swapRobot(k,cb){const P=ROBOTS[k];if(!P)return;
   if(!FMAP.ready||!MODS3D||(robotUsesCad(P)?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
   if(SPLIT)endSplit();
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
-  S.robot=k;S.mass=P.mass;S.moi=P.moi;saveS();
+  /*reef-hook*/if(FM==='reefscape')S.reefRobot=k;else{S.robot=k;S.mass=P.mass;S.moi=P.moi;}saveS();
   RP=P;ROBOT3D=model;CAD=cad;RS=JSON.parse(RS_TPL);applyNet();
   player=makeBot(true);rebuildRobots();rebuildSDFs();buildGhost();resetMech();
   spawnPlayer();
@@ -6718,8 +6723,8 @@ if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)
 function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
 function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
-  if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
-  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
+  if(setTab==='keyboard'||setTab==='controller'){/*reef-hook:alias*/S[KEYS_K]=null;/*reef-hook*/if(FM==='reefscape')S.padReef=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
+  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','reefRobot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
@@ -6772,10 +6777,11 @@ const SCHEMA=[
   {g:'Buttons',tab:'controller'},
   {k:'_padmap',t:'padmap'},
 ];
+/*reef-hook*/if(FM==='reefscape')reefSchema(SCHEMA);   // REEFSCAPE rows (edited in place once: FM never changes on a page)
 let setTab='general',rebindA=null;
 // REEFSCAPE pages: REBUILT-only rows left out, and hints that say what applies on this field (SCHEMA itself is shared)
 const REEF_SKIP=new Set(['fuelCount','autoMode','autoAlign']);
-const REEF_HINT={field:'Opened with ?game=reefscape. A game switcher is coming.',robot:'On REEFSCAPE every robot drives as its drive base; 5829 and 9995 mechanisms work on REBUILT. REEFSCAPE robots come with scoring.',
+const REEF_HINT={field:'Opened with ?game=reefscape. A game switcher is coming.',robot:'REEFSCAPE robots: 2910 (arm on a 2-stage elevator) and the MK5n drive base.',
   defLevel:'An AI defender. REEFSCAPE defense rules come with scoring.'};
 const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
@@ -6824,9 +6830,9 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
       h+=`<div class="sx-row">${lab(f,sub)}<div class="sx-ctl"><div class="sx-box sx-cyc" id="${id}"><button data-d="-1" aria-label="Previous">‹</button><span data-d="1">${esc(o[i][1])}</span><button data-d="1" aria-label="Next">›</button></div></div></div>`;}
     else if(f.t==='text')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><input class="sx-txt" type="text" id="${id}" value="${esc(v==null?'':v)}" maxlength="${f.max||5}"${f.max>5?' style="width:240px"':''}></div></div>`;
     else if(f.t==='action')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><button class="sx-act" id="${id}">${esc(f.b)}</button></div></div>`;
-    else if(f.t==='keys'){let first=true;for(const [a,l] of KEYLAB){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;if(RF&&a==='Mechanisms')h+=`<div class="sx-row"><div class="sx-lab"><small>REEFSCAPE mechanisms come later; these keys do nothing on this field yet.</small></div></div>`;}first=false;continue;}
+    else if(f.t==='keys'){let first=true;for(const [a,l] of (/*reef-hook*/FM==='reefscape'?REEF_KEYLAB:KEYLAB)){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;if(RF&&a==='Mechanisms')h+=`<div class="sx-row"><div class="sx-lab"><small>The 2910 arm's buttons, in MoSimulator's layout. The MK5n drive base has no mechanism.</small></div></div>`;}first=false;continue;}
         h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key or mouse button…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
-    else if(f.t==='padmap')h+=(RF?`<div class="sx-row"><div class="sx-lab"><small>REEFSCAPE mechanisms come later: RT, LT and RB do nothing on this field yet; LB resets heading on the drive base.</small></div></div>`:'')+`<div class="sx-map">${PADMAP.map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
+    else if(f.t==='padmap')h+=(RF?`<div class="sx-row"><div class="sx-lab"><small>Click an action, then press a controller button. Two actions can share a button: Stow and Climb both use D-pad ↓ and the robot's state decides.</small></div></div>`+reefPadRows()+`</div><div class="sx-gh"><span>Sticks</span></div><div class="sx-card">`:'')+`<div class="sx-map">${(/*reef-hook*/FM==='reefscape'?REEF_PADMAP:PADMAP).map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
   }
   close();
   h+=`<div class="sx-note"><span>${RF&&setTab==='general'?'Robot and match options. Changing the robot reloads the sim.':TAB_NOTE[setTab]}</span><span>Changes save automatically.</span></div>`;
@@ -6838,19 +6844,20 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
       el.querySelector('span').textContent=o[i][1];setVal(f,f.t==='device'?o[i][0]:o[i][0]);});
     else if(f.t==='text')el.addEventListener('change',()=>setVal(f,el.value));
     else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};}
-  body.querySelectorAll('.sx-key').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;buildSettings();});
+  body.querySelectorAll('.sx-key:not(.sx-pad)').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;buildSettings();});
+  /*reef-hook*/if(FM==='reefscape')body.querySelectorAll('.sx-pad').forEach(b=>b.onclick=()=>reefPadWait(b.dataset.pact));
 }
-function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
+function keyHints(){/*reef-hook*/if(FM==='reefscape')return reefKeyHints();const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const RF=FM==='reefscape',base=RF?`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn`:`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
   $('hintKeys').innerHTML=`Keys: ${base}${RF?'':` · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract`} · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
   $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;}
 function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
 function settingsOpen(){return $('drawer').classList.contains('open');}
-function openSettings(tab){if(tab)setTab=tab;rebindA=null;buildSettings();$('drawer').classList.add('open');}
-function closeSettings(){rebindA=null;$('drawer').classList.remove('open');}
+function openSettings(tab){if(tab)setTab=tab;rebindA=null;REEF_PCAP=null;buildSettings();$('drawer').classList.add('open');}
+function closeSettings(){rebindA=null;REEF_PCAP=null;$('drawer').classList.remove('open');}
 // key capture for rebinding runs before every other key handler
 addEventListener('keydown',e=>{if(!rebindA||!settingsOpen())return;e.preventDefault();e.stopImmediatePropagation();
-  if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();}
+  if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},/*reef-hook:alias*/KEYDEF_A,S[KEYS_K]||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S[KEYS_K]=K;saveS();}
   rebindA=null;buildSettings();keyHints();},true);
 // ...and with the mouse: any button binds, except a left click on the waiting button itself (that cancels, as before)
 const rebindMouseButtons=new Set();
@@ -6858,7 +6865,7 @@ addEventListener('mousedown',e=>{
   rebindMouseButtons.delete(e.button);
   if(!rebindA||!settingsOpen())return;if(e.button===0&&e.target&&e.target.closest&&e.target.closest('.sx-key.wait'))return;
   rebindMouseButtons.add(e.button);
-  e.preventDefault();e.stopImmediatePropagation();const a=rebindA,c='Mouse'+e.button,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();
+  e.preventDefault();e.stopImmediatePropagation();const a=rebindA,c='Mouse'+e.button,K=Object.assign({},/*reef-hook:alias*/KEYDEF_A,S[KEYS_K]||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S[KEYS_K]=K;saveS();
   rebindA=null;buildSettings();keyHints();},true);
 // Suppress events from the captured press until a fresh press of that button, even if there was no trailing click.
 for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev,e=>{
@@ -6866,36 +6873,38 @@ for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev
   e.preventDefault();e.stopImmediatePropagation();
 },true);
 keyHints();applyHud();
-document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;buildSettings();$('setBody').scrollTop=0;});
+document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;REEF_PCAP=null;buildSettings();$('setBody').scrollTop=0;});
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
-$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base')+(FM==='reefscape'&&RP.kind!=='none'?' (drive base only on REEFSCAPE)':'')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':FM==='reefscape'?'the official 2025 REEFSCAPE field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event.'+(FM==='reefscape'?' Change robot under Settings.':' Change robot or field under Settings.');
+$('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.ss?esc(RP.name):RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base')+(FM==='reefscape'&&RP.kind!=='none'?' (drive base only on REEFSCAPE)':'')+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on '+(FM==='rebuilt'?'the official 2026 REBUILT field':FM==='reefscape'?'the official 2025 REEFSCAPE field':'a generic practice field')+'. You stand behind the blue driver station glass, just like at an event.'+(FM==='reefscape'?' Change robot under Settings.':' Change robot or field under Settings.');
 // REEFSCAPE pages (?game=reefscape): honest labels and "not in REEFSCAPE yet" states for the REBUILT-only parts of the page.
 // REBUILT and practice pages never run this; the ids the tests and the menu modules use all stay in the DOM.
 if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=document.createElement('div');d.className='mhint';if(id)d.id=id;d.textContent=t;return d;};
   // start picker: no drag placement (the REEF module puts the robot behind its starting line, by station)
   {const t=q('#startPicker .widget-title span');if(t)t.textContent=GAME_LBL.year+' '+GAME_LBL.name;}
   $('startMap').hidden=true;$('spReset').hidden=true;
-  {const r=$('startRule'),hint=r.parentElement;hint.replaceChildren(r);r.textContent='You start behind your alliance\'s ROBOT STARTING LINE, lined up with your driver station. Station buttons pick the spot.';}
-  // practice setup: a 2:15 teleop match, no AUTO yet, no ranked runs
-  {const b=q('#spMode [data-m=match]');if(b)b.textContent='Practice match · 2:15';}
-  {const w=q('.auto-widget .widget-body');if(w){const a=$('spAuto');a.hidden=true;w.replaceChildren(...w.querySelectorAll(':scope>.mlab'),note(null,'AUTO comes to REEFSCAPE later. Matches start in teleop.'),a);}}
+  {const r=$('startRule'),hint=r.parentElement;hint.replaceChildren(r);r.textContent='You start on your alliance\'s ROBOT STARTING LINE, lined up with your driver station. Station buttons pick the spot.';}
+  // practice setup: a 2:30 match (you drive AUTO yourself), no ranked runs
+  {const b=q('#spMode [data-m=match]');if(b)b.textContent='Practice match · 2:30';}
+  {const w=q('.auto-widget .widget-body');if(w){const a=$('spAuto');a.hidden=true;w.replaceChildren(...w.querySelectorAll(':scope>.mlab'),note(null,'AUTO is 0:15 and you drive it yourself: REEFSCAPE autos come later.'),a);}}
   {const h=$('spView')&&$('spView').nextElementSibling;if(h&&h.classList.contains('mhint'))h.hidden=true;}
   // drills and the training plan are REBUILT drills
   for(const id of ['m-targets','m-gates','m-aim','m-snaps','m-cycles','m-calls']){const b=$(id);if(b){b.setAttribute('aria-disabled','true');b.title='Not in REEFSCAPE yet';}}{const b=$('b-plan');if(b)b.title='Not in REEFSCAPE yet';}
   // help card
   {const D=document.querySelectorAll('#help .cols dl');
     for(const dl of [D[0],D[1]])if(dl)for(const dd of dl.querySelectorAll('dd'))if(/^(Intake|Shoot|Outtake|Retract)/.test(dd.textContent))dd.textContent=/\(team robots\)/.test(dd.textContent)?dd.textContent.replace('(team robots)','(REBUILT robots)'):dd.textContent+' (REBUILT robots)';
-    if(D[2])D[2].innerHTML='<dt>Free</dt><dd>Drive the 2025 field; coral and algae move when you push them. Matches are 2:15 of teleop.</dd><dt>Drills</dt><dd>Not in REEFSCAPE yet.</dd>';}
+    if(D[2])D[2].innerHTML='<dt>Free</dt><dd>Drive the 2025 field and score with the 2910 arm. Matches are 0:15 AUTO and 2:15 TELEOP, scored as in the 2025 manual.</dd><dt>Drills</dt><dd>Not in REEFSCAPE yet.</dd>';}
   // rules, leaderboard, robots
-  {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>REEFSCAPE rules and scoring come with scoring support. For now: free drive and 2:15 teleop-only matches; robots start behind the ROBOT STARTING LINE.</p>';}
+  {const r=q('#scr-rules .rules');if(r)r.innerHTML='<p>Scoring follows the 2025 game manual: coral on the branches (L2 to L4) and in the trough (L1), algae in the processor and the net, LEAVE in AUTO, PARK and the DEEP CAGE climb. A coral touching algae does not count. Robots start on the ROBOT STARTING LINE. No fouls are simulated, and every cage is a deep cage here.</p>';}
   $('lbNote').before(note('lbReefNote','REEFSCAPE runs are not ranked yet. These boards are for REBUILT.'));
-  {const t='On REEFSCAPE every robot drives as its drive base. REEFSCAPE robots (2910, 9128) arrive with scoring.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','On REEFSCAPE every robot drives as its drive base. 5829 and 9995 mechanisms work on REBUILT.'));}
+  {const t='REEFSCAPE robots: 2910 (arm on a 2-stage elevator, drawn as a placeholder arm) and the MK5n drive base. 9128 arrives later.',m=q('#scr-robots .mrob');if(m)m.before(note('rReefNote',t));$('spPrev').after(note('spReefNote',t));const g=q('#scr-multi .mpgrid');if(g)g.before(note('p12ReefNote','REEFSCAPE is singleplayer for now.'));}
   // autos: import, edit and download stay; running one needs the REBUILT field
   $('ppRun').textContent='Not in REEFSCAPE yet';$('ppRun').disabled=true;$('ppPick').appendChild(note('ppReefNote','Autos run on the REBUILT field for now.'));
   // results header
   {const g=q('#results .rs-game');if(g)g.textContent=GAME_LBL.name;}
+  // the paused tag names the REEFSCAPE pause key (P is L4 here)
+  {const t=$('pausedTag').querySelector('small');if(t)t.innerHTML='<kbd>'+esc(keyName(kbCode('pause')))+'</kbd> resume · <kbd>Esc</kbd> pause menu';}
 }
 $('modelTxt').innerHTML='Model: Kraken X60 drive at 6.027:1 on 2" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, battery sag and brownout at 6.75 V. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus. Sticks go through the usual FRC teleop drive: a round deadzone rescaled from its edge, then the stick response curve (Settings), into a CTRE field-centric request (discretized, desaturated, module flip and cosine scaling).';
 
@@ -6954,7 +6963,7 @@ function ctxSave(c){if(NETROOM?.inDraw)return;c.player=player;c.RS=RS;c.RP=RP;c.
 function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
-function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:FM==='reefscape'?'mk5n':'9995',P=ROBOTS[k];
+function startSplit(m){/*reef-hook*/if(FM==='reefscape'){toast('REEFSCAPE is singleplayer for now');return;}const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:FM==='reefscape'?'mk5n':'9995',P=ROBOTS[k];
   pvLoadAll();const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
   if(!FMAP.ready||!MODS3D||!model){toast('Loading player 2 robot…');setTimeout(()=>startSplit(m),400);return;}
   endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
@@ -6995,7 +7004,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
 function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the drivers in the same order (by id)
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
-    if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);}
+    if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape')reefControl(0.02);}
     else if(!NETROOM&&tick%8===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
@@ -7411,7 +7420,7 @@ function netSetFouls(on){if(ONL.role!=='host'||match.on&&!match.over)return;ONL.
 function netKick(id){if(ONL.role!=='host')return;for(const [conn,c] of ONL.conns){if(c.netId!==id||c===SPLIT.c[0]||c.ghost)continue;if(conn._cid){ONL.kicked.add(conn._cid);netRoomSave();}
     try{conn.send({t:'bye',why:'The host removed you from the room.'});}catch(e){}const name=c.name;setTimeout(()=>{try{conn.close();}catch(e){}netHostDrop(conn);},300);toast(name+' was removed from the room');return;}}
 // ---- the server's page for one room ----
-function netHostServer(code,relay,ws){if(FM==='reefscape'){console.warn('REEFSCAPE server rooms are not supported yet');return;}netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;
+function netHostServer(code,relay,ws){/*reef-hook*/if(FM==='reefscape'){console.warn('REEFSCAPE server rooms are not supported yet');toast('REEFSCAPE is singleplayer for now');return;}netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;
   try{sock=new WebSocket(relay);}catch(e){console.error('server relay',e);return;}sock.binaryType='arraybuffer';const conns=new Map();ONL.serverSock=sock;
   sock.onopen=()=>{netBegin('host');const A=SPLIT.c[0];A.ghost=true;A.name=S.driverName||'Server';ONL.code=code;netRoomRestore();spawnPlayer();ctxSave(A);netBgClock(true);closeMenu();netRoster();
     sock.send(JSON.stringify({t:'ready',code}));netServerPeer(code);
@@ -7455,7 +7464,7 @@ function netServerFor(code){const r=(typeof ROOMS!=='undefined'&&ROOMS.list||[])
 function netServerLinks(code,url){const direct=url.replace(/^http/,'ws')+'/ws?room='+code,links=[direct];
   if(/^https?:$/.test(location.protocol))links.push(location.origin.replace(/^http/,'ws')+'/api/room-link?code='+code);
   links.push('wss://5829-sim.pages.dev/api/room-link?code='+code);return [...new Set(links)];}
-function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const auto=!!ONL.autoHost;if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);
+function netJoinWs(code,url,re){/*reef-hook*/if(FM==='reefscape'){toast('REEFSCAPE is singleplayer for now');return;}(ONL.srvMap||(ONL.srvMap={}))[code]=url;const auto=!!ONL.autoHost;if(!re){ONL.retryUntil=0;ONL.retryCode='';}netLeave(true);ONL.pend='join';ONL.try=()=>netJoin(code);
   if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netUi();pvLoadAll();
   let ws,timer;const links=netServerLinks(code,url),conn=wsConn(b=>{if(ws&&ws.readyState===1)ws.send(b);});conn.serverRoom=true;ONL.host=conn;ONL.autoHost=auto&&!re;
   conn.shut=()=>{clearTimeout(timer);try{if(ws)ws.close();}catch(e){}};
@@ -8323,7 +8332,7 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;
   if(FM==='reefscape'){   // the .rs-game badge is set once at boot (REEFSCAPE block after buildSettings)
-    $('rsTab').innerHTML='<tr class="na"><td colspan="3">REEFSCAPE scoring is not in the trainer yet: this was a drive-only match</td></tr>'+(fp||fo?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'');}
+    /*reef-hook*/if(FM==='reefscape')$('rsTab').innerHTML=reefResultsRows();}
   else $('rsTab').innerHTML='<tr><th colspan="3">Auto</th></tr>'+row('Fuel','auto')+'<tr><th colspan="3">Teleop</th></tr>'+row('Fuel','tele')+(GAME.hpPts.blue||GAME.hpPts.red?row('Human player (in the fuel above)','hp'):'')+row('Inactive hub (0 pts)','dead')+
     (fp||fo?'<tr><th colspan="3">Fouls</th></tr>'+row('Foul points','foul'):'')+
     '<tr class="na"><td colspan="3">'+(fp||fo?'':'No fouls this match · ')+'Tower climbs are not simulated</td></tr>';
@@ -8529,9 +8538,9 @@ function simRelease(R,state){if(SIM_SNAPSHOT_ARENAS.has(state))(R.freeStates||(R
 // working lists between its steps (GLP: the fuel as the last step left it, read by fuel in the air), and the hub its lane timers
 function simRoots(){const r={GAME,HP,match,REF,CDOWN,AM,HUBDEACT,HUBWAS,SHIFT,HUB_LANE_T};
   if(SPLIT){ctxSave(CUR);for(const c of [...SPLIT.c].sort((a,b)=>(a.netId??a.i)-(b.netId??b.i))){const id=c.netId??c.i;r['player:'+id]=c.player;r['RS:'+id]=c.RS;r['battery:'+id]=c.battery;r['stick:'+id]=c.stick;}}
-  else Object.assign(r,{player,RS,battery,stick});return r;}
+  else Object.assign(r,{player,RS,battery,stick});/*reef-hook*/if(FM==='reefscape')Object.assign(r,{REEFP,REEF_GAME});return r;}
 const simLayout=()=>({field:FM,split:!!SPLIT,robots:(SPLIT?[...SPLIT.c].sort((a,b)=>a.netId-b.netId):[{S}]).map(c=>[c.netId??c.i??0,!!c.ghost,JSON.stringify(simConfigOf(c.S,!!SPLIT?.online))])});
-const simLists=()=>({GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
+const simLists=()=>(/*reef-hook*/FM==='reefscape'?{GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED,REEF_PINNED}:{GL,GLP,STK_O,STK_P,GAWK,GACTIVE,PINNED}),simTyped=()=>({GSTART,GCUR,GEND,GBITS});
 function simWriteState(out,seen,arena=null,layout=null){out.layout=layout||simLayout();out.roof=SPLIT?Object.fromEntries(SPLIT.c.map(c=>[c.netId??c.i,c.RS._roofP===c.RP])):{0:RS._roofP===RP};
   out.r=simClone(simRoots(),seen,arena);out.l=simClone(simLists(),seen,arena);out.t=simClone(simTyped(),seen,arena);out.hub=simClone(HUB_COLQ,seen,arena);
   out.gord=simClone(GORD,seen,arena);out.gkey=simClone(GKEY,seen,arena);out.balls=simClone(balls,seen,arena);
