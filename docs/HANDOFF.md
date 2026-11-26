@@ -1,3 +1,15 @@
+> **November 26 (Claude):** Three of the owner's four items for the day.
+(1) The robot editor checks the game's size rules for an imported robot (R102, R104-R107) from its CAD, frame measured from
+the bumpers' inner faces (5829: 109.2 in, its code's frame 108); the Size, Values and Test steps show them, the profile
+carries them, and the owner's review list has a Size rules column. A robot over a rule still drives.
+[Details](CAD_IMPORT.md#game-size-rules-r102-r104-r107).
+(2) Re-runs are 19% cheaper per frame and the slow batches 27% (same physics, hash `dd49bdf5` in every row): the intake
+sweep tests nearby robots' parts as boxes and its points in groups (it had been ~15% of a re-run).
+[Details](NETCODE_REWRITE.md#cheaper-re-runs-the-intake-sweep-tests-nearby-robots-parts-as-boxes-november-26-2026).
+(3) `rbsync` delays its joiners' links with a WebSocket proxy instead of a page route (open item 8): half the frozen frames
+at 40 ms, and every 80 ms run passes. [Details](NETCODE_REWRITE.md#rbsync-on-a-real-delayed-link-november-26-2026).
+The hood glitch (open item 3) is measured but not changed: the owner's description is needed to pick the fix.
+
 > **November 25 (Claude):** A rollback room could fall behind the clock for good when one driver's controls were always
 0.3-0.9 s late. This was a regression from the November 24 "twice the deadline" change: each wait stayed under 0.6 s, so
 nothing was filled. The extra wait is now a budget that comes back after 3 s on time, and the time the host is stopped
@@ -326,7 +338,15 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    as before. The real sites are HTTPS, so drivers were not affected.
 2. 9128 (fuel showing through solid sides): fixed generically (hopper fuel collides with every CAD part); needs the
    9128 CAD (stowed + moved GLB) to confirm on that robot.
-3. Hood glitch slamming into the trench with the hood up: deferred by the owner.
+3. Hood glitch slamming into the trench with the hood up: deferred by the owner, then asked for on 2026-11-26. Measured
+   that day (a raised hood driven into the trench lane at 60% and full speed, straight and at 20°; 5 ms samples): the
+   hood is a hard stop as designed (no bounce, 1-4 mm into the bar, from 4.3 m/s to rest within one sample); 5829 shooting
+   turns to aim while its hood is against the bar, which spins it ~6 rad/s for 50 ms on an angled hit and then levers it
+   back up to 36 cm at up to 1 m/s while the driver pushes forward; 9995's hood (on its turret, 20 cm off the centreline)
+   turns the robot 27-33° on a straight hit, and at full speed its hood does not tuck in time for the far trench (its team
+   code's 0.6 m lock, no lookahead, 40°/s hood: 1.6 cm into the bar, 6.6 rad/s). The stepShooter comment had the two locks
+   the wrong way round (5829's code defines a 0.8 m / 0.5 s lock but never uses it; 9995's tucks within 0.6 m): corrected,
+   comment only. Which of these the owner saw decides the fix; the physics was not changed.
 4. The test failures once listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable, robot2910
    capacity) all passed in the 2026-11-24 full run: 225 of 225 checks, on the calibration-worker build before it was
    merged with that day's `main`.
@@ -358,7 +378,8 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    show the same one and serve the same page (same build id). It used to count commits, which depends on the build
    machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.
 
-8. `tests/rbsync.mjs` delays each joiner's link with Playwright's `routeWebSocket` (`connectToServer`), which runs the
+8. Fixed 2026-11-26 (a WebSocket proxy in the test process; NETCODE_REWRITE "rbsync on a real delayed link"). Before:
+   `tests/rbsync.mjs` delayed each joiner's link with Playwright's `routeWebSocket` (`connectToServer`), which runs the
    connection to the server through the page: a message the page sends leaves only when its main thread is free (a real
    WebSocket sends at once). During a match a joiner's controls can wait up to one of its frames that way (25-100 ms
    frames here), so the link is slower than the delay it is set to. The clock bound no longer depends on it (2026-11-25:

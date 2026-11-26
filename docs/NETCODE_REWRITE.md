@@ -1385,3 +1385,56 @@ alone took 0.562 ms against the old copy's 0.783 ms (`snapshotclone-bench`). The
 What is left of it is the per-object work on real state: reading and writing each key (35%) and each pooled object's
 key-order check (18%). A copy generated per object shape (named instead of keyed property access) might save about 1% of
 a frame; not done.
+
+### rbsync on a real delayed link (November 26, 2026)
+
+`tests/rbsync.mjs` delayed each joiner's link with Playwright's `routeWebSocket` and `connectToServer`. That runs the
+connection to the server through the page, so a message the page sent left only when its main thread was free; a real
+WebSocket sends at once (measured: section above). During a match the joiner pages' frames take 25-100 ms here, so a
+joiner's controls also waited for the rest of its frame before the set delay even began. Each joiner's delay is now a
+WebSocket proxy in the test process (ports 8813, 8814): the page's own WebSocket connects to it, and every message is
+passed on after the same one-way delay and seeded, order-keeping jitter as before (`tests/support/ordered-delay.mjs`).
+
+Medians, the routed link against the proxy, runs alternating on this machine (frozen frames of about 2,000 per page):
+
+| Link | Runs passed | Frozen frames | Other robot's largest jump | Picture error, p95 | Replayed frames per second |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 40 ms each way, routed | 4 of 4 | 15.5 | 1.35 cm | 0.85 cm | 4.5 |
+| 40 ms each way, proxy | 4 of 4 | 7.5 | 1.5 cm | 0.6 cm | 4.1 |
+| 80 ms each way, routed | 2 of 3 | 36.5 | 7.4 cm | 8.7 cm | 11.45 |
+| 80 ms each way, proxy | 3 of 3 | 25.5 | 3.45 cm | 5.4 cm | 10.35 |
+| joiners busy 150 ms every ~4 s, routed (report only) | 2 of 2 | 30 | 3.5 cm | 1.45 cm | 5.25 |
+| joiners busy 150 ms every ~4 s, proxy (report only) | 2 of 2 | 18.5 | 3.65 cm | 0.75 cm | 4.65 |
+
+The routed run that failed broke the 8 cm bound on the other robot's largest one-frame jump (11.9 cm). Clocks were
+−4 to −9 ms (proxy) and −6 to −11 ms (routed), rewinds 1.55 a second in every row, and no host neutral fills in any run.
+The bounds are unchanged; the test now measures the link it is set to.
+
+### Cheaper re-runs: the intake sweep tests nearby robots' parts as boxes (November 26, 2026)
+
+`limitIntakeMotion` accepts an intake, hopper or pushout move only along a clear path. It tests the moving part's points
+at every 1 cm of travel against the field and the nearby robots' parts (`pointDepth`). The built-in robots' slapdown samples
+up to 4,000 points from its collision field, and its box shortcut (`clearBox` on the whole arm) was switched off whenever
+another robot was within reach: in a six-robot room every point was tested at every step. Profiled in
+`fuelstep-bench`'s room, the sweep (`pointDepth`, `depthAt`, `fieldPointDepth`, the grid reads) was about 15% of a re-run.
+
+Changes, with the same results:
+- `clearBox` also tests the nearby robots: the box, as a box in each robot's own frame, must miss every part (a point can
+  only be inside a part when the box overlaps it on all three axes, with pointDepth's strict bounds). The arm's box is
+  built whatever robots are near.
+- The swept points are kept in up to 32 groups (`intakeSweepGroups`: median splits along each group's longest side), and
+  each group's box is tested before its points. Same points and values; only their order changes, and neither the
+  deepest point nor whether a pose passes its limit depends on order.
+
+Checked: `node tests/fuelstep-bench.mjs dist HEAD shared` (the committed shared physics and fuel functions against these,
+alternating in one page) ended in the same state, hash `dd49bdf5`, in all 8 rows of two runs. Per simulated frame
+13.50 / 13.33 / 14.51 / 12.94 ms before, 11.42 / 10.62 / 11.17 / 10.66 after (median 13.4 → 10.9 ms, −19%); the 95th
+percentile replay batch 121.9 / 113.3 / 138.7 / 115.5 → 90.0 / 81.9 / 92.3 / 82.5 ms (median 118.7 → 86.3, −27%). A scratch
+comparison called the committed and the new `limitIntakeMotion` on 4,000 random states (another robot within 1.6 m in
+3,294, the move stopped in 1,216): the allowed fraction and every actuator value were the same. Profiled again, the
+sweep is about 2% of a re-run. `intakemotionlimit.test.mjs` and the intake tests pass.
+
+Still the largest costs: the fuel step (`stepBallsRebuilt`, 30%), the hopper step (14%; most of its own time is the
+pairwise loop over each hopper's fuel, which moves the balls as it goes, so skipping or reordering pairs would change
+results), the bumper outline against the field (`collideBotSDF`, 9%; already tile-bounded), the drive physics (`physBot`,
+9%) and the page's own math functions (`hypot` and trigonometry, 6%; they keep every browser on the same bits).
