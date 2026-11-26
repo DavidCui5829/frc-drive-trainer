@@ -18,6 +18,7 @@
 //   checkpoints of a page's first checksum mismatch, to compare as text).
 import pw from 'playwright';
 import {orderedDelay} from './support/ordered-delay.mjs';
+import {createRequire} from 'node:module';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -30,6 +31,23 @@ const site=http.createServer((q,r)=>{const p=new URL(q.url,'http://x').pathname,
   if(!f.startsWith(DIST)||!fs.existsSync(f)||!fs.statSync(f).isFile()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 await new Promise(ok=>site.listen(8811,'127.0.0.1',ok));
 const SITE='http://127.0.0.1:8811',RELAY='http://127.0.0.1:8812';
+const {WebSocketServer,WebSocket}=createRequire(new URL('../server/package.json',import.meta.url))('ws');
+// Each joiner's delayed link: a WebSocket proxy in this process (ports 8813, 8814, ...) that the page's own WebSocket connects
+// to, passing every message on after the one-way delay plus ordered jitter. Until 2026-11-26 the delay was a Playwright
+// routeWebSocket route, which runs the connection to the server through the page: a message the page sent left only when
+// its main thread was free (a real WebSocket sends at once), so a joiner's controls also waited for the rest of its frame.
+let nextLinkPort=8813;const links=[];
+async function delayedLink(oneWay,up,down){const port=nextLinkPort++,wss=new WebSocketServer({host:'127.0.0.1',port});
+  await new Promise((ok,fail)=>{wss.once('listening',ok);wss.once('error',e=>fail(Error('port '+port+' for a delayed link: '+e.message)));});links.push(wss);
+  wss.on('connection',(page,req)=>{const host=new WebSocket('ws://127.0.0.1:8812'+req.url),early=[];let live=true,nextUp=0,nextDown=0;
+    const toHost=orderedDelay(m=>{if(host.readyState===WebSocket.OPEN)host.send(m[0],{binary:m[1]});else early.push(m);},()=>live),
+      toPage=orderedDelay(m=>{if(page.readyState===WebSocket.OPEN)page.send(m[0],{binary:m[1]});},()=>live);
+    host.on('open',()=>{for(const m of early.splice(0))host.send(m[0],{binary:m[1]});});
+    page.on('message',(d,bin)=>{nextUp=Math.max(nextUp,performance.now()+oneWay+up()*JIT);toHost(nextUp,[d,bin]);});
+    host.on('message',(d,bin)=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,[d,bin]);});
+    const shut=()=>{if(!live)return;live=false;try{page.close();}catch(e){}try{host.close();}catch(e){}};
+    for(const s of [page,host]){s.on('close',shut);s.on('error',shut);}});
+  return 'http://127.0.0.1:'+port;}
 // A server room left running by an interrupted earlier run would answer instead of this run's (with an older build).
 try{await fetch(RELAY+'/status');console.log('FAIL port 8812 is already in use (a server room left by an earlier run?): stop it first');process.exit(1);}catch(e){}
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8812',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Sync test'},stdio:['ignore','pipe','pipe']});
@@ -54,25 +72,21 @@ async function player(name,robot,alliance,oneWay,seed,eng='chromium'){const ctx=
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
   // Ordered delay (a WebSocket never reorders): each message leaves no earlier than the one before it.
   const up=rng(seed),down=rng(seed+7);
-  if(oneWay>0||JIT>0)await p.routeWebSocket('ws://127.0.0.1:8812/**',socket=>{const host=socket.connectToServer();let live=true,nextUp=0,nextDown=0;
-    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);
-    socket.onMessage(m=>{nextUp=Math.max(nextUp,performance.now()+oneWay+up()*JIT);toHost(nextUp,m);});
-    host.onMessage(m=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,m);});
-    socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
+  if(oneWay>0||JIT>0)p.link=await delayedLink(oneWay,up,down);
   await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
   // No drawing, in the lobby as in the match (set again below): drawn in software here (SwiftShader), a lobby frame held the
   // page's main thread ~235 ms for ~7 ms of the page's own work (4-5 frames a second, measured 2026-11-25). The delayed link
-  // below sends a page's messages only when the page is free, so every ping before the match was held up by part of such a
-  // frame, and the joiner's start clock came from lopsided round trips (40-92 ms off in about half the runs, on every build
-  // since the clock bound came in). A computer with a graphics card draws in a few ms.
+  // was then a route through the page, which sent a page's messages only when the page was free, so every ping before the
+  // match was held up by part of such a frame, and the joiner's start clock came from lopsided round trips (40-92 ms off in
+  // about half the runs, on every build since the clock bound came in). A computer with a graphics card draws in a few ms.
   await p.evaluate(()=>{window.__noDraw=1;});return p;}
 const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;
 const P=[await player('P0','5829','blue',ONE,11,ENGINES[0]),await player('P1','9995','red',ONE1,23,ENGINES[1]||ENGINES[0])];
 if(process.env.RB_ENGINES)console.log('joiners',JSON.stringify(await Promise.all(P.map(p=>p.evaluate(()=>({engine:SIM_ENGINE,math:window.SIM_MATH,ua:navigator.userAgent.slice(-28)}))))));
-for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
+for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,p.link||RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
 // Let the game's own ping estimate settle the way it would in a lobby before anyone presses start.
 await P[0].waitForTimeout(4000);
 for(const p of P)await p.evaluate(()=>{const recv0=window.netRoomClientData;window.netRoomClientData=d=>{if(d.t==='rbGo')window.__go={recv:performance.timeOrigin+performance.now(),ht:d.ht,start:d.start,rtt:ONL.rtt};return recv0(d);};});
@@ -187,7 +201,7 @@ if(process.env.RB_HOSTDIAG==='1')console.log('HOST OVERRIDE SENDS [t, rv, id, to
 if(process.env.RB_HOSTDIAG==='1')console.log('HOST WARM',JSON.stringify(await hostEval('NETROOM?.warm||null').catch(e=>String(e.message))));
 if(process.env.RB_HOSTDIAG==='1')console.log('HOST NEUTRAL',JSON.stringify(await hostEval('window.__dl').catch(e=>String(e.message))));
 if(process.env.RB_STALL)console.log('HOST',JSON.stringify(await hostEval('({stalls:window.__stalls||0,revision:NETROOM?.revision||0,neutralFrames:NETROOM?.neutralFrames||0,recoveries:NETROOM?.recoveriesSent||null})').catch(e=>String(e.message))));
-await b.close();await stopServer();site.close();
+await b.close();await stopServer();site.close();for(const w of links)w.close();
 const ok=out.every(r=>r.phase==='running'&&!r.fail&&r.mismatches===0);
 console.log('ERRORS',JSON.stringify(errs));
 if(!ok||errs.length){console.log('FAIL rollback sync room did not stay in rollback cleanly');process.exit(1);}

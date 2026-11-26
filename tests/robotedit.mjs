@@ -110,6 +110,8 @@ out.roles = await page.evaluate(() => { const name = x => x.e && x.e.mesh && x.e
 await page.evaluate(() => { const m = RI_EDITOR.mechs.find(x => x.type === 'hood'), s = m && document.querySelector('[data-try="' + m.id + '"]'); if (s) { s.value = '1'; s.dispatchEvent(new Event('input')); } });
 // 3. values, then save (builds the model); change a visible material and rebuild defaults to test auto-detection
 await page.evaluate(() => __ri.go(3));
+// the game's size rules (R102-R107) as the Values step shows them, measured from the two exports' CAD
+out.rulesShown = await page.evaluate(() => [...document.querySelectorAll('#riPanel [data-rule]')].map(e => e.dataset.rule + ':' + e.dataset.ok).join());
 // Exercise the actual material preview even when a headless runner disables continuous drawing for physics checks.
 await page.evaluate(() => { window.__noDraw = false; __ri.view3d(); });
 await page.evaluate(() => { const visible = new Set([...document.querySelectorAll('#riPanel [data-clear]')].map(b => b.dataset.clear)), e = RI_EDITOR.meshes.find(x => x.kind !== 'file' && x.mesh.material && x.c && visible.has(x.c.color.slice(0, 3).map(v => (+v).toFixed(2)).join(','))), m = e && (Array.isArray(e.mesh.material) ? e.mesh.material[0] : e.mesh.material); if (m) { m.name = 'polycarbonate test fixture'; RI_EDITOR.vals = null; __ri.go(3); } });
@@ -130,6 +132,13 @@ await page.waitForFunction(() => RI_EDITOR.step === 4 || (!RI_EDITOR.busy && /Co
 out.buildMs = Date.now() - t1;
 out.draft = await page.evaluate(() => { const d = RI_EDITOR.draft; if (!d) return { error: $('riStatus').textContent }; const P = ROBOTS[d.key];
   return { key: d.key, tris: d.tris, size: d.size, kind: P.kind, model: P.model, fire: P.shot.rate, intake: P.intake.rate, cap: d.profile.cap /* the live RP.cap includes the hopper net */, hoodSpan: +(P.shot.hoodMax - P.shot.hoodMin).toFixed(2), modX: +P.modX.toFixed(4), shotX: P.shot.x, team: P.team, index: Object.keys(JSON.parse(localStorage.getItem(RI_KEYS.drafts) || '{}')) }; });
+// the draft keeps what the rules found (for its Test step), and its profile a brief of it (for the owner's review list)
+out.rules = await page.evaluate(() => { const d = RI_EDITOR.draft;
+  return d && d.rules && { ok: d.rules.ok, rows: d.rules.rows.map(x => [x.rule, x.ok, x.value != null ? +x.value.toFixed(3) : null, x.by || null, x.side || (x.sides ? x.sides.join('/') : null)]), brief: d.profile.rules || null,
+    shownAtTest: (__ri.go(4), [...document.querySelectorAll('#riPanel [data-rule]')].length) }; });
+console.log('RULES', JSON.stringify(out.rules));
+if (process.env.RULES_DETAIL) console.log('RULES DETAIL', JSON.stringify(await page.evaluate(() => { const r = RI_EDITOR.draft.rules; return { frame: r.frame, r106: r.rows.find(x => x.rule === 'R106'), r102: r.rows.find(x => x.rule === 'R102'),
+  perMech: (RI_EDITOR.rules && RI_EDITOR.rules.r && null) }; })));
 // 4. test drive: in free drive with the draft, the bar shows; it drives, intakes and shoots, and its parts are found
 await page.evaluate(() => $('riTest').click());
 await page.waitForFunction(k => RP && RP.key === k && RI_EDITOR.testing && !menuOpen, out.draft.key, { timeout: 120000 });
@@ -150,7 +159,7 @@ out.backInEditor = true;
 // 5. submit (stubbed API)
 await page.evaluate(() => $('riSubmit').click());
 await page.waitForFunction(() => RI_EDITOR.draft.sub && RI_EDITOR.draft.sub.status === 'pending' && !RI_EDITOR.busy, null, { timeout: 60000 });
-out.submit = { posts: api.posts.length, team: api.posts[0] && api.posts[0].team, kind: api.posts[0] && api.posts[0].kind, by: api.posts[0] && api.posts[0].by, privateKeys: api.posts[0] ? Object.keys(api.posts[0].profile).filter(k => k[0] === '_' || k === 'model' || k === 'key') : null, putBytes: api.puts[0] };
+out.submit = { posts: api.posts.length, rules: api.posts[0] && api.posts[0].profile && api.posts[0].profile.rules, team: api.posts[0] && api.posts[0].team, kind: api.posts[0] && api.posts[0].kind, by: api.posts[0] && api.posts[0].by, privateKeys: api.posts[0] ? Object.keys(api.posts[0].profile).filter(k => k[0] === '_' || k === 'model' || k === 'key') : null, putBytes: api.puts[0] };
 // leaving the editor puts 5829 back
 await page.evaluate(() => nav('back'));
 await page.waitForFunction(() => RP && RP.key === '5829', null, { timeout: 60000 });
@@ -169,11 +178,17 @@ const near = (a, b, t) => typeof a === 'number' && Math.abs(a - b) <= t;
 // every role of the robot type has exactly the parts of the component that had it in the fixture (fixtureRoles: in component order)
 const want = (out.extended.fixtureRoles || []).map(r => r.split(':')[0]), rolesOk = want.length === 3 && want.every((t, i) => out.roles[t] && out.roles[t].comps.length === 1 && out.roles[t].comps[0] === i && out.roles[t].parts > 0 && out.roles[t].parts === out.roles[t].of);
 if (!rolesOk) console.log('ROLES', JSON.stringify({ want, roles: out.roles }));
+// 5829 is a legal robot: every size rule passes, its slapdown reaches out the front only, and its hood is its highest point
+const rowOf = id => (out.rules?.rows || []).filter(r => r[0] === id);
+const rulesOk = out.rulesShown === 'R104:true,R104:true,R107:true,R105:true,R106:true,R102:true' && out.rules && out.rules.ok && out.rules.shownAtTest === 6 &&
+  rowOf('R104')[0][2] > 2 && rowOf('R104')[0][2] < 2.794 && rowOf('R105')[0][2] > 0.05 && rowOf('R105')[0][4] === 'front' && rowOf('R106')[0][4] === 'front' &&
+  out.rules.brief && out.rules.brief.ok === true && out.rules.brief.fails.length === 0 && out.submit.rules && out.submit.rules.ok === true;
+if (!rulesOk) console.log('rules check failed', JSON.stringify({ shown: out.rulesShown, rules: out.rules, submitted: out.submit.rules }));
 const ok = out.importBtn && near(out.measured.modX, 0.2985, 0.003) && near(out.measured.hx, 0.44, 0.003) && near(out.measured.height, 0.556, 0.01) && out.measured.panel && out.measured.statusWithPreview &&
   out.controls.capMax === '120' && out.controls.fireMax === '60' && +out.controls.netLengthMax < 1.4 && +out.controls.netWidthMax < 1.4 && out.controls.exitX && out.controls.exitZ && out.controls.autoClear && out.preview.selected && out.preview.rendered &&
   rolesOk && out.draft.key && out.draft.tris <= 300000 && out.draft.size < 7e6 && out.draft.kind === 'dumper' && out.draft.fire === 10 && out.draft.intake === 30 && out.draft.cap === 40 && out.draft.team === '7777' &&
   out.test.bar && ['comp_0', 'comp_1', 'comp_2'].every(c => out.test.comps.includes(c)) && out.test.hoodProf && out.test.slap && /draft/i.test(out.test.lb) && out.test.moved > 0.3 && out.test.intook > 0 && out.test.preload > 0 && out.test.shot === out.test.preload && out.test.left === 0 &&
   out.backInEditor && out.submit.posts === 1 && out.submit.team === '7777' && out.submit.kind === 'dumper' && out.submit.privateKeys.length === 0 && out.submit.putBytes === out.draft.size && out.restored &&
-  out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && errs.length === 0;
+  out.reload.robot === '5829' && near(out.reload.mass, 58.97, 0.01) && out.reload.inExtra.includes(out.draft.key) && out.reload.tile && rulesOk && errs.length === 0;
 console.log('ERRORS', JSON.stringify(errs));
 console.log(ok ? 'PASS' : 'FAIL'); await browser.close(); server.close(); process.exit(ok ? 0 : 1);

@@ -477,7 +477,7 @@ function step1(){const M=E.M,s=E.src;if(!M)return `<p class="mhint">Nothing meas
     <div class="mseg2 small" id="riYaw"><span class="lb">Front</span>${[0,1,2,3].map(k=>`<button data-yaw="${k}" aria-pressed="${E.orient.yaw===k}">${k*90}°</button>`).join('')}</div><div class="mhint">Turn until the gold arrow points out of the intake side: that is the front in the sim.</div>`
     :`<div class="mhint">Orientation comes from the AdvantageScope config.json (rotations and position).</div>`;
   const row=(k,l,u,v)=>`<label for="riM-${k}">${l}</label><input id="riM-${k}" data-m="${k}" value="${(E.over[k]!=null?E.over[k]:v)==null?'':(+(E.over[k]!=null?E.over[k]:v)).toFixed(3)}" inputmode="decimal"><small>${u}</small>`;
-  return o+`<div class="mlab">Measured (edit if wrong)</div><div class="ri-kv">${row('hx','Bumper half length','m',M.hx)}${row('hy','Bumper half width','m',M.hy)}${row('modX','Module X (from centre)','m',M.modX)}${row('modY','Module Y (from centre)','m',M.modY)}${row('frameHX','Frame half length','m',M.frameHX)}${row('frameHY','Frame half width','m',M.frameHY)}${row('heightCAD','Height','m',M.heightCAD)}${row('belly','Ground clearance','m',M.belly)}${row('bumperBottom','Bumper bottom','m',M.bumperBottom)}</div>
+  return o+`<div class="mlab">Measured (edit if wrong)</div><div class="ri-kv">${row('hx','Bumper half length','m',M.hx)}${row('hy','Bumper half width','m',M.hy)}${row('modX','Module X (from centre)','m',M.modX)}${row('modY','Module Y (from centre)','m',M.modY)}${row('frameHX','Frame half length','m',M.frameHX)}${row('frameHY','Frame half width','m',M.frameHY)}${row('heightCAD','Height','m',M.heightCAD)}${row('belly','Ground clearance','m',M.belly)}${row('bumperBottom','Bumper bottom','m',M.bumperBottom)}</div>${rulesHTML(rulesNow(),['R104'])}
     ${M.notes.map(n=>`<div class="ri-warn">${h(n)}</div>`).join('')}${((E.vals?E.vals.top==='flopper':E.flopper)&&E.flopSolid!=null?E.flopSolid:val('heightCAD'))>0.5652?`<div class="ri-warn">Taller than the trench opening (0.565 m): it will not drive under the trench.</div>`:''}`;}
 function step2(){const k=kind(),hasT=E.mechs.some(m=>m.type==='turret'&&!m.auto);   // an AdvantageScope folder's automatic turret can still be switched
   return `<div class="mlab">Robot type</div><div class="mseg2" id="riKind">${TYPES.map(([x,l])=>`<button data-kind="${x}" aria-pressed="${k===x}" ${hasT&&x!=='turret'?'disabled':''}>${l}</button>`).join('')}</div>
@@ -541,11 +541,13 @@ function step3(){if(!E.vals)E.vals=defaults();syncAutoValues();const v=E.vals,k=
     (k==='dumper'&&v.agitate&&slidingHopper()?`<div class="mseg2 small"><span class="lb">Sliding hopper</span><button data-agit-hopper="0" aria-pressed="${!v.agitHopper}">Stays out</button><button data-agit-hopper="1" aria-pressed="${!!v.agitHopper}">Agitates with the intake</button></div>`:'')+
     driveUI(v)+
     VALS.map(([g,rows])=>`<div class="sx-gh">${g}</div>${g==='Hopper'&&(v.top==='net'||v.top==='flopper')?'<button class="mbtn" id="riAutoNet">Detect net from extended CAD</button>':''}${g==='Shooter'?'<p class="mhint">Automatic tuning sets the arc and flywheel recovery for your scoring range. Distances are from robot centre to hub centre.</p>':''}`+rows.filter(r=>!r[7]||r[7](k)).map(r=>sl(r[0],r[1]+(r[0]==='fireRate'&&nt>1?' (each turret)':''),...r.slice(2,7))).join('')).join('')+
-    `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`;}
+    `<div class="mhint">Review the estimated hopper interior against your CAD. Fuel still needs physical space; capacity does not compress it. Net dimensions include the detected hopper’s full extension. Use Detect net to restore automatic sizing after manual edits. Mechanism travel is set under Mechanisms.</div>`+
+    (E.src?`<div class="sx-gh">Game size rules</div>${rulesHTML(rulesNow())}<div class="mhint">From the CAD: each mechanism the sim moves at points of its travel, against the frame size under Size. A robot that breaks them still drives here; the owner sees this list when you submit it.</div>`:'');}
 function step4(){const d=E.draft;if(!d)return `<p class="mhint">Save the draft first.</p>`;const sub=d.sub,online=typeof netLive==='function'&&netLive();
   return `<div class="pcard"><h3>${h(d.info.num)} · ${h(d.info.name)}</h3><p>${fmtTris(d.tris)} triangles · ${(d.size/1e6).toFixed(2)} MB · ${h(subText(sub))}</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="mbig2 go" id="riTest" ${online?'disabled':''}>Test robot</button><button class="mbig2" id="riSubmit" ${sub&&!['uploading','rejected','removed'].includes(sub.status)?'disabled':''}>${sub&&sub.status==='uploading'?'Retry upload':'Submit for approval'}</button>${sub&&sub.status!=='approved'?`<button class="mbtn" id="riWithdraw">Withdraw</button>`:''}</div>
     ${online?'<div class="ri-warn">Leave the online room to test a robot.</div>':''}
+    ${d.rules?`<div class="mlab">Game size rules</div>${d.rules.ok?'':'<div class="ri-warn">Over the game\u2019s size rules (below). You can still test and submit it; the owner sees this list.</div>'}${rulesHTML(d.rules)}`:''}
     <div class="mhint">Test robot drops you into free drive with it (Esc comes back here). Submitting sends the model and its values to the site owner; once approved, everyone can pick it on the Robots screen.</div>
     <div class="ri-kv"><label for="riBy">Your name</label><input id="riBy" value="${h(S.driverName||'')}" maxlength="20" style="width:180px;text-align:left"><small>shown to the owner</small></div>`;}
 const fmtNum=(x,st)=>st>=1?String(Math.round(x)):st>=0.1?x.toFixed(1):st>=0.01?x.toFixed(2):x.toFixed(3);
@@ -680,6 +682,56 @@ function motion(m,u){const t=MT[m.type],s=(t.sign||1)*(m.flip?-1:1),p=new THREE.
     // a forward slide found from the two CAD poses at an angle also rises or drops as it goes (as the sim moves it: intake.rise)
     const mo=m.poseMotion,k='xyz'.indexOf(t.axis);if(t.axis==='x'&&mo&&mo.move==='lin'&&Math.abs(mo.dir[0])>0.2)R.elements[13]=u*m.travel*mo.dir[1]/Math.abs(mo.dir[0]);}
   return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));}
+// The game's size rules (RobotCAD.ruleCheck) for the robot as set up here. A mechanism the sim moves (a game part, or one
+// driven by the intake or shooting) is measured at points of its travel, a turret every 15 degrees round and a hood that
+// rides on a turret at each of those angles too; one that does not move counts as it stands. The frame is the Size step's.
+// Kept until the CAD, a mechanism or a size changes.
+// The frame for the size rules (the ROBOT PERIMETER): the Size step's frame values when they were edited; else each side's
+// inner face of the bumper fabric (the colour with the most area low down outside the frame, sortChassis), on the side's
+// straight middle part and in the bumper's outer 30 % (5829: 0.346 m from the centre on three sides, 0.348 on the fourth;
+// its code's frame is 27 in square, 0.343); else the frame estimated from the swerve modules (0.366 for 5829).
+function rulesFrame(M,key){const fx=+val('frameHX'),fy=+val('frameHY');if(!(fx>0&&fy>0))return null;
+  if(E.over.frameHX!=null||E.over.frameHY!=null)return {front:fx,back:fx,right:fy,left:fy,from:'edited'};
+  const est={front:fx,back:fx,right:fy,left:fy,from:'modules'},B=E.M.bumper;if(!B)return est;
+  try{const g=groups(owners(),M),sc=RC.sortChassis(g.fixed,E.M),col=sc.bumperColor&&sc.bumperColor.map(v=>v.toFixed(3)).join(',');if(!col)return est;
+    const inner={front:Infinity,back:Infinity,right:Infinity,left:Infinity},ext={front:B.x1,back:-B.x0,right:B.z1,left:-B.z0};
+    for(const m of g.fixed){if((m.color||[.5,.5,.5]).slice(0,3).map(v=>(+v).toFixed(3)).join(',')!==col)continue;const V=m.V,ix=m.ix,n=ix?ix.length/3:V.length/9;
+      for(let t=0;t<n;t++){const a=(ix?ix[t*3]:t*3)*3,b=(ix?ix[t*3+1]:t*3+1)*3,c=(ix?ix[t*3+2]:t*3+2)*3,x=(V[a]+V[b]+V[c])/3,y=(V[a+1]+V[b+1]+V[c+1])/3,z=(V[a+2]+V[b+2]+V[c+2])/3;if(y>0.19)continue;
+        if(Math.abs(z)<fy*0.7){if(x>0.7*ext.front&&x<inner.front)inner.front=x;if(-x>0.7*ext.back&&-x<inner.back)inner.back=-x;}
+        if(Math.abs(x)<fx*0.7){if(z>0.7*ext.right&&z<inner.right)inner.right=z;if(-z>0.7*ext.left&&-z<inner.left)inner.left=-z;}}}
+    // a bumper is 3-15 cm deep; anything else is not its inner face
+    if(Object.keys(inner).some(k=>!(ext[k]-inner[k]>0.03&&ext[k]-inner[k]<0.15)))return est;
+    return Object.assign(inner,{from:'bumpers'});}catch(e){console.warn(e);return est;}}
+function rulesNow(){if(!E.src||!E.M||!RC.ruleCheck)return null;
+  const M=frameMatrix(),key=frameKey(M),fx=+val('frameHX'),fy=+val('frameHY'),top=+val('heightCAD');if(!(fx>0&&fy>0&&top>0))return null;
+  const sig=[key,fx,fy,E.over.frameHX!=null||E.over.frameHY!=null?'e':'m',top,E.mechs.map(m=>[m.id,m.type,m.drive,m.travel,m.flip?1:0,(m.pivot||[]).join(','),m.parent||'',m.ver||0,m.sel.length,m.poseMotion?1:0].join(':')).join(';')].join('|');
+  if(E.rules&&E.rules.sig===sig)return E.rules.r;
+  const tur=E.mechs.map((m,i)=>m.type==='turret'?i:-1).filter(i=>i>=0),turns=[];for(let k=-12;k<=12;k++)turns.push(k/12);
+  const pts=m=>{const out=[];for(const s of m.sel){if(s.k==='tris'){const c=trisOf(s.e,M,key);for(const t of s.tris)for(let j=0;j<3;j++){const k=c.ix[t*3+j]*3;out.push(c.V[k],c.V[k+1],c.V[k+2]);}}
+      else for(const e of meshesUnder(selRoot(s))){const c=trisOf(e,M,key);for(let i=0;i<c.V.length;i++)out.push(c.V[i]);}}return out;};
+  const boxOf=(P,T)=>{const e=T.elements,b={x0:Infinity,x1:-Infinity,y1:-Infinity,z0:Infinity,z1:-Infinity};
+    for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2],X=e[0]*x+e[4]*y+e[8]*z+e[12],Y=e[1]*x+e[5]*y+e[9]*z+e[13],Z=e[2]*x+e[6]*y+e[10]*z+e[14];
+      if(X<b.x0)b.x0=X;if(X>b.x1)b.x1=X;if(Y>b.y1)b.y1=Y;if(Z<b.z0)b.z0=Z;if(Z>b.z1)b.z1=Z;}return b.x0<=b.x1?b:null;};
+  const mechs=E.mechs.map(m=>{const P=pts(m),t=MT[m.type]||{},moves=!!t.game||m.drive!=='static',poses=[];if(!P.length)return {name:mechName(m),poses};
+    const own=m.type==='turret'?turns:moves?[0,.25,.5,.75,1]:[0],ride=m.type==='hood'&&tur.length?hoodTurret(m,tur):-1;
+    for(const u of own){const T=motion(m,u);if(ride<0){poses.push({u,box:boxOf(P,T)});continue;}
+      for(const a of turns)poses.push({u:u||a?1:0,box:boxOf(P,motion(E.mechs[ride],a).clone().multiply(T))});}
+    return {name:mechName(m),poses};});
+  const F=rulesFrame(M,key),r=RC.ruleCheck(F,top,mechs);r.frame=F;E.rules={sig,r};return r;}
+const RULE_SIDE={front:'out the front',back:'out the back',right:'out the right side',left:'out the left side'};
+const cmIn=x=>(x*100).toFixed(1)+' cm ('+(x/0.0254).toFixed(1)+' in)',mIn=x=>x.toFixed(2)+' m ('+(x/0.0254).toFixed(1)+' in)';
+// rows as shown: what each rule found, with the limit; a stored draft's rules (no CAD loaded) are shown the same way
+function rulesHTML(r,only){if(!r||!r.rows)return '';
+  const line=x=>x.rule==='R106'?(x.sides.length?'beyond the frame '+x.sides.map(k=>RULE_SIDE[k]).join(' and ')+(x.ok?'':' (one side at a time)')+(x.twoSides&&x.twoSides.length?'; over two sides: '+x.twoSides.map(o=>o.name).join(', '):''):'nothing beyond the frame')
+    :x.rule==='R102'?(x.ok?'every mechanism stowed inside the frame':'stowed outside the frame: '+x.out.join(', '))
+    :x.what+' '+(x.what==='frame perimeter'?mIn(x.value)+', limit '+mIn(x.limit):cmIn(x.value)+(x.by?' ('+x.by+(x.side?', '+RULE_SIDE[x.side]:'')+')':'')+', limit '+cmIn(x.limit));
+  const F=r.frame,src=F&&{edited:'as set above',bumpers:'inside the bumpers, measured from the CAD',modules:'estimated from the swerve modules: set Frame half length and width above to your frame'}[F.from];
+  const frameLine=F&&(!only||only.includes('R104'))?`<div class="mhint">Frame ${((F.front+F.back)/0.0254).toFixed(1)} × ${((F.right+F.left)/0.0254).toFixed(1)} in, ${h(src)}</div>`:'';
+  return `<div class="ri-rules">${frameLine}${r.rows.filter(x=>!only||only.includes(x.rule)).map(x=>`<div class="${x.ok?'mhint':'ri-warn'}" data-rule="${x.rule}" data-ok="${x.ok}">${x.ok?'✓':'✗'} ${x.rule}: ${h(line(x))}</div>`).join('')}</div>`;}
+// a draft keeps what the rules found (its CAD is not loaded when it is opened again); the submitted profile keeps the
+// numbers, so the owner's review list can show them
+const rulesStored=r=>r&&{ok:r.ok,frame:r.frame&&Object.fromEntries(Object.entries(r.frame).map(([k,v])=>[k,typeof v==='number'?+v.toFixed(4):v])),rows:r.rows.map(x=>Object.assign({},x,x.value!=null?{value:+x.value.toFixed(4)}:{},x.limit!=null?{limit:+x.limit.toFixed(4)}:{}))};
+const rulesBrief=r=>r&&{ok:r.ok,frameFrom:r.frame&&r.frame.from,perimeter:+r.perimeter.toFixed(3),startTop:+r.startTop.toFixed(3),top:+r.top.toFixed(3),reach:Object.fromEntries(Object.entries(r.reach).map(([k,x])=>[k,+x.toFixed(3)])),sides:r.sides.length,fails:r.rows.filter(x=>!x.ok).map(x=>x.rule)};
 // a mechanism's triangles as one coloured mesh (robot frame), redrawn only when its selection changes
 function disposePreview(o){const geometries=new Set(),materials=new Set();o.traverse(n=>{if(n.geometry&&!(n.parent&&n.parent.type==='ArrowHelper'))geometries.add(n.geometry);for(const m of Array.isArray(n.material)?n.material:[n.material])if(m)materials.add(m);});for(const g of geometries)g.dispose();for(const m of materials)m.dispose();}
 // CAD exports split each assembly into many tiny material primitives. Join their preview buffers without welding or
@@ -879,9 +931,10 @@ async function saveDraft(){if(E.busy)return false;const v=E.vals||(E.vals=defaul
     const signature=buildSignature(),out=E.built&&E.built.key===signature?E.built.out:await buildModel(TRI_BUDGET);
     const {glb,tris,meas,S}=out;if(glb.byteLength>MAX_GLB)throw new Error('the model is '+(glb.byteLength/1e6).toFixed(1)+' MB after panel-safe compression (limit 7 MB). Remove small CAD detail and try again.');
     E.built={key:signature,out};
-    const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()};
+    const profile=makeProfile(key,meas,S),base=BASE[kind()],info={num:v.team,name:v.name,loc:'Draft · not published',tags:tagsFor()},rules=rulesNow();
+    if(rules)profile.rules=rulesBrief(rules);else delete profile.rules;
     status('Tuning the shooter for the selected scoring range…');await prepareImportedShooter(profile);
-    const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind()};
+    const d={key,profile,info,base:{key:base,mass:ROBOTS[base].mass,moi:ROBOTS[base].moi},tris,size:glb.byteLength,at:Date.now(),sub:E.draft&&E.draft.sub||null,vals:Object.assign({},v),kind:kind(),rules:rulesStored(rules)};
     await riPut('glb','draft:'+key,glb);await riPut('drafts',key,d);
     const ix=draftIndex();ix[key]={profile,info,base:d.base,sub:d.sub,vals:d.vals,kind:d.kind,tris,size:d.size};if(!saveIndex(ix))return false;
     E.draft=d;await register(key,glb);status(`Saved <b>${h(v.name)}</b>: ${fmtTris(tris)} triangles, ${(glb.byteLength/1e6).toFixed(2)} MB. Test it, then submit it.`);return true;}

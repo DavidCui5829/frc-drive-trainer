@@ -98,6 +98,10 @@ try {
   const pl = await pending(), pa = pl.d.robots.find(r => r.id === A.id);
   R.pendA = pa && [pa.status, pa.by, pa.team, pa.name, pa.size === GOOD.length, pa.tris, /^[0-9a-f]{32}$/.test(pa.t), pa.decided, !!pa.at, pa.why];
   R.pendOrder = pl.d.robots[0].status;
+  // the robot editor's size-rule results travel in the profile and show in the owner's list (none for a robot sent without)
+  const RULES = { ok: false, perimeter: 2.8524, startTop: 0.61, top: 0.79, reach: { front: 0.33, back: 0, right: 0, left: 0 }, sides: 1, fails: ['R104', 'R107', 'R105'] };
+  const ruled = (await submit(robot(4321, {}, { rules: RULES }), '10.0.0.77')).d, withRules = (await pending()).d.robots;
+  R.rulesC = JSON.stringify(withRules.find(r => r.id === ruled.id)?.rules);R.rulesA = withRules.find(r => r.id === A.id)?.rules;
   const T = pa.t;
   const rv = await j(`/api/robots?review=${A.id}&t=${T}`);R.review = rv.d && [rv.code, rv.d.status, rv.d.team, rv.d.name, rv.d.kind, 'by' in rv.d];
   R.reviewBadT = (await j(`/api/robots?review=${A.id}&t=${'0'.repeat(32)}`)).code;
@@ -223,6 +227,7 @@ const checks = {
     R.upInstTris === 'too many triangles' && R.upNotGlb === 'not a GLB' && R.statusA1 === 'uploading',
   upload: R.upA.join() === '200,pending,1,true' && R.upAgain === 409 && R.statusA2.status === 'pending',
   pending: R.listPending === false && R.modelAnon === 404 && R.pendNoKey === 404 && R.pendBadKey === 404 && R.pendOrder === 'pending' &&
+    R.rulesC === '{"ok":false,"perimeter":2.8524,"startTop":0.61,"top":0.79,"reach":{"front":0.33,"back":0,"right":0,"left":0},"sides":1,"fails":["R104","R107","R105"]}' && R.rulesA === null &&
     JSON.stringify(R.pendA) === '["pending","Sam i","1234","Ace b",true,1,true,null,true,""]',
   review: R.review.join() === '200,pending,1234,Ace b,turret,false' && R.reviewBadT === 404 &&
     R.modelT.join() === '200,model/gltf-binary,no-store,true' && R.modelKey === 200 && R.modelOwner === 200 && R.modelBadT === 404,
@@ -244,7 +249,7 @@ const checks = {
   remove: R.remove.status === 'removed' && R.afterRemove.join() === 'false,404,false,removed,404' && R.removeAgain === 409,
   perPlayer: R.pcCap === '429 too many robots waiting for approval' && R.pcAfterWithdraw === 200,
   // rows so far: 3 (PC) + A, B, C, D + 1 (PC after the withdraw) = 8, so 32 more reach 40
-  daily: R.daily.join() === '32,429 too many robots today',
+  daily: R.daily.join() === '31,429 too many robots today',   // 9 earlier submissions today (one with size-rule results)
   lbComm: R.lbComm.a.join() === '200,true' && R.lbComm.refused.every(x => x === '400 unknown robot') && R.lbComm.list.join() === 'Comm Driver:123:' + R.approve.id && !R.lbComm.mk5n,
   commReplay: R.commRep.key && R.commRep.put === 200 && R.commRep.listed,
   log: R.logKinds.filter(k => !/^score/.test(k)).join() === 'robot approved,robot refused,robot rejected,robot removed,robot submitted,robot uploaded' &&

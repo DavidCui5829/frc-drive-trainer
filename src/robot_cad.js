@@ -728,5 +728,41 @@ function poseAddition(group,existing,owners){const hits=new Map(),parts=[];let t
     if(same&&n>=total*.8)return {reuse:index,parts};}
   return {parts};
 }
-G.RobotCAD = { shooterGap, circleOf, cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, meshBounds, shooterExit, poseAddition };
+// The game's size rules for a robot, from its CAD (2026 game manual, section 8.3): R102 nothing outside the frame
+// perimeter as it starts; R104 a starting frame perimeter of at most 110 in and a height of at most 30 in; R105 nothing more
+// than 12 in beyond the frame perimeter; R106 beyond it over one side only, within that side's width; R107 never taller
+// than 30 in. Every mechanism counts as able to be out at the same time (the sim deploys a sliding hopper with the intake,
+// and a hood or turret can move while it is out). Robot frame, metres: x forward, y up, z right.
+//   frame: the ROBOT PERIMETER (bumpers are not part of it), either {front, back, right, left}, each side's distance from
+//     the robot's centre, or {hx, hy}, half its length and width
+//   startTop: the robot's height as it starts, every mechanism stowed
+//   mechs: [{name, poses: [{u, box: {x0, x1, y1, z0, z1}}]}], each mechanism's parts at points of its travel (u 0: stowed)
+// Parts within 1.5 cm of the frame count as inside it: the manual allows minor protrusions (bolt heads, panel lips), and the
+// frame measured from the bumpers is a few mm wide of the real one (5829's hopper walls sit 11 mm past its 27 in frame).
+const INCH = 0.0254, RULE = { perimeter: 110 * INCH, height: 30 * INCH, reach: 12 * INCH }, RULE_SLACK = 0.015;
+function ruleCheck(frame, startTop, mechs) {
+  const F = frame.front != null ? frame : { front: frame.hx, back: frame.hx, right: frame.hy, left: frame.hy };
+  const SIDES = ['front', 'back', 'right', 'left'], past = b => ({ front: b.x1 - F.front, back: -F.back - b.x0, right: b.z1 - F.right, left: -F.left - b.z0 });
+  const perimeter = 2 * (F.front + F.back + F.right + F.left), reach = { front: 0, back: 0, right: 0, left: 0 }, by = {}, stowedOut = [], twoSides = [];
+  let top = startTop, topBy = null;
+  for (const m of mechs || []) for (const p of m.poses || []) {
+    const b = p.box; if (!b) continue;
+    if (b.y1 > top + 1e-9) { top = b.y1; topBy = m.name; }
+    const e = past(b), out = SIDES.filter(k => e[k] > RULE_SLACK);
+    for (const k of out) if (e[k] > reach[k]) { reach[k] = e[k]; by[k] = m.name; }
+    if (!p.u && out.length && !stowedOut.includes(m.name)) stowedOut.push(m.name);
+    if (out.length > 1) { const t = twoSides.find(t => t.name === m.name); if (!t) twoSides.push({ name: m.name, sides: out }); else if (out.length > t.sides.length) t.sides = out; }   // the pose over the most sides
+  }
+  const sides = SIDES.filter(k => reach[k] > RULE_SLACK), far = sides.reduce((a, k) => reach[k] > reach[a] ? k : a, 'front');
+  const rows = [
+    { rule: 'R104', what: 'frame perimeter', value: perimeter, limit: RULE.perimeter, ok: perimeter <= RULE.perimeter },
+    { rule: 'R104', what: 'height as it starts', value: startTop, limit: RULE.height, ok: startTop <= RULE.height },
+    { rule: 'R107', what: 'highest at any time', value: top, limit: RULE.height, ok: top <= RULE.height, by: topBy },
+    { rule: 'R105', what: 'farthest beyond the frame', value: reach[far], limit: RULE.reach, ok: reach[far] <= RULE.reach, side: sides.length ? far : null, by: by[far] || null },
+    { rule: 'R106', what: 'sides it goes beyond the frame', sides, ok: sides.length <= 1 && !twoSides.length, twoSides },
+    { rule: 'R102', what: 'inside the frame as it starts', ok: !stowedOut.length, out: stowedOut },
+  ];
+  return { ok: rows.every(r => r.ok), perimeter, startTop, top, topBy, reach, by, sides, rows };
+}
+G.RobotCAD = { ruleCheck, RULE, shooterGap, circleOf, cfgMatrix, asPivot, measure, sortChassis, weld, creaseNormals, pieces, sameBox, MOD_HALF, diffPoses, diffShapes, diffMotions, motionOf, shapeInfo, rigidFit, describe, plateLocks, plateFeatures, hopperRegion, meshBounds, shooterExit, poseAddition };
 })(typeof window !== 'undefined' ? window : globalThis);
