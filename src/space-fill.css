@@ -109,7 +109,11 @@
    (they were hidden, leaving one small card on an empty screen); the card sits where the home menu does */
 #menu .broadcast-home:not([data-home-screen=home]) .home-artwork{display:block}
 #menu .broadcast-home:not([data-home-screen=home]) .broadcast-hero{display:block}
-#menu #scr-home .home-main>.mscr.multiplayer-entry{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:min(440px,100%);max-height:none;flex:0 1 auto;min-height:0;margin:0}
+#menu #scr-home .home-main>.mscr.multiplayer-entry{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:min(440px,100%);max-height:calc(100dvh - 160px);flex:none;min-height:0;margin:0}
+/* the Online and LAN cards need their height (squeezed, their parts overlapped): no phone robot picture over them, and the
+   title only where both fit */
+#menu .broadcast-home:is([data-home-screen=online-menu],[data-home-screen=lan],[data-home-screen=rooms],[data-home-screen=room-requests]) .home-robot-mobile{display:none}
+@media(max-height:740px){#menu .broadcast-home:is([data-home-screen=online-menu],[data-home-screen=lan],[data-home-screen=rooms],[data-home-screen=room-requests]) .broadcast-hero{display:none}}
 /* narrow and short: the phone robot picture gives its room to the menu */
 @media(max-width:1150px) and (max-height:820px){#menu .broadcast-home:not([data-home-screen=home]) .home-robot-mobile{display:none}}
 
