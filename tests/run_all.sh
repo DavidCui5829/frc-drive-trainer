@@ -62,6 +62,7 @@ unit tests/simmath.test.mjs || fail=1
 unit tests/simmathfp.test.mjs || fail=1
 unit tests/netroomdraw.test.mjs || fail=1
 unit tests/ordereddelay.test.mjs || fail=1
+unit tests/delayproxy.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
@@ -216,6 +217,7 @@ run tests/rbengines.mjs "$D"
 run tests/netmechlead.mjs "$D"
 run tests/netdrivesync.mjs "$D"
 run tests/roomsettings.mjs "$D"
+run tests/crashsafe.mjs "$D"
 run tests/netrejoin.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1

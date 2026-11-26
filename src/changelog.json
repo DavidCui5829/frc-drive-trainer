@@ -1,8 +1,12 @@
 [
  {
   "date": "2026-11-26",
-  "title": "Robot size rules in the editor, faster online replays",
+  "title": "Safer on phones, robot size rules in the editor, faster online replays",
   "items": [
+   "If the game's 3D graphics stop on a phone or tablet (this can happen when the graphics chip resets), the game now picks them back up at a lower quality instead of staying frozen.",
+   "If the game closed unexpectedly while you were playing, it now starts with lower graphics next time and tells you why. Choosing a graphics level in Settings undoes that.",
+   "If your browser cannot start 3D graphics at all, the loading screen now says so and what to try, instead of loading forever.",
+   "Settings → Help → Problem report copies a short report about your device, your browser's 3D graphics and any problems the game noticed, so you can send it to the team when something goes wrong. Nothing is sent by itself.",
    "The robot editor now checks an imported robot against the game's size rules: a frame perimeter of at most 110 in, a height of at most 30 in (also while the hood and other parts move), nothing more than 12 in past the frame, and past it on one side at a time. It measures the frame from the bumpers in your CAD. A robot over a rule can still be driven and submitted, and the site owner sees the results.",
    "Online rooms do less work when they replay a moment to fit in late controls: a moving intake is checked against nearby robots in larger pieces first, and only the pieces that could touch something are checked point by point. About a fifth less work per replayed moment, and the slowest replays about a quarter faster. The game plays exactly the same."
   ]

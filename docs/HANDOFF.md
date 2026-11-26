@@ -1,4 +1,4 @@
-> **November 26 (Claude):** Three of the owner's four items for the day.
+> **November 26, the owner's four items (Claude):**
 (1) The robot editor checks the game's size rules for an imported robot (R102, R104-R107) from its CAD, frame measured from
 the bumpers' inner faces (5829: 109.2 in, its code's frame 108); the Size, Values and Test steps show them, the profile
 carries them, and the owner's review list has a Size rules column. A robot over a rule still drives.
@@ -6,9 +6,36 @@ carries them, and the owner's review list has a Size rules column. A robot over 
 (2) Re-runs are 19% cheaper per frame and the slow batches 27% (same physics, hash `dd49bdf5` in every row): the intake
 sweep tests nearby robots' parts as boxes and its points in groups (it had been ~15% of a re-run).
 [Details](NETCODE_REWRITE.md#cheaper-re-runs-the-intake-sweep-tests-nearby-robots-parts-as-boxes-november-26-2026).
-(3) `rbsync` delays its joiners' links with a WebSocket proxy instead of a page route (open item 8): half the frozen frames
-at 40 ms, and every 80 ms run passes. [Details](NETCODE_REWRITE.md#rbsync-on-a-real-delayed-link-november-26-2026).
+(3) `rbsync`'s real delayed link landed from another session first (below); its version was kept.
 The hood glitch (open item 3) is measured but not changed: the owner's description is needed to pick the fix.
+
+> **November 26 (Claude):** Reports of the site crashing in Chrome on a Xiaomi 15 (Snapdragon 8 Elite, Adreno 830). Not
+reproducible here (no device; this machine's Chrome draws on the CPU). A phone emulation of that screen (400x890 at 3x,
+touch, Android Chrome) loaded the live site, played two matches and opened the Robots screen with no page errors: JS heap
+197-221 MB, about 80 MB of textures and geometry; a forced WebGL context loss and restore recovered on its own (three.js
+r128 does that). A web search found no known Chrome crash on that GPU. Found and fixed: with no WebGL at all (Chrome turns it
+off for a site after its GPU process crashed a few times) the page stayed on "Loading" for ever. Added, with
+`tests/crashsafe.mjs`:
+- the loading screen says 3D graphics could not start and what to try;
+- a lost WebGL context is noted, and once restored Auto graphics come back one level lower and stay at or below it
+  (`S._gfxCap`; picking a level in Settings ends that);
+- each tab keeps a run record while on screen (cleared on hide and pagehide), so the next page in that tab notices one that
+  stopped while on screen: Auto starts one level lower and a notice says why;
+- Settings, Help, Problem report: device, browser, GPU string, graphics and the recorded problems, copied by the driver
+  (stored on the device only, never sent).
+Next step: ask the reporters to update, reproduce, then copy the Problem report, and to say what they saw (black, frozen,
+"Aw, Snap!", Chrome closing) and when. Not changed: the robot previews copy a WebGL canvas into the menus every 60 ms (a
+GPU readback on each copy); a candidate if phones struggle on the menus.
+
+> **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
+proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
+Playwright's `routeWebSocket`, which ran the link through the page's main thread. Same delays and seeds. In 38 alternating
+runs (40, 20/70 and 80 ms links, joiner and host stalls, lobby drawing) the route had added 4-7 ms to the driver-to-driver
+trip's median while the pages were idle, and up to a stall's length when they were busy (95th percentile 286 against 177 ms
+with 200 ms joiner stalls). No bound changed from pass to fail. The other robot's largest jump halved on the 40 ms link
+(1.55 to 0.8 cm); the clock, frozen frames (within noise), neutral fills (none), late arrivals and rewinds stayed the same.
+200 ms host stalls fail the frozen-frames bound with either link: a joiner runs at most ⌈rtt/40⌉+2 frames past the host.
+[Details](NETCODE_REWRITE.md#rbsyncs-links-a-delaying-proxy-instead-of-playwrights-route-november-26-2026), open item 8.
 
 > **November 25 (Claude):** A rollback room could fall behind the clock for good when one driver's controls were always
 0.3-0.9 s late. This was a regression from the November 24 "twice the deadline" change: each wait stayed under 0.6 s, so
@@ -378,10 +405,13 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    show the same one and serve the same page (same build id). It used to count commits, which depends on the build
    machine's checkout: Cloudflare's holds one commit (v1.1), a cloud session about a hundred (v1.95), the full history 656.
 
-8. Fixed 2026-11-26 (a WebSocket proxy in the test process; NETCODE_REWRITE "rbsync on a real delayed link"). Before:
-   `tests/rbsync.mjs` delayed each joiner's link with Playwright's `routeWebSocket` (`connectToServer`), which runs the
-   connection to the server through the page: a message the page sends leaves only when its main thread is free (a real
-   WebSocket sends at once). During a match a joiner's controls can wait up to one of its frames that way (25-100 ms
-   frames here), so the link is slower than the delay it is set to. The clock bound no longer depends on it (2026-11-25:
-   the lobby is no longer drawn; NETCODE_REWRITE "The room clock at the start"). A delaying proxy outside the page would
-   remove it but would also change the test's other figures; left for the netcode work.
+8. Fixed 2026-11-26: `tests/rbsync.mjs` delays each joiner's link with a WebSocket proxy in the test's own process
+   (`tests/support/delay-proxy.mjs`, `tests/delayproxy.test.mjs`) instead of Playwright's `routeWebSocket`
+   (`connectToServer`), which ran the connection through the page's main thread. The route had added 4-7 ms to the
+   driver-to-driver trip's median while the pages were idle and up to a stall's length when they were busy; no bound
+   changed from pass to fail (NETCODE_REWRITE "rbsync's links"). Drawing the lobby in software still skews a joiner's start
+   clock through a real WebSocket (late instead of early), so the test still does not draw it. Still open:
+   - `RB_STALL=200:4:host` fails the frozen-frames bound with either link (4.0-4.6 % of frames): a joiner runs at most
+     ⌈rtt/40⌉+2 frames past the host's last stamped frame (`netRoomFrame`), so each 200 ms host stall stops both joiners
+     for about 150 ms. That is the room's design (a netcode decision), not a test fault.
+   - `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.

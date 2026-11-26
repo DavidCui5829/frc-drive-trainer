@@ -1317,7 +1317,8 @@ simulated), so about −8 ms is on time.
 Not changed (for the netcode work):
 - The test link holds a joiner's messages until its main thread is free (up to one frame during the match here), so the
   link is slower than the delay it is set to. A delaying proxy outside the page (a real WebSocket) would remove that, but
-  would also change the test's other figures.
+  would also change the test's other figures. (Done the next day, with the figures compared:
+  [rbsync's links](#rbsyncs-links-a-delaying-proxy-instead-of-playwrights-route-november-26-2026).)
 - The warm-up holds a page's messages and timers until it ends. Ping answers read then are left out by the fastest-trip
   rule, and the match waits for every page's warm-up anyway.
 
@@ -1386,29 +1387,99 @@ What is left of it is the per-object work on real state: reading and writing eac
 key-order check (18%). A copy generated per object shape (named instead of keyed property access) might save about 1% of
 a frame; not done.
 
-### rbsync on a real delayed link (November 26, 2026)
+### rbsync's links: a delaying proxy instead of Playwright's route (November 26, 2026)
 
-`tests/rbsync.mjs` delayed each joiner's link with Playwright's `routeWebSocket` and `connectToServer`. That runs the
-connection to the server through the page, so a message the page sent left only when its main thread was free; a real
-WebSocket sends at once (measured: section above). During a match the joiner pages' frames take 25-100 ms here, so a
-joiner's controls also waited for the rest of its frame before the set delay even began. Each joiner's delay is now a
-WebSocket proxy in the test process (ports 8813, 8814): the page's own WebSocket connects to it, and every message is
-passed on after the same one-way delay and seeded, order-keeping jitter as before (`tests/support/ordered-delay.mjs`).
+`tests/rbsync.mjs` delayed each joiner's link with Playwright's `routeWebSocket` and `connectToServer`, which runs the
+connection to the server through the page ("The room clock at the start of a match" above). Each joiner now connects to a
+delaying WebSocket proxy in the test's own Node process (`tests/support/delay-proxy.mjs`, one per joiner), with
+`netJoinWs(code, 'http://127.0.0.1:<proxy port>')`:
+- The proxy opens its own connection to the server room (`ws://127.0.0.1:8812` and the same path). The page's messages that
+  are due before that connection is open wait for it.
+- Each message goes on with the same ordered delay and seeded jitter as before (`orderedDelay`; `RB_ONE_WAY` plus up to
+  `RB_JITTER`, the same seeds), as text or binary as it came.
+- A close goes on after the messages before it, with its code and reason, both ways. A connection cut without a close frame
+  is passed on as one.
+- Everything else in the test is as it was. With no delay set (`RB_ONE_WAY=0 RB_JITTER=0`) the joiners connect directly, as
+  before.
 
-Medians, the routed link against the proxy, runs alternating on this machine (frozen frames of about 2,000 per page):
+`tests/delayproxy.test.mjs` (new, in `run_all.sh`, under a second) runs the proxy against a server that takes 120 ms to
+accept. The path is passed on. 60 messages up and 40 down keep their order, framing and bytes, and none arrives early; the
+first 30 wait for the server side. Closes keep their code, reason and order both ways; an abnormal close stays abnormal;
+`close()` leaves nothing running. It fails for a proxy that drops what comes before the server side is open, sends text as
+binary, closes before the last messages or drops the close code.
 
-| Link | Runs passed | Frozen frames | Other robot's largest jump | Picture error, p95 | Replayed frames per second |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 40 ms each way, routed | 4 of 4 | 15.5 | 1.35 cm | 0.85 cm | 4.5 |
-| 40 ms each way, proxy | 4 of 4 | 7.5 | 1.5 cm | 0.6 cm | 4.1 |
-| 80 ms each way, routed | 2 of 3 | 36.5 | 7.4 cm | 8.7 cm | 11.45 |
-| 80 ms each way, proxy | 3 of 3 | 25.5 | 3.45 cm | 5.4 cm | 10.35 |
-| joiners busy 150 ms every ~4 s, routed (report only) | 2 of 2 | 30 | 3.5 cm | 1.45 cm | 5.25 |
-| joiners busy 150 ms every ~4 s, proxy (report only) | 2 of 2 | 18.5 | 3.65 cm | 0.75 cm | 4.65 |
+The proxy against a real WebSocket, measured as in the table above (a page that sends and then stays busy, a local echo
+server, no added delay):
 
-The routed run that failed broke the 8 cm bound on the other robot's largest one-frame jump (11.9 cm). Clocks were
-−4 to −9 ms (proxy) and −6 to −11 ms (routed), rewinds 1.55 a second in every row, and no host neutral fills in any run.
-The bounds are unchanged; the test now measures the link it is set to.
+| The page is busy with | Direct WebSocket: out, back (ms) | Playwright's route: out, back (ms) | The proxy: out, back (ms) |
+| --- | --- | --- | --- |
+| 200 ms frames, back to back | 0-1, 200 | 201-202, 1-402 | 0-3, 198-200 |
+| 2.5 s of chunks that yield with `scheduler.yield()` | 0, 2,504 | 2,503, 2 | 2, 2,500 |
+
+During a match the proxy sends each message within about 2 ms of its due time (99th percentile 1.6-2.1 ms, at most 15 ms;
+about 2,250 messages per joiner in each of two logged runs, one with joiner stalls). After the match, while the test reads the pages'
+records, its process is busy and messages wait up to 151 ms. That is outside the measured time, and the route's delays ran
+in the same process.
+
+**Comparison.** Alternating 30 s runs of the two versions on this machine. Copies of both also printed, after the match, the
+driver-to-driver trip: from a driver's own sample of a frame to the other joiner accepting that frame's control, through
+the host. A changed control goes on at once; an unchanged one waits for the joiner's and then the host's next periodic send
+(each at most 18 ms apart). Medians over both joiners, [lowest, highest]:
+
+| Link, one way (ms) | Version | Passed | Trip p50 / p95 (ms) | Clock offset (ms) | Frozen frames (of ~2,115) | Other robot's largest jump (cm) | Its largest picture error (cm) | Replayed frames a second |
+| --- | --- | ---: | --- | --- | --- | --- | --- | ---: |
+| 40 + 0-15 | route | 5 of 5 | 131 / 159 | −7.4 [−9.9, −2.7] | 9 [6, 22] | 1.55 [0.9, 1.9] | 3.45 [1.5, 6.9] | 4.15 |
+| | proxy | 4 of 4 | 125 / 154 | −6.9 [−11.3, −2.0] | 7.5 [4, 11] | 0.8 [0.7, 1.0] | 1.35 [0.9, 2.1] | 3.7 |
+| 20 and 70 + 0-15 | route | 2 of 2 | 140 / 171 | −5.7 [−9.6, −1.8] | 13 [12, 14] | 1.35 [1.0, 2.7] | 2.65 [1.8, 11.2] | 4.95 |
+| | proxy | 2 of 2 | 135 / 163 | −4.1 [−9.8, −2.1] | 6.5 [4, 11] | 1.15 [1.0, 1.4] | 2.05 [1.9, 3.1] | 4.65 |
+| 80 + 0-15 | route | 3 of 3 | 210 / 237 | −8.3 [−11.2, −4.5] | 13.5 [10, 21] | 3.1 [2.8, 5.0] | 12.7 [10.7, 27.5] | 10.55 |
+| | proxy | 3 of 3 | 206 / 230 | −6.7 [−15.9, −4.4] | 14.5 [11, 19] | 3.05 [2.7, 4.1] | 10.7 [9.3, 16.9] | 10.05 |
+| 40 + 0-15, joiners busy 200 ms every 2-6 s (`RB_STALL=200`) | route | 3 of 3 | 136 / 286 | −7.9 [−9.6, −3.5] | 30.5 [27, 38] | 4.75 [2.8, 5.5] | 19.4 [16.6, 28.8] | 5.1 |
+| | proxy | 3 of 3 | 125.5 / 177 | −6.0 [−8.9, −2.2] | 28.5 [17, 34] | 4.15 [2.5, 4.7] | 22.6 [11.9, 29.4] | 4.5 |
+| 40 + 0-15, host busy 200 ms every 2-6 s (`RB_STALL=200:4:host`) | route | 0 of 3 | 132 / 204 | −5.8 [−7.8, −3.8] | 93.5 [88, 98] | 3.5 [1.0, 5.3] | 11.4 [2.5, 28.3] | 5.1 |
+| | proxy | 0 of 3 | 127 / 205 | −5.3 [−6.2, 1.1] | 92 [85, 99] | 2.95 [1.2, 4.4] | 7.6 [2.8, 20] | 5.0 |
+
+In every run in the table, with either link: no checksum mismatch, no recovery, no neutral fill (in the first 3 s or the
+match), an input delay of 3 frames, 1.4-1.6 rewinds a second, and 99.5-100 % of the other driver's controls late
+(96.8-98.1 % with joiner stalls).
+With joiner stalls the other robot's picture error at the 95th percentile went from 2.2 to 1.05 cm, and its jumps over 2 cm
+from 14.5 to 8 per page.
+
+Which bounds change, and why:
+- None changed from pass to fail or back. The route added 4-7 ms to the trip's median while the joiner pages were idle (a
+  joiner's room step takes about 2 ms at the median here, and nothing is drawn), and up to a stall when they were busy: it held a stalled page's
+  messages on the way out and the ones it received a second time. With joiner stalls the trip's 95th percentile went from
+  286 to 177 ms.
+- The other robot's jumps (at most 8 cm): a later control means a deeper replay (the route had up to 13 % more replayed frames)
+  and a larger correction on screen. The largest jump halved on the 40 ms link (1.55 to 0.8 cm) and went from 4.75 to 4.15 cm
+  with joiner stalls. At 80 ms and on the 20/70 ms links it is the same within noise.
+- Frozen frames (at most 3 %): the same within noise (0.3-1.5 % of frames), fewer on the 20/70 ms links (13 to 6.5, two pairs
+  only). Nearly all are frames where a joiner waits at its head.
+- The clock (within 40 ms): the same, −4 to −8 ms medians. The pages do not draw the lobby, so they read ping answers as they
+  arrive.
+- Neutral fills (at most 8): none with either link. The host's deadline is 300 ms.
+- Late arrivals and rewinds were not pessimistic. Every trip through the host takes at least 80 ms on the link alone, more
+  than the 60 ms input delay, so every control arrives after its frame with either link. A rewind follows each change of the
+  other driver's controls, which the test makes 1.5-1.6 times a second.
+
+The host stalls fail the frozen-frames bound with either link: 4.0-4.6 % of frames. A joiner runs at most ⌈rtt / 40⌉ + 2
+frames past the host's last stamped frame (`netRoomFrame`; 5 frames at a 100 ms ping), so both joiners stop at their head
+for about 150 ms of each 200 ms host stall (about 9 frames; nearly all their frozen frames were "at head"). That is the room's
+design and is not changed here; whether a joiner should run further ahead through a host's hiccup is a question for the
+netcode work.
+
+Lobby drawing, checked again with copies of the test that drew the lobby (in software here, about 235 ms a frame):
+
+| Link | Runs passed | Joiner start clocks more than 30 ms off |
+| --- | --- | --- |
+| route | 2 of 3 | 1 of 6 (−51.4 ms, early) |
+| proxy | 3 of 4 | 3 of 8 (+31.4, +48.5, +56.6 ms, late) |
+
+Through the route a ping left only when the page was free, so the clock started early. Through a real WebSocket a ping
+leaves at once, but its answer waits for the frame to end, so the clock starts late. The test still does not draw the
+lobby; its comment now says why.
+
+Not changed: `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
 
 ### Cheaper re-runs: the intake sweep tests nearby robots' parts as boxes (November 26, 2026)
 
