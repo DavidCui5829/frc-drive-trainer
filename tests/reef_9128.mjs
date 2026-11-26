@@ -34,7 +34,7 @@ const R = await page.evaluate(() => {
   H.stow(); const c = V.cage.find(x => x.al === 'blue'); player.x = c.x - (player.hx + 0.05); player.y = c.y; player.th = Math.PI; H.still();
   H.press(B.CLIMB); H.run(1.5); out.climb = { sp: RS.ss.sp, ph: RS.ss.climb.ph, cl: RS.ss.j.cl, lift: RS.ss.climb.lift };
   H.hold = B.STOW | B.CLIMB; H.run(0.1); H.hold = 0; H.run(0.1); out.dpadDown = RS.ss.sp;
-  updateHud(); reefHud(); out.hud = REEF_HUD ? REEF_HUD.el.textContent : ''; out.hudLabel = $('scoreRLbl').textContent;
+  updateHud(); reefHud(); out.hud = REEF_HUD ? REEF_HUD.el.textContent : ''; out.hudLabel = document.getElementById('reefBoard').textContent;
   keyHints(); out.hints = $('hintKeys').textContent; out.free = reefFreeExtra();
   // a short match: the results never credit a deep cage, and say 9128 has no climber
   REEF_GAME.final = null; reefGameReset(); for (const s of ['blue']) REEF_GAME.al[0] = s; RS.ss.climb.ph = 'climbed'; RS.ss.climb.cage = REEF.vol.cage.findIndex(c => c.al === 'blue'); RS.ss.climb.lift = 1; reefJudgeDeep(); out.deep = REEF_GAME.deep[0] | 0; RS.ss.climb.ph = 'none'; RS.ss.climb.cage = -1; RS.ss.climb.lift = 0;   // even a forced hang on its own cage scores no deep cage

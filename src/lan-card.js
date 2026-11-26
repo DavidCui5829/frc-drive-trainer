@@ -16,7 +16,7 @@ lanDriverInput.addEventListener('input',saveLanDriverName);
 lanDriverInput.addEventListener('change',()=>{lanDriverInput.value=saveLanDriverName();});
 lanDriverInput.addEventListener('keydown',event=>{event.stopPropagation();if(event.key==='Enter'){event.preventDefault();lanDriverInput.value=saveLanDriverName();focusControl(document.getElementById('lanHost'));}});
 
-const lanCardDescription=lanCardBody.querySelector('p');lanCardDescription.textContent=typeof FM!=='undefined'&&FM==='reefscape'?'LAN rooms are REBUILT only for now. Split screen works on REEFSCAPE today.':'Same-network play. Internet is needed to set up the room.';
+const lanCardDescription=lanCardBody.querySelector('p');lanCardDescription.textContent=typeof FM!=='undefined'&&FM==='reefscape'?'LAN rooms are REBUILT only for now. REEFSCAPE is singleplayer.':'Same-network play. Internet is needed to set up the room.';
 const lanPermissionCopy=[...lanCardBody.querySelectorAll(':scope > p')].find(p=>p!==lanCardDescription&&!p.hasAttribute('role'));
 lanPermissionCopy?.remove();
 const lanCardHost=document.getElementById('lanHost'),lanCardAllow=document.getElementById('lanAllowLinks'),lanCardCheck=document.getElementById('netChkGo');

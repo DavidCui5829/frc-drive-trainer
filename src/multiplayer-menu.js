@@ -45,7 +45,7 @@ for(const route of multiplayerEntryRoutes)if(multiplayerBackdropScreens&&!multip
 const multiplayerOptions=document.querySelector('#scr-multiplayer .hub-options');
 const onlineOption=multiplayerOptions.querySelector('[data-nav="online"]');onlineOption.dataset.nav='online-menu';
 const lanOption=document.createElement('button');lanOption.dataset.nav='lan';lanOption.innerHTML='<span>LAN<small>Connect computers on the same network.</small></span>';lanOption.onclick=()=>nav('lan');multiplayerOptions.appendChild(lanOption);
-if(multiplayerReef)for(const option of [onlineOption,lanOption]){const note=option.querySelector('small');if(note)note.textContent=multiplayerReefNote;}
+if(multiplayerReef)for(const option of [onlineOption,lanOption,multiplayerOptions.querySelector('[data-nav="multi"]')]){if(!option)continue;const note=option.querySelector('small');if(note)note.textContent=multiplayerReefNote;}
 
 // Reuse the original identity and code fields rather than duplicating their IDs.
 const onlineIdentity=document.getElementById('netName').closest('.netrow');onlineEntry.body.appendChild(onlineIdentity);
@@ -154,7 +154,7 @@ nav=function(screen,push){
   }
   else if(multiplayerEntryRoutes.includes(from)&&!home.hidden)animateMultiplayerCard(previousRect,homeSubmenu.hidden?homeList:homeSubmenu,'exit');
   document.body.classList.toggle('multiplayer-home-extension',extension);
-  if(multiplayerReef&&mScreen==='multiplayer')for(const button of homeSubmenu.querySelectorAll('[data-nav="online-menu"],[data-nav="lan"]')){
+  if(multiplayerReef&&mScreen==='multiplayer')for(const button of homeSubmenu.querySelectorAll('[data-nav="online-menu"],[data-nav="lan"],[data-nav="multi"]')){
     if(button.querySelector('.reef-only-note'))continue;
     const note=document.createElement('small');note.className='reef-only-note';note.textContent=multiplayerReefNote;button.classList.add('has-reef-note');button.appendChild(note);
   }

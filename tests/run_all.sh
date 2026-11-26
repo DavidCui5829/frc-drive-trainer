@@ -94,6 +94,7 @@ unit tests/reef_hooks.test.mjs || fail=1   # REEFSCAPE M3 (node): every hook gua
 run tests/reef_ss.mjs "$D"         # REEFSCAPE M3: pickup, lost pull, drive multiplier, station feed
 run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
 run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
+run tests/reef_scoreboard.mjs "$D" # REEFSCAPE top scoreboard: 2025 broadcast layout, 1000 x 80 budget, fits 375 px; REBUILT keeps its own
 run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, controller; REBUILT controller unchanged
 run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn effector vs hold pose, climb lift
 run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture recorded from main
