@@ -12,7 +12,7 @@
 // Exits 1 when the pages differed. It found the 2026-11-23 desync: a server room on Chrome 153 and joiners on Chrome 157
 // computed one swerve module's cos(heading + azimuth) one unit in the last place apart (src/sim_math.js fixes it).
 import { chromium } from 'playwright';
-import {orderedDelay} from './support/ordered-delay.mjs';
+import {delayProxy} from './support/delay-proxy.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -34,18 +34,18 @@ process.on('exit',()=>{if(running())try{srv.kill('SIGKILL');}catch(e){}});
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
 for(const ev of ['uncaughtException','unhandledRejection'])process.on(ev,async e=>{console.log('FAIL',String(e?.message||e).split('\n')[0]);try{await b.close();}catch(x){}await stopServer();process.exit(1);});
 const rng=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+const links=new Map();   // joiner page -> its delaying proxy to the server room (null: a direct link)
 async function player(name,robot,alliance,oneWay,seed){const ctx=await b.newContext({viewport:{width:640,height:400}});
   await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\//.test(u))return r.fulfill({status:200,contentType:'application/json',body:'{"rooms":[]}'});
     for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});
     return u.startsWith(SITE)||/^(data|blob):/.test(u)?r.continue():r.abort();});
   await ctx.addInitScript(([n,rb,al])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb,alliance:al}));},[name,robot,alliance]);
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
+  // The joiner's link: a delaying WebSocket proxy in this process (tests/support/delay-proxy.mjs), so the page's own
+  // WebSocket sends at once as on a real network (Playwright's routeWebSocket ran it through the page's main thread).
+  // Ordered delay (a WebSocket never reorders): each message leaves no earlier than the one before it.
   const up=rng(seed),down=rng(seed+7);
-  if(oneWay>0||JIT>0)await p.routeWebSocket('ws://127.0.0.1:8812/**',socket=>{const host=socket.connectToServer();let live=true,nextUp=0,nextDown=0;
-    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);
-    socket.onMessage(m=>{nextUp=Math.max(nextUp,performance.now()+oneWay+up()*JIT);toHost(nextUp,m);});
-    host.onMessage(m=>{nextDown=Math.max(nextDown,performance.now()+oneWay+down()*JIT);toPage(nextDown,m);});
-    socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});});
+  links.set(p,oneWay>0||JIT>0?await delayProxy('ws://127.0.0.1:8812',()=>oneWay+up()*JIT,()=>oneWay+down()*JIT):null);
   await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
 // Runs inside each page. Ring of the newest NF frames: per substep, 3 records per robot (pre-physBot, post-physBot, post-step).
@@ -79,7 +79,7 @@ const code=st.rooms.find(r=>r.ready).code;
 const hostEval=async expr=>{const r=await (await fetch(RELAY+'/test/eval?room='+code,{method:'POST',headers:{'X-Test-Eval':'1'},body:expr})).json();if(!r.ok)throw Error('host page: '+r.error);return r.value;};
 const P=[await player('P0','5829','blue',ONE,11),await player('P1','9995','red',ONE1,23)];
 console.log('browsers: server room '+(/Chrome\/([\d.]+)/.exec(await hostEval('navigator.userAgent'))?.[1]||'?')+', joiners '+b.version());
-for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
+for(const [i,p] of P.entries()){await p.evaluate(([c,u])=>netJoinWs(c,u),[code,links.get(p)?.url||RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});}
 await P[0].waitForTimeout(4000);
 for(const p of P)await p.evaluate(()=>{const fail=window.netRoomFail;window.netRoomFail=why=>{window.__rbFailure=why;return fail(why);};window.__noDraw=1;if(menuOpen)closeMenu();window.__st={lx:0,ly:0,rx:0,a:false};window.__ap=()=>{const s=window.__st;if(window.__fuel){RS.want=!!s.want;RS.shoot=!!s.shoot;}return s;};});
 await P[0].evaluate(()=>netSend({t:'lead',a:'rollback',v:true}));await P[0].waitForTimeout(300);await P[0].evaluate(()=>netSend({t:'lead',a:'start'}));
@@ -109,7 +109,7 @@ const t0=Date.now();while(Date.now()-t0<SECS*1000){await new Promise(r=>setTimeo
 await compare();
 const fin=[];for(const p of P)fin.push(await p.evaluate(()=>({mismatches:NETROOM?.mismatches||0,recoveries:NETROOM?.recoveries||0,resets:window.__tr?.resets,fail:window.__rbFailure||null,shots:GAME.shotsFired,score:[GAME.score.blue,GAME.score.red],held:SPLIT.c.filter(c=>!c.ghost).map(c=>c.RS.held)})));
 console.log('JOINERS',JSON.stringify(fin));console.log('SUBSTEPS',JSON.stringify(counts));
-await b.close();await stopServer();site.close();
+await b.close();await stopServer();site.close();for(const l of links.values())await l?.close();
 console.log('ERRORS',JSON.stringify(errs));
 const differed=counts.hostP0+counts.hostP1+counts.P0P1>0;
 if(!counts.substeps)console.log('FAIL nothing was compared');else if(differed)console.log('FAIL the pages simulated differently ('+episodes.length+' episodes)');

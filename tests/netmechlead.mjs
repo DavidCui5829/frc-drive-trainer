@@ -1,7 +1,7 @@
 // Dedicated snapshot room: the joiner's intake mesh moves on the first button press, while remote snapshots keep their buffer.
 // node tests/netmechlead.mjs [dist]   (needs server/node_modules)
 import { chromium } from 'playwright';
-import {orderedDelay} from './support/ordered-delay.mjs';
+import {delayProxy} from './support/delay-proxy.mjs';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -16,27 +16,27 @@ const oneWayMs=Number(process.env.SIM_TEST_ONE_WAY_MS)||0,inputJitterMs=Number(p
 const baselineInput=process.env.SIM_TEST_BASELINE_INPUT==='1';
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8798',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Test server'},stdio:['ignore','pipe','pipe']});
 const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errs=[];
+const links=new Map();   // joiner page -> its delaying proxy to the server room (null: a direct link)
 async function player(name,robot){const ctx=await b.newContext({viewport:{width:640,height:400}});
   await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\//.test(u))return r.fulfill({status:200,contentType:'application/json',body:'{"rooms":[]}'});for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({path:VENDOR+'/'+f,contentType:'application/javascript'});return u.startsWith(SITE)||/^(data|blob):/.test(u)?r.continue():r.abort();});
   await ctx.addInitScript(([n,rb])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,_mv:2,field:'rebuilt',askedName:true,driverName:n,quality:'low',arena:false,robot:rb}));},[name,robot]);
   const p=await ctx.newPage();p.on('pageerror',e=>errs.push(name+': '+e.message));
-  if(oneWayMs>0)await p.routeWebSocket('ws://127.0.0.1:8798/**',socket=>{
-    const host=socket.connectToServer();let live=true,next=0,packets=0;
-    const toHost=orderedDelay(m=>host.send(m),()=>live),toPage=orderedDelay(m=>socket.send(m),()=>live);   // in order, as a WebSocket delivers
-    socket.onMessage(message=>{
-      const now=performance.now(),extra=++packets%5===0?inputJitterMs:0;
-      next=Math.max(next+1,now+oneWayMs+extra);
-      toHost(next,message);
-    });
-    host.onMessage(message=>toPage(performance.now()+oneWayMs,message));
-    socket.onClose(()=>{live=false;host.close();});host.onClose(()=>{live=false;socket.close();});
-  });
+  // The joiner's link to this test's server room (port 8798): a delaying WebSocket proxy in this process
+  // (tests/support/delay-proxy.mjs), so the page's own WebSocket sends at once as on a real network (Playwright's
+  // routeWebSocket ran it through the page's main thread). In order, as a WebSocket delivers. Up: oneWayMs, and
+  // inputJitterMs more for every fifth message, each due at least 1 ms after the one before; down: oneWayMs.
+  let next=0,packets=0;
+  links.set(p,oneWayMs>0?await delayProxy('ws://127.0.0.1:8798',()=>{
+    const now=performance.now(),extra=++packets%5===0?inputJitterMs:0;
+    next=Math.max(next+1,now+oneWayMs+extra);
+    return next-now;
+  },()=>oneWayMs):null);
   await p.goto(SITE+'/',{waitUntil:'commit'});
   await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});return p;}
 const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;
-const J=[];for(let i=0;i<NJ;i++){const p=await player('P'+i,'5829');await p.evaluate(([c,u])=>netJoinWs(c,u),[code,RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});J.push(p);}
+const J=[];for(let i=0;i<NJ;i++){const p=await player('P'+i,'5829');await p.evaluate(([c,u])=>netJoinWs(c,u),[code,links.get(p)?.url||RELAY]);await p.waitForFunction(n=>ONL.role==='client'&&SPLIT&&ONL.roster&&ONL.roster.length>=n,i+1,{timeout:60000});J.push(p);}
 // this test measures the snapshot mode (rollback is the default since 2026-11-17): the leader picks it for the room
 await J[0].evaluate(()=>{netSend({t:'lead',a:'rollback',v:false});});await J[0].waitForTimeout(500);
 await J[0].evaluate(()=>{$('netMatch').click();});await J[0].waitForTimeout(4000);
@@ -138,4 +138,4 @@ ok(Object.values(digital).every(c=>c.sent!==null&&c.ack!==null&&c.ack>=c.sent),'
 ok(Object.values(digital).every(c=>c.inDispatch!==baselineInput),baselineInput?'the previous build waits for the next frame to send digital input':'digital input is sent during event dispatch');
 ok(['drive','turn'].every(k=>controls[k].local!==null&&controls[k].host!==null),'both predicted and authoritative drivetrains respond');
 ok(R.press3.d===1&&R.retract2.d===0,'it ends where the host has it');
-console.log('ERRORS',JSON.stringify(errs));try{srv.kill('SIGTERM');}catch(e){}site.close();await b.close();process.exit(bad||errs.length?1:0);
+console.log('ERRORS',JSON.stringify(errs));try{srv.kill('SIGTERM');}catch(e){}site.close();await b.close();for(const l of links.values())await l?.close();process.exit(bad||errs.length?1:0);

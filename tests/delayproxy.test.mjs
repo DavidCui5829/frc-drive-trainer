@@ -1,8 +1,8 @@
-// tests/support/delay-proxy.mjs: the delaying WebSocket proxy that tests/rbsync.mjs puts between each joiner and the server
-// room. A server that takes 120 ms to accept stands in for the room. Checked: the path is passed on; messages sent before the
-// server side is open are held and arrive in order; each direction keeps order, text or binary framing and bytes, and nothing
-// arrives before its delay; a close (with its code and reason) follows the messages before it, both ways; a connection cut
-// without a close frame is passed on as one; close() leaves nothing running.
+// tests/support/delay-proxy.mjs: the delaying WebSocket proxy that tests/rbsync.mjs, rbtrace.mjs and netmechlead.mjs put
+// between each joiner and the server room. A server that takes 120 ms to accept stands in for the room. Checked: the path
+// is passed on; messages sent before the server side is open are held and arrive in order; each direction keeps order, text
+// or binary framing and bytes, and nothing arrives before its delay; a close (with its code and reason) follows the messages
+// before it, both ways; a connection cut without a close frame is passed on as one; close() leaves nothing running.
 import assert from 'node:assert/strict';import http from 'node:http';import {createRequire} from 'node:module';
 import {delayProxy} from './support/delay-proxy.mjs';
 let ws;try{ws=createRequire(new URL('../server/package.json',import.meta.url))('ws');}catch(e){console.log('SKIP: run npm install in server/ first');process.exit(0);}

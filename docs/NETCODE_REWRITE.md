@@ -1479,4 +1479,105 @@ Through the route a ping left only when the page was free, so the clock started 
 leaves at once, but its answer waits for the frame to end, so the clock starts late. The test still does not draw the
 lobby; its comment now says why.
 
-Not changed: `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
+`tests/rbtrace.mjs` and `tests/netmechlead.mjs` moved to the same proxy later that day (next section).
+
+### rbtrace's and netmechlead's links: the same delaying proxy (November 26, 2026)
+
+`tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delayed each joiner's link with Playwright's `routeWebSocket` and
+`connectToServer`. Both now give each joiner its own delaying proxy (`tests/support/delay-proxy.mjs`) and join through it,
+as `rbsync.mjs` does:
+- How they join. Both call `netJoinWs(code, <server room's address>)`. The page makes `ws://<address>/ws?room=CODE` of it
+  (`netServerLinks`) and opens that WebSocket; its other links (the site's `/api/room-link`, pages.dev) are tried only if
+  that one fails, and its other requests stop at the test's own route. So each joiner is given its proxy's address, and
+  the proxy opens the same path on the server room.
+- Which server. `rbtrace` talks to the server room on 8812, as `rbsync` does. `netmechlead` talks to the one it starts
+  itself on 8798 (`server/dedicated.mjs` with `PORT=8798`; `tests/serverroomlb.mjs` uses the same ports), so its proxy's
+  target is `ws://127.0.0.1:8798`. That relay passes on only binary frames from players, and the proxy keeps the framing.
+  The room's own page reaches the relay through the server's own route to `wss://relay.local` (in the server's
+  process), which is not changed.
+- The same delays. `rbtrace`: `RB_ONE_WAY` (`RB_ONE_WAY_1` for the second joiner) plus up to `RB_JITTER` each way, from the
+  same seeded streams. `netmechlead`: `SIM_TEST_ONE_WAY_MS` each way, and for messages from the page
+  `SIM_TEST_INPUT_JITTER_MS` more on every fifth, each due at least 1 ms after the one before. The formula is the same; its
+  count now belongs to the joiner's proxy instead of to one connection, and the page opens one.
+- No delay, no proxy: with `RB_ONE_WAY=0 RB_JITTER=0`, or `netmechlead` without `SIM_TEST_ONE_WAY_MS` (as `run_all.sh` runs
+  it), the joiners connect to the server room directly, as before. The proxies close at the end of a run.
+
+**netmechlead.** Alternating runs of the two versions, three each, with the delays its notes above use: 21 ms each way,
+and 21 ms with 55 ms more on every fifth message from the page. The test's own figures, median [lowest, highest]; the
+acknowledgments over their three or four kinds in each run:
+
+| Link | Version | Passed | Round trip (ms) | Drive, turn and brake acks (ms) | Key and mouse acks (ms) | Host's intake motion arrives (ms) | Local intake moves (ms) | Hood: buffered pose after the drawn one (ms) |
+| --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| 21 | route | 3 of 3 | 49.8 [48.4, 49.9] | 71 [69, 72] | 83.5 [81.7, 84.4] | 97 [80, 120] | 14 [4, 16] | 34 [17, 34] |
+| | proxy | 3 of 3 | 45.8 [45.8, 46.8] | 71 [69, 72] | 73.6 [66.1, 83.5] | 95 [80, 124] | 15 [3, 16] | 16 [16, 17] |
+| 21, and 55 more on every fifth up | route | 3 of 3 | 49.9 [47.7, 51.8] | 72 [70, 121] | 83.6 [82.6, 116.7] | 103 [96, 132] | 15 [3, 17] | 33 [18, 37] |
+| | proxy | 3 of 3 | 46.1 [45.6, 46.7] | 70 [69, 72] | 83.5 [66.9, 116.7] | 112 [81, 132] | 14 [8, 15] | 16 [16, 17] |
+
+Every run passed all 16 checks. In all of them the host sent a snapshot every 16.7 ms and the others were drawn 40 ms
+behind.
+
+Which figures changed, and why:
+- None of the checks changed from pass to fail.
+- The round trip (the median of the newest pings, `NetClock`) is 3-4 ms shorter. The route held each message the page sent
+  until its main thread was free, and each one it received until it was free again. Through the proxy, 45.6-46.8 ms is
+  the injected 42 ms plus the relay, the room's page and the joiner's own reading. The check (at least the injected
+  42 ms) passes with 3.6 ms to spare.
+- Key and mouse presses and releases are sent from the browser's event handler (the test dispatches them in a frame
+  callback). Through the route all 24 were acknowledged 81.7 ms or more after the event. Through the proxy 8 of 24 were
+  acknowledged at 66-67.5 ms, one snapshot (16.7 ms) sooner. Stick and brake changes, sent from the game's own frame,
+  were acknowledged at 69-72 ms with either link. The 118 and 121 ms through the route are the burst's extra 55 ms
+  landing on them; which message it lands on changes from run to run.
+- The hood's lead. The buffered pose is drawn `max(40 ms, two snapshot spans + the 90th percentile of the last 2 s of
+  lateness)` behind (`netInterpolationDelay`), and the test reads it once a frame. Snapshots read late through the route
+  can lift that above 40 ms; its runs had the buffered hood one or two frames after the drawn one (17-37 ms). Through the
+  proxy it was one frame (16-17 ms) in all six runs. The check (at least 10 ms) holds by 6-7 ms.
+- The rest stayed the same within noise: the local intake moved 3-17 ms after the button (at most 60 allowed), before the
+  host's motion arrived 80-132 ms after it.
+
+**rbtrace.** Alternating 60 s runs of copies of both versions that also printed, after the match, each joiner's ping,
+rewinds and replays, the host's neutral fills, and the driver-to-driver trip as in the section above. The copies differ
+from each other only by the link. Medians over the runs and both joiners, [lowest, highest]; the longest trip as a range
+over them:
+
+| Link, one way (ms) | Version | Passed | Substeps compared, all identical | Trip p50 / p95 (ms) | Longest trip (ms) | Ping (ms) | Replayed frames a second | Host's neutral fills |
+| --- | --- | ---: | --- | --- | --- | --- | ---: | --- |
+| 40 + 0-15 | route | 3 of 3 | 243,920 [243,600, 244,400] | 141.3 / 192.1 | 306-462 | 111.9 [108.8, 124.4] | 5.55 | 0, 0, 0 |
+| | proxy | 3 of 3 | 243,920 [243,520, 245,200] | 132.7 / 165.7 | 243-536 | 106.2 [99.3, 110.6] | 4.75 | 0, 0, 20 |
+| 40 + 0-15, fuel (`RB_FUEL=1`) | route | 2 of 2 | 243,840 [243,120, 244,560] | 145.1 / 241.9 | 410-467 | 110.1 [106.0, 113.5] | 7.15 | 136, 0 |
+| | proxy | 2 of 2 | 244,040 [243,840, 244,240] | 132.7 / 174.7 | 283-336 | 101.0 [96.6, 104.8] | 5.0 | 0, 0 |
+| 20 and 70 + 0-15 | route | 1 of 1 | 240,800 | 146.8 / 188.0 | 263-297 | 62.0 and 173.7 | 6.1 | 0 |
+| | proxy | 1 of 1 | 242,320 | 140.2 / 173.1 | 318-337 | 57.8 and 165.9 | 5.65 | 0 |
+
+In every run: no differing substep (the trace's one check), no checksum mismatch, no recovery, an input delay of 3
+frames, 1.7-1.8 rewinds a second, and 97.7-100 % of the other driver's controls late.
+
+Which figures changed, and why:
+- The trace cannot depend on the link. A late control changes which frames are replayed, and the comparison reads only
+  frames that are final on all three pages. It passed in every run, and the two versions compared within 1 % as many
+  substeps on each link.
+- The route cost more here than in `rbsync`. It added 6.6-12.4 ms to the trip's median and 15-67 ms to its 95th
+  percentile, and 4-9 ms to the ping. The likely reason is that `rbtrace`'s pages do more in each frame: they record and
+  hash every robot's state at every substep, on top of the room's own work, and the route waited for that.
+- Later controls mean deeper replays: the route replayed 5.55 frames a second against 4.75 (7.15 against 5.0 with fuel)
+  for the same rewinds, one for each change of the other driver's controls.
+- The host's neutral fills (controls that missed its 300 ms deadline): 136 in one fuel run through the route, and 20 in
+  one 40 ms run through the proxy; none in the other runs, nor in the four timed runs below. Their longest trips were 438
+  and 536 ms. `rbtrace` has no bound on them (`rbsync`'s is 8), and its trace passed in those runs as well: the host's
+  neutral controls reach every page. They were not looked into further.
+
+**The proxies beside rbtrace's comparison.** `rbtrace` compares the three pages every second, in the same Node process as
+the proxies. Four more proxy runs (two on the 40 ms link, two with fuel) used a timed copy of the proxy that logged how
+late each message left. With 9,040-9,230 messages a run, the median was 0.4 ms, the 99th percentile 13.5-15.6 ms, and the
+most 46-143 ms. The first messages more than 15 ms late came in bursts at 1.1, 2.2-2.4 and 3.4-3.6 s into the measured
+minute, while the comparison's first calls ran (80-217 ms each). The route's delays ran in the same process, so this was
+there before. All four passed (241,040-244,320 substeps), with no neutral fills. During `rbsync`'s match its process only
+waits (about 2 ms at the 99th percentile, above).
+
+The committed tests, run as they are: `node tests/rbtrace.mjs` (40 + 0-15 ms) passed with 242,400 identical substeps, and
+`RB_ONE_WAY=0 RB_JITTER=0 node tests/rbtrace.mjs` (direct links, no proxy) with 242,640. `node tests/netmechlead.mjs` with
+no delay (direct, as `run_all.sh` runs it) passed 15 of 15 checks with either version: round trip 3.1 and 2.8 ms, every
+acknowledgment 32-38 ms. The delayed `netmechlead` proxy runs in the table are the committed test itself.
+`tests/delayproxy.test.mjs` passes; the proxy itself is unchanged.
+
+Not changed: `netmechlead` does not check that its port is free before it starts its server room (`rbsync` and `rbtrace`
+check 8812), so a server room left running on 8798 by an interrupted run could answer instead of its own.

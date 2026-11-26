@@ -1,3 +1,15 @@
+> **November 26, rbtrace's and netmechlead's test links (Claude):** `tests/rbtrace.mjs` and `tests/netmechlead.mjs` now
+connect each joiner through the same delaying WebSocket proxy as `rbsync` (`tests/support/delay-proxy.mjs`) instead of
+Playwright's `routeWebSocket`, with the same delays and seeds; with no delay set they connect directly, as before
+(`run_all.sh` runs `netmechlead` that way). In 24 alternating runs no check changed from pass to fail. `netmechlead`
+passed 16 of 16 checks in all 12 delayed runs: its round trip is 3-4 ms shorter, 8 of 24 key and mouse presses and
+releases were acknowledged one snapshot sooner, and its hood check (the buffered pose at least 10 ms after the drawn
+one) now reads one frame, 16-17 ms, in every run instead of one or two. `rbtrace` found identical substeps in all 12
+runs; the route had added 7-12 ms to the driver-to-driver trip's median and 15-67 ms to its 95th percentile there. The
+proxies share `rbtrace`'s process with its per-second comparison, which holds them up to 143 ms at times, as it did the
+route's delays.
+[Details](NETCODE_REWRITE.md#rbtraces-and-netmechleads-links-the-same-delaying-proxy-november-26-2026), open item 8.
+
 > **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
 proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
 Playwright's `routeWebSocket`, which ran the link through the page's main thread. Same delays and seeds. In 38 alternating
@@ -373,8 +385,16 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    (`connectToServer`), which ran the connection through the page's main thread. The route had added 4-7 ms to the
    driver-to-driver trip's median while the pages were idle and up to a stall's length when they were busy; no bound
    changed from pass to fail (NETCODE_REWRITE "rbsync's links"). Drawing the lobby in software still skews a joiner's start
-   clock through a real WebSocket (late instead of early), so the test still does not draw it. Still open:
+   clock through a real WebSocket (late instead of early), so the test still does not draw it.
+   `tests/rbtrace.mjs` and `tests/netmechlead.mjs` moved to the same proxy the same day (NETCODE_REWRITE "rbtrace's and
+   netmechlead's links"); no check changed from pass to fail in 24 alternating runs. Still open:
    - `RB_STALL=200:4:host` fails the frozen-frames bound with either link (4.0-4.6 % of frames): a joiner runs at most
      ⌈rtt/40⌉+2 frames past the host's last stamped frame (`netRoomFrame`), so each 200 ms host stall stops both joiners
      for about 150 ms. That is the room's design (a netcode decision), not a test fault.
-   - `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
+   - `rbtrace` compares its pages every second in the process that runs the proxies. While those reads come back the
+     process is held up to 143 ms, and messages wait (99th percentile 13.5-15.6 ms; `rbsync`'s process only waits, about
+     2 ms). The route's delays ran there too. A worker thread for the proxies might keep them on time (not tried); the
+     trace itself does not depend on it. In 2 of the 16 runs that counted them (1 of 6 through the route, 1 of 10 through
+     the proxy) the host filled neutral controls (136 and 20 frames); not looked into.
+   - `netmechlead` does not check that port 8798 is free before it starts its server room (`rbsync` and `rbtrace` check
+     8812), so a server room left running by an interrupted run could answer instead of its own.
