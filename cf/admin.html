@@ -112,15 +112,20 @@ function robActions(r){var td=el('td',null,'acts');
   if(r.status==='approved'){var rm=btn('Remove',function(){if(rm.dataset.sure){robAct('DELETE','remove='+encodeURIComponent(r.id),null,'removed '+r.team+' '+r.name);return}
     rm.dataset.sure='1';rm.textContent='Click again to remove';setTimeout(function(){delete rm.dataset.sure;rm.textContent='Remove'},4000)});td.appendChild(rm)}
   return td}
+// the robot editor's check of the game's size rules (R102-R107), from the CAD; robots sent before it show "not checked"
+function rulesCell(x){var c=el('td',null,'w');if(!x){c.appendChild(el('span','not checked','k dim'));return c}
+  var cm=function(v){return (v*100).toFixed(1)+' cm'},R=x.reach||{},far=Object.keys(R).reduce(function(a,k){return (R[k]||0)>(R[a]||0)?k:a},'front');
+  c.appendChild(el('span',x.ok?'within':'over: '+(x.fails||[]).join(', '),'k '+(x.ok?'good':'bad')));
+  c.title='perimeter '+(x.perimeter!=null?x.perimeter.toFixed(2)+' m':'?')+' (limit 2.79)\nheight '+(x.startTop!=null?cm(x.startTop):'?')+' at the start, '+(x.top!=null?cm(x.top):'?')+' at most (limit 76.2 cm)\nfarthest beyond the frame '+(R[far]!=null?cm(R[far])+' '+far:'?')+' (limit 30.5 cm), sides: '+(x.sides!=null?x.sides:'?');return c}
 function drawRobots(){var box=$('robots'),R=D.robots,n=function(s){return R.filter(function(r){return r.status===s}).length};box.textContent='';
   cards($('robCards'),[['waiting for approval',n('pending')],['still uploading',n('uploading')],['published',n('approved')],['rejected',n('rejected')]]);
   [['Waiting for approval',['pending','uploading'],'Nothing waiting. Robots submitted from the import editor show here.'],['Published',['approved'],'No community robots yet.'],['Rejected',['rejected'],'None rejected.']].forEach(function(g){
     var L=R.filter(function(r){return g[1].indexOf(r.status)>=0});box.appendChild(el('h2',g[0]));var w=el('div',null,'wrap'),t=document.createElement('table');
-    t.innerHTML='<thead><tr><th>Team</th><th>Robot</th><th>By</th><th>Kind</th><th>Status</th><th class="num">Size</th><th>Submitted</th><th></th></tr></thead>';var tb=document.createElement('tbody');
+    t.innerHTML='<thead><tr><th>Team</th><th>Robot</th><th>By</th><th>Kind</th><th>Size rules</th><th>Status</th><th class="num">Size</th><th>Submitted</th><th></th></tr></thead>';var tb=document.createElement('tbody');
     fill(tb,L.map(function(r){var I=r.info||{},nm=el('td',r.name);nm.title=[I.name,I.loc].concat(I.tags||[]).filter(Boolean).join('\n');
       var st=el('td',null,'w');st.appendChild(el('span',r.status,'k '+({pending:'rep',approved:'good',rejected:'bad'}[r.status]||'dim')));if(r.why)st.appendChild(document.createTextNode(' '+r.why));
       var sz=num(size(r.size));sz.title=(r.tris||0).toLocaleString()+' triangles';
-      return row([el('td',r.team),nm,el('td',r.by||'(no name)'),el('td',KIND[r.kind]||r.kind),st,sz,el('td',when(r.at)),robActions(r)])}),8,g[2]);
+      return row([el('td',r.team),nm,el('td',r.by||'(no name)'),el('td',KIND[r.kind]||r.kind),rulesCell(r.rules),st,sz,el('td',when(r.at)),robActions(r)])}),9,g[2]);
     t.appendChild(tb);w.appendChild(t);box.appendChild(w)})}
 function key(){try{return sessionStorage.getItem('dt-owner-key')||''}catch(e){return ''}}
 function askKey(msg){$('keyForm').hidden=false;document.querySelector('main').hidden=true;$('keyMsg').textContent=msg||'';$('st').textContent='';$('keyIn').focus()}

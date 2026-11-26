@@ -16,6 +16,17 @@ software renderer drawing the 262k-triangle robot, which the copy waited for. Wi
 previews through OffscreenCanvas and `bitmaprenderer` were not done (little to gain, untested in Safari and Firefox).
 Biggest gap left: the robot models, open item 9.
 
+> **November 26, the owner's four items (Claude):**
+(1) The robot editor checks the game's size rules for an imported robot (R102, R104-R107) from its CAD, frame measured from
+the bumpers' inner faces (5829: 109.2 in, its code's frame 108); the Size, Values and Test steps show them, the profile
+carries them, and the owner's review list has a Size rules column. A robot over a rule still drives.
+[Details](CAD_IMPORT.md#game-size-rules-r102-r104-r107).
+(2) Re-runs are 19% cheaper per frame and the slow batches 27% (same physics, hash `dd49bdf5` in every row): the intake
+sweep tests nearby robots' parts as boxes and its points in groups (it had been ~15% of a re-run).
+[Details](NETCODE_REWRITE.md#cheaper-re-runs-the-intake-sweep-tests-nearby-robots-parts-as-boxes-november-26-2026).
+(3) `rbsync`'s real delayed link landed from another session first (below); its version was kept.
+The hood glitch (open item 3) is measured but not changed: the owner's description is needed to pick the fix.
+
 > **November 26 (Claude):** Reports of the site crashing in Chrome on a Xiaomi 15 (Snapdragon 8 Elite, Adreno 830). Not
 reproducible here (no device; this machine's Chrome draws on the CPU). A phone emulation of that screen (400x890 at 3x,
 touch, Android Chrome) loaded the live site, played two matches and opened the Robots screen with no page errors: JS heap
@@ -31,8 +42,8 @@ off for a site after its GPU process crashed a few times) the page stayed on "Lo
 - Settings, Help, Problem report: device, browser, GPU string, graphics and the recorded problems, copied by the driver
   (stored on the device only, never sent).
 Next step: ask the reporters to update, reproduce, then copy the Problem report, and to say what they saw (black, frozen,
-"Aw, Snap!", Chrome closing) and when. (The menu work this note once blamed on the robot previews' copy is in the note
-above: the copy is cheap; the hidden field behind the menus was not.)
+"Aw, Snap!", Chrome closing) and when. (The menu work this note once blamed on the robot previews' copy is in the "lighter
+menus" note: the copy is cheap; the hidden field behind the menus was not.)
 
 > **November 26, rbsync's test links (Claude):** `tests/rbsync.mjs` connects each joiner through a delaying WebSocket
 proxy in the test's own process (`tests/support/delay-proxy.mjs`, checked by the new `tests/delayproxy.test.mjs`) instead of
@@ -372,7 +383,15 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    as before. The real sites are HTTPS, so drivers were not affected.
 2. 9128 (fuel showing through solid sides): fixed generically (hopper fuel collides with every CAD part); needs the
    9128 CAD (stowed + moved GLB) to confirm on that robot.
-3. Hood glitch slamming into the trench with the hood up: deferred by the owner.
+3. Hood glitch slamming into the trench with the hood up: deferred by the owner, then asked for on 2026-11-26. Measured
+   that day (a raised hood driven into the trench lane at 60% and full speed, straight and at 20°; 5 ms samples): the
+   hood is a hard stop as designed (no bounce, 1-4 mm into the bar, from 4.3 m/s to rest within one sample); 5829 shooting
+   turns to aim while its hood is against the bar, which spins it ~6 rad/s for 50 ms on an angled hit and then levers it
+   back up to 36 cm at up to 1 m/s while the driver pushes forward; 9995's hood (on its turret, 20 cm off the centreline)
+   turns the robot 27-33° on a straight hit, and at full speed its hood does not tuck in time for the far trench (its team
+   code's 0.6 m lock, no lookahead, 40°/s hood: 1.6 cm into the bar, 6.6 rad/s). The stepShooter comment had the two locks
+   the wrong way round (5829's code defines a 0.8 m / 0.5 s lock but never uses it; 9995's tucks within 0.6 m): corrected,
+   comment only. Which of these the owner saw decides the fix; the physics was not changed.
 4. The test failures once listed at the top (hood, trench9995, onlineauto's old robot-auto case, netstable, robot2910
    capacity) all passed in the 2026-11-24 full run: 225 of 225 checks, on the calibration-worker build before it was
    merged with that day's `main`.

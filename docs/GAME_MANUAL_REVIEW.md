@@ -27,7 +27,7 @@ inspection, damage); **NOT SIMULATED** = a real part of the game the sim does no
 |---|---|---|---|
 | Bumpers overlap the ROBOT STARTING LINE, not on the BUMP | required | start picker marks spots MATCH LEGAL / not | OK |
 | Preload | at most 8 fuel | `preloadFuel(8)` | OK |
-| Starting size | 30 in (76.2 cm) tall, 110 in perimeter (R104) | imported robots are not checked | NOT ENFORCED (see below) |
+| Starting size | 30 in (76.2 cm) tall, 110 in perimeter (R104) | the robot editor checks imported robots from the CAD and shows the owner (2026-11-26; see CAD_IMPORT.md "Game size rules"); a robot over it still drives | CHECKED, NOT ENFORCED |
 
 ## Robot rules called in the sim (section 7.4)
 
@@ -62,12 +62,12 @@ way a referee works, by colour rather than text:
 | G405 (fuel out of the field) | cannot happen: the field walls keep fuel in |
 | G408 part B ("push or redirect" hub fuel) | needs a read of intent; part A (CONTROL) is called |
 | G409–G412 (safety, bumpers in the BUMPER ZONE, field grabbing) | not modelled |
-| G413 (expansion limits R105: 12 in beyond the perimeter; R106: one side at a time; R107: 30 in tall) | built-in robots are within them; imported robots are not checked. **Proposal**: check these in the robot editor from the measured CAD (frame, mechanism travel, height with the net) and warn before saving |
+| G413 (expansion limits R105: 12 in beyond the perimeter; R106: one side at a time; R107: 30 in tall) | built-in robots are within them; the robot editor measures imported robots from the CAD (each mechanism the sim moves along its travel, against the frame measured from the bumpers) and shows the results on its Size, Values and Test steps and in the owner's review list (2026-11-26). Not called during matches |
 | G414 (climbing on partners), tower scoring | no climbing |
 | G401, G402, G421–G427 (drive team and human player conduct) | people, not robots; the outpost human player follows G425/G427 by design (fuel through the chute or over the wall, chute and corral storage) |
 
 ## Remaining differences worth building next
 
 1. Tower climbing (LEVEL 1–3) with its points, which also makes the G420 LEVEL 3 award and G414 meaningful.
-2. G413 checks for imported robots in the editor (see above).
+2. ~~G413 checks for imported robots in the editor~~: done 2026-11-26 (R102, R104-R107 in the robot editor, CAD_IMPORT.md "Game size rules").
 3. Ranking points on the results screen (bonus RP thresholds from Table 6-5) for practice matches.

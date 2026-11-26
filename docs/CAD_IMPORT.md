@@ -134,6 +134,37 @@ subsystem was stationary in the new pose.
 Profiles are the same shape as a `ROBOTS` entry, plus `_draft` / `_community`. Draft model keys are `draft:<key>`;
 community model URLs are `/api/robots?model=<id>`.
 
+## Game size rules (R102, R104-R107)
+
+The editor checks an imported robot against the 2026 manual's size rules (section 8.3) from its CAD
+(`RobotCAD.ruleCheck` in `src/robot_cad.js`, measured by `rulesNow` in `src/robot_editor.js`):
+
+| Rule | What is checked | Limit |
+| --- | --- | --- |
+| R104 | frame perimeter as it starts; height as it starts (every mechanism stowed) | 110 in; 30 in |
+| R107 | highest point at any time (each mechanism the sim moves, along its travel) | 30 in |
+| R105 | farthest any mechanism reaches beyond the frame | 12 in |
+| R106 | sides a mechanism goes beyond the frame (one at a time), and within that side's width | one side |
+| R102 | every mechanism inside the frame as it starts | inside |
+
+- A mechanism the sim moves (a game part, or one driven by the intake or shooting) is measured at five points of its
+  travel; a turret every 15 degrees round, and a hood that rides on a turret at each of those angles too. One that does not
+  move counts as it stands. Every mechanism counts as able to be out at the same time: the sim slides a hopper out with the
+  intake, and a hood or turret can move while it is out.
+- The frame (the ROBOT PERIMETER, without bumpers) is, in this order: the Size step's frame values when they were edited;
+  each side's inner face of the bumper fabric (the colour with the most area low down outside the frame, `sortChassis`), on
+  the side's straight middle part and in the bumper's outer 30 %; else the swerve-module estimate (`modX + MOD_HALF`). For
+  5829 the bumpers give 0.346 m from the centre on three sides and 0.348 on the fourth (109.2 in around); its code's frame is
+  27 in square (108 in), and the module estimate (0.366 m, 115.3 in) would have failed it. The Size step says which was used.
+- Parts within 1.5 cm of the frame count as inside it: the manual allows minor protrusions, and the bumpers' inner face is a
+  few mm wide of the frame (5829's hopper walls sit 11 mm past its 27 in frame).
+- The Size step shows R104, the Values step every rule, the Test step what the draft saved. A robot over a rule still
+  drives and can be submitted; the profile carries a brief (`profile.rules`: the verdict, the frame's source, the
+  measurements and the rules failed), and the owner's review list shows it in a Size rules column ("not checked" for
+  robots sent before this).
+- Tests: `tests/robotrules.test.mjs` (each rule alone past its limit), `tests/robotedit.mjs` (5829 passes every rule, with
+  the numbers above), `tests/cfrobots.test.mjs` (the review list carries the brief).
+
 ## Robots API (Cloudflare Worker, `/api/robots`)
 
 Robot ids are `c` + 8 hex characters (no `_`: replay ids split on it). Bodies are JSON (≤ 16 KB) except the model PUT.

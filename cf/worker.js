@@ -614,10 +614,12 @@ async function robots(req, env, url) {
     if (q.has('pending')) {  // owner: every robot that is not removed, waiting ones first, with a review token each
       if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
       await expireUploads(env);
-      const { results } = await env.DB.prepare("SELECT id, team, name, author, kind, info, size, tris, status, why, at, decided FROM robots WHERE status != 'removed' ORDER BY status != 'pending', at DESC").all();
+      const { results } = await env.DB.prepare("SELECT id, team, name, author, kind, info, profile, size, tris, status, why, at, decided FROM robots WHERE status != 'removed' ORDER BY status != 'pending', at DESC").all();
+      // what the robot editor found for the game's size rules (R102-R107, the submitted profile's rules), if it checked
+      const rulesOf = p => { try { const x = JSON.parse(p || '{}').rules; return x && typeof x === 'object' ? x : null; } catch (e) { return null; } };
       const list = [];
       for (const r of results) list.push({ id: r.id, team: r.team, name: r.name, by: r.author, kind: r.kind, info: JSON.parse(r.info), size: r.size, tris: r.tris,
-        status: r.status, why: r.why || '', at: r.at, decided: r.decided, t: await reviewToken(env, r.id) });
+        status: r.status, why: r.why || '', at: r.at, decided: r.decided, rules: rulesOf(r.profile), t: await reviewToken(env, r.id) });
       return json({ robots: list });
     }
     const { results } = await env.DB.prepare("SELECT * FROM robots WHERE status = 'approved' ORDER BY CAST(team AS INTEGER), name").all();

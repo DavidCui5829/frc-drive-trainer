@@ -2987,6 +2987,17 @@ function intakeSweepBounds(points){
   box={x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2};
   INTAKE_SWEEP_BOUNDS.set(points,box);return box;
 }
+// The swept points in up to 32 groups, split at the median along each group's longest side (the frame and bounds of
+// intakeSweepBounds), so that the parts of an arm clear of the field and of every robot skip their point tests while one
+// end is near something. Same points and values; only the order they are tested in changes, which changes neither the
+// deepest point nor whether a pose passes its limit. Kept per point set.
+const INTAKE_SWEEP_GROUPS=new WeakMap();
+function intakeSweepGroups(points){let groups=INTAKE_SWEEP_GROUPS.get(points);if(groups)return groups;groups=[];
+  const at=(i,k)=>k===0?points[i*3]:k===1?-points[i*3+2]:points[i*3+1];
+  const split=(list,depth)=>{if(depth===0||list.length<=48){const out=new Float64Array(list.length*3);list.forEach((i,j)=>{out[j*3]=points[i*3];out[j*3+1]=points[i*3+1];out[j*3+2]=points[i*3+2];});groups.push({points:out,box:intakeSweepBounds(out)});return;}
+    let k=0,w=-1;for(let a=0;a<3;a++){let lo=Infinity,hi=-Infinity;for(const i of list){const v=at(i,a);if(v<lo)lo=v;if(v>hi)hi=v;}if(hi-lo>w){w=hi-lo;k=a;}}
+    const sorted=list.slice().sort((p,q)=>at(p,k)-at(q,k)||p-q),h=sorted.length>>1;split(sorted.slice(0,h),depth-1);split(sorted.slice(h),depth-1);};
+  split(Array.from({length:points.length/3},(_,i)=>i),5);INTAKE_SWEEP_GROUPS.set(points,groups);return groups;}
 // The commanded actuator pose is accepted only along a clear swept path. This never translates the chassis or
 // injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
 const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it would otherwise have to cross (0.3 m/s)
@@ -3000,18 +3011,23 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   const linear=p0!==p1?RS.cadContacts?.find(c=>c.F.name==='comp_1'):null,hopper=RS.cadContacts?.find(c=>c.F.name==='comp_2');
   const fuel=RS.hb||[],queue=RS.intakeQ||[],fuelSets=[fuel,queue],genericChanged=RP.kind==='turret'?s0!==s1:d0!==d1;
   const driven=RP._interior?intakeDrivenContacts().filter(d=>d.c.intakeJoints?.some(j=>j.m.rate==='hopper'?s0!==s1:j.m.rate==='arm'?d0!==d1:j.m.rate==='push'?p0!==p1:genericChanged)):[],exact=driven.length>0;
-  const armBox=samples?.length&&!exact&&!others.length?intakeSweepBounds(samples):null;
+  const armBox=samples?.length&&!exact?intakeSweepBounds(samples):null;
   // Enclose the whole sampled pose and its interpolation cells. If the bounds overlap, keep every exact point test.
+  // Robots nearby: the box, as a box in each one's own frame, must miss every part (pointDepth's strict inside test), so
+  // a skipped point could not have been inside one. Until 2026-11-26 any robot within reach disabled this shortcut, and in
+  // a six-robot room every swept point was tested against the field and each nearby robot at every 1 cm of travel.
   const clearBox=(x,y,z,hx,hy,hz)=>{
-    if(others.length)return false;
-    const lowZ=(b.tz||0)+m20*x+m21*y+m22*z-(Math.abs(m20)*hx+Math.abs(m21)*hy+Math.abs(m22)*hz)-1e-6;
+    const cz=(b.tz||0)+m20*x+m21*y+m22*z,rz=Math.abs(m20)*hx+Math.abs(m21)*hy+Math.abs(m22)*hz,lowZ=cz-rz-1e-6;
     if(lowZ<-.012)return false;
-    const terrainClear=!FMAP.ready||lowZ>=FMAP.bumpPeak;
-    if(terrainClear&&!nearField)return true;
+    const terrainClear=!FMAP.ready||lowZ>=FMAP.bumpPeak,fieldFree=terrainClear&&!nearField;if(fieldFree&&!others.length)return true;
     const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,
       rx=Math.abs(m00)*hx+Math.abs(m01)*hy+Math.abs(m02)*hz+1e-6,ry=Math.abs(m10)*hx+Math.abs(m11)*hy+Math.abs(m12)*hz+1e-6;
-    return (terrainClear||fieldTilesClear(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,lowZ+.012,true))&&
-      (!nearField||fieldTilesClear(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,0,false));
+    if(!fieldFree&&!((terrainClear||fieldTilesClear(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,lowZ+.012,true))&&
+      (!nearField||fieldTilesClear(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,0,false))))return false;
+    const highZ=cz+rz+1e-6;
+    for(const {q,c,s,parts} of others){const dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,ex=Math.abs(c)*rx+Math.abs(s)*ry,ey=Math.abs(s)*rx+Math.abs(c)*ry,z0=lowZ-(q.tz||0),z1=highZ-(q.tz||0);
+      for(const p of parts)if(lx+ex>p.x0&&lx-ex<p.x1&&ly+ey>p.y0&&ly-ey<p.y1&&z1>p.z0&&z0<p.z1)return false;}
+    return true;
   };
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
   const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
@@ -3025,9 +3041,10 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
         depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12],-(e[2]*x+e[6]*y+e[10]*z+e[14]),pz,limit));if(depth>limit)return depth;}}}
     else if(F&&samples){
       const B=armBox,ac=Math.abs(c),as=Math.abs(s);
-      if(!B||!clearBox(F.px+(B.x-F.px)*c-(B.z-F.pz)*s,B.y,F.pz+(B.x-F.px)*s+(B.z-F.pz)*c,B.hx*ac+B.hz*as,B.hy,B.hx*as+B.hz*ac)){
-        for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
-      }
+      if(!B||!clearBox(F.px+(B.x-F.px)*c-(B.z-F.pz)*s,B.y,F.pz+(B.x-F.px)*s+(B.z-F.pz)*c,B.hx*ac+B.hz*as,B.hy,B.hx*as+B.hz*ac))
+        for(const G of intakeSweepGroups(samples)){const P=G.points,g=G.box;
+          if(clearBox(F.px+(g.x-F.px)*c-(g.z-F.pz)*s,g.y,F.pz+(g.x-F.px)*s+(g.z-F.pz)*c,g.hx*ac+g.hz*as,g.hy,g.hx*as+g.hz*ac))continue;
+          for(let i=0;i<P.length;i+=3){const x=P[i]-F.px,z=P[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-P[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}}
     }
     else if(linear){const points=intakeSurface(linear.F),e=linear.pose.elements,dx=push-(RS.cadPush||0);if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2];depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),e[1]*x+e[5]*y+e[9]*z+e[13],limit));if(depth>limit)return depth;}}
     else if(RP.app&&(d0!==d1||p0!==p1)){const x=RP.app.type==='slap'?b.hx+(RP.app.front-b.hx)*clamp((deploy-.35)/.65,0,1):RP.app.front0+push,w=RP.app.hw;
@@ -3201,8 +3218,9 @@ function stepShooter(dt){
     aimX=tx;aimY=ty;d=Math.hypot(tgt.x-rx,tgt.y-ry);}
   SHOT.d=d;RS.aimX=aimX;RS.aimY=aimY;
   // hood (tucks near the trench) and flywheel
-  // 5829: no trench lock while shooting; the raised hood is the hard stop against the trench (see collideBotSDF).
-  // 9995 keeps the team code's lock (0.8 m buffer + 0.5 s lookahead).
+  // 5829: no trench lock while shooting (its code defines TRENCH_BUFFER_M 0.8 and TRENCH_LOOKAHEAD_S 0.5 but never uses
+  // them); the raised hood is the hard stop against the trench (see collideBotSDF).
+  // 9995 keeps its team code's lock: it tucks within 0.6 m of the trench, with no lookahead (TRENCH_THRESHOLD).
   const tucked=RP.kind==='dumper'?false:nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is

@@ -15,6 +15,7 @@ unit tests/kbramp.test.mjs || fail=1
 unit tests/netroomrecoverheld.test.mjs || fail=1
 unit tests/cadquality.mjs || fail=1
 unit tests/cadimportgeometry.test.mjs || fail=1
+unit tests/robotrules.test.mjs || fail=1
 unit tests/fuelview.test.mjs || fail=1
 unit tests/fuelgrid.test.mjs || fail=1
 run tests/simpleshading.mjs "$D"
