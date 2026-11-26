@@ -71,7 +71,7 @@
 #menu #scr-online>.mfoot2{box-sizing:border-box;gap:8px;min-height:44px;flex-wrap:wrap}
 #menu #scr-online>.mfoot2 .mbig2{height:auto;min-height:40px;min-width:104px;padding:8px 16px;font:600 13px/1.4 Inter,"Segoe UI",sans-serif;white-space:normal}
 
-@media(min-width:1100px) and (min-height:780px){
+@media(min-width:1000px) and (min-height:700px){
   /* Idle setup stays compact; the field receives the useful remaining width. */
   #menu #scr-online #onPrev{height:160px;margin-bottom:12px!important}
   #menu #scr-online #netCard{margin-bottom:12px!important}
@@ -81,7 +81,7 @@
   #menu #scr-online>.msingle:has(#onLobby:not([hidden])){grid-template-columns:minmax(500px,.9fr) minmax(0,1.2fr)}
 }
 
-@media(max-width:1099px),(max-height:779px){
+@media(max-width:999px),(max-height:699px){
   #menu #scr-online #onSetup{display:grid;grid-template-columns:minmax(350px,1.25fr) minmax(220px,1fr);column-gap:14px;align-content:start;align-items:start}
   #menu #scr-online #netCard{grid-column:1;grid-row:1/8;margin-bottom:0!important}
   #menu #scr-online #onSetup>:not(#netCard){grid-column:2}

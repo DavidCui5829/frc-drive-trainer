@@ -1,3 +1,27 @@
+> **November 26, screens that use their space (Claude):** The owner asked that no screen leave random dead space. A survey
+script measured the largest empty area and empty bands on 18 menu screens at 8 sizes (phones, a phone on its side, tablets
+both ways, 1280x720 and 1366x768 laptops, 1080p) and, later, 8 more sizes (small phones, iPads, iPad Pro, 1440x900, 1536x864,
+1440p), plus controls cut off by a box that does not scroll. Most screens stacked their content at the top over a pinned
+footer. Changes, all in the new `src/space-fill.css` (loaded last) except where named:
+- Practice, Splitscreen, the online room setup: one part takes the room the others leave, the robot preview (drawn at its
+  box's own shape: `pvFit` in `pvDraw`; a fixed 3:1 picture had been letterboxed small) or the field map. The side-by-side
+  layout now starts at 1000x700 (it was 1100x780; the breakpoints in `prematch-fit.css`, `fit-single.css`, `fit-split.css`,
+  `fit-online.css` and `revealFitControl` moved together), so 1280x720, 1366x768 and 1024x768 show the field without tabs.
+  Portrait tablets (and portrait screens 1000+ wide and 1200+ tall) stack the sections: no tabs.
+- Phones held upright: the Field tab's map stands upright (`--map-turn:1` in CSS; `drawStart` turns the drawing a quarter
+  turn left and the drag handler maps back). On every tabbed layout the Field tab's map is as large as fits (it ran off the
+  bottom on a 1024x768 iPad before). A `ResizeObserver` redraws the map when its box changes.
+- Cards that clip their overflow have no automatic content minimum in flex or grid: `min-content` keeps their controls whole
+  where they may shrink, so short screens (844x390) scroll instead of cutting anything off.
+- Home: the Singleplayer, Multiplayer and Robots menus and the Online/LAN cards keep the title and the team robots; the
+  Online/LAN cards are built inside the home's middle column (`multiplayer-menu.js`), where the home menu sits.
+- Drills rows share the height; PathPlanner autos cards are full height with a wider map column; the Robot Builder's CAD
+  step is a centred form in a full-height panel on portrait screens.
+Across the first 144 screen/size cases the median largest empty area went from 24.7 % to 16.4 % of the screen, empty bands
+of 120 px or more from 81 to 41 cases (most left are the home screen's own margins, empty states such as "No replays yet",
+long documents and the field picture around the desktop panels). `tests/spacefill.mjs` (in `run_all.sh`) fails 11 checks on
+the previous build.
+
 > **November 26, lighter menus (Claude):** Measured the GPU work on each screen by counting WebGL calls in the page (this
 machine draws in software, so its frame rates are only relative). The Practice and Splitscreen menus and a room's setup
 screen cover the whole 3D view with an opaque backdrop, yet the field was drawn behind them every frame: about 220 draw
@@ -441,3 +465,4 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    (`pipeline/build_robot.mjs`, meshoptimizer, a larger error than its 2.5 mm `ABS`), drawn at the lower graphics levels
    and/or beyond a few metres, would remove most of that. It changes how robots look up close at those levels and adds a
    small download per robot, so it waits for the owner. Physics (fuel against the robot's parts) must keep the full shapes.
+   Owner, 2026-11-26: wait on this for now, but keep it in mind.

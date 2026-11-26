@@ -18,7 +18,8 @@ function makeMultiplayerEntry(id,title){
   const body=document.createElement('div');body.className='multiplayer-entry-body';
   const footer=document.createElement('footer');footer.className='multiplayer-entry-footer';
   const back=document.createElement('button');back.type='button';back.className='mbtn';back.textContent='Back';back.onclick=()=>nav('multiplayer',false);
-  footer.appendChild(back);screen.append(heading,body,footer);menuRoot.appendChild(screen);return {screen,body};
+  // in the home screen's middle column, where its menu is: the title and the team robots stay around it
+  footer.appendChild(back);screen.append(heading,body,footer);(document.querySelector('#scr-home .home-main')||menuRoot).appendChild(screen);return {screen,body};
 }
 const onlineEntry=makeMultiplayerEntry('online-menu','Online');
 const lanEntry=makeMultiplayerEntry('lan','LAN');

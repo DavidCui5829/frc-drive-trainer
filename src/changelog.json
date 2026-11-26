@@ -1,8 +1,14 @@
 [
  {
   "date": "2026-11-26",
-  "title": "Safer and lighter on phones, robot size rules in the editor, faster online replays",
+  "title": "Menus that use the whole screen, safer and lighter on phones, robot size rules, faster online replays",
   "items": [
+   "The Practice, Splitscreen and online room screens now use the whole screen on every device, with no empty band above the buttons. On a tablet held upright the field shows under your robot and match settings (no separate Field tab), laptops from 1280×720 and iPads on their side show everything side by side, and the robot pictures grow into the room that is left.",
+   "On a phone held upright, the Field tab shows the field standing up (blue end at the bottom), so it fills the screen and your robot is easier to place with a finger.",
+   "Robot pictures in the menus are drawn at the shape of their box, so the robot fills it instead of sitting small in the middle.",
+   "The Singleplayer and Multiplayer menus and the Online and LAN cards keep the Drive Trainer title and the team robots around them, instead of one small card on an empty screen.",
+   "Drills fill the screen with larger rows, PathPlanner autos has full-height cards with a larger map, and the Robot Builder's first step sits in the middle of the screen on phones and tablets.",
+   "Fixed: on an iPad on its side, the bottom of the field on the Field tab was cut off.",
    "The Practice and Splitscreen menus (and an online room's setup screen) cover the whole field, but the game kept drawing the hidden 3D field behind them every frame. It no longer does: the menus look the same, and phones and laptops do much less work there, so they stay cooler and save battery.",
    "With the pause menu open (when you are not playing online), the paused field behind it is drawn once and then kept, instead of being drawn again every frame under the blur. It is drawn again as soon as something changes, such as the window size or a setting.",
    "Auto graphics now judge your device only by frames drawn while you play. Before, time spent in the menus could raise the graphics level, so a match could start at a level your device could not keep up with.",

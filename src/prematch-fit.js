@@ -31,7 +31,7 @@ function setFitSection(key,index){
 }
 function revealFitControl(el){
   if(!el)return;const screen=el.closest('.elastic-screen');if(!screen)return;
-  const key=screen.id.slice(4),compact=innerWidth<1100||innerHeight<780;
+  const key=screen.id.slice(4),compact=innerWidth<1000||innerHeight<700;
   if(!compact)return;
   const section=key==='single'?(el.closest('#spStartSlot')?1:0):key==='multi'?(el.closest('#mpStartSlot')?1:el.closest('.mpctl')?2:0):(el.closest('#onStartSlot')?1:0);
   setFitSection(key,section);

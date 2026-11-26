@@ -1,0 +1,146 @@
+/* Space fill (2026-11-26): no screen leaves a band of empty space between its content and its buttons. One part of each
+   screen takes the room the others leave: the robot preview (drawn at its box's own shape, pvFit) or the field map.
+   Loaded last; the screens' own files still set their spacing and type. */
+
+/* ---- Practice ---- */
+/* (the cards clip their overflow, so they have no automatic content minimum: where one may shrink, min-content keeps its
+   controls whole and the column scrolls instead) */
+/* side by side (laptops from 700 px tall up): the left column fills the height and the robot preview takes what the
+   Driver station and Match configuration cards leave */
+@media(min-width:1000px) and (min-height:700px){
+  #menu #scr-single>.msingle{align-items:stretch}
+  #menu #scr-single>.msingle>div:first-child{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+  #menu #scr-single>.msingle>div:first-child>.elastic-widget{flex:none;margin:0}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{flex:1 1 auto;display:flex;flex-direction:column;min-height:min-content}
+  #menu #scr-single .robot-widget>.rprev{flex:1 1 0;height:auto;min-height:64px}
+}
+/* sections (tablets, phones): the first section fills the height the same way */
+@media(max-width:999px),(max-height:699px){
+  #menu #scr-single>.msingle{display:flex!important;flex-direction:column;align-items:stretch}
+  #menu #scr-single[data-fit="0"]>.msingle>div:first-child{flex:1 1 auto;min-height:0}
+}
+@media(min-width:700px) and (max-width:999px),(min-width:700px) and (max-height:699px){
+  #menu #scr-single>.msingle>div:first-child{align-content:start;grid-template-rows:min-content min-content}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{display:flex;flex-direction:column;min-height:min-content}
+  #menu #scr-single .robot-widget>.rprev{flex:1 1 0;height:auto;min-height:90px}
+}
+@media(max-width:699px){
+  /* the section is the size container: the robot card has the room the Driver station and Match configuration cards leave */
+  #menu #scr-single>.msingle>div:first-child{display:flex;flex-direction:column;gap:7px;container-type:size}
+  #menu #scr-single>.msingle>div:first-child>.elastic-widget{flex:none;margin:0}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{flex:1 1 auto;min-height:112px;display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,42%);grid-template-rows:auto minmax(0,1fr)}
+  #menu #scr-single .robot-widget>.rcard{align-self:center}
+  #menu #scr-single .robot-widget>.rprev{width:100%;height:100%;min-height:0;align-self:stretch;margin:0}
+  /* tall phones: the preview across the card under the number and name */
+  @container (min-height:560px){
+    #menu #scr-single>.msingle>div:first-child>.robot-widget{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+    #menu #scr-single>.msingle>div:first-child>.robot-widget>.rcard{align-self:start}
+  }
+}
+/* the Field section (tabs): the map fills the section, as large as fits (it used to keep its width and run off the bottom on
+   a short screen); on a portrait phone it stands upright (drawStart turns it for --map-turn:1); the hint row is about 40 px */
+@media(max-width:999px),(max-height:699px){
+  #menu #scr-single[data-fit="1"] #spStartSlot{display:flex!important;flex-direction:column;flex:1 1 0;min-height:0;gap:7px}
+  #menu #scr-single[data-fit="1"] #spStartSlot>*{flex:none}
+  #menu #scr-single[data-fit="1"] #spStartSlot>#startPicker{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  #menu #scr-single[data-fit="1"] #startPicker>.widget-body{flex:1 1 0;min-height:0;display:flex;flex-direction:column;container-type:size}
+  #menu #scr-single[data-fit="1"] #startMap{align-self:center;max-height:none!important;height:auto!important;aspect-ratio:16.54/8.07!important;width:min(100cqw,calc((100cqh - 40px) * 2.05))}
+}
+@media(max-width:699px) and (orientation:portrait){
+  #menu #scr-single[data-fit="1"] #startMap{--map-turn:1;aspect-ratio:8.07/16.54!important;width:min(100cqw,calc((100cqh - 40px) * 0.488))}
+}
+/* portrait tablets: both sections at once, the field across the width under the robot and match cards; the map is as wide
+   as the height left for it allows (the rest of the screen, two footer rows included, is about 800 px tall); the robot and
+   match cards never shrink below their content, and the body scrolls rather than cut anything off */
+@media(min-width:700px) and (max-width:999px) and (min-height:1000px) and (orientation:portrait){
+  #menu #scr-single>.fit-tabs{display:none!important}
+  #menu #scr-single>.msingle{gap:10px;overflow:auto!important}
+  #menu #scr-single[data-fit]>.msingle>div:first-child{display:grid!important;flex:1 0 auto;min-height:0}
+  #menu #scr-single[data-fit] #spStartSlot{display:flex!important;flex:none;flex-direction:column;gap:8px}
+  #menu #scr-single #startMap{max-height:none!important;width:min(100%,calc((100dvh - 800px) * 2.05));margin:0 auto}
+  /* focusing the field marks it as the open section; the Field section's sizing is not for this layout */
+  #menu #scr-single[data-fit] #spStartSlot>#startPicker{flex:none}
+  #menu #scr-single[data-fit] #startPicker>.widget-body{flex:none;container-type:normal}
+  #menu #scr-single[data-fit] #startMap{width:min(100%,calc((100dvh - 800px) * 2.05))}
+}
+/* tall portrait screens 1000 px and wider (they get the side-by-side layout): the robot and match cards in two columns on top,
+   the field across the width under them, as on the smaller portrait tablets */
+@media(min-width:1000px) and (min-height:1200px) and (orientation:portrait){
+  #menu #scr-single>.msingle{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) min-content;gap:10px;overflow:auto}
+  #menu #scr-single>.msingle>div:first-child{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);grid-template-rows:min-content minmax(min-content,1fr);align-items:start;gap:8px;overflow:visible}
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{grid-row:1/3;align-self:stretch}
+  #menu #scr-single #spStartSlot{display:flex;flex-direction:column;gap:8px;min-height:0}
+  #menu #scr-single #startMap{max-height:none!important;width:min(100%,calc((100dvh - 820px) * 2.05));margin:0 auto}
+}
+/* ---- Splitscreen and the online room setup (multiplayer-menu.css lays both out without tabs) ---- */
+/* two columns: the cards fill the height; the robot previews take what the choices leave */
+@media(min-width:720px){
+  #menu #scr-multi.multiplayer-tabless .multiplayer-setup-body{align-items:stretch}
+  #menu #scr-multi.multiplayer-tabless .mpgrid{grid-template-rows:minmax(min-content,1fr) min-content;align-content:stretch;align-items:stretch}
+  #menu #scr-multi.multiplayer-tabless .mpgrid .pcard.mpl{display:flex;flex-direction:column;min-height:0}
+  #menu #scr-multi.multiplayer-tabless .mpgrid .rprev{flex:1 1 0;height:auto;min-height:80px}
+  #menu #scr-online.multiplayer-tabless>.msingle{align-items:stretch}
+  #menu #scr-online.multiplayer-tabless>.msingle>div:first-child{display:flex!important;flex-direction:column}
+  #menu #scr-online.multiplayer-tabless #onSetup:not([hidden]){flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  #menu #scr-online.multiplayer-tabless #onSetup>*{flex:none}
+  #menu #scr-online.multiplayer-tabless #onPrev{flex:1 1 0;height:auto;min-height:90px}
+  /* the field card: the map in the middle of the room it has (it is as wide as the column) */
+  #menu #scr-multi.multiplayer-tabless #mpStartSlot #startPicker,#menu #scr-online.multiplayer-tabless #onStartSlot #startPicker{display:flex;flex-direction:column;height:auto;min-height:100%;box-sizing:border-box}
+  #menu #scr-multi.multiplayer-tabless #mpStartSlot #startPicker>.widget-body,#menu #scr-online.multiplayer-tabless #onStartSlot #startPicker>.widget-body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center}
+}
+/* portrait tablets: the players (or your robot) across the top, the field across the width under them */
+@media(min-width:720px) and (min-height:940px) and (orientation:portrait){
+  #menu #scr-multi.multiplayer-tabless .multiplayer-setup-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #menu #scr-online.multiplayer-tabless>.msingle:not(:has(#onLobby:not([hidden]))){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  #menu #scr-online.multiplayer-tabless #onStartSlot{grid-column:1;grid-row:2}
+  #menu #scr-multi.multiplayer-tabless #mpStartSlot #startPicker,#menu #scr-online.multiplayer-tabless #onStartSlot #startPicker{height:auto}
+}
+/* phones: the online setup's robot preview takes the room the choices and the field leave */
+@media(max-width:719px){
+  #menu #scr-online.multiplayer-tabless>.msingle:not(:has(#onLobby:not([hidden]))){display:flex!important;flex-direction:column}
+  #menu #scr-online.multiplayer-tabless>.msingle>div:first-child{flex:1 0 auto;display:flex!important;flex-direction:column}
+  #menu #scr-online.multiplayer-tabless #onSetup:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column}
+  #menu #scr-online.multiplayer-tabless #onSetup>*{flex:none}
+  #menu #scr-online.multiplayer-tabless #onPrev{flex:1 0 100px;height:auto}
+  #menu #scr-online.multiplayer-tabless #onStartSlot{flex:none}
+}
+
+/* ---- Home: the Singleplayer, Multiplayer and Robots menus and the Online/LAN cards keep the title and the team robots ----
+   (they were hidden, leaving one small card on an empty screen); the card sits where the home menu does */
+#menu .broadcast-home:not([data-home-screen=home]) .home-artwork{display:block}
+#menu .broadcast-home:not([data-home-screen=home]) .broadcast-hero{display:block}
+#menu #scr-home .home-main>.mscr.multiplayer-entry{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:min(440px,100%);max-height:none;flex:0 1 auto;min-height:0;margin:0}
+/* narrow and short: the phone robot picture gives its room to the menu */
+@media(max-width:1150px) and (max-height:820px){#menu .broadcast-home:not([data-home-screen=home]) .home-robot-mobile{display:none}}
+
+/* ---- Drills: the two drill cards fill the height and their rows share it; on tall screens the text is a size up ---- */
+#menu #scr-drills .drills-body{grid-template-rows:minmax(min-content,1fr) auto;align-content:stretch}
+#menu #scr-drills .drills-widget{display:flex;flex-direction:column;min-height:0}
+#menu #scr-drills .drills-actions{flex:1 1 auto;display:flex;flex-direction:column}
+#menu #scr-drills .drills-actions>.dcard{flex:1 1 auto}
+@media(max-width:719px){#menu #scr-drills .drills-body{grid-template-rows:minmax(min-content,1fr) minmax(min-content,1fr) auto}}
+@media(min-height:900px) and (min-width:720px){
+  #menu #scr-drills .dcard b{font-size:18px}
+  #menu #scr-drills .dcard>span:not(.drill-start){font-size:15px}
+  #menu #scr-drills .dcard>.drill-start{font-size:15px}
+}
+
+/* ---- PathPlanner autos (two columns): both cards as tall as the panel; the map's column is the wider one (a larger map) and
+   the autos list takes the left card's free height ---- */
+@media(min-width:720px){
+  #menu #scr-autos>.panel-body{display:flex;flex-direction:column}
+  #menu #scr-autos>.panel-body>.msingle{flex:1 1 auto;align-items:stretch;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+  #menu #scr-autos>.panel-body>.msingle>div{display:flex;flex-direction:column;min-height:0}
+  #menu #scr-autos>.panel-body>.msingle>div>*{flex:none}
+  #menu #scr-autos #ppPick{flex:1 1 auto}
+  #menu #scr-autos>.panel-body>.msingle>div:last-child{justify-content:center}
+}
+/* ---- Robot Builder, CAD step: its panel fits its content over the field picture; on a portrait screen the picture is a strip
+   behind the panel and the rest was plain charcoal, so the panel is the screen's height (as the other panels are) with the
+   form in its middle (auto margins: a form taller than the panel still starts at its top and scrolls) ---- */
+@media(orientation:portrait){
+  #menu #scr-rimport.mscr.scene-panel.import-window[data-builder-step="0"]{height:calc(100dvh - 32px)}
+  #menu #scr-rimport #riPanel:has(#builderIntake:not([hidden])){align-self:stretch}
+  #menu #scr-rimport #riPanel>#builderIntake:not([hidden]){margin-top:auto}
+  #menu #scr-rimport #riPanel:has(#builderIntake:not([hidden]))>:last-child{margin-bottom:auto}
+}

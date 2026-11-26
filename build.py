@@ -90,6 +90,7 @@ menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css
 menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
 menu_styles += ['broadcast-home.css']
+menu_styles += ['space-fill.css']   # last: one part of each screen takes the room the others leave
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()

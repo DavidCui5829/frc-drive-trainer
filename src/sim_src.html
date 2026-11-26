@@ -6746,11 +6746,15 @@ function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||
   const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
     if(g.userData.net)updateNetStatic(g,b);linearize(g);const hh=(P.height||0.55)+0.02;g.userData.pvR=Math.max(0.45,Math.hypot(b.hx+0.04,b.hy+0.04,hh/2));g.userData.pvY=hh/2;}finally{RP=sRP;ROBOT3D=sR3;CAD=sCAD;applyNet();}
   PV.scene.add(g);PV.objs[k]=g;return g;}
+// a menu preview's picture is the shape of its box (the box grows and shrinks with the room the screen has; a fixed 3:1 picture
+// was letterboxed into it and the robot drawn small), at up to 1.5 pixels per screen pixel
+function pvFit(cv){const bw=cv.clientWidth,bh=cv.clientHeight;if(bw<8||bh<8)return;const s=Math.min(1.5,window.devicePixelRatio||1),W=Math.min(1200,Math.round(bw*s)),H=Math.max(1,Math.round(W*bh/bw));
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;cv.dataset.wait='0';cv.dataset.still='0';}}
 // render at the canvas's own shape and frame the whole robot (bounding sphere fits both the width and the height)
 function pvWait(cv){if(cv.dataset.wait==='1')return;cv.dataset.wait='1';const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 '+Math.round(cv.height*0.085)+'px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Loading 3D preview…',cv.width/2,cv.height/2);}
 // a community robot whose model failed (three tries) is asked for again every 20 s while its preview is on screen
 const PV_RETRY={};function pvRetry(k){const P=ROBOTS[k];if(!P||!P._community||!window.commModel||PV.models[P.model])return;const now=performance.now();if(now-(PV_RETRY[k]||-1e9)<20000)return;PV_RETRY[k]=now;commModel(k).catch(()=>{});}
-function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o){pvRetry(k);pvWait(cv);return;}cv.dataset.wait='0';for(const v of Object.values(PV.objs))v.visible=v===o;o.rotation.y=0;
+function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;if(cv.classList.contains('rprev'))pvFit(cv);const o=pvObj(k);if(!o){pvRetry(k);pvWait(cv);return;}cv.dataset.wait='0';for(const v of Object.values(PV.objs))v.visible=v===o;o.rotation.y=0;
   if(!o.userData.pvR){o.updateMatrixWorld(true);const bs=new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());o.userData.pvR=Math.max(0.45,bs.radius);o.userData.pvY=bs.center.y;}
   o.rotation.y=ang;const w=cv.width,h=cv.height,da=w/h;if(PV.r.domElement.width!==w||PV.r.domElement.height!==h)PV.r.setSize(w,h,false);
   const cam=PV.cam,fv=cam.fov*Math.PI/180,fh=2*Math.atan(Math.tan(fv/2)*da),dist=o.userData.pvR/Math.sin(Math.min(fv,fh)/2)*1.04,dir=new THREE.Vector3(2.15,1.25,2.15).normalize();
@@ -6779,9 +6783,13 @@ function fieldPlan(g,cw,ch){const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
     bx(0,1.14,3.695,4.945,null,col);bx(0,0.69,5.435,6.495,null,col);bx(0,0.95,0,1.30,null,col);}
   g.strokeStyle='#3b3e44';g.lineWidth=1;g.beginPath();g.moveTo(8.27*k,0);g.lineTo(8.27*k,ch);g.stroke();g.strokeStyle='#2b2e33';g.strokeRect(0.5,0.5,cw-1,ch-1);
   return Pt;}
-function drawStart(){const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
-  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px';}
-  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
+// the map stands upright (blue end at the bottom, turned a quarter turn left) where its CSS says --map-turn:1: a portrait
+// phone's Field section, where the field across the width left most of the section empty
+function drawStart(){const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const bw=cv.clientWidth;if(!bw)return;const dpr=Math.min(2,window.devicePixelRatio||1),
+    turn=getComputedStyle(cv).getPropertyValue('--map-turn').trim()==='1',cw=turn?Math.round(bw*16.54/8.07):bw,ch=Math.round(cw*8.07/16.54),bh=turn?cw:ch;
+  cv.dataset.turn=turn?'1':'0';
+  if(cv.width!==Math.round(bw*dpr)||cv.height!==Math.round(bh*dpr)){cv.width=Math.round(bw*dpr);cv.height=Math.round(bh*dpr);cv.style.height=bh+'px';}
+  const g=cv.getContext('2d');if(turn)g.setTransform(0,-dpr,dpr,0,0,cw*dpr);else g.setTransform(dpr,0,0,dpr,0,0);const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
   fieldPlan(g,cw,ch);
   if(SPLIT&&SPLIT.online)for(const o of SPLIT.c.slice(1)){const P=o.player,col=o.S.alliance==='red'?'#e0444c':'#3b82f6',c2=Math.cos(P.th),s2=Math.sin(P.th),hx=P.hx||0.43,hy=P.hy||0.43;
     const cr=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([u,v])=>Pt(P.x+u*hx*c2-v*hy*s2,P.y+u*hx*s2+v*hy*c2));g.beginPath();cr.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath();g.fillStyle=col+'55';g.fill();g.strokeStyle=col;g.lineWidth=1.5;g.stroke();
@@ -6797,7 +6805,8 @@ function drawStart(){const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const 
 // a named spot on the starting line (START_PRESETS id); used by tests and the online lobby defaults
 function startPreset(id){const P=START_PRESETS.find(q=>q[0]===id);if(!P)return false;const u=!!P[3];if(u&&!canUnder(startCfg().th*Math.PI/180,P[2]))return false;setStart({y:P[2],free:false,x:null,under:u});return true;}
 $('spReset').onclick=()=>setStart({y:8.07/2,th:0,x:null,free:false,under:false});
-{const cv=$('startMap');let drag=false;const at=e=>{const r=cv.getBoundingClientRect(),k=r.width/16.54;let fx=(e.clientX-r.left)/k,fy=8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
+if(window.ResizeObserver){let w0=0,h0=0,q=0;new ResizeObserver(es=>{const r=es[0].contentRect;if(Math.abs(r.width-w0)<1&&Math.abs(r.height-h0)<1)return;w0=r.width;h0=r.height;if(!q)q=requestAnimationFrame(()=>{q=0;drawStart();});}).observe($('startMap').parentElement);}   // the map's room changed: draw it at its new size
+{const cv=$('startMap');let drag=false;const at=e=>{const r=cv.getBoundingClientRect(),up=cv.dataset.turn==='1',k=(up?r.height:r.width)/16.54;let fx=up?(r.bottom-e.clientY)/k:(e.clientX-r.left)/k,fy=up?8.07-(e.clientX-r.left)/k:8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
     const yy=clamp(y,0.3,8.07-0.3);if(c.free){setStart({x:clamp(x,0.3,8.0),y:yy});return;}
     // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
     const th=c.th*Math.PI/180,ey=extY(th,player),lane=yy<1.285?0:yy>6.785?1:-1;
