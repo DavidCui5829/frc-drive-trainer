@@ -137,7 +137,10 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
     // the seat's window: a branch's line (trunk to L4 tip, level) within 0.10 m sideways, up to 0.35 m past its tip; the
     // nearest is the fresh pick (tgF); the latched one (lt, MC13 / MC14) stays the target while it is still touched or the
     // seat is still in its window (reefMechDrive lets it go otherwise)
-    if(eePipe){let bd=REEF_MC_EEWIN;for(const g of M.G)for(const br of g.br){const dx=br.ex-br.sx,dy=br.ey-br.sy,L=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/L,uy=dy/L,ax=hx-br.sx,ay=hy-br.sy,t=ax*ux+ay*uy;
+    // the window is taken at the pose's own setpoint seat (where the joints are going), so the branch the pose is aimed at
+    // is the target from the start of the raise, not only once the seat arrives (MC16: raising flush in front of it)
+    const sp=pr.sp&&pr.sp[ss.pose],hs=sp?reefKinFK(K,sp[0],sp[1],sp[2]*REEF_IN,false,_rmh2):hp,sx=b.x+hs.x*c,sy=b.y+hs.x*s;
+    if(eePipe){let bd=REEF_MC_EEWIN;for(const g of M.G)for(const br of g.br){const dx=br.ex-br.sx,dy=br.ey-br.sy,L=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/L,uy=dy/L,ax=sx-br.sx,ay=sy-br.sy,t=ax*ux+ay*uy;
       if(t<-0.1||t>L+0.35)continue;const d=ax*uy-ay*ux,dd=d<0?-d:d;if(dd<REEF_MC_EEWIN&&br.id===lt)M.tgWin=true;if(dd<bd){bd=dd;M.tgF=br.id;}}
 }
     tgt=lt>=0?lt:M.tgF;
@@ -167,7 +170,7 @@ function reefMCSegD2(o,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L2=dx*d
   const ex=a[0]+dx*t-o[0],ey=a[1]+dy*t-o[1],ez=a[2]+dz*t-o[2];return ex*ex+ey*ey+ez*ez;}
 // a pipe (capsule) against one link box: the depth (pipe radius minus the box's smallest signed distance along the pipe
 // axis, a convex function: golden-section search); for driving also the contact point and the sideways normal (M, slot v)
-const _rmq=[0,0,0],_rmA=[0,0,0],_rmE=[0,0,0],_rmq2=[0,0,0],_rmc0=[0,0,0],_rmc1=[0,0,0],_rmh={};
+const _rmq=[0,0,0],_rmA=[0,0,0],_rmE=[0,0,0],_rmq2=[0,0,0],_rmc0=[0,0,0],_rmc1=[0,0,0],_rmh={},_rmh2={};
 // the distance between segments p0-p1 and q0-q1 (3D); the closest points left in _rmq (on p) and _rmq2 (on q)
 function reefMCSegSeg(p0,p1,q0,q1){const ux=p1[0]-p0[0],uy=p1[1]-p0[1],uz=p1[2]-p0[2],vx=q1[0]-q0[0],vy=q1[1]-q0[1],vz=q1[2]-q0[2],wx=p0[0]-q0[0],wy=p0[1]-q0[1],wz=p0[2]-q0[2];
   const a=ux*ux+uy*uy+uz*uz,bb=ux*vx+uy*vy+uz*vz,cc=vx*vx+vy*vy+vz*vz,d=ux*wx+uy*wy+uz*wz,e=vx*wx+vy*wy+vz*wz,den=a*cc-bb*bb;
@@ -196,11 +199,11 @@ function reefMCPipe(b,c,s,lift,f,l,Cp,M,v){const B=l.b,hx=(B[1]-B[0])/2,hz=(B[3]
 // per-driver state: the depth each field volume may keep (al: what a reset or a test placement started with, shrinking as
 // the robot leaves; driving can never add to it) and the robot pose at the last check (a jump of more than 5 cm is a
 // placement, not driving: MC6)
-function reefMCState(M){return {x:0,y:0,th:0,na:0,key:0,tp:'',tg:-1,ok:false,al:new Array(2*M.n).fill(0)};}
+function reefMCState(M){return {x:0,y:0,th:0,na:0,npl:0,key:0,tp:'',tg:-1,ok:false,al:new Array(2*M.n).fill(0),pl:new Array(2*M.n).fill(0)};}
 // driving (250 Hz: collideBot runs at 1000 Hz, this every 4th call, just before the joints step; MC11): push the robot out of
 // what driving added, along the contact normal, velocity into it stopped
 function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;const ss=RS.ss,pr=RP.ss;if(!ss||!pr||!pr.kin||!reefMCLinks(pr.key))return;
-  const t0=window.__mcCost?performance.now():0,M=reefMCField(),m=ss.mc&&ss.mc.al&&ss.mc.al.length===2*M.n?ss.mc:(ss.mc=reefMCState(M));
+  const t0=window.__mcCost?performance.now():0,M=reefMCField(),m=ss.mc&&ss.mc.al&&ss.mc.al.length===2*M.n&&ss.mc.pl?ss.mc:(ss.mc=reefMCState(M));
   let dth=b.th-m.th;if(dth>Math.PI||dth<-Math.PI)dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   const jump=!m.ok||Math.abs(b.x-m.x)>REEF_MC_JUMP||Math.abs(b.y-m.y)>REEF_MC_JUMP||Math.abs(dth)>0.2;
   if(!window.__mcOff&&ss.climb.ph!=='climbed'){   // climbed: the hang holds the robot (superstructure.js)
@@ -213,15 +216,16 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
     // what an ending exclusion uncovers is kept, only for the parts it covered (MC14): the branch it was on, the own
     // processor / station, everything when the hang starts or ends
     const sAll=seen&&((ko^kb)&24)!==0,sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
-    if(hits||m.na){let na=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
+    if(hits||m.na||m.npl){let na=0,npl=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
       for(let v=0;v<2*M.n;v++){const d=D[v],a=m.al[v];
-        if(jump)m.al[v]=d;
-        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef)))m.al[v]=d;   // uncovered: kept (MC6, MC14)
+        if(jump){m.al[v]=d;m.pl[v]=d;}
+        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
         else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v];impulseStatic(b,M.px[v],M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
           if(e>REEF_MC_PUSH){const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}   // and while some is left, no speed into it at all (a spin cannot outrun the cap, MC14)
         else if(d<a)m.al[v]=d;
+        if(m.pl[v]>d)m.pl[v]=d;if(m.pl[v]>0)npl++;   // pl: what a placement / ended exclusion left (the joints may move within it)
         if(m.al[v]>0)na++;}
-      m.na=na;const dx=b.x-x0,dy=b.y-y0,pd=Math.sqrt(dx*dx+dy*dy);if(pd>M.pmax)M.pmax=pd;}
+      m.na=na;m.npl=npl;const dx=b.x-x0,dy=b.y-y0,pd=Math.sqrt(dx*dx+dy*dy);if(pd>M.pmax)M.pmax=pd;}
     m.key=key;}
   m.x=b.x;m.y=b.y;m.th=b.th;m.ok=true;
   if(t0){M.cost.n++;M.cost.t+=performance.now()-t0;}}
@@ -234,7 +238,8 @@ function reefMechStep(b,ss,pr,dt){const j=ss.j,v=ss.v,a0=j.arm,w0=j.wrist,e10=j.
   const t0=window.__mcCost?performance.now():0,M=reefMCField(),D0=M.D0,D1=M.D1,fo=j.fold;
   let near=up;
   if(moved){
-  const worse=(D)=>{let w=0;for(let k=0;k<M.n;k++){const d=D[k]-(D0[k]>REEF_MC_SKIN?D0[k]:REEF_MC_SKIN);if(d>w)w=d;}return w;};   // a joint may graze 2 cm into a part (the boxes' accuracy, MC9)
+  const pl=ss.mc&&ss.mc.pl,worse=(D)=>{let w=0;for(let k=0;k<M.n;k++){const lim=pl&&pl[k]>REEF_MC_SKIN?pl[k]:REEF_MC_SKIN,d=D[k]-(D0[k]>lim?D0[k]:lim);if(d>w)w=d;
+      if(D[k]>lim+0.005&&D[k]-D0[k]>1e-6&&w<1)w=1;}return w;};   // more than 5 mm past it no step deeper at all (no creep in small steps, MC16)   // a joint may graze 2 cm into a part (the boxes' accuracy, MC9)
   if(reefMCEval(b,ss,pr,j.arm,j.wrist,j.e1+j.e2,fo,0,D1)){near=true;reefMCEval(b,ss,pr,a0,w0,e10+e20,fo,0,D0);
     if(worse(D1)>REEF_MC_EPS){const back={arm:false,wrist:false,ext:false},cfg=k=>[k==='arm'||back.arm?a0:j.arm,k==='wrist'||back.wrist?w0:j.wrist,k==='ext'||back.ext?e10+e20:j.e1+j.e2];
       for(let it=0;it<3;it++){let bk=null,bw=1e9;

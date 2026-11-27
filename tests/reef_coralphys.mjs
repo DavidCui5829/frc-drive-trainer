@@ -73,7 +73,11 @@ for (const [key, cases] of [['2910r', [['C', false, 2, 0], ['C', false, 3, 0], [
     for (const p of P) if (p.t === 'algae' && p.st === 'reef') Object.assign(p, { st: 'floor', x: 0.8, y: 0.6, z: ALGAE_R, vx: 0, vy: 0, vz: 0 });
     for (const [letter, back, l, off] of cases) {
       H.stow(); H.flush('blue', letter, back); if (off) { const c = V.reefC.blue, dx = player.x - c[0], dy = player.y - c[1], d = Math.sqrt(dx * dx + dy * dy); player.x += dx / d * off; player.y += dy / d * off; }
-      H.run(0.1); const ci = reefGive('coral'), p = P[ci]; H.press(B['L' + l]); const ready = H.waitU(4);
+      // the level is raised 0.6 m out and the robot then put back at the face, as a driver does (auto-align waits 6 in out for
+      // the mechanism): raising with the bumper flush, 9128's arm swinging from the cradle to a rear level meets the REEF, and
+      // 2910's telescoping stage meets the branch going from L2 straight to L3 (mechanism collision, MC12 / MC16)
+      const away = true, fx = player.x, fy = player.y; if (away) { const c = V.reefC.blue, dx = player.x - c[0], dy = player.y - c[1], d = Math.sqrt(dx * dx + dy * dy); player.x += dx / d * 0.6; player.y += dy / d * 0.6; }
+      H.run(0.1); const ci = reefGive('coral'), p = P[ci]; H.press(B['L' + l]); let ready = H.waitU(4); if (away) { player.x = fx; player.y = fy; H.still(); H.run(0.1); ready = ready && H.waitU(1); }
       window.__forceShoot = true; let free = false, t = 0, jump = 0, px = p.x, py = p.y, pz = p.z;
       for (let i = 0; i < 4000 * 2 && p.st !== 'scored'; i++) { if (i === 160) window.__forceShoot = false; __sim.step(); if (i % 16 !== 15) continue;
         if (p.st !== 'held') { jump = Math.max(jump, Math.hypot(p.x - px, p.y - py, p.z - pz)); free = true; t += 0.004; }   // from the last held step (the hold pose at release) on
