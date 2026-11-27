@@ -184,6 +184,24 @@ the arm axis (84T gear, bearings) are the same at every angle: 12.7 mm from the 
 - Side finding: near carriage rise 0.40 m the arm-hub "encaser plate" touches a stage 0 1/2 in hex shaft even with
   the arm at Stow, so it does not depend on the arm angle; possibly one of the hidden shafts in this export.
 
+## 8. Floating roller and the algae arc (added 2026-11-26)
+
+Measured from `9128_default_bumpers.glb` (robot frame, intake deployed, arm at the export's Stow):
+
+- **Floating roller** (`intake floating  roller <1>`, 27 parts kept): two "floating roller plate"s (x 0.416-0.599, z
+  0.157-0.338, y +-0.352..0.359) pivot on a 1/2 in rounded hex shaft in flanged bearings at x 0.437-0.468, z 0.297-0.328:
+  pivot x 0.4525, z 0.3125, axis y. Ten 5 in Star Flex Wheels (30A) on a 1.25 in polycarbonate tube (x 0.564-0.596, z
+  0.160-0.192): wheel box x 0.518-0.643, z 0.113-0.236, so centre x 0.5805, z 0.1745, radius 0.0625 m, 0.188 m from the
+  pivot; y +-0.324. luq: it swings up 20.950804 deg. Wheel bottom over the carpet: 0.112 m at rest, 0.136 m at 10 deg,
+  0.167 m at 20.95 deg (centre x 0.621, z 0.229). A lying coral (0.1143 m) fits under it. The roller is the model
+  joint `roller` (child of `intake`).
+- **Low stub rollers** of the intake (fixed on it): x 0.504-0.540, z 0.014-0.050.
+- **Gripper side plates** (`gripper` x2, the plane of the arm and y, 6 mm thick, 0.028 m either side of the arm's
+  centre line): along the arm 0.255-0.538 m from its pivot, y +-0.107. Their top edge has the coral notch, a circle of
+  radius 0.058 m centred 0.475 m down the arm (bottom 0.418 m), between two lobes with 3 in 30A flex wheels (centres
+  y +-0.086, 0.506 m down the arm, radius 0.038). A carried algae is held with its surface on the notch bottom: 0.621 m
+  down the arm; at the algae poses it sits on the wheels at the CAD's 0.709 (decisions RA25, RA29).
+
 ## Uncertainties
 
 - Elevator zero: the mesh is taken as Stow (Stage 1 = -0.375 in) because the carriage sits on the bottom of stage 1

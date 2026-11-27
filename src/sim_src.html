@@ -5779,7 +5779,7 @@ function buildRealRobot(bot,colorMat,label){
      any other colour (green, black, grey ...) and the other alliance get the alliance blue or red (owner) */
   const allyBlue=colorMat.color.b>colorMat.color.r,numSpots=native?(L=>L.letters?[]:L.spots)(bumperLayout(R)):[];   // measured before the fabric is swapped
   R.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='bumper')return;
-    if(native){const k=bumperHue(o.material.color),m=k===(allyBlue?'blue':'red')?o.material.clone():bmat.clone();m.name='bumper';m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
+    if(native){const k=bumperHue(o.material.color),m=k===(allyBlue?'blue':'red')?o.material.clone():bmat.clone();/*reef-hook*/if(FM==='reefscape'&&allyBlue&&RP.bumperHex!=null)m.color.setHex(RP.bumperHex);m.name='bumper';m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
     o.material=o.geometry.attributes.normal?bmat:bmatF;});
   // its number: the CAD's own lettering on the bumper (the team's font, size and place) stays as it is; a bumper without
   // lettering gets the team number in the sim's style, centred on each side that has bumper fabric

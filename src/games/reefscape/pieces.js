@@ -117,11 +117,12 @@ function reefStep(dt){
     for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='slide'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
       const S2=pieceSamples(p,_ps);let hit=null;
       for(let k=0;k<S2.length;k+=4){if(S2[k+2]-S2[k+3]>top)continue;const h=circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(h&&(!hit||h.pen>hit.pen))hit=h;}
+      let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
       if(!hit)continue;
       if(p.st==='perch')continue;   // the CORAL under it takes the hit
       const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
       const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
-      if(rel<0){const k=-(1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
+      if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
       if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
         const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
       // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / PIN_SQ)

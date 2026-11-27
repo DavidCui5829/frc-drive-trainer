@@ -37,12 +37,14 @@
     "arm": { "type": "rot", "parent": "car", "pivot": [0, 0, 0.5334], "axis": [0, -1, 0], "what": "arm (whole end effector) on the carriage; deg, + = up and over, 0 = the export (profile arm 110, block Stow 160)" },
     "intake": { "type": "rot", "pivot": [0.2996, 0, 0.3141], "axis": [0, -1, 0], "what": "four-bar ground intake (rocker) about D; deg, + = folds up, 0 = deployed (the export), stow 137.75" },
     "bicep": { "type": "rot", "pivot": [0.189, 0, 0.148], "axis": [0, -1, 0], "what": "four-bar bicep about A (follows the intake)" },
-    "forearm": { "type": "rot", "pivot": [0.197, 0, 0.294], "axis": [0, -1, 0], "what": "four-bar coupler B-C (follows the intake; moves and turns)" }
+    "forearm": { "type": "rot", "pivot": [0.197, 0, 0.294], "axis": [0, -1, 0], "what": "four-bar coupler B-C (follows the intake; moves and turns)" },
+    "roller": { "type": "rot", "parent": "intake", "pivot": [0.4525, 0, 0.3125], "axis": [0, -1, 0], "what": "the floating (first, front-most) intake roller on its two plates, about its hex shaft on the intake (CAD bearings x 0.437-0.468, z 0.297-0.328); deg, + = swings up, 0 = resting down (the export), up to 20.950804 (luq)" }
   },
   "assign": [
     { "path": "elevator top level assembly <1>/elevator stage 1 <1>", "to": ["st1"] },
     { "path": "elevator top level assembly <1>/elevator carriage <1>", "to": ["car"] },
     { "path": "/end effector <1>", "to": ["arm"] },
+    { "path": "intake floating  roller <1>", "to": ["roller"] },
     { "path": "intake top level assembly <1>/intake <1>|intake floating  roller <1>", "to": ["intake"] },
     { "path": "intake pivot bicep <1>", "to": ["bicep"] },
     { "path": "intake pivot forearm <1>", "to": ["forearm"] }

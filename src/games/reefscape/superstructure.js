@@ -17,12 +17,13 @@ const REEF_IN=0.0254,REEF_R2D=180/Math.PI;
 const REEF_ALG_SP={lowAlgae:1,highAlgae:1,stack:1};
 const REEF_CORAL_IN={groundCoral:1,stationCoral:1},REEF_ALGAE_IN={groundAlgae:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1,stackAlgae:1};
 function reefSSNew(prof){const z=()=>({arm:0,wrist:0,e1:0,e2:0,cl:0,fold:0}),st=prof.sp.stow,e0=st[2]*REEF_IN/2,j=z();   // the joints start at stow (2910: 0, 0, 0; 9128: arm 110)
-  j.arm=st[0];j.wrist=st[1];j.e1=j.e2=e0;
+  j.arm=st[0];j.wrist=st[1];j.e1=j.e2=e0;if(prof.fold)j.fold=prof.kin.fold;   // 9128: the intake starts folded up inside the frame (luq)
   return {key:prof.key,sp:'stow',last:null,mode:'coral',imode:'normal',station:false,face:1,barge:1,
     j,v:z(),eP:{arm:0,wrist:0,e1:0,e2:0},I:{wrist:0},armMax:prof.joints.arm.max,
     tg:{arm:st[0],wrist:st[1],ext:st[2]*REEF_IN,cl:0},pose:'stow',from:'stow',e0:{arm:0,wrist:0,ext:0},u:1,fh:{x:0,y:0,z:0.45,ax:0,ay:1,az:0},
     hc:-1,ha:-1,pc:-1,pa:-1,es:'stow',esT:0,esNeed:0,place:0,placeT:0,rollT:0,stT:0,
-    climb:{ph:'none',T:0,cage:-1,extT:0,lift:0},pb:0,pw:false,ps:false,ia:false,lp:{x:0,z:0,ok:false},lv:{x:0,z:0}};}
+    climb:{ph:'none',T:0,cage:-1,extT:0,lift:0},pb:0,pw:false,ps:false,ia:false,lp:{x:0,z:0,ok:false},lv:{x:0,z:0},
+    dep:false,home:false,rl:0,rn:0,hcc:-1,ho:false,hf:0,ci:false,ao:prof.kin&&prof.kin.algaeReach?prof.kin.algae:0};}   // dep: the intake has deployed once (stays down); home: play started (rest = the cradle); rl / rn: floating roller deg / its need this step; hcc: a coral in the cradle (super cycling); ho: it is being handed to the gripper, hf: how far (0 cradle .. 1 seat); ci: intaking into the cradle with an algae held; ao: the held algae's distance down the arm now (9128: pinched in the arc when carried, out on the wheels at the algae poses)
 
 /* ---------------- hold poses (robot frame: x forward from the robot centre, y left, z up; axis = coral axis) ---------------- */
 const REEF_HOLD_C={};
@@ -51,8 +52,8 @@ function reefHoldTable(hx){const key=hx.toFixed(4);if(REEF_HOLD_C[key])return RE
    arm, the seat on the wrist; 'elevator' (9128): the arm pivot on the carriage, the coral centre down the arm (seat) and
    coralOff along its axis (the axis is perpendicular to the arm, in the swing plane). */
 const REEF_ALGAE_POSE={algaeStow:1,groundAlgae:1,stackAlgae:1,processor:1,barge:1,bargePlace:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
-function reefKinFK(K,arm,wrist,ext,algae,out){const R=Math.PI/180,a=arm*R;out=out||{};
-  if(K.kind==='elevator'){const d=algae?K.algae:K.seat,o=algae?0:K.coralOff||0,c=Math.cos(a),s=Math.sin(a);out.x=K.pivot[0]+d*c-o*s;out.z=K.pivot[1]+ext+d*s+o*c;out.ax=-s;out.az=c;return out;}
+function reefKinFK(K,arm,wrist,ext,algae,out,ad){const R=Math.PI/180,a=arm*R;out=out||{};
+  if(K.kind==='elevator'){const d=algae?(ad||K.algae):K.seat,o=algae?0:K.coralOff||0,c=Math.cos(a),s=Math.sin(a);out.x=K.pivot[0]+d*c-o*s;out.z=K.pivot[1]+ext+d*s+o*c;out.ax=-s;out.az=c;return out;}
   const P=K.pivot,W=K.wrist,q=algae?K.algae:K.coral,ca=Math.cos(a),sa=Math.sin(a),vx=W[0]-P[0]+ext,vz=W[1]-P[1],f=(arm-wrist)*R,cf=Math.cos(f),sf=Math.sin(f),dx=q[0]-W[0],dz=q[1]-W[1];
   out.x=P[0]+vx*ca-vz*sa+dx*cf-dz*sf;out.z=P[1]+vx*sa+vz*ca+dx*sf+dz*cf;const A=K.coralAx,n=Math.sqrt(A[0]*A[0]+A[1]*A[1]);out.ax=(A[0]*cf-A[1]*sf)/n;out.az=(A[0]*sf+A[1]*cf)/n;return out;}   // unit axis (the CAD's is 0.9997 long)
 // the hold of a pose from the CAD gripper at the pose's setpoint (cached on the profile), or null where the profile keeps
@@ -66,7 +67,7 @@ function reefKinHold(pr,pose){const K=pr.kin,s=pr.sp[pose];if(!K||!s||K.table[po
    used while an algae is held or pulled in, or when the pose is an algae pose and no coral is involved. A profile without
    kin keeps the field hold table, blended from the last pose by joint progress u. */
 function reefHoldLocal(b,ss,out){const pr=REEF_SS[ss.key],K=pr&&pr.kin;
-  if(K){const j=ss.j,al=ss.ha>=0||ss.pa>=0||(ss.hc<0&&ss.pc<0&&!!REEF_ALGAE_POSE[ss.pose]);reefKinFK(K,j.arm,j.wrist,j.e1+j.e2,al,out);out.y=0;
+  if(K){const j=ss.j,al=ss.ha>=0||ss.pa>=0||(ss.hc<0&&ss.pc<0&&!!REEF_ALGAE_POSE[ss.pose]);reefKinFK(K,j.arm,j.wrist,j.e1+j.e2,al,out,ss.ao);out.y=0;
     if(al){out.ax=0;out.ay=1;out.az=0;}else out.ay=0;return out;}
   const H=reefHoldTable(b.hx),t0=H[ss.pose]||H.stow,f=ss.fh,u=ss.u,t=pr&&pr.rear&&pr.rear[ss.pose]?reefMirror(t0):t0;
   out.x=f.x+(t.x-f.x)*u;out.y=f.y+(t.y-f.y)*u;out.z=f.z+(t.z-f.z)*u;
@@ -74,13 +75,34 @@ function reefHoldLocal(b,ss,out){const pr=REEF_SS[ss.key],K=pr&&pr.kin;
   if(n<1e-6){ax=t.ax;ay=t.ay;az=t.az;}else{ax/=n;ay/=n;az/=n;}out.ax=ax;out.ay=ay;out.az=az;return out;}
 // where the intake looks for a piece (robot frame): the gripper, except a pickup the profile takes at its field table point
 // (kin.table: 9128's front four-bar intake for ground / station coral); the found piece is then pulled into the gripper
-function reefCapLocal(b,ss,pr,out){const K=pr.kin;if(K&&K.table[ss.pose]){const H=reefHoldTable(b.hx),t=H[ss.pose]||H.stow,m=pr.rear&&pr.rear[ss.pose]?reefMirror(t):t;out.x=m.x;out.y=m.y;out.z=m.z;return out;}
+function reefCapLocal(b,ss,pr,out,pose){pose=pose||ss.pose;const K=pr.kin;if(K&&K.table[pose]){const H=reefHoldTable(b.hx),t=H[pose]||H.stow,m=pr.rear&&pr.rear[pose]?reefMirror(t):t;out.x=m.x;out.y=m.y;out.z=m.z;return out;}
   return reefHoldLocal(b,ss,out);}
 // world pose of the hold point and the effector velocity (robot velocity + w x r, plus the joints' own motion lv)
 function reefHoldPose(b,ss,kind,out){out=out||{};const l=reefHoldLocal(b,ss,_rhl),c=Math.cos(b.th),s=Math.sin(b.th),rx=l.x*c-l.y*s,ry=l.x*s+l.y*c;
   out.x=b.x+rx;out.y=b.y+ry;out.z=l.z+(ss.climb.lift||0);out.ax=l.ax*c-l.ay*s;out.ay=l.ax*s+l.ay*c;out.az=l.az;
   const lx=ss.lv?ss.lv.x:0,lz=ss.lv?ss.lv.z:0;out.rvx=b.vx-b.w*ry;out.rvy=b.vy+b.w*rx;out.vx=out.rvx+lx*c;out.vy=out.rvy+lx*s;out.vz=lz;return out;}   // rv: the robot's part only
-const _rhl={},_rhw={},_rcl={};
+const _rhl={},_rhw={},_rcl={},_rkt={},_rsn={},_rsw={};
+// the indexer cradle's coral (profile cradle: robot frame x, z; the coral lies along the robot) in the field frame, with the
+// robot's velocity there
+const REEF_CRADLE_POSE={cradle:1,groundCoral:1,stationCoral:1};
+function reefCradleW(b,C,c,s,out){const rx=C.x*c,ry=C.x*s;out.x=b.x+rx;out.y=b.y+ry;out.z=C.z;out.ax=c;out.ay=s;out.az=0;out.vx=b.vx-b.w*ry;out.vy=b.vy+b.w*rx;return out;}
+// a piece's offset (robot frame: x, y, and z) from the nearest point of the segment capture point (CX, CY, CZ) -> T
+function reefSegNear(p,CX,CY,CZ,T,c,s){const ux=T.x-CX,uy=T.y-CY,uz=T.z-CZ,wx=p.x-CX,wy=p.y-CY,wz=p.z-CZ,uu=ux*ux+uy*uy+uz*uz;let t=uu>1e-12?(wx*ux+wy*uy+wz*uz)/uu:0;t=t<0?0:t>1?1:t;
+  const ex=wx-ux*t,ey=wy-uy*t,o=_rsn;o.x=ex*c+ey*s;o.y=-ex*s+ey*c;o.z=wz-uz*t;return o;}
+/* 9128's floating roller (luq: the first, front-most intake roller floats; it swings up to 20.950804 deg about its own
+   shaft). Its 5 in 30A star wheels' centre for each lift angle (robot frame, intake deployed), worked out once per profile
+   (cos / sin there only). reefRollerNeed: the smallest lift that clears a coral sample sphere at (x, y, z) robot frame
+   (the roller resting on it); -1 when even full lift does not clear it; 0 when it is not under the wheels. */
+function reefRollerTab(R){if(R._t)return R._t;const N=R.n,t=new Float64Array(2*(N+1)),dx=R.c[0]-R.pivot[0],dz=R.c[1]-R.pivot[1];
+  for(let k=0;k<=N;k++){const a=R.max*k/N*Math.PI/180,c=Math.cos(a),s=Math.sin(a);t[2*k]=R.pivot[0]+dx*c-dz*s;t[2*k+1]=R.pivot[1]+dx*s+dz*c;}
+  return R._t=t;}
+function reefRollerLift(R,x,z,r){const t=reefRollerTab(R),N=R.n,rr=(r+R.r)*(r+R.r);   // the roller rests on what is under it (its wheels' squeeze is in the box contact, sq)
+  for(let k=0;k<=N;k++){const ex=x-t[2*k],ez=z-t[2*k+1];if(ez>=0||ex*ex+ez*ez>=rr)return R.max*k/N;}   // above the wheel centre: not under it
+  return -1;}
+function reefRollerNeed(ss,pr,b,p){const R=pr.roller;if(ss.j.fold>1)return 0;const S=pieceSamples(p,_rrs),c=Math.cos(b.th),s=Math.sin(b.th);let need=0;
+  for(let k=0;k<S.length;k+=4){const ex=S[k]-b.x,ey=S[k+1]-b.y,y=-ex*s+ey*c;if(y>R.hw||y<-R.hw)continue;const a=reefRollerLift(R,ex*c+ey*s,S[k+2],S[k+3]);if(a<0)return -1;if(a>need)need=a;}
+  if(need>ss.rn)ss.rn=need;return need;}
+const _rrs=[];
 // a hold pose reached over the rear instead of the front: x and the axis's x mirror (cached on the pose)
 function reefMirror(t){return t._m||(t._m={x:-t.x,y:t.y,z:t.z,ax:-t.ax,ay:t.ay,az:t.az});}
 
@@ -88,7 +110,9 @@ function reefMirror(t){return t._m||(t._m={x:-t.x,y:t.y,z:t.z,ax:-t.ax,ay:t.ay,a
 function reefOwnReef(al){const c=REEF.D.reef[al].centre;return [REEF.fx(c),REEF.fy(c)];}
 function reefPoseName(ss,sp){sp=sp||ss.sp;
   switch(sp){
-    case 'stow':return ss.hc>=0?(ss.imode==='l1'?'l1High':'coralStow'):ss.ha>=0?'algaeStow':'stow';
+    case 'stow':{const h=ss.home&&(REEF_SS[ss.key]||{}).home;   // 9128 after play starts: the cradle, empty or holding a coral (an algae keeps its stow)
+      if(h&&ss.ha<0)return h;
+      return ss.hc>=0?(ss.imode==='l1'?'l1High':'coralStow'):ss.ha>=0?'algaeStow':'stow';}
     case 'intake':return ss.mode==='algae'?'groundAlgae':ss.station&&!(REEF_SS[ss.key]||{}).noStation?'stationCoral':'groundCoral';
     case 'l1':return ss.imode==='l1'?'l1Trough':'l1Vert';
     case 'l2':case 'l3':case 'l4':case 'lowAlgae':case 'highAlgae':{const n=sp+(ss.face>0?'F':'B'),pr=REEF_SS[ss.key];
@@ -110,6 +134,9 @@ function reefControl(dt){const ss=RS.ss,pr=RP.ss;if(!ss||!pr)return;const B=REEF
   const rb=stick.rb|0,want=!!RS.want,shoot=!!RS.shoot,rise=rb&~ss.pb,wantFall=ss.pw&&!want,shootRise=shoot&&!ss.ps;
   ss.pb=rb;ss.pw=want;ss.ps=shoot;
   if(!robotsEnabled()||battery.brown){ss.ia=false;return;}   // disabled: inputs ignored, targets kept
+  // play starts with the driver's first input while enabled (a stick past 0.1, Intake, Place or any mechanism button):
+  // from then on 9128 rests in the cradle instead of its starting stow (luq)
+  if(!ss.home&&(rb||want||shoot||Math.abs(stick.lx||0)>0.1||Math.abs(stick.ly||0)>0.1||Math.abs(stick.rx||0)>0.1))ss.home=true;
   const mod=rb&B.MOD,set=sp=>{if(sp!==ss.sp){ss.sp=sp;if(sp!=='place')ss.place=0;}};
   // climb (evaluated before stow: one D-pad down press at stow deploys the climber)
   if((rise&B.CLIMB)&&!mod&&pr.climb){const C=ss.climb;   // no climber (9128): CLIMB does nothing
@@ -121,10 +148,19 @@ function reefControl(dt){const ss=RS.ss,pr=RP.ss;if(!ss||!pr)return;const B=REEF
   // the intake runs only with an empty gripper (dual:false; 2910's code binds its intake buttons to the no-piece state):
   // holding Intake with a piece held leaves the mechanism where it is and captures nothing
   const busy=!pr.dual&&(ss.hc>=0||ss.ha>=0)&&ss.sp!=='intake'&&!REEF_ALG_SP[ss.sp];
-  if(want&&!busy){if(!REEF_ALG_SP[ss.sp])set('intake');ss.ia=true;}
-  else{ss.ia=false;if(wantFall){if(ss.sp==='intake')set('stow');else if(REEF_ALG_SP[ss.sp]&&ss.ha>=0)set('stow');}}
+  // super cycling (profile superCycle, 9128; luq): with an algae in the end effector and none of its coral, Intake in coral
+  // mode runs the front intake into the indexer cradle; the arm stays where the algae is
+  const sc=pr.superCycle&&ss.ha>=0&&ss.hc<0&&ss.hcc<0&&ss.mode==='coral'&&!REEF_ALG_SP[ss.sp];
+  if(want&&sc){ss.ia=true;ss.ci=true;ss.dep=true;}
+  else if(want&&!busy){ss.ci=false;if(!REEF_ALG_SP[ss.sp])set('intake');ss.ia=true;if(ss.sp==='intake')ss.dep=true;}   // the first ground intake deploys the intake; it stays down
+  else{ss.ia=false;ss.ci=false;if(wantFall){if(ss.sp==='intake')set('stow');else if(REEF_ALG_SP[ss.sp]&&ss.ha>=0)set('stow');}}
   // place
-  if(shootRise||(rise&B.PLACE)){if(ss.sp!=='place'){ss.last=ss.sp;ss.sp='place';}ss.place=1;ss.placeT=0;ss.rollT=0;}
+  // Place at rest with a coral in the gripper (9128 after play starts: the cradle, the coral inside the 0.40 m body) does
+  // nothing: let go there it would be shoved out through the frame; a level is chosen first
+  const restC=pr.home&&ss.home&&ss.sp==='stow'&&ss.hc>=0;
+  if((shootRise||(rise&B.PLACE))&&!restC){if(ss.sp!=='place'){ss.last=ss.sp;ss.sp='place';}ss.place=1;ss.placeT=0;ss.rollT=0;}
+  // super cycling: once the algae is let go, the arm goes to the cradle and the gripper takes the waiting coral
+  if(pr.superCycle&&ss.hcc>=0&&ss.hc<0&&ss.ha<0&&ss.sp==='place'&&ss.place===2)set('stow');
   // levels
   const hasC=ss.hc>=0,hasA=ss.ha>=0,sp=ss.sp;
   if(rise&(B.L1|B.L2|B.L3|B.L4)){const [rx,ry]=reefOwnReef(S.alliance==='red'?'red':'blue'),c=Math.cos(player.th),s=Math.sin(player.th);
@@ -147,7 +183,27 @@ function reefWristErr(cur,tgt,nw){let d=((tgt-cur)%360+540)%360-180;const lo=d<0
   if(a>lo&&a<hi)d-=(d>0?1:-1)*360;return d;}
 function reefEachBot(fn){if(SPLIT){const cur=CUR;for(const c of SPLIT.c){if(c.ghost)continue;useCtx(c);if(RS.ss&&RP.ss)fn(player,RS.ss,S.alliance==='red'?'red':'blue',c.i|0,RP.ss);}useCtx(cur||SPLIT.c[0]);}
   else if(RS.ss&&RP.ss)fn(player,RS.ss,ownAl(),0,RP.ss);}
-function reefSSPhysAll(dt){reefEachBot((b,ss,al,slot,pr)=>reefSSPhys(b,ss,pr,dt,al,slot));}
+function reefSSPhysAll(dt){REEF_IBOTS.length=0;reefEachBot((b,ss,al,slot,pr)=>{reefSSPhys(b,ss,pr,dt,al,slot);if(pr.roller)REEF_IBOTS.push(b,ss,pr);});}
+/* the deployed front intake as a solid (9128; it reaches 0.205 m past the bumper): pieces it does not take are pushed out
+   of its box (robot frame x hx..x1, |y| <= hw, z z0..z1) with no bounce (the 30A star wheels give a few mm and do not
+   spring back), except a coral lying on the carpet that fits under the floating roller: the roller rides up over it
+   (reefRollerNeed) and it passes into the intake. Filled each step (REEF_IBOTS: bot, its state, its profile; transient).
+   Returns a hit like circleVsBot's ({pen, nx, ny, px, py}: n from the piece into the robot) or null. */
+const REEF_IBOTS=[],_rih={pen:0,nx:0,ny:0,px:0,py:0};
+function reefIntakeHit(b,p,S2){const Q=REEF_IBOTS;let ss=null,pr=null;for(let i=0;i<Q.length;i+=3)if(Q[i]===b){ss=Q[i+1];pr=Q[i+2];break;}
+  if(!ss||ss.j.fold>1)return null;const R=pr.roller,X0=b.hx,X1=R.x1,c=Math.cos(b.th),s=Math.sin(b.th);
+  // a coral lying on the carpet that fits under the floating roller goes in through the front (the side plates still push)
+  const under=p.t==='coral'&&(p.st==='floor'||p.st==='air')&&p.az<0.3&&p.az>-0.3&&p.z<R.floorZ&&reefRollerNeed(ss,pr,b,p)>=0;
+  let best=null;
+  for(let k=0;k<S2.length;k+=4){const r=S2[k+3],z=S2[k+2];if(z+r<R.z0||z-r>R.z1)continue;const ex=S2[k]-b.x,ey=S2[k+1]-b.y,lx=ex*c+ey*s,ly=-ex*s+ey*c;
+    if(lx<X0||lx>X1+r||ly>R.hw+r||ly<-R.hw-r)continue;
+    // out through the front or a side, whichever is nearer (never back into the bumper)
+    const pf=X1+r-lx,pl=R.hw+r-ly,pg=ly+R.hw+r;let pen,nx,ny;
+    if(under&&ly<=R.hw&&ly>=-R.hw)continue;   // between the plates: under the roller
+    if(pf<=pl&&pf<=pg&&!under){pen=pf;nx=-c;ny=-s;}else if(pl<=pg){pen=pl;nx=s;ny=-c;}else{pen=pg;nx=-s;ny=c;}
+    pen-=R.sq;if(pen<=0)continue;
+    if(!best||pen>best.pen){best=_rih;best.pen=pen;best.nx=nx;best.ny=ny;best.px=S2[k];best.py=S2[k+1];}}
+  return best;}
 const reefClampV=(v,m)=>v>m?m:v<-m?-m:v;
 // joint-order guard (profile 'guard', 9128's L3 forward): the arm and carriage targets for this step, so that the arm never
 // swings through the front with the carriage in the swing band, and a forward arm never rides the carriage through the
@@ -205,8 +261,8 @@ function reefJoints(ss,pr,dt){const J=pr.joints,j=ss.j,v=ss.v,eP=ss.eP,T=reefGua
     const ek=half-j[k],s=reefClampV(J.ext.kP*ek+J.ext.kD*(ek-eP[k])/dt,J.ext.max);eP[k]=ek;v[k]=s;j[k]+=s*dt;}
   if(J.climber){const ct=(ss.sp==='climb'?pr.climberSp.climb:0)*REEF_IN;
     if(J.climber.prof){const q=J.climber.prof;j.cl=reefTrap(j.cl,v.cl,ct,q[0],q[1],dt);v.cl=_rtp.v;}else{const cv=reefClampV(J.climber.kP*(ct-j.cl),J.climber.max);v.cl=cv;j.cl+=cv*dt;}}
-  // the fold goes up for a forward target and stays up until the arm is back
-  if(F){const up=pr.draw.intakeUp[ss.pose]||(G&&(j.arm<G.fwd||ss.tg.arm<G.fwd)),q=up?F.up:F.down;j.fold=reefTrap(j.fold,v.fold,up?pr.kin.fold:0,q[0],q[1],dt);v.fold=_rtp.v;}
+  // the fold goes up for a forward target and stays up until the arm is back; it starts up and stays up until the first intake (dep)
+  if(F){const up=!ss.dep||pr.draw.intakeUp[ss.pose]||(G&&(j.arm<G.fwd||ss.tg.arm<G.fwd)),q=up?F.up:F.down;j.fold=reefTrap(j.fold,v.fold,up?pr.kin.fold:0,q[0],q[1],dt);v.fold=_rtp.v;}
   // progress toward the pose (1 = there), for the hold blend
   let u=1;const ea=Math.abs(ss.tg.arm-j.arm),ew=J.wrist?Math.abs(reefWristErr(j.wrist,ss.tg.wrist,J.wrist.noWrap)):0,ee=Math.abs(ss.tg.ext-j.e1-j.e2);
   if(ss.e0.arm>1e-3)u=Math.min(u,1-ea/ss.e0.arm);if(ss.e0.wrist>1e-3)u=Math.min(u,1-ew/ss.e0.wrist);if(ss.e0.ext>1e-4)u=Math.min(u,1-ee/ss.e0.ext);
@@ -215,11 +271,23 @@ function reefJoints(ss,pr,dt){const J=pr.joints,j=ss.j,v=ss.v,eP=ss.eP,T=reefGua
 function reefLetGo(p,vx,vy,vz,slot){p.st='air';p.vx=vx;p.vy=vy;p.vz=vz;p.rel=slot;delete p.by;if(p.t==='algae'){p.rax=p.rax||1;p.ray=p.ray||0;}reefPiecesDirty();}
 function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&&!battery.brown,C=ss.climb;
   // pieces this robot holds must still be there (a reset or the pieces switch rebuilds the list)
-  for(const k of ['hc','ha','pc','pa']){const i=ss[k];if(i>=0&&(!P[i]||P[i].st!=='held'))ss[k]=-1;}
+  for(const k of ['hc','ha','pc','pa','hcc']){const i=ss[k];if(i>=0&&(!P[i]||P[i].st!=='held'))ss[k]=-1;}
+  if(ss.hcc<0){ss.ho=false;ss.hf=0;}
   reefResolve(b,ss,pr);
   if(en)reefJoints(ss,pr,dt);
+  // 9128's held algae: pinched into the arc (kin.algae) when carried, out on the gripper wheels (kin.algaeReach, the CAD's
+  // 0.709) at the poses that reach for or score it (kin.algaeOut: the ground, mark, reef algae, processor and net poses,
+  // whose CAD setpoints were laid out for it); it slides between them at the algae intake speed (no jump)
+  {const K=pr.kin;if(K&&K.algaeReach&&en){const tg=K.algaeOut[ss.pose]?K.algaeReach:K.algae,st=pr.intake.algae.speed*REEF_IN*dt,e=tg-ss.ao;ss.ao=e>st?ss.ao+st:e<-st?ss.ao-st:tg;}}
+  if(pr.roller){const fall=ss.rl-pr.roller.fall*dt;ss.rl=ss.rn>fall?ss.rn:fall>0?fall:0;ss.rn=0;}   // floating roller: pushed up by what is under it (last step), drops back under its weight
   {const l=reefHoldLocal(b,ss,_rhl),q=ss.lp;if(q.pose!==ss.pose){q.ok=false;q.pose=ss.pose;}if(q.ok&&dt>0){ss.lv.x=(l.x-q.x)/dt;ss.lv.z=(l.z-q.z)/dt;}else{ss.lv.x=ss.lv.z=0;}q.x=l.x;q.z=l.z;q.ok=true;}
-  const E=reefHoldPose(b,ss,null,_rhw),Cp=reefCapLocal(b,ss,pr,_rcl),c0=Math.cos(b.th),s0=Math.sin(b.th),CX=b.x+Cp.x*c0-Cp.y*s0,CY=b.y+Cp.x*s0+Cp.y*c0,CZ=Cp.z;
+  // a front-intake pickup (kin.table, profile cradle: 9128) is drawn through the intake into the indexer cradle (where a
+  // coral lies for the gripper, robot frame cradle.x / cradle.z, along the robot), whether or not the arm is there; the
+  // gripper takes it from there once it is at a cradle pose with nothing in it (below). With an algae held (ci) the
+  // capture point is the ground intake's.
+  const ci=!!(pr.superCycle&&ss.ci),tp=ci?'groundCoral':ss.pose;
+  const E=reefHoldPose(b,ss,null,_rhw),Cp=reefCapLocal(b,ss,pr,_rcl,tp),c0=Math.cos(b.th),s0=Math.sin(b.th),CX=b.x+Cp.x*c0-Cp.y*s0,CY=b.y+Cp.x*s0+Cp.y*c0,CZ=Cp.z;
+  const KT=pr.cradle&&pr.kin.table[tp]?reefCradleW(b,pr.cradle,c0,s0,_rkt):null;
   // coral state inside the end effector (MoSim: a coral is released only once it reaches its state)
   {const s=ss.sp==='place'?ss.last:ss.sp,tgt=(s==='l2'||s==='l3'||s==='l4')?(ss.face>0?'front':'back'):ss.imode==='l1'?'L1':'stow';
     if(tgt!==ss.es){const E2=pr.eState,d=E2[ss.es+'_'+tgt]??E2[tgt+'_'+ss.es]??((E2['stow_'+ss.es]||0)+(E2['stow_'+tgt]||0)),
@@ -229,21 +297,26 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   // pull a found piece toward the hold point; captured, or lost if it falls behind
   for(const k of ['pc','pa']){const i=ss[k];if(i<0)continue;const p=P[i],isC=k==='pc';
     if(!en||!ss.ia){reefLetGo(p,0,0,0,slot);ss[k]=-1;continue;}
-    let dx=E.x-p.x,dy=E.y-p.y,dz=E.z-p.z;const d=Math.sqrt(dx*dx+dy*dy+dz*dz),st=(isC?IC.speed:IA.speed)*REEF_IN*dt;
+    const T=isC&&KT?KT:E;
+    let dx=T.x-p.x,dy=T.y-p.y,dz=T.z-p.z;const d=Math.sqrt(dx*dx+dy*dy+dz*dz),st=(isC?IC.speed:IA.speed)*REEF_IN*dt;
     if(d>1e-9){const m=Math.min(d,st)/d;p.x+=dx*m;p.y+=dy*m;p.z+=dz*m;}
-    if(isC){let tx=E.ax,ty=E.ay,tz=E.az;if(tx*p.ax+ty*p.ay+tz*p.az<0){tx=-tx;ty=-ty;tz=-tz;}   // whichever end is closer
+    if(isC){let tx=T.ax,ty=T.ay,tz=T.az;if(tx*p.ax+ty*p.ay+tz*p.az<0){tx=-tx;ty=-ty;tz=-tz;}   // whichever end is closer
       const qx=tx-p.ax,qy=ty-p.ay,qz=tz-p.az,ch=Math.sqrt(qx*qx+qy*qy+qz*qz),f=ch>1e-9?Math.min(1,32*dt/ch):1;
       let ax=p.ax+qx*f,ay=p.ay+qy*f,az=p.az+qz*f;const n=Math.sqrt(ax*ax+ay*ay+az*az)||1;p.ax=ax/n;p.ay=ay/n;p.az=az/n;}
-    dx=p.x-E.x;dy=p.y-E.y;dz=p.z-E.z;const lx=dx*c+dy*s,ly=-dx*s+dy*c,ex=p.x-CX,ey=p.y-CY,ez=p.z-CZ,mx=ex*c+ey*s,my=-ex*s+ey*c;
+    dx=p.x-T.x;dy=p.y-T.y;dz=p.z-T.z;const lx=dx*c+dy*s,ly=-dx*s+dy*c,ex=p.x-CX,ey=p.y-CY,ez=p.z-CZ,mx=ex*c+ey*s,my=-ex*s+ey*c;
     let done,lost;const out=(x,y,z,Z,mxy,mz)=>Math.abs(x)>Z[0]/2+mxy||Math.abs(y)>Z[1]/2+mxy||Math.abs(z)>Z[2]/2+mz;
-    if(isC){done=Math.sqrt(dx*dx+dy*dy+dz*dz)<=IC.acc*REEF_IN;const z=IC.zone,m=IC.lost*REEF_IN;lost=out(lx,ly,dz,z,m,m)&&out(mx,my,ez,z,m,m);}
+    if(isC){done=Math.sqrt(dx*dx+dy*dy+dz*dz)<=IC.acc*REEF_IN;const z=IC.zone,m=IC.lost*REEF_IN;
+      if(KT){const q=reefSegNear(p,CX,CY,CZ,T,c,s);lost=out(q.x,q.y,q.z,z,m,m);if(pr.roller&&reefRollerNeed(ss,pr,b,p)<0)ss.rn=pr.roller.max;}   // lost only off the path from the intake to the cradle; it lifts the floating roller as it passes under
+      else lost=out(lx,ly,dz,z,m,m)&&out(mx,my,ez,z,m,m);}
     else{const bx=IA.box[0]*REEF_IN/2,by=IA.box[1]*REEF_IN/2,bz=IA.box[2]*REEF_IN/2,z=IA.zone;done=Math.abs(lx)<=bx&&Math.abs(ly)<=by&&Math.abs(dz)<=bz;
       lost=out(lx,ly,dz,z,bx*IA.lostMul,bz*IA.lostMul)&&out(mx,my,ez,z,bx*IA.lostMul,bz*IA.lostMul);}
-    if(done){ss[k==='pc'?'hc':'ha']=i;ss[k]=-1;if(isC){ss.es='stow';ss.esT=0;ss.esNeed=0;}if(typeof rumble==='function'&&!REEF_NO_RUMBLE)rumble(70,0.3,0.6);}
+    if(done){ss[k==='pc'?(KT?'hcc':'hc'):'ha']=i;ss[k]=-1;if(isC){ss.es='stow';ss.esT=0;ss.esNeed=0;}if(typeof rumble==='function'&&!REEF_NO_RUMBLE)rumble(70,0.3,0.6);}
     else if(lost){reefLetGo(p,E.vx,E.vy,0,slot);ss[k]=-1;}}
   // look for a piece in the intake zone (only while intaking, holding nothing: 2910 carries one piece at a time)
   // (rigid grip: only once the mechanism is at the intake pose, so the found piece is pulled into a gripper that is there)
-  if(en&&ss.ia&&ss.u>=0.98&&ss.pc<0&&ss.pa<0&&ss.hc<0&&ss.ha<0&&P.length){const wc=REEF_CORAL_IN[ss.pose],wa=REEF_ALGAE_IN[ss.pose];
+  // (a front-intake pickup, 9128: once the intake is deployed; the arm comes down to the cradle meanwhile)
+  const fr=!!KT&&(!pr.fold||ss.j.fold<=1);
+  if(en&&ss.ia&&(fr||(!KT&&ss.u>=0.98))&&ss.pc<0&&ss.pa<0&&ss.hc<0&&ss.hcc<0&&(ci||ss.ha<0)&&P.length){const wc=ci||REEF_CORAL_IN[ss.pose],wa=!ci&&REEF_ALGAE_IN[ss.pose];
     if(wc||wa){const Z=wc?IC.zone:IA.zone,hx=Z[0]/2,hy=Z[1]/2,hz=Z[2]/2;let best=-1,bd=1e9;
       for(let i=0;i<P.length;i++){const p=P[i];
         if(wc?(p.t!=='coral'||!(p.st==='floor'||p.st==='air'||p.st==='stand')):(p.t!=='algae'||!(p.st==='floor'||p.st==='air'||p.st==='perch'||p.st==='reef')))continue;
@@ -251,6 +324,20 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
         const dx=p.x-CX,dy=p.y-CY,dz=p.z-CZ,lx=dx*c+dy*s,ly=-dx*s+dy*c;if(Math.abs(lx)>hx||Math.abs(ly)>hy||Math.abs(dz)>hz)continue;
         const d2=dx*dx+dy*dy+dz*dz;if(d2<bd){bd=d2;best=i;}}
       if(best>=0){const p=P[best];p.st='held';p.by=slot;p.vx=p.vy=p.vz=0;ss[wc?'pc':'pa']=best;reefPiecesDirty();}}}
+  // a coral in the cradle rides there (rigid with the robot, never scores: it is held); once the gripper is empty and at a
+  // cradle pose (cradle, ground / station intake) it is handed over: it moves from the cradle to the seat (5 cm, at the
+  // intake's pull speed, about 0.03 s), rigid with the robot along the way, then is held there
+  if(ss.hcc>=0){const i=ss.hcc,p=P[i],T=reefCradleW(b,pr.cradle,c,s,_rkt);
+    // it moves only while enabled, at a cradle pose (once there), with the gripper free; otherwise it goes back down
+    ss.ho=en&&ss.hc<0&&ss.ha<0&&ss.pc<0&&!!REEF_CRADLE_POSE[ss.pose]&&(ss.ho||ss.hf>0||ss.u>=0.98);
+    // the gripper's coral seat now (not E: with the gripper empty at an algae pose E is the algae point)
+    const q=reefKinFK(pr.kin,ss.j.arm,ss.j.wrist,ss.j.e1+ss.j.e2,false,_rsw),Gx=b.x+q.x*c,Gy=b.y+q.x*s,Gz=q.z+(C.lift||0);
+    const gx=Gx-T.x,gy=Gy-T.y,gz=Gz-T.z,L=Math.sqrt(gx*gx+gy*gy+gz*gz),k=L>1e-6?IC.speed*REEF_IN*dt/L:1;
+    if(en)ss.hf=ss.ho?Math.min(1,ss.hf+k):Math.max(0,ss.hf-k);
+    const f=ss.hf;p.x=T.x+gx*f;p.y=T.y+gy*f;p.z=T.z+gz*f;p.vx=T.vx;p.vy=T.vy;p.vz=0;
+    let tx=q.ax*c,ty=q.ax*s,tz=q.az;if(tx*T.ax+ty*T.ay+tz*T.az<0){tx=-tx;ty=-ty;tz=-tz;}
+    let ax=T.ax+(tx-T.ax)*f,ay=T.ay+(ty-T.ay)*f,az=T.az+(tz-T.az)*f;const n=Math.sqrt(ax*ax+ay*ay+az*az)||1;p.ax=ax/n;p.ay=ay/n;p.az=az/n;
+    if(ss.ho&&f>=1){ss.hc=i;ss.hcc=-1;ss.ho=false;ss.hf=0;ss.es='stow';ss.esT=0;ss.esNeed=0;}}
   // held pieces ride at the hold pose
   for(const k of ['hc','ha']){const i=ss[k];if(i<0)continue;const p=P[i];p.x=E.x;p.y=E.y;p.z=E.z;p.vx=E.vx;p.vy=E.vy;p.vz=E.vz;if(p.t==='coral'){p.ax=E.ax;p.ay=E.ay;p.az=E.az;}}
   // place: release once the piece has reached its state (not when the joints arrive)
@@ -275,7 +362,7 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
     for(const q of REEFP.stations){if(q.al!==al||REEFP.pool[al]<=0)continue;const dx=b.x-q.x,dy=b.y-q.y,a=dx*q.ix+dy*q.iy,l=-dx*q.iy+dy*q.ix;
       if(a>=0&&a<=F.dropDist&&Math.abs(l)<=(q.w||1.93)/2+F.maxXOff){st=q;lat=l;break;}}
     if(st){ss.stT+=dt;
-      if(ss.stT>=F.interval&&ss.hc<0&&ss.ha<0&&ss.pc<0&&ss.pa<0){ss.stT=0;REEFP.pool[al]--;st.tm=0;
+      if(ss.stT>=F.interval&&ss.hc<0&&ss.ha<0&&ss.pc<0&&ss.pa<0&&!(ss.hcc>=0)&&!ss.ho){ss.stT=0;REEFP.pool[al]--;st.tm=0;
         const o=lat>F.maxXOff?F.maxXOff:lat<-F.maxXOff?-F.maxXOff:lat,v=F.strength+F.var*(2*reefRand()-1),px=-st.iy,py=st.ix;
         P.push({t:'coral',st:'air',x:st.x+st.ch[0]*0.12+px*o,y:st.y+st.ch[1]*0.12+py*o,z:st.z,vx:st.ch[0]*v,vy:st.ch[1]*v,vz:st.ch[2]*v,ax:0,ay:0,az:1,roll:0});
         reefPiecesDirty();}}}
@@ -298,11 +385,11 @@ function reefSSReset(){const P=REEFP.pieces,slot=SPLIT&&CUR?CUR.i|0:0;
   RS.ss=RP.ss?reefSSNew(RP.ss):null;
   if(RS.ss&&S.reefStationStart)RS.ss.station=true;}
 // the piece list was rebuilt: forget held indices (nothing to drop, the old pieces are gone)
-function reefSSForget(){const f=ss=>{ss.hc=ss.ha=ss.pc=ss.pa=-1;};if(SPLIT){for(const c of SPLIT.c)if(c.RS&&c.RS.ss)f(c.RS.ss);}if(RS&&RS.ss)f(RS.ss);}
+function reefSSForget(){const f=ss=>{ss.hc=ss.ha=ss.pc=ss.pa=ss.hcc=-1;ss.ho=false;ss.hf=0;};if(SPLIT){for(const c of SPLIT.c)if(c.RS&&c.RS.ss)f(c.RS.ss);}if(RS&&RS.ss)f(RS.ss);}
 function reefSSView(ss){if(!ss)return null;const j=ss.j,pr=RP&&RP.ss;
-  return {sp:ss.sp,pose:ss.pose,mode:ss.mode,imode:ss.imode,station:ss.station,face:ss.face,hc:ss.hc,ha:ss.ha,pulling:ss.pc>=0||ss.pa>=0,
+  return {sp:ss.sp,pose:ss.pose,mode:ss.mode,imode:ss.imode,station:ss.station,face:ss.face,hc:ss.hc,ha:ss.ha,hcc:ss.hcc,handoff:!!ss.ho,pulling:ss.pc>=0||ss.pa>=0,
     ready:ss.u>0.98&&(ss.hc<0||ss.esT>=ss.esNeed),u:ss.u,placing:ss.place===1,climb:ss.climb.ph,cage:ss.climb.cage,lift:ss.climb.lift,
-    hookT:ss.climb.T,j:{arm:j.arm,wrist:j.wrist,ext:j.e1+j.e2,cl:j.cl,fold:j.fold},clOut:pr&&pr.climberSp?j.cl>=(pr.climberSp.climb-0.5)*REEF_IN:false,climber:!!(pr&&pr.climb)};}
+    hookT:ss.climb.T,j:{arm:j.arm,wrist:j.wrist,ext:j.e1+j.e2,cl:j.cl,fold:j.fold,roller:ss.rl},clOut:pr&&pr.climberSp?j.cl>=(pr.climberSp.climb-0.5)*REEF_IN:false,climber:!!(pr&&pr.climb)};}
 // test helper: put a new piece straight into the hold
 function reefGive(kind){const ss=RS.ss;if(!ss)return -1;const P=REEFP.pieces,E=reefHoldPose(player,ss,null,{});
   const p=kind==='algae'?{t:'algae',st:'held',x:E.x,y:E.y,z:E.z,vx:0,vy:0,vz:0,roll:0,rax:1,ray:0,by:0}:{t:'coral',st:'held',x:E.x,y:E.y,z:E.z,vx:0,vy:0,vz:0,ax:E.ax,ay:E.ay,az:E.az,roll:0,by:0};
