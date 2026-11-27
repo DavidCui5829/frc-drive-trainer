@@ -57,8 +57,10 @@ const pieceHalf=p=>p.t==='algae'?ALGAE_R:Math.abs(p.az)*(CORAL_LEN/2-CORAL_R)+CO
 // push a piece out of walls and structures below 0.5 m (FMAP.sdfD), bouncing its velocity off them; true if it moved
 function pieceWalls(p,e,sdf){if(!sdf||p.z-pieceHalf(p)>=0.5)return false;const S2=pieceSamples(p,_ps);let mx=0,my=0;
   for(let k=0;k<S2.length;k+=4){const d=sdfAt(sdf,S2[k],S2[k+1]),rr=S2[k+3];if(d<rr){const [gx,gy]=sdfGrad(sdf,S2[k],S2[k+1]),n=Math.hypot(gx,gy)||1,pen=rr-d;
-    // the nearest solid cell: a structure whose top is at or below this sample's bottom is under the piece (it rests on it, e.g. the L1 trough), not beside it
-    const st=d+0.5*FMAP.RES,wx=S2[k]-gx/n*st,wy=S2[k+1]-gy/n*st;if(fieldTop(wx,wy)<=S2[k+2]-rr+0.02)continue;
+    // the nearest solid cell: a structure whose top is at or below this sample's bottom is under the piece (it rests on it, e.g. the L1 trough), not beside it.
+    // A CORAL rides over one up to its own centre (SP1): lying in the trough it is 2-5 cm below the front lip's top, and inside the REEF the
+    // field's distance points out over that lip, so the lip pushed every coral near it (and on the 2 cm map, some in the bottom) out onto the carpet
+    const st=d+0.5*FMAP.RES,wx=S2[k]-gx/n*st,wy=S2[k+1]-gy/n*st;if(fieldTop(wx,wy)<=S2[k+2]-rr+(p.t==='coral'?rr:0.02))continue;
     if(pen*pen>mx*mx+my*my){mx=pen*gx/n;my=pen*gy/n;}}}
   if(!mx&&!my)return false;p.x+=mx;p.y+=my;const n=Math.hypot(mx,my),nx=mx/n,ny=my/n,vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=(1+e)*vn*nx;p.vy-=(1+e)*vn*ny;}return true;}
 /* pieces jammed between a robot and a wall hold the robot off, like REBUILT's pinned fuel (collidePinned): spheres x,y,r and how
@@ -80,7 +82,6 @@ function reefStep(dt){
   const bots=reefBots(),sdf=FMAP.ready?FMAP.sdfD:null;REEF_PINNED.length=0;
   if(REEF_DK.dt!==dt){REEF_DK.dt=dt;REEF_DK.c=Math.exp(-CORAL_DRAG*dt);REEF_DK.a=Math.exp(-ALGAE_DRAG*dt);}
   for(let i=0;i<P.length;i++){const p=P[i];
-    if(p.st==='slide'){reefSlideStep(p,i,dt);continue;}   // sliding down a branch from its tip (scoring.js)
     if(p.st==='reef'||p.st==='held'||p.st==='scored'||p.st==='scoredHidden')continue;
     if(p.st==='perch'){if(p.on.st!=='stand'){p.st='air';p.vx=p.on.vx+(reefRand()-0.5)*0.4;p.vy=p.on.vy+(reefRand()-0.5)*0.4;}else continue;}
     const isA=p.t==='algae',r=isA?ALGAE_R:CORAL_R,e=isA?ALGAE_E:CORAL_E;
@@ -93,10 +94,13 @@ function reefStep(dt){
     // ALGAE first meets the BARGE's frame (scoring.js)
     if(p.st==='air'&&isA)reefBargeFrame(p);
     if(p.st==='air'&&reefScoreFree(p,i))continue;
-    if(p.st==='air'&&!isA&&reefSlideCatch(p,i))continue;   // one end dropped on a branch tip: it slides down onto it
+    if(p.st==='air'&&!isA&&reefCoralBranch(p,i,dt))continue;   // on a branch pipe (scoring.js, SP2): the pipe holds it, not the field map
     const mouth=isA&&reefProcMouth(p);   // an ALGAE going into a PROCESSOR passes the guardrail line
     // ground / structure tops
-    const half=pieceHalf(p),g=pieceGround(p.x,p.y,p.z-half);
+    const half=pieceHalf(p);let g=pieceGround(p.x,p.y,p.z-half);
+    // a lying CORAL bridges a gap under its middle when both ends are supported (SP1: the trough tray's 4 mm centre seam reads 0.29 m in
+    // some 2 cm cells; a coral centred on it fell through the REEF base and was pushed out onto the carpet)
+    if(!isA&&p.az<0.5&&p.az>-0.5){const e=CORAL_LEN/2-CORAL_R,ga=pieceGround(p.x+p.ax*e,p.y+p.ay*e,p.z-half),gb=pieceGround(p.x-p.ax*e,p.y-p.ay*e,p.z-half),gm=ga<gb?ga:gb;if(gm>g)g=gm;}
     if(p.z-half<=g){p.z=g+half;
       if(p.vz<-PIECE_BOUNCE_MIN){p.vz=-p.vz*e;p.st='air';}
       else{p.vz=0;if(p.st==='air'){p.st='floor';if(!isA&&Math.abs(p.az)>0.05){let hx=p.ax,hy=p.ay,n=Math.hypot(hx,hy);if(n<1e-3){hx=-p.vy;hy=p.vx;n=Math.hypot(hx,hy);}if(n<1e-3){hx=1;hy=0;n=1;}p.ax=hx/n;p.ay=hy/n;p.az=0;p.z=g+CORAL_R;}}}}

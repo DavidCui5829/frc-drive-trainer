@@ -40,7 +40,7 @@ const R = await page.evaluate(() => {
   // a coral dropped crosswise onto a free branch tip, and one lined up but thrown at it fast from 1 m out: neither scores
   { const br = V.br.find(b => b.al === 'blue' && b.letter === 'K' && b.lvl === 2), t = br.tip, d = br.dir, cx = d[1], cy = -d[0], n = Math.hypot(cx, cy) || 1, sc = [];
     H.stow(); player.x = 1.0; player.y = 1.0; H.still();
-    const drop = (q) => { P.push(q); const i = P.length - 1; reefPiecesDirty(); H.run(1.5); const st = P[i].st; Object.assign(P[i], { st: 'floor', x: 1.2, y: 7, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); delete P[i].sc; return st; };
+    const drop = (q) => { P.push(q); const i = P.length - 1; reefPiecesDirty(); H.run(1.5); const st = P[i].st + (P[i].sc ? ':' + P[i].sc.k : ''); Object.assign(P[i], { st: 'floor', x: 1.2, y: 7, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); delete P[i].sc; return st; };
     sc.push(drop({ t: 'coral', st: 'air', x: t[0] + cx / n * 0.15, y: t[1] + cy / n * 0.15, z: t[2] + 0.01, vx: 0, vy: 0, vz: 0, ax: cx / n, ay: cy / n, az: 0, roll: 0 }));   // crosswise, one end on the tip (its centre 0.15 m to the side: outside the 0.10 m scoring radius)
     sc.push(drop({ t: 'coral', st: 'air', x: t[0] + d[0] * 1.0, y: t[1] + d[1] * 1.0, z: t[2] + d[2] * 1.0, vx: -d[0] * 6, vy: -d[1] * 6, vz: -d[2] * 6, ax: d[0], ay: d[1], az: d[2], roll: 0 }));
     // and the same coral lined up, end on the tip, dropped gently: it slides on
@@ -76,7 +76,7 @@ const R = await page.evaluate(() => {
 ok(R.robot === '9128r' && R.team === '9128', 'robot is 9128 ' + JSON.stringify([R.robot, R.team]));
 ok(R.roster.includes('9128r') && R.rinfo === '9128' && R.settingsOpt.includes('9128r'), 'roster, picker and Settings list 9128 ' + JSON.stringify([R.roster, R.settingsOpt]));
 for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.rear0], ['front flush', R.front0]]) for (const [l, r] of Object.entries(S)) ok(r.ready && r.st === 'scored' && r.sc && r.sc.lvl === +l[1] && r.t <= 1.5 && r.leave !== null && r.leave <= 0.03 && r.maxStep <= 0.03, `${side} ${l}: scores within 1.5 s from the gripper, no step over 3 cm (L2/L3 slide down the branch, RA14) ${JSON.stringify(r)}`);
-ok(R.drops[0] !== 'scored' && R.drops[1] !== 'scored' && R.drops[2] === 'scored', 'a coral dropped crosswise with an end on a branch tip or thrown at it fast does not score; one lined up on the tip slides on ' + JSON.stringify(R.drops));
+ok(R.drops[0] !== 'scored:br' && R.drops[1] !== 'scored:br' && R.drops[2] === 'scored:br', 'a coral dropped crosswise with an end on a branch tip, or thrown at it fast from 1 m out, does not score on the branch (landing in the trough is L1, SP1); one lined up on the tip slides on ' + JSON.stringify(R.drops));
 for (const [l, r] of Object.entries(R.rear)) ok(r.ready && r.pose === l.toLowerCase() + 'B', `rear ${l} pose ${JSON.stringify(r)}`);
 for (const [l, r] of Object.entries(R.front)) ok(r.ready && r.pose === l.toLowerCase() + 'F', `front ${l} pose ${JSON.stringify(r)}`);
 for (const [side, S] of [['rear', R.rear], ['front', R.front]]) for (const [l, r] of Object.entries(S)) ok(r.leave !== null && r.leave <= 0.03 && (l !== 'L4' || r.seat <= 0.03), `${side} ${l}: leaves from the gripper and never jumps (> 3 cm in a step; L4 held within 3 cm of the seat) ${JSON.stringify([r.leave, r.maxStep, r.seat])}`);

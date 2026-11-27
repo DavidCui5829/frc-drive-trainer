@@ -47,7 +47,8 @@ const R = await page.evaluate(() => {
   reefPiecesDirty(); H.run(3);
   out.trough = P.slice(n0).map(p => ({ st: p.st, k: p.sc && p.sc.k, z: +p.z.toFixed(3) }));
   // ---- A7: a fourth coral dropped onto the middle trough coral (rests on it, never on the field map) also scores L1 ----
-  { const m = P[n0 + 1], n1 = P.length; P.push({ t: 'coral', st: 'air', x: m.x, y: m.y, z: m.z + 0.2, vx: 0, vy: 0, vz: 0, ax: tx, ay: ty, az: 0, roll: 0 });
+  // (dropped from 0.13 m above it: from 0.2 m its ends started inside the L2 branch pipes over the trough, which coral now collide with, SP2)
+  { const m = P[n0 + 1], n1 = P.length; P.push({ t: 'coral', st: 'air', x: m.x, y: m.y, z: m.z + 0.13, vx: 0, vy: 0, vz: 0, ax: tx, ay: ty, az: 0, roll: 0 });
     reefPiecesDirty(); H.run(3); const q = P[n1]; out.stack = { st: q.st, k: q.sc && q.sc.k, z: +q.z.toFixed(3), under: +m.z.toFixed(3), v: [q.vx, q.vy, q.vz].map(x => +x.toFixed(3)), mst: m.st }; }
   // ---- A7: PROCESSOR (blue): 2 m/s inward at z 0.43 hides; a rolling one at z 0.20 does not ----
   const Q = V.proc.blue, a1 = { t: 'algae', st: 'air', x: Q.x + Q.nx * 0.25, y: Q.y + Q.ny * 0.25, z: 0.43, vx: -Q.nx * 2, vy: -Q.ny * 2, vz: 0, roll: 0, rax: 1, ray: 0 };
