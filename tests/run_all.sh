@@ -94,6 +94,7 @@ unit tests/reef_score.test.mjs || fail=1   # REEFSCAPE M3 (node): scoring volume
 unit tests/reef_hooks.test.mjs || fail=1   # REEFSCAPE M3 (node): every hook guarded, REBUILT key/button/settings tables as on main
 run tests/reef_ss.mjs "$D"         # REEFSCAPE M3: pickup, lost pull, drive multiplier, station feed
 run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
+run tests/reef_coralphys.mjs "$D"  # REEFSCAPE coral physics: L1 anywhere on the trough and the coloured top, stacked; branches by physics (no snap, no jump over 2 cm)
 run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
 run tests/reef_scoreboard.mjs "$D" # REEFSCAPE top scoreboard: 2025 broadcast layout, 1000 x 80 budget, fits 375 px; REBUILT keeps its own
 run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, controller; REBUILT controller unchanged

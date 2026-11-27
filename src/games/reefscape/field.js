@@ -29,7 +29,7 @@ function reefInit(){REEF.ready=true;reefVolInit();reefSpawnPieces();}
 /* scoring volumes in field coordinates (scoring.js reads them; superstructure.js the cages): 72 branch triggers, 12 troughs,
    the NETs, the PROCESSOR openings, the 6 cages, the BARGE ZONEs (parking) and the ROBOT STARTING LINEs */
 function reefVolInit(){const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=c=>L0/2-c[0],fy=c=>W0/2-c[1];
-  const V={br:[],trough:[],net:{},proc:{},cage:[],bargeZone:{},line:{},reefC:{}};
+  const V={br:[],trough:[],net:{},proc:{},cage:[],bargeZone:{},line:{},reefC:{},reefHex:{}};
   for(const al of ['blue','red']){const R=D.reef[al];V.reefC[al]=[fx(R.centre),fy(R.centre)];
     R.faces.forEach((f,fi)=>{
       for(const Lt of f.branches){const b=R.branches[Lt];for(const l of [2,3,4]){const t=b['L'+l],dir=[-t.dir[0],-t.dir[1],t.dir[2]],tip=[fx(t.tip),fy(t.tip),t.tip[2]];
@@ -37,6 +37,12 @@ function reefVolInit(){const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=c=>L0/2-c[0],fy=c=>
       // trough: the face's front top edge, 0.29 m deep into the REEF; a coral lying in the trough rests about 0.28 m above its top and
       // one stacked on it about 0.39 m, so up to 0.42 m above the top admits that second layer
       const T=f.trough;V.trough.push({al,face:fi,cx:fx(T.centre),cy:fy(T.centre),nx:-T.normal[0],ny:-T.normal[1],half:T.length/2,depth:0.29,z0:T.top-0.10,z1:T.top+0.42});});
+    // the whole REEF base footprint for L1 (SP1): the hexagon inside the six troughs' front top edges (apothem from the CAD,
+    // 0.832 m), outward face normals. Everything a coral can lie on inside it below the branches is trough or reef base:
+    // the trough tray (0.41-0.47 m), the base top ring (0.52 m) and the clear coral catchers over the alliance-coloured top
+    // (0.52-0.80 m; the field map's top there)
+    {const C=V.reefC[al],n=[];let A=0;for(const T of V.trough)if(T.al===al){n.push(T.nx,T.ny);A+=(T.cx-C[0])*T.nx+(T.cy-C[1])*T.ny;}
+      V.reefHex[al]={cx:C[0],cy:C[1],n,A:A/6,z0:0.35,z1:0.86};}
     const N=D.barge.nets[al];V.net[al]={x0:L0/2-N.max[0],x1:L0/2-N.min[0],y0:W0/2-N.max[1],y1:W0/2-N.min[1],z0:N.min[2],z1:N.max[2]+ALGAE_R};
     const P=D.processor[al];V.proc[al]={x:fx(P.opening),y:fy(P.opening),zc:P.opening[2],w:P.width,h:P.height,nx:-P.normal[0],ny:-P.normal[1]};
     const E=D.startLineEdges&&D.startLineEdges[al];const lx=REEF.lineX(al);
