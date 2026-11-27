@@ -4808,7 +4808,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape')reefControl(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape'){reefControl(0.02);reefAlign(0.02);}if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -6444,7 +6444,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
-  /*reef-hook*/if(FM==='reefscape'){reefDraw();reefDrawRobots();}
+  /*reef-hook*/if(FM==='reefscape'){reefDraw();reefDrawRobots();reefAlignDraw();}
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);{const w=o._drawWorld;tmpV.set(w[0]-L/2,w[2],-(w[1]-W/2));}tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
@@ -7118,7 +7118,7 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
 function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the drivers in the same order (by id)
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)
     if(tick%40===0)terrainSolve(P);
-    if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape')reefControl(0.02);}
+    if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);/*reef-hook*/else if(FM==='reefscape'){reefControl(0.02);reefAlign(0.02);}}
     else if(!NETROOM&&tick%8===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
     if(tick%(S.pro?16:40)===0)applyRequest(P);
     if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
