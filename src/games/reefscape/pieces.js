@@ -90,7 +90,22 @@ function reefOnBotTop(b,p,S2,top,dt){const half=pieceHalf(p),zb=p.z-half;if(zb>=
   if(rv<=dv){p.vx=bvx;p.vy=bvy;}else{const k=dv/rv;p.vx-=rx*k;p.vy-=ry*k;}
   return true;}
 // support height under (x,y) for something whose bottom is at zb: the carpet, or a structure top just below it
-function pieceGround(x,y,zb){const t=fieldTop(x,y);return t>0.02&&t<=zb+0.06&&fieldLow(x,y)<t+0.01?t:0;}
+function pieceGround(x,y,zb){let t=fieldTop(x,y);if(t>zb+0.06){const u=reefBaseUnder(x,y);if(u>0)t=u;}return t>0.02&&t<=zb+0.06&&fieldLow(x,y)<t+0.01?t:0;}
+/* SP4: the REEF base under the branches. The field map keeps one top per 2 cm cell, so where a branch overhangs the trough
+   or the coral catchers the cell reads the pipe (1.4-1.8 m, lowest 0.016 m) and the base under it is lost: a coral lying
+   across the trough under a branch fell through to the carpet. Inside the REEF hexagon such a cell gets the base surface
+   from the field CAD by depth inside the front top edge (blue face 0, GE-2530x): the front lip (0.457 m, first 16 mm), the
+   tray (0.413 m at 29 mm sloping up to 0.466 m at 227 mm), the step at the back wall (0.48 m), the base top (0.518 m) and
+   the coral catchers rising from 0.518 m at 0.34 m deep (0.6 m per m, as the field map has them) to 0.80 m. Not inside a
+   vertical scoring pipe (within 35 mm of an L4 tip's line). 0: not over a REEF base. */
+function reefBaseUnder(x,y){const V=REEF&&REEF.vol;if(!V||!V.reefHex)return 0;
+  for(const al in V.reefHex){const H=V.reefHex[al],dx=x-H.cx,dy=y-H.cy;if(dx*dx+dy*dy>1)continue;const n=H.n;let a=-9;
+    for(let k=0;k<12;k+=2){const s=dx*n[k]+dy*n[k+1];if(s>a)a=s;}
+    if(a>H.A)return 0;
+    for(const b of V.br)if(b.al===al&&b.lvl===4){const ex=x-b.tip[0],ey=y-b.tip[1];if(ex*ex+ey*ey<0.035*0.035)return 0;}
+    const dep=H.A-a;
+    return dep<0.016?0.457:dep<0.029?0.413:dep<0.227?0.413+(dep-0.029)*0.268:dep<0.254?0.48:dep<0.34?0.518:Math.min(0.80,0.518+0.6*(dep-0.34));}
+  return 0;}
 // is the field solid at (x,y) between heights z0..z1
 function fieldSolid(x,y,z0,z1){const lo=fieldLow(x,y);if(lo>=8.9||lo>z1)return false;const t=fieldTop(x,y);return t<=0||t>z0;}
 
@@ -142,7 +157,7 @@ function reefStep(dt){
   }
   // robots push pieces (bumpers and frame, up to the robot's body height)
   for(const b of bots){if(!b||b.x<-20)continue;const top=Math.max(0.3,bodyHeight()),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
-    for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='slide'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
+    for(const p of P){if(p.st==='reef'||p.st==='held'||(p.st==='air'&&p.bt>=0)||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
       const S2=pieceSamples(p,_ps);
       if(p.st==='air'&&reefOnBotTop(b,p,S2,top,dt))continue;   // coming down onto the robot: it lands on its top, not in its frame
       let hit=null;
@@ -165,8 +180,8 @@ function reefStep(dt){
         if(alg&&comp>0&&g>1e-9){const tx=-gy/g,ty=gx/g;let sd=(p.x-b.x)*tx+(p.y-b.y)*ty;if(sd*sd<1e-6)sd=b.vx*tx+b.vy*ty;const sg=sd<0?-1:1,vt=p.vx*tx+p.vy*ty,want=sg*Math.min(ALGAE_OUT_V,ALGAE_OUT_K*comp);
           if(want*sg>vt*sg){p.vx+=(want-vt)*tx;p.vy+=(want-vt)*ty;}}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
   // pieces against each other (spheres, weighted by mass: a coral moves an algae less than another coral). Scored pieces are static: they collide but never move.
-  for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='slide'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
-    for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='slide'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
+  for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
+    for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
       const dx0=b.x-a.x,dy0=b.y-a.y;if(dx0*dx0+dy0*dy0>0.7*0.7)continue;const B=pieceSamples(b,_qs);
       for(let k=0;k<A.length;k+=4)for(let m=0;m<B.length;m+=4){const dx=B[m]-A[k],dy=B[m+1]-A[k+1],dz=B[m+2]-A[k+2],rr=A[k+3]+B[m+3],d2=dx*dx+dy*dy+dz*dz;if(d2>=rr*rr||d2<1e-10)continue;
         const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d;
