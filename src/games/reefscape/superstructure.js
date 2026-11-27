@@ -383,7 +383,7 @@ let REEF_NO_RUMBLE=false;
 // (swapRobot replaces RS before this runs, so the pieces are found by their owner's slot, not through the old state)
 function reefSSReset(){const P=REEFP.pieces,slot=SPLIT&&CUR?CUR.i|0:0;
   for(const p of P)if(p.st==='held'&&(p.by|0)===slot)reefLetGo(p,0,0,0,-1);
-  RS.ss=RP.ss?reefSSNew(RP.ss):null;RS.aa=null;   // auto-align starts over (autoalign.js)
+  RS.ss=RP.ss?reefSSNew(RP.ss):null;RS.aa=null;if(REEF&&REEF.vol)reefAlignCal();   // auto-align starts over; its braking calibrated for this robot (autoalign.js)
   if(RS.ss&&S.reefStationStart)RS.ss.station=true;}
 // the piece list was rebuilt: forget held indices (nothing to drop, the old pieces are gone)
 function reefSSForget(){const f=ss=>{ss.hc=ss.ha=ss.pc=ss.pa=ss.hcc=-1;ss.ho=false;ss.hf=0;};if(SPLIT){for(const c of SPLIT.c)if(c.RS&&c.RS.ss)f(c.RS.ss);}if(RS&&RS.ss)f(RS.ss);}

@@ -40,15 +40,17 @@ function reefPadCapture(gp){if(REEF_PHOLD>=0&&gp){const B=gp.buttons[REEF_PHOLD]
     S.padReef=Object.assign({},S.padReef||{},{[REEF_PCAP]:i});REEF_PCAP=null;REEF_PHOLD=r;saveS();buildSettings();break;}
   REEF_PPREV=now;return true;}
 function reefPadRows(){let h='',first=true;for(const [a,l] of REEF_PADLAB){if(!l){if(!first)h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;first=false;continue;}
-  h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key sx-pad${REEF_PCAP===a?' wait':''}" data-pact="${a}">${REEF_PCAP===a?'Press a controller button…':esc(reefPadName(a))}</button></div></div>`;}
+  const sh=REEF_PADLAB.filter(([x,y])=>y&&x!==a&&reefPadBtn(a)!=null&&reefPadBtn(x)===reefPadBtn(a)).map(([,y])=>y.replace(/ \(.*\)$/,'').split(' · ')[0]);   // a button shared with other actions says so
+  h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}${sh.length?`<small> · same button as ${esc(sh.join(', '))}</small>`:''}</div><div class="sx-ctl"><button class="sx-key sx-pad${REEF_PCAP===a?' wait':''}" data-pact="${a}">${REEF_PCAP===a?'Press a controller button…':esc(reefPadName(a))}</button></div></div>`;}
   return h;}
-const REEF_KEYBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['shoot',1024],['alignL',2048],['alignR',4096]];
+const REEF_KEYBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['shoot',1024]];
+const REEF_KEYHOLD=[['alignL',2048],['alignR',4096]];   // auto-align: held keys only (a tap is not latched, so no one-tick lurch)
 let REEF_TAP=0;
 // a key went down: remember it until the next poll (a 10 ms tap between two 20 ms polls still counts)
 function reefKeyLatch(code){for(const [a,bit] of REEF_KEYBIT)if(code&&code===kbCode(a))REEF_TAP|=bit;}
 // level bits for this 50 Hz tick: keys held, latched taps, controller buttons (A/B/X/Y honour the Nintendo flip)
 function reefPoll(gp){if(window.__reefIn){REEF_TAP=0;return window.__reefIn()|0;}
-  let b=REEF_TAP;REEF_TAP=0;for(const [a,bit] of REEF_KEYBIT)if(kdA(a))b|=bit;
+  let b=REEF_TAP;REEF_TAP=0;for(const [a,bit] of REEF_KEYBIT)if(kdA(a))b|=bit;for(const [a,bit] of REEF_KEYHOLD)if(kdA(a))b|=bit;
   if(gp)for(const [a,bit] of REEF_PADBIT)if(reefPadHeld(gp,a))b|=bit;
   return b;}
 // one-press controller actions on REEFSCAPE (A/B/X/Y and the D-pad belong to the superstructure)

@@ -1,9 +1,15 @@
 [
  {
+  "date": "2026-11-27",
+  "title": "Auto-align at the reef",
+  "items": [
+   "REEFSCAPE: hold LB or RB (Q or E on the keyboard) and the robot drives itself at full speed to the left or right branch of the nearest reef face, turned the right way round and at the distance your selected level scores from. Let go and you are driving again."
+  ]
+ },
+ {
   "date": "2026-11-26",
   "title": "A cleaner menu",
-  "items": [
-   "REEFSCAPE: hold LB or RB (Q or E on the keyboard) and the robot drives itself at full speed to the left or right branch of the nearest reef face, turned the right way round and at the distance your selected level scores from. Let go and you are driving again.",
+  "items": [
    "The three big choices on the home screen now show an icon and a short line saying what is inside, and the smaller buttons have icons too.",
    "The Singleplayer, Multiplayer and Robots menus have a proper title, an icon and a one-line description for each choice, and Back sits on its own row.",
    "Online and LAN sit in the middle of the screen. The four boxes are labelled as the room code, and Host public and Host private look like buttons.",
