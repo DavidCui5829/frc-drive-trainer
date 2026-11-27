@@ -84,6 +84,7 @@ run tests/contactflow.mjs "$D"
 run tests/fuelrubberband.mjs "$D"
 run tests/reef_field.mjs "$D"    # REEFSCAPE (?game=reefscape): field, start pose, collision, step cost vs REBUILT
 run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot contact, coral stations
+run tests/reef_robotpieces.mjs "$D"   # REEFSCAPE pieces vs robots: full speed and spinning from every side, dropped onto the top, station chute, coral marks
 run tests/reef_coral_mesh.mjs "$D"  # REEFSCAPE coral drawn as an open PVC pipe: OD/ID/length, one draw call, simple shading
 run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
 run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid
@@ -95,6 +96,7 @@ unit tests/reef_hooks.test.mjs || fail=1   # REEFSCAPE M3 (node): every hook gua
 run tests/reef_ss.mjs "$D"         # REEFSCAPE M3: pickup, lost pull, drive multiplier, station feed
 run tests/reef_reefspeed.mjs "$D"  # REEFSCAPE: full speed at the REEF until the bumper touches it (every face, 2910 / 9128 / MK5n states)
 run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
+run tests/reef_coralphys.mjs "$D"  # REEFSCAPE coral physics: L1 anywhere on the trough and the coloured top, stacked; branches by physics (no snap, no jump over 2 cm)
 run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
 run tests/reef_scoreboard.mjs "$D" # REEFSCAPE top scoreboard: 2025 broadcast layout, 1000 x 80 budget, fits 375 px; REBUILT keeps its own
 run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, controller; REBUILT controller unchanged

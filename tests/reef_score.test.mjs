@@ -11,8 +11,9 @@ const g=vm.createContext({Math,console,JSON,FM:'reefscape',window:{FIELDDATA_REE
   RS:{ss:null},RP:{},player:{x:0,y:0,th:0,hx:0.43,hy:0.43},tick:1});
 vm.runInContext(['field.js','pieces.js','robots.js','controls.js','superstructure.js','scoring.js','match.js'].map(rd).join('\n')+`
   var L=REEF.L,W=REEF.W;REEF.ready=true;reefVolInit();reefSpawnPieces();
-  this.api={REEF,REEFP,REEF_GAME,match,S,reefBlocked,reefScoreFree,reefTally,reefPoints,reefRP,reefSegD2,CORAL_LEN,CORAL_R,ALGAE_R};`,g);
+  this.api={REEF,REEFP,REEF_GAME,match,S,reefBlocked,reefScoreFree,reefCoralBranch,reefTally,reefPoints,reefRP,reefSegD2,CORAL_LEN,CORAL_R,ALGAE_R,PIECE_G,CORAL_RI,REEF_PIPE_R,REEF_BR_C,REEF_BR_STOP};`,g);
 const A=g.api,V=A.REEF.vol,P=A.REEFP.pieces;
+ok(Math.abs(A.REEF_BR_C-(A.CORAL_RI-A.REEF_PIPE_R))<1e-9&&Math.abs(A.REEF_BR_STOP-(0.10+A.CORAL_LEN/2))<1e-9,'scoring.js literal branch constants match pieces.js ('+A.REEF_BR_C+', '+A.REEF_BR_STOP+')');
 // ---- volumes ----
 ok(V.br.length===72&&V.trough.length===12&&Object.keys(V.net).length===2&&Object.keys(V.proc).length===2&&V.cage.length===6,'volumes: 72 branches, 12 troughs, 2 nets, 2 processors, 6 cages');
 const zc=l=>{const b=V.br.find(x=>x.lvl===l);return b.tip[2]-b.dir[2]*b.len/2;};
@@ -26,15 +27,28 @@ for(const al of ['blue','red']){const bl=V.br.filter(b=>b.al===al&&A.reefBlocked
   for(const p of P){if(p.t!=='algae'||p.st!=='reef'||p.z>1.1)continue;const ax=s[0]-d[0]*h,ay=s[1]-d[1]*h,az=s[2]-d[2]*h,ux=2*d[0]*h,uy=2*d[1]*h,uz=2*d[2]*h;
     let t=((p.x-ax)*ux+(p.y-ay)*uy+(p.z-az)*uz)/(ux*ux+uy*uy+uz*uz);t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(ax+ux*t-p.x,ay+uy*t-p.y,az+uz*t-p.z));}
   ok(m>=0.240&&m<=0.245,'low algae to the C L3 coral '+m.toFixed(4)+' m in [0.240, 0.245]');}
-// ---- locking on a branch (blue A L4: never blocked) ----
+// ---- on a branch by physics (SP2: no snap): gravity, then the branch pipes (reefCoralBranch), as reefStep does at 250 Hz ----
 const k4=V.br.findIndex(x=>x.al==='blue'&&x.letter==='A'&&x.lvl===4),b4=V.br[k4];
-const coral=(x,y,z,d)=>({t:'coral',st:'air',x,y,z,vx:0,vy:0,vz:-0.5,ax:d[0],ay:d[1],az:d[2],roll:0});
-{const s=b4.seat,c1=coral(s[0],s[1],s[2]+0.02,b4.dir);P.push(c1);ok(A.reefScoreFree(c1,P.length-1)&&c1.st==='scored'&&c1.sc.br==='A'&&c1.sc.lvl===4&&c1.z===s[2],'coral at the seat locks on A L4');
-  const c2=coral(s[0],s[1],s[2]+0.03,b4.dir);P.push(c2);ok(!A.reefScoreFree(c2,P.length-1)&&c2.st==='air','a second coral on the occupied branch does not lock');P.pop();
-  const k2=V.br.findIndex(x=>x.al==='blue'&&x.letter==='B'&&x.lvl===4),b=V.br[k2],t=b.seat,c3=coral(t[0]+0.08,t[1],t[2],b.dir);P.push(c3);  // 0.08 m sideways (dir is vertical)
-  ok(!A.reefScoreFree(c3,P.length-1),'0.08 m to the side does not lock');P.pop();
-  const k3=V.br.findIndex(x=>x.al==='blue'&&x.letter==='C'&&x.lvl===2),b3=V.br[k3],c4=coral(b3.seat[0],b3.seat[1],b3.seat[2],b3.dir);P.push(c4);
-  ok(!A.reefScoreFree(c4,P.length-1),'C L2 refused while its low algae touches the seat');P.pop();P.pop();}
+const coral=(x,y,z,d)=>({t:'coral',st:'air',x,y,z,vx:0,vy:0,vz:0,ax:d[0],ay:d[1],az:d[2],roll:0});
+// a coral lined up over a branch tip, its lower end dx m off the pipe axis and its axis tilted by tilt (rad) across, dropped
+const over=(b,lift,dx,tilt)=>{const d=b.dir,h=A.CORAL_LEN/2,sx=-d[1]||1,sy=d[0],n=Math.hypot(sx,sy),cx=sx/n,cy=sy/n;
+  let u=[d[0]+cx*tilt,d[1]+cy*tilt,d[2]];const m=Math.hypot(...u);u=u.map(v=>v/m);
+  return coral(b.tip[0]+cx*dx+u[0]*(h+lift),b.tip[1]+cy*dx+u[1]*(h+lift),b.tip[2]+u[2]*(h+lift),u);};
+const fall=(c,secs)=>{const dt=0.004;let jump=0,t=0;P.push(c);const i=P.length-1;
+  for(;t<secs&&c.st==='air';t+=dt){const x=c.x,y=c.y,z=c.z;c.vz-=A.PIECE_G*dt;c.x+=c.vx*dt;c.y+=c.vy*dt;c.z+=c.vz*dt;A.reefCoralBranch(c,i,dt);jump=Math.max(jump,Math.hypot(c.x-x,c.y-y,c.z-z));}
+  return {st:c.st,t:+t.toFixed(3),jump:+jump.toFixed(4),bt:c.bt};};
+{const d=b4.dir,s=b4.seat,c1=over(b4,0.02,0,0),r1=fall(c1,2);
+  const off=[c1.x-s[0],c1.y-s[1],c1.z-s[2]],al=off[0]*d[0]+off[1]*d[1]+off[2]*d[2],rad=Math.hypot(off[0]-al*d[0],off[1]-al*d[1],off[2]-al*d[2]);
+  ok(r1.st==='scored'&&c1.sc.br==='A'&&c1.sc.lvl===4&&Math.abs(al)<0.006&&rad<=0.031&&r1.jump<0.02,'a coral dropped lined up on A L4 slides down onto its stop and scores where it rests '+JSON.stringify(r1)+' along '+al.toFixed(4)+' radial '+rad.toFixed(4));
+  const c2=over(b4,0.02,0,0),r2=fall(c2,1);ok(r2.st!=='scored','a second coral on the occupied branch does not score '+JSON.stringify(r2));P.pop();
+  const k2=V.br.findIndex(x=>x.al==='blue'&&x.letter==='B'&&x.lvl===4),b=V.br[k2],c3=over(b,0.02,0.08,0),r3=fall(c3,1);
+  ok(r3.st!=='scored'&&!(r3.bt>=0),'0.08 m to the side of the tip: the end lands on the pipe wall, not in the bore, and it does not score '+JSON.stringify(r3));P.pop();
+  const c3b=over(b,0.02,0.04,0.3),r3b=fall(c3b,2);ok(r3b.st==='scored'&&c3b.sc.br==='B','4 cm off and 17 deg tilted, the tip inside the opening: it slides on and lines up '+JSON.stringify(r3b));P.pop();
+  const k3=V.br.findIndex(x=>x.al==='blue'&&x.letter==='C'&&x.lvl===2),b3=V.br[k3],c4=over(b3,0.02,0,0),r4=fall(c4,2);
+  ok(r4.st!=='scored'&&r4.bt===k3,'C L2: the coral rests on the branch but does not score while its low algae touches it '+JSON.stringify(r4));P.pop();
+  const k5=V.br.findIndex(x=>x.al==='blue'&&x.letter==='D'&&x.lvl===4),b5=V.br[k5],cr=coral(b5.tip[0]+0.12,b5.tip[1],b5.tip[2]+0.08,[0,1,0]),r5=fall(cr,1);
+  ok(r5.st!=='scored'&&!(r5.bt>=0),'a coral crosswise over a branch tip does not go on it '+JSON.stringify(r5));P.pop();
+  P.pop();}
 // ---- tally: 1 auto L4 + 1 teleop L2 + processor + deep = 7 + 3 + 6 + 12 = 28 ----
 {const kA2=V.br.findIndex(x=>x.al==='blue'&&x.letter==='A'&&x.lvl===2);const n0=P.length;
   P.push(Object.assign(coral(0,0,0,[0,0,1]),{st:'scored',sc:{k:'br',al:'blue',br:'A',lvl:4,bi:k4,auto:true}}),
