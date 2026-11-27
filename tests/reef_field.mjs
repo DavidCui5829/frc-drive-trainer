@@ -49,6 +49,18 @@ const R = await pg.evaluate(() => {
   out.wallHit = drive(3.0, FIELD.W / 2 + 2.0, Math.PI, 0, 0.9, 4);
   // across the centre line at mid-field (the BARGE): reported, not judged
   out.barge = drive(FIELD.L / 2 - 2.5, FIELD.W / 2, 0, 0, -0.9, 4);
+  // the BRANCHES are purple (drawing GE-25301: powder coat RAL 4008 Signal Violet, sRGB #924E7D): one material, on both reefs,
+  // and every branch tip of the 72 has its purple pipe at it
+  const purple = [], dark = [];
+  FIELD3D.traverse(o => { if (o.isMesh && o.material && o.material.name === 'c_57_31_49') purple.push(o); if (o.isMesh && o.material && o.material.name === 'c_24_26_26') dark.push(o); });
+  const wverts = o => { const P = o.geometry.attributes.position, A = P.array, q = P.normalized ? (A instanceof Int16Array ? 32767 : A instanceof Uint16Array ? 65535 : A instanceof Int8Array ? 127 : A instanceof Uint8Array ? 255 : 1) : 1, v = new THREE.Vector3(), r = [];
+    o.updateWorldMatrix(true, false); for (let i = 0; i < P.count; i++) { v.set(P.getX(i) / q, P.getY(i) / q, P.getZ(i) / q).applyMatrix4(o.matrixWorld); r.push(v.clone()); } return r; };
+  if (purple.length) { const m = purple[0].material, c = m.color.clone().convertLinearToSRGB(), V = wverts(purple[0]);
+    out.branch = { meshes: purple.length, srgb: [c.r, c.g, c.b].map(x => Math.round(x * 255)), transparent: !!m.transparent, verts: V.length };
+    let worst = 0; for (const b of REEF.vol.br) { const t = fp(b.tip[0], b.tip[1], b.tip[2]); let d = 1e9; for (const p of V) d = Math.min(d, p.distanceTo(t)); worst = Math.max(worst, d); }
+    out.branch.worstTipGap = +worst.toFixed(3);
+    // the CAD's pipe grey (62,67,67) is gone: the pipes are purple and its few other parts joined the (54,54,54) material
+    out.branch.cadGrey = dark.length; }
   return out;
 });
 R.stepMs = await stepCost(pg);
@@ -59,6 +71,9 @@ ok(R.fm === 'reefscape', 'page is REEFSCAPE');
 ok(R.L > 17.3 && R.L < 17.7 && R.W > 7.9 && R.W < 8.2, 'field size ~17.5 x 8.05 m');
 ok(R.nx === R.grid.nx && R.ny === R.grid.ny, 'collision grid sized from field_reef.json');
 ok(R.model, 'field model loaded');
+ok(R.branch && R.branch.meshes === 1 && !R.branch.transparent && Math.abs(R.branch.srgb[0] - 146) <= 2 && Math.abs(R.branch.srgb[1] - 78) <= 2 && Math.abs(R.branch.srgb[2] - 125) <= 2,
+  'reef branches drawn in one purple material, RAL 4008 #924E7D ' + JSON.stringify(R.branch));
+ok(R.branch && R.branch.worstTipGap < 0.06 && R.branch.cadGrey === 0, 'all 72 branch tips (both reefs) are on the purple pipe; no CAD pipe-grey material left ' + JSON.stringify(R.branch));
 ok(R.tags === 22, '22 AprilTags (got ' + R.tags + ')');
 ok(R.balls === 0, 'no REBUILT fuel on the REEFSCAPE field');
 ok(Math.abs(R.start.x - R.start.line) <= R.start.ext + 0.0254 && R.start.th > 3 && R.start.sdf > 0.3, 'starts with its bumpers on the blue starting line (LEAVE needs a move), facing the reef, clear of obstacles ' + JSON.stringify(R.start));
