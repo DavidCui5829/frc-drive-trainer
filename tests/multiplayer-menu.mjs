@@ -21,7 +21,7 @@ try{
     const hint=document.createElement('p');hint.className='placement-hint';hint.textContent='Drag to move · J / L to turn';document.getElementById('startMap').after(hint);
     for(const [id,child] of [['onNetworkPane','netChkBox'],['onRoomsPane','netRoomsBox']]){const pane=document.createElement('div');pane.id=id;pane.className='online-extra-pane';pane.appendChild(document.getElementById(child));document.querySelector('#scr-online>.msingle').appendChild(pane);}
     for(const key of ['multi','online']){const tabs=document.createElement('nav');tabs.className='fit-tabs';document.querySelector('#scr-'+key+' .mh').after(tabs);}
-    var nav=function(screen){mScreen=screen;document.querySelectorAll('#menu>.mscr').forEach(el=>el.hidden=el.id!=='scr-'+screen);if(screen==='multi')slot.appendChild(document.getElementById('startPicker'));if(screen==='online')document.getElementById('onStartSlot').appendChild(document.getElementById('startPicker'));};
+    var nav=function(screen){mScreen=screen;document.querySelectorAll('#menu .mscr').forEach(el=>el.hidden=el.id!=='scr-'+screen);if(screen==='multi')slot.appendChild(document.getElementById('startPicker'));if(screen==='online')document.getElementById('onStartSlot').appendChild(document.getElementById('startPicker'));};
     menuRoot.hidden=false;nav('home');document.addEventListener('click',event=>event.target.closest('button')?.blur(),true);
   `});
   await page.addScriptTag({content:fs.readFileSync('src/multiplayer-menu.js','utf8')});

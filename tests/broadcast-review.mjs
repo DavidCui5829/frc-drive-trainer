@@ -1,12 +1,13 @@
 // Full built app: presentation changes do not alter the simulator-owned data.
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist'),ORIGIN=SITE.origin;   // the build given (dist), on a free local port
 const vendor=fileURLToPath(new URL('./vendor/',import.meta.url)),out=path.resolve('dist/ui-review');fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:'reduce'}),errors=[];page.on('pageerror',error=>errors.push(error.message));
-await page.route('**/*',route=>{const url=route.request().url(),name=url.split('/').pop();if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return route.fulfill({path:path.join(vendor,name),contentType:'application/javascript'});if(url.startsWith('http://127.0.0.1:5829')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();});
+await page.route('**/*',route=>{const url=route.request().url(),name=url.split('/').pop();if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return route.fulfill({path:path.join(vendor,name),contentType:'application/javascript'});if(url.startsWith(ORIGIN)||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();});
 await page.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',quality:'low',arena:false,askedName:true,driverName:'Driver'})));
 try{
- await page.goto('http://127.0.0.1:5829',{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done&&window.SingleplayerLabels,null,{timeout:200000});
+ await page.goto(ORIGIN,{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done&&window.SingleplayerLabels,null,{timeout:200000});
  await page.evaluate(()=>{window.requestAnimationFrame=()=>0;window.__noReload=1;});await page.evaluate(()=>document.fonts.ready);
  for(const screen of ['single','leader','replays']){
   await page.evaluate(screen=>{openMenu();nav(screen,false);},screen);await page.waitForTimeout(100);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist'),ORIGIN=SITE.origin;   // the build given (dist), on a free local port
 const out=path.resolve('dist/ui-review'),vendor=fileURLToPath(new URL('./vendor/',import.meta.url));fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'}),errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -11,7 +12,7 @@ await page.route('**/*',route=>{
  const url=route.request().url(),name=url.split('/').pop();
  if(['three.min.js','GLTFLoader.js','meshopt_decoder.js'].includes(name))return route.fulfill({path:path.join(vendor,name),contentType:'application/javascript'});
  if(url.includes('/api/rooms'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({rooms:[{code:'ABCD',host:'Public host',drivers:2,max:6,privacy:'public'},{code:'EFGH',host:'Private host',drivers:1,max:6,privacy:'private'}]})});
- if(url.startsWith('http://127.0.0.1:5829')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();
+ if(url.startsWith(ORIGIN)||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();
 });
 await page.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',quality:'low',arena:false,askedName:true,driverName:'Driver'})));
 const click=selector=>page.locator(selector).evaluate(el=>{if(!el.offsetParent)throw Error('Hidden action: '+el.outerHTML);el.click();});
@@ -22,7 +23,7 @@ const pad=index=>page.evaluate(index=>{
 },index);
 const snapshot=label=>page.screenshot({path:path.join(out,'multiplayer-'+label+'.png'),animations:'disabled'});
 try{
- await page.goto('http://127.0.0.1:5829',{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done&&window.MultiplayerUI&&window.RoomAccess,null,{timeout:200000});
+ await page.goto(ORIGIN,{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done&&window.MultiplayerUI&&window.RoomAccess,null,{timeout:200000});
  await page.evaluate(()=>{window.requestAnimationFrame=()=>0;window.__noReload=1;openMenu();nav('home',false);});
  await page.evaluate(()=>document.fonts.ready);
  await page.keyboard.press('h');assert.equal(await page.evaluate(()=>helpOpen),false,'Home H cannot open unsolicited controls');await pad(3);assert.equal(await page.evaluate(()=>helpOpen),false,'Home Y cannot open unsolicited controls');

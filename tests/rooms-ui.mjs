@@ -1,6 +1,7 @@
 // Built app: real room-admission wrappers and original host/robot context creation.
 // API and Peer transport are bounded fixtures; no public service writes or remote peers.
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist'),ORIGIN=SITE.origin;   // the build given (dist), on a free local port
 const vendor=fileURLToPath(new URL('./vendor/',import.meta.url)),out=path.resolve('dist/ui-review');fs.mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
 const page=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -14,11 +15,11 @@ await page.route('**/*',route=>{
   if(request.method()==='DELETE')return route.fulfill({status:200,contentType:'application/json',body:'{"ok":true}'});
   return route.fulfill({status:apiUnavailable?503:200,contentType:'application/json',body:JSON.stringify(apiUnavailable?{error:'unavailable'}:{rooms:directory})});
  }
- if(url.startsWith('http://127.0.0.1:5829')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();
+ if(url.startsWith(ORIGIN)||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();return route.abort();
 });
 await page.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,quality:'low',arena:false,askedName:true,driverName:'Host'})));
 try{
- await page.goto('http://127.0.0.1:5829',{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:200000});
+ await page.goto(ORIGIN,{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:200000});
  await page.evaluate(()=>{window.requestAnimationFrame=()=>0;window.__noReload=1;nav('rooms',false);});
  await page.waitForFunction(()=>document.getElementById('roomBrowserStatus').textContent.includes('available'));
  assert.equal(await page.evaluate(()=>mScreen),'online-menu','Legacy rooms route opens the combined Online card');
@@ -76,10 +77,14 @@ try{
  });
  await page.waitForFunction(()=>__delayedApproval._adding===true,null,{timeout:45000});
  await page.evaluate(()=>{match.on=true;match.over=false;__delayRoomContext=false;});
- await page.waitForFunction(()=>!__delayedApproval.open,null,{timeout:5000});
- assert.equal(await page.evaluate(()=>SPLIT.c.length),2,'A match starting during model loading prevents late driver creation');
- assert.ok(await page.evaluate(()=>!__delayedApproval.messages.some(message=>message.t==='welcome')),'Delayed private admission never welcomes a driver mid-match');
- assert.match(await page.evaluate(()=>__delayedApproval.messages.find(message=>message.t==='bye').why),/match is in progress/);
+ // Since late joining (a driver who joins while a match runs watches it and gets a station when it ends): the approval
+ // finishes as a late watcher, not a refusal. Then that driver leaves, as before for the steps below.
+ await page.waitForFunction(()=>__delayedApproval._adding===false,null,{timeout:15000});
+ assert.equal(await page.evaluate(()=>SPLIT.c.length),3,'A driver approved while a match runs joins as a late watcher');
+ assert.ok(await page.evaluate(()=>__delayedApproval.messages.some(message=>message.t==='welcome'&&message.late&&message.watch)),'Delayed private admission mid-match welcomes a late watcher');
+ assert.ok(await page.evaluate(()=>__delayedApproval.open&&!__delayedApproval.messages.some(message=>message.t==='bye')),'and keeps the connection');
+ // (the real link's close event calls netHostDrop; this fixture link has no such handler)
+ await page.evaluate(()=>{__delayedApproval.close();netHostDrop(__delayedApproval);});await page.waitForFunction(()=>SPLIT.c.length===2,null,{timeout:15000});
  await page.evaluate(()=>{match.on=false;__delayRoomContext=true;window.__staleApproval=__makeRoomConn();netHello(__staleApproval,__roomHello('Stale'));document.querySelector('#roomRequestList button').onclick();});
  await page.waitForFunction(()=>__staleApproval._adding===true,null,{timeout:45000});
  await page.evaluate(()=>{window.__approvalPeer=ONL.peer;window.__approvalCode=ONL.code;ONL.peer={};ONL.code='WXYZ';__delayRoomContext=false;});

@@ -220,6 +220,16 @@ run tests/roomsettings.mjs "$D"
 run tests/crashsafe.mjs "$D"
 run tests/drawskip.mjs "$D"
 run tests/spacefill.mjs "$D"
+# Menu and room-screen reviews, brought back up to date on 2026-11-27 (they had drifted from the current menus). They give
+# their verdict by exit code; screenshots go to dist/ui-review, which is not deployed.
+unit tests/multiplayer-menu.mjs "$D"
+unit tests/multiplayer-review.mjs "$D"
+unit tests/rooms-ui.mjs "$D"
+unit tests/training-ui.mjs "$D"
+unit tests/menu-polish.mjs "$D"
+unit tests/builder-integrated.mjs "$D"
+unit tests/broadcast-review.mjs "$D"
+unit tests/workspace-review.mjs "$D"
 run tests/netrejoin.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1

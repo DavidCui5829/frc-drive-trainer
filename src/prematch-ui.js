@@ -53,6 +53,8 @@ placementMap.addEventListener('pointerdown',()=>{
   }
 },true);
 function nudgePlacement(dx,dy,turn=0){
+  // the upright phone map (drawStart turns the field a quarter turn): the arrow keys move the robot the way the screen shows
+  if(document.getElementById('startMap')?.dataset.turn==='1')[dx,dy]=[-dy,dx];
   const c=startCfg(),flip=S.alliance==='red'?-1:1,pose=startPose(false);
   const change={y:clamp(c.y-dy*.12*flip,.3,8.07-.3),th:c.th+turn*5};
   if(c.free)change.x=clamp((c.x??pose.x)+dx*.12*flip,.3,8);

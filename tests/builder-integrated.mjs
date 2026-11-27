@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {serveSite} from './support/static-site.mjs';const SITE=await serveSite(process.argv[2]||'dist'),ORIGIN=SITE.origin;   // the build given (dist), on a free local port
 const here=path.dirname(fileURLToPath(import.meta.url));
 const vendor=path.join(here,'vendor');
 const source=path.resolve(here,'../cad/drivebase/mk5n_drivebase.glb');
@@ -17,13 +18,13 @@ const errors=[];page.on('pageerror',error=>errors.push(error.message));
 await page.route('**/*',route=>{
  const url=route.request().url(),name=url.split('/').pop();
  if(libs.includes(name))return route.fulfill({path:path.join(vendor,name),contentType:name.endsWith('.wasm')?'application/wasm':'application/javascript'});
- if(url.startsWith('http://127.0.0.1:5829')||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();
+ if(url.startsWith(ORIGIN)||url.startsWith('data:')||url.startsWith('blob:'))return route.continue();
  return route.abort();
 });
 await page.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',field:'rebuilt',_v:3,quality:'low',arena:false,askedName:true,driverName:'Driver'})));
 const gated=()=>page.locator('.builder-mechanism-fields').evaluate(element=>element.disabled&&element.inert);
 try{
- await page.goto('http://127.0.0.1:5829',{waitUntil:'domcontentloaded',timeout:120000});
+ await page.goto(ORIGIN,{waitUntil:'domcontentloaded',timeout:120000});
  await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:200000});
  await page.evaluate(()=>{window.requestAnimationFrame=()=>0;window.__noReload=1;nav('rimport',false);});
  assert.equal(await page.locator('#riTitle').textContent(),'Robot Builder');
