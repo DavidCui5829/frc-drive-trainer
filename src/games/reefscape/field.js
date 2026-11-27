@@ -42,6 +42,10 @@ function reefVolInit(){const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=c=>L0/2-c[0],fy=c=>
     const E=D.startLineEdges&&D.startLineEdges[al];const lx=REEF.lineX(al);
     V.line[al]=E?{x0:L0/2-Math.max(E[0],E[1]),x1:L0/2-Math.min(E[0],E[1]),mid:L0/2-(E[0]+E[1])/2,half:Math.abs(E[1]-E[0])/2}:{x0:lx-0.0254,x1:lx+0.0254,mid:lx,half:0.0254};}
   for(const c of D.barge.cages)V.cage.push({al:c.alliance,x:L0/2-c.pos[0],y:W0/2-c.pos[1],deep:true});   // all scored as deep cages (no shallow climb)
+  // the BARGE's faces for a flying ALGAE (scoring.js, AS4): the NETs' top edges (x edges of the CAD net boxes, z 2.2386 m)
+  // and the face under them down to the truss bottom, along both nets
+  {const n=[V.net.blue,V.net.red];V.bargeF={x0:Math.min(n[0].x0,n[1].x0),x1:Math.max(n[0].x1,n[1].x1),y0:Math.min(n[0].y0,n[1].y0),y1:Math.max(n[0].y1,n[1].y1),
+    zl:D.barge.trussBottom||1.4985,zt:Math.max(n[0].z1,n[1].z1)-ALGAE_R};}
   // BARGE ZONE (interim, MoSim's 1.17 x 3.72 m): across the centre line, centred on the alliance's middle cage
   for(const al of ['blue','red']){const cs=V.cage.filter(c=>c.al===al).sort((a,b)=>a.y-b.y),m=cs[1]||cs[0];V.bargeZone[al]={x0:L0/2-0.585,x1:L0/2+0.585,y0:m.y-1.86,y1:m.y+1.86};}
   REEF.vol=V;return V;}

@@ -9,7 +9,9 @@ const CAD=JSON.parse(fs.readFileSync(new URL('../cad/robots/9128-reefscape/setpo
 const L=17.5482,W=8.0517,fails=[];const ok=(c,m)=>{if(!c)fails.push(m);};
 const mk5n={key:'mk5n',name:'MK5n drive base',team:null,model:'mk5n_base',mass:55,moi:5.5,kind:'none'};
 const g=vm.createContext({Math,console,L,W,FM:'reefscape',window:{},ROBOTS:{mk5n},SPLIT:null,CUR:null,piecesOn:true,ALGAE_R:0.2032,CORAL_LEN:0.3016,CORAL_R:0.05715,
-  REEF:{D:{reef:{blue:{centre:[4.2848,0]},red:{centre:[-4.2848,0]}}},fx:c=>L/2-c[0],fy:c=>W/2-c[1],vol:null},
+  REEF:{D:{reef:{blue:{centre:[4.2848,0]},red:{centre:[-4.2848,0]}}},fx:c=>L/2-c[0],fy:c=>W/2-c[1],
+    // the algae side's targets (AS2): the reef centres and the processor openings (field.js reefVolInit, CAD values)
+    vol:{reefC:{blue:[L/2-4.2848,W/2],red:[L/2+4.2848,W/2]},proc:{blue:{x:L/2-2.7867,y:W/2-4.0248},red:{x:L/2+2.7867,y:W/2+4.0248}}}},
   REEFP:{pieces:[],stations:[],pool:{blue:0,red:0},seed:1},reefRand:()=>0.5,reefPiecesDirty:()=>{},rumble:()=>{},
   S:{alliance:'blue'},battery:{brown:false},stick:{rb:0},ownAl:()=>'blue',kbCode:()=>null,kdA:()=>false});
 vm.runInContext(rd('controls.js')+rd('robots.js')+rd('superstructure.js')+`
@@ -47,7 +49,7 @@ ok(JSON.stringify(P.sp.l4BPlace)===JSON.stringify(P.sp.l4B),'L4 back place = L4 
 const reach={};let wristMoved=false;
 for(const key of Object.keys(P.sp)){A.reset();const ss=A.ss;
   // drive the joints straight at the pose (the state machine paths are tested below; the order guard may add a detour)
-  ss.tg.arm=P.sp[key][0];ss.tg.wrist=0;ss.tg.ext=P.sp[key][2]*IN;
+  ss.tg.arm=P.sp[key][0];ss.tg.wrist=0;ss.tg.ext=P.sp[key][2]*IN;ss.pose=key;   // the pose name too: the intake fold follows it (AS1)
   let t=0;for(;t<4;t+=0.004){A.joints(0.004);if(A.ss.j.wrist!==0)wristMoved=true;if(Math.abs(A.ss.j.arm-ss.tg.arm)<1&&Math.abs(ext()-ss.tg.ext)<0.5*IN)break;}
   reach[key]=+t.toFixed(2);ok(t<4,`${key} reached from stow (arm ${A.ss.j.arm.toFixed(1)}/${ss.tg.arm}, ext ${(ext()/IN).toFixed(2)}/${P.sp[key][2]} in)`);}
 ok(!wristMoved,'the rigid gripper: wrist stays at 0');
@@ -57,12 +59,50 @@ const back=Math.PI,front=0;   // blue robot at x 3: the blue reef is ahead in +x
 for(const [bit,l] of [[B.L2,'l2'],[B.L3,'l3'],[B.L4,'l4']]){
   const r=faceCase(back,bit,'coral');ok(r.pose===l+'B'&&r.u>0.98,`back to the reef, ${l} -> ${l}B (${JSON.stringify(r)})`);
   const f=faceCase(front,bit,'coral');ok(f.pose===l+'F'&&f.u>0.98,`front to the reef, ${l} -> ${l}F (${JSON.stringify(f)})`);}
-{const r=faceCase(front,B.L2);ok(r.sp==='lowAlgae'&&r.pose==='lowAlgaeB','reef algae only over the rear: facing the reef, L2 empty -> lowAlgaeB ('+r.pose+')');
- const h=faceCase(front,B.L3);ok(h.pose==='highAlgaeB','high algae over the rear ('+h.pose+')');}
+// reef algae (AS1/AS2): the side that faces the nearer reef, front or rear
+for(const [bit,l] of [[B.L2,'lowAlgae'],[B.L3,'highAlgae']]){const r=faceCase(back,bit),f=faceCase(front,bit);
+  ok(r.pose===l+'B'&&r.u>0.98&&f.pose===l+'F'&&f.u>0.98,`reef algae: back to the reef -> ${l}B, front -> ${l}F (${JSON.stringify([r,f])})`);}
 // hold points: L1, processor and the net are reached over the rear (mirrored), ground coral at the front intake
 {A.reset();A.player.th=back;A.give('coral');press(B.L1);settle();const hl=A.hold();ok(A.ss.pose==='l1Vert'&&hl.x<-0.4,'L1 coral held behind the robot ('+hl.x.toFixed(3)+')');}
-{A.reset();A.give('algae');press(B.L1);settle();ok(A.ss.pose==='processor'&&A.hold().x<-0.4,'processor over the rear ('+A.hold().x.toFixed(3)+')');}
-{A.reset();A.player.th=front;A.give('algae');press(B.L4);settle();ok(A.ss.sp==='barge'&&A.ss.barge===-1&&A.hold().x<0,'net over the rear even facing the barge (side '+A.ss.barge+')');}
+// processor and net (AS1/AS2): the side that faces the processor opening / the net
+const procTh=Math.atan2(W/2-4.0248-W/2,L/2-2.7867-3);   // from x 3 toward the blue processor
+{A.reset();A.player.th=procTh+Math.PI;A.give('algae');press(B.L1);settle();const hr=A.hold().x;A.reset();A.player.th=procTh;A.ss.dep=true;A.ss.j.fold=0;A.give('algae');press(B.L1);settle();const hf=A.hold().x;
+  ok(A.ss.pose==='processorF'&&hf>0.6&&hr<-0.6,'processor: back to it -> rear ('+hr.toFixed(3)+'), front to it -> processorF ('+hf.toFixed(3)+')');}
+{A.reset();A.player.th=back;A.give('algae');press(B.L4);settle();const r=[A.ss.pose,A.ss.as,+A.hold().x.toFixed(3)];A.reset();A.player.th=front;A.give('algae');press(B.L4);settle();
+  ok(r[0]==='barge'&&r[1]===-1&&r[2]<-0.3&&A.ss.pose==='bargeF'&&A.ss.as===1&&A.hold().x>0.3&&A.ss.u>0.98,'net: back to the barge -> rear '+JSON.stringify(r)+', facing it -> bargeF ('+A.hold().x.toFixed(3)+')');}
+// ---- front algae poses through the fold interlock (AS1): the intake is up before the arm passes forward for the reef algae
+// and the net, deployed for the processor and mark poses; a forward arm stays out of the CAD keep-outs (guard.low) ----
+{const G=P.guard,K=P.kin.fold,bad=[];
+  const watch=(tag,n)=>{let worst=null;for(let k=0;k<n;k++){A.tick(0);const ss=A.ss,a=ss.j.arm,e=ext(),f=ss.j.fold;
+      if(a<G.fwd-0.5&&f>0.5&&f<K-0.5)bad.push(tag+': arm '+a.toFixed(1)+' with the intake moving ('+f.toFixed(1)+')');
+      if(a<G.low.fold[0]-0.5&&f>0.5&&e<G.low.fold[1]-0.006)bad.push(tag+': arm '+a.toFixed(1)+' low over the folded intake at '+e.toFixed(3));
+      if(a<G.low.down[0]-0.5&&f<=0.5&&e<G.low.down[1]-0.006)bad.push(tag+': arm '+a.toFixed(1)+' low over the deployed intake at '+e.toFixed(3));}
+    return {pose:A.ss.pose,u:+A.ss.u.toFixed(3),fold:+A.ss.j.fold.toFixed(1)};};
+  const dep=()=>{A.ss.dep=true;A.ss.j.fold=0;A.ss.home=true;};
+  const rows={};
+  A.reset();dep();A.player.th=front;press(B.L2);rows.lowF=watch('lowAlgaeF',150);
+  A.reset();dep();A.player.th=front;press(B.L3);rows.highF=watch('highAlgaeF',150);
+  A.reset();dep();A.player.th=front;A.give('algae');press(B.L4);rows.bargeF=watch('bargeF',150);
+  A.reset();A.player.th=procTh;A.give('algae');press(B.L1);rows.procF_fromStartStow=watch('processorF',150);   // never deployed yet: it deploys for this pose
+  A.reset();dep();A.player.th=front;press(B.L2);watch('lowAlgaeF',100);A.player.th=procTh;A.give('algae');press(B.L1);rows.lowF_to_procF=watch('lowAlgaeF -> processorF',150);
+  A.reset();dep();A.player.th=procTh;A.give('algae');press(B.L1);watch('processorF',100);A.player.th=front;press(B.L4);rows.procF_to_bargeF=watch('processorF -> bargeF',200);
+  A.REEFP.pieces.push({t:'algae',st:'perch',x:4.2,y:W/2,z:0.47});A.reset();dep();A.ss.mode='algae';A.player.th=front;press(B.L1);rows.stackF=watch('stackAlgaeF',150);
+  A.player.th=back;rows.stackB=watch('stackAlgae',150);A.REEFP.pieces.length=0;
+  const want={lowF:'lowAlgaeF',highF:'highAlgaeF',bargeF:'bargeF',procF_fromStartStow:'processorF',lowF_to_procF:'processorF',procF_to_bargeF:'bargeF',stackF:'stackAlgaeF',stackB:'stackAlgae'};
+  const miss=Object.keys(want).filter(k=>rows[k].pose!==want[k]||rows[k].u<0.98);
+  const folds=rows.lowF.fold>K-0.5&&rows.bargeF.fold>K-0.5&&rows.procF_fromStartStow.fold<0.5&&rows.stackF.fold<0.5&&rows.lowF_to_procF.fold<0.5;
+  cadRows.push(['front algae poses',rows]);
+  ok(!miss.length&&folds&&!bad.length,'front algae poses reached with the fold interlock and the keep-outs '+JSON.stringify(rows)+' missed '+miss+' '+JSON.stringify(bad.slice(0,4)));}
+// ---- heading switch (AS2): at the net, spinning the robot moves the arm to the side that faces the net, past 105 deg from
+// the net (30 deg hysteresis), and a robot wobbling +-14 deg about side-on never flickers ----
+for(const key of ['9128r','2910r']){A.use(key);A.reset();if(key==='9128r'){A.ss.dep=true;A.ss.j.fold=0;}A.player.th=0;A.give('algae');press(B.L4);settle();
+  const sw=[];let pa=A.ss.as;for(let k=0;k<360;k++){A.player.th=k*Math.PI/180;A.tick(0);if(A.ss.as!==pa){sw.push(k);pa=A.ss.as;}}
+  A.player.th=Math.PI;A.tick(0);settle();const atB={pose:A.ss.pose,as:A.ss.as,u:+A.ss.u.toFixed(3)};
+  let flick=0;pa=A.ss.as;for(let k=0;k<400;k++){A.player.th=Math.PI/2+0.244*Math.sin(k*0.2);A.tick(0);if(A.ss.as!==pa){flick++;pa=A.ss.as;}}
+  cadRows.push(['heading switch '+key,{switchDeg:sw,end:atB,flicker:flick}]);
+  ok(sw.length===2&&Math.abs(sw[0]-105)<=1&&Math.abs(sw[1]-285)<=1&&!flick&&atB.as===-1&&atB.u>0.98&&atB.pose===(key==='9128r'?'barge':'barge'),
+    key+': spinning at the net switches the arm side at 105 deg off the net both ways '+JSON.stringify(sw)+', back to the net -> '+JSON.stringify(atB)+', wobble about side-on: '+flick+' switches');}
+A.use('9128r');
 {A.reset();for(let k=0;k<100;k++)A.tick(0,{want:true});const cp=g.reefCapLocal(A.player,A.ss,P,{});ok(A.ss.pose==='groundCoral'&&cp.x>0.4&&Math.abs(A.hold().x)<0.05,'coral ground intake: found at the front intake ('+cp.x.toFixed(3)+'), held in the gripper over the indexer ('+A.hold().x.toFixed(3)+')');A.tick(0);}
 // ---- L3 forward ordering: raise to >= 0.58 m with the arm held, swing, then lower; and back the same way ----
 const G=P.guard;
@@ -95,7 +135,7 @@ A.tick(B.L2);A.tick(0);checkOrder(trace(),'L4F -> L2F');ok(A.ss.pose==='l2F'&&Ma
 // every pose to every pose, settled first and also retargeted mid-move (0.06 / 0.15 / 0.3 s): no guard violation, never stuck
 // (the seeded fuzz above missed L3F -> L3B, where the arm swung back through the front with the carriage in the swing band)
 {const keys=Object.keys(P.sp),bad=[],stuck=[];
-  const go=(k,T,log)=>{const ss=A.ss;ss.tg.arm=P.sp[k][0];ss.tg.ext=P.sp[k][2]*IN;let pa=ss.j.arm;
+  const go=(k,T,log)=>{const ss=A.ss;ss.tg.arm=P.sp[k][0];ss.tg.ext=P.sp[k][2]*IN;ss.pose=k;let pa=ss.j.arm;
     for(let t=0;t<T;t+=0.004){A.joints(0.004);const a=ss.j.arm,e=ext(),da=Math.abs(a-pa);pa=a;
       if((da>0.02&&Math.abs(a-ss.tg.arm)>G.tol&&e>=G.swing[0]&&e<G.swing[1]&&a<G.fwd)||(a<G.fwd&&e>G.hold[0]&&e<G.hold[1]))log.n++;
       if(T>1&&Math.abs(a-ss.tg.arm)<0.5&&Math.abs(e-ss.tg.ext)<0.003)return true;}return T<=1;};

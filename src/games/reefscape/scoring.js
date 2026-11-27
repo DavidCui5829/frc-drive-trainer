@@ -23,6 +23,15 @@ function reefProcAt(p){const V=REEF.vol;if(!V)return null;
     if(dep>-0.6&&dep<0.6&&Math.abs(u)<=q.w/2-ALGAE_R+0.10&&Math.abs(dz)<=q.h/2-ALGAE_R+0.10)return {al,q,dep};}
   return null;}
 const reefProcMouth=p=>!!reefProcAt(p);
+/* the BARGE frame for a flying ALGAE (AS4, before the scoring test): the NET's top edges (the CAD net box's x edges at its
+   top) and the face under each down to the truss bottom, as a segment in x-z along the nets' length (REEF.vol.bargeF). A
+   ball touching it bounces off (ALGAE_E): an under-shot ball hits the face and drops back out, one landing on the top edge
+   bounces in or out, and only one that comes down inside the box scores. (The 2 cm collision maps have the net's pocket at
+   1.8-2.0 m but not these edges.) True when it hit. */
+function reefBargeFrame(p){const B=REEF.vol&&REEF.vol.bargeF,R=ALGAE_R;if(!B||p.y<B.y0||p.y>B.y1||p.z<B.zl-R||p.z>B.zt+R)return false;let hit=false;
+  for(let k=0;k<2;k++){const dx=p.x-(k?B.x1:B.x0);if(dx>=R||dx<=-R)continue;const qz=p.z<B.zl?B.zl:p.z>B.zt?B.zt:p.z,dz=p.z-qz,d2=dx*dx+dz*dz;if(d2>=R*R||d2<1e-12)continue;
+    const d=Math.sqrt(d2),nx=dx/d,nz=dz/d,pen=R-d;p.x+=nx*pen;p.z+=nz*pen;const vn=p.vx*nx+p.vz*nz;if(vn<0){p.vx-=(1+ALGAE_E)*vn*nx;p.vz-=(1+ALGAE_E)*vn*nz;}hit=true;}
+  return hit;}
 function reefScoreFree(p,i){if(match.on&&match.over)return false;const V=REEF.vol;if(!V)return false;
   if(p.t==='coral'){if(p.z<0.6)return false;
     const h=CORAL_LEN/2-CORAL_R,ux=2*p.ax*h,uy=2*p.ay*h,uz=2*p.az*h,px=p.x-p.ax*h,py=p.y-p.ay*h,pz=p.z-p.az*h,r=CORAL_R+REEF_BR_TOL,r2=r*r;
