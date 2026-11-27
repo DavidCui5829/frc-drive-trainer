@@ -30,6 +30,21 @@ const curriculum=drillActions.get('plan');curriculum.classList.add('drills-curri
 curriculum.onclick=()=>nav('plan');
 const curriculumAction=document.createElement('span');curriculumAction.className='drill-start';curriculumAction.textContent='Open plan';curriculumAction.setAttribute('aria-hidden','true');
 curriculum.appendChild(curriculumAction);drillsGrid.appendChild(curriculum);
+// Personal bests on each drill card (BEST: saved on this device when a drill finishes, the same numbers as the drill's
+// "New best" message) and the training plan's progress. Refreshed whenever the Drills screen opens: a few text writes.
+const drillBestText={targets:v=>'Best '+v.toFixed(2)+' s per target',gates:v=>'Best lap '+v.toFixed(2)+' s',aim:v=>'Best lap '+v.toFixed(2)+' s',
+  snaps:v=>'Best '+v.toFixed(2)+' s per snap',cycles:v=>'Best '+v.toFixed(2)+' s per cycle',calls:v=>'Best '+v.toFixed(2)+' s per call'};
+const drillBestLines=new Map();
+for(const [key,button] of drillActions){const line=document.createElement('small');line.className='drill-best';button.querySelector('.drill-start').before(line);drillBestLines.set(key,line);}
+function syncDrillBests(){
+  for(const [key,line] of drillBestLines){let text,has;
+    if(key==='plan'){const tasks=PLAN.flatMap(level=>level.tasks),met=tasks.filter(task=>PLAN_DONE[task.id]).length;has=met>0;text=has?met+' of '+tasks.length+' goals met':'No goals met yet';}
+    else{const v=BEST[key];has=typeof v==='number'&&Number.isFinite(v);text=has?drillBestText[key](v):'No best yet';}
+    if(line.textContent!==text)line.textContent=text;line.classList.toggle('none',!has);}
+}
+syncDrillBests();
+const drillsBestNav=nav;
+nav=function(screen,push){const result=drillsBestNav.apply(this,arguments);if(mScreen==='drills')syncDrillBests();return result;};window.nav=nav;
 const drillsStatus=document.createElement('div');drillsStatus.className='elastic-status';
 drillsStatus.innerHTML='<span><b>Drive Trainer</b> · 2026 REBUILT</span><span class="input-hint">D-pad Navigate · A Select · B Back · LB/RB Tabs</span><span>Singleplayer training</span>';
 drillsScreen.appendChild(drillsStatus);

@@ -127,6 +127,7 @@
   #menu #scr-drills .dcard b{font-size:18px}
   #menu #scr-drills .dcard>span:not(.drill-start){font-size:15px}
   #menu #scr-drills .dcard>.drill-start{font-size:15px}
+  #menu #scr-drills .dcard>.drill-best{font-size:14px}
 }
 
 /* ---- PathPlanner autos (two columns): both cards as tall as the panel; the map's column is the wider one (a larger map) and
