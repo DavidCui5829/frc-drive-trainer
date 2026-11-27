@@ -51,6 +51,16 @@ for(const key of Object.keys(P.sp)){A.reset();const ss=A.ss;
   let t=0;for(;t<4;t+=0.004){A.joints(0.004);if(A.ss.j.wrist!==0)wristMoved=true;if(Math.abs(A.ss.j.arm-ss.tg.arm)<1&&Math.abs(ext()-ss.tg.ext)<0.5*IN)break;}
   reach[key]=+t.toFixed(2);ok(t<4,`${key} reached from stow (arm ${A.ss.j.arm.toFixed(1)}/${ss.tg.arm}, ext ${(ext()/IN).toFixed(2)}/${P.sp[key][2]} in)`);}
 ok(!wristMoved,'the rigid gripper: wrist stays at 0');
+// ---- elevator speed (RA34): ReCalc-style linear model, 2 Kraken X44, 8:1, 18T #25 (1.4397 in PD), cascade, 8 lb net load,
+// 0.9 a gear stage, 60 A: carriage 3.62 m/s (stage 1 half that), stop-at-height times from stow L2 0.063 / L3 0.192 /
+// L4 front 0.373 / L4 rear 0.375 s. The elevator alone (arm held at stow) reaches each within 1 mm within 10% of those.
+{const calc={L2:[3.25,0.063],L3:[21,0.192],L4F:[46.94,0.373],L4B:[47.18,0.375]},el={};
+  for(const [k,[h,tc]] of Object.entries(calc)){A.reset();const ss=A.ss;ss.tg.ext=h*IN;let t=0,vc=0,v1=0,v2=0,done=-1;
+    for(;t<2;t+=0.004){A.joints(0.004);vc=Math.max(vc,ss.v.e1+ss.v.e2);v1=Math.max(v1,ss.v.e1);v2=Math.max(v2,ss.v.e2);if(Math.abs(ext()-h*IN)<0.001){done=t+0.004;break;}}
+    el[k]=[+done.toFixed(3),tc,+vc.toFixed(3)];
+    ok(done>0&&Math.abs(done-tc)<=0.1*tc+0.004,`elevator stow -> ${k}: ${done.toFixed(3)} s (calculated ${tc} s)`);
+    ok(vc<=3.62+1e-6&&v1<=3.62/2+1e-6&&v2<=3.62/2+1e-6,`elevator ${k}: carriage at most 3.62 m/s, each stage half (${vc.toFixed(3)}, ${v1.toFixed(3)}, ${v2.toFixed(3)})`);}
+  cadRows.push(['elevator s [sim, calc, peak carriage m/s]',el]);}
 // ---- rear by default, forward poses facing the reef ----
 const faceCase=(th,bit,piece)=>{A.reset();A.player.th=th;if(piece)A.give(piece);press(bit);settle();return {sp:A.ss.sp,pose:A.ss.pose,u:A.ss.u};};
 const back=Math.PI,front=0;   // blue robot at x 3: the blue reef is ahead in +x
@@ -104,7 +114,7 @@ A.tick(B.L2);A.tick(0);checkOrder(trace(),'L4F -> L2F');ok(A.ss.pose==='l2F'&&Ma
   ok(!bad.length&&!stuck.length,'all pose pairs (settled and mid-move): violations '+JSON.stringify(bad.slice(0,6))+' stuck '+JSON.stringify(stuck.slice(0,6)));}
 // rear moves are not slowed by the guard: stow -> L4 back goes straight (arm and carriage together)
 A.reset();A.player.th=back;A.give('coral');A.tick(B.L4);A.tick(0);{const T=trace();const both=T.find(s=>s.da>0.02&&s.e>0.05&&s.e<1.2);ok(!!both,'rear L4: the arm and the elevator move together');
-  const t=T.find(s=>Math.abs(s.e-P.sp.l4B[2]*IN)<0.5*IN&&Math.abs(s.a-P.sp.l4B[0])<1);reach.l4B_fromStow=t?+t.t.toFixed(2):null;ok(t&&t.t<1.5,'stow -> L4 back within 1.5 s ('+(t&&t.t.toFixed(2))+' s)');}
+  const t=T.find(s=>Math.abs(s.e-P.sp.l4B[2]*IN)<0.5*IN&&Math.abs(s.a-P.sp.l4B[0])<1);reach.l4B_fromStow=t?+t.t.toFixed(2):null;ok(t&&t.t<0.5,'stow -> L4 back within 0.5 s (elevator alone 0.375 s calculated, RA34) ('+(t&&t.t.toFixed(2))+' s)');}
 // ---- RA20 / RA21 (luq): the intake starts folded and deploys on the first intake, then stays down except for the forward
 // scoring poses; the stow pose is only the starting configuration, after the first input the rest pose is the cradle ----
 {A.reset();const ss=A.ss,st=[];st.push(['start',ss.pose,+ss.j.fold.toFixed(2),ss.dep,ss.home]);
