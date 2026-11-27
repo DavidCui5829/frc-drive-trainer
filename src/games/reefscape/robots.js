@@ -198,7 +198,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
    bar:{A:[0.189,0.148],B:[0.197,0.294],C:[0.319,0.330],D:[0.2996,0.3141]},table:{groundCoral:1,stationCoral:1},
    coralOff:0.003}}};
 const REEF_ROSTER=['2910r','9128r','mk5n'];
-const REEF_RINFO={'2910r':{num:'2910',name:'Jack in the Bot (2025)',loc:'Telescoping arm with a wrist · Team 2910 CAD and code · SDS MK4i',tags:['Telescoping 2-stage arm','Wrist','Deep climb','Coral station mode']},
+const REEF_RINFO={'2910r':{num:'2910',name:'Jack in the Bot (2025)',loc:'Telescoping arm with a wrist · Team 2910 CAD and code · SDS MK5n R1',tags:['Telescoping 2-stage arm','Wrist','Deep climb','Coral station mode']},
   '9128r':{num:'9128',name:'4414 HighTide clone (2025)',loc:'Elevator with an arm, scores over the back · own CAD · SDS MK5n',tags:['2-stage elevator','Arm, no wrist','Ground intake','Scores front or back','No climber']}};
 /* Each robot's own chassis (measured from its CAD export: model.json and the build log): bumper box hx/hy, frame, wheel
    centres (modX/modY), bumper bottom; height: the chassis body the pieces and the field collide with (the narrow
