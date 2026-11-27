@@ -3,7 +3,8 @@
 // 1. Phone, Practice: the cards reach the buttons; the robot preview is drawn at its box's own shape (pvFit).
 // 2. Phone, Practice, Field: the map stands upright and fills the section; dragging across it places the robot where the
 //    finger is (field y from the horizontal position), and the same drag on the flat desktop map agrees.
-// 3. Portrait tablet: both Practice sections at once (no tabs), the field whole; laptop 1366x768: side by side, no tabs.
+// 3. Portrait tablet: both Practice sections at once (no tabs), the field whole; laptop 1366x768: side by side, no tabs,
+//    and the robot preview beside the number (it was a 384x100 strip under it).
 // 4. Splitscreen and the online setup on a portrait tablet: no empty band; Online card under the title, not over it;
 //    the Singleplayer menu keeps the title and the team robots.
 // 5. Landscape phone (844x390): no control cut off on the pre-match screens (they scroll instead).
@@ -54,10 +55,14 @@ const dragTo=(page,fx,fy)=>page.evaluate(async([fx,fy])=>{const cv=document.getE
 // the same drag on a flat map (desktop)
 {const {ctx,page}=await open(1366,768,false);
   await page.evaluate(()=>nav('single'));await page.waitForTimeout(1500);
-  const lap=await page.evaluate(()=>({tabs:!!document.querySelector('#scr-single .fit-tabs')?.offsetParent,map:!!document.getElementById('startMap').offsetParent,cut:__cut('#scr-single'),gap:__gap('#scr-single')}));
+  const lap=await page.evaluate(()=>{const cv=document.getElementById('spPrev'),p=cv.getBoundingClientRect(),c=document.querySelector('#scr-single .rcard').getBoundingClientRect();
+    return {tabs:!!document.querySelector('#scr-single .fit-tabs')?.offsetParent,map:!!document.getElementById('startMap').offsetParent,cut:__cut('#scr-single'),gap:__gap('#scr-single'),
+      prev:{beside:p.left>=c.right-1&&p.top<c.bottom,w:Math.round(p.width),h:Math.round(p.height),shape:+(p.width/p.height).toFixed(2),bmp:+(cv.width/cv.height).toFixed(2)}};});
   const d=await dragTo(page,2.0,3.0);console.log('laptop practice',JSON.stringify(lap),'drag',JSON.stringify(d));
   ok(!lap.tabs&&lap.map,'laptop 1366x768: Practice side by side, the field shown without tabs');ok(!lap.cut.length,'laptop: nothing cut off: '+lap.cut);
   ok(d.turn==='0'&&Math.abs(d.y-3.0)<0.2,'the same drag on the flat map agrees (y '+d.y+')');
+  // (2026-11-27) the short laptop column: the robot preview beside the number and name, the card's whole height
+  ok(lap.prev.beside&&lap.prev.h>=150&&Math.abs(lap.prev.shape-lap.prev.bmp)<0.03,'laptop: the robot preview sits beside the number, '+lap.prev.w+'x'+lap.prev.h+' (was 384x100), drawn at its shape');
   // 4. the Online card sits under the title; the Singleplayer menu keeps the title and the robots
   await page.evaluate(()=>{closeMenu&&closeMenu();openMenu();nav('online-menu');});await page.waitForTimeout(1200);
   const on=await page.evaluate(()=>{const t=document.getElementById('broadcastHomeTitle').getBoundingClientRect(),c=document.getElementById('scr-online-menu').getBoundingClientRect();return {titleBottom:Math.round(t.bottom),cardTop:Math.round(c.top),cardH:Math.round(c.height),cardBottom:Math.round(c.bottom)};});

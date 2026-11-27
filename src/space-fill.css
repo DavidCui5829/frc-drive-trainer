@@ -13,6 +13,16 @@
   #menu #scr-single>.msingle>div:first-child>.elastic-widget{flex:none;margin:0}
   #menu #scr-single>.msingle>div:first-child>.robot-widget{flex:1 1 auto;display:flex;flex-direction:column;min-height:min-content}
   #menu #scr-single .robot-widget>.rprev{flex:1 1 0;height:auto;min-height:64px}
+  #menu #scr-single>.msingle>div:first-child{container:sp-left/size}
+}
+/* a short left column (most laptops, up to about 1536x864): under the number the preview would be a thin strip, so it
+   sits beside the number and name and takes the card's whole height (the robot is drawn about twice as large).
+   contain:size: the canvas's bitmap size is not a content size, so the card does not grow with the drawing (pvFit). */
+@container sp-left (max-height:660px){
+  #menu #scr-single>.msingle>div:first-child>.robot-widget{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(0,1.2fr);grid-template-rows:auto minmax(120px,1fr)}
+  #menu #scr-single .robot-widget>.widget-title{grid-column:1/-1}
+  #menu #scr-single .robot-widget>.rcard{flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;min-width:0}
+  #menu #scr-single .robot-widget>.rprev{contain:size;width:100%;height:100%;min-height:0;align-self:stretch;margin:0}
 }
 /* sections (tablets, phones): the first section fills the height the same way */
 @media(max-width:999px),(max-height:699px){
