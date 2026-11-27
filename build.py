@@ -49,17 +49,24 @@ FILES = {
 if os.path.exists(os.path.join(A, 'logo.png')):
     # Use the authentic green/gold artwork supplied by AwtyBots.
     FILES['logo'] = ('logo.png', 'image/png')
-FILES['menu_font'] = ('poppins-regular.ttf', 'font/ttf')
-FILES['menu_font_medium'] = ('poppins-medium.ttf', 'font/ttf')
-FILES['menu_font_semibold'] = ('poppins-semibold.ttf', 'font/ttf')
-FILES['menu_font_bold'] = ('poppins-bold.ttf', 'font/ttf')
+# fonts as WOFF2: the TTFs losslessly compressed (tools/web-assets.py; the same glyphs, about a third of the bytes). Every
+# browser that runs the site reads WOFF2. The TTF masters stay in assets/ for the tools and tests that embed them.
+FILES['menu_font'] = ('poppins-regular.woff2', 'font/woff2')
+FILES['menu_font_medium'] = ('poppins-medium.woff2', 'font/woff2')
+FILES['menu_font_semibold'] = ('poppins-semibold.woff2', 'font/woff2')
+FILES['menu_font_bold'] = ('poppins-bold.woff2', 'font/woff2')
 FILES['menu_font_license'] = ('poppins-OFL.txt', 'text/plain')
 FILES['third_party_notices'] = ('THIRD-PARTY-NOTICES.txt', 'text/plain')   # every open-source library and font the site ships, with its license (What's new -> Licenses)
-FILES['setup_font'] = ('inter.ttf', 'font/ttf')
+FILES['setup_font'] = ('inter.woff2', 'font/woff2')
 FILES['itkan_logo'] = ('itkan.svg', 'image/svg+xml')
 FILES['menu_field'] = ('menu-field.png', 'image/png')
 FILES['home_robot_5829'] = ('home-robot-5829.png', 'image/png')
 FILES['home_robot_9128'] = ('home-robot-9128.png', 'image/png')
+# the same three pictures as lossless WebP (tools/web-assets.py; pixel for pixel the PNGs, 1.8 MB -> 0.66 MB): the page
+# offers them first and the PNG to browsers without WebP (Safari before macOS 11)
+FILES['menu_field_webp'] = ('menu-field.webp', 'image/webp')
+FILES['home_robot_5829_webp'] = ('home-robot-5829.webp', 'image/webp')
+FILES['home_robot_9128_webp'] = ('home-robot-9128.webp', 'image/webp')
 # optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
 if os.path.exists(os.path.join(A, 'faces.jpg')):
     FILES['faces'] = ('faces.jpg', 'image/jpeg')
@@ -203,6 +210,7 @@ open(os.path.join(DIST, 'standalone.html'), 'w', encoding='utf-8').write(art)
 open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8').write(wrap(art))
 
 vd = os.path.join(DIST, 'vercel')
+shutil.rmtree(os.path.join(vd, 'assets'), ignore_errors=True)   # only the files listed above (a file dropped from the list is not deployed again)
 os.makedirs(os.path.join(vd, 'assets'), exist_ok=True)
 for k, (f, mt) in FILES.items():
     os.makedirs(os.path.dirname(os.path.join(vd, 'assets', f)), exist_ok=True)

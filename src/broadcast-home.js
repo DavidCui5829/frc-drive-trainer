@@ -10,11 +10,16 @@ const homeArtwork=document.createElement('div');homeArtwork.className='home-artw
 for(const [key,side]of [['5829','left'],['9128','right']]){
   const stage=document.createElement('figure');stage.className='home-robot-stage home-robot-'+side;stage.dataset.robot=key;
   stage.innerHTML='<svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="155"/><circle cx="200" cy="200" r="180" stroke-dasharray="2 16"/><path d="M20 200h35m290 0h35M200 20v35m0 290v35M72 72l24 24m208 208 24 24"/></svg>';
-  const picture=document.createElement('picture'),source=document.createElement('source');source.media='(min-width:1151px)';source.srcset=window.ASSETS['home_robot_'+key];picture.appendChild(source);
+  const picture=document.createElement('picture'),source=document.createElement('source');source.media='(min-width:1151px)';source.srcset=window.ASSETS['home_robot_'+key];
+  const webp=window.ASSETS['home_robot_'+key+'_webp'];if(webp){const w=document.createElement('source');w.media=source.media;w.type='image/webp';w.srcset=webp;picture.appendChild(w);}   // WebP first, the PNG without it
+  picture.appendChild(source);
   const image=document.createElement('img');image.src='data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';image.alt='';image.width=960;image.height=960;image.decoding='async';image.draggable=false;image.onerror=()=>{stage.hidden=true;};picture.appendChild(image);stage.appendChild(picture);homeArtwork.appendChild(stage);
 }
 home.prepend(homeArtwork);
-const mobileRobotArtwork=document.createElement('img');mobileRobotArtwork.className='home-robot-mobile';mobileRobotArtwork.src=window.ASSETS.home_robot_5829;mobileRobotArtwork.alt='';mobileRobotArtwork.setAttribute('aria-hidden','true');mobileRobotArtwork.width=960;mobileRobotArtwork.height=960;mobileRobotArtwork.decoding='async';mobileRobotArtwork.draggable=false;mobileRobotArtwork.onerror=()=>{mobileRobotArtwork.hidden=true;};broadcastHero.prepend(mobileRobotArtwork);
+const mobileRobotArtwork=document.createElement('img');mobileRobotArtwork.className='home-robot-mobile';mobileRobotArtwork.src=window.ASSETS.home_robot_5829;mobileRobotArtwork.alt='';mobileRobotArtwork.setAttribute('aria-hidden','true');mobileRobotArtwork.width=960;mobileRobotArtwork.height=960;mobileRobotArtwork.decoding='async';mobileRobotArtwork.draggable=false;mobileRobotArtwork.onerror=()=>{mobileRobotArtwork.hidden=true;};
+{const picture=document.createElement('picture');picture.style.display='contents';   // the WebP first, the PNG without it; no box of its own
+  if(window.ASSETS.home_robot_5829_webp){const w=document.createElement('source');w.type='image/webp';w.srcset=window.ASSETS.home_robot_5829_webp;picture.appendChild(w);}
+  picture.appendChild(mobileRobotArtwork);broadcastHero.prepend(picture);}
 homeList.querySelector('[data-nav=robot]').textContent='Robots';$('scr-robot').querySelector('.mh').textContent='Robots';
 for(const button of homeList.querySelectorAll('[data-nav=solo],[data-nav=multiplayer],[data-nav=robot]')){
   const arrow=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');arrow.setAttribute('viewBox','0 0 24 24');arrow.setAttribute('aria-hidden','true');arrow.classList.add('home-launch-arrow');path.setAttribute('d','M5 19 19 5M5 5h14v14');arrow.appendChild(path);button.appendChild(arrow);

@@ -5,7 +5,10 @@ homeFieldImage.id='homeShowcase';homeFieldImage.className='home-field-image';
 homeFieldImage.alt='';homeFieldImage.setAttribute('aria-hidden','true');
 homeFieldImage.decoding='async';homeFieldImage.draggable=false;
 homeFieldImage.width=1920;homeFieldImage.height=1080;
-originalHomeCanvas.replaceWith(homeFieldImage);document.body.appendChild(homeFieldImage);
+// the WebP first, the PNG to browsers without it; the <picture> makes no box of its own (display:contents)
+const homeFieldPicture=document.createElement('picture');homeFieldPicture.style.display='contents';
+if(window.ASSETS.menu_field_webp){const source=document.createElement('source');source.type='image/webp';source.srcset=window.ASSETS.menu_field_webp;homeFieldPicture.appendChild(source);}
+originalHomeCanvas.replaceWith(homeFieldImage);homeFieldPicture.appendChild(homeFieldImage);document.body.appendChild(homeFieldPicture);
 document.getElementById('showcaseRobot')?.remove();document.querySelector('.showcase-info')?.remove();
 const homeFieldForcedColors=matchMedia('(forced-colors: active)');
 const homeFieldScreens=['home','solo','multiplayer','robot','leader','replays','drills','autos','rimport','news','rules','robots'];
