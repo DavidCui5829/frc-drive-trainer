@@ -134,10 +134,12 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  placeGate:'pose',                         // MoSim 4414: a piece is released only once the joints are at the place pose
  // four-bar intake fold (RA15): one Kraken X44 (7758 rpm free, 4.11 N m stall, non-FOC: CTRE's dyno data, the sim's DT_MOT)
  // through 9:36, 16:40, 14:56 = 40:1 to the BICEP pivot A (the CAD's gearbox: its 56t gear is on A), so the intake (the
- // short rocker C-D) turns 137.75 deg for 18.56 deg of bicep, 5.7-22x as fast (toggle at both ends). At full voltage, 0.9 a
+ // short rocker C-D) turns 137.75 deg for 18.335718 deg of bicep (luq, 2026-11-26; the CAD measured 18.56), 5.7-22x as fast (toggle at both ends). At full voltage, 0.9 a
  // gear stage, the intake 3.0 kg with its centre 0.17 m from D [estimate: no mass in the CAD]: up (stow) 0.27 s, down
  // (deploy) 0.30 s; the profiles below give those times, intake deg/s and deg/s^2. Before: 500 / 3000 both ways (0.44 s).
- fold:{up:[1392,7560],down:[1524,6247]},
+ // With luq's 18.335718 deg bicep travel the linkage ratio rises ~1%, so the motor-limited times rise by the factor a
+ // four-bar + motor model gives (scratchpad foldsim: 1.0098 up, 1.0112 down): 0.271 s up, 0.299 s down.
+ fold:{up:[1378.5,7414],down:[1507.1,6109.6]},
  intake:{coral:{speed:80,acc:0.53,lost:2.76,zone:[0.30,0.30,0.20]},   // MoSim 4414 speeds (80 / 40 in/s); capture and zones as 2910
          algae:{speed:40,box:[5,3,3],lostMul:3,zone:[0.40,0.40,0.40]}},
  stateSpeed:{coral:25,coralL1:10,algae:30},
