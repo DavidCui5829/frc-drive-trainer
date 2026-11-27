@@ -225,6 +225,7 @@ run tests/emptystates.mjs "$D"
 run tests/hudwrites.mjs "$D"
 run tests/loadwork.mjs "$D"
 run tests/webassets.mjs "$D"
+run tests/robotsondemand.mjs "$D"
 # Menu and room-screen reviews, brought back up to date on 2026-11-27 (they had drifted from the current menus). They give
 # their verdict by exit code; screenshots go to dist/ui-review, which is not deployed.
 unit tests/multiplayer-menu.mjs "$D"

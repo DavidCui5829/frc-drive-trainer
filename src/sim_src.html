@@ -5231,8 +5231,8 @@ const GLL=new THREE.GLTFLoader();if(window.MeshoptDecoder)GLL.setMeshoptDecoder(
 let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
 // one download per model: a Draco-compressed model (what the robot editor builds) is decoded from the same bytes once the
 // decoder is ready (the robot importer's riParse loads it on first use); anything else goes straight to the glTF parser
-function loadGLB(key,cb){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';return;}
-  const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);},done=g=>{window.__assets[key]='ok';cb(g);};
+function loadGLB(key,cb,onFail){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';if(onFail)onFail(new Error('missing '+key));return;}
+  const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);if(onFail)onFail(e);},done=g=>{window.__assets[key]='ok';cb(g);};
   glbBytes(u).then(b=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no))).then(done,fail);}
 // one download per file, shared by callers asking at the same time (each still parses its own copy of the scene, which
 // callers change); the browser's cache serves later requests
@@ -5611,10 +5611,10 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
       const M0=ms[0].material.clone();M0.vertexColors=true;M0.color.setRGB(1,1,1);M0.userData.lin=1;M0.needsUpdate=true;const mesh=new THREE.Mesh(G,M0);mesh.castShadow=ms[0].castShadow;mesh.receiveShadow=true;P.add(mesh);after++;}}
   return [before,after];}
 // team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
-function loadRobotGLB(model,cb){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));});}
+function loadRobotGLB(model,cb,onFail){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));},onFail);}
 function loadRobotModels(){if(robotUsesCad(RP))return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
-  loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();});
-  loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
+  pvOnce(RP.model,()=>!!ROBOT3D,(ok,no)=>loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);ok();},no)).then(r=>{if(r)done();});
+  pvMods().then(r=>{if(r)done();});}
 // split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
 // the mesh itself when every triangle passes, or null when none does
 function splitMesh(root,o,test){const g=o.geometry,ix=g.index,pa=g.attributes.position;if(!ix)return test(0,0,0)?o:null;
@@ -6077,8 +6077,8 @@ function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o
   if(m&&m.name==='plywood'){o.material=new THREE.MeshStandardMaterial({map:plyTex,roughness:0.85});return;}
   if(/^wheel_\d/.test(o.name)){const tread=m&&m.color&&m.color.r>0.9;o.material=new THREE.MeshStandardMaterial({color:tread?0x26282a:0x44474b,roughness:tread?0.9:0.6});return;}
   if(m&&m.color){const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.85?0.45:0.15;m.roughness=lum>0.85?0.42:0.55;}});}
-function loadCad(){if(!robotUsesCad(RP))return;
-  loadGLB('mk5n_base',g=>{CAD=g.scene;prepCad(CAD);rebuildRobots();window.__cadLoaded=true;});}
+function loadCad(){if(!robotUsesCad(RP))return;   // (the same once-only load as the previews: one parse)
+  pvOnce('cad',()=>!!CAD,(ok,no)=>loadGLB('mk5n_base',g=>{CAD=g.scene;prepCad(CAD);rebuildRobots();window.__cadLoaded=true;ok();},no));}
 function rebuildRobots(){
   if(playerMesh)scene.remove(playerMesh);if(defenderMesh)scene.remove(defenderMesh);
   sizeBot(player);sizeBot(defender);
@@ -6720,7 +6720,7 @@ $('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}$('rGo').textCon
    is part of your seat in the room, which still goes through the room (rejoin / reopen). */
 function swapRobot(k,cb){const P=ROBOTS[k];if(!P)return;
   if(SPLIT&&SPLIT.online){netChangeRobot(k);if(cb)cb();return;}
-  pvLoadAll();const model=robotUsesCad(P)?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
+  pvLoad(k);const model=robotUsesCad(P)?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
   if(!FMAP.ready||!MODS3D||(robotUsesCad(P)?!cad:!model)){setTimeout(()=>swapRobot(k,cb),250);return;}
   if(SPLIT)endSplit();
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
@@ -6760,13 +6760,25 @@ $('mpGo').onclick=()=>{if(typeof startSplit==='function')startSplit('match');};$
 $('b-menu').onclick=()=>openPause();
 window.closeMenu=closeMenu;window.openMenu=openMenu;window.nav=nav;
 /* 3D robot previews: one small renderer draws each robot on a turntable into the menu canvases */
-const PV={r:null,scene:null,cam:null,objs:{},models:{},cad:null,last:0,loading:false};
+const PV={r:null,scene:null,cam:null,objs:{},models:{},cad:null,last:0,want:{}};   // want: the models asked for (pvLoad)
 function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});PV.r.domElement.addEventListener('webglcontextlost',()=>diagLog('3d-lost','Robot preview graphics stopped (WebGL context lost)'));PV.r.setPixelRatio(1);PV.r.setSize(520,390,false);PV.r.outputEncoding=THREE.sRGBEncoding;PV.r.toneMapping=THREE.ACESFilmicToneMapping;PV.r.toneMappingExposure=1.15;
   PV.scene=new THREE.Scene();PV.scene.background=new THREE.Color(0x1b1d21);PV.scene.add(new THREE.HemisphereLight(0xffffff,0x2b2b2b,1.0));const d=new THREE.DirectionalLight(0xffffff,1.7);d.position.set(2,4,3);PV.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.6);d2.position.set(-3,2,-2);PV.scene.add(d2);
   const ring=new THREE.Mesh(new THREE.RingGeometry(0.74,0.755,120).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x44474e}));ring.position.y=0.002;PV.scene.add(ring);  // a true circle: level turntable
   PV.cam=new THREE.PerspectiveCamera(25,4/3,0.1,30);PV.cam.position.set(2.15,1.25,2.15);PV.cam.lookAt(0,0.2,0);}
-function pvLoadAll(){if(PV.loading)return;PV.loading=true;if(ROBOT3D)PV.models[RP.model]=ROBOT3D;if(CAD)PV.cad=CAD;if(!MODS3D)loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);mergeNodeMeshes(MODS3D);});
-  for(const k of ROSTER){const P=ROBOTS[k];if(P._community&&window.commModel){commModel(k).catch(()=>{});continue;}if(robotUsesCad(P)){if(!PV.cad)loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);});continue;}if(!PV.models[P.model])loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);});}}
+// Robot models load when something needs them (2026-11-27): at startup only the robot you drive (and the swerve modules
+// every robot uses); another robot when a screen shows or uses it. pvLoad(k): one roster robot, at most one download each.
+// pvLoadAll(): every robot in the roster (the robot picker, online rooms, replays).
+// one load per model at a time (also the startup's: a second request waits for the first); true once ready, false if it failed
+function pvOnce(key,ready,start){if(ready())return Promise.resolve(true);
+  if(!PV.want[key])PV.want[key]=new Promise(ok=>start(()=>ok(true),()=>{delete PV.want[key];ok(false);}));return PV.want[key];}
+function pvMods(){return pvOnce('mods',()=>!!MODS3D,(ok,no)=>loadGLB('mk5n_mods',g=>{if(!MODS3D){MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);}ok();},no));}
+function pvLoad(k){const P=ROBOTS[k];if(ROBOT3D&&!PV.models[RP.model])PV.models[RP.model]=ROBOT3D;if(CAD&&!PV.cad)PV.cad=CAD;
+  const mods=pvMods();if(!P)return mods;let model;
+  if(P._community&&window.commModel)model=commModel(k).then(()=>true,()=>false);
+  else if(robotUsesCad(P))model=pvOnce('cad',()=>!!(PV.cad||CAD),(ok,no)=>loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);ok();},no));
+  else model=pvOnce(P.model,()=>!!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)),(ok,no)=>loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);ok();},no));
+  return Promise.all([mods,model]).then(([a,b])=>a&&b);}
+function pvLoadAll(){for(const k of ROSTER)pvLoad(k);}
 function pvClear(){for(const o of Object.values(PV.objs))if(PV.scene)PV.scene.remove(o);PV.objs={};}
 function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(robotUsesCad(P)?!PV.cad:!PV.models[P.model]))return null;pvInit();
   const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
@@ -6790,11 +6802,11 @@ function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;if(cv.classList.contai
 function pvSeen(cv){if(!cv||!cv.offsetParent)return false;const b=cv.getBoundingClientRect();return b.bottom>0&&b.top<innerHeight&&b.right>0&&b.left<innerWidth;}
 function menuFrame(now,dt){if(rotHold){const c=startCfg();S.start=Object.assign(c,{th:c.th+rotHold*120*dt});startDirty=true;if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();}drawStart();}else if(startDirty){startDirty=false;saveS();}
   if(now-PV.last<60||window.__noDraw)return;PV.last=now;const a=now/1000*0.55;
-  if(mScreen==='single'){pvLoadAll();if(pvSeen($('spPrev')))pvDraw(rkey(),$('spPrev'),a);}
+  if(mScreen==='single'){pvLoad(rkey());if(pvSeen($('spPrev')))pvDraw(rkey(),$('spPrev'),a);}
   // roster: only the selected robot turns; the others are drawn once (each preview is a full WebGL render)
   else if(mScreen==='robots')document.querySelectorAll('#rGrid .rtile').forEach(t=>{const cv=t.querySelector('canvas'),sel=t.dataset.k===robSel;if((sel||cv.dataset.still!=='1')&&pvSeen(cv)){const ok=pvDraw(t.dataset.k,cv,sel?a:0.7);cv.dataset.still=!sel&&ok?'1':'0';}});
-  else if(mScreen==='multi'){pvLoadAll();if(pvSeen($('p1Prev')))pvDraw(rkey(),$('p1Prev'),a);if(pvSeen($('p2Prev')))pvDraw(ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995',$('p2Prev'),a);}
-  else if(mScreen==='online'){pvLoadAll();const cv=$(netLive()?'onPrevL':'onPrev');if(pvSeen(cv))pvDraw(rkey(),cv,a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
+  else if(mScreen==='multi'){const k2=ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995';pvLoad(rkey());pvLoad(k2);if(pvSeen($('p1Prev')))pvDraw(rkey(),$('p1Prev'),a);if(pvSeen($('p2Prev')))pvDraw(k2,$('p2Prev'),a);}
+  else if(mScreen==='online'){pvLoad(rkey());const cv=$(netLive()?'onPrevL':'onPrev');if(pvSeen(cv))pvDraw(rkey(),cv,a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
 /* starting spot: the whole field from above (blue on the left), like the real field drawings */
 function setStart(c){S.start=Object.assign(startCfg(),c);saveS();if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();if(hasMech())resetMech();}drawStart();}
 // the REBUILT field from above (alliance zones, bumps, trenches, hubs, towers, depots) on a 2D canvas; returns the field-to-canvas map
@@ -7002,8 +7014,7 @@ const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
 // the loading screen waits for the built-in robots and the one being driven; any other robot on the roster (imported
 // ones) keeps loading in the background and its menu preview appears when ready. A model that failed to load is
 // skipped instead of holding the loading screen forever.
-const PV_CORE=['5829','9995','mk5n'];
-function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){if(!PV_CORE.includes(k)&&k!==S.robot)continue;const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
+function pvReady(){if(!MODS3D)return false;const P=ROBOTS[S.robot];if(!P)return true;return robotUsesCad(P)?!!(PV.cad||CAD):!!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error');}   // your robot's preview
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',FM!=='rebuilt'||!!FIELD3D,0.32],['Building collision maps',FM!=='rebuilt'||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
@@ -7073,7 +7084,7 @@ function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
 function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
-  pvLoadAll();const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
+  pvLoad(k);const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
   if(!FMAP.ready||!MODS3D||!model){toast('Loading player 2 robot…');setTimeout(()=>startSplit(m),400);return;}
   endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
   const A={i:0,kb:{lx:0,ly:0,rx:0},prev:[]},B={i:1,kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A,B],m};CUR=A;ctxSave(A);
@@ -7354,7 +7365,7 @@ function netDropCtx(c){netRoomBeforeRosterChange();const A=SPLIT.c[0];useCtx(A);
 /* a driver's robot changed in place (online room or splitscreen): model, footprint, collision map, mechanism and hopper are
    swapped where the robot stands; the field, fuel, match and the other robots carry on (a change used to reload the page,
    so the driver left the room and joined it again). False while the robot's model is not loaded yet. */
-function ctxSetRobot(c,k){const P=ROBOTS[k];if(!SPLIT||!c||!P||!SPLIT.c.includes(c))return false;const A=SPLIT.c[0];pvLoadAll();
+function ctxSetRobot(c,k){const P=ROBOTS[k];if(!SPLIT||!c||!P||!SPLIT.c.includes(c))return false;const A=SPLIT.c[0];pvLoad(k);
   const model=robotUsesCad(P)?(CAD||PV.cad):PV.models[P.model]||(P.model===c.RP.model&&c.ROBOT3D)||(P.model===A.RP.model&&A.ROBOT3D);if(!model||!MODS3D||!FMAP.ready)return false;
   netRoomBeforeRosterChange();netInCtx(c,()=>{hopClear();balls=balls.filter(o=>o.own!==RS);const x=player.x,y=player.y,th=player.th;
     S.robot=k;S.mass=P.mass;S.moi=P.moi;RP=P;ROBOT3D=robotUsesCad(P)?null:model;CAD=CAD||PV.cad;RS=JSON.parse(RS_TPL);applyNet();
@@ -8649,7 +8660,7 @@ buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();s
 loadCad();
 if(FM==='rebuilt'){loadFieldModel();FUEL_LAYOUT=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags);addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
 loadRobotModels();
-setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
+setPressed('s',S.station);resize();applyRealistic();pvLoad(rkey());syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
 /* ---- Netcode rewrite, stage 1 (docs/NETCODE_REWRITE.md): save and restore the whole simulation ----
    Rollback netcode re-runs the last moments of the match whenever another driver's controls arrive late, so the whole simulated

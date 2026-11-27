@@ -1085,7 +1085,8 @@ async function community(){if(commBusy)return commBusy;if(Date.now()-commAt<6000
     if(fresh)for(const k of Object.keys(ROBOTS))if(ROBOTS[k]._community&&!list.some(x=>x.id===k)&&k!==rkey()&&!(typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c.some(c=>c.S.robot===k))&&!(window.RI_REVIEW&&RI_REVIEW.id===k)){unregister(k);changed=true;}
     hidePublishedDrafts(list.map(x=>x.id));
     if(window.netRobotMenus)netRobotMenus();if(changed&&mScreen==='robots')syncMenu();
-    for(const x of list)if(ROBOTS[x.id]&&ROBOTS[x.id]._community)await commModel(x.id).catch(e=>console.warn('community robot model',x.id,e));
+    // (2026-11-27) the approved robots' models are no longer all loaded when the site opens (three of them were 8.7 MB on a
+    // first visit, and parsed on every visit): each loads when it is shown or driven (the robot picker, a room, a replay)
   })().finally(()=>{commBusy=null;});return commBusy;}
 window.communityRefresh=()=>{commAt=0;return community();};
 // once the site has loaded (the loading screen waits for the roster only), then every 10 minutes for newly approved robots

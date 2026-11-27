@@ -5,7 +5,7 @@ const RR=G.RobotRoom,assets=new Map(),wire=new Map(),channels=new Map(),loads=ne
 const CACHE='drivetrainer5829roomrobots';
 const custom=p=>!!(p&&(p._draft||p._community||p._room));
 /* Community robots (approved, on the server) are not sent between drivers (2026-11-14): every browser loads them itself
-   (commModel, preloaded when the site opens), so a room only names them. Only a draft, which exists in one browser, is
+   (commModel, loaded when a room, a menu or a replay needs it), so a room only names them. Only a draft, which exists in one browser, is
    still shared as a room robot. */
 const community=p=>!!(p&&p._community&&!p._room),commId=k=>/^c[0-9a-f]{8}$/.test(String(k||''));
 const ready=k=>{const p=ROBOTS[k];return !!(p&&(robotUsesCad(p)?CAD||PV.cad:PV.models[p.model]||(p.model===RP.model&&ROBOT3D)));};
@@ -33,7 +33,8 @@ function channel(conn){if(channels.has(conn))return channels.get(conn);const tok
 G.netRoomBulkLost=conn=>{channels.get(conn)?.close();channels.delete(conn);};
 async function model(k){const p=ROBOTS[k];if(!p)throw new Error('Unknown robot');if(ready(k))return;if(loads.has(k))return loads.get(k);
   const task=(async()=>{if(community(p)&&G.commModel){await G.commModel(k);return;}if(custom(p)){const g=await riParse(await sourceBytes(k));PV.models[p.model]=prepRobotModel(g.scene,p.model);return;}
-    await new Promise((ok,no)=>{const timer=setTimeout(()=>no(new Error('Robot model loading timed out')),30000);loadRobotGLB(p.model,g=>{clearTimeout(timer);PV.models[p.model]=prepRobotModel(g.scene,p.model);ok();});});})();loads.set(k,task);try{await task;}finally{loads.delete(k);}}
+    // the team robots and the MK5n: the same once-only load as the menus (one download and one parse per robot)
+    await new Promise((ok,no)=>{const timer=setTimeout(()=>no(new Error('Robot model loading timed out')),30000);G.pvLoad(k).then(r=>{clearTimeout(timer);r?ok():no(new Error('Robot model could not load'));});});})();loads.set(k,task);try{await task;}finally{loads.delete(k);}}
 G.netRobotMenus=function(){for(const [k,p]of Object.entries(ROBOTS)){if(!custom(p)||p._room)continue;for(const id of ['p1Rob','p2Rob','onRob','lbyRobs']){const box=$(id);if(!box||box.querySelector('[data-k="'+k+'"]'))continue;
     const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k]?.num||p.team||'Draft';b.title=(RINFO[k]?.name||p.name||'Robot')+(p._draft?' · draft':' · community');box.insertBefore(b,box.querySelector('[data-k="mk5n"]'));
     b.onclick=()=>{S._riMultiplayer=true;if(id==='p1Rob'||id==='p2Rob'){const i=id==='p2Rob'?1:0;model(k).then(()=>prepare(k)).then(()=>splitSetRobot(i,k)).catch(say);}
@@ -51,7 +52,8 @@ const pref0=G.netPref;G.netPref=function(c,d){if(!d||typeof d.robot!=='string'||
     .catch(e=>{try{conn.send({t:'robotNo',robot:c.S.robot,why:'Could not share the robot: '+(e.message||e)});}catch(x){}const d2=Object.assign({},d);delete d2.robot;pref0(c,d2);});};
 const leave0=G.netLeave;G.netLeave=function(...args){begin++;epoch++;for(const c of channels.values())c.close();channels.clear();const result=leave0(...args);return result;};
 const drop0=G.netHostDrop;G.netHostDrop=function(conn){channels.get(conn)?.close();channels.delete(conn);return drop0(conn);};
-const start0=G.startSplit;G.startSplit=async function(mode){try{await model(rkey());await model(ROBOTS[S.p2?.robot]?S.p2.robot:'9995');await prepare(rkey());if(S.p2?.robot)await prepare(S.p2.robot);S._riMultiplayer=true;saveS();return start0(mode);}catch(e){say(e);}};
+const start0=G.startSplit;G.startSplit=async function(mode){try{if(!ready(rkey())||!ready(ROBOTS[S.p2?.robot]?S.p2.robot:'9995'))toast('Loading player 2 robot…');   // robots load when needed: the first Splitscreen may wait for one
+  await model(rkey());await model(ROBOTS[S.p2?.robot]?S.p2.robot:'9995');await prepare(rkey());if(S.p2?.robot)await prepare(S.p2.robot);S._riMultiplayer=true;saveS();return start0(mode);}catch(e){say(e);}};
 const host0=G.netHost,join0=G.netJoin;
 function loading(role,k,go){const serial=++begin;if(custom(ROBOTS[k])){S._riMultiplayer=true;saveS();}ONL.pend=role;netStage('hello','Loading the selected robot…');netUi();return model(k).then(()=>prepare(k)).then(()=>{if(serial===begin)return go();}).catch(e=>{if(serial===begin)netFail(e.message);});}
 G.netHost=code=>loading('host',rkey(),()=>host0(code));G.netJoin=(code,...rest)=>String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4).length===4?loading('join',rkey(),()=>join0(code,...rest)):join0(code,...rest);   // every argument: netJoin's third (lookedUp) stops the room lookup repeating
