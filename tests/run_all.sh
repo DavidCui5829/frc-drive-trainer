@@ -100,6 +100,7 @@ run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, 
 run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn effector vs hold pose, climb lift
 run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture recorded from main
 unit tests/reef_9128.test.mjs || fail=1  # REEFSCAPE M4 (node): 9128 CAD setpoints, faces, L3-forward order, no climb
+unit tests/reef_mechcollide.test.mjs || fail=1  # REEFSCAPE (node, real field JSON): mechanism pushes at most 1 cm a check, 9128 arm stops at the REEF going home and resumes
 run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and front, no climb, drawing, bumpers
 run tests/reef_9128_intake.mjs "$D"   # 9128 intake: starts folded, cradle rest pose, 1 m/s pickups, floating roller, super cycling, algae hold, navy bumpers
 run tests/reef_mechcollide.mjs "$D" # REEFSCAPE mechanisms vs the field: L4 arm at the barge, deployed intake at the reef, raising under the truss
