@@ -93,6 +93,7 @@ unit tests/reef_ss.test.mjs || fail=1      # REEFSCAPE M3 (node): 2910 state mac
 unit tests/reef_score.test.mjs || fail=1   # REEFSCAPE M3 (node): scoring volumes, algae blocking, branch locking, tally, RPs
 unit tests/reef_hooks.test.mjs || fail=1   # REEFSCAPE M3 (node): every hook guarded, REBUILT key/button/settings tables as on main
 run tests/reef_ss.mjs "$D"         # REEFSCAPE M3: pickup, lost pull, drive multiplier, station feed
+run tests/reef_reefspeed.mjs "$D"  # REEFSCAPE: full speed at the REEF until the bumper touches it (every face, 2910 / 9128 / MK5n states)
 run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
 run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
 run tests/reef_scoreboard.mjs "$D" # REEFSCAPE top scoreboard: 2025 broadcast layout, 1000 x 80 budget, fits 375 px; REBUILT keeps its own
