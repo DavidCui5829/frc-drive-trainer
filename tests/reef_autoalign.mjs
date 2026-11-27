@@ -1,9 +1,16 @@
 // REEFSCAPE auto-align (autoalign.js, AA1+): holding Auto-align left / right (LB / RB, Q / E) drives the robot to the left /
-// right branch of the nearest face of its own REEF. From start poses 2-3 m out from every face (various headings) it picks
-// that face, reaches the target within 3 s and holds it within 1 cm / 1 deg; the approach from 2 m runs at the robot's top
-// speed; placing L2 / L3 / L4 from the aligned pose scores on the expected branch (2910 and 9128 over the rear, 9128 L4 from
-// the front); the MK5n drive base lines its bumper up flush; releasing gives the sticks back at once; the sticks are ignored
-// while held; a disabled robot does not move; the same run twice ends on the same pose; Q / E and LB work and rebinding moves it.
+// right branch of the nearest face of its own REEF. Checked for 2910, 9128 and the MK5n drive base:
+// - from start poses 2-3 m out from every face (various headings) it picks that face, reaches the target within 3 s and
+//   holds it within 1 cm / 1 deg, with no contact (the sim's own hit record) and overshooting under 1 cm (the smallest
+//   bumper-to-face-plane gap is reported too);
+// - holding there (after 0.3 s) the command is under 3 cm/s and does not flip back and forth;
+// - the approach from 2 m is close to the fastest the drive physics allows (its own acceleration and braking, measured
+//   here with the sticks, not with autoalign.js's numbers);
+// - placing L2 / L3 / L4 from the aligned pose scores on the expected branch (2910 and 9128 rear, 9128 L4 front), and each
+//   pose's kinematic standoff scores at +/- 2 cm too; no level and then L4 while holding scores;
+// - releasing gives the sticks back at once; the sticks are ignored while held; disabled, a menu or Settings open: no
+//   drive; a rollback (a snapshot taken mid-hold, loaded and run again) and a run repeated from a save end bit for bit the
+//   same; the red alliance too; Q / E and LB / RB on 2910 and 9128, a 10 ms tap of Q is ignored, rebinding moves it.
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const R = {};
@@ -12,95 +19,135 @@ const SETUP = () => { const H = window.__R;
   for (const p of REEFP.pieces) if (p.st !== 'held') { p.st = 'scoredHidden'; p.x = -5; p.y = -5; delete p.sc; }
   reefPiecesDirty(); REEFP.stations.forEach(s => s.tm = -1e9);
   window.__ap = () => ({ lx: 0, ly: 0, rx: 0 });
-  // start pose: out from face fi of the blue REEF, dist m from the face, lat m along it, heading thDeg (field)
-  H.at = (fi, dist, lat, thDeg) => { const T = REEF.vol.trough.find(t => t.al === 'blue' && t.face === fi); player.x = T.cx + T.nx * dist - T.ny * lat; player.y = T.cy + T.ny * dist + T.nx * lat; player.th = thDeg * Math.PI / 180; placeBot(player, player.x, player.y, player.th); H.still(); };
-  // hold an align button (bit) up to maxT s or until it has held the target for 0.3 s; peak speed, the time it first got there
-  H.align = (bit, maxT = 4, keep = 0.3) => { H.hold = bit; let t = 0, tOk = null, pk = 0, held = 0, face = null; const vm = dtOf(player).vmax;
+  H.al = S.alliance === 'red' ? 'red' : 'blue';
+  H.T = fi => REEF.vol.trough.find(t => t.al === H.al && t.face === fi);
+  // start pose: out from face fi of the own REEF, dist m from the face, lat m along it, heading thDeg (field)
+  H.at = (fi, dist, lat, thDeg) => { const T = H.T(fi); placeBot(player, T.cx + T.nx * dist - T.ny * lat, T.cy + T.ny * dist + T.nx * lat, thDeg * Math.PI / 180); H.still(); };
+  // the bumper's gap to face fi (the robot box's extent along the face normal) and the centre's distance out from the face
+  H.gap = T => { const cn = (player.x - T.cx) * T.nx + (player.y - T.cy) * T.ny, a = player.th - Math.atan2(T.ny, T.nx); return { cn, g: cn - (player.hx * Math.abs(Math.cos(a)) + player.hy * Math.abs(Math.sin(a))) }; };
+  // hold an align button (bit) up to maxT s or until it has held the target for keep s; peak speed, first time there, the
+  // smallest bumper gap to the target face, the overshoot past the target (toward the face), and the command while held
+  H.align = (bit, maxT = 4, keep = 0.3) => { H.hold = bit; let t = 0, tOk = null, pk = 0, held = 0, face = null, minGap = 9, over = -9, flips = 0, last = 0, cmax = 0, hit = false; const vm = dtOf(player).vmax, c0 = player.contact;
     while (t < maxT) { H.tick(); t += 0.02; const v = Math.hypot(player.vx, player.vy); if (v > pk) pk = v; const a = RS.aa; if (face === null) face = a.face;
+      const T = H.T(a.face), q = H.gap(T), tn = (a.tx - T.cx) * T.nx + (a.ty - T.cy) * T.ny; if (q.g < minGap) minGap = q.g; if (!a.wait && tn - q.cn > over) over = tn - q.cn;
+      if (player.contact !== c0) hit = true; if (tOk !== null && held >= 0.3) { const c = a.vx * T.nx + a.vy * T.ny; if (Math.abs(c) > cmax) cmax = Math.abs(c); if (Math.abs(c) > 1e-3) { const sg = Math.sign(c); if (last && sg !== last) flips++; last = sg; } }
       if (a.ok) { if (tOk === null) tOk = t; held += 0.02; if (held >= keep) break; } else held = 0; }
-    const a = reefAlignView(); return { face, t: tOk === null ? null : +tOk.toFixed(2), d: +a.d.toFixed(4), he: +a.heDeg.toFixed(3), ok: a.ok, pk: +pk.toFixed(2), vmax: +vm.toFixed(2), x: player.x, y: player.y, th: player.th }; };
+    const a = reefAlignView(); return { face, t: tOk === null ? null : +tOk.toFixed(2), d: +a.d.toFixed(4), he: +a.heDeg.toFixed(3), ok: a.ok, pk: +pk.toFixed(2), vmax: +vm.toFixed(2), hit, minGap: +minGap.toFixed(4), over: +over.toFixed(4), cmax: +cmax.toFixed(4), flips, x: player.x, y: player.y, th: player.th }; };
   H.letGo = () => { H.hold = 0; H.tick(); };
   // the branch letter a driver standing in front of face fi has on the left / right (independent of autoalign.js)
-  H.lr = (fi, lvl) => { const T = REEF.vol.trough.find(t => t.al === 'blue' && t.face === fi), lx = T.ny, ly = -T.nx; const bs = REEF.vol.br.filter(b => b.al === 'blue' && b.face === fi && b.lvl === lvl).map(b => ({ l: b.letter, k: b.seat[0] * lx + b.seat[1] * ly })).sort((a, b) => b.k - a.k); return [bs[0].l, bs[1].l]; };
+  H.lr = (fi, lvl) => { const T = H.T(fi), lx = T.ny, ly = -T.nx; const bs = REEF.vol.br.filter(b => b.al === H.al && b.face === fi && b.lvl === lvl).map(b => ({ l: b.letter, k: b.seat[0] * lx + b.seat[1] * ly })).sort((a, b) => b.k - a.k); return [bs[0].l, bs[1].l]; };
+  H.hide = p => { Object.assign(p, { st: 'scoredHidden', x: -5, y: -5, z: 0, vx: 0, vy: 0, vz: 0 }); delete p.sc; reefPiecesDirty(); };
 };
-const runRobot = async (robot) => {
-  const page = await openPage(browser, '?game=reefscape', { reefRobot: robot }, errs);
+const KEYS = () => { const H = window.__R; window.__reefIn = null; const o = {}; if (RS.ss) H.stow(); H.at(0, 2.2, 0, 0);
+  codes.add('KeyQ'); H.run(0.1); o.q = RS.aa.on; codes.delete('KeyQ'); H.tick(); o.qOff = RS.aa.on; codes.add('KeyE'); H.run(0.1); o.e = RS.aa.on; codes.delete('KeyE'); H.tick();
+  o.def = [kbCode('alignL'), kbCode('alignR'), reefPadName('alignL'), reefPadName('alignR')];
+  // a 10 ms tap of Q between two polls: not latched (held only), so the robot does not move
+  H.at(0, 2.2, 0, 0); const x0 = player.x; { const t0 = performance.now(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', key: 'q', bubbles: true })); while (performance.now() - t0 < 10); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyQ', key: 'q', bubbles: true })); }
+  H.run(0.2); o.tapMoved = +Math.abs(player.x - x0).toFixed(5); o.tapOn = RS.aa.on;
+  window.__padBtn = new Array(17).fill(false); const mk = () => ({ id: 'Test pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: window.__padBtn.map(p => ({ pressed: p, value: p ? 1 : 0 })) }); navigator.getGamepads = () => [mk()];
+  window.__padBtn[4] = true; H.run(0.1); o.lb = RS.aa.on; window.__padBtn[4] = false; H.run(0.04); window.__padBtn[5] = true; H.run(0.1); o.rb = RS.aa.on; window.__padBtn[5] = false; H.run(0.04);
+  navigator.getGamepads = () => []; window.__reefIn = () => { const b = H.tap | H.hold; H.tap = 0; return b; }; return o; };
+const runRobot = async (robot, alliance = 'blue') => {
+  const page = await openPage(browser, '?game=reefscape', { reefRobot: robot, alliance }, errs);
   await page.evaluate(SETUP);
-  const r = await page.evaluate((robot) => { const H = window.__R, B = H.B, out = {}, mech = !!RP.ss;
-    // 1. start poses near every face, both buttons, various headings
+  const r = await page.evaluate(({ robot, alliance }) => { const H = window.__R, B = H.B, out = {}, mech = !!RP.ss;
+    // the calibration (once per robot, at load): its numbers and its cost, measured again here with the cache cleared
+    { const k = Object.keys(REEF_AA_CAL); for (const x of k) delete REEF_AA_CAL[x]; const t0 = performance.now(), C = reefAlignCal(); out.cal = { ms: +(performance.now() - t0).toFixed(1), steps: C.steps, vtop: +C.vtop.toFixed(3), tau: +C.tau.toFixed(4), acc0: +C.acc0.toFixed(2), dec: +C.dec.toFixed(2), stop1: +C.tab[20].toFixed(3), T: +reefAlignT(C).toFixed(4) }; }
+    // 1. start poses near every face, both buttons, various headings (red: fewer)
     out.poses = []; const hs = [0, 90, 180, -135, 45, -60];
-    for (let fi = 0; fi < 6; fi++) for (const [k, bit] of [[0, B.ALIGNL], [1, B.ALIGNR]]) { const dist = 2 + 0.5 * ((fi + k) % 3), lat = k ? 0.4 : -0.4, th = hs[(fi * 2 + k) % 6];
-      if (mech) H.stow(); H.at(fi, dist, lat, th); const a = H.align(bit, 4); H.letGo(); out.poses.push({ fi, k, dist, th, ...a, x: undefined, y: undefined, th0: th }); }
-    // 2. the approach from 2 m straight out (heading already right), no level: time and peak speed vs the top speed
-    { if (mech) H.stow(); const T = REEF.vol.trough.find(t => t.al === 'blue' && t.face === 0); H.at(0, 2.0 + player.hx, 0, (Math.atan2(-T.ny, -T.nx) + (mech ? Math.PI : 0)) * 180 / Math.PI);
-      H.hold = B.ALIGNL; H.tick(); H.hold = 0; H.tick(); H.still();   // aim the heading exactly at the target's (one tick picks it), then start from rest
-      player.th = RS.aa.th; H.still(); const x0 = player.x, y0 = player.y, a = H.align(B.ALIGNL, 4, 0.02); a.dist = +Math.hypot(a.x - x0, a.y - y0).toFixed(3); H.letGo();
-      // the fastest the drive physics could do it: full acceleration (7 m/s^2 measured from rest), braking at its measured rate
-      const ac = 7.0, dc = REEF_AA_DEC[RP.ss ? RP.ss.key : RP.key], vm = dtOf(player).vmax, dd = a.dist, vt = Math.sqrt(2 * dd * ac * dc / (ac + dc));
-      a.peakIdeal = +Math.min(vm, vt).toFixed(2); a.tIdeal = +(vt <= vm ? Math.sqrt(2 * dd * (1 / ac + 1 / dc)) : vm / (2 * ac) + vm / (2 * dc) + dd / vm).toFixed(2); out.approach = a; }
-    // 3. release mid-way: the sticks drive from the next tick
+    for (let fi = 0; fi < 6; fi += alliance === 'red' ? 2 : 1) for (const [k, bit] of [[0, B.ALIGNL], [1, B.ALIGNR]]) { const dist = 2 + 0.5 * ((fi + k) % 3), lat = k ? 0.4 : -0.4, th = hs[(fi * 2 + k) % 6];
+      if (mech) H.stow(); H.at(fi, dist, lat, th); const a = H.align(bit, 4, 0.5); H.letGo(); out.poses.push({ fi, k, dist, th0: th, ...a, x: undefined, y: undefined, th: undefined }); }
+    if (alliance === 'red') return out;
+    // 2. the approach from 2 m straight out (heading already right), no level: time and peak speed, against the fastest the
+    // drive physics allows, from its own acceleration and braking measured here with the sticks (full stick from rest for
+    // 1.5 s, then let go)
+    { if (mech) H.stow(); placeBot(player, 1.5, 1.2, 0); H.still(); const vm = dtOf(player).vmax; let t = 0, v01 = 0; window.__ap = () => ({ lx: 0, ly: -1, rx: 0 });
+      while (t < 1.5) { H.tick(); t += 0.02; if (Math.abs(t - 0.1) < 1e-9) v01 = Math.hypot(player.vx, player.vy); }
+      window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); const v0 = Math.hypot(player.vx, player.vy), p0 = [player.x, player.y]; while (Math.hypot(player.vx, player.vy) > 0.01) H.tick();
+      const sd = Math.hypot(player.x - p0[0], player.y - p0[1]), ac = v01 / 0.1, dc = v0 * v0 / (2 * sd);
+      const T = H.T(0); H.at(0, 2.0 + player.hx, 0, 0); H.hold = B.ALIGNL; H.tick(); H.hold = 0; H.tick(); placeBot(player, player.x, player.y, RS.aa.th); H.still();
+      const x0 = player.x, y0 = player.y, a = H.align(B.ALIGNL, 4, 0.02); a.dist = +Math.hypot(a.x - x0, a.y - y0).toFixed(3); H.letGo();
+      const dd = a.dist, vt = Math.sqrt(2 * dd * ac * dc / (ac + dc));
+      Object.assign(a, { accMeas: +ac.toFixed(2), decMeas: +dc.toFixed(2), peakIdeal: +Math.min(vm, vt).toFixed(2), tIdeal: +(vt <= vm ? Math.sqrt(2 * dd * (1 / ac + 1 / dc)) : vm / (2 * ac) + vm / (2 * dc) + dd / vm).toFixed(2) }); out.approach = a; }
+    // 3. release mid-way: the sticks drive from the next tick; the floor marker sits on the target while held, gone after
     { if (mech) H.stow(); H.at(1, 2.5, 0, 0); H.hold = B.ALIGNR; H.run(0.5); const moving = Math.hypot(player.vx, player.vy); reefAlignDraw(); const mk = REEF_AA_MESH && REEF_AA_MESH.visible ? [+(REEF_AA_MESH.position.x + L / 2 - RS.aa.tx).toFixed(4), +(W / 2 - REEF_AA_MESH.position.z - RS.aa.ty).toFixed(4)] : null; H.hold = 0; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.tick();
       const req = Object.assign({}, player.req); reefAlignDraw(); const mkOff = !REEF_AA_MESH.visible; H.run(0.6); const stopped = Math.hypot(player.vx, player.vy);
       window.__ap = () => ({ lx: 0, ly: -1, rx: 0 }); H.run(0.4); const v = [player.vx, player.vy]; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.5);
-      out.release = { moving: +moving.toFixed(2), req: req.type, rvx: +(req.vx || 0).toFixed(3), stopped: +stopped.toFixed(3), marker: mk, markerOff: mkOff, stickV: v.map(x => +x.toFixed(2)), on: RS.aa.on }; }
+      out.release = { moving: +moving.toFixed(2), req: req.type, stopped: +stopped.toFixed(3), marker: mk, markerOff: mkOff, stickV: v.map(x => +x.toFixed(2)), on: RS.aa.on }; }
     // 4. the sticks are ignored while held (full stick sideways + turning the whole way): still gets there
     { if (mech) H.stow(); H.at(2, 2.2, 0.3, 30); window.__ap = () => ({ lx: 1, ly: 0.5, rx: 1 }); const a = H.align(B.ALIGNL, 4); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.letGo(); out.stick = a; }
-    // 5. disabled (countdown): holding it does not move the robot
+    // 5. disabled (countdown), Settings open, the pause menu open: holding it does not drive the robot
     { if (mech) H.stow(); H.at(3, 2.2, 0, 0); CDOWN.t = 1; const x0 = player.x, y0 = player.y; H.hold = B.ALIGNL; H.run(0.6); H.hold = 0; CDOWN.t = 0; out.disabled = +Math.hypot(player.x - x0, player.y - y0).toFixed(4); H.tick(); }
-    // 6. deterministic: from one saved sim state, the same align run twice (save / load) ends on the same pose, bit for bit
+    { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openSettings('keyboard'); const x0 = player.x; H.run(0.6); out.settings = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closeSettings(); H.run(0.3); out.settings.after = RS.aa.on; H.hold = 0; H.tick(); }
+    { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openPause(); const x0 = player.x; H.run(0.6); out.pause = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closePause(); if (!paused) togglePause(); H.hold = 0; H.tick(); }
+    // 6. deterministic: a save, the same align run twice from it; and a rollback: a snapshot taken mid-hold, loaded, run on
     { if (mech) H.stow(); H.at(4, 2.7, -0.2, 120); H.tick(); const s0 = simSave(); const run = () => { simLoad(s0); const a = H.align(B.ALIGNR, 3, 3); H.letGo(); return [player.x, player.y, player.th, a.t]; };
-      const a = run(), b = run(); out.det = a.every((v, i) => v === b[i]); out.detPose = a; }
+      const a = run(), b = run(); out.det = a.every((v, i) => v === b[i]);
+      simLoad(s0); H.hold = B.ALIGNR; H.run(0.4); const mid = simSave(); H.run(1.5); const p1 = [player.x, player.y, player.th, RS.aa.vx, RS.aa.w]; simLoad(mid); H.run(1.5); const p2 = [player.x, player.y, player.th, RS.aa.vx, RS.aa.w]; H.letGo();
+      out.rollback = p1.every((v, i) => v === p2[i]); }
     // 7. scoring from the aligned pose: select the level with a coral held, hold align, place (2910 / 9128 rear L2-L4; 9128 L4 front)
     if (mech) { out.score = {}; const cases = [[2, 0, false], [3, 1, false], [4, 2, false], [2, 3, false], [3, 4, false], [4, 5, false]]; if (robot === '9128r') cases.push([4, 1, true], [4, 3, true]);
       let n = 0;
-      for (const [lvl, fi, front] of cases) { const k = n++ % 2, bit = k ? B.ALIGNR : B.ALIGNL, T = REEF.vol.trough.find(t => t.al === 'blue' && t.face === fi), fa = Math.atan2(-T.ny, -T.nx) * 180 / Math.PI;
+      for (const [lvl, fi, front] of cases) { const k = n++ % 2, bit = k ? B.ALIGNR : B.ALIGNL, T = H.T(fi), fa = Math.atan2(-T.ny, -T.nx) * 180 / Math.PI;
         H.stow(); H.at(fi, 2.2, k ? 0.5 : -0.5, fa + (front ? 15 : 180 - 20)); reefGive('coral'); H.press(B['L' + lvl]);
         const pose = RS.ss.pose, a = H.align(bit, 5, 0.1), ci = RS.ss.hc, p = REEFP.pieces[ci];
-        H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } H.letGo();
+        H.hold = bit; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } H.letGo();
         const want = H.lr(fi, lvl)[k];
-        out.score[(front ? 'F' : 'B') + lvl + '@' + fi] = { pose, t: a.t, d: a.d, he: a.he, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want, tPlace: +t.toFixed(2) };
-        Object.assign(p, { st: 'scoredHidden', x: -5, y: -5, z: 0, vx: 0, vy: 0, vz: 0 }); delete p.sc; reefPiecesDirty(); }
-      // 7b. no level selected (2910: the rear default standoff), then L4 while still holding: it scores without letting go
+        out.score[(front ? 'F' : 'B') + lvl + '@' + fi] = { pose, gap: +RS.aa.gap.toFixed(4), t: a.t, d: a.d, he: a.he, hit: a.hit, minGap: a.minGap, over: a.over, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want, tPlace: +t.toFixed(2) };
+        H.hide(p); }
+      // 7b. no level selected (both robots: the rear L4 standoff), then L4 while still holding: it scores without letting go
       { H.stow(); H.at(0, 2.4, 0.2, 10); reefGive('coral'); const a0 = H.align(B.ALIGNL, 4); H.hold = B.ALIGNL; H.press(B.L4 | B.ALIGNL); const a1 = H.align(B.ALIGNL, 5, 0.1); const ci = RS.ss.hc, p = REEFP.pieces[ci];
         H.hold = B.ALIGNL; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } H.letGo();
-        out.defThenL4 = { a0: { t: a0.t, d: a0.d }, a1: { t: a1.t, d: a1.d, he: a1.he }, pose: RS.ss.pose, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want: H.lr(0, 4)[0] };
-        Object.assign(p, { st: 'scoredHidden', x: -5, y: -5, z: 0, vx: 0, vy: 0, vz: 0 }); delete p.sc; reefPiecesDirty(); } }
+        out.defThenL4 = { a0: { t: a0.t, d: a0.d }, a1: { t: a1.t, d: a1.d, he: a1.he }, pose: RS.ss.pose, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want: H.lr(0, 4)[0] }; H.hide(p); }
+      // 7c. the kinematic standoff of every L2-L4 pose (both sides) scores at -2, 0 and +2 cm (robot placed, centred on the branch)
+      out.window = {}; const letters = 'ABCDEFGHIJKL'; let li = 0;
+      for (const nm of ['l2B', 'l3B', 'l4B', 'l2F', 'l3F', 'l4F']) { if (!RP.ss.sp[nm]) continue; const lvl = +nm[1], g = reefAlignGap(RP.ss, nm, lvl), res = [];
+        // (the level is raised away from the REEF first, as the aligner waits out for it: the arm swinging next to the REEF
+        // would hit it), then the robot is put at the standoff, centred on the branch
+        for (const dg of [-0.02, 0, 0.02]) { const gg = Math.max(0.003, g + dg), letter = letters[li++ % 12], back = nm[2] === 'B';
+          H.stow(); const fl = H.flush(H.al, letter, back), c = Math.cos(fl.th), s = Math.sin(fl.th), kk = back ? 1 : -1, m = gg - 0.01;
+          placeBot(player, fl.x + kk * c * 0.6, fl.y + kk * s * 0.6, fl.th); H.still(); reefGive('coral'); H.press(B['L' + lvl]); H.waitU(4);
+          placeBot(player, fl.x + kk * c * m, fl.y + kk * s * m, fl.th); H.still(); H.run(0.1); const p = REEFP.pieces[RS.ss.hc]; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; }
+          res.push(p.st === 'scored' && p.sc.lvl === lvl ? +gg.toFixed(3) : 'miss@' + gg.toFixed(3) + ':' + p.st + ':' + RS.ss.pose + ':' + RS.ss.u.toFixed(2) + ':' + (p.sc ? p.sc.k + p.sc.lvl : '')); H.hide(p); }
+        out.window[nm] = { gap: +g.toFixed(4), res }; } }
     else { // MK5n: the bumper flush (1 cm) with its centre on the branch
-      H.at(0, 2.3, 0, 200); const a = H.align(B.ALIGNR, 4); const T = REEF.vol.trough.find(t => t.al === 'blue' && t.face === 0), off = (player.x - T.cx) * T.nx + (player.y - T.cy) * T.ny - player.hx;
-      const brs = REEF.vol.br.filter(b => b.al === 'blue' && b.face === 0 && b.lvl === 2), want = brs.find(b => b.letter === H.lr(0, 2)[1]), lat = Math.abs((player.x - want.seat[0]) * -T.ny + (player.y - want.seat[1]) * T.nx);
-      out.flush = { t: a.t, gap: +off.toFixed(4), lat: +lat.toFixed(4) }; H.letGo(); }
-    return out; }, robot);
-  // 8. the keys: Q / E, LB, rebinding (2910 page only)
-  if (robot === '2910r') {
-    r.keys = await page.evaluate(() => { const H = window.__R; window.__reefIn = null; const o = {}; H.stow(); H.at(0, 2.2, 0, 0);
-      codes.add('KeyQ'); H.run(0.1); o.q = RS.aa.on; codes.delete('KeyQ'); H.tick(); o.qOff = RS.aa.on; codes.add('KeyE'); H.run(0.1); o.e = RS.aa.on; codes.delete('KeyE'); H.tick();
-      o.def = [kbCode('alignL'), kbCode('alignR'), reefPadName('alignL'), reefPadName('alignR')];
-      window.__padBtn = new Array(17).fill(false); const mk = () => ({ id: 'Test pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: window.__padBtn.map(p => ({ pressed: p, value: p ? 1 : 0 })) }); navigator.getGamepads = () => [mk()];
-      window.__padBtn[4] = true; H.run(0.1); o.lb = RS.aa.on; window.__padBtn[4] = false; H.run(0.04); window.__padBtn[5] = true; H.run(0.1); o.rb = RS.aa.on; window.__padBtn[5] = false; H.run(0.04);
-      return o; });
-    await page.evaluate(() => { openSettings('keyboard'); document.querySelector('.sx-key[data-act="alignL"]').click(); });
-    await page.keyboard.press('KeyG');
-    r.rebind = await page.evaluate(() => { const H = window.__R, o = { code: kbCode('alignL'), labels: [...document.querySelectorAll('#setBody .sx-lab')].map(e => e.textContent).filter(t => /Auto-align/.test(t)) }; closeSettings();
-      codes.add('KeyG'); H.run(0.1); o.g = RS.aa.on; codes.delete('KeyG'); H.tick(); codes.add('KeyQ'); H.run(0.1); o.q = RS.aa.on; codes.delete('KeyQ'); H.tick();
-      openSettings('controller'); o.pad = [...document.querySelectorAll('#setBody .sx-lab')].map(e => e.textContent).filter(t => /Auto-align/.test(t)); closeSettings();
-      S.keysReef = null; saveS(); return o; });
+      H.at(0, 2.3, 0, 200); const a = H.align(B.ALIGNR, 4); const T = H.T(0), off = (player.x - T.cx) * T.nx + (player.y - T.cy) * T.ny - player.hx;
+      const brs = REEF.vol.br.filter(b => b.al === H.al && b.face === 0 && b.lvl === 2), want = brs.find(b => b.letter === H.lr(0, 2)[1]), lat = Math.abs((player.x - want.seat[0]) * -T.ny + (player.y - want.seat[1]) * T.nx);
+      out.flush = { t: a.t, gap: +off.toFixed(4), lat: +lat.toFixed(4), hit: a.hit, minGap: a.minGap, over: a.over }; H.letGo(); }
+    return out; }, { robot, alliance });
+  // 8. the keys: Q / E, LB / RB, a tap ignored (2910 and 9128); rebinding (2910)
+  if (alliance === 'blue' && robot !== 'mk5n') {
+    r.keys = await page.evaluate(KEYS);
+    if (robot === '2910r') {
+      await page.evaluate(() => { openSettings('keyboard'); document.querySelector('.sx-key[data-act="alignL"]').click(); });
+      await page.keyboard.press('KeyG');
+      r.rebind = await page.evaluate(() => { const H = window.__R; window.__reefIn = null; const o = { code: kbCode('alignL'), labels: [...document.querySelectorAll('#setBody .sx-lab')].map(e => e.textContent).filter(t => /Auto-align/.test(t)) }; closeSettings();
+        H.at(0, 2.2, 0, 0); codes.add('KeyG'); H.run(0.1); o.g = RS.aa.on; codes.delete('KeyG'); H.tick(); codes.add('KeyQ'); H.run(0.1); o.q = RS.aa.on; codes.delete('KeyQ'); H.tick();
+        openSettings('controller'); o.pad = [...document.querySelectorAll('#setBody .sx-lab')].map(e => e.textContent).filter(t => /Auto-align|Stow/.test(t)); closeSettings();
+        S.keysReef = null; saveS(); return o; });
+    }
   }
   await page.close(); return r;
 };
 for (const robot of ['2910r', '9128r', 'mk5n']) R[robot] = await runRobot(robot);
+R['2910r red'] = await runRobot('2910r', 'red');
 for (const [robot, r] of Object.entries(R)) {
-  for (const p of r.poses) ok(p.face === p.fi && p.t !== null && p.t <= 3 && p.d < 0.01 && p.he < 1, `${robot} face ${p.fi} ${p.k ? 'right' : 'left'} from ${p.dist} m, heading ${p.th0}: picks the face, there within 3 s, < 1 cm / 1 deg ${JSON.stringify(p)}`);
-  const a = r.approach; ok(a.t !== null && a.pk >= 0.85 * a.peakIdeal && a.t <= 1.25 * a.tIdeal && a.d < 0.01, `${robot} approach from 2 m at full acceleration and late braking (peak >= 85 % of the ideal, time <= 1.25 x the ideal) and stops on the target ${JSON.stringify(a)}`);
+  ok(r.cal && r.cal.vtop > 3 && r.cal.tau > 0 && r.cal.tau < 0.1 && r.cal.dec > 2, `${robot} calibration ${JSON.stringify(r.cal)}`);
+  for (const p of r.poses) ok(p.face === p.fi && p.t !== null && p.t <= 3 && p.d < 0.01 && p.he < 1 && !p.hit && p.over < 0.01 && p.cmax < 0.03 && p.flips <= 1, `${robot} face ${p.fi} ${p.k ? 'right' : 'left'} from ${p.dist} m, heading ${p.th0}: picks the face, there within 3 s, < 1 cm / 1 deg, no contact, overshoot < 1 cm, holds with a ~0 command that does not flip ${JSON.stringify(p)}`);
+  if (robot.endsWith('red')) continue;
+  const a = r.approach; ok(a.t !== null && a.pk >= 0.85 * a.peakIdeal && a.t <= 1.25 * a.tIdeal && a.d < 0.01 && !a.hit && a.over < 0.01, `${robot} approach from 2 m close to the fastest the drive allows (peak >= 85 % of the ideal, time <= 1.25 x), no contact, stops on the target ${JSON.stringify(a)}`);
   ok(r.release.moving > 0.5 && r.release.req === 'field' && r.release.stopped < 0.05 && Math.hypot(...r.release.stickV) > 1 && r.release.on === 0 && r.release.marker && Math.hypot(...r.release.marker) < 1e-3 && r.release.markerOff, `${robot} release gives the sticks back at once (the floor marker on the target while held, gone after) ${JSON.stringify(r.release)}`);
   ok(r.stick.t !== null && r.stick.d < 0.01 && r.stick.he < 1, `${robot} sticks ignored while aligning ${JSON.stringify(r.stick)}`);
   ok(r.disabled < 1e-3, `${robot} disabled: does not move ${r.disabled}`);
-  ok(r.det, `${robot} deterministic`);
-  if (r.score) for (const [k, s] of Object.entries(r.score)) ok(s.t !== null && s.st === 'scored' && s.br === s.want && s.lvl === +k[1], `${robot} ${k}: aligned and scored on ${s.want} ${JSON.stringify(s)}`);
+  ok(r.settings.moved < 1e-3 && r.settings.on === 0 && r.settings.after > 0 && r.pause.moved < 1e-3 && r.pause.on === 0, `${robot} Settings / pause menu open: no drive, resumes after ${JSON.stringify([r.settings, r.pause])}`);
+  ok(r.det && r.rollback, `${robot} deterministic (save / load) and rollback mid-hold ${JSON.stringify([r.det, r.rollback])}`);
+  if (r.score) for (const [k, s] of Object.entries(r.score)) ok(s.t !== null && s.st === 'scored' && s.br === s.want && s.lvl === +k[1] && !s.hit, `${robot} ${k}: aligned (no contact) and scored on ${s.want} ${JSON.stringify(s)}`);
   if (r.defThenL4) ok(r.defThenL4.a0.t !== null && r.defThenL4.st === 'scored' && r.defThenL4.lvl === 4 && r.defThenL4.br === r.defThenL4.want, `${robot} no level, then L4 while holding: scores ${JSON.stringify(r.defThenL4)}`);
-  if (r.flush) ok(r.flush.t !== null && Math.abs(r.flush.gap - 0.01) < 0.01 && r.flush.lat < 0.01, `MK5n flush on the branch ${JSON.stringify(r.flush)}`);
+  if (r.window) for (const [nm, w] of Object.entries(r.window)) ok(w.res.every(x => typeof x === 'number'), `${robot} ${nm}: the kinematic standoff ${w.gap} scores at -2 / 0 / +2 cm ${JSON.stringify(w.res)}`);
+  if (r.flush) ok(r.flush.t !== null && Math.abs(r.flush.gap - 0.01) < 0.01 && r.flush.lat < 0.01 && !r.flush.hit, `MK5n flush on the branch ${JSON.stringify(r.flush)}`);
+  if (r.keys) ok(r.keys.q === 1 && r.keys.qOff === 0 && r.keys.e === 2 && r.keys.def.join() === 'KeyQ,KeyE,LB,RB' && r.keys.lb === 1 && r.keys.rb === 2 && r.keys.tapMoved < 1e-4 && r.keys.tapOn === 0, `${robot} Q / E and LB / RB align left / right; a 10 ms tap does not ${JSON.stringify(r.keys)}`);
 }
-const k = R['2910r'].keys, rb = R['2910r'].rebind;
-ok(k.q === 1 && k.qOff === 0 && k.e === 2 && k.def.join() === 'KeyQ,KeyE,LB,RB' && k.lb === 1 && k.rb === 2, 'Q / E and LB / RB align left / right ' + JSON.stringify(k));
-ok(rb.code === 'KeyG' && rb.g === 1 && rb.q === 0 && rb.labels.length === 2 && rb.pad.length === 2 && !/coming later/.test(rb.pad.join()), 'rebinding Auto-align left to G ' + JSON.stringify(rb));
+const rb = R['2910r'].rebind;
+ok(rb.code === 'KeyG' && rb.g === 1 && rb.q === 0 && rb.labels.length === 2 && rb.pad.filter(t => /Auto-align/.test(t)).length === 2 && !/coming later/.test(rb.pad.join()) && rb.pad.some(t => /Stow.*same button as Climb/.test(t)), 'rebinding Auto-align left to G; controller rows, shared buttons flagged ' + JSON.stringify(rb));
 report(R, fails, errs);
 await browser.close(); process.exit(fails.length || errs.length ? 1 : 0);
