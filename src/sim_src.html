@@ -327,7 +327,7 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 .radd:hover,.radd:focus-visible{border-color:var(--accent);background:var(--s-1);color:var(--fg)}
 #menu #rGrid .radd{border:1.5px dashed rgba(236,235,231,.24)!important}#menu #rGrid .radd:is(:hover,:focus-visible,.gpf){border-color:var(--accent)!important}
 .radd .radd-plus{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.5px solid currentColor;font:500 28px/1 var(--f-body)}
-.radd b{font:600 17px/1.3 inherit;color:var(--fg)}.radd span:last-child{font-size:13px;line-height:1.4;max-width:28ch}
+.radd b{font-weight:600;font-size:17px;line-height:1.3;color:var(--fg)}.radd span:last-child{font-size:13px;line-height:1.4;max-width:28ch}
 .rtile:hover{border-color:var(--stroke-2)}.rtile[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.rtile[aria-pressed=true] .lab{background:var(--gold);color:#0b0f0a}.rtile[aria-pressed=true] .lab small{color:#3d3420}
 .rspec{background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);padding:20px 22px;container-type:inline-size}
 .rspec .hd>div{min-width:0}
@@ -6261,9 +6261,8 @@ function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?
   el.innerHTML=(me?'You are pinning':them?'Pinned':name(R.A)+' pinning '+name(R.B))+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
 // (2026-11-27) The readouts are refreshed 12 times a second, mostly to the text they already show, and in a practice match
 // the telemetry panel (off by default), the drill scoreboard (the broadcast scoreboard replaces it) and the drill panel are
-// hidden: a value is
-// written only when it differs from what the element shows, and a hidden panel is skipped. A ResizeObserver tracks the two
-// panels (no layout reads in the frame) and refreshes one the moment it shows.
+// hidden: a value is written only when it differs from what the element shows, and a hidden panel is skipped. A
+// ResizeObserver tracks the three panels (no layout reads in the frame) and refreshes one the moment it shows.
 const HUDV={tele:true,score:true,drill:true};
 const hudTxt=(id,v)=>{const e=$(id);v=v==null?'':String(v);if(e&&e.textContent!==v)e.textContent=v;};
 const hudHtm=(id,v)=>{const e=$(id);if(e&&(e.__hv!==v||e.__hn!==e.firstChild)){e.innerHTML=v;e.__hv=v;e.__hn=e.firstChild;}};

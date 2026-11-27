@@ -34,12 +34,13 @@ ok(perS<=60,'few DOM changes per second while driving: '+perS+' (about 205 befor
 await page.keyboard.down('KeyW');await page.waitForTimeout(600);
 // the readouts refresh every 80 ms: compare with the speed at the HUD's latest refresh (recorded by a wrapper), not the live one
 await page.evaluate(()=>{window.__rec={n:0,sp:null};const base=updateHud;updateHud=function(now){const l=lastHud;base(now);if(lastHud!==l){__rec.n++;__rec.sp=Math.hypot(player.vx,player.vy).toFixed(2);}};});
-const on=await page.evaluate(()=>new Promise(res=>{const n0=__rec.n,hidden=$('tSpeed').firstChild?.textContent;S.hudTele=true;applyHud();
+// (a marker text in the hidden panel: the refresh must replace it with the recorded speed, whatever the robot's speed)
+const on=await page.evaluate(()=>new Promise(res=>{const n0=__rec.n,hidden=$('tSpeed').firstChild?.textContent;$('tSpeed').textContent='marker';S.hudTele=true;applyHud();
   requestAnimationFrame(()=>requestAnimationFrame(()=>res({hidden,shown:$('tSpeed').firstChild?.textContent,rec:__rec.sp,writes:__rec.n-n0,vis:$('tele').getClientRects().length>0})));}));
-await page.waitForTimeout(700);const later=await page.evaluate(()=>({shown:$('tSpeed').firstChild?.textContent,rec:__rec.sp}));await page.keyboard.up('KeyW');await page.waitForTimeout(400);
+await page.waitForTimeout(700);const later=await page.evaluate(()=>({shown:$('tSpeed').firstChild?.textContent,rec:__rec.sp,writes:__rec.n}));await page.keyboard.up('KeyW');await page.waitForTimeout(400);
 console.log('telemetry on',JSON.stringify({on,later}));
-ok(on.vis&&on.writes>0&&on.shown===on.rec&&+on.rec>0.3,'telemetry shows the current speed on its first frames ('+on.shown+' m/s; it said '+on.hidden+' while hidden)');
-ok(later.shown===later.rec&&later.shown!==on.shown,'and keeps following it ('+later.shown+' m/s)');
+ok(on.vis&&on.writes>0&&on.shown===on.rec&&on.shown!=='marker','telemetry shows the current speed on its first frames ('+on.shown+' m/s; it said '+on.hidden+' while hidden)');
+ok(later.shown===later.rec&&later.writes>=on.writes+3,'and keeps following it ('+later.shown+' m/s)');
 // 3. a drill with the info panel on
 const d=await page.evaluate(()=>new Promise(res=>{S.hudInfo=true;applyHud();if(match.on)$('b-match').click();setMode('targets');requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>
   res({score:$('score').getClientRects().length>0,mode:$('modeLbl').textContent,l:$('scoreL').textContent,drill:$('drill').getClientRects().length>0,h2:$('drill').querySelector('h2')?.textContent}))));}));

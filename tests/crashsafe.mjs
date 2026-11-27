@@ -34,10 +34,14 @@ const state=page=>page.evaluate(()=>({gfx:GFXL,cap:S._gfxCap||null,events:diagEv
   ok(after.cap&&['potato','low','medium'].indexOf(after.cap)===['potato','low','medium','high'].indexOf(before.gfx)-1&&after.gfx===after.cap,'Auto graphics one level lower and capped ('+before.gfx+' -> '+after.gfx+', cap '+after.cap+')');
   ok(after.events.includes('3d-lost')&&after.events.includes('3d-back'),'the loss and the restore are recorded');
   // 2. the page crashes in a match; the driver reloads the same tab
-  await page.evaluate(()=>{S.gfx='auto';delete S._gfxCap;gfxApply('high');saveS();runMark();});await page.waitForTimeout(500);
   // a crash, as the next page in this tab sees it: the run record stays behind (a crashed page never runs pagehide).
   // (Playwright cannot use a page again after a real renderer crash; Chrome keeps the tab's sessionStorage over one.)
+  // The record's removal is blocked before it is written, and it is written while the page is visible (the page clears
+  // it, by design, when it goes to the background): in one full-suite run the reloaded page found no record.
   await page.evaluate(()=>{const k=RUN_KEY,rm=localStorage.removeItem.bind(localStorage);localStorage.removeItem=x=>{if(x!==k)rm(x);};});
+  await page.waitForFunction(()=>document.visibilityState==='visible',null,{timeout:30000});
+  const marked=await page.evaluate(()=>{S.gfx='auto';delete S._gfxCap;gfxApply('high');saveS();runMark();return {vis:document.visibilityState,rec:localStorage.getItem(RUN_KEY)};});
+  await page.waitForTimeout(500);ok(!!marked.rec&&/in a match/.test(marked.rec),'the run record is written before the reload ('+marked.vis+', '+String(marked.rec).slice(0,80)+')');
   await page.reload({waitUntil:'load',timeout:120000});await ready(page);await page.waitForTimeout(1500);
   const re=await page.evaluate(()=>({gfx:GFXL,cap:S._gfxCap||null,toast:document.getElementById('toast').textContent,stopped:diagEvents().filter(e=>e.k==='stopped').map(e=>e.m)}));
   console.log('after a crash',JSON.stringify(re));
