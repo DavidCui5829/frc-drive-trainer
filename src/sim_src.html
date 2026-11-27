@@ -6259,41 +6259,54 @@ function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?
   if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),online=!!SPLIT?.online,me=online?R.A.id===ONL.me:R.A.me,them=online?R.B.id===ONL.me:R.B.me,name=r=>esc(online?(ONL.roster.find(c=>c.id===r.id)?.name||'Driver'):(r.who||'Driver'));
   el.className='hud panel'+(me?' me':'');
   el.innerHTML=(me?'You are pinning':them?'Pinned':name(R.A)+' pinning '+name(R.B))+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
+// (2026-11-27) The readouts are refreshed 12 times a second, mostly to the text they already show, and in a practice match
+// the telemetry panel (off by default), the drill scoreboard (the broadcast scoreboard replaces it) and the drill panel are
+// hidden: a value is
+// written only when it differs from what the element shows, and a hidden panel is skipped. A ResizeObserver tracks the two
+// panels (no layout reads in the frame) and refreshes one the moment it shows.
+const HUDV={tele:true,score:true,drill:true};
+const hudTxt=(id,v)=>{const e=$(id);v=v==null?'':String(v);if(e&&e.textContent!==v)e.textContent=v;};
+const hudHtm=(id,v)=>{const e=$(id);if(e&&(e.__hv!==v||e.__hn!==e.firstChild)){e.innerHTML=v;e.__hv=v;e.__hn=e.firstChild;}};
+const hudCss=(e,k,v)=>{if(e&&e.style[k]!==v)e.style[k]=v;};
+if(window.ResizeObserver){const ro=new ResizeObserver(es=>{let shown=false;for(const x of es){const v=x.contentRect.width>0||x.contentRect.height>0;if(v&&!HUDV[x.target.id])shown=true;HUDV[x.target.id]=v;}
+  if(shown){lastHud=0;updateHud(performance.now());}});for(const id of ['tele','score','drill'])ro.observe($(id));}
 function updateHud(now){pinHud();
-  fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
+  fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;if(HUDV.tele)hudTxt('tFps',f.toFixed(0));}
   if(now-lastHud<80)return;lastHud=now;
-  const sp=Math.hypot(player.vx,player.vy);
-  $('tSpeed').innerHTML=sp.toFixed(2)+'<small>m/s · '+(sp*3.281).toFixed(1)+' ft/s</small>';
-  let hd=wrapPi(player.th-(S.alliance==='red'?Math.PI:0))*180/Math.PI;$('tHead').textContent=hd.toFixed(0)+'°';
-  $('tVolt').textContent=battery.V.toFixed(2)+' V';
-  const vf=$('vfill');vf.style.transform=`scaleX(${clamp((battery.V-6)/6.8,0,1)})`;vf.style.background=battery.V<7.5?'var(--bad)':battery.V<9.5?'var(--warn)':'var(--ok)';
-  $('tAmp').textContent=battery.Isum.toFixed(0)+' A';
-  $('tRot').textContent=player.w.toFixed(2)+' rad/s';
   const full=!!S.teleDetail;document.body.classList.toggle('tele-full',full);
+  if(HUDV.tele){const sp=Math.hypot(player.vx,player.vy);
+  hudHtm('tSpeed',sp.toFixed(2)+'<small>m/s · '+(sp*3.281).toFixed(1)+' ft/s</small>');
+  let hd=wrapPi(player.th-(S.alliance==='red'?Math.PI:0))*180/Math.PI;hudTxt('tHead',hd.toFixed(0)+'°');
+  hudTxt('tVolt',battery.V.toFixed(2)+' V');
+  const vf=$('vfill');hudCss(vf,'transform',`scaleX(${clamp((battery.V-6)/6.8,0,1)})`);hudCss(vf,'background',battery.V<7.5?'var(--bad)':battery.V<9.5?'var(--warn)':'var(--ok)');
+  hudTxt('tAmp',battery.Isum.toFixed(0)+' A');
+  hudTxt('tRot',player.w.toFixed(2)+' rad/s');
   const flags=[];if(full||!S.fieldCentric)flags.push(S.fieldCentric?'<span class="chip">Field-centric</span>':'<span class="chip warn">Robot-centric</span>');
   if(battery.brown)flags.push('<span class="chip bad">Brownout</span>');
   if(full&&simTime-player.contact<0.4)flags.push('<span class="chip warn">Contact</span>');
   let slip=false;for(const md of player.mods)if(Math.hypot(md.fl,md.ft)>=dtOf(player).mu*player.m*GRAV/4*0.86-1)slip=true;if(slip&&full)flags.push('<span class="chip warn">Wheel slip</span>');
   if(stick.a)flags.push('<span class="chip">X-brake</span>');
   if(S.pro&&full)flags.push('<span class="chip ok">Pro sim</span>');
-  $('tFlags').innerHTML=flags.join('');
-  if(full)drawModView();
+  hudHtm('tFlags',flags.join(''));
+  if(full)drawModView();}
   // pad status
   const pe=$('pad');pe.classList.toggle('on',pad.on);
-  $('padTxt').textContent=pad.blocked?'Controller blocked in this window — open the standalone link':pad.on?(pad.id.slice(0,38)||'Controller connected'):'No controller — press any button on it';
+  hudTxt('padTxt',pad.blocked?'Controller blocked in this window — open the standalone link':pad.on?(pad.id.slice(0,38)||'Controller connected'):'No controller — press any button on it');
   // scoreboard
   updateBcast();
-  $('teamName').textContent=(RP&&RP.team)||S.team||'5829';
-  const l=document.querySelector('#score .side.l');l.style.background=S.alliance==='red'?'var(--red)':'var(--blue)';
-  if(match.on){$('clock').textContent=fmtClock(match.t);}
-  if(mode==='free'){if(!match.on)$('clock').textContent='0:00';{const ph=hubPhase();$('modeLbl').textContent=match.on?(match.over?'Match over':(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive';$('modeLbl').style.color=match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'';}if(FM==='rebuilt'){$('scoreL').textContent=String(GAME.score[ownAl()]);$('scoreR').textContent=hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']);$('scoreRLbl').textContent=hasMech()?'fuel in robot':'other alliance';}else{$('scoreL').textContent=balls.length?String(countPiecesInZone()):'0';$('scoreR').textContent='—';$('scoreRLbl').textContent=balls.length?'pieces in hubs':'';}}
-  else if(mode==='targets'){const T=targetState;if(!match.on)$('clock').textContent=fmtClock(T.t,true);$('modeLbl').textContent='Target drill';$('scoreL').textContent=T.i+'/'+(T.list.length||10);$('scoreR').textContent=BEST.targets!==null?BEST.targets.toFixed(2):'—';$('scoreRLbl').textContent='Best s/tgt';}
-  else if(mode==='aim'){const A=aimState;if(!match.on)$('clock').textContent=fmtClock(A.t,true);$('modeLbl').textContent='Aim on the move';$('scoreL').textContent=A.i+'/16';$('scoreR').textContent=A.moveT>0?(100*A.aimT/A.moveT).toFixed(0)+'%':'—';$('scoreRLbl').textContent='aimed';}
-  else if(mode==='snaps'){const N=snapState;if(!match.on)$('clock').textContent=fmtClock(N.tt,true);$('modeLbl').textContent='Heading snaps';$('scoreL').textContent=N.i+'/12';$('scoreR').textContent=BEST.snaps!=null?BEST.snaps.toFixed(2):'—';$('scoreRLbl').textContent='Best s/snap';}
-  else if(mode==='cycles'){const C=cycleState;if(!match.on)$('clock').textContent=fmtClock(C?C.ct:0,true);$('modeLbl').textContent=C&&C.matchMode?'Match cycles':'Cycles';$('scoreL').textContent=C?String(C.n):'0';$('scoreR').textContent=BEST.cycles!=null?BEST.cycles.toFixed(2):'—';$('scoreRLbl').textContent='Best s/cycle';}
-  else if(mode==='calls'){const Q=callState;if(!match.on)$('clock').textContent=fmtClock(Q&&Q.cur?Q.cur.t:0,true);$('modeLbl').textContent='Coach calls';$('scoreL').textContent=(Q?Q.i:0)+'/10';$('scoreR').textContent=BEST.calls!=null?BEST.calls.toFixed(2):'—';$('scoreRLbl').textContent='Best s/call';}
-  else{const G=gateState;if(!match.on)$('clock').textContent=fmtClock(G.t+G.penalty,true);$('modeLbl').textContent='Gate laps';$('scoreL').textContent=(G.running?G.i:0)+'/'+GATES.length;$('scoreR').textContent=BEST.gates!==null?BEST.gates.toFixed(2):'—';$('scoreRLbl').textContent='Best lap';}
-  drawDrill();
+  if(HUDV.score){
+  hudTxt('teamName',(RP&&RP.team)||S.team||'5829');
+  hudCss(document.querySelector('#score .side.l'),'background',S.alliance==='red'?'var(--red)':'var(--blue)');
+  if(match.on){hudTxt('clock',fmtClock(match.t));}
+  if(mode==='free'){if(!match.on)hudTxt('clock','0:00');{const ph=hubPhase();hudTxt('modeLbl',match.on?(match.over?'Match over':(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive');hudCss($('modeLbl'),'color',match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'');}if(FM==='rebuilt'){hudTxt('scoreL',String(GAME.score[ownAl()]));hudTxt('scoreR',hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']));hudTxt('scoreRLbl',hasMech()?'fuel in robot':'other alliance');}else{hudTxt('scoreL',balls.length?String(countPiecesInZone()):'0');hudTxt('scoreR','—');hudTxt('scoreRLbl',balls.length?'pieces in hubs':'');}}
+  else if(mode==='targets'){const T=targetState;if(!match.on)hudTxt('clock',fmtClock(T.t,true));hudTxt('modeLbl','Target drill');hudTxt('scoreL',T.i+'/'+(T.list.length||10));hudTxt('scoreR',BEST.targets!==null?BEST.targets.toFixed(2):'—');hudTxt('scoreRLbl','Best s/tgt');}
+  else if(mode==='aim'){const A=aimState;if(!match.on)hudTxt('clock',fmtClock(A.t,true));hudTxt('modeLbl','Aim on the move');hudTxt('scoreL',A.i+'/16');hudTxt('scoreR',A.moveT>0?(100*A.aimT/A.moveT).toFixed(0)+'%':'—');hudTxt('scoreRLbl','aimed');}
+  else if(mode==='snaps'){const N=snapState;if(!match.on)hudTxt('clock',fmtClock(N.tt,true));hudTxt('modeLbl','Heading snaps');hudTxt('scoreL',N.i+'/12');hudTxt('scoreR',BEST.snaps!=null?BEST.snaps.toFixed(2):'—');hudTxt('scoreRLbl','Best s/snap');}
+  else if(mode==='cycles'){const C=cycleState;if(!match.on)hudTxt('clock',fmtClock(C?C.ct:0,true));hudTxt('modeLbl',C&&C.matchMode?'Match cycles':'Cycles');hudTxt('scoreL',C?String(C.n):'0');hudTxt('scoreR',BEST.cycles!=null?BEST.cycles.toFixed(2):'—');hudTxt('scoreRLbl','Best s/cycle');}
+  else if(mode==='calls'){const Q=callState;if(!match.on)hudTxt('clock',fmtClock(Q&&Q.cur?Q.cur.t:0,true));hudTxt('modeLbl','Coach calls');hudTxt('scoreL',(Q?Q.i:0)+'/10');hudTxt('scoreR',BEST.calls!=null?BEST.calls.toFixed(2):'—');hudTxt('scoreRLbl','Best s/call');}
+  else{const G=gateState;if(!match.on)hudTxt('clock',fmtClock(G.t+G.penalty,true));hudTxt('modeLbl','Gate laps');hudTxt('scoreL',(G.running?G.i:0)+'/'+GATES.length);hudTxt('scoreR',BEST.gates!==null?BEST.gates.toFixed(2):'—');hudTxt('scoreRLbl','Best lap');}
+  }
+  if(HUDV.drill)drawDrill();
 }
 function countPiecesInZone(){if(FM==='rebuilt')return GAME.score[ownAl()];let n=0;for(const o of balls)for(const h of HUBS)if(Math.hypot(o.x-h.x,o.y-h.y)<HEX_R+0.45)n++;return n;}
 let BCK='';
@@ -6301,10 +6314,10 @@ function updateBcast(){const on=FM==='rebuilt'&&mode==='free';document.body.clas
   const ph=hubPhase(),t=match.on?(match.phase==='post'||match.over?0:Math.max(0,match.t)):0,me=String((RP&&RP.team)||S.team||'5829');
   const phase=!match.on?'Free drive':match.over?'Final':match.phase==='post'?'Final scoring':match.phase==='delay'?'Auto scoring':match.phase==='auto'?'Auto':ph.idx===1?'Transition':ph.idx===6?'End game':ph.label+' · 0:'+String(Math.ceil(ph.left)).padStart(2,'0');
   const k=[t|0,phase,GAME.score.blue,GAME.score.red,GAME.fuel.blue,GAME.fuel.red,ph.active.blue,ph.active.red,hubLightMode('blue'),hubLightMode('red'),match.on,S.alliance,S.station,me,SPLIT?SPLIT.c.map(c=>c.S.alliance+c.S.station).join(','):''].join('|');if(k===BCK)return;BCK=k;
-  $('bcTitle').textContent=match.on?(match.over?'Practice Match · Final':'Practice Match'):'Free Drive';$('bcClock').textContent=fmtClock(Math.ceil(t));{const el=$('bcPhase'),sh=match.on&&!match.over&&match.phase==='teleop'&&ph.idx>1&&ph.idx<6,live=sh?(ph.active.blue?'b':'r'):'';el.textContent=phase;el.className=live||(match.on&&!match.over&&match.phase==='teleop'&&ph.idx===6?'e':'');el.classList.toggle('warn',sh&&ph.left<=5);}
-  $('bcScB').textContent=GAME.score.blue;$('bcScR').textContent=GAME.score.red;$('bcHubB').textContent=GAME.fuel.blue;$('bcHubR').textContent=GAME.fuel.red;
+  hudTxt('bcTitle',match.on?(match.over?'Practice Match · Final':'Practice Match'):'Free Drive');hudTxt('bcClock',fmtClock(Math.ceil(t)));{const el=$('bcPhase'),sh=match.on&&!match.over&&match.phase==='teleop'&&ph.idx>1&&ph.idx<6,live=sh?(ph.active.blue?'b':'r'):'';hudTxt('bcPhase',phase);const cls=(live||(match.on&&!match.over&&match.phase==='teleop'&&ph.idx===6?'e':''))+(sh&&ph.left<=5?' warn':'');if(el.className!==cls.trim())el.className=cls.trim();}
+  hudTxt('bcScB',GAME.score.blue);hudTxt('bcScR',GAME.score.red);hudTxt('bcHubB',GAME.fuel.blue);hudTxt('bcHubR',GAME.fuel.red);
   for(const al of ['blue','red']){const el=$(al==='blue'?'bcArrB':'bcArrR'),m=hubLightMode(al);el.classList.toggle('on',match.on&&ph.active[al]&&!match.over);el.classList.toggle('warn',m==='pulse');
-    $(al==='blue'?'bcTeamsB':'bcTeamsR').innerHTML=allianceTeams(al).map(n=>`<span class="${n?'me':''}">${n}</span>`).join('');}}
+    hudHtm(al==='blue'?'bcTeamsB':'bcTeamsR',allianceTeams(al).map(n=>`<span class="${n?'me':''}">${n}</span>`).join(''));}}
 function fmtClock(t,dec){if(dec)return t<60?t.toFixed(2):Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0');const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0');}
 function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':RP.kind!=='none'?esc(RP.name||'Imported robot'):'MK5n drive base (no mechanisms)';
   let tip='';if(RP.kind==='turret')tip='Hold Space (RT) anywhere: in your alliance zone the turret, hood and flywheel aim at the hub (1 to 8 m tables); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
