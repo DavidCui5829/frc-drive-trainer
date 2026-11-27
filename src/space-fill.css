@@ -148,3 +148,17 @@
   #menu #scr-rimport #riPanel>#builderIntake:not([hidden]){margin-top:auto}
   #menu #scr-rimport #riPanel:has(#builderIntake:not([hidden]))>:last-child{margin-bottom:auto}
 }
+
+/* ---- Leaderboard: more scores on screen (at 1366x768 the filters and 72 px rows left room for three) ----
+   the board and robot choices share a line where they fit, the rows are compact (medal colours kept), the column heads stay
+   in view while the list scrolls; with a mouse the choice buttons are 34 px tall (touch keeps 44 px) */
+#menu #scr-leader.mscr.scene-panel .lbwrap{display:flex;flex-wrap:wrap;align-items:center;column-gap:18px;padding:12px 16px}
+#menu #scr-leader.mscr.scene-panel .lbwrap>*{flex:1 1 100%;min-width:0}
+#menu #scr-leader.mscr.scene-panel .lbwrap>#lbBoards{flex:0 1 auto;margin:0 0 8px}
+#menu #scr-leader.mscr.scene-panel .lbwrap>#lbRobots{flex:1 1 auto;margin:0 0 8px;padding-top:0;border-top:0}
+#menu #scr-leader.mscr.scene-panel .lbme{margin:4px 0 6px}
+#menu #scr-leader.mscr.scene-panel .lbt th{position:sticky;top:-12px;z-index:1;background:#24262a}
+#menu #scr-leader.mscr.scene-panel .lbt th,#menu #scr-leader.mscr.scene-panel .lbt tr:not(.empty) td{padding-top:7px!important;padding-bottom:7px!important}   /* panel-motion.css pads them 16 px !important */
+#menu #scr-leader.mscr.scene-panel .lbrep{padding:0 8px;font-size:12px;line-height:18px;vertical-align:middle;margin-block:-3px}   /* the same row height with or without a replay */
+@media(pointer:fine){#menu #scr-leader.mscr.scene-panel .mseg2 button{min-height:34px;padding:6px 12px}}
+@media(pointer:coarse){#menu #scr-leader.mscr.scene-panel .lbrep{line-height:30px;margin-block:-8px}}   /* a finger-sized replay button on touch screens, in the same row height */
