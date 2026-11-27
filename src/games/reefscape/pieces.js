@@ -89,7 +89,9 @@ function reefStep(dt){
     if(p.st==='air'){p.vz-=PIECE_G*dt;}
     const dk=isA?REEF_DK.a:REEF_DK.c;p.vx*=dk;p.vy*=dk;p.vz*=dk;
     const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-    // scored in flight (branch, NET, PROCESSOR): before the ground and walls, which would bounce it back out
+    // scored in flight (branch, NET, PROCESSOR): before the ground and walls, which would bounce it back out; a flying
+    // ALGAE first meets the BARGE's frame (scoring.js)
+    if(p.st==='air'&&isA)reefBargeFrame(p);
     if(p.st==='air'&&reefScoreFree(p,i))continue;
     if(p.st==='air'&&!isA&&reefSlideCatch(p,i))continue;   // one end dropped on a branch tip: it slides down onto it
     const mouth=isA&&reefProcMouth(p);   // an ALGAE going into a PROCESSOR passes the guardrail line

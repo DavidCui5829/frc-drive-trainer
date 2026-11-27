@@ -75,6 +75,12 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  eState:{stow_front:0.10,stow_back:0.10,front_back:0.20,stow_L1:0.05},  // m of travel inside the effector [placeholder]
  release:{coralReef:3.333,coralL1Vert:1.333,coralTrough:0.667,algae:2.667},   // m/s exit speeds (MoSim's 5 / 2 / 1 / 4 N*s on its 1.5 kg pieces)
  placeGate:'pose',                       // the code releases once the arm is at its setpoint (no timed delay)
+ // net shot (AS4): the code runs the top roller at +12 V as soon as the score starts, while the extension goes from
+ // NET_ALGAE_PREP 35 in to NET_ALGAE 40.5 in, so the ball leaves mid-stroke (u: at half the move, where the trapezoidal
+ // profile is fastest, about 1.2 m/s up) with the roller's push v [estimate: the code has no roller gearing or diameter;
+ // MoSim's 4 N*s on 1.5 kg], out of the effector along the line from the wrist pivot to the ball (70 deg up), toward the
+ // side that faces the net (the code snaps the heading to 0 or 180 deg, whichever is nearer)
+ netShot:{v:2.667,u:0.5},
  placeTiming:{bargeWait:0,l4BackAfter:0.05,rollerMax:0.5},              // s (MoSim waited 0.075 s at the net)
  driveMul:{barge:0.4},                   // translation: the code drives at 0.4x at the net and 0x once climbed (MoSim: net 0.8, climb 0.5)
  station:{dropDist:1.35,interval:2.0,strength:3.333,var:0.667,rotVar:0.1,vertical:true,maxXOff:0.8},   // strength/var: m/s down the chute
@@ -129,16 +135,26 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
   groundAlgae:[207.15,0,0],                                     // CAD Algae Ground Intake (block 62.85)
   barge:[124.25,0,53.25],bargePlace:[124.25,0,53.25],           // CAD Net Scoring (block 145.75, carriage 1.353 m)
   lowAlgaeB:[180,0,14.8],highAlgaeB:[180,0,30.7],               // derived: arm level to the rear, the held algae (0.709 m down the arm: at the algae poses it sits out on the wheels, RA29) at the reef algae height
-  algaeStow:[90,0,1.6],stackAlgae:[195,0,7],processor:[195,0,2]},   // MoSim 4414 (arm 180 / 75 / 75 deg, 1.6 / 7 / 2 in)
- // poses reached over the rear: their hold point (and release direction) is the front one mirrored. Reef algae and the
- // net exist only over the rear (no forward pose in the CAD), so those keep the rear side whichever way the robot faces.
+  algaeStow:[90,0,1.6],stackAlgae:[195,0,7],processor:[195,0,2],   // MoSim 4414 (arm 180 / 75 / 75 deg, 1.6 / 7 / 2 in)
+  // front algae poses (luq, AS1): the rear ones mirrored (arm 180 - a, same carriage), checked against the CAD meshes
+  // (NOTES section 9). The net and reef algae mirror as they are (the intake folded up first, as for forward coral). The
+  // mirrored processor (-15 deg, 2 in) puts the gripper into the folded intake's ramp, or the ball onto the deployed
+  // intake's star wheels, so the front processor holds the arm level over the deployed intake (carriage 0: ball centre
+  // 0.533 m, inside the opening's 0.583 m limit); the front mark pose mirrors with the intake deployed (folded, the gripper
+  // hits it). No front ground algae: the arm meets the intake whether folded or deployed (the rear pose stays).
+  lowAlgaeF:[0,0,14.8],highAlgaeF:[0,0,30.7],bargeF:[55.75,0,53.25],bargePlaceF:[55.75,0,53.25],
+  processorF:[0,0,0],stackAlgaeF:[-15,0,7]},
+ // poses reached over the rear: their hold point (and release direction) is the front one mirrored. The algae scoring
+ // and reef algae poses come in both sides (front: the F names); the side follows the heading (ss.as, AS2).
  rear:{l1Trough:1,l1Vert:1,groundAlgae:1,processor:1,stackAlgae:1,barge:1,bargePlace:1},
- bargeSide:-1,
  // L3 forward (NOTES section 7): swinging the arm through the front at carriage rise 0.45-0.58 m hits the e-chain mount
  // on stage 0, and with the arm forward the carriage must not pass 0.46-0.49 m. So the arm swings forward only above
  // 0.58 m (raise first with the arm held, swing, then lower) and comes back the same way. fwd: arm angles below this
  // are "forward"; safe: where the arm waits while the carriage passes the band; heights in metres of carriage rise.
- guard:{fwd:75,safe:110,swing:[0.45,0.58],hold:[0.46,0.49],over:0.60,tol:2},
+ // low (AS1, CAD meshes, NOTES section 9): a forward arm below 36 deg needs the carriage at 0.254 m (10 in) or more with
+ // the intake folded (level, it clears the folded intake's wheels from 9 in), below -8 deg 0.14 m with it deployed (the
+ // ball at -15 deg clears the star wheels from 5 in)
+ guard:{fwd:75,safe:110,swing:[0.45,0.58],hold:[0.46,0.49],over:0.60,tol:2,low:{fold:[36,0.254],down:[-8,0.14]}},
  placeGate:'pose',                         // MoSim 4414: a piece is released only once the joints are at the place pose
  // luq 2026-11-26: Stow is only the starting configuration (match start, reset, robot swap, with the intake folded up);
  // from the driver's first input on, every return to stow (Stow, letting go of Intake, after placing) goes to the cradle
@@ -155,7 +171,8 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // Redone 2026-11-26 (RA18) with luq's 18.335718 deg bicep travel and the intake's centre of mass pointing forward-down
  // when deployed (36 deg below level: the pivot D sits 0.31 m up, the deployed roller at the floor 0.34 m ahead), so
  // gravity helps the slapdown once the intake tips over the top: four-bar + X44 model -> 0.240 s up, 0.211 s down.
- fold:{up:[1563,9530],down:[2114,12025]},
+ // keepDown (AS1): forward poses that need the intake deployed (the arm reaches low over it); the arm waits back until it is
+ fold:{up:[1563,9530],down:[2114,12025],keepDown:{processorF:1,stackAlgaeF:1}},
  // coral capture zone: 0.30 m deep from the bumper to past the floating roller, 0.60 m wide (its 5 in 30A star wheels span
  // y +-0.324 m): the soft 30A wheels (mu about 1.0-1.2 on PVC, an estimate; no published 30A-on-PVC figure was found) grip
  // a coral touching any of them, off-centre or at an angle (no angle check: the pull turns it to the gripper), and give a
@@ -173,6 +190,11 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  stateSpeed:{coral:25,coralL1:10,algae:30},
  eState:{stow_front:0,stow_back:0,front_back:0,stow_L1:0},            // the gripper holds the coral where it scores it
  release:{coralReef:3.333,coralL1Vert:1.333,coralTrough:0.667,algae:2.667},  // m/s, as 2910 (the scoring was tuned on these)
+ // net shot (AS4): at the net pose the gripper's two 3 in 30A flex wheels, which pinch the ball from both sides, drive it
+ // off the end of the arm (along the arm, 55.75 deg up toward the net). CAD drive train: Kraken X44 (7758 rpm free) 12t ->
+ // 18t belt, 14t -> 50t gears, 15t -> 30t and 15t -> 30t belts = 21.43:1, so the wheels' surface runs 1.44 m/s at free
+ // speed (the ball's exit speed, an upper bound); u: released at the pose (MoSim waits 0.075 s, bargeWait)
+ netShot:{v:1.44,u:0.98},
  placeTiming:{bargeWait:0.075,l4BackAfter:0.05,rollerMax:0.5},
  driveMul:{barge:0.6},                                                 // MoSim 4414: x 0.6 at the net
  station:{dropDist:1.35,interval:2.0,strength:3.333,var:0.667,rotVar:0.1,vertical:true,maxXOff:0.8},   // strength/var: m/s down the chute
@@ -197,7 +219,8 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // 0.324 m slot (rear stop x -0.159, front mount 0.165) for the 0.3016 m coral, so +-0.011 m (measured from the CAD
  // export; the CAD has no coral of its own).
  kin:{kind:'elevator',pivot:[0,0.5334],seat:0.475,algae:0.621,algaeReach:0.709,
-   algaeOut:{groundAlgae:1,stackAlgae:1,processor:1,lowAlgaeB:1,highAlgaeB:1,barge:1,bargePlace:1},armRest:110,fold:137.75,
+   algaeOut:{groundAlgae:1,stackAlgae:1,processor:1,lowAlgaeB:1,highAlgaeB:1,barge:1,bargePlace:1,
+     lowAlgaeF:1,highAlgaeF:1,bargeF:1,bargePlaceF:1,processorF:1,stackAlgaeF:1},armRest:110,fold:137.75,
    bar:{A:[0.189,0.148],B:[0.197,0.294],C:[0.319,0.330],D:[0.2996,0.3141]},table:{groundCoral:1,stationCoral:1},
    coralOff:0.003}}};
 const REEF_ROSTER=['2910r','9128r','mk5n'];

@@ -202,6 +202,47 @@ Measured from `9128_default_bumpers.glb` (robot frame, intake deployed, arm at t
   y +-0.086, 0.506 m down the arm, radius 0.038). A carried algae is held with its surface on the notch bottom: 0.621 m
   down the arm; at the algae poses it sits on the wheels at the CAD's 0.709 (decisions RA25, RA29).
 
+## 9. Front algae poses and the net shot (added 2026-11-27)
+
+luq: front algae poses, "just mirrored of the rear one". Checked like section 7: real meshes of
+`9128_default_bumpers.glb` posed with the kinematics, the held algae as a 0.2032 m sphere out on the gripper wheels
+(0.709 m down the arm), exact triangle distances from the arm, gripper and ball to the intake (folded or deployed),
+bumpers, frame, indexer and elevator stages 0 / 1 (string and e-chain left out, as in section 7; the e-chain band is the
+joint guard's). Profile arm angle a (0 forward level, + up) = 270 - block. "19.1 mm" below is the arm mount to the stage 1
+tube, the same at every arm angle and in the existing rear poses. Script: `alg_check.mjs` (session scratchpad, `robots/`).
+
+| Pose (profile arm deg, carriage in) | Intake | Closest (arm / ball) | Result |
+|---|---|---|---|
+| Low reef algae front (0, 14.8) | folded | 19.1 mm / > 60 mm | clear, mirror kept |
+| High reef algae front (0, 30.7) | folded | 19.1 mm / > 60 mm | clear, mirror kept |
+| Net front (55.75, 53.25) | folded | > 60 mm / > 60 mm | clear, mirror kept |
+| Processor front, mirrored (-15, 2) | folded | **gripper into the intake ramp** | contact |
+| Processor front, mirrored (-15, 2) | deployed | 14.7 mm / **ball on the 5 in star wheels** | contact |
+| Processor front, arm level (0, 0 and 1) | deployed | 19.1 mm / > 60 mm | clear: used (ball centre 0.533 m, inside the opening's 0.583 m limit) |
+| Mark algae front, mirrored (-15, 7) | folded | **gripper onto a 2 in flex wheel** | contact |
+| Mark algae front, mirrored (-15, 7) | deployed | 19.1 mm / 54.9 mm | clear: used, intake deployed |
+| Ground algae front, mirrored (-27.15, 0) | folded | **arm shaft into a 4 in star wheel**; ball 2 mm from the bumper foam | contact |
+| Ground algae front, mirrored (-27.15, 0) | deployed | **arm plate and ball on the 5 in star wheels** | contact: no front ground algae |
+
+Swings (5 deg steps, arm + ball): 90 -> 0 at 14.8 in folded clear; 90 -> 0 at 1 in deployed clear; 90 -> -15 at 7 in
+deployed clear (at 1.6 in the ball meets the star wheels at -15); 195 -> 0 at 1 in deployed (processor rear <-> front)
+clear; 180 -> 0 at 14.8 in folded (reef algae rear <-> front) clear; 124.25 -> 55.75 at 53.25 in folded (net rear <->
+front) clear, 54.2 mm (the arm's Kraken X44 to the stage 1 brace). With the intake folded a low forward arm hits it: at
+1.6 in every angle from 35 down to 0 deg touches (the arm tube on the 5 in star wheel). Keep-outs from height scans:
+level (0 deg) touches the folded intake's 2 in flex wheel up to 8 in of carriage and clears from 9 in; 30 deg clears from
+4 in; with the intake deployed, -15 deg clears from 5 in (ball 21 mm from the star wheels), -10 deg at 2 in and -5 deg at
+1 in clear. The profile's `guard.low` keeps a forward arm below 36 deg at >= 10 in folded, below -8 deg at >= 5.5 in
+deployed.
+
+Gripper drive (for the net shot), from the part names and positions in the end effector: a Kraken X44 on the far side
+of the pivot (0.129 m) with a 12t pulley, a 210T 5 mm belt down the arm to an 18t pulley (0.354 m; centre distance from
+the belt length 0.487 m, matching 0.129 + 0.354) on a shaft with a 14t gear, two meshing 50t gears (0.389 m, y +-0.032:
+0.064 m apart = their pitch diameter, so they counter-rotate the two sides), 15t pulleys -> 50T belts -> compound 30T /
+15T idlers (0.436 m) -> 50T belts -> 30t pulleys on the wheel shafts (0.506 m, y +-0.086) with two 3 in 30A flex wheels
+each. Ratio 18/12 x 50/14 x 30/15 x 30/15 = 21.43:1; at the X44's free 7758 rpm the wheels turn 362 rpm, a 1.44 m/s
+surface speed. The shafts are perpendicular to the side plates (the arm-y plane), so the wheels pinch the ball from both
+sides and drive it along the arm.
+
 ## Uncertainties
 
 - Elevator zero: the mesh is taken as Stow (Stage 1 = -0.375 in) because the carriage sits on the bottom of stage 1
