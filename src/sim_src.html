@@ -5653,7 +5653,10 @@ const SHADOW_CELL=0.015,SHADOW_MAT=new THREE.MeshBasicMaterial({color:0}),SHADOW
 // a geometry's shadow copy on a grid of the given cell, made once (the same module or part appears in several robots)
 function shadowCopy(g,cell){let m=SHADOW_COPIES.get(g);if(!m)SHADOW_COPIES.set(g,m=new Map());const k=cell.toPrecision(6);let c=m.get(k);if(c===undefined){c=clusterGeometry(g,cell);m.set(k,c);}return c;}
 function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=pa.count,map=new Map(),cid=new Int32Array(n),sum=[];
-  for(let i=0;i<n;i++){const x=pa.getX(i)/dq,y=pa.getY(i)/dq,z=pa.getZ(i)/dq,k=Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell);
+  // (2026-11-27) a cell as one number, not text (half the time; the same clusters in the same order): each index within
+  // +-65536, so the key is at most 2^51 and exact; a mesh larger than that keeps the text key
+  let big=false;for(let i=0;i<n&&!big;i++){if(Math.abs(pa.getX(i)/dq/cell)>=65535||Math.abs(pa.getY(i)/dq/cell)>=65535||Math.abs(pa.getZ(i)/dq/cell)>=65535)big=true;}
+  for(let i=0;i<n;i++){const x=pa.getX(i)/dq,y=pa.getY(i)/dq,z=pa.getZ(i)/dq,ix=Math.floor(x/cell),iy=Math.floor(y/cell),iz=Math.floor(z/cell),k=big?ix+','+iy+','+iz:((ix+65536)*131072+(iy+65536))*131072+(iz+65536);
     let c=map.get(k);if(c===undefined){c=sum.length/4;map.set(k,c);sum.push(0,0,0,0);}cid[i]=c;sum[c*4]+=x;sum[c*4+1]+=y;sum[c*4+2]+=z;sum[c*4+3]++;}
   const I=g.index?g.index.array:null,nt=I?I.length/3:n/3,out=[],seen=new Set();
   for(let t=0;t<nt;t++){const a=cid[I?I[3*t]:3*t],b=cid[I?I[3*t+1]:3*t+1],c=cid[I?I[3*t+2]:3*t+2];if(a===b||b===c||a===c)continue;
