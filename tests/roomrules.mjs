@@ -15,6 +15,7 @@ await new Promise(ok=>site.listen(8795,'127.0.0.1',ok));
 const SITE='http://127.0.0.1:8795',RELAY='http://127.0.0.1:8796';
 const srv=spawn(process.execPath,['dedicated.mjs'],{cwd:path.join(ROOT,'server'),env:{...process.env,SITE,PORT:'8796',TUNNEL:'0',MAX_ROOMS:'1',TEST_VENDOR:VENDOR,NAME:'Test server'},stdio:['ignore','pipe','pipe']});let srvLog='';srv.stdout.on('data',d=>srvLog+=d);srv.stderr.on('data',d=>srvLog+=d);
 const stop=async c=>{try{srv.kill('SIGTERM');}catch(e){}site.close();process.exit(c);};
+process.on('exit',()=>{try{srv.kill('SIGTERM');}catch(e){}});   // also when the test fails: a server left running keeps its port and fails the next server-room test
 const b=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const R={};const errs=[];
 let roomList=[];const wsOnly=process.argv.includes('--ws-only');
