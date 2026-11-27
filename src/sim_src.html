@@ -7582,7 +7582,7 @@ function netSetFouls(on){if(ONL.role!=='host'||match.on&&!match.over)return;ONL.
 function netKick(id){if(ONL.role!=='host')return;for(const [conn,c] of ONL.conns){if(c.netId!==id||c===SPLIT.c[0]||c.ghost)continue;if(conn._cid){ONL.kicked.add(conn._cid);netRoomSave();}
     try{conn.send({t:'bye',why:'The host removed you from the room.'});}catch(e){}const name=c.name;setTimeout(()=>{try{conn.close();}catch(e){}netHostDrop(conn);},300);toast(name+' was removed from the room');return;}}
 // ---- the server's page for one room ----
-function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;
+function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;pvLoadAll();   // a server room admits any robot at once: it loads the roster up front (robots otherwise load when needed)
   try{sock=new WebSocket(relay);}catch(e){console.error('server relay',e);return;}sock.binaryType='arraybuffer';const conns=new Map();ONL.serverSock=sock;
   sock.onopen=()=>{netBegin('host');const A=SPLIT.c[0];A.ghost=true;A.name=S.driverName||'Server';ONL.code=code;netRoomRestore();spawnPlayer();ctxSave(A);netBgClock(true);closeMenu();netRoster();
     sock.send(JSON.stringify({t:'ready',code}));netServerPeer(code);
