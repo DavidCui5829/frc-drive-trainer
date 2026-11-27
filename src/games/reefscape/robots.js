@@ -56,8 +56,12 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
   // Forwards (68 / 80 / 39.76, 0.06 m past). Before: l2F 38/11.5/11.4, l2B 115/20/0, l3F 51.8/28.5/22.9, l3B 98/10/16,
   // l4B 104.5/-25/42.5 (MoSim). L4 back place = L4 back: the code releases at the pose (MoSim lowered the arm 4.5 deg:
   // 93.22 / -41.89 / 36.98 here).
-  l2F:[25.16,5.55,8.88],l2B:[145.9,-123.7,0.32],l3F:[45.15,25.54,16.4],l3B:[104.57,14.96,6.91],
-  l4F:[70.12,105.51,31.74],l4B:[97.72,-46.89,37.48],l4BPlace:[97.72,-46.89,37.48],
+  // L2 back and L4 back are Team 2910's own code poses (RA19): the solved ones (l2B 145.9/-123.7/0.32, l4B 97.72/-46.89/
+  // 37.48) needed the wrist past its -30 deg stop (the code's wrist runs about -21..156 here), reached the long way round.
+  // Like the real robot the coral is held above the branch and dropped: it slides down from the tip (RA14). L2 back scores
+  // from flush to 18 cm off the REEF; L4 back from 8 to 18 cm off (the code's auto-align stops about 13 cm off the face).
+  l2F:[25.16,5.55,8.88],l2B:[107,3,0],l3F:[45.15,25.54,16.4],l3B:[104.57,14.96,6.91],
+  l4F:[70.12,105.51,31.74],l4B:[100,-21,40.5],l4BPlace:[100,-21,40.5],
   // reef algae: the code's wrist (L2 / L3 REEF_ALGAE FRONT / BACK) with the shoulder and extension solved through kin for
   // the algae centre on the reef algae, bumper flush (the code's own put it 0.18-0.25 m further in at its 18 in approach).
   // Before: lowAlgaeF 69.6/-165/1.73, lowAlgaeB 87/23.5/1.5, highAlgaeF 76.2/194/14.01, highAlgaeB 88.65/20/18.92

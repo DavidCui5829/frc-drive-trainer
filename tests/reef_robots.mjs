@@ -45,7 +45,7 @@ for (const [key, sides] of [['2910r', [false, true]], ['9128r', [true, false]]])
     const M4 = new THREE.Matrix4(), P3 = new THREE.Vector3(), A3 = new THREE.Vector3(), Q = new THREE.Quaternion();
     const rel = p => { draw(); M4.copy(A.ee.matrixWorld).invert(); P3.set(p.x - L / 2, p.z, -(p.y - W / 2)).applyMatrix4(M4); A.ee.getWorldQuaternion(Q); A3.set(p.ax, p.az, -p.ay).applyQuaternion(Q.invert()); return [P3.x, P3.y, P3.z, A3.x, A3.y, A3.z]; };
     o.rigid = {};
-    for (const back of sides) { H.stow(); H.waitU(4); H.flush('blue', back ? 'E' : 'C', back); H.run(0.1); const ci = reefGive('coral'), p = P[ci]; H.run(0.1); const r0 = rel(p); let dp = 0, da = 0, n = 0;
+    for (const back of sides) { H.stow(); H.waitU(4); H.flush('blue', back ? 'E' : 'C', back); if (back && RS.ss.key === '2910r') { const c = REEF.vol.reefC.blue, dx = player.x - c[0], dy = player.y - c[1], d = Math.sqrt(dx * dx + dy * dy); player.x += dx / d * 0.13; player.y += dy / d * 0.13; }   /* RA19: 2910 scores L4 back about 13 cm off the face, as its auto-align does */ H.run(0.1); const ci = reefGive('coral'), p = P[ci]; H.run(0.1); const r0 = rel(p); let dp = 0, da = 0, n = 0;
       H.press(B.L4); for (let i = 0; i < 4000 * 3; i++) { __sim.step(); if (i % 16) continue; const r = rel(p); n++; dp = Math.max(dp, Math.hypot(r[0] - r0[0], r[1] - r0[1], r[2] - r0[2]));
         const c = Math.min(1, Math.abs(r[3] * r0[3] + r[4] * r0[4] + r[5] * r0[5])); da = Math.max(da, Math.acos(c) * 180 / Math.PI); }
       o.rigid[back ? 'back' : 'front'] = { pose: RS.ss.pose, dp: +dp.toFixed(5), deg: +da.toFixed(3), n, offset: +Math.hypot(r0[0], r0[1], r0[2]).toFixed(4) };

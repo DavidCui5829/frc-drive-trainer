@@ -59,6 +59,11 @@ console.log(JSON.stringify({stowToL4F_s:+tArr.toFixed(3),peak:{shoulder_dps:+(pa
   ok(e0>35*IN&&!bad&&minA>=73,`L4 back -> stow: the extension comes in only with the shoulder inside (91-75 deg): early ${bad}, lowest shoulder with extension >= 35 in ${minA.toFixed(1)}`);
   // and while the extension is <= 27 in the wrist target is capped (code 130 deg = -5 here)
   const T=g.reefLockTg({key:'2910r',j:{arm:0,e1:0,e2:0}},{extTol:40,l4:35,drop:5,back:[93,91],front:[73,75],wristBelow:27,wristMin:-5},{arm:0,ext:0,wrist:-20});ok(T.wrist===-5,'wrist cap at short extension: -20 -> '+T.wrist);A.player.th=0;}
+// RA19: a real stow -> L4 back move (Team 2910's code pose, wrist -21): the wrist stays at the cap (-5) while the extension is
+// <= 27 in, never passes its -30 deg stop, and ends at -21 the short way
+{A.reset();A.player.th=Math.PI;A.give('coral');press(B.L4);let capBad=0,stopBad=0,minW=1e9,maxW=-1e9;
+  for(let k=0;k<800;k++){A.phys(0.004);const e=A.ss.j.e1+A.ss.j.e2,w=A.ss.j.wrist;minW=Math.min(minW,w);maxW=Math.max(maxW,w);if(e<=27*IN-0.002&&w<-5.5)capBad++;if(w<-30.01)stopBad++;}
+  ok(A.ss.pose==='l4B'&&!capBad&&!stopBad&&Math.abs(A.ss.j.wrist+21)<0.5&&maxW<130,`stow -> L4 back: wrist capped below 27 in (${capBad}), never past -30 (${stopBad}), ends ${A.ss.j.wrist.toFixed(1)} (range ${minW.toFixed(1)}..${maxW.toFixed(1)})`);A.player.th=0;}
 // ---- wrist path 0 -> -165 -> 194 never passes -30 (mod 360) ----
 A.reset();let crossed=false,prev=A.ss.j.wrist;const passes=(a,b)=>{const lo=Math.min(a,b),hi=Math.max(a,b),k=Math.ceil((lo+30)/360);return -30+360*k>lo&&-30+360*k<hi;};
 const tp=b=>{for(const x of [b,0]){A.tick(x);if(passes(prev,A.ss.j.wrist))crossed=true;prev=A.ss.j.wrist;}};
