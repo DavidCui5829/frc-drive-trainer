@@ -7365,7 +7365,7 @@ function netBegin(role){endSplit();if(match.on)$('b-match').click();if(mode!=='f
 function netInCtx(c,fn){const p=CUR;useCtx(c);try{fn();}finally{ctxSave(c);useCtx(p||SPLIT.c[0]);}}
 const relY=c=>c.S.alliance==='red'?W-c.player.y:c.player.y;   // a robot's y in its own alliance's frame (how starting spots are stored)
 function netAddCtx(info,id,watch){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.robot:'5829',P=ROBOTS[k];
-  const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D)return null;
+  const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===A.RP.model&&A.ROBOT3D)||PV.models[P.model];if(!model||!MODS3D){pvLoad(k);return null;}   // not loaded yet: ask for it (robots load when needed); the caller tries again
   if(!watch)netRoomBeforeRosterChange();const S2=Object.assign({},A.S,{robot:k,alliance:info.alliance==='red'?'red':'blue',station:clamp(info.station|0||1,1,3),mass:P.mass,moi:P.moi,autoMode:autoShared(info.auto)});if(info.drv&&typeof info.drv==='object')Object.assign(S2,netDrvOf(info.drv));
   // the joiner's own starting spot if it sent one (same alliance as asked), else a station lane clear of the bumps
   let st0=info.start&&info.alliance===info.askedAl&&isFinite(+info.start.y)?info.start:null;
