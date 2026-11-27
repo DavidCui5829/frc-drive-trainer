@@ -86,7 +86,7 @@ function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REE
   const n=P.length+C.length;
   // per-volume slots 0..n-1, and n..2n-1 for the push links' own contacts when driving (MC7)
   const n2=2*n,BR=[];for(const g of G)for(const br of g.br)BR[br.id]=br;return REEF.mc={P,C,G,BR,n,tgF:-1,tgWin:false,tgTouch:false,D:new Float64Array(n2),D0:new Float64Array(n2),D1:new Float64Array(n2),px:new Float64Array(n2),py:new Float64Array(n2),nx:new Float64Array(n2),ny:new Float64Array(n2),
-    lk:new Int8Array(n2),vt:new Int8Array(n2),pmax:0,F:{},near:new Int32Array(P.length),cost:{n:0,t:0}};}
+    lk:new Int8Array(n2),vt:new Int8Array(n2),sx:new Float64Array(n2),sy:new Float64Array(n2),sn:new Int32Array(n2),pmax:0,F:{},near:new Int32Array(P.length),cost:{n:0,t:0}};}
 // the driver's own alliance (the processor and station exclusions are for its own only)
 function reefMCOwn(){return typeof S!=='undefined'&&S&&S.alliance==='red'?'red':'blue';}
 // which exclusions (MC8) and hang (MC5) are on: when this changes, what becomes visible is kept like a placement (MC6)
@@ -129,7 +129,8 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
           if(ei>=0){m=me;mi=ei;}}   // driving: out through the side the robot is on (it came in there), not the nearest (MC6)
         const hd=-m,vd=Z-z0<z1-Z?Z-z0:z1-Z;let d;
         if(mode===0)d=hd<vd?hd:vd;else{if(!(l.push||hd<=vd))continue;d=hd;}
-        if(d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=i;M.vt[sl]=hd<=vd?0:1;if(mode===1){M.px[sl]=x;M.py[sl]=y;M.nx[sl]=h[mi];M.ny[sl]=h[mi+1];}}}}}
+        if(mode===1&&D[sl]>0&&d>=D[sl]-0.001&&d<=D[sl]+0.001){M.sx[sl]+=x;M.sy[sl]+=y;M.sn[sl]++;if(d>D[sl])D[sl]=d;continue;}   // a face flat on a face: the contact is the middle of the
+        if(d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=i;M.vt[sl]=hd<=vd?0:1;if(mode===1){M.px[sl]=x;M.py[sl]=y;M.nx[sl]=h[mi];M.ny[sl]=h[mi+1];M.sx[sl]=x;M.sy[sl]=y;M.sn[sl]=1;}}}}}   // deepest points (within 1 mm), not one corner (no spin from a square hit, MC16)
   // the held coral (its hollow tube, 0.1143 m across) and the branch it is being scored on (MC13): the gripper's coral seat
   // in a REEF scoring / algae / L1 pose, if a branch's line (trunk to L4 tip, level) passes within 0.10 m of it sideways
   const lm=ss.mc,lt=lm&&lm.tg>=0?lm.tg:-1,K=pr.kin,cor=ss.hc>=0,hp=(cor||eePipe||lt>=0)?reefKinFK(K,arm,wrist,ext,false,_rmh):null;let tgt=-1;M.tgF=-1;M.tgWin=false;M.tgTouch=false;
@@ -220,7 +221,7 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
       for(let v=0;v<2*M.n;v++){const d=D[v],a=m.al[v];
         if(jump){m.al[v]=d;m.pl[v]=d;}
         else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
-        else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v];impulseStatic(b,M.px[v],M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
+        else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v],sn=v<M.P.length||(v>=M.n&&v<M.n+M.P.length)?M.sn[v]:0;impulseStatic(b,sn>1?M.sx[v]/sn:M.px[v],sn>1?M.sy[v]/sn:M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
           if(e>REEF_MC_PUSH){const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}   // and while some is left, no speed into it at all (a spin cannot outrun the cap, MC14)
         else if(d<a)m.al[v]=d;
         if(m.pl[v]>d)m.pl[v]=d;if(m.pl[v]>0)npl++;   // pl: what a placement / ended exclusion left (the joints may move within it)
