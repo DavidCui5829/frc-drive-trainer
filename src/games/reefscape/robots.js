@@ -102,13 +102,16 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  '9128r':{kind:'superstructure',key:'9128r',team:'9128',dual:false,noStation:true,   // no station pose in its CAD
  onshape:{stow:'Stow',groundCoral:'Coral Ground Intake',l1Trough:'L1',l1Vert:'L1',l2B:'L2',l3B:'L3',l4B:'L4',l2F:'L2 Forward',
    l3F:'L3 Forward',l4F:'L4 Forward',groundAlgae:'Algae Ground Intake',barge:'Net Scoring'},
- // MoSim 4414 V2: arm kP 0.2 and 5.25 rad/s, elevator kP 10 and 2.85 m/s a stage (its kD 1 rings in this velocity
- // model at 250 Hz, so the 2910 elevator's kD 0.1 is kept). No wrist joint, no climber joint.
+ // MoSim 4414 V2: arm kP 0.2 and 5.25 rad/s. No wrist joint, no climber joint.
  // arm (RA15): one Kraken X44 through 12:48, 10:84 = 33.6:1: free 1385 deg/s (24.2 rad/s), so MoSim's 5.25 rad/s stays; its
  // velocity command had no acceleration limit, now 109 rad/s^2 (the motor at 5.25 rad/s, 0.9 a stage, against gravity
  // 16.3 N m, end effector 4.5 kg at 0.30 m + a coral 0.65 kg at 0.475 m, I 0.65 kg m^2 about the pivot [estimates])
  joints:{arm:{kP:0.2,kI:0,kD:0,max:5.25,slowMax:5.25,slowBand:0,slowStep:0,acc:109},
-         ext:{kP:10,kD:0.1,max:2.85,stages:2,cascade:true}},
+         // elevator (RA34, ReCalc-style linear model): two Kraken X44 (CAD stage 0 gearbox) through 10:40, 18:36 = 8:1
+         // (luq), 18T #25 sprocket 1.4397 in PD (luq), cascade (carriage 2x stage 1), 8 lb net of the constant-force
+         // springs (luq), 0.9 a gear stage, 60 A a motor, X44 as DT_MOT: carriage 3.62 m/s loaded (stage 1 1.81), 74 m/s^2 from rest;
+         // the trapezoid's 82 m/s^2 reproduces the model's stop-at-height times (L2 0.063, L3 0.192, L4 0.375 s)
+         ext:{prof:[3.62,82],stages:2,cascade:true}},
  // [arm deg, wrist deg (always 0: the gripper is rigid on the arm), extension in]
  sp:{stow:[110,0,0],coralStow:[110,0,0],l1High:[110,0,0],     // CAD Stow (block 160): the stowed gripper holds a coral
   groundCoral:[270,0,7.85],                                     // CAD Coral Ground Intake (block 0, carriage 0.199 m)
