@@ -19,7 +19,8 @@
   },
   "bumper": {
     "path": "21-04 Bumpers Assy",
-    "name": "Bumper Foam|^21-03-(15|16|17|28)$"
+    "name": "Bumper Foam|^21-03-(15|16|17|28)$",
+    "color": [0.282353, 0.549020, 0.160784]
   },
   "joints": {
     "arm": { "type": "rot", "pivot": [-0.2604, 0, 0.3239], "axis": [0, -1, 0], "what": "arm pivot: stage 0 of the arm and the climber; deg, + = front up, 0 = Stowed" },

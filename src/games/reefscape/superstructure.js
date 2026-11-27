@@ -15,7 +15,7 @@
    ========================================================================= */
 const REEF_IN=0.0254,REEF_R2D=180/Math.PI;
 const REEF_ALG_SP={lowAlgae:1,highAlgae:1,stack:1};
-const REEF_CORAL_IN={groundCoral:1,stationCoral:1},REEF_ALGAE_IN={groundAlgae:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1,stackAlgae:1};
+const REEF_CORAL_IN={groundCoral:1,groundCoralH:1,stationCoral:1},REEF_ALGAE_IN={groundAlgae:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1,stackAlgae:1};
 function reefSSNew(prof){const z=()=>({arm:0,wrist:0,e1:0,e2:0,cl:0,fold:0}),st=prof.sp.stow,e0=st[2]*REEF_IN/2,j=z();   // the joints start at stow (2910: 0, 0, 0; 9128: arm 110)
   j.arm=st[0];j.wrist=st[1];j.e1=j.e2=e0;if(prof.fold)j.fold=prof.kin.fold;   // 9128: the intake starts folded up inside the frame (luq)
   return {key:prof.key,sp:'stow',last:null,mode:'coral',imode:'normal',station:false,face:1,barge:1,
@@ -52,18 +52,18 @@ function reefHoldTable(hx){const key=hx.toFixed(4);if(REEF_HOLD_C[key])return RE
    arm, the seat on the wrist; 'elevator' (9128): the arm pivot on the carriage, the coral centre down the arm (seat) and
    coralOff along its axis (the axis is perpendicular to the arm, in the swing plane). */
 const REEF_ALGAE_POSE={algaeStow:1,groundAlgae:1,stackAlgae:1,processor:1,barge:1,bargePlace:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
-function reefKinFK(K,arm,wrist,ext,algae,out,ad){const R=Math.PI/180,a=arm*R;out=out||{};
+function reefKinFK(K,arm,wrist,ext,algae,out,ad,hz){const R=Math.PI/180,a=arm*R;out=out||{};
   if(K.kind==='elevator'){const d=algae?(ad||K.algae):K.seat,o=algae?0:K.coralOff||0,c=Math.cos(a),s=Math.sin(a);out.x=K.pivot[0]+d*c-o*s;out.z=K.pivot[1]+ext+d*s+o*c;out.ax=-s;out.az=c;return out;}
-  const P=K.pivot,W=K.wrist,q=algae?K.algae:K.coral,ca=Math.cos(a),sa=Math.sin(a),vx=W[0]-P[0]+ext,vz=W[1]-P[1],f=(arm-wrist)*R,cf=Math.cos(f),sf=Math.sin(f),dx=q[0]-W[0],dz=q[1]-W[1];
-  out.x=P[0]+vx*ca-vz*sa+dx*cf-dz*sf;out.z=P[1]+vx*sa+vz*ca+dx*sf+dz*cf;const A=K.coralAx,n=Math.sqrt(A[0]*A[0]+A[1]*A[1]);out.ax=(A[0]*cf-A[1]*sf)/n;out.az=(A[0]*sf+A[1]*cf)/n;return out;}   // unit axis (the CAD's is 0.9997 long)
+  const P=K.pivot,W=K.wrist,q=algae?K.algae:hz?K.coralH:K.coral,ca=Math.cos(a),sa=Math.sin(a),vx=W[0]-P[0]+ext,vz=W[1]-P[1],f=(arm-wrist)*R,cf=Math.cos(f),sf=Math.sin(f),dx=q[0]-W[0],dz=q[1]-W[1];
+  out.x=P[0]+vx*ca-vz*sa+dx*cf-dz*sf;out.z=P[1]+vx*sa+vz*ca+dx*sf+dz*cf;if(hz){out.ax=out.az=0;return out;}const A=K.coralAx,n=Math.sqrt(A[0]*A[0]+A[1]*A[1]);out.ax=(A[0]*cf-A[1]*sf)/n;out.az=(A[0]*sf+A[1]*cf)/n;return out;}   // unit axis (the CAD's is 0.9997 long)
 /* where a held piece is (robot frame). A robot with CAD kinematics grips it rigidly (luq: "it can't shift angles irl"): the
    coral centre and axis (or the algae centre) are fixed in the end effector, so the hold is the gripper at the joints as
    they are now; it moves only with the joints (no blending toward a pose, no turning onto a branch). The algae point is
    used while an algae is held or pulled in, or when the pose is an algae pose and no coral is involved. A profile without
    kin keeps the field hold table, blended from the last pose by joint progress u. */
 function reefHoldLocal(b,ss,out){const pr=REEF_SS[ss.key],K=pr&&pr.kin;
-  if(K){const j=ss.j,al=ss.ha>=0||ss.pa>=0||(ss.hc<0&&ss.pc<0&&!!REEF_ALGAE_POSE[ss.pose]);reefKinFK(K,j.arm,j.wrist,j.e1+j.e2,al,out,ss.ao);out.y=0;
-    if(al){out.ax=0;out.ay=1;out.az=0;}else out.ay=0;return out;}
+  if(K){const j=ss.j,al=ss.ha>=0||ss.pa>=0||(ss.hc<0&&ss.pc<0&&!!REEF_ALGAE_POSE[ss.pose]),hz=!al&&reefHz(ss,K);reefKinFK(K,j.arm,j.wrist,j.e1+j.e2,al,out,ss.ao,hz);out.y=0;
+    if(al||hz){out.ax=0;out.ay=1;out.az=0;}else out.ay=0;return out;}
   const H=reefHoldTable(b.hx),t0=H[ss.pose]||H.stow,f=ss.fh,u=ss.u,t=pr&&pr.rear&&pr.rear[ss.pose]?reefMirror(t0):t0;
   out.x=f.x+(t.x-f.x)*u;out.y=f.y+(t.y-f.y)*u;out.z=f.z+(t.z-f.z)*u;
   let ax=f.ax+(t.ax-f.ax)*u,ay=f.ay+(t.ay-f.ay)*u,az=f.az+(t.az-f.az)*u;const n=Math.sqrt(ax*ax+ay*ay+az*az);
@@ -77,6 +77,10 @@ function reefHoldPose(b,ss,kind,out){out=out||{};const l=reefHoldLocal(b,ss,_rhl
   out.x=b.x+rx;out.y=b.y+ry;out.z=l.z+(ss.climb.lift||0);out.ax=l.ax*c-l.ay*s;out.ay=l.ax*s+l.ay*c;out.az=l.az;
   const lx=ss.lv?ss.lv.x:0,lz=ss.lv?ss.lv.z:0;out.rvx=b.vx-b.w*ry;out.rvy=b.vy+b.w*rx;out.vx=out.rvx+lx*c;out.vy=out.rvy+lx*s;out.vz=lz;return out;}   // rv: the robot's part only
 const _rhl={},_rhw={},_rcl={},_rkt={},_rsn={},_rsw={};
+/* L1 intake mode ("hotdog", 2910: kin.coralH): the coral lies across the gripper's mouth, its axis along the robot's y, as
+   2910's code holds a horizontal coral (INTAKE_CORAL_FROM_GROUND_HORIZONTALLY, HOLD_CORAL_HORIZONTAL). The mode changes
+   only while no coral is held or being pulled in, so the mode is the held coral's orientation. */
+const reefHz=(ss,K)=>ss.imode==='l1'&&!!(K&&K.coralH);
 // the indexer cradle's coral (profile cradle: robot frame x, z; the coral lies along the robot) in the field frame, with the
 // robot's velocity there
 const REEF_CRADLE_POSE={cradle:1,groundCoral:1,stationCoral:1};
@@ -108,7 +112,9 @@ function reefPoseName(ss,sp){sp=sp||ss.sp;
     case 'stow':{const h=ss.home&&(REEF_SS[ss.key]||{}).home;   // 9128 after play starts: the cradle, empty or holding a coral (an algae keeps its stow)
       if(h&&ss.ha<0)return h;
       return ss.hc>=0?(ss.imode==='l1'?'l1High':'coralStow'):ss.ha>=0?'algaeStow':'stow';}
-    case 'intake':return ss.mode==='algae'?'groundAlgae':ss.station&&!(REEF_SS[ss.key]||{}).noStation?'stationCoral':'groundCoral';
+    case 'intake':{const pr=REEF_SS[ss.key]||{};if(ss.mode==='algae')return 'groundAlgae';
+      if(ss.imode==='l1'&&pr.sp&&pr.sp.groundCoralH)return 'groundCoralH';   // L1 intake mode: the horizontal ground intake (2910)
+      return ss.station&&!pr.noStation?'stationCoral':'groundCoral';}
     case 'l1':return ss.imode==='l1'?'l1Trough':'l1Vert';
     case 'l2':case 'l3':case 'l4':case 'lowAlgae':case 'highAlgae':{const n=sp+(ss.face>0?'F':'B'),pr=REEF_SS[ss.key];
       return pr&&!pr.sp[n]?sp+(ss.face>0?'B':'F'):n;}   // a robot with this pose on one side only (9128's reef algae) uses that side
@@ -170,7 +176,8 @@ function reefControl(dt){const ss=RS.ss,pr=RP.ss;if(!ss||!pr)return;const B=REEF
   if(rb&B.STOW)set('stow');
   if(rise&B.SPECIAL)ss.station=!ss.station;
   if((rise&B.MODE)&&!mod)ss.mode=ss.mode==='coral'?'algae':'coral';
-  if((rise&B.IMODE)&&ss.hc<0)ss.imode=ss.imode==='normal'?'l1':'normal';
+  if((rise&B.IMODE)&&ss.hc<0&&ss.pc<0&&!(ss.hcc>=0)){ss.imode=ss.imode==='normal'?'l1':'normal';   // only with no coral held or coming in
+    if(typeof toast==='function'&&!SPLIT)toast(ss.imode==='l1'?'L1 intake mode: coral sideways':'Normal intake mode');}
   reefResolve(player,ss,pr);reefDriveMul(ss,pr);}
 
 /* ---------------- joints and pieces (250 Hz) ---------------- */
@@ -350,6 +357,8 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
         // it leaves from where it is held (the drawn gripper; 2910's reef holds are the scoring hold)
         // (rigid grip: no snap to a scoring hold and no turn; the release speed is along the coral's own axis)
         if(last==='l2'||last==='l3'||last==='l4'){const g=E.az>0?-1:1;dx=g*E.ax;dy=g*E.ay;dz=g*E.az;k=R.coralReef;}   // into the branch: along the coral axis, down
+        else if(ss.imode==='l1'&&reefHz(ss,pr.kin)){const q=reefKinFK(pr.kin,ss.j.arm,ss.j.wrist,ss.j.e1+ss.j.e2,false,_rsw);   // hotdog: out of the mouth (the
+          dx=-q.ax*c;dy=-q.ax*s;dz=-q.az;k=R.coralTrough;}   // straight channel's front end, -coral axis), lying flat across it
         else if(ss.imode==='l1'){dx=-s;dy=c;dz=0;k=R.coralTrough;}                                  // trough mode: sideways
         else{dx=c*rs;dy=s*rs;dz=0;k=R.coralL1Vert;}
         reefLetGo(p,E.vx+dx*k,E.vy+dy*k,E.vz+dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;}}

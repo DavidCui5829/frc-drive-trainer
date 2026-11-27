@@ -48,7 +48,11 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // processor 2/100/0, climb 110/190/0, climbed 0/125/2.87.
  sp:{stow:[0,0,0],
   coralStow:[70.5,45,0],algaeStow:[90,145,0],groundCoral:[0,127,0],groundAlgae:[32,200,0],
-  stationCoral:[69,156,5.6],stackAlgae:[49.31,206.38,0],l1Trough:[37,125,0],l1Vert:[35,133,0],l1High:[43,145,0],
+  stationCoral:[69,156,5.6],stackAlgae:[49.31,206.38,0],l1Vert:[35,133,0],
+  // L1 intake mode (hotdog, RA34): the code's horizontal coral path. Intake: GROUND_CORAL_HORIZONTAL (4 / -10 / 0); holding a
+  // horizontal coral: L1_CORAL_FRONT (37 / 0 / 0, holdingCoral); L1: L1_CORAL_BASE (35 / -8 / 0, its auto-aligned L1 base,
+  // 21 in from the tag). Before: l1Trough 37/125/0 (L1_CORAL_FRONT), l1High 43/145/0 (L1_CORAL_TOP), no horizontal intake.
+  groundCoralH:[4,135,0],l1High:[37,125,0],l1Trough:[35,133,0],
   // L2-L4: the CAD kinematics (kin) solved for the scoring hold with the bumper flush (coral seat on the hold point, coral
   // axis along the branch). The code's L2-L4 poses (e.g. L4 back 100 / 146 / 40.5 in) hold the coral 0.17-0.27 m above
   // the seat with a different reach at each level (with the bumper flush L4 back is 0.12 m past the seat, L2 front 0.13 m
@@ -86,7 +90,10 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // Arm pivot P (the code's own is x -10.25 in, z 13.25 in = -0.2603, 0.3366, marked "TODO UPDATE"); the wrist pivot W
  // rides the telescoping stages along the arm; the coral seat (centre, axis) and algae centre ride the wrist.
  // Seat = P + R(arm)(W - P + ext x) + R(arm - wrist)(seat - W). table: poses whose hold stays the field table.
- kin:{kind:'arm',pivot:[-0.2604,0.3239],wrist:[0.3683,0.1969],coral:[0.3945,0.3855],coralAx:[0.579,-0.815],algae:[0.088,0.593],
+ // coralH (RA34): a coral lying across the mouth (axis along y), Stowed frame: the nearest spot in front of the straight
+ // channel (0.11 m toward the mouth, the -coralAx end, 0.01 m off its axis) with no vertex of the CAD's Intake & Wrist
+ // inside the coral (|y| < 0.15; it fits between the side plates at +-0.152), beside the code's three front CANranges
+ kin:{kind:'arm',pivot:[-0.2604,0.3239],wrist:[0.3683,0.1969],coral:[0.3945,0.3855],coralAx:[0.579,-0.815],algae:[0.088,0.593],coralH:[0.339,0.481],
    table:{l2F:1,l3F:1,l4F:1,l2B:1,l3B:1,l4B:1,l4BPlace:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1}},
  draw:{pivot:[-0.20,0.30],armBase:0.62,wrist:0.12}},   // placeholder drawing (fallback when the CAD model cannot load)
 
@@ -216,7 +223,10 @@ const REEF_CHASSIS={
   // a radius of gyration of 0.60 m, more than the 0.58 m half-diagonal of the bumpers, so it cannot be right). Steering
   // stays the CAD's MK4i (150/7; the code's 301/9 matches no stock module). Before: 62 kg, 7.26 kg m^2 (estimates), MK4i
   // L3 6.12:1 on 4 in, 17.1 ft/s free (MoSim 17 ft/s).
-  '2910r':{model:'r2910_25',finish:'real',ownMods:true,mass:64.41,moi:6.0,cgH:0.20,height:0.476,heightCAD:0.476,belly:0.04,bumperBottom:0.0127,
+  // Bumpers (RA35, luq: "use 2910's CAD bumpers"): the CAD's own bumpers (foam and plywood of 21-04 Bumpers Assy, their
+  // V-notched ends and chamfers as drawn), nativeBumpers: the CAD foam green is recoloured to the alliance red / blue at load;
+  // the CAD carries no lettering, so the sim's "2910" sits on each side. Before: rebuilt as pads (RM8).
+  '2910r':{model:'r2910_25',finish:'real',ownMods:true,nativeBumpers:true,mass:64.41,moi:6.0,cgH:0.20,height:0.476,heightCAD:0.476,belly:0.04,bumperBottom:0.0127,
     modX:0.2889,modY:0.2635,hx:0.4254,hy:0.4001,frameHX:0.356,frameHY:0.330,drive:{type:'swerve',mod:'mk4i',ratio:7.03125,wheel:3.9,v12:4.3865,dm:'krakenX60',sm:'krakenX60',tread:'grip',ctl:'auto'}},
   // 9128: bumper 34.5 in square, frame 28 in, SDS MK5n (Kraken X60 drive, X44 steer) at (+-0.2889, +-0.2889), R2; its
   // CAD bumpers with the "9128" lettering (nativeBumpers: on blue the fabric is luq's dark navy bumperHex 0x021835, set on the

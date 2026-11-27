@@ -102,6 +102,7 @@ run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture
 unit tests/reef_9128.test.mjs || fail=1  # REEFSCAPE M4 (node): 9128 CAD setpoints, faces, L3-forward order, no climb
 run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and front, no climb, drawing, bumpers
 run tests/reef_9128_intake.mjs "$D"   # 9128 intake: starts folded, cradle rest pose, 1 m/s pickups, floating roller, super cycling, algae hold, navy bumpers
+run tests/reef_2910.mjs "$D"   # 2910: L1 intake mode (sideways pickup, rigid sideways hold, L1 trough from a standoff), CAD bumpers in alliance colours
 run tests/reef_start.mjs "$D"      # REEFSCAPE start poses, red/blue stations 1-3
 run tests/game_switch.mjs "$D"     # M4 game switcher: persist, reload, ?game= override, REBUILT default, no-data fallback
 # run tests/reef_perf.mjs "$D"     # REEFSCAPE M3 cost vs REBUILT: run alone on a quiet machine, after the suite
