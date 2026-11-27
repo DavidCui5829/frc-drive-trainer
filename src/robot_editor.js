@@ -1051,7 +1051,7 @@ function hidePublishedDrafts(ids){const ix=draftIndex();for(const k of Object.ke
       hidePublishedDrafts.busy=true;setTimeout(()=>{hidePublishedDrafts.busy=false;},15000);swapRobot(id,()=>{hidePublishedDrafts.busy=false;if(ROSTER.includes(k)&&rkey()!==k)unregister(k);if(mScreen==='robots')syncMenu();});continue;}
     unregister(k);}}
 async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];if(d&&d.sub&&pub.includes(d.sub.id))continue;
-  ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});RINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
+  ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});delete ROBOTS[k].bumperHex;   // only the built-in 2025 robots set their own bumper colourRINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){pvDrop(k);}});}
   const gr=$('rGrid');if(gr)gr.innerHTML='';}
 

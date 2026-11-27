@@ -23,7 +23,7 @@ function reefSSNew(prof){const z=()=>({arm:0,wrist:0,e1:0,e2:0,cl:0,fold:0}),st=
     tg:{arm:st[0],wrist:st[1],ext:st[2]*REEF_IN,cl:0},pose:'stow',from:'stow',e0:{arm:0,wrist:0,ext:0},u:1,fh:{x:0,y:0,z:0.45,ax:0,ay:1,az:0},
     hc:-1,ha:-1,pc:-1,pa:-1,es:'stow',esT:0,esNeed:0,place:0,placeT:0,rollT:0,stT:0,
     climb:{ph:'none',T:0,cage:-1,extT:0,lift:0},pb:0,pw:false,ps:false,ia:false,lp:{x:0,z:0,ok:false},lv:{x:0,z:0},
-    dep:false,home:false,rl:0,rn:0,hcc:-1,ho:false,hf:0,ci:false,ao:prof.kin&&prof.kin.algaeReach?prof.kin.algae:0};}   // dep: the intake has deployed once (stays down); home: play started (rest = the cradle); rl / rn: floating roller deg / its need this step; hcc: a coral in the cradle (super cycling); ho: it is being handed to the gripper, hf: how far (0 cradle .. 1 seat); ci: intaking into the cradle with an algae held; ao: the held algae's distance down the arm now (9128: pinched in the arc when carried, out on the wheels at the algae poses)
+    dep:false,home:false,rl:0,rn:0,hcc:-1,ho:false,hf:0,hgx:0,hgz:0,hax:1,haz:0,ci:false,ao:prof.kin&&prof.kin.algaeReach?prof.kin.algae:0};}   // dep: the intake has deployed once (stays down); home: play started (rest = the cradle); rl / rn: floating roller deg / its need this step; hcc: a coral in the cradle (super cycling); ho: it is being handed to the gripper, hf: how far (0 cradle .. 1 seat); ci: intaking into the cradle with an algae held; ao: the held algae's distance down the arm now (9128: pinched in the arc when carried, out on the wheels at the algae poses)
 
 /* ---------------- hold poses (robot frame: x forward from the robot centre, y left, z up; axis = coral axis) ---------------- */
 const REEF_HOLD_C={};
@@ -56,11 +56,6 @@ function reefKinFK(K,arm,wrist,ext,algae,out,ad){const R=Math.PI/180,a=arm*R;out
   if(K.kind==='elevator'){const d=algae?(ad||K.algae):K.seat,o=algae?0:K.coralOff||0,c=Math.cos(a),s=Math.sin(a);out.x=K.pivot[0]+d*c-o*s;out.z=K.pivot[1]+ext+d*s+o*c;out.ax=-s;out.az=c;return out;}
   const P=K.pivot,W=K.wrist,q=algae?K.algae:K.coral,ca=Math.cos(a),sa=Math.sin(a),vx=W[0]-P[0]+ext,vz=W[1]-P[1],f=(arm-wrist)*R,cf=Math.cos(f),sf=Math.sin(f),dx=q[0]-W[0],dz=q[1]-W[1];
   out.x=P[0]+vx*ca-vz*sa+dx*cf-dz*sf;out.z=P[1]+vx*sa+vz*ca+dx*sf+dz*cf;const A=K.coralAx,n=Math.sqrt(A[0]*A[0]+A[1]*A[1]);out.ax=(A[0]*cf-A[1]*sf)/n;out.az=(A[0]*sf+A[1]*cf)/n;return out;}   // unit axis (the CAD's is 0.9997 long)
-// the hold of a pose from the CAD gripper at the pose's setpoint (cached on the profile), or null where the profile keeps
-// the field table (kin.table: 2910's scoring poses, whose setpoints are solved so the gripper lands on the table hold)
-function reefKinHold(pr,pose){const K=pr.kin,s=pr.sp[pose];if(!K||!s||K.table[pose])return null;const C=pr._kinHold||(pr._kinHold={});if(C[pose])return C[pose];
-  const al=!!REEF_ALGAE_POSE[pose],f=reefKinFK(K,s[0],s[1],s[2]*REEF_IN,al);
-  return C[pose]=al?{x:f.x,y:0,z:f.z,ax:0,ay:1,az:0}:{x:f.x,y:0,z:f.z,ax:f.ax,ay:0,az:f.az};}
 /* where a held piece is (robot frame). A robot with CAD kinematics grips it rigidly (luq: "it can't shift angles irl"): the
    coral centre and axis (or the algae centre) are fixed in the end effector, so the hold is the gripper at the joints as
    they are now; it moves only with the joints (no blending toward a pose, no turning onto a branch). The algae point is
@@ -155,9 +150,10 @@ function reefControl(dt){const ss=RS.ss,pr=RP.ss;if(!ss||!pr)return;const B=REEF
   else if(want&&!busy){ss.ci=false;if(!REEF_ALG_SP[ss.sp])set('intake');ss.ia=true;if(ss.sp==='intake')ss.dep=true;}   // the first ground intake deploys the intake; it stays down
   else{ss.ia=false;ss.ci=false;if(wantFall){if(ss.sp==='intake')set('stow');else if(REEF_ALG_SP[ss.sp]&&ss.ha>=0)set('stow');}}
   // place
-  // Place at rest with a coral in the gripper (9128 after play starts: the cradle, the coral inside the 0.40 m body) does
-  // nothing: let go there it would be shoved out through the frame; a level is chosen first
-  const restC=pr.home&&ss.home&&ss.sp==='stow'&&ss.hc>=0;
+  // Place with a coral in the gripper at a cradle pose (9128: the cradle, or Intake still held at the ground intake; the
+  // coral inside the 0.40 m body) does nothing: let go there it would be shoved out through the frame; a level first
+  // (decided by the pose the coral would leave from: the cradle and the ground / station intake poses are inside the body)
+  const restC=!!pr.home&&ss.hc>=0&&!!REEF_CRADLE_POSE[reefPoseName(ss,ss.sp==='place'?ss.last:ss.sp)];
   if((shootRise||(rise&B.PLACE))&&!restC){if(ss.sp!=='place'){ss.last=ss.sp;ss.sp='place';}ss.place=1;ss.placeT=0;ss.rollT=0;}
   // super cycling: once the algae is let go, the arm goes to the cradle and the gripper takes the waiting coral
   if(pr.superCycle&&ss.hcc>=0&&ss.hc<0&&ss.ha<0&&ss.sp==='place'&&ss.place===2)set('stow');
@@ -316,7 +312,9 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   // (rigid grip: only once the mechanism is at the intake pose, so the found piece is pulled into a gripper that is there)
   // (a front-intake pickup, 9128: once the intake is deployed; the arm comes down to the cradle meanwhile)
   const fr=!!KT&&(!pr.fold||ss.j.fold<=1);
-  if(en&&ss.ia&&(fr||(!KT&&ss.u>=0.98))&&ss.pc<0&&ss.pa<0&&ss.hc<0&&ss.hcc<0&&(ci||ss.ha<0)&&P.length){const wc=ci||REEF_CORAL_IN[ss.pose],wa=!ci&&REEF_ALGAE_IN[ss.pose];
+  // (a coral only into an empty cradle; an algae goes to the gripper whatever the cradle holds: the reverse super cycle; the
+  // algae poses swing the arm from the cradle toward the rear, away from the cradle coral)
+  if(en&&ss.ia&&(fr||(!KT&&ss.u>=0.98))&&ss.pc<0&&ss.pa<0&&ss.hc<0&&(ci||ss.ha<0)&&P.length){const wc=(ci||REEF_CORAL_IN[ss.pose])&&!(ss.hcc>=0),wa=!ci&&REEF_ALGAE_IN[ss.pose];
     if(wc||wa){const Z=wc?IC.zone:IA.zone,hx=Z[0]/2,hy=Z[1]/2,hz=Z[2]/2;let best=-1,bd=1e9;
       for(let i=0;i<P.length;i++){const p=P[i];
         if(wc?(p.t!=='coral'||!(p.st==='floor'||p.st==='air'||p.st==='stand')):(p.t!=='algae'||!(p.st==='floor'||p.st==='air'||p.st==='perch'||p.st==='reef')))continue;
@@ -328,14 +326,17 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   // cradle pose (cradle, ground / station intake) it is handed over: it moves from the cradle to the seat (5 cm, at the
   // intake's pull speed, about 0.03 s), rigid with the robot along the way, then is held there
   if(ss.hcc>=0){const i=ss.hcc,p=P[i],T=reefCradleW(b,pr.cradle,c,s,_rkt);
-    // it moves only while enabled, at a cradle pose (once there), with the gripper free; otherwise it goes back down
-    ss.ho=en&&ss.hc<0&&ss.ha<0&&ss.pc<0&&!!REEF_CRADLE_POSE[ss.pose]&&(ss.ho||ss.hf>0||ss.u>=0.98);
+    // it moves up only while enabled with the arm at a cradle pose and the gripper free; otherwise it goes back down
+    ss.ho=en&&ss.hc<0&&ss.ha<0&&ss.pc<0&&!!REEF_CRADLE_POSE[ss.pose]&&ss.u>=0.98;   // the arm there: advances; else (enabled) it goes back; disabled: frozen
     // the gripper's coral seat now (not E: with the gripper empty at an algae pose E is the algae point)
-    const q=reefKinFK(pr.kin,ss.j.arm,ss.j.wrist,ss.j.e1+ss.j.e2,false,_rsw),Gx=b.x+q.x*c,Gy=b.y+q.x*s,Gz=q.z+(C.lift||0);
+    // the seat it goes to: the gripper's coral seat while it advances; going back, the seat where it last was (robot frame,
+    // ss.hgx / hgz, axis hax / haz), so it returns straight down into the cradle instead of trailing the departing arm
+    const q=reefKinFK(pr.kin,ss.j.arm,ss.j.wrist,ss.j.e1+ss.j.e2,false,_rsw);if(ss.ho){ss.hgx=q.x;ss.hgz=q.z;ss.hax=q.ax;ss.haz=q.az;}
+    const Gx=b.x+ss.hgx*c,Gy=b.y+ss.hgx*s,Gz=ss.hgz+(C.lift||0);
     const gx=Gx-T.x,gy=Gy-T.y,gz=Gz-T.z,L=Math.sqrt(gx*gx+gy*gy+gz*gz),k=L>1e-6?IC.speed*REEF_IN*dt/L:1;
     if(en)ss.hf=ss.ho?Math.min(1,ss.hf+k):Math.max(0,ss.hf-k);
     const f=ss.hf;p.x=T.x+gx*f;p.y=T.y+gy*f;p.z=T.z+gz*f;p.vx=T.vx;p.vy=T.vy;p.vz=0;
-    let tx=q.ax*c,ty=q.ax*s,tz=q.az;if(tx*T.ax+ty*T.ay+tz*T.az<0){tx=-tx;ty=-ty;tz=-tz;}
+    let tx=ss.hax*c,ty=ss.hax*s,tz=ss.haz;if(tx*T.ax+ty*T.ay+tz*T.az<0){tx=-tx;ty=-ty;tz=-tz;}
     let ax=T.ax+(tx-T.ax)*f,ay=T.ay+(ty-T.ay)*f,az=T.az+(tz-T.az)*f;const n=Math.sqrt(ax*ax+ay*ay+az*az)||1;p.ax=ax/n;p.ay=ay/n;p.az=az/n;
     if(ss.ho&&f>=1){ss.hc=i;ss.hcc=-1;ss.ho=false;ss.hf=0;ss.es='stow';ss.esT=0;ss.esNeed=0;}}
   // held pieces ride at the hold pose

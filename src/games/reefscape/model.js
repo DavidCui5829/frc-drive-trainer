@@ -65,10 +65,10 @@ function reefCadNodes(mesh,pr){if(mesh.userData.reefCad!==undefined)return mesh.
   const K=pr&&pr.kin,need=K&&(K.kind==='elevator'?['arm','st1','car']:['arm','st1','st2','wrist']);if(!K||!need.every(k=>N[k]))return mesh.userData.reefCad=null;
   const mark=(node,x,z,name)=>{const m=new THREE.Object3D();m.name=name;m.position.set(x,z,0);node.add(m);return m;},R=Math.PI/180;
   if(K.kind==='elevator'){const a=K.armRest*R,o=K.coralOff||0;   // the export's arm sits at armRest; markers down the arm from its pivot (the coral centre coralOff along its axis)
-    N.seat=mark(N.arm.o,K.seat*Math.cos(a)-o*Math.sin(a),K.seat*Math.sin(a)+o*Math.cos(a),'reef_seat');N.alg=mark(N.arm.o,K.algae*Math.cos(a),K.algae*Math.sin(a),'reef_algae');N.fold=0;}
-  else{N.seat=mark(N.wrist.o,K.coral[0]-K.wrist[0],K.coral[1]-K.wrist[1],'reef_seat');N.alg=mark(N.wrist.o,K.algae[0]-K.wrist[0],K.algae[1]-K.wrist[1],'reef_algae');}
+    N.seat=mark(N.arm.o,K.seat*Math.cos(a)-o*Math.sin(a),K.seat*Math.sin(a)+o*Math.cos(a),'reef_seat');N.fold=0;}
+  else N.seat=mark(N.wrist.o,K.coral[0]-K.wrist[0],K.coral[1]-K.wrist[1],'reef_seat');
   // the shape the tests and the placeholder share (roles of the posed parts)
-  mesh.userData.reefSS={cad:true,G:null,piv:N.arm.o,st:[N.st1.o,(N.st2||N.car).o],wr:N.wrist?N.wrist.o:null,ee:N.seat,alg:N.alg,ik:N.intake?N.intake.o:null,cl:null,elev:K.kind==='elevator'};
+  mesh.userData.reefSS={cad:true,G:null,piv:N.arm.o,st:[N.st1.o,(N.st2||N.car).o],wr:N.wrist?N.wrist.o:null,ee:N.seat,ik:N.intake?N.intake.o:null,cl:null,elev:K.kind==='elevator'};
   return mesh.userData.reefCad=N;}
 // the four-bar intake (9128): the intake turns about D by fold (deg, + = up); its pin C pulls the forearm C-B, whose pin B
 // rides the bicep's circle about A. B: the circle-circle crossing on the same side of A-C as in the export.

@@ -97,6 +97,26 @@ const R = await page.evaluate(() => {
     fresh(); H.press(B.STOW); H.waitU(3); const c3 = reefGive('coral'); H.waitU(2); P.push({ t: 'coral', st: 'floor', x: player.x + player.hx + 0.25, y: player.y, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, roll: 0 }); const c4 = P.length - 1; reefPiecesDirty();
     const poseC = RS.ss.pose, tgC = RS.ss.tg.arm; H.intake(true); H.run(1); const during = { sp: RS.ss.sp, pose: RS.ss.pose }; H.intake(false); H.run(0.1);
     o.coralOnCoral = { hc: RS.ss.hc === c3, hcc: RS.ss.hcc, other: P[c4].st, during, samePose: during.pose === poseC && RS.ss.tg.arm === tgC }; H.stash('hc'); }
+  // ---- RA31: Place with Intake still held after the hand-off (ground intake pose) keeps the coral ----
+  { fresh(); H.intake(true); P.push({ t: 'coral', st: 'floor', x: player.x + player.hx + 0.25, y: player.y, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, roll: 0 }); const ci = P.length - 1; reefPiecesDirty();
+    let t = 0; while (RS.ss.hc !== ci && t < 2) { H.tick(); t += 0.02; } const got = RS.ss.hc === ci, sp0 = RS.ss.sp, pose0 = RS.ss.pose;
+    window.__forceShoot = true; H.run(0.04); window.__forceShoot = false; H.run(1); const r = { got, sp0, pose0, held: RS.ss.hc === ci, st: P[ci].st, sp: RS.ss.sp }; H.intake(false); H.run(0.1); out.placeIntake = r; H.stash('hc'); }
+  // ---- RA32 / RA33: a hand-off half way: frozen while disabled, back into the cradle when the arm leaves; the reverse super cycle ----
+  { const o = out.handoffEdge = {}; fresh(); H.press(B.STOW); H.waitU(3); const ai = reefGive('algae'); H.stow(); H.waitU(3); if (RS.ss.mode !== 'coral') H.press(B.MODE);
+    P.push({ t: 'coral', st: 'floor', x: player.x + player.hx + 0.25, y: player.y, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 0, ay: 1, az: 0, roll: 0 }); const ci = P.length - 1; reefPiecesDirty();
+    H.intake(true); let t = 0; while (RS.ss.hcc !== ci && t < 1.5) { H.tick(); t += 0.02; } H.intake(false); H.run(0.1);
+    H.stash('ha');   // the algae gone: the arm goes to the cradle and the hand-off starts once it is there
+    let early = 0; for (let i = 0; i < 4000 * 2 && !(RS.ss.hf > 0.3); i++) { __sim.step(); if (RS.ss.hf > 0 && RS.ss.u < 0.98) early++; }
+    o.start = { hf: +RS.ss.hf.toFixed(3), u: +RS.ss.u.toFixed(3), early, pose: RS.ss.pose };
+    CDOWN.t = 5; const f0 = RS.ss.hf, z0 = local(P[ci]).z; H.run(0.2); o.disabled = { before: +f0.toFixed(3), after: +RS.ss.hf.toFixed(3), dz: +(local(P[ci]).z - z0).toFixed(4) };
+    // an algae-mode intake now (re-enabled just before a 50 Hz control tick, with Intake held and Mode pressed, so the hand-off
+    // is still half way): the arm leaves for the ground algae pose, the coral goes back down into the cradle, no jump
+    P.push({ t: 'algae', st: 'floor', x: player.x - player.hx - 0.25, y: player.y, z: ALGAE_R, vx: 0, vy: 0, vz: 0, roll: 0, rax: 1, ray: 0 }); const a2 = P.length - 1; reefPiecesDirty();
+    H.intake(true); while ((tick + 1) % 80 !== 0) __sim.step(); CDOWN.t = 0; H.tap = B.MODE; o.reEnabledAt = +RS.ss.hf.toFixed(3);
+    let step = 0, rt = REEFP.t, prev = local(P[ci]); const fOut = [];
+    for (let i = 0; i < 4000 * 2 && RS.ss.ha !== a2; i++) { __sim.step(); const k = Math.round((REEFP.t - rt) / 0.004); rt = REEFP.t; const l = local(P[ci]); if (k > 0) step = Math.max(step, Math.hypot(l.x - prev.x, l.y - prev.y, l.z - prev.z) / k); prev = l; if (i % 400 === 0) fOut.push(+RS.ss.hf.toFixed(2)); }
+    const lc = local(P[ci]); o.back = { hf: RS.ss.hf, hcc: RS.ss.hcc === ci, ha: RS.ss.ha === a2, pose: RS.ss.pose, maxStep: +step.toFixed(4), at: [+lc.x.toFixed(3), +lc.z.toFixed(3)], fOut };
+    H.intake(false); H.run(0.3); o.after = { hcc: RS.ss.hcc === ci, ha: RS.ss.ha === a2, pose: RS.ss.pose, hf: RS.ss.hf }; H.press(B.MODE); }
   // ---- the algae hold (lower, RA25): reef algae, processor, net ----
   { const o = out.algae = { hold: pr.kin.algae, reach: pr.kin.algaeReach };
     // carried: pinched in the arc
@@ -137,6 +157,12 @@ ok(S.proc.st === 'scoredHidden' && S.handoff.pose === 'cradle' && S.handoff.t > 
 ok(S.l4.rdy && S.l4.st === 'scored' && S.l4.lvl === 4, 'that coral scores on L4 rear ' + JSON.stringify(S.l4));
 ok(S.reset.before.hcc && S.reset.before.ha && S.reset.hcc === -1 && S.reset.ha === -1 && S.reset.hc === -1 && S.reset.coral !== 'held' && S.reset.algae !== 'held' && S.reset.view === -1, 'a reset empties the cradle and the gripper ' + JSON.stringify(S.reset));
 ok(S.coralOnCoral.hc && S.coralOnCoral.hcc === -1 && S.coralOnCoral.other !== 'held' && S.coralOnCoral.samePose, 'with a coral in the gripper Intake does nothing ' + JSON.stringify(S.coralOnCoral));
+const pi = R.placeIntake; ok(pi.got && pi.sp0 === 'intake' && pi.pose0 === 'groundCoral' && pi.held && pi.st === 'held', 'Place with Intake held after the hand-off (ground intake pose) keeps the coral (RA31) ' + JSON.stringify(pi));
+const he = R.handoffEdge;
+ok(he.start.hf > 0.3 && he.start.early === 0 && he.start.pose === 'cradle', 'the hand-off moves only with the arm at the cradle pose (RA33) ' + JSON.stringify(he.start));
+ok(he.disabled.after === he.disabled.before && Math.abs(he.disabled.dz) < 1e-4, 'disabled: the hand-off is frozen ' + JSON.stringify(he.disabled));
+ok(he.reEnabledAt > 0.2 && he.reEnabledAt < 1 && he.back.fOut.length > 0 && he.back.hf === 0 && he.back.hcc && he.back.ha && he.back.pose === 'groundAlgae' && he.back.maxStep <= 0.01 && Math.abs(he.back.at[0] - 0.003) < 0.002 && Math.abs(he.back.at[1] - 0.206) < 0.002, 'an algae-mode intake mid hand-off: the coral goes back into the cradle (no step over 1 cm) and the algae is taken into the gripper (RA32) ' + JSON.stringify([he.reEnabledAt, he.back]));
+ok(he.after.hcc && he.after.ha && he.after.pose === 'algaeStow', 'then carried: algae in the gripper, coral in the cradle ' + JSON.stringify(he.after));
 const A = R.algae;
 ok(A.carried.pose === 'algaeStow' && Math.abs(A.carried.ao - 0.621) < 1e-6, 'a carried algae is pinched in the arc (0.621 m down the arm) ' + JSON.stringify(A.carried));
 ok(A.ground.got && A.ground.t <= 1.5 && Math.abs(A.ground.ao - 0.709) < 1e-6 && A.ground.edge <= A.ground.bumper + 0.012 && Math.abs(A.ground.z - 0.2032) < 0.02, 'ground algae: picked up on the carpet over the rear, the ball out on the wheels (its edge at most 1.2 cm into the rear bumper line, as the CAD) ' + JSON.stringify(A.ground));
@@ -154,7 +180,8 @@ const pz = R.placeRest; ok(pz.rest === 'cradle' && pz.pose === 'cradle' && pz.he
   const pb = await openPage(browser, '', { robot: '5829', alliance: 'blue' }, errs);
   R.rebuilt = await pb.evaluate(() => { const fab = () => { const c = []; playerMesh.traverse(o => { if (o.isMesh && o.material && o.material.map === fabricTex) c.push(o.material.color.clone().convertLinearToSRGB().getHexString()); }); return [...new Set(c)]; };
     const before = fab(), had = Object.values(ROBOTS).some(P => P && P.bumperHex != null), nb = RP.nativeBumpers;
-    RP.bumperHex = 0x021835; RP.nativeBumpers = true; rebuildRobots(); const after = fab(); delete RP.bumperHex; if (nb) RP.nativeBumpers = nb; else delete RP.nativeBumpers; rebuildRobots(); return { fm: FM, robot: RP.key, before, after, had }; });   // as an imported robot with its own bumpers await pb.close();
+    RP.bumperHex = 0x021835; RP.nativeBumpers = true; rebuildRobots(); const after = fab(); delete RP.bumperHex; if (nb) RP.nativeBumpers = nb; else delete RP.nativeBumpers; rebuildRobots(); return { fm: FM, robot: RP.key, before, after, had }; });   // as an imported robot with its own bumpers
+  await pb.close();
   ok(R.rebuilt.fm !== 'reefscape' && !R.rebuilt.had && R.rebuilt.after.length > 0 && !R.rebuilt.after.includes('021835') && !R.rebuilt.after.includes('011835'), 'REBUILT: no robot carries bumperHex, and one that did keeps its alliance colour (the hook is REEFSCAPE only) ' + JSON.stringify(R.rebuilt)); }
 report(R, fails, errs);
 await browser.close(); process.exit(fails.length || errs.length ? 1 : 0);
