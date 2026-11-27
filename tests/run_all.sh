@@ -100,6 +100,7 @@ run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn 
 run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture recorded from main
 unit tests/reef_9128.test.mjs || fail=1  # REEFSCAPE M4 (node): 9128 CAD setpoints, faces, L3-forward order, no climb
 run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and front, no climb, drawing, bumpers
+run tests/reef_mechcollide.mjs "$D" # REEFSCAPE mechanisms vs the field: L4 arm at the barge, deployed intake at the reef, raising under the truss
 run tests/reef_start.mjs "$D"      # REEFSCAPE start poses, red/blue stations 1-3
 run tests/game_switch.mjs "$D"     # M4 game switcher: persist, reload, ?game= override, REBUILT default, no-data fallback
 # run tests/reef_perf.mjs "$D"     # REEFSCAPE M3 cost vs REBUILT: run alone on a quiet machine, after the suite

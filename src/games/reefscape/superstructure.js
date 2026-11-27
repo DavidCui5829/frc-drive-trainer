@@ -217,7 +217,7 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   // pieces this robot holds must still be there (a reset or the pieces switch rebuilds the list)
   for(const k of ['hc','ha','pc','pa']){const i=ss[k];if(i>=0&&(!P[i]||P[i].st!=='held'))ss[k]=-1;}
   reefResolve(b,ss,pr);
-  if(en)reefJoints(ss,pr,dt);
+  if(en)reefMechStep(b,ss,pr,dt);   // reefJoints, with joint steps into the field taken back (mechcollide.js)
   {const l=reefHoldLocal(b,ss,_rhl),q=ss.lp;if(q.pose!==ss.pose){q.ok=false;q.pose=ss.pose;}if(q.ok&&dt>0){ss.lv.x=(l.x-q.x)/dt;ss.lv.z=(l.z-q.z)/dt;}else{ss.lv.x=ss.lv.z=0;}q.x=l.x;q.z=l.z;q.ok=true;}
   const E=reefHoldPose(b,ss,null,_rhw),Cp=reefCapLocal(b,ss,pr,_rcl),c0=Math.cos(b.th),s0=Math.sin(b.th),CX=b.x+Cp.x*c0-Cp.y*s0,CY=b.y+Cp.x*s0+Cp.y*c0,CZ=Cp.z;
   // coral state inside the end effector (MoSim: a coral is released only once it reaches its state)

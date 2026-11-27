@@ -92,7 +92,7 @@ src = open(SRC, encoding='utf-8').read()
 src = src.replace('/*__NET_ROLLBACK_ROOM__*/', open(os.path.join(ROOT, 'src', 'net_rollback_room.js'), encoding='utf-8').read())
 # FRC 2025 REEFSCAPE (src/games/reefscape/, in this order): spliced inside the main script right after FM is fixed, so it
 # sees the sim's globals. It shifts the main script's later line numbers by REEF_LINES in a syntax error message.
-REEF_FILES = ['field.js', 'pieces.js', 'robots.js', 'controls.js', 'superstructure.js', 'scoring.js', 'match.js', 'hud.js', 'model.js']
+REEF_FILES = ['field.js', 'pieces.js', 'robots.js', 'controls.js', 'superstructure.js', 'scoring.js', 'match.js', 'hud.js', 'model.js', 'mechcollide.js']
 reef_js = '\n'.join(open(os.path.join(ROOT, 'src', 'games', 'reefscape', f), encoding='utf-8').read() for f in REEF_FILES)
 assert src.count('/*__GAME_REEFSCAPE__*/') == 1
 REEF_LINES = reef_js.count('\n')

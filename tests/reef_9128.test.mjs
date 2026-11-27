@@ -12,7 +12,7 @@ const g=vm.createContext({Math,console,L,W,FM:'reefscape',window:{},ROBOTS:{mk5n
   REEF:{D:{reef:{blue:{centre:[4.2848,0]},red:{centre:[-4.2848,0]}}},fx:c=>L/2-c[0],fy:c=>W/2-c[1],vol:null},
   REEFP:{pieces:[],stations:[],pool:{blue:0,red:0},seed:1},reefRand:()=>0.5,reefPiecesDirty:()=>{},rumble:()=>{},
   S:{alliance:'blue'},battery:{brown:false},stick:{rb:0},ownAl:()=>'blue',kbCode:()=>null,kdA:()=>false});
-vm.runInContext(rd('controls.js')+rd('robots.js')+rd('superstructure.js')+`
+vm.runInContext(rd('controls.js')+rd('robots.js')+rd('superstructure.js')+rd('mechcollide.js')+`
   var EN=true;function robotsEnabled(){return EN;}
   var BOTS=reefRobots(),RP=BOTS['9128r'];var RS={want:false,shoot:false};
   var player={x:3,y:W/2,th:Math.PI,vx:0,vy:0,w:0,hx:0.4255,hy:0.4255,req:{type:'field',vx:1,vy:0,w:0}};

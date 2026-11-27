@@ -1999,7 +1999,7 @@ function collideBot(b){
     lx/=n;ly/=n;
     hit(b,impulseStatic(b,b.x+lx*co-ly*si,b.y+lx*si+ly*co,ed.nx,ed.ny,-d,weak?0:.12,weak ? .18 : .35));
   }
-  if(CADF){collideBotSDF(b);collidePinned(b);if(FM==='reefscape')collideReefPinned(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
+  if(CADF){collideBotSDF(b);collidePinned(b);if(FM==='reefscape')collideReefPinned(b);/*reef-hook*/if(FM==='reefscape')reefMechDrive(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
   const c=Math.cos(b.th),s=Math.sin(b.th);
   for(const raw of staticPolys){
     const pts=raw;
