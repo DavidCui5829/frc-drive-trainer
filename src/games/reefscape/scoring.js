@@ -42,20 +42,33 @@ function reefScoreFree(p,i){if(match.on&&match.over)return false;const V=REEF.vo
   if(m&&m.dep>=0.05&&-(p.vx*m.q.nx+p.vy*m.q.ny)>0){p.vx=p.vy=p.vz=0;p.st='scoredHidden';p.sc={k:'proc',al:m.al,auto:reefAutoNow()};reefPiecesDirty();return true;}
   return false;}
 /* 50 Hz: L1 (manual 6.5.1: a CORAL touching the TROUGH, or directly supported by a CORAL that touches it; no cap). SP1,
-   luq 2026-11-27: "any coral placed anywhere on the trough, including the red or blue part, should count as an L1". A CORAL
-   at rest on the field map (st 'floor') whose centre is inside the REEF base hexagon (REEF.vol.reefHex) with its support
-   between 0.35 and 0.86 m (the trough tray, the base top and the clear coral catchers over the alliance-coloured top;
-   below that is the carpet, the branches and the reef top are above) scores L1 for that REEF. A CORAL at rest on another
-   coral (st 'air') scores when it touches an L1 coral from above (B). A coral on a branch (threaded, p.bt) never counts. */
+   luq 2026-11-27: "any coral placed anywhere on the trough, including the red or blue part, should count as an L1". The REEF
+   base is the hexagon inside the six troughs' front top edges (REEF.vol.reefHex) between 0.35 and 0.86 m: the trough tray,
+   the base top and the clear coral catchers over the alliance-coloured top (below is the carpet; the branches and the reef
+   top are above). A CORAL at rest, not on a branch, scores L1 for that REEF when:
+   (A) it touches the base: at rest on it (st 'floor', its centre inside), or held up by something else (st 'air', e.g. a
+       loose ALGAE) with one of its three spheres inside and down on the base surface (within 15 mm; under a branch the
+       base from reefBaseUnder, SP4), or
+   (B) it rests on an L1 coral (st 'air'): a sphere of it on a sphere of that coral from above (the contact at least 30 deg
+       up from level), its centre inside the hexagon or 10 cm past it, its bottom no higher than the base band (SP7: a coral
+       held up by a branch or an algae that only touches an L1 coral from the side does not count). */
 function reefInHex(H,x,y,m){const dx=x-H.cx,dy=y-H.cy,n=H.n;for(let k=0;k<12;k+=2)if(dx*n[k]+dy*n[k+1]>H.A+m)return false;return true;}
+// the REEF base surface height at (x,y) (the field map, or the CAD base under an overhanging branch)
+function reefBaseAt(x,y){const t=fieldTop(x,y);return t>0.86?reefBaseUnder(x,y):t;}
 function reefScoreSlow(){if(match.on&&match.over)return;const V=REEF.vol;if(!V)return;const P=REEFP.pieces;
   for(const p of P){if(p.t!=='coral'||(p.st!=='floor'&&p.st!=='air')||p.z<0.3||(p.st==='air'&&p.bt>=0))continue;   // on a branch now (bt is rebuilt every step a coral is in the air)
     if(p.vx*p.vx+p.vy*p.vy>0.0025||Math.abs(p.vz)>(p.st==='air'?0.15:0.05))continue;   // at rest (a coral resting on another coral carries up to a step of gravity in vz)
-    let al=null;
-    if(p.st==='floor'){const zb=p.z-pieceHalf(p);for(const a in V.reefHex){const H=V.reefHex[a];if(zb>=H.z0&&zb<=H.z1&&reefInHex(H,p.x,p.y,0.01)){al=a;break;}}}
-    else{const S=pieceSamples(p,_ps),r2=(2*CORAL_R+0.012)*(2*CORAL_R+0.012);   // (B) touching an L1 coral, from above
-      for(const q of P){if(q===p||q.st!=='scored'||!q.sc||q.sc.k!=='L1'||q.z>=p.z)continue;const dx=q.x-p.x,dy=q.y-p.y;if(dx*dx+dy*dy>0.5*0.5)continue;const Q=pieceSamples(q,_qs);
-        for(let k=0;k<S.length&&!al;k+=4)for(let m=0;m<Q.length;m+=4){const ex=S[k]-Q[m],ey=S[k+1]-Q[m+1],ez=S[k+2]-Q[m+2];if(ex*ex+ey*ey+ez*ez<=r2){al=q.sc.al;break;}}
+    let al=null;const zb=p.z-pieceHalf(p);
+    if(p.st==='floor'){for(const a in V.reefHex){const H=V.reefHex[a];if(zb>=H.z0&&zb<=H.z1&&reefInHex(H,p.x,p.y,0.01)){al=a;break;}}}
+    else{const S=pieceSamples(p,_ps);
+      for(const a in V.reefHex){const H=V.reefHex[a];if(!reefInHex(H,p.x,p.y,0.20))continue;
+        for(let k=0;k<S.length;k+=4){if(!reefInHex(H,S[k],S[k+1],0.01))continue;const s=reefBaseAt(S[k],S[k+1]),b=S[k+2]-S[k+3];   // (A) a sphere down on the base
+          if(s>=H.z0&&s<=H.z1&&b>=s-0.015&&b<=s+0.015){al=a;break;}}
+        if(al)break;
+        if(zb>H.z1||!reefInHex(H,p.x,p.y,0.10))continue;const r2=(2*CORAL_R+0.012)*(2*CORAL_R+0.012),up=0.5*CORAL_R;   // (B) resting on an L1 coral
+        for(const q of P){if(q===p||q.st!=='scored'||!q.sc||q.sc.k!=='L1'||q.sc.al!==a||q.z>=p.z)continue;const dx=q.x-p.x,dy=q.y-p.y;if(dx*dx+dy*dy>0.5*0.5)continue;const Q=pieceSamples(q,_qs);
+          for(let k=0;k<S.length&&!al;k+=4)for(let m=0;m<Q.length;m+=4){const ex=S[k]-Q[m],ey=S[k+1]-Q[m+1],ez=S[k+2]-Q[m+2];if(ez>=up&&ex*ex+ey*ey+ez*ez<=r2){al=a;break;}}
+          if(al)break;}
         if(al)break;}}
     if(al){p.st='scored';p.vx=p.vy=p.vz=0;p.sc={k:'L1',al,auto:reefAutoNow()};reefPiecesDirty();}}}
 // the score from the pieces as they are now: counts at the AUTO and TELEOP value, per level totals (CORAL RP), NET and PROCESSOR
@@ -103,7 +116,7 @@ function reefCoralBranch(p,i,dt){if(p.bt>=0)p.bt=-1;const V=REEF.vol;if(!V||p.z<
       const qx=t[0]-d[0]*L*0.5-p.x,qy=t[1]-d[1]*L*0.5-p.y,qz=t[2]-d[2]*L*0.5-p.z,rr=h+L*0.5+0.09;if(qx*qx+qy*qy+qz*qz>rr*rr)continue;
       if(reefBranchStep(p,k,b,h,dt))return true;}}
   return false;}
-function reefBranchStep(p,k,b,h,dt){const t=b.tip,d=b.dir,C=REEF_BR_C,o=_bo;
+function reefBranchStep(p,k,b,h,dt){const t=b.tip,d=b.dir,C=REEF_BR_C,o=_bo,sx=p.x-p.vx*dt,sy=p.y-p.vy*dt,sz=p.z-p.vz*dt,sax=p.ax,say=p.ay,saz=p.az;   // s*: where it was before this step's move
   let ux=p.ax,uy=p.ay,uz=p.az,cu=ux*d[0]+uy*d[1]+uz*d[2];if(cu<0){ux=-ux;uy=-uy;uz=-uz;cu=-cu;}   // u: the coral axis pointing out along the pipe
   const lx=p.x-ux*h,ly=p.y-uy*h,lz=p.z-uz*h,tx=t[0]-lx,ty=t[1]-ly,tz=t[2]-lz,lt=tx*ux+ty*uy+tz*uz;   // lower end; the tip's axial place above it
   if(cu>=REEF_BR_COS&&lt>=0){const Lr=b.lvl===4?0.40:b.len;   // L4: the vertical pipe goes on below its top section
@@ -130,8 +143,16 @@ function reefBranchStep(p,k,b,h,dt){const t=b.tip,d=b.dir,C=REEF_BR_C,o=_bo;
         let va=p.vx*d[0]+p.vy*d[1]+p.vz*d[2];
         if(stop&&va<0){p.vx-=va*d[0];p.vy-=va*d[1];p.vz-=va*d[2];va=0;}
         else if(act&&va!==0){const dz=d[2],gn=PIECE_G*Math.sqrt(1-dz*dz>0?1-dz*dz:0),dv=REEF_BR_MU*gn*dt,nv=va>0?(va>dv?va-dv:0):(va<-dv?va+dv:0),q=nv-va;p.vx+=q*d[0];p.vy+=q*d[1];p.vz+=q*d[2];}
-        p.bt=k;reefPiecesDirty();
-        if(stop&&p.vx*p.vx+p.vy*p.vy+p.vz*p.vz<0.0025&&!(match.on&&match.over)&&!reefBlocked(b)){p.vx=p.vy=p.vz=0;p.st='scored';p.sc={k:'br',al:b.al,br:b.letter,lvl:b.lvl,bi:k,auto:reefAutoNow()};}
+        p.bt=k;
+        // redraw only when it moved this step (one resting on a blocked branch is still)
+        {const ex=cx-sx,ey=cy-sy,ez=cz-sz,fx=nx-sax,fy=ny-say,fz=nz-saz;if(ex*ex+ey*ey+ez*ez>1e-10||fx*fx+fy*fy+fz*fz>1e-10)reefPiecesDirty();}
+        // it scores only where it really sits on the pipe: the bore corrected to within the play at both ends of the stretch
+        // (SP5: the capped correction can leave the pipe in the tube wall for a few steps after a release off the axis)
+        let seated=false;
+        if(stop){const qx=t[0]-cx+nx*h,qy=t[1]-cy+ny*h,qz=t[2]-cz+nz*h,ql=qx*nx+qy*ny+qz*nz,qc=nx*d[0]+ny*d[1]+nz*d[2];
+          if(qc>=REEF_BR_COS&&ql>=0){let r0=(ql-2*h)/qc,r1=ql/qc;if(r0<0)r0=0;if(r1>Lr)r1=Lr;
+            if(r1>=r0){reefPipeOff(o,0,qx,qy,qz,d,r0,nx,ny,nz);reefPipeOff(o,5,qx,qy,qz,d,r1,nx,ny,nz);seated=o[3]<=C+0.001&&o[8]<=C+0.001;}}}
+        if(seated&&p.vx*p.vx+p.vy*p.vy+p.vz*p.vz<0.0025&&!(match.on&&match.over)&&!reefBlocked(b)){p.vx=p.vy=p.vz=0;p.st='scored';p.sc={k:'br',al:b.al,br:b.letter,lvl:b.lvl,bi:k,auto:reefAutoNow()};reefPiecesDirty();}
         return true;}}}
   // not on it: the straight pipe is an obstacle for the tube
   const L=b.len,rr=CORAL_R+REEF_PIPE_R;reefSegCP(_cp,lx,ly,lz,2*h*ux,2*h*uy,2*h*uz,t[0],t[1],t[2],-d[0]*L,-d[1]*L,-d[2]*L);
@@ -142,6 +163,12 @@ function reefBranchStep(p,k,b,h,dt){const t=b.tip,d=b.dir,C=REEF_BR_C,o=_bo;
   // a contact more than 5 cm from the coral's middle cannot hold it up (it would tip about the pipe and fall off; there is no spin
   // here): its upward part is dropped, what is left of it still pushes
   if(nz>0&&(s-0.5)*(s-0.5)*4*h*h>0.0025)nz=0;
+  // the pipe's round cap (SP6): a tube lying across the tip rolls off it, wherever along the tube it touches (it never balances
+  // there). No upward part; if what is left is small (lying square over the tip), it rolls off across its own axis, outward
+  // along the branch (or to its side when the branch points along the tube)
+  if(q*L<0.03&&nz>0){nz=0;const hn=Math.sqrt(nx*nx+ny*ny);
+    if(hn<0.3){let rx=d[0],ry=d[1];const a=rx*ux+ry*uy;rx-=a*ux;ry-=a*uy;let rn=Math.sqrt(rx*rx+ry*ry);if(rn<1e-3){rx=-uy;ry=ux;rn=Math.sqrt(rx*rx+ry*ry);}
+      if(rn<1e-6)return false;nx=rx/rn*0.3;ny=ry/rn*0.3;}}
   p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen;const vn=p.vx*nx+p.vy*ny+p.vz*nz;if(vn<0){const f=(1+CORAL_E)*vn;p.vx-=f*nx;p.vy-=f*ny;p.vz-=f*nz;}
   return false;}
 // one CORAL per branch (found from the pieces, so a rollback snapshot of REEFP covers it)

@@ -104,7 +104,9 @@ const runRobot = async (robot, alliance = 'blue') => {
       for (const nm of ['l2B', 'l3B', 'l4B', 'l2F', 'l3F', 'l4F']) { if (!RP.ss.sp[nm]) continue; const lvl = +nm[1], g = reefAlignGap(RP.ss, nm, lvl), res = [];
         // (the level is raised away from the REEF first, as the aligner waits out for it: the arm swinging next to the REEF
         // would hit it), then the robot is put at the standoff, centred on the branch
-        for (const dg of [-0.02, 0, 0.02]) { const gg = Math.max(0.003, g + dg), letter = letters[li++ % 12], back = nm[2] === 'B';
+        // 9128 scores by physics (SP2) from 0.3 to 3 cm off the face (rear L3 to 4 cm): further out the pipe tip lands on its tube's rim
+        // (5.3-5.5 cm off the coral axis, bore radius 5.11 cm), so its standoff (2 cm) is tested from -1.7 to +1 cm
+        for (const dg of RP.key === '9128r' ? [-0.017, 0, 0.01] : [-0.02, 0, 0.02]) { const gg = Math.max(0.003, g + dg), letter = letters[li++ % 12], back = nm[2] === 'B';
           H.stow(); const fl = H.flush(H.al, letter, back), c = Math.cos(fl.th), s = Math.sin(fl.th), kk = back ? 1 : -1, m = gg - 0.01;
           placeBot(player, fl.x + kk * c * 0.6, fl.y + kk * s * 0.6, fl.th); H.still(); reefGive('coral'); H.press(B['L' + lvl]); H.waitU(4);
           placeBot(player, fl.x + kk * c * m, fl.y + kk * s * m, fl.th); H.still(); H.run(0.1); const p = REEFP.pieces[RS.ss.hc]; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; }
@@ -143,7 +145,7 @@ for (const [robot, r] of Object.entries(R)) {
   ok(r.det && r.rollback, `${robot} deterministic (save / load) and rollback mid-hold ${JSON.stringify([r.det, r.rollback])}`);
   if (r.score) for (const [k, s] of Object.entries(r.score)) ok(s.t !== null && s.st === 'scored' && s.br === s.want && s.lvl === +k[1] && !s.hit, `${robot} ${k}: aligned (no contact) and scored on ${s.want} ${JSON.stringify(s)}`);
   if (r.defThenL4) ok(r.defThenL4.a0.t !== null && r.defThenL4.st === 'scored' && r.defThenL4.lvl === 4 && r.defThenL4.br === r.defThenL4.want, `${robot} no level, then L4 while holding: scores ${JSON.stringify(r.defThenL4)}`);
-  if (r.window) for (const [nm, w] of Object.entries(r.window)) ok(w.res.every(x => typeof x === 'number'), `${robot} ${nm}: the kinematic standoff ${w.gap} scores at -2 / 0 / +2 cm ${JSON.stringify(w.res)}`);
+  if (r.window) for (const [nm, w] of Object.entries(r.window)) ok(w.res.every(x => typeof x === 'number'), `${robot} ${nm}: the kinematic standoff ${w.gap} scores at ${robot === '9128r' ? '-1.7 / 0 / +1' : '-2 / 0 / +2'} cm ${JSON.stringify(w.res)}`);
   if (r.flush) ok(r.flush.t !== null && Math.abs(r.flush.gap - 0.01) < 0.01 && r.flush.lat < 0.01 && !r.flush.hit, `MK5n flush on the branch ${JSON.stringify(r.flush)}`);
   if (r.keys) ok(r.keys.q === 1 && r.keys.qOff === 0 && r.keys.e === 2 && r.keys.def.join() === 'KeyQ,KeyE,LB,RB' && r.keys.lb === 1 && r.keys.rb === 2 && r.keys.tapMoved < 1e-4 && r.keys.tapOn === 0, `${robot} Q / E and LB / RB align left / right; a 10 ms tap does not ${JSON.stringify(r.keys)}`);
 }

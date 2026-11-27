@@ -44,6 +44,11 @@ const fall=(c,secs)=>{const dt=0.004;let jump=0,t=0;P.push(c);const i=P.length-1
   const k2=V.br.findIndex(x=>x.al==='blue'&&x.letter==='B'&&x.lvl===4),b=V.br[k2],c3=over(b,0.02,0.08,0),r3=fall(c3,1);
   ok(r3.st!=='scored'&&!(r3.bt>=0),'0.08 m to the side of the tip: the end lands on the pipe wall, not in the bore, and it does not score '+JSON.stringify(r3));P.pop();
   const c3b=over(b,0.02,0.04,0.3),r3b=fall(c3b,2);ok(r3b.st==='scored'&&c3b.sc.br==='B','4 cm off and 17 deg tilted, the tip inside the opening: it slides on and lines up '+JSON.stringify(r3b));P.pop();
+  // SP5: let go at the stop 4.5 cm off the pipe's axis (the pipe in the tube wall): it scores only once the bore is on the pipe
+  {const kf=V.br.findIndex(x=>x.al==='blue'&&x.letter==='F'&&x.lvl===4),bf=V.br[kf],s=bf.seat,c5=coral(s[0]+0.045,s[1],s[2],bf.dir),dt=0.004;P.push(c5);const i5=P.length-1;let n=0,rad=null;
+    for(;n<250&&c5.st==='air';n++){c5.vz-=A.PIECE_G*dt;c5.x+=c5.vx*dt;c5.y+=c5.vy*dt;c5.z+=c5.vz*dt;A.reefCoralBranch(c5,i5,dt);}
+    const h=A.CORAL_LEN/2,off=e=>Math.hypot(c5.x+c5.ax*e-bf.tip[0],c5.y+c5.ay*e-bf.tip[1]);rad=[off(-h),off(0.08)].map(v=>+v.toFixed(4));   // lower end and the tip's height (L4 is vertical)
+    ok(c5.st==='scored'&&n>1&&rad[0]<=A.REEF_BR_C+0.0011&&rad[1]<=A.REEF_BR_C+0.0011,'let go 4.5 cm off the pipe axis at the stop: scores only with the bore on the pipe (axis offsets '+rad+' after '+n+' steps, play '+A.REEF_BR_C+')');P.pop();}
   const k3=V.br.findIndex(x=>x.al==='blue'&&x.letter==='C'&&x.lvl===2),b3=V.br[k3],c4=over(b3,0.02,0,0),r4=fall(c4,2);
   ok(r4.st!=='scored'&&r4.bt===k3,'C L2: the coral rests on the branch but does not score while its low algae touches it '+JSON.stringify(r4));P.pop();
   const k5=V.br.findIndex(x=>x.al==='blue'&&x.letter==='D'&&x.lvl===4),b5=V.br[k5],cr=coral(b5.tip[0]+0.12,b5.tip[1],b5.tip[2]+0.08,[0,1,0]),r5=fall(cr,1);
