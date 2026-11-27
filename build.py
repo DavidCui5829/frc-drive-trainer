@@ -219,13 +219,13 @@ emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(src_of(f), 'rb').rea
 # one inline JSON literal, all ~20 MB was compiled and kept as strings before the page could start, so a REBUILT page paid
 # for the REEFSCAPE robots and a REEFSCAPE page for the REBUILT ones (Performance, 2026-11-26). Small entries stay inline.
 LAZY_JS = ('(function(A,K){K.forEach(function(k){var own=function(v){Object.defineProperty(A,k,{value:v,writable:true,configurable:true,enumerable:true});};'
-           'Object.defineProperty(A,k,{configurable:true,enumerable:true,set:own,get:function(){var e=document.getElementById("asset-"+k),v=e?e.textContent:undefined;own(v);if(e&&e.parentNode)e.parentNode.removeChild(e);return v;}});});})')
+           'Object.defineProperty(A,k,{configurable:true,enumerable:true,set:own,get:function(){var e=document.getElementById("asset-"+k),v=e?e.textContent:undefined;own(v);if(e&&e.parentNode)e.parentNode.removeChild(e);return v;}});});return A;})')
 def art_of(E):
     small = {k: v for k, v in E.items() if len(v) < 8192}
     big = [k for k in E if k not in small]
     assert all('<' not in E[k] for k in big)
     blocks = ''.join('<script type="text/plain" id="asset-%s">%s</script>\n' % (k, E[k]) for k in big)
-    js = 'window.ASSETS=' + json.dumps(small) + ';' + LAZY_JS + '(window.ASSETS,' + json.dumps(big) + ');'
+    js = 'window.ASSETS=' + LAZY_JS + '(' + json.dumps(small) + ',' + json.dumps(big) + ');'   # the whole object, getters included, in one assignment
     assert src.count('<script>window.ASSETS=__ASSETS__;') == 1
     return src.replace('<script>window.ASSETS=__ASSETS__;', blocks + '<script>' + js + fielddata)
 art = art_of(emb)
