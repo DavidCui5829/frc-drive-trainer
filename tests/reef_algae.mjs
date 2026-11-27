@@ -28,7 +28,7 @@ const run = robot => async () => { const page = await openPage(browser, '?game=r
         if (q.st === 'scored' || (q.st === 'floor' && Math.abs(q.vx) + Math.abs(q.vy) < 0.05)) break; }
       const q = P[ai]; return { gap, side, pose, as: ss.as, held: { x: r3(E.x - N.x0), z: r3(E.z) }, rel, st: q.st, t: r3(t), maxX: r3(maxX - N.x0), endX: r3(q.x - N.x0), hitFace, far: r3(N.x1 - N.x0) }; };
     out.shots = [];
-    const gaps = RP.key === '9128r' ? [-0.95, -0.5, 0, 0.10, 0.20, 0.30, 0.45] : [-0.9, -0.5, 0, 0.05, 0.10, 0.25, 0.40];
+    const gaps = RP.key === '9128r' ? [-0.95, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.10, 0.20, 0.30, 0.45] : [-0.9, -0.5, 0, 0.05, 0.10, 0.25, 0.40];
     for (const side of [1, -1]) for (const g of gaps) out.shots.push(shot(g, side));
     // ---- heading switch at the net (spin 180 deg over 1 s, then shoot) ----
     { restore(); reefSSReset(); deploy(); player.x = N.x0 - player.hx - 0.05; player.y = ny; player.th = 0; H.still(); H.run(0.1); const ai = reefGive('algae'); H.press(B.L4); H.waitU(3); H.run(0.2);
@@ -58,9 +58,15 @@ await browser.close();
 const res = { '9128r': A9, '2910r': A29 }, ALG = 0.2032;
 // the net windows (gap m; the robot's centre stays on its side of the centre line): 9128 pops the ball 1.44 m/s along its
 // arm (CAD gearing); 2910 2.67 m/s at 70 deg mid-stroke, its ball held 6 cm forward of its centre (so less reach backward: there it scores even with the robot's centre at the centre line)
-const WIN = { '9128r': { 1: [-0.5, 0.20], '-1': [-0.5, 0.20] }, '2910r': { 1: [-0.5, 0.10], '-1': [-0.9, 0.05] } };
+// (with mechanism collision, MC14: closer in the arm meets the barge truss / net under it and stops, nothing is launched;
+// before it the windows reached -0.5 m (9128) and -0.5 / -0.9 m (2910): measured now 9128 front -0.3, rear -0.2; 2910
+// blocked at -0.5 and scoring from 0)
+const WIN = { '9128r': { 1: [-0.3, 0.20], '-1': [-0.2, 0.20] }, '2910r': { 1: [0, 0.10], '-1': [0, 0.05] } };
 for (const k of ['9128r', '2910r']) { const R = res[k];
   for (const s of R.shots) { const [lo, hi] = WIN[k][s.side]; const tag = `${k} net shot, ${s.side > 0 ? 'front' : 'rear'} toward the net, gap ${s.gap} m`;
+    // under the barge (closer than the window) the arm may meet the truss and stop (mechanism collision, MC): then nothing
+    // is launched and nothing scores
+    if (s.gap < lo && !s.rel) { R.blocked = (R.blocked || []).concat(k + ' ' + (s.side > 0 ? 'front' : 'rear') + ' ' + s.gap); ok(s.st !== 'scored', tag + ': under the barge the arm is blocked by the truss, nothing launched ' + JSON.stringify(s)); continue; }
     ok(s.rel && s.rel.vz > 0.3, tag + ': launched upward out of the end effector ' + JSON.stringify(s.rel));
     if (s.gap >= lo - 1e-9 && s.gap <= hi + 1e-9) ok(s.st === 'scored', tag + ': scores ' + JSON.stringify(s));
     else if (s.gap > hi) ok(s.st !== 'scored' && s.endX < 0 && s.maxX > -ALG - 0.02, tag + ': too far, hits the barge and drops back out on the near side ' + JSON.stringify(s));

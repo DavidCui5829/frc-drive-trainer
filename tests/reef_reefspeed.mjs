@@ -4,7 +4,9 @@
 // at the middle of each of the six faces from 3 m (2 m on the barge-side face: the cage is 3 m out), carpet pieces moved
 // out of the lane (a coral or algae pushed into the REEF holds the robot off by design, G4): the speed 0.3 m before contact
 // is >= 95 % of the speed on open carpet after the same distance from a standstill, with the same robot, state and
-// heading, and the bumper reaches the face (contact within 2 cm of it). The only intended slowdown, the net pose's drive
+// heading, and the robot stops at the first part's contact: the bumper (within 2 cm of the face) or, where a mechanism
+// reaches past the bumper, that part touching the REEF (mechanism collision, docs MC10: 2910's stowed gripper sits 6 cm
+// past its bumper, the L4 pose about 8 cm, 9128's deployed intake 0.205 m: touching, within 0.25 m). The only intended slowdown, the net pose's drive
 // multiplier, is checked in reef_ss.
 //   node tests/reef_reefspeed.mjs <dist>
 import { launch, openPage, report } from './reef_lib.mjs';
@@ -29,6 +31,8 @@ for (const key of Object.keys(PLAN)) {
     const drive = (x0, y0, th, dx, dy, T, gapF) => { player.x = x0; player.y = y0; player.th = th; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.02);
       window.__ap = () => ({ lx: -dy, ly: -dx, rx: 0 }); const S = []; let s = 0, px = player.x, py = player.y;
       for (let k = 0; k < T / 0.005; k++) { H.run(0.005); s += Math.hypot(player.x - px, player.y - py); px = player.x; py = player.y; S.push([s, player.vx * dx + player.vy * dy, gapF ? gapF() : 0]); }
+      // a mechanism part touching the REEF where it stopped (within 5 mm: looked at 5 mm further on)
+      { const sx = player.x, sy = player.y; player.x += dx * 0.005; player.y += dy * 0.005; S.mech = typeof reefMCView === 'function' && reefMCView(1).some(x => /^(reef|branch)/.test(x[0])); player.x = sx; player.y = sy; }
       window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.still(); H.run(0.02); return S; };
     const at = (S, s) => { for (const p of S) if (p[0] >= s) return p[1]; return S[S.length - 1][1]; };
     for (const [st, hd] of plan) {
@@ -39,7 +43,7 @@ for (const key of Object.keys(PLAN)) {
         const S = drive(x0, y0, th, -T.nx, -T.ny, D / 4 + 0.6, () => (player.x - T.cx) * T.nx + (player.y - T.cy) * T.ny - player.hx);
         let gmin = 9; for (const p of S) gmin = Math.min(gmin, p[2]);
         const p3 = S.find(p => p[2] <= gmin + 0.3), c3 = at(carpet, p3[0]);
-        out.push({ st, hd, info, face: T.face, contact: +gmin.toFixed(3), v: +p3[1].toFixed(3), carpet: +c3.toFixed(3), ratio: +(p3[1] / c3).toFixed(3) }); }
+        out.push({ st, hd, info, face: T.face, contact: +gmin.toFixed(3), mech: !!S.mech, v: +p3[1].toFixed(3), carpet: +c3.toFixed(3), ratio: +(p3[1] / c3).toFixed(3) }); }
     }
     return { key: RP.key, vMax: +vMax(player).toFixed(3), runs: out };
   }, PLAN[key]);
@@ -48,7 +52,7 @@ for (const key of Object.keys(PLAN)) {
 for (const key in R) for (const r of R[key].runs) {
   const tag = `${key} ${r.st}${r.hd ? ' back' : ''} (${r.info}) face ${r.face}`;
   ok(r.ratio >= 0.95, `${tag}: ${r.v} m/s 0.3 m before contact vs ${r.carpet} m/s on carpet (${r.ratio})`);
-  ok(r.contact < 0.02, `${tag}: the bumper reaches the face (stopped ${r.contact} m out)`);
+  ok(r.contact < 0.02 || (r.mech && r.contact < 0.25), `${tag}: stops at the first contact, the bumper or a mechanism part past it (stopped ${r.contact} m out, mechanism touching: ${r.mech})`);
 }
 report(R, fails, errs);
 await browser.close(); process.exit(fails.length || errs.length ? 1 : 0);

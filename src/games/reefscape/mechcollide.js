@@ -51,7 +51,7 @@ function reefMCLinks(key){if(REEF_MC_LK[key]!==undefined)return REEF_MC_LK[key];
 
 /* ---------------- field volumes (field coordinates, built once) ---------------- */
 function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=REEF.fx,fy=REEF.fy,P=[],C=[],G=[];
-  const prism=(k,pl,z0,z1)=>{P.push({k,h:new Float64Array(pl.flat()),z0,z1,proc:k.startsWith('processor'),sta:k.startsWith('station'),al:/\bred\b/.test(k)?'red':/\bblue\b/.test(k)?'blue':''});};
+  const prism=(k,pl,z0,z1)=>{P.push({k,h:new Float64Array(pl.flat()),z0,z1,proc:k.startsWith('processor'),sta:k.startsWith('station'),reef:k.startsWith('reef base'),al:/\bred\b/.test(k)?'red':/\bblue\b/.test(k)?'blue':''});};
   const box=(k,x0,x1,y0,y1,z0,z1)=>prism(k,[[1,0,x1],[-1,0,-x0],[0,1,y1],[0,-1,-y0]],z0,z1);
   // REEF (MC2): the hexagonal base up to the trough lip (each face's trough edge, 0.832 m from the centre, top 0.457 m), its
   // top inside the troughs (0.58 m, 0.52 m) and centre (0.32 m, 0.70 m) from the CAD raster's highest surfaces, and the
@@ -85,12 +85,12 @@ function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REE
     wall('processor sill',px-hw,px+hw,0,z0);wall('processor top',px-hw,px+hw,z1,1.44);}
   const n=P.length+C.length;
   // per-volume slots 0..n-1, and n..2n-1 for the push links' own contacts when driving (MC7)
-  const n2=2*n;return REEF.mc={P,C,G,n,D:new Float64Array(n2),D0:new Float64Array(n2),D1:new Float64Array(n2),px:new Float64Array(n2),py:new Float64Array(n2),nx:new Float64Array(n2),ny:new Float64Array(n2),
+  const n2=2*n,BR=[];for(const g of G)for(const br of g.br)BR[br.id]=br;return REEF.mc={P,C,G,BR,n,tgF:-1,tgWin:false,tgTouch:false,D:new Float64Array(n2),D0:new Float64Array(n2),D1:new Float64Array(n2),px:new Float64Array(n2),py:new Float64Array(n2),nx:new Float64Array(n2),ny:new Float64Array(n2),
     lk:new Int8Array(n2),vt:new Int8Array(n2),pmax:0,F:{},near:new Int32Array(P.length),cost:{n:0,t:0}};}
 // the driver's own alliance (the processor and station exclusions are for its own only)
 function reefMCOwn(){return typeof S!=='undefined'&&S&&S.alliance==='red'?'red':'blue';}
 // which exclusions (MC8) and hang (MC5) are on: when this changes, what becomes visible is kept like a placement (MC6)
-function reefMCKey(ss){return (REEF_MC_EEPIPE[ss.pose]?1:0)|(ss.pose==='processor'?2:0)|(ss.pose==='stationCoral'?4:0)|(ss.climb&&ss.climb.ph==='climbed'?8:0)|((ss.climb&&ss.climb.lift)>0?16:0);}
+function reefMCKey(ss){return (REEF_MC_EEPIPE[ss.pose]?1:0)|((ss.pose==='processor'||ss.pose==='processorF'||ss.pose==='processorB')?2:0)|(ss.pose==='stationCoral'?4:0)|(ss.climb&&ss.climb.ph==='climbed'?8:0)|((ss.climb&&ss.climb.lift)>0?16:0)|(ss.pose==='l1Trough'||ss.pose==='l1Vert'?32:0);}
 // horizontal signed distance from a prism's sides (max over its half-planes; exact inside, a lower bound outside)
 function reefMCSd(h,x,y){let m=-1e9;for(let i=0;i<h.length;i+=3){const d=h[i]*x+h[i+1]*y-h[i+2];if(d>m)m=d;}return m;}
 
@@ -105,7 +105,7 @@ function reefMCFrames(pr,arm,wrist,ext,fold,F){const K=pr.kin,R=Math.PI/180,a=ar
    depth of contacts a sideways push can clear (horizontal no deeper than vertical, or a push link), with the deepest one's
    point and normal in M.px/py/nx/ny; the push links' contacts go in the slots n + volume. */
 function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMCLinks(pr.key),F=reefMCFrames(pr,arm,wrist,ext,fold,M.F);D.fill(0);
-  const c=Math.cos(b.th),s=Math.sin(b.th),lift=ss.climb&&ss.climb.lift||0,eePipe=!!REEF_MC_EEPIPE[ss.pose],own=reefMCOwn(),eeProc=ss.pose==='processor'?own:'',eeSta=ss.pose==='stationCoral'?own:'',P=M.P,C=M.C;let hits=0;
+  const c=Math.cos(b.th),s=Math.sin(b.th),lift=ss.climb&&ss.climb.lift||0,eePipe=!!REEF_MC_EEPIPE[ss.pose],own=reefMCOwn(),eeProc=(ss.pose==='processor'||ss.pose==='processorF'||ss.pose==='processorB')?own:'',eeSta=ss.pose==='stationCoral'?own:'',eeL1=ss.pose==='l1Trough'||ss.pose==='l1Vert',P=M.P,C=M.C;let hits=0;
   // link spheres (world) and the robot's reach
   let reach=0;const S=M.S||(M.S=[]),Wp=M.Wp||(M.Wp=[]),Wk=M.Wk||(M.Wk=[]),tag=M.tag=(M.tag|0)+1;
   for(let i=0;i<Lk.length;i++){const l=Lk[i],f=F[l.f],X=f[0]+l.cx*f[2]-l.cz*f[3],Z=f[1]+l.cx*f[3]+l.cz*f[2],Y=l.cy,o=S[i]||(S[i]=[0,0,0,0,0,0]);
@@ -115,7 +115,7 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
   // prisms near the robot
   let nn=0;for(let v=0;v<P.length;v++)if(reefMCSd(P[v].h,b.x,b.y)<=reach)M.near[nn++]=v;
   for(let q=0;q<nn;q++){const v=M.near[q],V=P[v],h=V.h,z0=V.z0,z1=V.z1;
-    for(let i=0;i<Lk.length;i++){const l=Lk[i];if((mode===0&&l.push)||(l.ee&&((V.proc&&V.al===eeProc)||(V.sta&&V.al===eeSta))))continue;const o=S[i],sl=l.push?v+M.n:v;
+    for(let i=0;i<Lk.length;i++){const l=Lk[i];if((mode===0&&l.push)||(l.ee&&((V.proc&&V.al===eeProc)||(V.sta&&V.al===eeSta)||(eeL1&&V.reef))))continue;const o=S[i],sl=l.push?v+M.n:v;
       if(o[2]+o[5]<=z0||o[2]-o[5]>=z1)continue;
       let sep=false;for(let e=0;e<h.length;e+=3){const nx=h[e],ny=h[e+1],pp=nx*c+ny*s,qq=-nx*s+ny*c;   // the box wholly outside one side: no contact
         if(nx*o[0]+ny*o[1]-h[e+2]>o[3]*(pp<0?-pp:pp)+o[4]*(qq<0?-qq:qq)){sep=true;break;}}
@@ -132,27 +132,33 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
         if(d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=i;M.vt[sl]=hd<=vd?0:1;if(mode===1){M.px[sl]=x;M.py[sl]=y;M.nx[sl]=h[mi];M.ny[sl]=h[mi+1];}}}}}
   // the held coral (its hollow tube, 0.1143 m across) and the branch it is being scored on (MC13): the gripper's coral seat
   // in a REEF scoring / algae / L1 pose, if a branch's line (trunk to L4 tip, level) passes within 0.10 m of it sideways
-  const K=pr.kin,cor=ss.hc>=0,hp=(cor||eePipe)?reefKinFK(K,arm,wrist,ext,false,_rmh):null;let tgt=-1;
+  const lm=ss.mc,lt=lm&&lm.tg>=0?lm.tg:-1,K=pr.kin,cor=ss.hc>=0,hp=(cor||eePipe||lt>=0)?reefKinFK(K,arm,wrist,ext,false,_rmh):null;let tgt=-1;M.tgF=-1;M.tgWin=false;M.tgTouch=false;
   if(hp){const hx=b.x+hp.x*c,hy=b.y+hp.x*s;
-    const lm=ss.mc;if(eePipe&&lm&&lm.tp===ss.pose&&lm.tg>=0)tgt=lm.tg;   // latched: the branch first reached in this pose (MC13)
-    else if(eePipe){let bd=REEF_MC_EEWIN;for(const g of M.G)for(const br of g.br){const dx=br.ex-br.sx,dy=br.ey-br.sy,L=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/L,uy=dy/L,ax=hx-br.sx,ay=hy-br.sy,t=ax*ux+ay*uy;
-      if(t<-0.1||t>L+0.35)continue;const d=ax*uy-ay*ux,dd=d<0?-d:d;if(dd<bd){bd=dd;tgt=br.id;}}}
+    // the seat's window: a branch's line (trunk to L4 tip, level) within 0.10 m sideways, up to 0.35 m past its tip; the
+    // nearest is the fresh pick (tgF); the latched one (lt, MC13 / MC14) stays the target while it is still touched or the
+    // seat is still in its window (reefMechDrive lets it go otherwise)
+    if(eePipe){let bd=REEF_MC_EEWIN;for(const g of M.G)for(const br of g.br){const dx=br.ex-br.sx,dy=br.ey-br.sy,L=Math.sqrt(dx*dx+dy*dy)||1,ux=dx/L,uy=dy/L,ax=hx-br.sx,ay=hy-br.sy,t=ax*ux+ay*uy;
+      if(t<-0.1||t>L+0.35)continue;const d=ax*uy-ay*ux,dd=d<0?-d:d;if(dd<REEF_MC_EEWIN&&br.id===lt)M.tgWin=true;if(dd<bd){bd=dd;M.tgF=br.id;}}
+}
+    tgt=lt>=0?lt:M.tgF;
     if(cor){const H=REEF_MC_CORAL_H,ca=hp.ax*c,sa=hp.ax*s,cz=hp.z+lift;_rmc0[0]=hx-ca*H;_rmc0[1]=hy-sa*H;_rmc0[2]=cz-hp.az*H;_rmc1[0]=hx+ca*H;_rmc1[1]=hy+sa*H;_rmc1[2]=cz+hp.az*H;}}
   M.tgt=tgt;
   // branch pipes, by REEF (a link sphere within reach of a pipe, then the box's signed distance minimised along the pipe)
   for(const g of M.G){const gx=b.x-g.cx,gy=b.y-g.cy;if(gx*gx+gy*gy>(g.R+reach)*(g.R+reach))continue;
-    if(hp&&cor)for(const br of g.br){if(br.id===tgt)continue;const q=br.bb,mx=_rmc0[0]<_rmc1[0]?_rmc0[0]:_rmc1[0],Mx=_rmc0[0]<_rmc1[0]?_rmc1[0]:_rmc0[0],my=_rmc0[1]<_rmc1[1]?_rmc0[1]:_rmc1[1],My=_rmc0[1]<_rmc1[1]?_rmc1[1]:_rmc0[1],
+    if(hp&&cor)for(const br of g.br){const q=br.bb,mx=_rmc0[0]<_rmc1[0]?_rmc0[0]:_rmc1[0],Mx=_rmc0[0]<_rmc1[0]?_rmc1[0]:_rmc0[0],my=_rmc0[1]<_rmc1[1]?_rmc0[1]:_rmc1[1],My=_rmc0[1]<_rmc1[1]?_rmc1[1]:_rmc0[1],
         mz=_rmc0[2]<_rmc1[2]?_rmc0[2]:_rmc1[2],Mz=_rmc0[2]<_rmc1[2]?_rmc1[2]:_rmc0[2],rr=REEF_MC_CORAL_R;
       if(Mx+rr<q[0]||mx-rr>q[3]||My+rr<q[1]||my-rr>q[4]||Mz+rr<q[2]||mz-rr>q[5])continue;
       for(let k=br.i0;k<br.i1;k++){const Cp=C[k],d=rr+Cp.r-reefMCSegSeg(_rmc0,_rmc1,Cp.a,Cp.b),sl=P.length+k;if(d<=0)continue;
+        if(br.id===tgt){M.tgTouch=true;continue;}   // the target branch: going over / into its bore, only noted
         if(d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=-1;M.vt[sl]=0;
           if(mode===1){let nx=_rmq[0]-_rmq2[0],ny=_rmq[1]-_rmq2[1],n=Math.sqrt(nx*nx+ny*ny);if(n<1e-6){nx=b.x-_rmq2[0];ny=b.y-_rmq2[1];n=Math.sqrt(nx*nx+ny*ny)||1;}
             M.px[sl]=_rmq[0];M.py[sl]=_rmq[1];M.nx[sl]=nx/n;M.ny[sl]=ny/n;}}}}
-    for(let i=0;i<Lk.length;i++){const l=Lk[i];if(mode===0&&l.push)continue;const o=S[i],lr=l.r+REEF_MC_PIPE_R,win=l.ee&&eePipe;
+    for(let i=0;i<Lk.length;i++){const l=Lk[i];if(mode===0&&l.push)continue;const o=S[i],lr=l.r+REEF_MC_PIPE_R,win=l.ee&&tgt>=0;
       const ox2=o[0]-g.cx,oy2=o[1]-g.cy;if(ox2*ox2+oy2*oy2>(g.R+lr)*(g.R+lr))continue;
       for(const br of g.br){const q=br.bb,ex=o[0]<q[0]?q[0]-o[0]:o[0]>q[3]?o[0]-q[3]:0,ey=o[1]<q[1]?q[1]-o[1]:o[1]>q[4]?o[1]-q[4]:0,ez=o[2]<q[2]?q[2]-o[2]:o[2]>q[5]?o[2]-q[5]:0;   // the branch's box first
       if(ex*ex+ey*ey+ez*ez>l.r*l.r)continue;
-      if(win&&br.id===tgt)continue;   // scoring: the end effector is on this branch (only this one, MC13)
+      if(win&&br.id===tgt){if(mode===1&&!M.tgTouch)for(let k=br.i0;k<br.i1;k++){const Cp=C[k];if(reefMCSegD2(o,Cp.a,Cp.b)<=lr*lr&&reefMCPipe(b,c,s,lift,F[l.f],l,Cp,null,0)>0){M.tgTouch=true;break;}}
+        continue;}   // scoring: the end effector is on this branch (only this one, MC13); whether it touches it is noted
       for(let k=br.i0;k<br.i1;k++){const Cp=C[k];if(reefMCSegD2(o,Cp.a,Cp.b)>lr*lr)continue;
         const sl=P.length+k+(l.push?M.n:0),d=reefMCPipe(b,c,s,lift,F[l.f],l,Cp,mode===1?M:null,sl);if(d>0&&d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=i;M.vt[sl]=0;}}}}}
   return hits;}
@@ -199,14 +205,20 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
   const jump=!m.ok||Math.abs(b.x-m.x)>REEF_MC_JUMP||Math.abs(b.y-m.y)>REEF_MC_JUMP||Math.abs(dth)>0.2;
   if(!window.__mcOff&&ss.climb.ph!=='climbed'){   // climbed: the hang holds the robot (superstructure.js)
     const j=ss.j,D=M.D,hits=reefMCEval(b,ss,pr,j.arm,j.wrist,j.e1+j.e2,j.fold,1,D),x0=b.x,y0=b.y;
-    // the branch being scored on is latched for the pose once reached: strafing to the next one does not make it the target
-    if(m.tp!==ss.pose){m.tp=ss.pose;m.tg=-1;}if(m.tg<0&&M.tgt>=0)m.tg=M.tgt;
-    const key=reefMCKey(ss)+32*(m.tg+1),seen=key!==m.key;
+    // the branch being scored on: latched once the seat reaches its window, kept while the gripper or the held coral still
+    // touches it or the seat is still in its window, else let go and picked again (MC14): strafing to the next branch never
+    // makes it the target (it is touched before the seat gets there), and coming in at a slant picks the branch reached
+    const tg0=m.tg;if(m.tg>=0&&!M.tgTouch&&!(M.tgWin&&m.tp===ss.pose))m.tg=-1;m.tp=ss.pose;if(m.tg<0&&M.tgF>=0)m.tg=M.tgF;   // kept across a pose change while touched (the gripper lets go of the branch)
+    const kb=reefMCKey(ss),key=kb+64*(m.tg+1),seen=key!==m.key,ko=m.key&63,own=reefMCOwn(),nP=M.P.length;
+    // what an ending exclusion uncovers is kept, only for the parts it covered (MC14): the branch it was on, the own
+    // processor / station, everything when the hang starts or ends
+    const sAll=seen&&((ko^kb)&24)!==0,sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
     if(hits||m.na){let na=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
       for(let v=0;v<2*M.n;v++){const d=D[v],a=m.al[v];
         if(jump)m.al[v]=d;
-        else if(seen&&d>a)m.al[v]=d;   // an exclusion (or the hang) just ended: what it hid is kept, not pushed at once (MC6)
-        else if(d>a+REEF_MC_SLOP){const e=d-a;impulseStatic(b,M.px[v],M.py[v],M.nx[v],M.ny[v],e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);}   // at most 1 cm a check, the rest on the next (MC5)
+        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef)))m.al[v]=d;   // uncovered: kept (MC6, MC14)
+        else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v];impulseStatic(b,M.px[v],M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
+          if(e>REEF_MC_PUSH){const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}   // and while some is left, no speed into it at all (a spin cannot outrun the cap, MC14)
         else if(d<a)m.al[v]=d;
         if(m.al[v]>0)na++;}
       m.na=na;const dx=b.x-x0,dy=b.y-y0,pd=Math.sqrt(dx*dx+dy*dy);if(pd>M.pmax)M.pmax=pd;}
