@@ -4874,6 +4874,14 @@ scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2d33,0.30));
 const sun=new THREE.DirectionalLight(0xfff0dc,1.12);sun.position.set(-4,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40});sun.shadow.bias=-0.0006;scene.add(sun);
 const FUEL_SHADOW_LAYER=5;sun.shadow.camera.layers.enable(FUEL_SHADOW_LAYER);   // the fuel's shadow set (rebuildBallMesh): seen by the sun's shadow camera only
+/* (2026-11-27) three r128 draws an object into a shadow map when the CAMERA BEING RENDERED has its layer, not the light's
+   shadow camera: the shadow-only layer above was never drawn, so the fuel's shadow set and the robots' shadow copies cast
+   nothing (robots had no shadow at Medium, only their modules and small parts at High). The shadow pass runs after the
+   frame's own object list is made (renderer.render), so the camera gets the layer for the shadow pass only: those objects
+   reach the shadow map and still never show in the picture. */
+{const sm=renderer.shadowMap,base=sm.render;sm.render=function(lights,scene,cam){const had=cam&&(cam.layers.mask&(1<<FUEL_SHADOW_LAYER))!==0;   // (r128 Layers has no isEnabled)
+  if(cam&&!had)cam.layers.enable(FUEL_SHADOW_LAYER);
+  try{return base.apply(this,arguments);}finally{if(cam&&!had)cam.layers.disable(FUEL_SHADOW_LAYER);}};}
 const fill=new THREE.DirectionalLight(0xbfd3ff,0.16);fill.position.set(6,9,-8);scene.add(fill);
 const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);scene.add(rim);
 for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
@@ -5641,7 +5649,9 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
    a copy with its corners snapped together on a 1.5 cm grid (vertex clustering): about the size of one shadow-map texel
    (22 m over 2,048), so the shadow looks the same. The copy is a child of the mesh (it moves with every mechanism) on the
    shadow-only layer that only the sun's shadow camera draws (as the fuel's); the full mesh still receives shadows. */
-const SHADOW_CELL=0.015,SHADOW_MAT=new THREE.MeshBasicMaterial({color:0});
+const SHADOW_CELL=0.015,SHADOW_MAT=new THREE.MeshBasicMaterial({color:0}),SHADOW_COPIES=new WeakMap();
+// a geometry's shadow copy on a grid of the given cell, made once (the same module or part appears in several robots)
+function shadowCopy(g,cell){let m=SHADOW_COPIES.get(g);if(!m)SHADOW_COPIES.set(g,m=new Map());const k=cell.toPrecision(6);let c=m.get(k);if(c===undefined){c=clusterGeometry(g,cell);m.set(k,c);}return c;}
 function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=pa.count,map=new Map(),cid=new Int32Array(n),sum=[];
   for(let i=0;i<n;i++){const x=pa.getX(i)/dq,y=pa.getY(i)/dq,z=pa.getZ(i)/dq,k=Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell);
     let c=map.get(k);if(c===undefined){c=sum.length/4;map.set(k,c);sum.push(0,0,0,0);}cid[i]=c;sum[c*4]+=x;sum[c*4+1]+=y;sum[c*4+2]+=z;sum[c*4+3]++;}
@@ -5653,7 +5663,7 @@ function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=p
 function robotShadowProxies(root,style){style=style||(SPLIT?SPLIT.c[0].S:S).robotShadow||'block';root.updateMatrixWorld(true);
   const list=[],proxies=[];root.traverse(o=>{if(!o.isMesh)return;if(o.userData.shadowProxy){proxies.push(o);return;}if((o.castShadow||o.userData.shadowSource)&&o.geometry?.attributes.position){o.userData.shadowSource=true;const g=o.geometry;list.push([o,g.index?g.index.count/3:g.attributes.position.count/3]);}});
   const ready=proxies.some(o=>o.userData.shadowKind===style);let before=0,after=0;
-  for(const [o,nt]of list){before+=nt;o.castShadow=style==='detailed'&&(!o.userData.shadowLegacyClustered||nt<=2000);}
+  for(const [o,nt]of list){before+=nt;o.castShadow=false;}   // (detailed: set below, from the copies)
   if(!ready&&style==='block'){
     const groups=new Map(),v=new THREE.Vector3(),m=new THREE.Matrix4();
     for(const [o]of list){let owner=root;for(let p=o.parent;p&&p!==root;p=p.parent)if(/^(comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(p.name)){owner=p;break;}
@@ -5664,10 +5674,16 @@ function robotShadowProxies(root,style){style=style||(SPLIT?SPLIT.c[0].S:S).robo
       size.y=Math.max(1e-5,Math.min(size.y,Math.max(size.y*.12,Math.min(size.x,size.z)*.025)));centre.y=box.min.y+size.y*.5;
       const proxy=new THREE.Mesh(new THREE.BoxGeometry(Math.max(1e-5,size.x),size.y,Math.max(1e-5,size.z)),SHADOW_MAT);proxy.position.copy(centre);proxy.castShadow=true;proxy.receiveShadow=false;proxy.layers.set(FUEL_SHADOW_LAYER);proxy.userData.shadowProxy=true;proxy.userData.shadowKind='block';owner.add(proxy);proxies.push(proxy);}}
   else if(!ready&&style==='detailed'){
-    const sc=new THREE.Vector3();for(const [o,nt]of list){if(!o.userData.shadowLegacyClustered||nt<=2000)continue;o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);const scale=Math.max(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z))||1;
-      const g=clusterGeometry(o.geometry,SHADOW_CELL/scale),proxy=new THREE.Mesh(g,SHADOW_MAT);proxy.castShadow=true;proxy.receiveShadow=false;proxy.layers.set(FUEL_SHADOW_LAYER);proxy.userData.shadowProxy=true;proxy.userData.shadowKind='detailed';proxy.frustumCulled=o.frustumCulled;o.add(proxy);proxies.push(proxy);}}
+    // (2026-11-27) every robot mesh casts from its copy on the 1.5 cm grid. Only the team robots' meshes over 2,000 triangles
+    // did: the swerve modules, the small parts and imported robots cast at full detail (87k of a 5829's 118k shadow
+    // triangles). A mesh whose copy keeps most of it (already simple) still casts itself; one whose copy is empty (all of
+    // it within about one shadow-map texel) casts nothing. Copies of one geometry at one scale are shared (the modules).
+    const sc=new THREE.Vector3();for(const [o,nt]of list){o.matrixWorld.decompose(new THREE.Vector3(),new THREE.Quaternion(),sc);const scale=Math.max(Math.abs(sc.x),Math.abs(sc.y),Math.abs(sc.z))||1;
+      const g=shadowCopy(o.geometry,SHADOW_CELL/scale),kt=g?(g.index?g.index.count:g.attributes.position.count)/3:nt;
+      if(kt===0){o.userData.shadowCopy='none';continue;}if(kt>nt*0.7){o.userData.shadowCopy='self';continue;}o.userData.shadowCopy='copy';
+      const proxy=new THREE.Mesh(g,SHADOW_MAT);proxy.castShadow=true;proxy.receiveShadow=false;proxy.layers.set(FUEL_SHADOW_LAYER);proxy.userData.shadowProxy=true;proxy.userData.shadowKind='detailed';proxy.frustumCulled=o.frustumCulled;o.add(proxy);proxies.push(proxy);}}
   for(const p of proxies){p.visible=p.userData.shadowKind===style;if(p.visible)after+=p.geometry.index?p.geometry.index.count/3:p.geometry.attributes.position.count/3;}
-  if(style==='detailed')for(const [o,nt]of list)if(o.castShadow)after+=nt;
+  if(style==='detailed')for(const [o,nt]of list){o.castShadow=o.userData.shadowCopy==='self'||(o.userData.shadowCopy===undefined&&!o.children.some(c=>c.userData.shadowProxy&&c.userData.shadowKind==='detailed'));if(o.castShadow)after+=nt;}
   root.userData.shadowReady=true;root.userData.shadowSummary={style,meshes:proxies.filter(o=>o.visible).length,before,after};return root.userData.shadowSummary;}
 function refreshRobotShadows(){const roots=new Set(),collect=r=>r?.traverse(o=>{if(o.userData.shadowReady)roots.add(o);});collect(scene);for(const r of Object.values(PV.models||{}))collect(r);collect(ROBOT3D);collect(MODS3D);
   const style=(SPLIT?SPLIT.c[0].S:S).robotShadow||'block';for(const r of roots)robotShadowProxies(r,style);renderer.shadowMap.needsUpdate=true;}
