@@ -84,6 +84,7 @@ run tests/contactflow.mjs "$D"
 run tests/fuelrubberband.mjs "$D"
 run tests/reef_field.mjs "$D"    # REEFSCAPE (?game=reefscape): field, start pose, collision, step cost vs REBUILT
 run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot contact, coral stations
+run tests/reef_robotpieces.mjs "$D"   # REEFSCAPE pieces vs robots: full speed and spinning from every side, dropped onto the top, station chute, coral marks
 run tests/reef_coral_mesh.mjs "$D"  # REEFSCAPE coral drawn as an open PVC pipe: OD/ID/length, one draw call, simple shading
 run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
 run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid

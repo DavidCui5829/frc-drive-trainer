@@ -63,10 +63,32 @@ function pieceWalls(p,e,sdf){if(!sdf||p.z-pieceHalf(p)>=0.5)return false;const S
     const st=d+0.5*FMAP.RES,wx=S2[k]-gx/n*st,wy=S2[k+1]-gy/n*st;if(fieldTop(wx,wy)<=S2[k+2]-rr+(p.t==='coral'?rr:0.02))continue;
     if(pen*pen>mx*mx+my*my){mx=pen*gx/n;my=pen*gy/n;}}}
   if(!mx&&!my)return false;p.x+=mx;p.y+=my;const n=Math.hypot(mx,my),nx=mx/n,ny=my/n,vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=(1+e)*vn*nx;p.vy-=(1+e)*vn*ny;}return true;}
-/* pieces jammed between a robot and a wall hold the robot off, like REBUILT's pinned fuel (collidePinned): spheres x,y,r and how
-   far each may squeeze (rigid PVC 1 cm, the foam ALGAE PIN_SQ). Filled each piece step, collided every physics tick. */
-const REEF_PINNED=[],CORAL_SQ=0.01;
-function collideReefPinned(b){const Q=REEF_PINNED;for(let k=0;k<Q.length;k+=4){const r=circleVsBot(b,Q[k],Q[k+1],Q[k+2]);if(r&&r.pen>Q[k+3])impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-Q[k+3],0.1,PIN_MU);}}
+/* pieces jammed between a robot and a wall hold the robot off (G4): spheres x,y,r and how far each may squeeze. Filled each
+   piece step, collided in every robot contact pass (collideBot, every 4th 4000 Hz tick: REEF_PIN_DT). 2026-11-27 (G9): the
+   push on the robot goes through its centre (no spin kick: a hard impulse at the contact point with restitution 0.1 stopped
+   a 4.3 m/s robot in 2.5 ms and spun it at 7.5 rad/s) and never pushes it back out (no bounce). The rigid PVC CORAL stops it
+   firmly at CORAL_SQ (1 cm); the inflated ALGAE gives: a spring and damper (ALGAE_PIN_K, ALGAE_PIN_C) over up to
+   ALGAE_PIN_SQ (8 cm), and it squeezes out sideways along the wall (in the piece step), so the robot slows, not stops dead. */
+const REEF_PINNED=[],CORAL_SQ=0.01,ALGAE_PIN_SQ=0.08,ALGAE_PIN_K=40000,ALGAE_PIN_C=3000,REEF_PIN_DT=0.001,ALGAE_OUT_V=3.0,ALGAE_OUT_K=40;
+// one pinned sphere against robot b (r: circleVsBot's hit, n from the piece toward the robot); soft: apply the ALGAE's spring for dt
+function reefPinPush(b,r,sq,soft){const nx=r.nx,ny=r.ny;let vn=b.vx*nx+b.vy*ny;
+  if(soft&&vn<0){let dv=(ALGAE_PIN_K*r.pen-ALGAE_PIN_C*vn)*REEF_PIN_DT/b.m;if(dv>-vn)dv=-vn;b.vx+=dv*nx;b.vy+=dv*ny;vn+=dv;}
+  if(r.pen>sq){const d=r.pen-sq;b.x+=nx*d;b.y+=ny*d;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}
+function collideReefPinned(b){const Q=REEF_PINNED;for(let k=0;k<Q.length;k+=4){const r=circleVsBot(b,Q[k],Q[k+1],Q[k+2]);if(r)reefPinPush(b,r,Q[k+3],Q[k+3]>CORAL_SQ);}}
+/* the robot's body is a box up to its body height (`top`): a piece coming down onto it (its lowest point was at or above the
+   top at the start of this step, and a sample overlaps the chassis footprint now) lands on the top instead of falling into
+   the frame and then being shoved out of a side (2026-11-27: coral from a CORAL STATION chute, or knocked into the air,
+   ran down through the robot). It bounces like on the carpet and its velocity relaxes toward the robot's surface velocity
+   there (friction: CORAL_SLIDE, the ALGAE rolls), so it rides along and slides or rolls off the edge. It stays 'air': with
+   nothing under it, it falls again; one pushed down up to REEF_TOP_TOL into the top by a piece landing on it stays on it.
+   True if it landed (no side contact with this robot this step). */
+const REEF_TOP_TOL=0.03;   // a piece resting on the top that another one landing on it pushed down (piece pass) is still on it
+function reefOnBotTop(b,p,S2,top,dt){const half=pieceHalf(p),zb=p.z-half;if(zb>=top||zb-p.vz*dt<top-REEF_TOP_TOL)return false;
+  let over=false;for(let k=0;k<S2.length&&!over;k+=4)over=!!circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(!over)return false;
+  p.z=top+half;if(p.vz<0)p.vz=p.vz<-PIECE_BOUNCE_MIN?-p.vz*(p.t==='algae'?ALGAE_E:CORAL_E):0;
+  const bvx=b.vx-b.w*(p.y-b.y),bvy=b.vy+b.w*(p.x-b.x),rx=p.vx-bvx,ry=p.vy-bvy,rv=Math.sqrt(rx*rx+ry*ry),dv=(p.t==='algae'?ALGAE_ROLL:CORAL_SLIDE)*dt;
+  if(rv<=dv){p.vx=bvx;p.vy=bvy;}else{const k=dv/rv;p.vx-=rx*k;p.vy-=ry*k;}
+  return true;}
 // support height under (x,y) for something whose bottom is at zb: the carpet, or a structure top just below it
 function pieceGround(x,y,zb){const t=fieldTop(x,y);return t>0.02&&t<=zb+0.06&&fieldLow(x,y)<t+0.01?t:0;}
 // is the field solid at (x,y) between heights z0..z1
@@ -121,19 +143,27 @@ function reefStep(dt){
   // robots push pieces (bumpers and frame, up to the robot's body height)
   for(const b of bots){if(!b||b.x<-20)continue;const top=Math.max(0.3,bodyHeight()),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
     for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='slide'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
-      const S2=pieceSamples(p,_ps);let hit=null;
-      for(let k=0;k<S2.length;k+=4){if(S2[k+2]-S2[k+3]>top)continue;const h=circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(h&&(!hit||h.pen>hit.pen))hit=h;}
+      const S2=pieceSamples(p,_ps);
+      if(p.st==='air'&&reefOnBotTop(b,p,S2,top,dt))continue;   // coming down onto the robot: it lands on its top, not in its frame
+      let hit=null;
+      // a sample whose centre is above the body top meets the bumper with its slice at that height (a perched ALGAE's lower half)
+      for(let k=0;k<S2.length;k+=4){const zc=S2[k+2],r0=S2[k+3];if(zc-r0>=top)continue;const r=zc>top?Math.sqrt(r0*r0-(zc-top)*(zc-top)):r0;const h=circleVsBot(b,S2[k],S2[k+1],r);if(h&&(!hit||h.pen>hit.pen))hit=h;}
       let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
       if(!hit)continue;
-      if(p.st==='perch')continue;   // the CORAL under it takes the hit
+      if(p.st==='perch')p.st='air';   // the bumper meets the ALGAE on a CORAL MARK before the CORAL under it (3.5 times as wide): knocked off
       const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
       const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
       if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
       if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
         const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
-      // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / PIN_SQ)
-      if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),sq=p.t==='algae'?PIN_SQ:CORAL_SQ;
-        for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h&&h.pen>sq)impulseStatic(b,h.px,h.py,h.nx,h.ny,h.pen-sq,0.1,PIN_MU);}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
+      // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / ALGAE_PIN_SQ, G4 / G9)
+      const wx=p.x,wy=p.y;
+      if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),alg=p.t==='algae',sq=alg?ALGAE_PIN_SQ:CORAL_SQ;let comp=0;
+        for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h){if(h.pen>comp)comp=h.pen;if(h.pen>sq)reefPinPush(b,h,sq,false);}}
+        // a squeezed ALGAE pops out sideways along the wall, away from the bumper's middle (head-on: the way the robot slides, else +)
+        const gx=p.x-wx,gy=p.y-wy,g=Math.sqrt(gx*gx+gy*gy);
+        if(alg&&comp>0&&g>1e-9){const tx=-gy/g,ty=gx/g;let sd=(p.x-b.x)*tx+(p.y-b.y)*ty;if(sd*sd<1e-6)sd=b.vx*tx+b.vy*ty;const sg=sd<0?-1:1,vt=p.vx*tx+p.vy*ty,want=sg*Math.min(ALGAE_OUT_V,ALGAE_OUT_K*comp);
+          if(want*sg>vt*sg){p.vx+=(want-vt)*tx;p.vy+=(want-vt)*ty;}}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
   // pieces against each other (spheres, weighted by mass: a coral moves an algae less than another coral). Scored pieces are static: they collide but never move.
   for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='slide'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
     for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='slide'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
