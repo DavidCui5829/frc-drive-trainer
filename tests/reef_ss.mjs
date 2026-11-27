@@ -46,7 +46,7 @@ ok(R.profile.key === '2910r' && R.profile.kind === 'none' && !R.profile.hasMech 
 ok(R.pickup.held && R.pickup.t <= 0.5, 'A1: floor coral 0.1 m ahead of the bumper is held within 0.5 s ' + JSON.stringify(R.pickup));
 ok(R.pullLost.pulled && R.pullLost.lost && !R.pullLost.held, 'driving away at full speed during the pull loses the coral ' + JSON.stringify(R.pullLost));
 const vTop = Math.max(R.vMax, R.vFree);   // steady full-stick speed (it can sit a little above the drivetrain's nominal vMax)
-// 4 % over: 2910 drives its own MK4i L3 at 62 kg, where the 40 A supply limit trims the full-stick speed a little more than
+// 4 % over: 2910 drives an MK5n R1 at 64.41 kg (RA34), where the 40 A supply limit trims the full-stick speed a little more than
 // a scaled-down request (the multiplier itself is exact: driveMul scales the requested velocity)
 ok(R.bargeSp === 'barge' && R.vBarge <= 0.4 * vTop * 1.04 && R.vBarge > 0.3 * vTop, `net pose drives at 0.4 (2910 code): ${R.vBarge} vs ${vTop} m/s`);
 ok(R.climbSp === 'climb' && R.vClimb > 0.95 * vTop, `climb pose drives at full speed (2910 code): ${R.vClimb} vs ${vTop} m/s`);

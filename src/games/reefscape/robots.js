@@ -211,20 +211,23 @@ const REEF_RINFO={'2910r':{num:'2910',name:'Jack in the Bot (2025)',loc:'Telesco
 const REEF_CHASSIS={
   // 2910: bumper 0.851 x 0.800 m (the code's Choreo bumpers 0.85 x 0.80), frame 28 x 26 in, wheel centres (+-0.2889,
   // +-0.2635) = the code's 22.75 x 20.75 in. From Team 2910's code (Spectre config, MIT): mass 142 lb = 64.41 kg; drive
-  // 7.03125:1 on a 3.9 in wheel (r 1.95 in), Kraken X60, kSpeedAt12Volts 4.3865 m/s (v12), so the full turn rate is
-  // 4.3865 / 0.391 m = 11.217 rad/s, the code's MaxAngularRate; MoI 6.0 kg m^2 (its Choreo file; its PathPlanner 22.9 needs
-  // a radius of gyration of 0.60 m, more than the 0.58 m half-diagonal of the bumpers, so it cannot be right). Steering
-  // stays the CAD's MK4i (150/7; the code's 301/9 matches no stock module). Before: 62 kg, 7.26 kg m^2 (estimates), MK4i
-  // L3 6.12:1 on 4 in, 17.1 ft/s free (MoSim 17 ft/s).
+  // MoI 6.0 kg m^2 (its Choreo file; its PathPlanner 22.9 needs a radius of gyration of 0.60 m, more than the 0.58 m
+  // half-diagonal of the bumpers, so it cannot be right). Drivetrain (luq, 2026-11-27, RA34): SDS MK5n at R1 (7.03:1, 4 in
+  // wheel, steer 287:11), Kraken X60 drive, Kraken X44 steer, from the Settings' module table, so the free speed is the
+  // MK5n R1 model's 4.540 m/s and the full turn rate 4.540 / 0.391 m = 11.61 rad/s. Before (RA9, from the code): 7.03125:1
+  // on a 3.9 in wheel with kSpeedAt12Volts 4.3865 m/s (v12), turn rate 11.217 rad/s, MK4i steering (150/7) on X60s; those
+  // overrides are gone. The CAD still draws its own MK4i modules (ownMods). Before RA9: 62 kg, 7.26 kg m^2 (estimates),
+  // MK4i L3 6.12:1 on 4 in, 17.1 ft/s free (MoSim 17 ft/s).
   '2910r':{model:'r2910_25',finish:'real',ownMods:true,mass:64.41,moi:6.0,cgH:0.20,height:0.476,heightCAD:0.476,belly:0.04,bumperBottom:0.0127,
-    modX:0.2889,modY:0.2635,hx:0.4254,hy:0.4001,frameHX:0.356,frameHY:0.330,drive:{type:'swerve',mod:'mk4i',ratio:7.03125,wheel:3.9,v12:4.3865,dm:'krakenX60',sm:'krakenX60',tread:'grip',ctl:'auto'}},
-  // 9128: bumper 34.5 in square, frame 28 in, SDS MK5n (Kraken X60 drive, X44 steer) at (+-0.2889, +-0.2889), R2; its
+    modX:0.2889,modY:0.2635,hx:0.4254,hy:0.4001,frameHX:0.356,frameHY:0.330,drive:{type:'swerve',mod:'mk5n',ratio:'R1',dm:'krakenX60',sm:'krakenX44',tread:'grip',ctl:'auto'}},
+  // 9128: bumper 34.5 in square, frame 28 in, SDS MK5n (Kraken X60 drive, X44 steer) at (+-0.2889, +-0.2889), R1 7.03:1
+  // (luq, 2026-11-27, RA34: 4.540 m/s free, 11.11 rad/s full turn; before R2 6.03:1, 5.296 m/s, 12.96 rad/s); its
   // CAD bumpers with the "9128" lettering (nativeBumpers: on blue the fabric is luq's dark navy bumperHex 0x021835, set on the
   // material at load (the GLB keeps the CAD's 0x1f3fbf); on red the alliance red; the lettering stays the CAD's white).
   // Body 0.40 m: frame, indexer and the static intake mount; the elevator tower (1.067 m) does not push pieces (a coral
   // released at the reef from the gripper above the frame must not be shoved by a 1 m box)
   '9128r':{model:'r9128_25',finish:'real',ownMods:true,nativeBumpers:true,bumperHex:0x021835,mass:60,moi:7.53,cgH:0.25,height:0.40,heightCAD:1.067,belly:0.04,bumperBottom:0.022,
-    modX:0.2889,modY:0.2889,hx:0.438,hy:0.438,frameHX:0.3556,frameHY:0.3556,drive:{type:'swerve',mod:'mk5n',ratio:'R2',dm:'krakenX60',sm:'krakenX44',tread:'grip',ctl:'auto'}}};
+    modX:0.2889,modY:0.2889,hx:0.438,hy:0.438,frameHX:0.3556,frameHY:0.3556,drive:{type:'swerve',mod:'mk5n',ratio:'R1',dm:'krakenX60',sm:'krakenX44',tread:'grip',ctl:'auto'}}};
 // called once on a REEFSCAPE page (sim_src.html, before RP is chosen)
 function reefRobots(){const mk=(k,team,name)=>Object.assign({},ROBOTS.mk5n,REEF_CHASSIS[k],{key:k,team,name,game:'reefscape',ss:REEF_SS[k]});
   return {'2910r':mk('2910r','2910','2910 · Jack in the Bot'),'9128r':mk('9128r','9128','9128 · HighTide clone')};}
