@@ -36,3 +36,5 @@
 @media(max-width:900px){#menu #scr-autos>.panel-body>.msingle{gap:12px}#menu #scr-autos>.panel-body>.msingle>div{padding:14px}#menu #scr-autos .ppimp{gap:6px}#menu #scr-autos .pbrow{grid-template-columns:1fr;gap:6px}}
 @media(max-width:700px){#menu #scr-autos>.mh{font-size:30px;margin:16px 0 18px}#menu #scr-autos>.panel-body>.msingle{grid-template-columns:minmax(0,1fr);overflow:visible;padding-right:0}#menu #scr-autos>.panel-body>.msingle>div{padding:14px}#menu #scr-autos .pplist{max-height:240px}#menu #scr-autos>.mfoot2{gap:8px;padding:12px 0 14px}#menu #scr-autos>.mfoot2 .sp{display:none}#menu #scr-autos>.mfoot2 .mbig2{min-width:0;flex:1;padding:10px 12px}#menu #scr-autos>.mfoot2 .mbig2.go{flex-basis:100%}}
 #menu #scr-autos>.mfoot2{padding-left:20px;padding-right:20px}@media(max-width:700px){#menu #scr-autos>.mfoot2{padding-left:16px;padding-right:16px}}
+/* nothing to show yet (2026-11-27): the field's caption says what will appear on it */
+#menu #scr-autos #ppInfo .pp-empty{margin:0;padding:10px 12px;border:1px dashed #535760;border-radius:6px;color:#c9cdd4}

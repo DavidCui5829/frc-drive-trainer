@@ -323,6 +323,11 @@ kbd{display:inline-block;min-width:22px;text-align:center;padding:2px 6px;border
 .rtile{all:unset;cursor:pointer;display:block;background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);overflow:hidden;transition:border-color .12s}
 .rtile canvas{display:block;width:100%;aspect-ratio:4/3;background:#0e1712}
 .rtile .lab{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--sp-3);padding:var(--sp-3) var(--sp-4);background:var(--s-2);min-height:56px;box-sizing:border-box}.rtile .lab b{font:800 28px var(--f-display)}.rtile .lab div{font:600 15px/1.25 var(--f-body);overflow-wrap:anywhere}.rtile .lab small{display:block;color:var(--fg-2);font-size:13px}
+.radd{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:150px;padding:var(--sp-4);border:1.5px dashed rgba(236,235,231,.24);border-radius:var(--r-3);color:var(--fg-2);text-align:center;transition:border-color .12s,background-color .12s}
+.radd:hover,.radd:focus-visible{border-color:var(--accent);background:var(--s-1);color:var(--fg)}
+#menu #rGrid .radd{border:1.5px dashed rgba(236,235,231,.24)!important}#menu #rGrid .radd:is(:hover,:focus-visible,.gpf){border-color:var(--accent)!important}
+.radd .radd-plus{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1.5px solid currentColor;font:500 28px/1 var(--f-body)}
+.radd b{font:600 17px/1.3 inherit;color:var(--fg)}.radd span:last-child{font-size:13px;line-height:1.4;max-width:28ch}
 .rtile:hover{border-color:var(--stroke-2)}.rtile[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.rtile[aria-pressed=true] .lab{background:var(--gold);color:#0b0f0a}.rtile[aria-pressed=true] .lab small{color:#3d3420}
 .rspec{background:var(--s-1);border:1px solid var(--stroke);border-radius:var(--r-3);padding:20px 22px;container-type:inline-size}
 .rspec .hd>div{min-width:0}
@@ -4630,8 +4635,11 @@ function ppaUi(){const L=PPA.lib,names=Object.keys(L.autos).sort((a,b)=>a.locale
   $('ppList').innerHTML=names.map(n=>`<button class="pprow" data-a="${esc(n)}" aria-pressed="${n===PPA.sel}"><b>${esc(n)}</b><span>${esc(L.autos[n].folder||'')}</span></button>`).join('')||
     '<div class="mhint">Import your robot project\'s <b>src/main/deploy/pathplanner</b> folder, or its .auto and .path files.</div>';
   const R=ppaRobot();$('ppRobot').innerHTML=R==='mk5n'?'MK5n drive base: no named commands (pick 5829 or 9995 in Singleplayer)':'<b>'+R+'</b> robot code · named commands: '+Object.keys(ppNamed(R,()=>{})).map(esc).join(', ');
-  $('ppAl').textContent=(S.alliance==='red'?'Red':'Blue')+' alliance';ppaDetail();ppaReport(PPA.last,$('ppLast'));}
-function ppaDetail(){const name=PPA.sel,box=$('ppInfo');if(!name){box.innerHTML='';ppaDraw(null);$('ppRun').disabled=true;return;}
+  $('ppAl').textContent=(S.alliance==='red'?'Red':'Blue')+' alliance';ppaDetail();ppaReport(PPA.last,$('ppLast'));
+  if(!PPA.last)$('ppLast').textContent='Run an auto in a match to see how it went: its time against the plan, how far the robot strayed from each path, field hits and the fuel it scored.';
+  $('ppClear').disabled=!names.length&&!Object.keys(L.paths).length&&!L.settings;}
+function ppaDetail(){const name=PPA.sel,box=$('ppInfo');$('ppEdit').disabled=$('ppZip').disabled=!name;
+  if(!name){box.innerHTML='<p class="pp-empty"><b>No autos yet.</b> Import your PathPlanner folder or make one with <b>New auto</b>: its paths show on this field.</p>';ppaDraw(null);$('ppRun').disabled=true;return;}
   const C=ppaCheck(name);PPA.check=C;
   const rows=(C.paths||[]).map(P=>`<tr><td>${esc(P.name)}</td><td>${P.idealT?P.idealT.T.toFixed(2)+' s':'from the robot\'s speed'}</td><td>${P.ev.map(m=>esc(m.name)).join(', ')||'—'}</td></tr>`).join('');
   const pr=C.problems.map(p=>`<li class="${p.fatal?'bad':p.info?'info':'warn'}">${esc(p.msg)}</li>`).join('');
@@ -6645,7 +6653,9 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
    document.querySelectorAll('#onSt [data-st]').forEach(b=>{b.setAttribute('aria-pressed',String(+b.dataset.st===S.station));b.disabled=lock;});if($('onLock'))$('onLock').hidden=!lock;}
   document.querySelectorAll('#spView [data-cam]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cam===camMode)));
   // robots
-  if(mScreen==='robots'){const g=$('rGrid');if(!g.children.length)g.innerHTML=ROSTER.map(r=>`<button class="rtile" data-k="${r}"><canvas width="520" height="390"></canvas><div class="lab"><b>${RINFO[r].num}</b><div>${RINFO[r].name}</div></div></button>`).join('');
+  if(mScreen==='robots'){const g=$('rGrid');if(!g.children.length){g.innerHTML=ROSTER.map(r=>`<button class="rtile" data-k="${r}"><canvas width="520" height="390"></canvas><div class="lab"><b>${RINFO[r].num}</b><div>${RINFO[r].name}</div></div></button>`).join('')+
+      ($('rImport')?'<button class="radd" type="button"><span class="radd-plus" aria-hidden="true">+</span><b>Add your robot</b><span>Import your team\'s CAD and specs, then drive it here.</span></button>':'');
+      const add=g.querySelector('.radd');if(add)add.onclick=()=>nav('rimport');}
     g.querySelectorAll('.rtile').forEach(t=>{t.setAttribute('aria-pressed',String(t.dataset.k===robSel));t.onclick=()=>{robSel=t.dataset.k;syncMenu();};});
     const R=RINFO[robSel];$('rSpec').innerHTML=`<div class="mlabrow"><span class="mlab">Robot</span><span class="mlab" style="color:${al==='red'?'#ef4444':'#3b82f6'}">● ${al==='red'?'Red':'Blue'} alliance</span></div><div class="hd"><b>${R.num}</b><div><div class="rname">${R.name}</div><div class="rloc">${R.loc}</div></div></div><div class="mlab">Spec</div><div class="sgrid">`+
       rspec(robSel).map(([n,v,f])=>`<div class="sbar"><div class="t"><span>${n}</span><span>${v}</span></div>${bars(f)}</div>`).join('')+`</div><div class="tags">${R.tags.map(t=>`<span>${t}</span>`).join('')}</div>`+
@@ -8250,7 +8260,10 @@ async function repSave(rep){try{await repTx(['rep','idx'],'readwrite',t=>{t.obje
 // the list (FRS layout)
 const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.team||(r.robot==='mk5n'?'MK5n':String(r.robot));
 async function repListUi(){const box=$('rpList');let L;try{L=await repList();}catch(e){box.innerHTML='<div class="rp-empty">Replays need this browser\'s storage, which is turned off here.</div>';return;}
-  if(!L.length){box.innerHTML='<div class="rp-empty">No replays yet. Every practice match you play is recorded here.</div>';return;}
+  if(!L.length){box.innerHTML='<div class="rp-empty"><svg class="rp-empty-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="10" width="38" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M21 18.5v11l9-5.5z" fill="currentColor"/></svg>'+
+      '<b>No replays yet</b><p>Every match you play is recorded here: Singleplayer, Splitscreen and the online rooms you host. Watch one again, save it as a video or download the file for your team.</p>'+
+      '<button class="mbig2 go rp-empty-go" type="button">Play a match</button><small>Have a replay file from a teammate? Use <b>Open replay file</b> below.</small></div>';
+    box.querySelector('.rp-empty-go').onclick=()=>nav('single');return;}
   const today=new Date().toDateString();
   box.innerHTML=L.map(m=>{const t=new Date(m.at),when=(t.toDateString()===today?'':t.toLocaleDateString([],{month:'short',day:'numeric'})+' · ')+t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
     const side=al=>m.robots.filter(r=>r.alliance===al).map(r=>esc(repTeam(r))).join(' ')||'No robots';
