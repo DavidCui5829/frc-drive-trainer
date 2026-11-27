@@ -12,7 +12,10 @@ triangles did). Found: three r128 tests the RENDERED camera's layers in the shad
 copies, the blocks, the fuel's shadow set) never cast; renderer.shadowMap.render now enables layer 5 on the camera for the
 shadow pass only. Shadow pass, 5829: High 153k -> 131k with the whole robot and the fuel; Medium 66k -> 91k (the fuel's
 26k, which was missing). Picture unchanged (tests/shadowlayer.mjs, drawcalls.mjs now counts layer 0 only). clusterGeometry
-keys cells by number (identical output, half the time). Robot detail (open item 9) is still the owner's call.
+keys cells by number (identical output, half the time). Rooms with robots loading when needed: netAddCtx starts the
+load of a robot it does not have yet (callers retry; six room tests waited for a model nothing asked for), and a server
+room (netHostServer) loads the whole roster when it starts hosting. Server-room tests now stop their dedicated server on
+any exit (a failed run left it on its port and failed the next one). Robot detail (open item 9) is still the owner's call.
 
 > **November 27, six follow-ups (Claude):** (1) Leaderboard on laptops: the board and robot filters share one row,
 compact rows and a sticky header; 1366x768 shows 8-10 scores (was 3); all rows 36 px (phones 32). (2) Eight UI tests
