@@ -117,11 +117,12 @@ function reefStep(dt){
     for(const p of P){if(p.st==='reef'||p.st==='held'||p.st==='slide'||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
       const S2=pieceSamples(p,_ps);let hit=null;
       for(let k=0;k<S2.length;k+=4){if(S2[k+2]-S2[k+3]>top)continue;const h=circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(h&&(!hit||h.pen>hit.pen))hit=h;}
+      let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
       if(!hit)continue;
       if(p.st==='perch')continue;   // the CORAL under it takes the hit
       const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
       const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
-      if(rel<0){const k=-(1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
+      if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
       if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
         const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
       // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / PIN_SQ)
@@ -152,9 +153,25 @@ function reefStep(dt){
 /* ---------------- drawing ---------------- */
 let REEF_MESH=null;
 function reefPiecesDirty(){if(REEF_MESH)REEF_MESH.dirty=true;}
+// CORAL is drawn as the real part, an open PVC pipe (FIRST 2025 REEFSCAPE terminology sheet: 11 7/8 in of 4 in Schedule 40
+// cellular (foam) core PVC, 4 1/2 in OD, 4 in ID): outer wall, bore and the two flat rings at the ends, so it is see-through
+// end-on. Bore 4.026 in: the Schedule 40 wall of 4 in pipe is 0.237 in (ASTM D1785 / F891; FIRST rounds the ID to 4 in).
+// Drawing only: collisions keep the CORAL_R capsule.
+const CORAL_RI=0.051130;
+// n sides; axis along +Y, centred (as CylinderGeometry). The bore's normals face the axis and its vertex colour darkens
+// towards the middle (light reaches the inside only from the open ends); outer wall and ends are full white. 10n triangles.
+function reefCoralGeo(n){const ro=CORAL_R,ri=CORAL_RI,h=CORAL_LEN/2,pos=[],nor=[],col=[],idx=[];
+  const ring=(r,y,nr,ny,c)=>{const s=pos.length/3;for(let i=0;i<=n;i++){const a=i/n*2*Math.PI,sa=Math.sin(a),ca=Math.cos(a);pos.push(r*sa,y,r*ca);nor.push(nr*sa,ny,nr*ca);col.push(c,c,c);}return s;};
+  // a band between rings a and b (n+1 vertices each): faces outward from the axis / up when a is above (or outside) b, flip reverses
+  const band=(a,b,flip)=>{for(let i=0;i<n;i++){const a0=a+i,a1=a0+1,b0=b+i,b1=b0+1;if(flip)idx.push(a0,a1,b0,b0,a1,b1);else idx.push(a0,b0,a1,b0,b1,a1);}};
+  band(ring(ro,h,1,0,1),ring(ro,-h,1,0,1),false);                                       // outer wall
+  const rim=0.62,mid=0.36,it=ring(ri,h,-1,0,rim),im=ring(ri,0,-1,0,mid),ib=ring(ri,-h,-1,0,rim);band(it,im,true);band(im,ib,true);   // bore
+  band(ring(ro,h,0,1,1),ring(ri,h,0,1,1),true);band(ring(ro,-h,0,-1,1),ring(ri,-h,0,-1,1),false);   // end rings (+Y, -Y)
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeBoundingBox();g.computeBoundingSphere();g.userData.coral={ro,ri,len:CORAL_LEN,sides:n};return g;}
 function reefBuildMeshes(){if(REEF_MESH)return;
-  const cm=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.42,metalness:0}),am=new THREE.MeshStandardMaterial({color:0x3fae8c,roughness:0.85,metalness:0});
-  const coral=new THREE.InstancedMesh(new THREE.CylinderGeometry(CORAL_R,CORAL_R,CORAL_LEN,18,1,false),cm,160),algae=new THREE.InstancedMesh(new THREE.SphereGeometry(ALGAE_R,24,16),am,40);
+  const cm=new THREE.MeshStandardMaterial({color:0xf2f2ee,roughness:0.42,metalness:0,vertexColors:true}),am=new THREE.MeshStandardMaterial({color:0x3fae8c,roughness:0.85,metalness:0});
+  const coral=new THREE.InstancedMesh(reefCoralGeo(20),cm,160),algae=new THREE.InstancedMesh(new THREE.SphereGeometry(ALGAE_R,24,16),am,40);
   for(const m of [coral,algae]){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);}
   REEF_MESH={coral,algae,dirty:true,M:new THREE.Matrix4(),Q:new THREE.Quaternion(),Q2:new THREE.Quaternion(),V:new THREE.Vector3(),A:new THREE.Vector3(),Y:new THREE.Vector3(0,1,0),one:new THREE.Vector3(1,1,1)};}
 function reefDraw(){if(!REEF_MESH)reefBuildMeshes();const R=REEF_MESH,P=REEFP.pieces;let nc=0,na=0;

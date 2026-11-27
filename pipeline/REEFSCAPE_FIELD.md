@@ -54,6 +54,10 @@ command above was 2 mm absolute deflection; `EMUL=0.4` gives ~65 k triangles (21
   barge vinyl wraps (z-fight on the clear panels). Tape is kept and lifted 4 mm like REBUILT's. Clear polycarbonate per the
   drawing package: guardrail panels, gate plastic, coral station front/bumper/chute cover/dividers, processor panels and
   corral, barge backboard/fronts/side panels, reef coral catchers; the nets use the same see-through material.
+- Paint (`paint`): the reef branches (GE-25301-01/-02/-03, scoring pipe, bent branches and caps) are drawn RAL 4008 Signal
+  Violet as sRGB #924E7D, per drawing GE-25301 rev D note 1 ("Powder coat color: RAL-4008"); the STEP has them dark grey. The
+  other parts in that grey join the (54,54,54) material (same material count).
+  Colour only: the build JSON, collision grid and layout JSON do not change.
 - Collision: everything solid except carpet, tape, pieces, scoring table, hook-and-loop, and the six cages with their
   chains/carabiners/eyebolts (they swing and their height is a team choice; see `barge.cages`). The barge truss (bottom
   ~1.50 m), nets and branches stay in the minz channel, so robots below those heights drive under them.

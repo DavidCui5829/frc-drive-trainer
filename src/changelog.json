@@ -1,5 +1,19 @@
 [
  {
+  "date": "2026-11-26",
+  "title": "A cleaner menu",
+  "items": [
+   "The three big choices on the home screen now show an icon and a short line saying what is inside, and the smaller buttons have icons too.",
+   "The Singleplayer, Multiplayer and Robots menus have a proper title, an icon and a one-line description for each choice, and Back sits on its own row.",
+   "Online and LAN sit in the middle of the screen. The four boxes are labelled as the room code, and Host public and Host private look like buttons.",
+   "The pause menu has icons, and only the row you are on is highlighted (Resume no longer stays green while you choose something else).",
+   "Choosing a robot marks it with a check and keeps its name readable. Long robot numbers fit on phones.",
+   "Replays and the leaderboard explain what is going on when there is nothing to show, and the empty Replays page has a button to set up a match.",
+   "Settings tabs scroll sideways on phones instead of being cut off, and the controls card keeps its Close button on screen.",
+   "Buttons press in slightly when you click them, and a highlight is now a full outline instead of a thin bar on one side."
+  ]
+ },
+ {
   "date": "2026-11-25",
   "title": "REEFSCAPE, the 2025 game",
   "items": [

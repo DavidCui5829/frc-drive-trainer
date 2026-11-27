@@ -84,6 +84,7 @@ run tests/contactflow.mjs "$D"
 run tests/fuelrubberband.mjs "$D"
 run tests/reef_field.mjs "$D"    # REEFSCAPE (?game=reefscape): field, start pose, collision, step cost vs REBUILT
 run tests/reef_pieces.mjs "$D"   # REEFSCAPE coral/algae: layout, drops, robot contact, coral stations
+run tests/reef_coral_mesh.mjs "$D"  # REEFSCAPE coral drawn as an open PVC pipe: OD/ID/length, one draw call, simple shading
 run tests/reef_ui.mjs "$D"    # REEFSCAPE (?game=reefscape) UI labels; REBUILT labels unchanged
 run tests/reef_assets.mjs "$D"   # hosted build: each game fetches only its own field files; collision PNGs match the grid
 run tests/apriltags.mjs "$D"     # both fields: real tag36h11 codes read back from the texture, WPILib facing, size, one face, one draw call
@@ -100,6 +101,7 @@ run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn 
 run tests/reef_parity.mjs "$D"     # REBUILT drive with 5829 matches the fixture recorded from main
 unit tests/reef_9128.test.mjs || fail=1  # REEFSCAPE M4 (node): 9128 CAD setpoints, faces, L3-forward order, no climb
 run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and front, no climb, drawing, bumpers
+run tests/reef_9128_intake.mjs "$D"   # 9128 intake: starts folded, cradle rest pose, 1 m/s pickups, floating roller, super cycling, algae hold, navy bumpers
 run tests/reef_mechcollide.mjs "$D" # REEFSCAPE mechanisms vs the field: L4 arm at the barge, deployed intake at the reef, raising under the truss
 run tests/reef_start.mjs "$D"      # REEFSCAPE start poses, red/blue stations 1-3
 run tests/game_switch.mjs "$D"     # M4 game switcher: persist, reload, ?game= override, REBUILT default, no-data fallback

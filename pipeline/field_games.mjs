@@ -70,6 +70,14 @@ const REEFSCAPE={
     // manual and WPILib: red processor = ID 3, at -y); ID3 does not occur in the file
     tagFix:(id,c)=>id===16&&c[1]<0?3:id,
     pieces:{coral:/^GE-25500$/,algae:/^GE-25501$/},
+    // paint over the CAD colour (its own material bucket): the reef BRANCHES. Drawing GE-25301 "Scoring Pipe" (rev D, 2/18/2025)
+    // note 1: "Powder coat color: RAL-4008 'Signal Violet', or equivalent" for the whole assembly (-01 bent branches, -02 vertical
+    // pipe, -03 pipe caps); the STEP exports them dark grey (62,67,67). RAL 4008 as sRGB #924E7D (146,78,125): the sim's field
+    // factors are sRGB (linearized at load). Only those three parts: the base, trough and catchers keep their colours.
+    // The few other parts in that dark grey (washers, screws, GE-25102-01, GE-25203-02) join the near-identical (54,54,54)
+    // bucket, so the field keeps its number of materials and draw calls.
+    paint:(nm,el,col)=>/^GE-25301-0[123]$/.test(nm)?[146/255,78/255,125/255,1]
+      :col&&col.slice(0,3).map(v=>Math.round(v*100)).join('_')==='24_26_26'?[54/255,54/255,54/255,1]:null,
     perimFile:false,perimEl:()=>false,
     eAbs:el=>/^GE-252/.test(el)?0.008:/^GE-250|^FE-2025-0[23]/.test(el)?0.008:0.005,
   },

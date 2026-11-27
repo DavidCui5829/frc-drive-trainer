@@ -112,6 +112,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // [arm deg, wrist deg (always 0: the gripper is rigid on the arm), extension in]
  sp:{stow:[110,0,0],coralStow:[110,0,0],l1High:[110,0,0],     // CAD Stow (block 160): the stowed gripper holds a coral
   groundCoral:[270,0,7.85],                                     // CAD Coral Ground Intake (block 0, carriage 0.199 m)
+  cradle:[270,0,7.85],                                          // the rest pose once play starts (luq): the arm down at the indexer cradle, the gripper wheels on a coral lying there (CAD Coral Ground Intake = the hand-off, NOTES section 5)
   stationCoral:[270,0,7.85],                                    // no station pose in the CAD: the ground intake takes the feed
   l1Trough:[169.75,0,0],l1Vert:[169.75,0,0],                    // CAD L1 (block 100.25)
   // L2 / L3: the CAD poses (block 127.5 / 120.75), whose coral has its lower end on the branch tip with the bumper flush.
@@ -124,7 +125,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
   l2F:[37.5,0,3.25],l3F:[30.75,0,21],l4F:[0,0,46.94],          // forward: the rear arm angle mirrored (NOTES section 7)
   groundAlgae:[207.15,0,0],                                     // CAD Algae Ground Intake (block 62.85)
   barge:[124.25,0,53.25],bargePlace:[124.25,0,53.25],           // CAD Net Scoring (block 145.75, carriage 1.353 m)
-  lowAlgaeB:[180,0,14.8],highAlgaeB:[180,0,30.7],               // derived: arm level to the rear, the held algae (0.709 m down the arm) at the reef algae height
+  lowAlgaeB:[180,0,14.8],highAlgaeB:[180,0,30.7],               // derived: arm level to the rear, the held algae (0.709 m down the arm: at the algae poses it sits out on the wheels, RA29) at the reef algae height
   algaeStow:[90,0,1.6],stackAlgae:[195,0,7],processor:[195,0,2]},   // MoSim 4414 (arm 180 / 75 / 75 deg, 1.6 / 7 / 2 in)
  // poses reached over the rear: their hold point (and release direction) is the front one mirrored. Reef algae and the
  // net exist only over the rear (no forward pose in the CAD), so those keep the rear side whichever way the robot faces.
@@ -136,6 +137,13 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // are "forward"; safe: where the arm waits while the carriage passes the band; heights in metres of carriage rise.
  guard:{fwd:75,safe:110,swing:[0.45,0.58],hold:[0.46,0.49],over:0.60,tol:2},
  placeGate:'pose',                         // MoSim 4414: a piece is released only once the joints are at the place pose
+ // luq 2026-11-26: Stow is only the starting configuration (match start, reset, robot swap, with the intake folded up);
+ // from the driver's first input on, every return to stow (Stow, letting go of Intake, after placing) goes to the cradle
+ home:'cradle',
+ // super cycling (luq): with an algae in the end effector the front intake still takes a coral into the indexer cradle
+ // (cradle: where it lies, robot frame x 0.003 / z 0.206 m, along the robot: the 0.324 m slot, floor z 0.149 m, NOTES
+ // section 5; the gripper seat at the cradle pose is 5.2 cm above it); once the algae is gone the gripper takes it
+ superCycle:true,cradle:{x:0.003,z:0.206},
  // four-bar intake fold (RA15): one Kraken X44 (7758 rpm free, 4.11 N m stall, non-FOC: CTRE's dyno data, the sim's DT_MOT)
  // through 9:36, 16:40, 14:56 = 40:1 to the BICEP pivot A (the CAD's gearbox: its 56t gear is on A), so the intake (the
  // short rocker C-D) turns 137.75 deg for 18.335718 deg of bicep (luq, 2026-11-26; the CAD measured 18.56), 5.7-22x as fast (toggle at both ends). At full voltage, 0.9 a
@@ -145,8 +153,20 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // when deployed (36 deg below level: the pivot D sits 0.31 m up, the deployed roller at the floor 0.34 m ahead), so
  // gravity helps the slapdown once the intake tips over the top: four-bar + X44 model -> 0.240 s up, 0.211 s down.
  fold:{up:[1563,9530],down:[2114,12025]},
- intake:{coral:{speed:80,acc:0.53,lost:2.76,zone:[0.30,0.30,0.20]},   // MoSim 4414 speeds (80 / 40 in/s); capture and zones as 2910
+ // coral capture zone: 0.30 m deep from the bumper to past the floating roller, 0.60 m wide (its 5 in 30A star wheels span
+ // y +-0.324 m): the soft 30A wheels (mu about 1.0-1.2 on PVC, an estimate; no published 30A-on-PVC figure was found) grip
+ // a coral touching any of them, off-centre or at an angle (no angle check: the pull turns it to the gripper), and give a
+ // few mm (roller sq 0.003 m) with no bounce (the deployed intake's contact has restitution 0)
+ intake:{coral:{speed:80,acc:0.53,lost:2.76,zone:[0.30,0.60,0.20]},   // MoSim 4414 speeds (80 / 40 in/s); zone 0.30 x 0.30 x 0.20 before (as 2910)
          algae:{speed:40,box:[5,3,3],lostMul:3,zone:[0.40,0.40,0.40]}},
+ /* the floating roller (luq: the first, front-most roller, swings up 20.950804 deg about its own shaft). CAD
+    (9128_default_bumpers.glb, intake deployed): plates pivot on the hex shaft at x 0.4525, z 0.3125 (bearings x
+    0.437-0.468, z 0.297-0.328); ten 5 in star flex wheels (30A) on a 1.25 in tube, centre x 0.5805, z 0.1745, radius
+    0.0625 m (wheel box x 0.518-0.643, z 0.113-0.236), y +-0.324. Wheel bottom 0.113 m over the carpet at rest (a lying
+    coral is 0.1143 m: the soft wheels squeeze it), 0.167 m at full lift (centre x 0.621, z 0.229). x1 / z0 / z1 / hw:
+    the deployed intake's box past the bumper (to the wheels' front, from the low stub roller z 0.014 to the plates' top);
+    floorZ: a coral centre below this lies on the carpet; fall: the roller drops back at 300 deg/s [estimate]; n: table steps */
+ roller:{pivot:[0.4525,0.3125],c:[0.5805,0.1745],r:0.0625,max:20.950804,n:64,sq:0.003,hw:0.324,x1:0.643,z0:0.014,z1:0.34,floorZ:0.09,fall:300},
  stateSpeed:{coral:25,coralL1:10,algae:30},
  eState:{stow_front:0,stow_back:0,front_back:0,stow_L1:0},            // the gripper holds the coral where it scores it
  release:{coralReef:3.333,coralL1Vert:1.333,coralTrough:0.667,algae:2.667},  // m/s, as 2910 (the scoring was tuned on these)
@@ -159,7 +179,13 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  draw:{kind:'elevator',pivotZ:0.5334,postY:0.235,stage0:[0.10,1.066],arm:0.545,seat:0.475,intakeD:[0.2996,0.3141],intakeLen:0.36,
    intakeUp:{l2F:1,l3F:1,l4F:1}},   // luq 2026-11-26: deployed in every state but the forward scoring poses (before: also stow, coral / algae stow, L1 high)
  // CAD kinematics (NOTES sections 3-4): arm pivot on the carriage at z 0.5334 + carriage rise, the coral seat 0.475 m and
- // the algae 0.709 m down the arm (axis perpendicular to the arm in the swing plane); the four-bar intake joints A-D.
+ // the algae 0.621 m down the arm (RA25: luq "pinch the algae more, have it fill the arc": the ball, r 0.2032, nested in the
+ // end effector's cutout, its surface on the notch bottom 0.418 m down the arm (notch circle centre 0.475, radius 0.058, in
+ // the gripper plates; the CAD's 0.709 put it on top of the gripper wheels); the foam overlaps the wheels by up to about
+ // 0.10 m, a squeeze that is drawn, not simulated) (axis perpendicular to the arm in the swing plane); the four-bar intake joints A-D.
+ // RA29: only when carried; at the poses that reach for or score it (algaeOut) it is out on the wheels at the CAD's
+ // 0.709 (algaeReach): pinched in, the ball cannot reach past the rear bumper (0.438 + 0.203 = 0.641 m > 0.621) or the
+ // carpet at the ground pose, and the CAD net check (3 cm over the net) needs it there.
  // The holds come from the CAD gripper (its block-CAD poses put the coral on the branch tips with the bumper flush),
  // except the ground / station pickup: the four-bar intake at the front takes the coral (the gripper then picks it from
  // the indexer cradle in the robot's middle), so the capture point stays in front of the bumper (table). At the reef the
@@ -167,7 +193,8 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // notch (toward the end that points forward with the arm down): the indexer cradle that hands it to the gripper is a
  // 0.324 m slot (rear stop x -0.159, front mount 0.165) for the 0.3016 m coral, so +-0.011 m (measured from the CAD
  // export; the CAD has no coral of its own).
- kin:{kind:'elevator',pivot:[0,0.5334],seat:0.475,algae:0.709,armRest:110,fold:137.75,
+ kin:{kind:'elevator',pivot:[0,0.5334],seat:0.475,algae:0.621,algaeReach:0.709,
+   algaeOut:{groundAlgae:1,stackAlgae:1,processor:1,lowAlgaeB:1,highAlgaeB:1,barge:1,bargePlace:1},armRest:110,fold:137.75,
    bar:{A:[0.189,0.148],B:[0.197,0.294],C:[0.319,0.330],D:[0.2996,0.3141]},table:{groundCoral:1,stationCoral:1},
    coralOff:0.003}}};
 const REEF_ROSTER=['2910r','9128r','mk5n'];
@@ -192,10 +219,11 @@ const REEF_CHASSIS={
   '2910r':{model:'r2910_25',finish:'real',ownMods:true,mass:64.41,moi:6.0,cgH:0.20,height:0.476,heightCAD:0.476,belly:0.04,bumperBottom:0.0127,
     modX:0.2889,modY:0.2635,hx:0.4254,hy:0.4001,frameHX:0.356,frameHY:0.330,drive:{type:'swerve',mod:'mk4i',ratio:7.03125,wheel:3.9,v12:4.3865,dm:'krakenX60',sm:'krakenX60',tread:'grip',ctl:'auto'}},
   // 9128: bumper 34.5 in square, frame 28 in, SDS MK5n (Kraken X60 drive, X44 steer) at (+-0.2889, +-0.2889), R2; its
-  // CAD bumpers with the "9128" lettering (nativeBumpers: the fabric is blue 0x1f3fbf, or the red alliance colour).
+  // CAD bumpers with the "9128" lettering (nativeBumpers: on blue the fabric is luq's dark navy bumperHex 0x021835, set on the
+  // material at load (the GLB keeps the CAD's 0x1f3fbf); on red the alliance red; the lettering stays the CAD's white).
   // Body 0.40 m: frame, indexer and the static intake mount; the elevator tower (1.067 m) does not push pieces (a coral
   // released at the reef from the gripper above the frame must not be shoved by a 1 m box)
-  '9128r':{model:'r9128_25',finish:'real',ownMods:true,nativeBumpers:true,mass:60,moi:7.53,cgH:0.25,height:0.40,heightCAD:1.067,belly:0.04,bumperBottom:0.022,
+  '9128r':{model:'r9128_25',finish:'real',ownMods:true,nativeBumpers:true,bumperHex:0x021835,mass:60,moi:7.53,cgH:0.25,height:0.40,heightCAD:1.067,belly:0.04,bumperBottom:0.022,
     modX:0.2889,modY:0.2889,hx:0.438,hy:0.438,frameHX:0.3556,frameHY:0.3556,drive:{type:'swerve',mod:'mk5n',ratio:'R2',dm:'krakenX60',sm:'krakenX44',tread:'grip',ctl:'auto'}}};
 // called once on a REEFSCAPE page (sim_src.html, before RP is chosen)
 function reefRobots(){const mk=(k,team,name)=>Object.assign({},ROBOTS.mk5n,REEF_CHASSIS[k],{key:k,team,name,game:'reefscape',ss:REEF_SS[k]});

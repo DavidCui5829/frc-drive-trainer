@@ -820,7 +820,7 @@ async function buildModel(budget){
 // the sim profile: the built-in robot of the same type, with the measured size, the mechanisms and the person's values
 function makeProfile(key,meas,S){const k=kind(),base=BASE[k],B=ROBOTS[base],T=JSON.parse(JSON.stringify(B,(key,value)=>key.startsWith('_')?undefined:value)),v=E.vals,m=Object.assign({},meas,E.over);
   delete T.netPlain;   // the base robot's hand-set net is not this robot's: an import's net covers its own open top
-  for(const x of ['recolor','_hoodProf','_slapF','_slapAt','_slots','_base','_from']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}
+  for(const x of ['recolor','_hoodProf','_slapF','_slapAt','_slots','_base','_from','bumperHex']) delete T[x];if(T.hop){delete T.hop.ramp;delete T.hop.blocks;}   // bumperHex: a built-in 2025 robot's own fabric colour
   const P=Object.assign(T,{key,name:v.name||'Robot',team:v.team||null,model:'draft:'+key,kind:k,mass:v.mass,moi:v.moi,cgH:v.cgH,
     height:m.heightCAD,heightCAD:m.heightCAD,belly:m.belly||0.03,bumperBottom:m.bumperBottom||0.03,modX:m.modX,modY:m.modY,hx:m.hx,hy:m.hy,frameHX:m.frameHX,frameHY:m.frameHY});
   if(v.finish)P.finish='real';else delete P.finish;P.nativeBumpers=true;   // the CAD's own bumpers and lettering (the fabric takes the alliance colour when it differs)
@@ -932,6 +932,7 @@ async function delDraft(key){const ix=draftIndex(),d=ix[key];if(d&&d.sub&&d.sub.
   if(rkey()===key)swapRobot((ROBOTS[key]&&ROBOTS[key]._from&&ROBOTS[key]._from.key)||'5829');unregister(key);if(E.key===key){E.draft=null;E.key=null;}render();}
 // make a draft (or community robot) drivable: ROBOTS / RINFO entry, model in the preview cache, tile on the Robots screen
 async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draft:null,P=JSON.parse(JSON.stringify(extra?extra.profile:d.profile));   // a copy: the sim adds its own caches to RP
+  delete P.bumperHex;   // only the built-in 2025 robots set their own bumper fabric colour
   Object.assign(P,extra?{key,model:'comm:'+key,_community:true}:{key,model:'draft:'+key,_draft:true,_from:d.base});ROBOTS[key]=P;
   const I=extra?extra.info:d.info;RINFO[key]={num:clean(I.num,8),name:clean(I.name),loc:clean(I.loc||(extra?'Community robot':'Draft · not published'),60),tags:(I.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(key))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,key);
@@ -1050,7 +1051,7 @@ function hidePublishedDrafts(ids){const ix=draftIndex();for(const k of Object.ke
       hidePublishedDrafts.busy=true;setTimeout(()=>{hidePublishedDrafts.busy=false;},15000);swapRobot(id,()=>{hidePublishedDrafts.busy=false;if(ROSTER.includes(k)&&rkey()!==k)unregister(k);if(mScreen==='robots')syncMenu();});continue;}
     unregister(k);}}
 async function drafts(){const ix=draftIndex(),pub=publishedIds();for(const k of Object.keys(ix)){if(ROSTER.includes(k)&&PV.models['draft:'+k])continue;const d=ix[k];if(d&&d.sub&&pub.includes(d.sub.id))continue;
-  ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});RINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
+  ROBOTS[k]=Object.assign(JSON.parse(JSON.stringify(d.profile)),{key:k,model:'draft:'+k,_draft:true,_from:d.base});delete ROBOTS[k].bumperHex;   // only the built-in 2025 robots set their own bumper colourRINFO[k]={num:clean(d.info.num,8),name:clean(d.info.name),loc:'Draft · not published',tags:(d.info.tags||['Imported']).map(t=>clean(t,24))};
   if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);loadRobotGLB('draft:'+k,g=>{PV.models['draft:'+k]=prepRobotModel(g.scene,'draft:'+k);if(mScreen==='robots'){pvDrop(k);}});}
   const gr=$('rGrid');if(gr)gr.innerHTML='';}
 

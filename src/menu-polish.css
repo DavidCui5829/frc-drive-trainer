@@ -1,0 +1,268 @@
+/* Menu polish (2026-11-26, docs/REEFSCAPE_DECISIONS.md U13+). Loaded last. Presentation only.
+   One motion curve, one icon family sized from the text, one selection language (fill + full ring, no side bars),
+   readable type (12 px floor for labels), 8 px spacing steps. */
+:root{
+  --ui-ease:cubic-bezier(.23,1,.32,1);          /* strong ease-out: instant response, soft settle */
+  --ui-spring:cubic-bezier(.34,1.36,.64,1);     /* a small overshoot for presses and lifts */
+  --ui-fast:160ms;--ui-med:240ms;
+  --ui-line:rgba(245,245,239,.12);--ui-line-2:rgba(245,245,239,.2);--ui-line-3:rgba(245,245,239,.32);
+  --ui-text-2:#c3d0c8;
+}
+.ui-icon{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em}
+#menu,#drawer,#pauseMenu,#help,#accountDialog{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+#menu :is(h1,h2,h3,.mh),#drawer .sx-title,#pauseMenu h2,#accountDialog h2{text-wrap:balance}
+#menu :is(p,small,.mhint),#drawer .sx-lab small,#accountDialog p{text-wrap:pretty}
+
+/* ---------- Shared press and selection language ---------- */
+@media(prefers-reduced-motion:no-preference){
+  #menu :is(button,.rtile):not(:disabled):not([aria-disabled=true]),#drawer button:not(:disabled),#pauseMenu .pm-item,#accountDialog button:not(:disabled),#help button{
+    transition-property:background-color,border-color,color,box-shadow,transform,opacity;transition-duration:var(--ui-fast);transition-timing-function:var(--ui-ease)}
+  #menu :is(button,.rtile):not(:disabled):not([aria-disabled=true]):active,#drawer button:not(:disabled):active,#pauseMenu .pm-item:active,#accountDialog button:not(:disabled):active,#help button:active{transform:scale(.97)}
+}
+/* No side bars anywhere in the menus: selection is a fill plus a full ring. */
+#menu :is(#homeList,#homeSubmenu) .mitem::before,#menu #homeList .mitem.sel::before,#pauseMenu .pm-item::before,#accountDialog button::before,
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active::before{display:none!important;content:none!important}
+
+/* ---------- Home: launch cards ---------- */
+#menu #scr-home.broadcast-home #homeList button.home-launch{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr auto;align-items:start;gap:0 8px;
+  min-height:136px;padding:16px;text-align:left;white-space:normal;overflow:hidden;
+  transition-property:background-color,border-color,color,box-shadow,transform;transition-duration:var(--ui-med);transition-timing-function:var(--ui-ease)}
+#menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-icon{grid-row:1;grid-column:1;width:24px;height:24px;stroke-width:1.6}
+#menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-arrow{grid-row:1;grid-column:2;width:20px;height:20px;transition:transform var(--ui-med) var(--ui-ease)}
+#menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label{grid-row:3;grid-column:1/-1;min-width:0;font:600 22px/1.2 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em;overflow-wrap:anywhere}
+#menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label::after{content:attr(data-desc);display:block;margin-top:4px;font:400 13px/1.4 Poppins,"Segoe UI",sans-serif;letter-spacing:0;color:rgba(245,245,239,.74);text-wrap:pretty}
+#menu #scr-home.broadcast-home #homeList [data-nav=solo] .home-launch-icon{color:#d8c581}
+#menu #scr-home.broadcast-home #homeList [data-nav=multiplayer] .home-launch-icon{color:#83cfff}
+#menu #scr-home.broadcast-home #homeList [data-nav=robot] .home-launch-icon{color:var(--team-gold-light)}
+#menu #scr-home.broadcast-home #homeList button.home-launch{border-color:rgba(117,162,130,.32)}
+#menu #scr-home.broadcast-home #homeList [data-nav=multiplayer].home-launch{border-color:rgba(131,207,255,.26)}
+#menu #scr-home.broadcast-home #homeList [data-nav=robot].home-launch{border-color:rgba(225,198,115,.3)}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  #menu #scr-home.broadcast-home #homeList button.home-launch:hover{transform:translateY(-2px);box-shadow:0 12px 24px -12px rgba(0,0,0,.6)}
+  #menu #scr-home.broadcast-home #homeList button.home-launch:hover .home-launch-arrow{transform:translateX(3px)}
+  #menu #scr-home.broadcast-home #homeList button.home-launch:active{transform:scale(.97);transition-timing-function:var(--ui-spring)}
+}
+/* Selected (keyboard / controller / pointer): the card's own colour, brighter, with a full gold ring. */
+#menu #scr-home.broadcast-home .home-menu[data-home-input] #homeList button.home-launch.home-input-active{box-shadow:0 0 0 1px var(--team-gold-light),0 16px 32px -16px rgba(0,0,0,.7)}
+#menu #scr-home.broadcast-home .home-menu[data-home-input] #homeList button.mitem:is(:focus-visible,.gpf){outline:2px solid var(--team-gold-light);outline-offset:3px}
+/* Tool row: icon + label, readable size. */
+#menu #scr-home.broadcast-home #homeList button.mitem:is([data-nav=leader],[data-nav=replays],[data-nav=settings],[data-nav=resume]){display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;border-color:var(--ui-line-2)}
+#menu #scr-home.broadcast-home #homeList .home-tool-icon{width:18px;height:18px;color:var(--team-gold-light)}
+#menu #scr-home.broadcast-home #homeList button.mitem:is([data-nav=leader],[data-nav=replays],[data-nav=settings]):hover{background:rgba(255,255,255,.05);border-color:var(--ui-line-3)}
+#menu #scr-home.broadcast-home .home-season{font-size:12px;letter-spacing:.14em;color:#c3d0c8}
+/* Credits and version were 10 px: below a comfortable reading size. */
+#menu #scr-home.broadcast-home .home-footer .home-credits,#menu #scr-home.broadcast-home #verTag{font-size:12px}
+#menu #scr-home.broadcast-home .home-header #hNews{font-size:13px}
+@media(max-width:700px){
+  #menu #scr-home.broadcast-home #homeList button.home-launch{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:0 16px;min-height:72px;padding:12px 16px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-icon{grid-row:1;grid-column:1}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label{grid-row:1;grid-column:2;font-size:19px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label::after{margin-top:2px;font-size:12px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-arrow{grid-row:1;grid-column:3;width:18px;height:18px}
+  #menu #scr-home.broadcast-home #homeList button.mitem:is([data-nav=leader],[data-nav=replays],[data-nav=settings]){flex-direction:column;gap:4px;font-size:12px;min-height:56px}
+  #menu #scr-home.broadcast-home .home-footer .home-credits,#menu #scr-home.broadcast-home #verTag{font-size:11px}
+}
+/* Short screens: the summaries step aside so every route still fits above the footer. */
+@media(max-height:650px) and (min-width:701px){
+  #menu #scr-home.broadcast-home #homeList button.home-launch{min-height:88px;grid-template-rows:auto auto;gap:8px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label{grid-row:2;font-size:19px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label::after{display:none}
+}
+@media(max-width:700px) and (max-height:760px){
+  #menu #scr-home.broadcast-home #homeList button.home-launch{min-height:56px;padding:8px 16px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label{font-size:18px}
+  #menu #scr-home.broadcast-home #homeList button.home-launch .home-launch-label::after{display:none}
+  #menu #scr-home.broadcast-home #homeList button.mitem:is([data-nav=leader],[data-nav=replays],[data-nav=settings]){flex-direction:row;min-height:44px}
+  #menu #scr-home.broadcast-home #homeList .home-tool-icon{display:none}
+}
+
+/* ---------- Home submenus (Singleplayer / Multiplayer / Robots) ---------- */
+#menu #scr-home.broadcast-home:not([data-home-screen=home]) .home-menu{width:min(440px,100%)}
+#menu #scr-home.broadcast-home #homeSubmenu{padding:8px;gap:4px;border-radius:16px;background:#17241e;box-shadow:0 0 0 1px var(--ui-line-2),0 24px 48px -24px rgba(0,0,0,.7)}
+#menu #scr-home.broadcast-home #homeSubmenu .menu-parent{min-height:0;padding:16px 16px 8px;color:#f5f5ef;font:600 24px/1.2 Poppins,"Segoe UI",sans-serif;letter-spacing:-.025em;text-transform:none}
+#menu #scr-home.broadcast-home #homeSubmenu button.mitem{display:flex;align-items:center;gap:16px;min-height:56px;padding:12px 16px;border-radius:8px;font:600 18px/1.25 Poppins,"Segoe UI",sans-serif;letter-spacing:-.015em;color:#e4ece6;text-align:left}
+#menu #scr-home.broadcast-home #homeSubmenu .menu-row-icon{width:22px;height:22px;color:var(--team-gold-light);flex:none}
+#menu #scr-home.broadcast-home #homeSubmenu .menu-row-label{min-width:0}
+#menu #scr-home.broadcast-home #homeSubmenu .menu-row-label::after{content:attr(data-desc);display:block;margin-top:2px;font:400 13px/1.4 Poppins,"Segoe UI",sans-serif;letter-spacing:0;color:var(--ui-text-2)}
+#menu #scr-home.broadcast-home #homeSubmenu button.mitem.has-reef-note{flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;column-gap:16px;row-gap:0}
+#menu #scr-home.broadcast-home #homeSubmenu button.mitem.has-reef-note>.reef-only-note{flex-basis:100%;padding-left:38px;margin-top:-4px}
+#menu #scr-home.broadcast-home #homeSubmenu button.mitem:hover{background:rgba(255,255,255,.06);color:#fff}
+#menu #scr-home.broadcast-home .home-menu[data-home-input] #homeSubmenu button.mitem.home-input-active{background:var(--awty-green);color:#fffbed;box-shadow:inset 0 0 0 1px rgba(225,198,115,.55)}
+#menu #scr-home.broadcast-home .home-menu[data-home-input] #homeSubmenu button.mitem.home-input-active .menu-row-label::after{color:#e6efe8}
+#menu #scr-home.broadcast-home #homeSubmenu button.menu-back{min-height:48px;margin-top:4px;border-top:1px solid var(--ui-line);border-radius:0 0 8px 8px;font-size:15px;font-weight:500;color:var(--ui-text-2)}
+#menu #scr-home.broadcast-home #homeSubmenu button.menu-back .menu-row-icon{width:18px;height:18px;color:var(--ui-text-2)}
+@media(max-width:700px){#menu #scr-home.broadcast-home #homeSubmenu button.mitem{font-size:17px}#menu #scr-home.broadcast-home #homeSubmenu .menu-parent{font-size:22px}}
+
+/* ---------- Online / LAN cards: centred like the other home cards, real buttons ---------- */
+#menu #scr-online-menu.online-home-card,#menu #scr-lan.multiplayer-entry{
+  left:0;right:0;margin-inline:auto;top:var(--online-clear-top,96px);bottom:64px;margin-block:auto;height:fit-content;
+  width:min(440px,calc(100% - 48px));border-radius:16px;background:#142537;box-shadow:0 0 0 1px rgba(131,207,255,.22),0 24px 48px -24px rgba(0,0,0,.7)}
+#menu #scr-lan.multiplayer-entry{top:var(--lan-clear-top,96px)}
+#menu #scr-online-menu.online-home-card>.mh,#menu #scr-lan.multiplayer-entry>.mh{padding:16px 16px 8px!important;font:600 24px/1.2 Poppins,"Segoe UI",sans-serif!important;letter-spacing:-.025em;color:#f4faff}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-label{margin:8px 16px 0;padding:0;font:600 13px/1.4 Poppins,"Segoe UI",sans-serif;color:#c6dcee}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-label[hidden]{display:none}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell{border-color:rgba(131,207,255,.32);background:#1b3246;font-variant-numeric:tabular-nums}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell:empty::before{content:"";width:12px;height:2px;border-radius:1px;background:rgba(198,220,238,.45)}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret:empty::before{display:none}
+#menu :is(#scr-online-menu,#scr-lan) .connection-code-cell{max-height:72px;aspect-ratio:auto;height:64px}
+#menu #scr-online-menu .online-driver-name input,#menu #scr-lan .lan-driver-row input{min-height:44px;border-color:rgba(131,207,255,.32);border-radius:8px}
+#menu #scr-online-menu .online-driver-name input::placeholder,#menu #scr-lan .lan-driver-row input::placeholder{color:#9fb6c9}
+/* Host choices: two equal buttons, Host public filled. */
+#menu :is(#scr-online-menu,#scr-lan) .multiplayer-host-actions{flex-direction:row!important;gap:8px!important;padding:8px 8px 0}
+#menu :is(#scr-online-menu,#scr-lan).mscr .multiplayer-host-actions>button.connection-main-action,#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{
+  flex:1;min-width:0;width:auto;display:flex;align-items:center;justify-content:center;min-height:48px;padding:8px 12px;
+  border:1px solid rgba(131,207,255,.4);border-radius:8px;background:rgba(26,167,247,.08);color:#f4faff;text-align:center;white-space:nowrap;
+  font:600 15px/1.3 Poppins,"Segoe UI",sans-serif;letter-spacing:0}
+#menu :is(#scr-online-menu,#scr-lan).mscr .multiplayer-host-actions>button.connection-main-action:first-child{background:var(--itkan-navy);border-color:var(--itkan-blue)}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action.connection-input-active{background:#0b4a99;border-color:#83cfff;box-shadow:0 0 0 1px #83cfff}
+#menu :is(#scr-online-menu,#scr-lan).mscr .multiplayer-entry-footer>button.connection-main-action,#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] .multiplayer-entry-footer>button.connection-main-action{
+  display:flex;align-items:center;justify-content:center;width:auto;min-height:44px;margin:0 8px 4px;padding:8px 16px;border-radius:8px;background:transparent;color:#c6dcee;text-align:center;font:500 14px/1.3 Poppins,"Segoe UI",sans-serif;letter-spacing:0}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] .multiplayer-entry-footer>button.connection-main-action.connection-input-active{background:rgba(255,255,255,.08);color:#fff}
+#menu :is(#scr-online-menu,#scr-lan) .multiplayer-entry-footer{border-top:1px solid rgba(131,207,255,.16)!important;margin-top:8px;padding-top:8px!important}
+#menu #scr-online-menu .room-directory-heading h3,#menu #scr-online-menu .room-directory-title>:first-child{font-size:15px}
+#menu #scr-online-menu .inline-room-directory{padding:12px;border-radius:12px;background:rgba(0,0,0,.18);margin:8px 8px 4px!important}
+#menu #scr-online-menu #roomBrowserRefresh{background:rgba(26,167,247,.14)!important}
+
+/* ---------- Pause ---------- */
+#pauseMenu .pm-card{padding:24px;border-radius:16px;border-color:var(--ui-line-2);box-shadow:0 32px 64px -24px rgba(0,0,0,.75)}
+#pauseMenu .pm-card h2{font-size:32px;margin-bottom:4px}
+#pauseMenu .pm-note{color:var(--ui-text-2)}
+#pauseMenu .pm-list{gap:4px}
+#pauseMenu .pm-item{gap:16px;min-height:48px;padding:8px 16px;border-radius:8px;color:#d3ddd6;font-weight:500}
+#pauseMenu .pm-item .pm-icon{width:20px;height:20px;color:#9fb3a7}
+#pauseMenu .pm-item:hover{background:rgba(255,255,255,.06);color:#fff}
+#pauseMenu .pm-item.sel{background:var(--awty-green);color:#fffbed;box-shadow:inset 0 0 0 1px rgba(225,198,115,.55)}
+#pauseMenu .pm-item.sel .pm-icon{color:var(--team-gold-light)}
+#pauseMenu .pm-item[data-pm=menu]{margin-top:4px;border-top:1px solid var(--ui-line);border-radius:0 0 8px 8px}
+#pauseMenu .pm-item[data-pm=menu].sel{border-radius:8px;border-top-color:transparent}
+#pauseMenu .pm-item:focus-visible{outline:2px solid var(--team-gold-light);outline-offset:2px}
+#pauseMenu .pm-keys{margin-top:16px;padding-top:16px;border-top-color:var(--ui-line);color:var(--ui-text-2);line-height:2;text-align:left}
+#pauseMenu kbd{display:inline-block;min-width:1.6em;text-align:center;border-color:var(--ui-line-3);background:rgba(255,255,255,.06);border-radius:4px;padding:0 4px;line-height:1.6}
+@media(prefers-reduced-motion:no-preference){#pauseMenu:not([hidden]) .pm-card{animation:ui-enter var(--ui-med) var(--ui-ease)}}
+@keyframes ui-enter{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+
+/* ---------- Settings ---------- */
+#drawer .settings-window .sx-gh,#drawer .settings-window .sx-gh span{text-transform:none!important;letter-spacing:0!important;font-size:14px;font-weight:600}
+#drawer .settings-window .sx-tabs button{transition-property:background-color,color}
+#drawer .settings-window .sx-tabs button:hover:not([aria-selected=true]){background:rgba(255,255,255,.06);color:#fff}
+#drawer .settings-window .sx-card{border-color:var(--ui-line-2)}
+#drawer .settings-window .sx-row+.sx-row{border-top-color:var(--ui-line)}
+#drawer .settings-window .sx-lab small{color:var(--ui-text-2)}
+#drawer .settings-window input[type=text],#drawer .settings-window input:not([type]){border:1px solid var(--ui-line-3);border-radius:8px}
+#drawer .settings-window input::placeholder{color:#93a59a}
+@media(max-width:720px){
+  #drawer .settings-window>.settings-heading{flex-wrap:wrap;gap:8px}
+  #drawer .settings-window>.settings-heading .sx-title{flex:1 1 100%}
+  #drawer .settings-window>.settings-heading>button{flex:1 1 0;min-width:0}
+  #drawer .settings-window>.sx-tabs{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  #drawer .settings-window>.sx-tabs button{flex:0 0 auto;padding-inline:16px;scroll-snap-align:start}
+}
+
+/* ---------- Robots picker ---------- */
+#menu #scr-robots .rtile{position:relative;border-color:var(--ui-line-2);border-radius:12px}
+#menu #scr-robots .rtile:hover{border-color:var(--ui-line-3)}
+#menu #scr-robots .rtile[aria-pressed=true]{border-color:var(--team-gold-light);box-shadow:0 0 0 1px var(--team-gold-light)}
+#menu #scr-robots .rtile[aria-pressed=true] .lab{background:#2a3a1f;color:#fff9e9}
+#menu #scr-robots .rtile[aria-pressed=true] .lab b{color:var(--team-gold-light)}
+#menu #scr-robots .rtile .lab small{color:var(--ui-text-2)}
+#menu #scr-robots .rtile-check{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--team-gold-light);color:var(--team-ink);opacity:0;transform:scale(.8);transition:opacity var(--ui-fast) var(--ui-ease),transform var(--ui-med) var(--ui-spring)}
+#menu #scr-robots .rtile-check svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#menu #scr-robots .rtile[aria-pressed=true] .rtile-check{opacity:1;transform:none}
+#menu #scr-robots .mlab,#menu .rspec .mlab{text-transform:none;letter-spacing:0;font:600 13px/1.4 Poppins,"Segoe UI",sans-serif;color:var(--ui-text-2)}
+#menu #scr-robots .mlab kbd{font-variant-numeric:tabular-nums}
+#menu .rspec{border-color:var(--ui-line-2);border-radius:16px}
+#menu .rspec .hd b{flex:none;white-space:nowrap;font-size:clamp(40px,5vw,64px)}
+#menu .rspec .sbar .t span:last-child{font-variant-numeric:tabular-nums}
+#menu .rspec .tags span{text-transform:none!important;letter-spacing:0!important;font-size:12px;border-color:var(--ui-line-3)!important}
+@media(max-width:700px){#menu .rspec .hd{flex-wrap:wrap;gap:8px 16px}#menu .rspec .hd b{font-size:44px}}
+
+/* ---------- Leaderboard: an offline state that explains itself ---------- */
+#menu #lbTab tr.lb-offline td{padding:32px 24px;text-align:center}
+#menu #lbTab tr.lb-offline b{display:block;margin-bottom:8px;color:#f5f5ef;font:600 17px/1.3 Poppins,"Segoe UI",sans-serif}
+#menu #lbTab tr.lb-offline span{display:block;max-width:52ch;margin:0 auto;color:var(--ui-text-2);font:400 14px/1.6 Poppins,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+#menu #scr-leader .mseg2 button{font-variant-numeric:tabular-nums}
+#menu #scr-leader .mlab{text-transform:none;letter-spacing:0;font-size:13px}
+
+/* ---------- Replays: empty and unavailable states ---------- */
+#menu #scr-replays .rp-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:240px;padding:48px 24px;text-align:center}
+#menu #scr-replays .rp-empty-icon{width:40px;height:40px;margin-bottom:8px;color:var(--team-gold-light);stroke-width:1.5}
+#menu #scr-replays .rp-empty h3{margin:0;color:#f5f5ef;font:600 20px/1.3 Poppins,"Segoe UI",sans-serif;letter-spacing:-.015em}
+#menu #scr-replays .rp-empty p{max-width:44ch;margin:0;color:var(--ui-text-2);font:400 14px/1.6 Poppins,"Segoe UI",sans-serif}
+#menu #scr-replays .rp-empty .rp-empty-go{margin-top:16px;min-height:44px;padding:8px 24px;border-radius:999px}
+@media(max-width:700px){#menu #scr-replays .rp-empty{min-height:200px;padding:32px 16px}}
+
+/* ---------- What's new: a reading column with clear entry heads ---------- */
+#menu #scr-news #newsList article h3{font-size:19px;letter-spacing:-.015em;text-wrap:balance}
+#menu #scr-news #newsList article time,#menu #scr-news #newsList article .news-date{font-variant-numeric:tabular-nums;color:var(--ui-text-2)}
+#menu #scr-news #newsList li{margin-bottom:8px}
+#menu #scr-news #newsList li::marker{color:var(--team-gold-light)}
+#menu #scr-news #newsList article+article{border-top-color:var(--ui-line-2)}
+
+/* ---------- Utility shells (robots, leaderboard, news, replays): calmer header, alpha borders ---------- */
+#menu .mscr.scene-panel:not(.elastic-screen)>.mh{box-shadow:inset 0 1px rgba(225,198,115,.6)}
+#menu .scene-panel>.mfoot2{border-top-color:var(--ui-line)}
+#menu .scene-panel .mbig2:not(.go){border:1px solid var(--ui-line-2)}
+
+/* ---------- Drills: Start reads as a button ---------- */
+#menu #scr-drills .dcard>.drill-start{min-width:72px;min-height:36px;padding:4px 16px;border:1px solid rgba(225,198,115,.45);border-radius:999px;color:var(--team-gold-light);font-weight:600;text-decoration:none!important}
+#menu #scr-drills .dcard:is(:hover,:focus-visible,.gpf)>.drill-start{background:var(--awty-gold);border-color:var(--awty-gold);color:var(--team-ink)}
+#menu #scr-drills .dcard.drills-curriculum>.drill-start{min-width:96px}
+
+/* ---------- Help / controls ---------- */
+#help .card{border-radius:16px;padding:32px 40px 0}
+#help h1{font-weight:600}
+#help h4{text-transform:none;letter-spacing:0;font:600 15px/1.4 Poppins,"Segoe UI",sans-serif;color:#f5f5ef;margin-bottom:16px}
+#help dl{gap:8px 16px;font-size:14px;line-height:1.45}
+#help dt{font:600 12px/1.6 Poppins,"Segoe UI",sans-serif;color:var(--team-gold-light);white-space:normal;max-width:16ch}
+#help dt{justify-self:start;align-self:start;padding:0 8px;border:1px solid rgba(225,198,115,.32);border-radius:6px;background:rgba(225,198,115,.06)}
+#help dd{color:#dfe6e1}
+#help .model{color:var(--ui-text-2);border-top-color:var(--ui-line)}
+#help .go.help-actions{position:sticky;bottom:0;margin:24px -40px 0;padding:16px 40px;background:var(--team-canvas);border-top:1px solid var(--ui-line);z-index:1}
+#help .go.help-actions .note{color:var(--ui-text-2)}
+@media(max-width:700px){#help .card{padding:24px 16px 0}#help .go.help-actions{margin:24px -16px 0;padding:16px}}
+
+/* ---------- Account dialog: the team's surface, a focus ring instead of a side bar ---------- */
+#accountDialog{border:1px solid var(--ui-line-2);border-radius:16px;background:var(--team-canvas,#111917);box-shadow:0 32px 64px -24px rgba(0,0,0,.8)}
+#accountDialog::backdrop{background:rgba(5,10,8,.6);backdrop-filter:blur(4px)}
+#accountDialog p{color:var(--ui-text-2)}
+#accountDialog button{background:var(--team-control,#25332d);border:1px solid var(--ui-line);border-radius:8px;text-align:center;font-size:15px}
+#accountDialog button.account-input-active{background:#30473b;border-color:rgba(225,198,115,.55);box-shadow:none}
+#accountDialog button:focus-visible{outline:2px solid var(--team-gold-light);outline-offset:2px}
+#accountDialog button[data-provider]:disabled{color:#a6b3ab;background:transparent;border-style:dashed}
+#accountDialog .account-guest{background:var(--awty-gold);border-color:var(--awty-gold);color:var(--team-ink)}
+#accountDialog .account-guest.account-input-active{background:var(--team-gold-light);color:var(--team-ink)}
+#accountDialog .account-delete{color:#ffb4a8}
+#accountDialog .account-status{padding:12px 16px;border-radius:8px;background:rgba(255,255,255,.05);color:#e6ece8}
+#accountDialog .account-username-form input{border:1px solid var(--ui-line-3);background:#1b2522}
+#accountDialog .account-username-form input:focus{box-shadow:none;outline:2px solid var(--team-gold-light);outline-offset:1px}
+#accountDialog .account-username-form input[aria-invalid=true]{border-color:#ff8a7a}
+#accountDialog #accountUsernameError{color:#ffb4a8}
+@media(prefers-reduced-motion:no-preference){#accountDialog[open]{animation:ui-enter var(--ui-med) var(--ui-ease)}}
+
+/* ---------- Loader: tabular progress ---------- */
+#loader .ld-txt{font-variant-numeric:tabular-nums}
+
+@media(prefers-reduced-motion:reduce){
+  #menu #scr-robots .rtile-check{transition:none}
+  #pauseMenu .pm-card,#accountDialog[open]{animation:none}
+}
+@media(forced-colors:active){
+  #pauseMenu .pm-item.sel,#menu #scr-home.broadcast-home #homeSubmenu button.mitem.home-input-active{outline:2px solid Highlight;outline-offset:-2px}
+  #menu #scr-robots .rtile-check{background:Highlight;color:HighlightText}
+  .ui-icon{stroke:currentColor}
+}
+
+/* ---------- Replays list surface and the empty state's action ---------- */
+#menu #scr-replays #rpList{background:var(--team-surface);border-color:var(--ui-line-2);scrollbar-color:#718d7b var(--team-surface)}
+#menu #scr-replays .rp-empty .rp-empty-go{background:var(--awty-gold);border:1px solid var(--awty-gold);color:var(--team-ink)}
+#menu #scr-replays .rp-empty .rp-empty-go:hover{background:var(--team-gold-light);border-color:var(--team-gold-light)}
+/* ---------- Leaderboard: sentence-case labels ---------- */
+#menu #scr-leader :is(.mlab,.lb-lab,label){text-transform:none!important;letter-spacing:0!important}
+/* ---------- Settings footer on phones: the leaderboard status gets its own row ---------- */
+@media(max-width:720px){
+  #drawer .settings-window>.sx-bar{flex-wrap:wrap}
+  #drawer .settings-window .sx-bar #lbFix{order:-1;flex:1 1 100%;min-width:0;max-width:none;min-height:32px;padding:4px 8px}
+  #drawer .settings-window .sx-bar .sx-big:not(#lbFix){flex:1 1 0;min-width:0}
+}
+#menu .mseg2 .lb{text-transform:none!important;letter-spacing:0!important;font-size:13px}

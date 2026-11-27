@@ -77,7 +77,7 @@ const up=trace();checkOrder(up,'stow -> L3F');
   ok(peak>=0.58&&Math.abs(end.e-21*IN)<0.005&&Math.abs(end.a-30.75)<1&&A.ss.pose==='l3F','then lowers to L3 forward: peak '+peak.toFixed(3)+' m, end '+end.e.toFixed(3)+' m, arm '+end.a.toFixed(1));
   const tL3=up.find(s=>Math.abs(s.e-21*IN)<0.005&&Math.abs(s.a-30.75)<1);reach.l3F_ordered=tL3?+tL3.t.toFixed(2):null;}
 A.tick(B.L3);A.tick(0);const down=trace();checkOrder(down,'L3F -> stow');
-{const end=down[down.length-1];ok(Math.max(...down.map(s=>s.e))>=0.58&&Math.abs(end.a-110)<1&&end.e<0.01,'L3F -> stow raises, swings back, lowers (end arm '+end.a.toFixed(1)+')');}
+{const end=down[down.length-1];ok(Math.max(...down.map(s=>s.e))>=0.58&&Math.abs(end.a-270)<1&&Math.abs(end.e-7.85*IN)<0.005&&A.ss.pose==='cradle','L3F -> Stow raises, swings back, lowers into the cradle (play has started: RA21; end arm '+end.a.toFixed(1)+', carriage '+end.e.toFixed(3)+')');}
 // L3F -> L2F (both forward, the carriage must pass the hold band): the arm goes back to the safe angle on the way
 A.tick(B.L3);A.tick(0);trace();A.ss.tg.arm;A.tick(B.L2);A.tick(0);const l3l2=trace();checkOrder(l3l2,'L3F -> L2F');
 ok(A.ss.pose==='l2F'&&Math.abs(ext()-3.25*IN)<0.005&&Math.abs(A.ss.j.arm-37.5)<1,'L3F -> L2F arrives ('+A.ss.pose+' '+(ext()/IN).toFixed(2)+' in)');
@@ -105,8 +105,27 @@ A.tick(B.L2);A.tick(0);checkOrder(trace(),'L4F -> L2F');ok(A.ss.pose==='l2F'&&Ma
 // rear moves are not slowed by the guard: stow -> L4 back goes straight (arm and carriage together)
 A.reset();A.player.th=back;A.give('coral');A.tick(B.L4);A.tick(0);{const T=trace();const both=T.find(s=>s.da>0.02&&s.e>0.05&&s.e<1.2);ok(!!both,'rear L4: the arm and the elevator move together');
   const t=T.find(s=>Math.abs(s.e-P.sp.l4B[2]*IN)<0.5*IN&&Math.abs(s.a-P.sp.l4B[0])<1);reach.l4B_fromStow=t?+t.t.toFixed(2):null;ok(t&&t.t<1.5,'stow -> L4 back within 1.5 s ('+(t&&t.t.toFixed(2))+' s)');}
+// ---- RA20 / RA21 (luq): the intake starts folded and deploys on the first intake, then stays down except for the forward
+// scoring poses; the stow pose is only the starting configuration, after the first input the rest pose is the cradle ----
+{A.reset();const ss=A.ss,st=[];st.push(['start',ss.pose,+ss.j.fold.toFixed(2),ss.dep,ss.home]);
+  ok(ss.pose==='stow'&&ss.j.fold===P.kin.fold&&!ss.dep&&!ss.home&&ss.j.arm===110,'starts at Stow with the intake folded up '+JSON.stringify(st[0]));
+  for(let k=0;k<5;k++)A.tick(0);ok(A.ss.pose==='stow'&&A.ss.j.fold===P.kin.fold,'no input: stays at Stow, folded');
+  press(B.STOW);settle();st.push(['first input (Stow)',ss.pose,+ss.j.arm.toFixed(1),+(ext()/IN).toFixed(2),+ss.j.fold.toFixed(2)]);
+  ok(ss.home&&ss.pose==='cradle'&&Math.abs(ss.j.arm-270)<1&&Math.abs(ext()-7.85*IN)<0.005&&ss.j.fold>P.kin.fold-0.01,'the first input sends the arm and carriage to the cradle; the intake stays folded (no intake yet) '+JSON.stringify(st[1]));
+  for(let k=0;k<50;k++)A.tick(0,{want:true});st.push(['intake held 1 s',ss.pose,+ss.j.fold.toFixed(2),ss.dep]);
+  ok(ss.pose==='groundCoral'&&ss.dep&&ss.j.fold<0.01,'holding Intake deploys the intake '+JSON.stringify(st[2]));
+  for(let k=0;k<50;k++)A.tick(0);st.push(['intake let go',ss.pose,+ss.j.fold.toFixed(2)]);
+  ok(ss.pose==='cradle'&&ss.j.fold<0.01,'letting go of Intake: back to the cradle, the intake stays deployed '+JSON.stringify(st[3]));
+  A.player.th=Math.PI;A.give('coral');press(B.L4);settle();const fB=ss.j.fold;press(B.L4);settle();
+  ok(ss.pose==='cradle'&&fB<0.01&&ss.j.fold<0.01,'rear L4 and back: the intake stays deployed ('+fB.toFixed(2)+', '+ss.j.fold.toFixed(2)+')');
+  A.player.th=0;press(B.L4);settle();const fF=ss.j.fold,pF=ss.pose;press(B.STOW);settle();st.push(['L4 forward, then Stow',pF,+fF.toFixed(2),ss.pose,+ss.j.fold.toFixed(2)]);
+  ok(pF==='l4F'&&fF>P.kin.fold-0.01&&ss.pose==='cradle'&&ss.j.fold<0.01,'forward L4 folds the intake up, back in the cradle it deploys again '+JSON.stringify(st[4]));
+  A.reset();st.push(['reset',A.ss.pose,+A.ss.j.arm.toFixed(1),+A.ss.j.fold.toFixed(2),A.ss.dep,A.ss.home]);
+  ok(A.ss.pose==='stow'&&A.ss.j.arm===110&&A.ss.j.fold===P.kin.fold&&!A.ss.dep&&!A.ss.home,'a reset (or robot swap) goes back to the starting Stow, intake folded '+JSON.stringify(st[5]));
+  A.use('2910r');press(B.STOW);settle();ok(A.ss.pose==='stow'&&!A.REEF_SS['2910r'].home,'2910: Stow stays its stow pose ('+A.ss.pose+')');A.use('9128r');
+  cadRows.push(['RA20/RA21',st]);}
 // ---- hardware limits (RA15): the intake fold from one X44 through 40:1 to the bicep, the arm from one X44 through 33.6:1 ----
-{A.reset();const ss=A.ss;let t=0,up=-1,down=-1;ss.tg.arm=0;ss.tg.ext=1.2;   // a forward target: the fold goes up first (the arm waits)
+{A.reset();const ss=A.ss;ss.j.fold=0;ss.dep=true;let t=0,up=-1,down=-1;ss.tg.arm=0;ss.tg.ext=1.2;   // deployed (after a first intake)   // a forward target: the fold goes up first (the arm waits)
   let armFwdEarly=0;for(;t<3;t+=0.004){A.joints(0.004);if(ss.j.arm<P.guard.fwd&&ss.j.fold<P.kin.fold-0.5)armFwdEarly++;if(up<0&&ss.j.fold>=P.kin.fold-0.01)up=t+0.004;}
   ss.tg.arm=110;ss.tg.ext=0;let t2=0,back=-1;for(;t2<4;t2+=0.004){A.joints(0.004);if(back<0&&ss.j.arm>=P.guard.fwd)back=t2;if(back>=0&&down<0&&ss.j.fold<=0.01)down=t2+0.004-back;}   // from the arm passing back
   const fold={stowUp_s:+up.toFixed(3),deployDown_s:+down.toFixed(3)};cadRows.push(['fold times',fold]);

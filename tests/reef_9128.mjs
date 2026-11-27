@@ -6,7 +6,8 @@
 // before the arm swings forward for L4 forward (RA12);
 // CLIMB does nothing next to a cage, the HUD, key hints and results do not offer a climb; its CAD model (stage 1, carriage,
 // arm, four-bar intake) puts the gripper within 3 cm of the hold pose at L4 rear and front; its bumpers are the alliance
-// blue every built-in and recoloured imported bumper gets (0x1f3fbf), with the CAD's own "9128" lettering.
+// luq's dark navy 0x021835 on blue (RA24; was the built-in blue 0x1f3fbf), with the CAD's own "9128" lettering. The intake
+// starts folded and deploys on the first intake (RA20); here it is deployed first, then stays down in the cradle (RA21).
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const page = await openPage(browser, '?game=reefscape', { reefRobot: '9128r' }, errs);
@@ -42,8 +43,8 @@ const R = await page.evaluate(() => {
     // and the same coral lined up, end on the tip, dropped gently: it slides on
     sc.push(drop({ t: 'coral', st: 'air', x: t[0] + d[0] * 0.16, y: t[1] + d[1] * 0.16, z: t[2] + d[2] * 0.16 + 0.01, vx: 0, vy: 0, vz: 0, ax: d[0], ay: d[1], az: d[2], roll: 0 }));
     out.drops = sc; }
-  // the four-bar intake fold joint: stow, rear L4, and forward L4 (up before the arm passes guard.fwd), back to stow
-  { const G = RP.ss.guard, f = {}; H.stow(); H.waitU(4); f.stow = +RS.ss.j.fold.toFixed(2); H.flush('blue', 'A', true); reefGive('coral'); H.press(B.L4); H.waitU(4); f.l4B = +RS.ss.j.fold.toFixed(2); H.stash('hc'); H.stow(); H.waitU(4);
+  // the four-bar intake fold joint (deployed by a first intake): the cradle, rear L4, and forward L4 (up before the arm passes guard.fwd), back to stow
+  { const G = RP.ss.guard, f = {}; H.stow(); H.intake(true); H.run(0.5); H.intake(false); H.run(0.2); H.waitU(4); f.restPose = RS.ss.pose; f.stow = +RS.ss.j.fold.toFixed(2); H.flush('blue', 'A', true); reefGive('coral'); H.press(B.L4); H.waitU(4); f.l4B = +RS.ss.j.fold.toFixed(2); H.stash('hc'); H.stow(); H.waitU(4);
     H.flush('blue', 'A', false); reefGive('coral'); H.press(B.L4); f.atSwing = null; for (let i = 0; i < 4000 * 3; i++) { const a0 = RS.ss.j.arm; __sim.step(); if (f.atSwing === null && a0 >= G.fwd && RS.ss.j.arm < G.fwd) f.atSwing = +RS.ss.j.fold.toFixed(2); }
     f.l4F = +RS.ss.j.fold.toFixed(2); f.l4Fpose = RS.ss.pose; H.stash('hc'); H.stow(); H.waitU(4); H.run(1); f.back = +RS.ss.j.fold.toFixed(2); out.fold = f; }
   // the drawn CAD gripper vs the hold pose at L4 rear and front
@@ -53,9 +54,9 @@ const R = await page.evaluate(() => {
     const r = { pose: RS.ss.pose, dist: +Math.hypot(d[0] - E.x, d[1] - E.y, d[2] - E.z).toFixed(3), intakeDeg: +(A.ik.rotation.z * 180 / Math.PI).toFixed(1) }; H.stash('hc'); return r; };
   out.drawL4B = drawn(true); out.drawL4F = drawn(false);
   { draw(); const N = playerMesh.userData.reefCad; out.roles = N ? Object.keys(N).filter(k => N[k] && N[k].o).sort() : []; }
-  // bumpers: the colour of the built-in bumpers on blue (M.blue) and the label 9128
+  // bumpers: luq's dark navy on blue (RA24) and the label 9128
   // (the meshes' colours are converted to linear space when the mesh is added: compare in sRGB)
-  { const want = M.blue.color.getHex(), fab = () => { const c = []; playerMesh.traverse(o => { if (o.isMesh && o.material && o.material.map === fabricTex) c.push(o.material.color.clone().convertLinearToSRGB().getHex()); }); return c; };
+  { const want = RP.bumperHex, fab = () => { const c = []; playerMesh.traverse(o => { if (o.isMesh && o.material && o.material.map === fabricTex) c.push(o.material.color.clone().convertLinearToSRGB().getHex()); }); return c; };
     const before = fab(), labels = [], orig = numberTex; numberTex = t => { labels.push(t); return orig(t); }; rebuildRobots(); numberTex = orig; const after = fab();
     // the CAD lettering: light digit meshes flat on the bumper faces (bumperLayout finds them, so no sim label is drawn)
     out.bumper = { want: want.toString(16), colours: [...new Set(before.concat(after).map(h => h.toString(16)))], meshes: before.length, afterRebuild: after.length, labels: [...new Set(labels)], cadLetters: bumperLayout(playerMesh.children[0]).letters }; }
@@ -63,7 +64,7 @@ const R = await page.evaluate(() => {
   H.stow(); const c = V.cage.find(x => x.al === 'blue'); player.x = c.x - (player.hx + 0.05); player.y = c.y; player.th = Math.PI; H.still();
   H.press(B.CLIMB); H.run(1.5); out.climb = { sp: RS.ss.sp, ph: RS.ss.climb.ph, cl: RS.ss.j.cl, lift: RS.ss.climb.lift };
   H.hold = B.STOW | B.CLIMB; H.run(0.1); H.hold = 0; H.run(0.1); out.dpadDown = RS.ss.sp;
-  updateHud(); reefHud(); out.hud = REEF_HUD ? REEF_HUD.el.textContent : ''; out.hudLabel = document.getElementById('reefBoard').textContent;
+  updateHud(); reefHud(); out.hud = document.getElementById('reefBoard').textContent; out.chipStrip = !!document.getElementById('reefHud');   // the board is the whole HUD (U12)
   keyHints(); out.hints = $('hintKeys').textContent; out.free = reefFreeExtra();
   // a short match: the results never credit a deep cage, and say 9128 has no climber
   REEF_GAME.final = null; reefGameReset(); for (const s of ['blue']) REEF_GAME.al[0] = s; RS.ss.climb.ph = 'climbed'; RS.ss.climb.cage = REEF.vol.cage.findIndex(c => c.al === 'blue'); RS.ss.climb.lift = 1; reefJudgeDeep(); out.deep = REEF_GAME.deep[0] | 0; RS.ss.climb.ph = 'none'; RS.ss.climb.cage = -1; RS.ss.climb.lift = 0;   // even a forced hang on its own cage scores no deep cage
@@ -76,13 +77,13 @@ ok(R.drops[0] !== 'scored' && R.drops[1] !== 'scored' && R.drops[2] === 'scored'
 for (const [l, r] of Object.entries(R.rear)) ok(r.ready && r.pose === l.toLowerCase() + 'B', `rear ${l} pose ${JSON.stringify(r)}`);
 for (const [l, r] of Object.entries(R.front)) ok(r.ready && r.pose === l.toLowerCase() + 'F', `front ${l} pose ${JSON.stringify(r)}`);
 for (const [side, S] of [['rear', R.rear], ['front', R.front]]) for (const [l, r] of Object.entries(S)) ok(r.leave !== null && r.leave <= 0.03 && (l !== 'L4' || r.seat <= 0.03), `${side} ${l}: leaves from the gripper and never jumps (> 3 cm in a step; L4 held within 3 cm of the seat) ${JSON.stringify([r.leave, r.maxStep, r.seat])}`);
-ok(R.fold.stow < 1 && R.fold.l4B < 1 && R.fold.l4F > 137 && R.fold.atSwing > 137.25 && R.fold.back < 1, 'intake down at stow and rear L4, fully up before the arm passes forward for L4 forward, down again at stow ' + JSON.stringify(R.fold));
+ok(R.fold.restPose === 'cradle' && R.fold.stow < 1 && R.fold.l4B < 1 && R.fold.l4F > 137 && R.fold.atSwing > 137.25 && R.fold.back < 1, 'intake (once deployed) down in the cradle and at rear L4, fully up before the arm passes forward for L4 forward, down again at stow ' + JSON.stringify(R.fold));
 ok(R.drawL4B.pose === 'l4B' && R.drawL4B.dist <= 0.03 && R.drawL4F.pose === 'l4F' && R.drawL4F.dist <= 0.03, 'drawn gripper within 3 cm of the hold pose at L4 rear and front ' + JSON.stringify([R.drawL4B, R.drawL4F]));
 ok(Math.abs(R.drawL4B.intakeDeg) < 5 && Math.abs(R.drawL4F.intakeDeg - 137.75) < 5, 'intake deployed at rear L4, folded for front L4 (as in the CAD) ' + JSON.stringify([R.drawL4B.intakeDeg, R.drawL4F.intakeDeg]));
 ok(['arm', 'bicep', 'car', 'forearm', 'intake', 'st1'].every(r => R.roles.includes(r)) && !R.roles.includes('wrist'), 'CAD moving parts: stage 1, carriage, arm, four-bar intake; no wrist ' + JSON.stringify(R.roles));
-ok(R.bumper.meshes >= 1 && R.bumper.afterRebuild >= 1 && R.bumper.colours.length === 1 && R.bumper.colours[0] === R.bumper.want && R.bumper.cadLetters && !R.bumper.labels.includes('9128'), 'bumpers in the built-in blue with the CAD 9128 lettering ' + JSON.stringify(R.bumper));
+ok(R.bumper.meshes >= 1 && R.bumper.afterRebuild >= 1 && R.bumper.colours.length === 1 && R.bumper.want === '21835' && [16, 8, 0].every(k => Math.abs((parseInt(R.bumper.colours[0], 16) >> k & 255) - (0x021835 >> k & 255)) <= 1) && R.bumper.cadLetters && !R.bumper.labels.includes('9128'), 'bumpers dark navy 021835 (within one sRGB step) with the CAD 9128 lettering ' + JSON.stringify(R.bumper));
 ok(R.climb.sp === 'stow' && R.climb.ph === 'none' && R.climb.cl === 0 && R.climb.lift === 0 && R.dpadDown === 'stow', 'CLIMB does nothing at a cage ' + JSON.stringify([R.climb, R.dpadDown]));
-ok(!/climb|hook|deploy/i.test(R.hud + ' ' + R.hudLabel), 'HUD offers no climb: ' + JSON.stringify(R.hud));
+ok(!R.chipStrip && !/climb|hook|deploy/i.test(R.hud), 'HUD (the scoreboard) offers no climb: ' + JSON.stringify(R.hud));
 ok(!/climb/i.test(R.hints), 'key hints offer no climb');
 ok(/no climber/.test(R.free) && !/ climb /.test(R.free.replace(/no climber/, '')), 'free-drive line says no climber: ' + JSON.stringify(R.free));
 ok(R.deep === 0 && /9128 has no climber/.test(R.results), 'results: no deep cage, and say 9128 has no climber');

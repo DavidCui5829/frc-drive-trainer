@@ -61,14 +61,14 @@ function reefSrppMat(o){const g=o.geometry,pa=g.attributes.position,na=g.attribu
 // the model's joint nodes (with their rest place), a marker at the coral seat and one at the algae centre; null for a
 // robot drawn without its CAD (placeholder or drive base). Cached on the mesh (a rebuilt robot is a new mesh).
 function reefCadNodes(mesh,pr){if(mesh.userData.reefCad!==undefined)return mesh.userData.reefCad;const N={};
-  mesh.traverse(o=>{if(/^(arm|st1|st2|wrist|car|intake|bicep|forearm)$/.test(o.name)&&!N[o.name])N[o.name]={o,p:o.position.clone()};});
+  mesh.traverse(o=>{if(/^(arm|st1|st2|wrist|car|intake|bicep|forearm|roller)$/.test(o.name)&&!N[o.name])N[o.name]={o,p:o.position.clone()};});
   const K=pr&&pr.kin,need=K&&(K.kind==='elevator'?['arm','st1','car']:['arm','st1','st2','wrist']);if(!K||!need.every(k=>N[k]))return mesh.userData.reefCad=null;
   const mark=(node,x,z,name)=>{const m=new THREE.Object3D();m.name=name;m.position.set(x,z,0);node.add(m);return m;},R=Math.PI/180;
   if(K.kind==='elevator'){const a=K.armRest*R,o=K.coralOff||0;   // the export's arm sits at armRest; markers down the arm from its pivot (the coral centre coralOff along its axis)
-    N.seat=mark(N.arm.o,K.seat*Math.cos(a)-o*Math.sin(a),K.seat*Math.sin(a)+o*Math.cos(a),'reef_seat');N.alg=mark(N.arm.o,K.algae*Math.cos(a),K.algae*Math.sin(a),'reef_algae');N.fold=0;}
-  else{N.seat=mark(N.wrist.o,K.coral[0]-K.wrist[0],K.coral[1]-K.wrist[1],'reef_seat');N.alg=mark(N.wrist.o,K.algae[0]-K.wrist[0],K.algae[1]-K.wrist[1],'reef_algae');}
+    N.seat=mark(N.arm.o,K.seat*Math.cos(a)-o*Math.sin(a),K.seat*Math.sin(a)+o*Math.cos(a),'reef_seat');N.fold=0;}
+  else N.seat=mark(N.wrist.o,K.coral[0]-K.wrist[0],K.coral[1]-K.wrist[1],'reef_seat');
   // the shape the tests and the placeholder share (roles of the posed parts)
-  mesh.userData.reefSS={cad:true,G:null,piv:N.arm.o,st:[N.st1.o,(N.st2||N.car).o],wr:N.wrist?N.wrist.o:null,ee:N.seat,alg:N.alg,ik:N.intake?N.intake.o:null,cl:null,elev:K.kind==='elevator'};
+  mesh.userData.reefSS={cad:true,G:null,piv:N.arm.o,st:[N.st1.o,(N.st2||N.car).o],wr:N.wrist?N.wrist.o:null,ee:N.seat,ik:N.intake?N.intake.o:null,cl:null,elev:K.kind==='elevator'};
   return mesh.userData.reefCad=N;}
 // the four-bar intake (9128): the intake turns about D by fold (deg, + = up); its pin C pulls the forearm C-B, whose pin B
 // rides the bicep's circle about A. B: the circle-circle crossing on the same side of A-C as in the export.
@@ -85,10 +85,11 @@ function reefFourBar(N,K,deg){const b=K.bar,A=b.A,B0=b.B,C0=b.C,D=b.D,a=deg*Math
 function reefPoseCad(N,pr,j,pose,ease){const R=Math.PI/180,K=pr.kin;
   if(K.kind==='elevator'){N.st1.o.position.y=N.st1.p.y+j.ext/2;N.car.o.position.y=N.car.p.y+j.ext/2;N.arm.o.rotation.z=(j.arm-K.armRest)*R;
     // the intake fold is a joint of the superstructure (j.fold: up only for the forward poses); a menu preview (no joints) is deployed
-    N.fold=j.fold!==undefined?j.fold:pr.draw.intakeUp[pose]?K.fold:0;if(N.intake)reefFourBar(N,K,N.fold);return;}
+    N.fold=j.fold!==undefined?j.fold:pr.draw.intakeUp[pose]?K.fold:0;if(N.intake)reefFourBar(N,K,N.fold);
+    if(N.roller)N.roller.o.rotation.z=(j.roller||0)*R;return;}   // the floating roller (on the intake): lifted by a coral under it
   N.arm.o.rotation.z=j.arm*R;N.st1.o.position.x=N.st1.p.x+j.ext/2;N.st2.o.position.x=N.st2.p.x+j.ext/2;N.wrist.o.rotation.z=-j.wrist*R;}   // wrist: relative to the arm, measured the other way
 // a menu preview (not in the sim): the robot at its stow pose
-function reefPoseRest(g,P){const N=reefCadNodes(g,P.ss);if(!N)return;const st=P.ss.sp.stow;reefPoseCad(N,P.ss,{arm:st[0],wrist:st[1],ext:st[2]*REEF_IN},'stow',false);}
+function reefPoseRest(g,P){const N=reefCadNodes(g,P.ss);if(!N)return;const st=P.ss.sp.stow;reefPoseCad(N,P.ss,{arm:st[0],wrist:st[1],ext:st[2]*REEF_IN,fold:P.ss.fold?P.ss.kin.fold:undefined},'stow',false);}   // the starting configuration (9128: intake folded)
 // a robot's CAD model did not load: its profile goes back to the MK5n base with the placeholder arm, and the page loads
 // that base (loadCad) or rebuilds with it
 function reefModelLost(model){return ()=>{if(!reefModelFail(model))return;console.warn('REEFSCAPE robot model',model,'did not load: drawing the placeholder');
