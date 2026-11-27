@@ -4,27 +4,27 @@
    Superstructure buttons reach the sim as level bits in stick.rb; rising edges are found inside the sim (superstructure.js),
    so a rollback replays them. A key tapped between two 50 Hz polls is latched so it is not lost.
    ========================================================================= */
-const REEF_BTN={L1:1,L2:2,L3:4,L4:8,STOW:16,CLIMB:32,MODE:64,IMODE:128,SPECIAL:256,MOD:512,PLACE:1024};
+const REEF_BTN={L1:1,L2:2,L3:4,L4:8,STOW:16,CLIMB:32,MODE:64,IMODE:128,SPECIAL:256,MOD:512,PLACE:1024,ALIGNL:2048,ALIGNR:4096};
 const REEF_KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyJ',rotR:'KeyL',intake:'ShiftLeft',shoot:'KeyK',eject:null,retract:null,
   brake:'KeyX',slow:'KeyB',seed:'KeyF',reset:'KeyR',view:'Space',flip:'KeyN',pause:'KeyT',hideUI:'KeyY',
-  rL1:'KeyU',rL2:'KeyI',rL3:'KeyO',rL4:'KeyP',rStow:'KeyZ',rClimb:'KeyC',rMode:'Semicolon',rIMode:'Quote',rSpecial:'KeyV'};
-const REEF_KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
+  rL1:'KeyU',rL2:'KeyI',rL3:'KeyO',rL4:'KeyP',rStow:'KeyZ',rClimb:'KeyC',rMode:'Semicolon',rIMode:'Quote',rSpecial:'KeyV',alignL:'KeyQ',alignR:'KeyE'};
+const REEF_KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],['alignL','Auto-align left (hold)'],['alignR','Auto-align right (hold)'],
   ['Mechanisms'],['intake','Intake (hold)'],['shoot','Place'],['rL1','L1 · processor · algae on a mark'],['rL2','L2 · low reef algae'],['rL3','L3 · high reef algae'],['rL4','L4 · net'],
   ['rStow','Stow (hold)'],['rClimb','Climb: deploy, climb, stow'],['rMode','Coral / algae mode'],['rIMode','L1 intake mode (no coral held)'],['rSpecial','Coral station mode'],
   ['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['flip','Chase view: turn 180° (driving turns with it)'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
 const REEF_PADMAP=[['Left stick','Drive'],['Right stick','Rotate']];   // the sticks are fixed; every button below is rebindable
 // controller buttons (standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 10/11 stick presses, 12-15 D-pad),
 // stored in S.padReef. Two actions may share a button: Stow and Climb both sit on D-pad down, and the robot's state decides.
-// LB / RB are kept for auto-align (not in the trainer yet); Q / E on the keyboard likewise.
+// LB / RB hold auto-align left / right (autoalign.js); Q / E on the keyboard.
 const REEF_PADDEF={alignL:4,alignR:5,intake:6,shoot:7,rL4:3,rL3:2,rL2:1,rL1:0,rStow:13,rClimb:13,rSpecial:15,rMode:12,rIMode:14,view:11,seed:10,pause:8,reset:9,brake:null};
 const REEF_PADLAB=[['Mechanisms'],['intake','Intake (hold)'],['shoot','Place'],['rL4','L4 · net'],['rL3','L3 · high reef algae'],['rL2','L2 · low reef algae'],['rL1','L1 · processor · algae on a mark'],
   ['rStow','Stow (hold)'],['rClimb','Climb: deploy, climb, stow'],['rSpecial','Coral station mode'],['rMode','Coral / algae mode'],['rIMode','L1 intake mode (no coral held)'],
-  ['Driving'],['alignL','Auto-align left (coming later)'],['alignR','Auto-align right (coming later)'],['brake','X-brake (hold)'],['seed','Reset heading'],
+  ['Driving'],['alignL','Auto-align left (hold)'],['alignR','Auto-align right (hold)'],['brake','X-brake (hold)'],['seed','Reset heading'],
   ['Sim'],['view','Change view (hold: blocks mode and climb)'],['pause','Pause menu'],['reset','Restart match / reset']];
 const REEF_PADNAME=['A','B','X','Y','LB','RB','LT','RT','Back','Start','L-stick press','R-stick press','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Home'];
 const reefPadBtn=a=>{const m=S.padReef;return m&&Object.prototype.hasOwnProperty.call(m,a)?m[a]:REEF_PADDEF[a];};
 const reefPadName=a=>{const i=reefPadBtn(a);return i==null?'—':REEF_PADNAME[i]||'Button '+i;};
-const REEF_PADBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['view',512]];
+const REEF_PADBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['view',512],['alignL',2048],['alignR',4096]];
 let REEF_PCAP=null,REEF_PPREV=[],REEF_PHOLD=-1;   // REEF_PHOLD: the button just bound, ignored until it is let go
    // the action waiting for a controller button in Settings, and the buttons held when it started
 // Settings: wait for a controller button for action a (or stop waiting); buttons already held then do not count
@@ -42,7 +42,7 @@ function reefPadCapture(gp){if(REEF_PHOLD>=0&&gp){const B=gp.buttons[REEF_PHOLD]
 function reefPadRows(){let h='',first=true;for(const [a,l] of REEF_PADLAB){if(!l){if(!first)h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;first=false;continue;}
   h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key sx-pad${REEF_PCAP===a?' wait':''}" data-pact="${a}">${REEF_PCAP===a?'Press a controller button…':esc(reefPadName(a))}</button></div></div>`;}
   return h;}
-const REEF_KEYBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['shoot',1024]];
+const REEF_KEYBIT=[['rL1',1],['rL2',2],['rL3',4],['rL4',8],['rStow',16],['rClimb',32],['rMode',64],['rIMode',128],['rSpecial',256],['shoot',1024],['alignL',2048],['alignR',4096]];
 let REEF_TAP=0;
 // a key went down: remember it until the next poll (a 10 ms tap between two 20 ms polls still counts)
 function reefKeyLatch(code){for(const [a,bit] of REEF_KEYBIT)if(code&&code===kbCode(a))REEF_TAP|=bit;}
@@ -56,7 +56,7 @@ function reefPadEdges(edge){if(REEF_PCAP)return;const e=a=>{const i=reefPadBtn(a
 function reefKeyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> place`;
   const climb=RP&&RP.ss&&!RP.ss.climb?'':` · <b>${n('rClimb')}</b> climb`;   // no climber (9128): no climb key to show
-  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')}</b> L1–L4 · <b>${n('rStow')}</b> stow${climb} · <b>${n('rMode')}</b> coral/algae · <b>${n('rSpecial')}</b> station mode · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
+  $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('rL1')} ${n('rL2')} ${n('rL3')} ${n('rL4')}</b> L1–L4 · <b>${n('rStow')}</b> stow${climb} · <b>${n('rMode')}</b> coral/algae · <b>${n('rSpecial')}</b> station mode · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('alignL')}/${n('alignR')}</b> auto-align (hold) · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
   $('hintMin').innerHTML=`${base} · <b>${n('rL1')}–${n('rL4')}</b> levels · <b>Esc</b> pause · <b>H</b> all controls`;}
 // Settings on a REEFSCAPE page (SCHEMA is edited in place once; FM never changes on a page). The field row stays: it reads
 // out the game. Not in DEFAULTS, so REBUILT's saved settings keep their shape.

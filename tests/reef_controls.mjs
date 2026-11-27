@@ -57,7 +57,7 @@ ok(R.rebind.rL1 === 'KeyK' && R.rebind.shoot === 'KeyU' && R.rebind.keysSame && 
 ok(!R.schema.keys.some(k => ['robot', 'fuelCount', 'autoMode', 'autoAlign', 'tol'].includes(k)) && ['reefRobot', 'reefRpSet', 'reefStationStart'].every(k => R.schema.keys.includes(k)), 'REEFSCAPE settings rows ' + JSON.stringify(R.schema.keys));
 ok(/L4 · net/.test(R.schema.pad) && /Auto-align left/.test(R.schema.pad) && !/Shoot/.test(R.schema.pad), 'REEFSCAPE controller bindings shown');
 ok(R.padRebind.waiting === 'rL4' && R.padRebind.saved === 5 && R.padRebind.label === 'RB' && R.padRebind.sp === 'l4' && R.padRebind.pcap === null, 'controller rebinding: L4 to RB, saved and used ' + JSON.stringify(R.padRebind));
-ok(R.turn.rotL === 'KeyJ' && R.turn.rotR === 'KeyL' && R.turn.q.length === 0, 'J / L turn; Q / E left for auto-align ' + JSON.stringify(R.turn));
+ok(R.turn.rotL === 'KeyJ' && R.turn.rotR === 'KeyL' && R.turn.q.join() === 'alignL,alignR', 'J / L turn; Q / E auto-align ' + JSON.stringify(R.turn));
 ok(R.online.msgs.length === 3 && R.online.msgs.every(m => /singleplayer/.test(m)) && R.online.pendSame && !R.online.split && !R.online.threw, 'splitscreen and server rooms refuse on REEFSCAPE ' + JSON.stringify(R.online));
 ok(R.pad.padOn && R.pad.sp === 'l4' && !R.pad.uiOff && R.pad.resets === 0, 'controller on REEFSCAPE: Y = L4, UI stays, X does not reset ' + JSON.stringify(R.pad));
 ok(R.rebuilt.fm === 'rebuilt' && R.rebuilt.uiOff && R.rebuilt.resets === 1 && R.rebuilt.keyP === 'KeyP' && R.rebuilt.KEYS_K === 'keys' && !R.rebuilt.hasRb, 'A10: REBUILT controller: Y hides the UI, X resets; P pauses ' + JSON.stringify(R.rebuilt));

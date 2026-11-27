@@ -27,9 +27,9 @@ if(base){const line=(s,start)=>{const i=s.indexOf(start);return i<0?null:s.slice
   ok(added<=marked*3,`FM==='reefscape' uses added outside markers? added ${added}, markers ${marked}`);}
 // 3. build.py order
 const bp=rd('build.py'),m=bp.match(/^REEF_FILES = \[(.*)\]$/m);
-ok(m&&m[1].replace(/[\s']/g,'')==='field.js,pieces.js,robots.js,controls.js,superstructure.js,scoring.js,match.js,hud.js,model.js','REEF_FILES order: '+(m&&m[1]));
+ok(m&&m[1].replace(/[\s']/g,'')==='field.js,pieces.js,robots.js,controls.js,superstructure.js,scoring.js,match.js,hud.js,model.js,autoalign.js','REEF_FILES order: '+(m&&m[1]));
 // 4. each REEFSCAPE file: top level declarations only, and loading it touches nothing but FM and window
-for(const f of ['field.js','pieces.js','robots.js','controls.js','superstructure.js','scoring.js','match.js','hud.js','model.js']){const s=rd('src/games/reefscape/'+f);
+for(const f of ['field.js','pieces.js','robots.js','controls.js','superstructure.js','scoring.js','match.js','hud.js','model.js','autoalign.js']){const s=rd('src/games/reefscape/'+f);
   const bad=s.split('\n').filter(l=>l&&!/^\s/.test(l)&&!/^(function |const |let |\/\/|\/\*|\*|\}|\]|\)|`)/.test(l));
   ok(!bad.length,f+': top-level statement that is not a declaration: '+bad.slice(0,2).join(' | '));
   for(const fm of ['rebuilt','reefscape']){try{vm.runInContext(s,vm.createContext({FM:fm,window:{},Math,Object,JSON,Set,Map,Array,Number,String}));}catch(e){ok(false,f+' at load on '+fm+': '+e.message);}}}
