@@ -8,11 +8,11 @@ const near=(a,b,tol=1e-10)=>assert.ok(Math.abs(a-b)<tol,`${a} != ${b}`);
 function setup(rows,imported=false){
  const H={x0:-1,x1:1,y0:-1,y1:1,floor:0,top:2};
  const RS={hb:rows,intakeQ:[],slide:0,pvx:0,pvy:0,pw:0,ax:0,ay:0},player={th:0,w:0,vx:0,vy:0,pitch:0,roll:0};
- const ctx=vm.createContext({Math,GRAV:9.81,BALL_R:.075,RS,player,RP:{hop:H,_interior:imported},FMAP:{sdfH:null},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),
+ const ctx=vm.createContext({window:{__perfSlow:!!process.env.PERF_SLOW},Math,GRAV:9.81,BALL_R:.075,RS,player,RP:{hop:H,_interior:imported},FMAP:{sdfH:null},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),
   hasMech:()=>true,stepIntake:()=>{},netZone:()=>null,flopZone:()=>null,netField:()=>[],tentGeo:()=>null,
   hopFront:()=>H.x1,hopFloor:()=>H.floor,hopCeil:()=>H.top-.075,storageRear:()=>H.x0+.075,cadWalls:()=>false,
   slapField:()=>null,slapAngle:()=>0,shooterFuelContact:()=>{},hopperCADContact:()=>{},stationPaths:()=>{},netBagStep:()=>{}});
- vm.runInContext(section('function hopperOutside(','function hopSpill(')+section('function stepHopper(dt)','// The net stretches:')+section('function wallGrip(','// Imported mechanism bounds'),ctx);
+ vm.runInContext(section('function hopperOutside(','function hopSpill(')+section('const HOP_PAIR={n:0};','function stepHopper(dt)')+section('function stepHopper(dt)','// The net stretches:')+section('function wallGrip(','// Imported mechanism bounds'),ctx);
  return {rows,RS,player,H,step:ctx.stepHopper,walls:ctx.hopWalls,grip:ctx.wallGrip};
 }
 const fuel=(x,vx=0)=>({hx:x,hy:0,hz:1,hvx:vx,hvy:0,hvz:0});

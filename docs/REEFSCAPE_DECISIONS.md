@@ -211,3 +211,50 @@ the approved home (three equal primary choices, 5829 left / 9128 right artwork, 
 | U11 | Declined (kept as approved): the 3 px selection bar on home / multiplayer / pause lists (a side stripe the skill bans, but it is the approved selection mark), the gold kicker labels, the 10 px home footer credits (approved home), the results page layout, the many 10 px labels inside the fit-to-screen pre-match screens (changing them risks the no-scroll fit tests) and every scoreboard finding (fixed by luq). | owner-approved appearance | | Ask luq |
 | RA17 | 9128 intake fold: the driven link (bicep) travels 18.335718 deg between retracted and deployed (luq, 2026-11-26), not the CAD's 18.56 deg. With 137.75 deg of intake travel the linkage ratio rises about 1%, so the motor-limited fold times (one Kraken X44, 40:1, 0.9 per stage, intake 3 kg at 0.17 m [estimate]) become 0.271 s up and 0.299 s down (before 0.268 / 0.296). The scale factor comes from a four-bar + motor model of the CAD geometry (1.0098 up, 1.0112 down). **done** | luq's measured travel. | n/a | Real intake mass would replace the 3 kg estimate. |
 | RA18 | 9128 fold redone: the deployed intake's centre of mass points forward-down (about 36 deg below level, from the pivot toward the floor roller), not level, so gravity helps the slapdown once the intake tips over the top. Four-bar + Kraken X44 model (40:1, 0.9 a stage, 18.335718 deg bicep travel, intake 3 kg at 0.17 m [estimate]): 0.240 s up, 0.211 s down (deploy faster, as luq expects). Replaces RA17's 0.271 / 0.299 s, which assumed a level centre of mass. **done** | luq: "deploy should be faster". | n/a | Real intake mass and centre of mass would refine both. |
+
+
+## Performance (2026-11-26)
+
+Owner: "fix the performance issues overall, frs is so much less laggy in rebuilt and reefscape". Measured first, then
+fixed the largest costs in the implementation; no feature, control, graphics option or simulation behaviour removed.
+Method: `tests/perf_profile.mjs` (new, measurement only) serves `dist/vercel` over http on this machine (Ryzen 7 7730U,
+AMD Radeon integrated, Windows 11) and drives the installed Chrome 158 headless with its GPU (ANGLE / Direct3D 11, not
+SwiftShader), a fresh profile each run (no cache), 1280x720 at DPR 1. Per robot (REBUILT 5829 with fuel, intake held;
+REEFSCAPE 2910 and 9128 with every piece, superstructure cycling to L4) and graphics level (High, where Auto starts, and
+Low), a CDP sampling profile splits each frame's CPU time by function family and a sampling heap profile counts
+allocation. Headless frame pacing caps the rate, so "fps" there is not a real-display FPS claim; compare the ms. The
+single-file `dist/index.html` load (what `tests/full.mjs` opens) was timed over file:// with SwiftShader, as the tests run.
+
+| # | Change | Measured effect | Bit-identical? |
+|---|---|---|---|
+| P1 | No drawing under the opaque loading screen before its warm-up (frameInner `ldHide`; loaderTick still compiles the shaders and draws the warm-up frames before the fade). | index.html load event (REBUILT, SwiftShader, median of 3): 14.7 s -> 5.8 s; REEFSCAPE 20.5 s -> 2.1 s. 18 textures that were uploaded for half-built scenes no longer are (46 -> 28); every map on a visible mesh is still uploaded (84 = 84). | Drawing only |
+| P2 | Tread-plate texture (diamondPlate): each blur pass draws its ~300 bars sharp on one layer and blurs the layer once, instead of a canvas filter on every fill; its canvases are CPU-side (willReadFrequently), and so is the LED sign text canvas that is read back. | 3.46 s -> 0.03 s (SwiftShader canvas), 8.65 s -> 1.02 s (GPU canvas); height map max difference 3/255, mean 0.04/255, tile still seamless. | Texture only (it already used Math.random) |
+| P3 | Single-file pages: every embedded file sits in its own inert `<script type="text/plain" id="asset-KEY">` block; window.ASSETS reads it the first time it is asked for (then drops the block). Was one ~20 MB JSON literal compiled with the page. | REBUILT index.html: load 5.8 s -> 5.45 s, JS heap after playable 157 -> 131 MB (median of 3); REEFSCAPE heap 131 -> 92 MB. A REBUILT page no longer turns the REEFSCAPE robots (5.8 MB) into strings, nor REEFSCAPE the REBUILT ones. dist/vercel unchanged (files by URL). | Yes (same data) |
+| P4 | limitIntakeMotion: the slapdown's ~4,000 sample points are tested in runs of 64 with a bound from the field maps' per-tile extremes (boxBound); a run that cannot change the answer is skipped. The field part of depthAt is kept per pose for the second (fuel-free) sweep. pointDepth loops the other robots by index. | 5829, intake held against the field: limitIntakeMotion 282 -> 93 ms per simulated second; whole sim 3.6 s -> 2.3 s for 8 s (tests/perfparity.mjs A). In the frame profile, superstructure 29.7 -> 10.2 ms per frame. | Yes: perfparity A, every robot number each 0.1 s and every fuel number |
+| P5 | stepHopper's fuel-on-fuel pass runs on Float64Arrays (hopPairsFast), the same pairs in the same order; the object loop stays as the fallback. Hopper fuel objects are V8 dictionaries (~30 properties added on the way; checked with %HasFastProperties: 53/53 slow). | Full 5829 hopper (50 fuel), stepHopper over 10 s: median 1.18 s vs 1.55 s (three alternating runs in one page; this machine was shared and noisy). | Yes: perfparity B |
+| P6 | Fuel drawing: the per-fuel `tmpV.copy(fp(...))` (a new Vector3 for each of 456 fuel every frame) sets tmpV directly. | about 15 KB a frame less garbage | Drawing only |
+
+Before / after, Chrome with GPU, per frame CPU ms (one 6 s window per run, after a 3 s warm-up; load figures from the same runs):
+
+| Scene | work ms | physics | collisions | pieces | superstructure | render | HUD | GC | alloc KB/f | draw calls | triangles | programs | playable s | longest load task s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| REBUILT 5829 High | 57.3 -> 29.6 | 2.29 -> 2.23 | 2.83 -> 2.41 | 4.34 -> 3.94 | 29.73 -> 10.21 | 4.63 -> 4.98 | 0.50 -> 0.31 | 2.27 -> 0.92 | 4247 -> 1814 | 268 -> 269 | 475k | 46 -> 45 | 23.8 -> 14.8 | 9.9 -> 7.1 |
+| REBUILT 5829 Low | 53.7 -> 26.6 | 1.86 -> 1.88 | 2.21 -> 1.92 | 4.00 -> 3.92 | 29.62 -> 9.20 | 3.91 -> 5.00 | 0.47 -> 0.34 | 1.72 -> 0.84 | 3571 -> 1512 | 233 -> 234 | 399k | 44 -> 43 | 15.5 -> 6.8 | 6.7 -> 2.3 |
+| REEFSCAPE 2910 High | 12.4 -> 11.3 | 0.95 -> 0.71 | 2.14 -> 1.76 | 0.50 -> 0.37 | 0.24 -> 0.19 | 6.92 -> 6.83 | 0.17 -> 0.15 | 0.33 -> 0.22 | 485 -> 366 | 287 | 361k | 43 -> 42 | 20.3 -> 4.3 | 8.8 -> 0.9 |
+| REEFSCAPE 2910 Low | 13.4 -> 10.0 | 1.06 -> 0.77 | 2.80 -> 1.83 | 0.53 -> 0.37 | 0.30 -> 0.23 | 6.47 -> 5.47 | 0.18 -> 0.16 | 0.39 -> 0.20 | 518 -> 375 | 240 | 310k | 39 -> 38 | 13.3 -> 4.4 | 7.5 -> 1.1 |
+| REEFSCAPE 9128 High | 14.8 -> 11.5 | 1.08 -> 0.72 | 3.18 -> 2.00 | 0.54 -> 0.37 | 0.16 -> 0.14 | 8.00 -> 6.81 | 0.22 -> 0.13 | 0.34 -> 0.26 | 584 -> 416 | 282 | 361k | 42 -> 41 | 20.2 -> 4.2 | 10.6 -> 0.9 |
+| REEFSCAPE 9128 Low | 12.2 -> 10.9 | 1.05 -> 0.74 | 2.88 -> 2.22 | 0.56 -> 0.42 | 0.25 -> 0.18 | 5.78 -> 5.59 | 0.15 -> 0.15 | 0.44 -> 0.28 | 559 -> 390 | 235 | 314k | 38 -> 37 | 14.2 -> 4.4 | 7.7 -> 0.9 |
+
+REEFSCAPE's per-frame sim code was not changed: its small per-frame differences are run-to-run noise on a shared machine
+(and less GC once the page holds fewer strings). Bytes fetched by the hosted page: unchanged (11.4 MB REBUILT, 10.7 MB
+REEFSCAPE, first visit, uncompressed).
+
+Not done, and why:
+- REBUILT's remaining 7 s load task is three.js compiling ~45 shader programs (ANGLE / D3D11) in the warm-up. r128 asks
+  for each program's uniforms right after linking it, so the driver cannot compile them in parallel; Chrome's shader
+  disk cache makes later visits faster. Fixing it means patching three's program setup or fewer program variants.
+- The rest of the intake sweep (10 ms a frame while held against the field) is the per-point field lookups that are
+  genuinely near the field; and each non-inlined pointDepth call boxes its double (the remaining ~0.9 MB a frame).
+- Render CPU (5-7 ms, ~240-290 draw calls) is three.js per-object work; merging more of the field by material or
+  freezing static matrices would help but touches drawing that the tests and owner-approved look depend on.
+| P7 | Performance review fixes (2026-11-26): `tests/hopperphysics.test.mjs` now includes the fast fuel-pair helper (`HOP_PAIR`, `hopPairsFast`) and passes on both the fast path and the original loop (`PERF_SLOW=1`); `robot_intake.js` notes that a finite-limit `depthAt` value is only valid as a `<=limit` comparison. Open: perfparity does not yet count fast-path hits or cover REEFSCAPE / a defender near the arm. **done** | Found by the code review (the review found the sim changes bit-identical). | n/a | Strengthen perfparity. |

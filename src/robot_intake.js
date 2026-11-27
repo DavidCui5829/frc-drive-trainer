@@ -43,6 +43,8 @@ function fuelContact(a,b,grounded=false,pile=false){const dx=a.hx-b.hx,dy=a.hy-b
 }
 // Advance an actuator along its swept path. Resolve the first obstruction rather than checking only its endpoint;
 // existing overlap may be left, but may not be made deeper. depthAt never moves the robot or adds an impulse.
+// depthAt(u,limit) is exact only for limit=Infinity; for a finite limit its value is only good for `<=limit` (the fast
+// intake sweep may skip or reuse below the limit). Never use that value itself (a force, the deepest contact): rollback needs it.
 function limitMotion(travel,depthAt){const base=depthAt(0,Infinity),limit=Math.max(base,.001),steps=Math.max(1,Math.ceil(Math.abs(travel)/.01));let safe=0;
   for(let i=1;i<=steps;i++){const u=i/steps;if(depthAt(u,limit)<=limit){safe=u;continue;}let lo=safe,hi=u;for(let k=0;k<8;k++){const mid=(lo+hi)/2;if(depthAt(mid,limit)<=limit)lo=mid;else hi=mid;}return lo;}return 1;
 }

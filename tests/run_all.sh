@@ -161,6 +161,7 @@ run tests/netstable.mjs "$D"
 run tests/netcollisions.mjs "$D"
 run tests/netwatch.mjs "$D"
 run tests/determinism.mjs "$D"
+run tests/perfparity.mjs "$D"     # Performance pass: the faster intake sweep and hopper pass match the original loops bit for bit
 run tests/lockstep.mjs "$D"
 run tests/netroomsix.mjs "$D"
 run tests/custommulti.mjs "$D" --slow-join

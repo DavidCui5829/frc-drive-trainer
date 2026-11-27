@@ -2523,6 +2523,28 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
 /* a sliding hopper stops where its front meets something solid (the hub at the start line, a trench leg, a wall) instead of
    shoving the whole robot back: 5829 slid into the hub at the match start and moved 19 cm with nobody driving */
+/* The hopper's fuel-on-fuel pass (stepHopper) on plain number arrays: the same pairs in the same order with the same
+   arithmetic, so every result is bit for bit what the loop over the objects gives. Fuel objects in a hopper carry ~30
+   properties added along the way and V8 keeps them as slow dictionaries; ~1,400 pairs read six of them each, three
+   times per hopper step (Performance, 2026-11-26). Returns false (the object loop runs) if any value is not a number. */
+const HOP_PAIR={n:0};
+function hopPairsFast(n,last,D,D2){if(window.__perfSlow)return false;const hb=RS.hb;/* __perfSlow: tests/perfparity.mjs runs the original loops to compare */if(HOP_PAIR.n<n){HOP_PAIR.n=Math.max(n,64);for(const k of ['X','Y','Z','VX','VY','VZ'])HOP_PAIR[k]=new Float64Array(HOP_PAIR.n);HOP_PAIR.C=new Int32Array(HOP_PAIR.n);}
+  const X=HOP_PAIR.X,Y=HOP_PAIR.Y,Z=HOP_PAIR.Z,VX=HOP_PAIR.VX,VY=HOP_PAIR.VY,VZ=HOP_PAIR.VZ,C=HOP_PAIR.C;
+  for(let i=0;i<n;i++){const o=hb[i],a=o.hx,b=o.hy,c=o.hz,d=o.hvx,e=o.hvy,f=o.hvz;
+    if(typeof a!=='number'||typeof b!=='number'||typeof c!=='number'||typeof d!=='number'||typeof e!=='number'||typeof f!=='number')return false;
+    X[i]=a;Y[i]=b;Z[i]=c;VX[i]=d;VY[i]=e;VZ[i]=f;C[i]=0;}
+  let pack=RS.pack;
+  for(let i=0;i<n;i++){for(let j=i+1;j<n;j++){const dx=X[i]-X[j],xx=dx*dx;
+      if(xx>=D2)continue;
+      const dy=Y[i]-Y[j],xy=xx+dy*dy;
+      if(xy>=D2)continue;
+      const dz=Z[i]-Z[j],d2=xy+dz*dz;
+      if(d2<D2&&d2>1e-12){const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,nz=dz/d,pen=(D-d)/2;if(last&&pen>pack)pack=pen;X[i]+=nx*pen;Y[i]+=ny*pen;Z[i]+=nz*pen;X[j]-=nx*pen;Y[j]-=ny*pen;Z[j]-=nz*pen;
+        if(last){C[i]++;C[j]++;}
+        const vn=(VX[i]-VX[j])*nx+(VY[i]-VY[j])*ny+(VZ[i]-VZ[j])*nz;if(vn<0){const jj=-(vn>-0.3?1:1.15)*vn/2;VX[i]+=jj*nx;VY[i]+=jj*ny;VZ[i]+=jj*nz;VX[j]-=jj*nx;VY[j]-=jj*ny;VZ[j]-=jj*nz;}}}}
+  RS.pack=pack;
+  for(let i=0;i<n;i++){const o=hb[i];o.hx=X[i];o.hy=Y[i];o.hz=Z[i];o.hvx=VX[i];o.hvy=VY[i];o.hvz=VZ[i];if(C[i])o._nc=(o._nc||0)+C[i];}
+  return true;}
 function stepHopper(dt){
   if(!hasMech()||!RP.hop)return;const H=RP.hop,b=player;
   // 5829: the black hopper slides out the first time the intake goes down and stays out; only the
@@ -2577,6 +2599,7 @@ function stepHopper(dt){
   const D=2*BALL_R-(RP._interior?0.008:0),D2=D*D;
   for(const o of RS.hb)o._nc=0;
   const iters=n>16?3:2;RS._hdt=dt/iters;for(let it=0;it<iters;it++){
+    if(!hopPairsFast(n,it===iters-1,D,D2))
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j],dx=a.hx-q.hx,xx=dx*dx;
       if(xx>=D2)continue;
       const dy=a.hy-q.hy,xy=xx+dy*dy;
@@ -2968,6 +2991,20 @@ function intakeSweepBounds(points){
   box={x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2};
   INTAKE_SWEEP_BOUNDS.set(points,box);return box;
 }
+/* the same box around each run of INTAKE_CHUNK consecutive points (the sample grid's rows, so neighbours in space): an arm
+   whose whole box touches the field usually has most of its points well clear of it, and a run whose bound (boxBound in
+   limitIntakeMotion) cannot change what depthAt reports is skipped. The points are still tested in the same order, so the first one too deep and
+   the deepest one are the same (Performance, 2026-11-26: 5829's slapdown intake held down against the field tested ~66,000 points
+   per 50 Hz tick, about half of each frame's CPU time). */
+const INTAKE_SWEEP_CHUNKS=new WeakMap(),INTAKE_CHUNK=64;
+function intakeSweepChunks(points){
+  let out=INTAKE_SWEEP_CHUNKS.get(points);if(out)return out;out=[];
+  for(let i0=0;i0<points.length;i0+=3*INTAKE_CHUNK){const i1=Math.min(points.length,i0+3*INTAKE_CHUNK);
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
+    for(let i=i0;i<i1;i+=3){const x=points[i],y=-points[i+2],z=points[i+1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+    out.push({i0,i1,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hy:(y1-y0)/2,hz:(z1-z0)/2});}
+  INTAKE_SWEEP_CHUNKS.set(points,out);return out;
+}
 // The commanded actuator pose is accepted only along a clear swept path. This never translates the chassis or
 // injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
 const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it would otherwise have to cross (0.3 m/s)
@@ -2994,12 +3031,31 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
     return (terrainClear||fieldTilesClear(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,lowZ+.012,true))&&
       (!nearField||fieldTilesClear(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,0,false));
   };
+  /* the deepest any point inside a box can be in the field (fieldPointDepth's terrain and wall terms, from the per-tile
+     maxima / minima the maps keep): a run of points whose bound cannot reach the limit (or the deepest point already
+     found) cannot change what depthAt reports, so it is skipped. Infinity when unknown (another robot near, the box
+     past the map). */
+  const tileExt=(tiles,x0,x1,y0,y1,upper)=>{if(!tiles)return null;const {NX,NY,RES}=FMAP,lo=Math.floor((FGX-x1)/RES-.5),hi=Math.floor((FGX-x0)/RES-.5),bottom=Math.floor((FGY-y1)/RES-.5),top=Math.floor((FGY-y0)/RES-.5);
+    if(lo<0||hi>=NX-1||bottom<0||top>=NY-1)return null;const end=hi>>FIELD_TILE_SHIFT,last=top>>FIELD_TILE_SHIFT;let v=upper?-Infinity:Infinity;
+    for(let j=bottom>>FIELD_TILE_SHIFT;j<=last;j++)for(let i=lo>>FIELD_TILE_SHIFT;i<=end;i++){const t=tiles.values[j*tiles.cols+i];v=upper?Math.max(v,t):Math.min(v,t);}return v;};
+  const boxBound=(x,y,z,hx,hy,hz)=>{if(others.length||!FMAP.ready)return Infinity;
+    const lowZ=(b.tz||0)+m20*x+m21*y+m22*z-(Math.abs(m20)*hx+Math.abs(m21)*hy+Math.abs(m22)*hz)-1e-6;let ub=Math.max(0,-lowZ-.012);
+    const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,rx=Math.abs(m00)*hx+Math.abs(m01)*hy+Math.abs(m02)*hz+1e-6,ry=Math.abs(m10)*hx+Math.abs(m11)*hy+Math.abs(m12)*hz+1e-6;
+    if(lowZ<FMAP.bumpPeak){const mb=tileExt(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,true);if(mb==null)return Infinity;ub=Math.max(ub,mb-lowZ-.012);}
+    if(nearField){const ms=tileExt(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,false);if(ms==null)return Infinity;ub=Math.max(ub,-ms);}
+    return ub+1e-9;};   // + a margin for the rounding in gridMix
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
   const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
-    for(const {q,c,s,parts} of others){const dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);
+    for(let oi=0;oi<others.length;oi++){const {q,c,s,parts}=others[oi],dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);   // indexed, not for-of: no iterator per point
       for(const p of parts)if(lx>p.x0&&lx<p.x1&&ly>p.y0&&ly<p.y1&&lz>p.z0&&lz<p.z1){depth=Math.max(depth,Math.min(lx-p.x0,p.x1-lx,ly-p.y0,p.y1-ly,lz-p.z0,p.z1-lz));if(depth>limit)return depth;}}
     return depth;};
-  const depthAt=(u,limit,noFuel)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);let depth=0;
+  /* the field part of depthAt at a given u, kept for this call: the second sweep (without fuel) asks again at the same
+     poses. {v, ex: v is past the limit it was asked with (the true depth is at least v), lu: else the true depth is at
+     most lu, and exactly v when lu is Infinity}. Not for exact (CAD-jointed) intakes, whose field pass also poses the
+     parts the fuel pass reads. */
+  const depthMemo=exact||window.__perfSlow?null:new Map();
+  const depthAt=(u,limit,noFuel)=>{const deploy=d0+(d1-d0)*u,push=p0+(p1-p0)*u,slide=s0+(s1-s0)*u,th=-deploy*angle,c=Math.cos(th),s=Math.sin(th);
+    const fieldPart=()=>{let depth=0;
     if(exact){const oldD=RS.deploy,oldP=RS.push,oldS=RS.slide;RS.deploy=deploy;RS.push=push;RS.slide=slide;animateMechanisms(playerMesh);
       for(const d of driven){RobotCoordinates.localMatrix(playerMesh,d.c.node,d.pose).multiply(d.inverse);d.query.copy(d.pose).invert();}RS.deploy=oldD;RS.push=oldP;RS.slide=oldS;
       for(const d of driven){const points=intakeSurface(d.c.F),e=d.pose.elements;if(!points)continue;for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];if(d.c.F.name==='comp_2'&&RP.flopper&&pz>RP.height)continue;
@@ -3007,7 +3063,9 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
     else if(F&&samples){
       const B=armBox,ac=Math.abs(c),as=Math.abs(s);
       if(!B||!clearBox(F.px+(B.x-F.px)*c-(B.z-F.pz)*s,B.y,F.pz+(B.x-F.px)*s+(B.z-F.pz)*c,B.hx*ac+B.hz*as,B.hy,B.hx*as+B.hz*ac)){
-        for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
+        const CH=B&&!window.__perfSlow?intakeSweepChunks(samples):null,nc=CH?CH.length:1;   // armBox exists only when clearBox can pass (no other robot near)
+        for(let q=0;q<nc;q++){const K=CH&&CH[q];if(K){const ub=boxBound(F.px+(K.x-F.px)*c-(K.z-F.pz)*s,K.y,F.pz+(K.x-F.px)*s+(K.z-F.pz)*c,K.hx*ac+K.hz*as,K.hy,K.hx*as+K.hz*ac);if(ub<=depth||limit!==Infinity&&ub<=limit)continue;}
+          for(let i=K?K.i0:0,ie=K?K.i1:samples.length;i<ie;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}}
       }
     }
     else if(linear){const points=intakeSurface(linear.F),e=linear.pose.elements,dx=push-(RS.cadPush||0);if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2];depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),e[1]*x+e[5]*y+e[9]*z+e[13],limit));if(depth>limit)return depth;}}
@@ -3017,7 +3075,11 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
       else{const front=H.x1+H.ext.len*slide,z0=H.ext.floor??H.floor,z1=Math.min(H.top,RP.height);
         if(z0<=z1&&!clearBox(front,(H.y0+H.y1)/2,(z0+z1)/2,0,(H.y1-H.y0)/2,(z1-z0)/2))
           for(let y=H.y0;y<=H.y1;y+=.02)for(let z=z0;z<=z1;z+=.02){depth=Math.max(depth,pointDepth(front,y,z,limit));if(depth>limit)return depth;}}}
-    if(noFuel)return depth;
+    return depth;};
+    let depth;const M=depthMemo&&depthMemo.get(u);
+    if(M&&(M.ex?M.v>limit:M.lu===Infinity||limit>=M.lu))depth=M.v;
+    else{depth=fieldPart();if(depthMemo)depthMemo.set(u,{v:depth,ex:depth>limit,lu:limit});}
+    if(depth>limit||noFuel)return depth;
     // Finite foam compression: an arm can push free fuel, but cannot cross a trapped pile in one control tick.
     if(exact){for(const d of driven){const e=d.query.elements;for(const list of fuelSets)for(const o of list){const x=e[0]*o.hx+e[4]*o.hz-e[8]*o.hy+e[12],y=e[1]*o.hx+e[5]*o.hz-e[9]*o.hy+e[13],z=e[2]*o.hx+e[6]*o.hz-e[10]*o.hy+e[14];depth=Math.max(depth,BALL_R-.008-RobotInterior.distance(d.c.F,x,y,z));if(depth>limit)return depth;}}}
     else if(F){for(const list of fuelSets)for(const o of list){const x=o.hx-F.px,z=o.hz-F.pz;depth=Math.max(depth,BALL_R-.008-slapDist(F,x*c+z*s,o.hy,-x*s+z*c));if(depth>limit)return depth;}}
@@ -5060,7 +5122,7 @@ function faceMat(i){if(FACE_MATS[i])return FACE_MATS[i];const m=new THREE.MeshLa
   return m;}
 /* team number signs + stack lights above every station */
 // red LED dot-matrix sign text: the team number on the left, the status on the right
-function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canvas');C.width=NX;C.height=NY;const g0=C.getContext('2d');g0.fillStyle='#000';g0.fillRect(0,0,NX,NY);
+function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canvas');C.width=NX;C.height=NY;const g0=C.getContext('2d',{willReadFrequently:true});g0.fillStyle='#000';g0.fillRect(0,0,NX,NY);
   g0.fillStyle='#fff';g0.font='bold 12px monospace';g0.textBaseline='middle';g0.textAlign='left';g0.fillText(left||'',2,10.5);g0.textAlign='right';g0.fillText(right||'',NX-2,10.5);
   const px=g0.getImageData(0,0,NX,NY).data;return canvasTex(NX*8,NY*8,(g,w,h)=>{g.fillStyle='#070707';g.fillRect(0,0,w,h);
     for(let yy=0;yy<NY;yy++)for(let xx=0;xx<NX;xx++){const on=px[(yy*NX+xx)*4]>110;g.fillStyle=on?'#ff3a32':'#1e0707';g.beginPath();g.arc(xx*8+4,yy*8+4,on?3.2:2.2,0,Math.PI*2);g.fill();}});}
@@ -5168,19 +5230,25 @@ const ALLI={red:0xd8343c,blue:0x2350d8};
 /* aluminium tread plate (driver station lower panels, photo): raised bars about 2.5 cm apart, each at 90 degrees to its
    neighbours, on a brushed sheet. The colour, a normal map from the bars' height (so they catch the arena lights as you
    move) and a roughness map (worn shiny tops, duller sheet) come from one height drawing. One 0.35 m tile repeats. */
-function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;const N=512,n=14,st=N/n,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
-  const H=mk(),h=H.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,N,N);
+function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;   // canvases kept in main memory (willReadFrequently): a read back from a GPU canvas waits for the GPU process, busy while the field loads
+  const N=512,n=14,st=N/n,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
+  const H=mk(),h=H.getContext('2d',{willReadFrequently:true});h.fillStyle='#000';h.fillRect(0,0,N,N);
   const bar=(g,cx,cy,a,f)=>{g.save();g.translate(cx,cy);g.rotate(a);const w=st*0.74,t=st*0.2;g.beginPath();g.ellipse(0,0,w/2,t/2,0,0,Math.PI*2);f(g,w,t);g.restore();};
   const cells=[];for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++)cells.push([ix*st+st/2,iy*st+st/2,((ix+iy)%2?1:-1)*Math.PI/4]);
-  // height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam
-  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){h.filter='blur('+blur+'px)';h.fillStyle=`rgb(${v},${v},${v})`;
-    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(h,cx+ox,cy+oy,a,g=>g.fill());}
-  h.filter='none';const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
+  /* height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam. Each pass draws
+     its bars sharp on one layer, then blurs the layer once onto the height map: a canvas filter on every one of ~900 bar
+     fills took 3.5 s in software drawing and 8.6 s on an AMD laptop GPU, now 0.03 s / 1 s (Performance, 2026-11-26). The layer has a margin wider
+     than the blur, so the wrapped bars past the tile's edge still blur into it. */
+  const pad=Math.ceil(st),LY=document.createElement('canvas');LY.width=LY.height=N+2*pad;const ly=LY.getContext('2d',{willReadFrequently:true});
+  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){ly.setTransform(1,0,0,1,0,0);ly.clearRect(0,0,N+2*pad,N+2*pad);ly.translate(pad,pad);ly.fillStyle=`rgb(${v},${v},${v})`;
+    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(ly,cx+ox,cy+oy,a,g=>g.fill());
+    h.filter='blur('+blur+'px)';h.drawImage(LY,-pad,-pad);h.filter='none';}
+  const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
   // colour: brushed sheet (fine horizontal streaks), bars a little brighter on top
-  const C=mk(),g=C.getContext('2d');g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
+  const C=mk(),g=C.getContext('2d',{willReadFrequently:true});g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
   for(let i=0;i<2600;i++){const v=150+Math.random()*80|0,y=Math.random()*N;g.fillStyle=`rgba(${v},${v+2},${v+6},${0.08+Math.random()*0.12})`;g.fillRect(Math.random()*N-40,y,40+Math.random()*160,1);}
   const cd=g.getImageData(0,0,N,N),c=cd.data;
-  const NM=mk(),nm=NM.getContext('2d'),nd=nm.createImageData(N,N),RM=mk(),rm=RM.getContext('2d'),rd=rm.createImageData(N,N),k=3.2;
+  const NM=mk(),nm=NM.getContext('2d',{willReadFrequently:true}),nd=nm.createImageData(N,N),RM=mk(),rm=RM.getContext('2d',{willReadFrequently:true}),rd=rm.createImageData(N,N),k=3.2;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*N+x)*4,e=ht(x,y),dx=(ht(x+1,y)-ht(x-1,y))*k,dy=(ht(x,y+1)-ht(x,y-1))*k,l=Math.hypot(dx,dy,1);
     nd.data[q]=(-dx/l*0.5+0.5)*255;nd.data[q+1]=(dy/l*0.5+0.5)*255;nd.data[q+2]=(1/l*0.5+0.5)*255;nd.data[q+3]=255;
     const r=0.46-0.2*e;rd.data[q]=rd.data[q+1]=rd.data[q+2]=r*255;rd.data[q+3]=255;
@@ -6378,13 +6446,13 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   /*reef-hook*/if(FM==='reefscape'){reefDraw();reefDrawRobots();}
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
-    balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);tmpV.copy(fp(...o._drawWorld));tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
+    balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);{const w=o._drawWorld;tmpV.set(w[0]-L/2,w[2],-(w[1]-W/2));}tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
       if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
-      tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
+      tmpV.set(o.x-L/2,st==='air'||st==='hub'?o.z:(o.z||BALL_R),-(o.y-W/2));/* fp() without a new Vector3 per fuel per frame */tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   }}finally{if(roomDraw)netRoomEndDraw();}
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();
@@ -6401,7 +6469,11 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
-  if(!window.__noDraw&&!lost){const pr0=performance.now();try{if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}catch(e){if(!glLost())throw e;if(SPLIT&&SPLIT.c)useCtx(SPLIT.c[0]);renderer.setScissorTest(false);}PERF.ren+=performance.now()-pr0;}  // lost mid-draw: back to the main player's context; __noDraw: tests that only check the netcode
+  /* the opaque loading screen covers the stage until the scene is built: frames are not drawn under it before the warm-up
+     (loaderTick: shaders compiled, then drawn for real a few frames before it fades). Software-drawn pages spent seconds of
+     the load drawing a half-built field nobody could see, and the page's load event waited on it (Performance, 2026-11-26). */
+  const ldHide=!LD.done&&LD.warm===0&&!!$('loader');
+  if(!window.__noDraw&&!lost&&!ldHide){const pr0=performance.now();try{if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}catch(e){if(!glLost())throw e;if(SPLIT&&SPLIT.c)useCtx(SPLIT.c[0]);renderer.setScissorTest(false);}PERF.ren+=performance.now()-pr0;}  // lost mid-draw: back to the main player's context; __noDraw: tests that only check the netcode
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
