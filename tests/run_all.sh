@@ -106,6 +106,7 @@ run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and fr
 run tests/reef_9128_intake.mjs "$D"   # 9128 intake: starts folded, cradle rest pose, 1 m/s pickups, floating roller, super cycling, algae hold, navy bumpers
 run tests/reef_mechcollide.mjs "$D" # REEFSCAPE mechanisms vs the field: L4 arm at the barge, deployed intake at the reef, raising under the truss
 run tests/reef_algae.mjs "$D"        # algae scoring: 9128 front algae poses, side by heading, net shots (both robots, standoff window), processor both sides
+run tests/reef_2910.mjs "$D"   # 2910: L1 intake mode (sideways pickup, rigid sideways hold, L1 trough from a standoff), CAD bumpers in alliance colours
 run tests/reef_start.mjs "$D"      # REEFSCAPE start poses, red/blue stations 1-3
 run tests/reef_autoalign.mjs "$D"  # REEFSCAPE auto-align (LB/RB, Q/E): every face, < 1 cm / 1 deg, full-speed approach, scores L2-L4 both robots, release, rebinding
 run tests/game_switch.mjs "$D"     # M4 game switcher: persist, reload, ?game= override, REBUILT default, no-data fallback

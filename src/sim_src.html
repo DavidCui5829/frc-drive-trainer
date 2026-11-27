@@ -5758,13 +5758,21 @@ function bumperHue(c){const {r,g,b}=c,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx
 // an imported bumper's layout: where its sides are, and whether it carries lettering. Lettering is the import's 'letter_'
 // parts, or (older imports, where the digits were merged into a plain part: 9128's white numbers) anything that is not
 // fabric lying flat on a bumper side, within the fabric's height, spread over more than 12 cm of that side
-function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(R.matrixWorld).invert(),v=new THREE.Vector3(),P=[],Q=[];let tagged=0;
+function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(R.matrixWorld).invert(),v=new THREE.Vector3(),P=[],Q=[],FT=[];let tagged=0;
   R.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy||!o.visible||!o.material||!o.geometry.attributes.position)return;const nm=o.material.name||'',fab=nm==='bumper',m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),A=o.geometry.attributes.position,out=fab?P:Q;
     if(/^letter_/.test(nm)){const g=o.geometry;tagged+=g.index?g.index.count:A.count;}
-    for(let i=0;i<A.count;i+=Math.max(1,Math.floor(A.count/(fab?6000:20000)))){v.fromBufferAttribute(A,i).applyMatrix4(m);out.push(v.x,-v.z,v.y);}});   // robot x, robot y, height
+    // meshopt-quantized positions are normalized ints (r128's getX does not dequantize; as bumperShell): 2910's CAD bumpers
+    const dq=A.normalized?(A.array instanceof Int16Array?32767:A.array instanceof Uint16Array?65535:A.array instanceof Int8Array?127:255):1;
+    for(let i=0;i<A.count;i+=Math.max(1,Math.floor(A.count/(fab?6000:20000)))){v.set(A.getX(i)/dq,A.getY(i)/dq,A.getZ(i)/dq).applyMatrix4(m);out.push(v.x,-v.z,v.y);}   // robot x, robot y, height
+    if(fab)FT.push({A,ix:o.geometry.index,m,dq});});
   const res={spots:[],letters:tagged>=9};if(P.length<12)return res;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<P.length;i+=3){x0=Math.min(x0,P[i]);x1=Math.max(x1,P[i]);y0=Math.min(y0,P[i+1]);y1=Math.max(y1,P[i+1]);}
   for(const [ax,sg,face,len] of [[0,1,x1,y1-y0],[0,-1,x0,y1-y0],[1,1,y1,x1-x0],[1,-1,y0,x1-x0]]){let n=0,zl=1e9,zh=-1e9;const mid=ax?(x0+x1)/2:(y0+y1)/2;
     for(let i=0;i<P.length;i+=3){const o=P[i+ax],l=P[i+1-ax];if(sg*(o-face)>-0.03&&Math.abs(l-mid)<0.15){n++;zl=Math.min(zl,P[i+2]);zh=Math.max(zh,P[i+2]);}}
+    // a long flat face has no vertices near its middle (2910's one-piece side foam): a face triangle across the middle counts
+    if(n<4)for(const F of FT){const {A,ix,m,dq}=F,nt=(ix?ix.count:A.count)/3|0,q=[];
+      for(let t=0;t<nt;t++){q.length=0;for(let k=0;k<3;k++){const j=ix?ix.getX(3*t+k):3*t+k;v.set(A.getX(j)/dq,A.getY(j)/dq,A.getZ(j)/dq).applyMatrix4(m);q.push([v.x,-v.z,v.y]);}
+        if(!q.every(p=>sg*(p[ax]-face)>-0.03))continue;const ls=q.map(p=>p[1-ax]);if(Math.min(...ls)>mid||Math.max(...ls)<mid)continue;
+        n+=3;for(const p of q){zl=Math.min(zl,p[2]);zh=Math.max(zh,p[2]);}}}
     if(n<4||zh-zl<0.04)continue;
     if(!res.letters){let a=1e9,b=-1e9,k=0;for(let i=0;i<Q.length;i+=3){const o=Q[i+ax],l=Q[i+1-ax],h=Q[i+2];if(Math.abs(o-face)<0.012&&h>zl+0.005&&h<zh-0.005){k++;a=Math.min(a,l);b=Math.max(b,l);}}if(k>=20&&b-a>0.12)res.letters=true;}
     const w=Math.min(0.5,0.75*len,(zh-zl)*0.85*4),z=(zl+zh)/2,d=face+sg*0.004;
