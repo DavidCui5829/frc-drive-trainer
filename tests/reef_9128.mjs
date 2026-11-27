@@ -18,7 +18,10 @@ const R = await page.evaluate(() => {
   // the starting algae would block L2 / L3 on some faces (tested in reef_score): take them off the REEF for this test
   for (const p of P) if (p.t === 'algae' && p.st === 'reef') Object.assign(p, { st: 'floor', x: 0.8, y: 0.6, z: ALGAE_R, vx: 0, vy: 0, vz: 0 });
   reefPiecesDirty(); REEFP.stations.forEach(s => s.tm = -1e9);
-  const score = (letter, lvl, back, gap) => { H.stow(); const fl = H.flush('blue', letter, back); if (gap === 0) { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x += k * c * 0.01; player.y += k * s * 0.01; } H.run(0.1); reefGive('coral'); H.press(B['L' + lvl]); const ready = H.waitU(4); const pose = RS.ss.pose, ci = RS.ss.hc, p = P[ci];
+  // the level is pressed 0.6 m out and the robot is then put at the face (mechanism collision, MC12: from the cradle the arm
+  // swinging to a rear level would meet the REEF with the bumper flush, as the real robot's would)
+  const score = (letter, lvl, back, gap) => { H.stow(); let fl = H.flush('blue', letter, back); { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x -= k * c * 0.6; player.y -= k * s * 0.6; }
+    H.run(0.1); reefGive('coral'); H.press(B['L' + lvl]); const ready = H.waitU(4); fl = H.flush('blue', letter, back); if (gap === 0) { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x += k * c * 0.01; player.y += k * s * 0.01; } H.run(0.1); const pose = RS.ss.pose, ci = RS.ss.hc, p = P[ci];
     // place, following the coral every sim step: where it leaves the gripper, its largest move in one step (the scoring snap included)
     const sx = { seat: V.br.find(q => q.al === 'blue' && q.letter === letter && q.lvl === lvl).seat }, cp = () => ({ x: p.x, y: p.y, z: p.z }), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     let prev = cp(), held = cp(), rel = null, maxStep = 0, t = 0; window.__forceShoot = true;

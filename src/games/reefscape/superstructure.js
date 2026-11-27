@@ -270,7 +270,7 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   for(const k of ['hc','ha','pc','pa','hcc']){const i=ss[k];if(i>=0&&(!P[i]||P[i].st!=='held'))ss[k]=-1;}
   if(ss.hcc<0){ss.ho=false;ss.hf=0;}
   reefResolve(b,ss,pr);
-  if(en)reefJoints(ss,pr,dt);
+  if(en)reefMechStep(b,ss,pr,dt);   // reefJoints, with joint steps into the field taken back (mechcollide.js)
   // 9128's held algae: pinched into the arc (kin.algae) when carried, out on the gripper wheels (kin.algaeReach, the CAD's
   // 0.709) at the poses that reach for or score it (kin.algaeOut: the ground, mark, reef algae, processor and net poses,
   // whose CAD setpoints were laid out for it); it slides between them at the algae intake speed (no jump)
