@@ -110,8 +110,8 @@ A.reset();A.player.th=back;A.give('coral');A.tick(B.L4);A.tick(0);{const T=trace
   let armFwdEarly=0;for(;t<3;t+=0.004){A.joints(0.004);if(ss.j.arm<P.guard.fwd&&ss.j.fold<P.kin.fold-0.5)armFwdEarly++;if(up<0&&ss.j.fold>=P.kin.fold-0.01)up=t+0.004;}
   ss.tg.arm=110;ss.tg.ext=0;let t2=0,back=-1;for(;t2<4;t2+=0.004){A.joints(0.004);if(back<0&&ss.j.arm>=P.guard.fwd)back=t2;if(back>=0&&down<0&&ss.j.fold<=0.01)down=t2+0.004-back;}   // from the arm passing back
   const fold={stowUp_s:+up.toFixed(3),deployDown_s:+down.toFixed(3)};cadRows.push(['fold times',fold]);
-  ok(up>=0.26&&up<=0.30&&!armFwdEarly,'intake folds up in the motor-limited time (0.27 s at full voltage) before the arm passes forward '+JSON.stringify(fold)+' early '+armFwdEarly);
-  ok(down>=0.26&&down<=0.33,'intake deploys in the motor-limited time (0.30 s) once the arm is back '+JSON.stringify(fold));
+  ok(up>=0.22&&up<=0.26&&!armFwdEarly,'intake folds up in the motor-limited time (0.24 s at full voltage) before the arm passes forward '+JSON.stringify(fold)+' early '+armFwdEarly);
+  ok(down>=0.19&&down<=0.23&&down<up,'intake deploys faster than it stows (0.21 s, gravity helps the slapdown) once the arm is back '+JSON.stringify(fold));
   A.reset();let va=0,aa=0,pv=0;ss.tg;A.ss.tg.arm=180;A.ss.tg.ext=1.2;for(let k=0;k<500;k++){A.joints(0.004);const v=A.ss.v.arm;va=Math.max(va,Math.abs(v));aa=Math.max(aa,Math.abs(v-pv)/0.004);pv=v;}
   cadRows.push(['arm peaks',{rad_s:+va.toFixed(3),rad_s2:+aa.toFixed(1)}]);
   ok(va<=5.25+1e-9&&aa<=109*1.001,'arm within MoSim speed 5.25 rad/s (motor free 24.2 at the arm) and the motor acceleration 109 rad/s^2: '+va.toFixed(3)+' rad/s, '+aa.toFixed(1)+' rad/s^2');}
