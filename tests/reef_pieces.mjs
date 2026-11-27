@@ -34,12 +34,13 @@ const R = await page.evaluate(() => {
   const al = P.find(p => p.st === 'perch' && p.on === mk);
   player.x = mk.x + 2.0; player.y = mk.y; player.th = Math.PI; player.vx = player.vy = player.w = 0;   // from mid-field toward the blue wall
   // penetration as the physics sees it, right after each piece step: pieces still perched or above the robot's body are not touching it
-  window.__ap = () => ({ lx: 0, ly: 1, rx: 0 }); let minGap = 9; const top = Math.max(0.3, bodyHeight()), S2 = [];
+  // (a knocked-off ALGAE whose centre is above the body top: the body box reaches only its slice at that height, G8)
+  window.__ap = () => ({ lx: 0, ly: 1, rx: 0 }); let minGap = 9, minGapA = 9, minGapC = 9; const top = Math.max(0.3, bodyHeight()), S2 = [];
   for (let k = 0; k < 6000; k++) { const t0 = REEFP.t; __sim.step(); if (REEFP.t === t0) continue;
     for (const p of [mk, al]) { if (p.st === 'perch') continue; pieceSamples(p, S2);
-      for (let q = 0; q < S2.length; q += 4) { if (S2[q + 2] - S2[q + 3] > top) continue; const h = circleVsBot(player, S2[q], S2[q + 1], S2[q + 3]); if (h) minGap = Math.min(minGap, -h.pen); } } }
+      for (let q = 0; q < S2.length; q += 4) { const zc = S2[q + 2], r0 = S2[q + 3]; if (zc - r0 > top) continue; const h = circleVsBot(player, S2[q], S2[q + 1], zc > top ? Math.sqrt(r0 * r0 - (zc - top) * (zc - top)) : r0); if (h) { minGap = Math.min(minGap, -h.pen); if (p.t === 'algae') minGapA = Math.min(minGapA, -h.pen); else minGapC = Math.min(minGapC, -h.pen); } } } }   // a sphere centred above the body top reaches it with its slice there
   window.__ap = null; player.vx = player.vy = 0; run(2);
-  out.mark = { coral: mk.st, algae: al.st, coralZ: +mk.z.toFixed(3), algaeZ: +al.z.toFixed(3), deepestPen: +(-minGap).toFixed(3) };
+  out.mark = { coral: mk.st, algae: al.st, coralZ: +mk.z.toFixed(3), algaeZ: +al.z.toFixed(3), deepestPen: +(-minGap).toFixed(3), coralPen: +(-minGapC).toFixed(3), algaePen: +(-minGapA).toFixed(3), algaeGive: ALGAE_PIN_SQ };
   // 3. fast ALGAE thrown at the blue REEF base and at the blue alliance wall: never ends inside a structure
   park(); const rc = [REEF.fx(REEF.D.reef.blue.centre), REEF.fy(REEF.D.reef.blue.centre)];
   const f1 = { t: 'algae', st: 'floor', x: rc[0] + 2.5, y: rc[1] + 0.3, z: 0.2032, vx: -8, vy: 0, vz: 0, roll: 0, rax: 1, ray: 0 };
@@ -65,7 +66,8 @@ ok(R.algaeDrop.st === 'floor' && Math.abs(R.algaeDrop.z - 0.2032) < 0.01 && R.al
 ok(R.coralDrop.st === 'floor' && Math.abs(R.coralDrop.z - 0.05715) < 0.01 && Math.abs(R.coralDrop.az) < 0.01 && R.coralDrop.v < 0.05, 'CORAL lands lying down and stops ' + JSON.stringify(R.coralDrop));
 // 3.5 cm: 2910 now drives its own MK4i L3 (5.2 m/s, 2.1 cm per 4 ms piece step) with a 0.48 m body that also meets the
 // ALGAE on the mark (the MK5n base it borrowed before was 0.17 m tall and slower)
-ok(R.mark.coral !== 'stand' && R.mark.algae !== 'perch' && R.mark.deepestPen < 0.035, 'robot knocks the mark over without pieces passing into it ' + JSON.stringify(R.mark));
+ok(R.mark.coral !== 'stand' && R.mark.algae !== 'perch' && R.mark.coralPen < 0.035 && R.mark.algaePen <= R.mark.algaeGive + 0.005,   // the ALGAE pinned against the wall gives up to ALGAE_PIN_SQ (G9)
+   'robot knocks the mark over without pieces passing into it ' + JSON.stringify(R.mark));
 ok(R.fast.algaeMinSdf > 0.2032 - 0.05 && R.fast.coralMinSdf > 0.05715 - 0.04, 'fast pieces do not tunnel into the REEF or the wall ' + JSON.stringify(R.fast));
 ok(R.stations.every(s => s.near <= 3 && s.near >= 1 && s.minSdf > -0.01), 'each CORAL STATION feeds, at most 3 waiting, none inside a wall ' + JSON.stringify(R.stations));
 ok(R.poolUsed.blue > 0 && R.poolUsed.red > 0, 'stations draw from the alliance supply');
