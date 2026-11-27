@@ -36,7 +36,7 @@ async function proc(path,skipRe,isPerim){
       if(!isTape&&diag<+MINDIAG){dropped++;return;}
       const sorted=ext.slice().sort((a,b)=>a-b);const panel=((isPerim||GB.perimEl(elName))&&sorted[0]<0.008&&sorted[1]>0.25&&!SOLID.test(nm))||CLEAR.test(nm);
       const M=mat4.create();mat4.multiply(M,toThree,w);if(isTape){const T=mat4.fromTranslation(mat4.create(),[0,0.004,0]);mat4.multiply(M,T,M);}
-      for(const p of mesh.listPrimitives()){const mat=p.getMaterial();const col=mat?mat.getBaseColorFactor():[0.7,0.7,0.7,1];const key=(panel?'poly':'c')+'_'+col.slice(0,3).map(v=>Math.round(v*100)).join('_');const B=bucket(key,col,panel);
+      for(const p of mesh.listPrimitives()){const mat=p.getMaterial();const cad=mat?mat.getBaseColorFactor():[0.7,0.7,0.7,1];const col=(!panel&&GB.paint&&GB.paint(nm,elName,cad))||cad;const key=(panel?'poly':'c')+'_'+col.slice(0,3).map(v=>Math.round(v*100)).join('_');const B=bucket(key,col,panel);
         const np=out.createPrimitive().setMode(p.getMode()).setMaterial(B.mat);
         for(const sem of ['POSITION']){const a=p.getAttribute(sem);if(!a)continue;np.setAttribute(sem,out.createAccessor().setType(a.getType()).setArray(new Float32Array(a.getArray())).setBuffer(buf));}
         const ix=p.getIndices();if(ix)np.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(ix.getArray())).setBuffer(buf));
