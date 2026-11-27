@@ -5248,9 +5248,13 @@ function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;const N=512,n=14
   const H=mk(),h=H.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,N,N);
   const bar=(g,cx,cy,a,f)=>{g.save();g.translate(cx,cy);g.rotate(a);const w=st*0.74,t=st*0.2;g.beginPath();g.ellipse(0,0,w/2,t/2,0,0,Math.PI*2);f(g,w,t);g.restore();};
   const cells=[];for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++)cells.push([ix*st+st/2,iy*st+st/2,((ix+iy)%2?1:-1)*Math.PI/4]);
-  // height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam
-  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){h.filter='blur('+blur+'px)';h.fillStyle=`rgb(${v},${v},${v})`;
-    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(h,cx+ox,cy+oy,a,g=>g.fill());}
+  // height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam. Each pass draws
+  // its bars on one layer with a margin (the wrapped copies past the edges, so the blur sees them) and blurs the layer
+  // once: blurring the 768 bars one at a time took 1.6 s of loading here, this 25 ms (the same picture within 3 of 255)
+  const M=16,L=document.createElement('canvas');L.width=L.height=N+2*M;const l=L.getContext('2d');
+  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){l.clearRect(0,0,N+2*M,N+2*M);l.fillStyle=`rgb(${v},${v},${v})`;
+    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st-M&&cx+ox<N+st+M&&cy+oy>-st-M&&cy+oy<N+st+M)bar(l,cx+ox+M,cy+oy+M,a,g=>g.fill());
+    h.filter='blur('+blur+'px)';h.drawImage(L,-M,-M);}
   h.filter='none';const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
   // colour: brushed sheet (fine horizontal streaks), bars a little brighter on top
   const C=mk(),g=C.getContext('2d');g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
