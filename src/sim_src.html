@@ -5060,7 +5060,7 @@ function faceMat(i){if(FACE_MATS[i])return FACE_MATS[i];const m=new THREE.MeshLa
   return m;}
 /* team number signs + stack lights above every station */
 // red LED dot-matrix sign text: the team number on the left, the status on the right
-function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canvas');C.width=NX;C.height=NY;const g0=C.getContext('2d');g0.fillStyle='#000';g0.fillRect(0,0,NX,NY);
+function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canvas');C.width=NX;C.height=NY;const g0=C.getContext('2d',{willReadFrequently:true});g0.fillStyle='#000';g0.fillRect(0,0,NX,NY);
   g0.fillStyle='#fff';g0.font='bold 12px monospace';g0.textBaseline='middle';g0.textAlign='left';g0.fillText(left||'',2,10.5);g0.textAlign='right';g0.fillText(right||'',NX-2,10.5);
   const px=g0.getImageData(0,0,NX,NY).data;return canvasTex(NX*8,NY*8,(g,w,h)=>{g.fillStyle='#070707';g.fillRect(0,0,w,h);
     for(let yy=0;yy<NY;yy++)for(let xx=0;xx<NX;xx++){const on=px[(yy*NX+xx)*4]>110;g.fillStyle=on?'#ff3a32':'#1e0707';g.beginPath();g.arc(xx*8+4,yy*8+4,on?3.2:2.2,0,Math.PI*2);g.fill();}});}
@@ -5168,19 +5168,25 @@ const ALLI={red:0xd8343c,blue:0x2350d8};
 /* aluminium tread plate (driver station lower panels, photo): raised bars about 2.5 cm apart, each at 90 degrees to its
    neighbours, on a brushed sheet. The colour, a normal map from the bars' height (so they catch the arena lights as you
    move) and a roughness map (worn shiny tops, duller sheet) come from one height drawing. One 0.35 m tile repeats. */
-function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;const N=512,n=14,st=N/n,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
-  const H=mk(),h=H.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,N,N);
+function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;   // canvases kept in main memory (willReadFrequently): each read back while the field loads waited on the GPU process (3.8 s in software drawing)
+  const N=512,n=14,st=N/n,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c;};
+  const H=mk(),h=H.getContext('2d',{willReadFrequently:true});h.fillStyle='#000';h.fillRect(0,0,N,N);
   const bar=(g,cx,cy,a,f)=>{g.save();g.translate(cx,cy);g.rotate(a);const w=st*0.74,t=st*0.2;g.beginPath();g.ellipse(0,0,w/2,t/2,0,0,Math.PI*2);f(g,w,t);g.restore();};
   const cells=[];for(let iy=0;iy<n;iy++)for(let ix=0;ix<n;ix++)cells.push([ix*st+st/2,iy*st+st/2,((ix+iy)%2?1:-1)*Math.PI/4]);
-  // height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam
-  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){h.filter='blur('+blur+'px)';h.fillStyle=`rgb(${v},${v},${v})`;
-    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(h,cx+ox,cy+oy,a,g=>g.fill());}
-  h.filter='none';const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
+  /* height: soft-shouldered bars (a few blurred passes), drawn wrapped so the tile repeats without a seam. Each pass draws
+     its bars sharp on one layer, then blurs the layer once onto the height map: a canvas filter on every one of ~900 bar
+     fills was 8.8 s of a REBUILT page's load in software drawing (Performance, 2026-11-26). The layer has a margin wider
+     than the blur, so the wrapped bars past the tile's edge still blur into it. */
+  const pad=Math.ceil(st),LY=document.createElement('canvas');LY.width=LY.height=N+2*pad;const ly=LY.getContext('2d',{willReadFrequently:true});
+  for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){ly.setTransform(1,0,0,1,0,0);ly.clearRect(0,0,N+2*pad,N+2*pad);ly.translate(pad,pad);ly.fillStyle=`rgb(${v},${v},${v})`;
+    for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st&&cx+ox<N+st&&cy+oy>-st&&cy+oy<N+st)bar(ly,cx+ox,cy+oy,a,g=>g.fill());
+    h.filter='blur('+blur+'px)';h.drawImage(LY,-pad,-pad);h.filter='none';}
+  const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
   // colour: brushed sheet (fine horizontal streaks), bars a little brighter on top
-  const C=mk(),g=C.getContext('2d');g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
+  const C=mk(),g=C.getContext('2d',{willReadFrequently:true});g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
   for(let i=0;i<2600;i++){const v=150+Math.random()*80|0,y=Math.random()*N;g.fillStyle=`rgba(${v},${v+2},${v+6},${0.08+Math.random()*0.12})`;g.fillRect(Math.random()*N-40,y,40+Math.random()*160,1);}
   const cd=g.getImageData(0,0,N,N),c=cd.data;
-  const NM=mk(),nm=NM.getContext('2d'),nd=nm.createImageData(N,N),RM=mk(),rm=RM.getContext('2d'),rd=rm.createImageData(N,N),k=3.2;
+  const NM=mk(),nm=NM.getContext('2d',{willReadFrequently:true}),nd=nm.createImageData(N,N),RM=mk(),rm=RM.getContext('2d',{willReadFrequently:true}),rd=rm.createImageData(N,N),k=3.2;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(y*N+x)*4,e=ht(x,y),dx=(ht(x+1,y)-ht(x-1,y))*k,dy=(ht(x,y+1)-ht(x,y-1))*k,l=Math.hypot(dx,dy,1);
     nd.data[q]=(-dx/l*0.5+0.5)*255;nd.data[q+1]=(dy/l*0.5+0.5)*255;nd.data[q+2]=(1/l*0.5+0.5)*255;nd.data[q+3]=255;
     const r=0.46-0.2*e;rd.data[q]=rd.data[q+1]=rd.data[q+2]=r*255;rd.data[q+3]=255;
@@ -6401,7 +6407,11 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
-  if(!window.__noDraw&&!lost){const pr0=performance.now();try{if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}catch(e){if(!glLost())throw e;if(SPLIT&&SPLIT.c)useCtx(SPLIT.c[0]);renderer.setScissorTest(false);}PERF.ren+=performance.now()-pr0;}  // lost mid-draw: back to the main player's context; __noDraw: tests that only check the netcode
+  /* the opaque loading screen covers the stage until the scene is built: frames are not drawn under it before the warm-up
+     (loaderTick: shaders compiled, then drawn for real a few frames before it fades). Software-drawn pages spent seconds of
+     the load drawing a half-built field nobody could see, and the page's load event waited on it (Performance, 2026-11-26). */
+  const ldHide=!LD.done&&LD.warm===0&&!!$('loader');
+  if(!window.__noDraw&&!lost&&!ldHide){const pr0=performance.now();try{if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}}catch(e){if(!glLost())throw e;if(SPLIT&&SPLIT.c)useCtx(SPLIT.c[0]);renderer.setScissorTest(false);}PERF.ren+=performance.now()-pr0;}  // lost mid-draw: back to the main player's context; __noDraw: tests that only check the netcode
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
