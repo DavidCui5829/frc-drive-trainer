@@ -63,7 +63,7 @@ const R = await page.evaluate(() => {
   H.stow(); const c = V.cage.find(x => x.al === 'blue'); player.x = c.x - (player.hx + 0.05); player.y = c.y; player.th = Math.PI; H.still();
   H.press(B.CLIMB); H.run(1.5); out.climb = { sp: RS.ss.sp, ph: RS.ss.climb.ph, cl: RS.ss.j.cl, lift: RS.ss.climb.lift };
   H.hold = B.STOW | B.CLIMB; H.run(0.1); H.hold = 0; H.run(0.1); out.dpadDown = RS.ss.sp;
-  updateHud(); reefHud(); out.hud = REEF_HUD ? REEF_HUD.el.textContent : ''; out.hudLabel = document.getElementById('reefBoard').textContent;
+  updateHud(); reefHud(); out.hud = document.getElementById('reefBoard').textContent; out.chipStrip = !!document.getElementById('reefHud');   // the board is the whole HUD (U12)
   keyHints(); out.hints = $('hintKeys').textContent; out.free = reefFreeExtra();
   // a short match: the results never credit a deep cage, and say 9128 has no climber
   REEF_GAME.final = null; reefGameReset(); for (const s of ['blue']) REEF_GAME.al[0] = s; RS.ss.climb.ph = 'climbed'; RS.ss.climb.cage = REEF.vol.cage.findIndex(c => c.al === 'blue'); RS.ss.climb.lift = 1; reefJudgeDeep(); out.deep = REEF_GAME.deep[0] | 0; RS.ss.climb.ph = 'none'; RS.ss.climb.cage = -1; RS.ss.climb.lift = 0;   // even a forced hang on its own cage scores no deep cage
@@ -82,7 +82,7 @@ ok(Math.abs(R.drawL4B.intakeDeg) < 5 && Math.abs(R.drawL4F.intakeDeg - 137.75) <
 ok(['arm', 'bicep', 'car', 'forearm', 'intake', 'st1'].every(r => R.roles.includes(r)) && !R.roles.includes('wrist'), 'CAD moving parts: stage 1, carriage, arm, four-bar intake; no wrist ' + JSON.stringify(R.roles));
 ok(R.bumper.meshes >= 1 && R.bumper.afterRebuild >= 1 && R.bumper.colours.length === 1 && R.bumper.colours[0] === R.bumper.want && R.bumper.cadLetters && !R.bumper.labels.includes('9128'), 'bumpers in the built-in blue with the CAD 9128 lettering ' + JSON.stringify(R.bumper));
 ok(R.climb.sp === 'stow' && R.climb.ph === 'none' && R.climb.cl === 0 && R.climb.lift === 0 && R.dpadDown === 'stow', 'CLIMB does nothing at a cage ' + JSON.stringify([R.climb, R.dpadDown]));
-ok(!/climb|hook|deploy/i.test(R.hud + ' ' + R.hudLabel), 'HUD offers no climb: ' + JSON.stringify(R.hud));
+ok(!R.chipStrip && !/climb|hook|deploy/i.test(R.hud), 'HUD (the scoreboard) offers no climb: ' + JSON.stringify(R.hud));
 ok(!/climb/i.test(R.hints), 'key hints offer no climb');
 ok(/no climber/.test(R.free) && !/ climb /.test(R.free.replace(/no climber/, '')), 'free-drive line says no climber: ' + JSON.stringify(R.free));
 ok(R.deep === 0 && /9128 has no climber/.test(R.results), 'results: no deep cage, and say 9128 has no climber');
