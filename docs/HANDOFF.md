@@ -1,3 +1,27 @@
+> **November 27, six follow-ups (Claude):** (1) Leaderboard on laptops: the board and robot filters share one row,
+compact rows and a sticky header; 1366x768 shows 8-10 scores (was 3); all rows 36 px (phones 32). (2) Eight UI tests
+that had drifted from the menus are current again and in the suite (multiplayer-menu, multiplayer-review, rooms-ui,
+training-ui, menu-polish, builder-integrated, broadcast-review, workspace-review): they now serve the build on a free
+port; a driver approved mid-match joins as a late watcher (no longer refused); Back from Splitscreen/Online goes to the
+Multiplayer menu; the Splitscreen Inputs card is shown; nav('online') opens the Online card (setup is 'online-setup').
+Found on the way: the arrow keys moved the robot sideways on the upright phone start map; they follow the screen now
+(prematch-ui.js nudgePlacement). (3) Drills: each card shows the saved best (BEST, the drill's own "New best" numbers)
+and the plan card "N of 15 goals met" (screen-drills.js, refreshed when Drills opens; tests/drillbests.mjs). (4) Practice
+on laptops: a size container query on the left column (under 660 px tall) puts the robot preview beside the number:
+231x182 at 1366x768 (was 384x100), 209x134 at 1280x720 (was 359x64); contain:size keeps the canvas bitmap from sizing
+the card (spacefill.mjs checks it). (5) Empty screens: Replays (what is recorded, Play a match, Open replay file),
+PathPlanner (the field and Last run say what will show; Edit/Download/Clear disabled with nothing to act on), robot
+picker (an Add your robot tile opening rimport; the scene panels strip button borders, so its dashed border is
+!important). tests/emptystates.mjs. (6) updateHud wrote every readout 12 times a second, also into the hidden telemetry
+panel, drill scoreboard and drill panel: values are written only when they differ from what is shown, the three panels
+are tracked by a ResizeObserver and skipped while hidden (refreshed the moment they show), and the broadcast scoreboard
+writes only changed fields. Driven practice match: ~205 -> ~19 DOM mutations/s, 0.55 -> 0.23 ms per refresh
+(tests/hudwrites.mjs; 201/s on the old code). The HUD panels are position:fixed: offsetParent is always null there,
+use getClientRects. Sim frame spikes: not catch-up (the worst frames run the usual 66-68 steps), not GC (no correlation
+with heap drops), and a fixed-work loop in the same frames spikes the same way on this VM (p99 3-5x, max 8-18x its
+median); the rest is real contact bursts in code already optimized with exact-preserving early-outs. Nothing changed
+there: any reordering would change the bit-identical physics online play depends on.
+
 > **November 26, screens that use their space (Claude):** The owner asked that no screen leave random dead space. A survey
 script measured the largest empty area and empty bands on 18 menu screens at 8 sizes (phones, a phone on its side, tablets
 both ways, 1280x720 and 1366x768 laptops, 1080p) and, later, 8 more sizes (small phones, iPads, iPad Pro, 1440x900, 1536x864,

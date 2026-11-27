@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-11-27",
+  "title": "Personal bests on the Drills cards, more leaderboard scores on laptops, a bigger Practice robot, helpful empty screens",
+  "items": [
+   "Each drill card shows your personal best, for example “Best 1.23 s per target” or “Best lap 21.50 s”, and the Training plan card shows how many of its goals you have met.",
+   "On a laptop the leaderboard shows about three times as many scores at once: the board and robot choices share one row and the rows are more compact.",
+   "On most laptops the Practice screen's robot picture now sits beside the robot number and is about twice as large.",
+   "Empty screens explain what goes there: Replays says which matches are recorded and has a Play a match button, PathPlanner autos says where your paths and your last run's report will show (Edit and Download wait until there is an auto), and the robot picker has an Add your robot tile that opens robot import.",
+   "With a keyboard on a phone, the arrow keys move your robot the way the upright field shows it.",
+   "Lighter matches: the on-screen readouts are updated only when a value changes, and panels you have turned off are no longer updated in the background (about 90% fewer page updates while driving)."
+  ]
+ },
+ {
   "date": "2026-11-26",
   "title": "Menus that use the whole screen, safer and lighter on phones, robot size rules, faster online replays",
   "items": [
