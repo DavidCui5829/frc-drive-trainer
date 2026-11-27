@@ -1,3 +1,19 @@
+> **November 27 (later), lighter loading and real shadows (Claude):** (1) diamondPlate() blurred its 768 bars one canvas
+filter pass at a time (1.6 s of frozen loading screen here): one layer per pass with a 16 px wrap margin, 25 ms, the same
+texture within 3 of 255 (tests/loadwork.mjs). (2) First visit 11.2 MB -> 6.6 MB (local, community list stubbed): fonts as
+WOFF2 and the three menu pictures as lossless WebP with a PNG <picture> fallback (tools/web-assets.py makes them from the
+committed masters; the build machines need no Pillow or fontTools; tests/webassets.mjs); robots load when needed
+(pvLoad/pvOnce: one download and one parse per robot; the loading screen waits for your robot only; Practice, Online
+setup and matches load your robot; the robot picker, Splitscreen, rooms and replays load the roster; approved community
+robots, 8.7 MB on the live site, are listed at startup and loaded when shown or driven; tests/robotsondemand.mjs). The
+startup's own loads go through pvOnce too, which ended the double parse of the driven robot and the modules.
+(3) Robot shadows: every robot mesh casts from its 1.5 cm clustered copy (only the team robots' meshes over 2,000
+triangles did). Found: three r128 tests the RENDERED camera's layers in the shadow pass, so the shadow-only layer 5 (the
+copies, the blocks, the fuel's shadow set) never cast; renderer.shadowMap.render now enables layer 5 on the camera for the
+shadow pass only. Shadow pass, 5829: High 153k -> 131k with the whole robot and the fuel; Medium 66k -> 91k (the fuel's
+26k, which was missing). Picture unchanged (tests/shadowlayer.mjs, drawcalls.mjs now counts layer 0 only). clusterGeometry
+keys cells by number (identical output, half the time). Robot detail (open item 9) is still the owner's call.
+
 > **November 27, six follow-ups (Claude):** (1) Leaderboard on laptops: the board and robot filters share one row,
 compact rows and a sticky header; 1366x768 shows 8-10 scores (was 3); all rows 36 px (phones 32). (2) Eight UI tests
 that had drifted from the menus are current again and in the suite (multiplayer-menu, multiplayer-review, rooms-ui,

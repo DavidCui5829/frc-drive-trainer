@@ -1,8 +1,12 @@
 [
  {
   "date": "2026-11-27",
-  "title": "Personal bests on the Drills cards, more leaderboard scores on laptops, a bigger Practice robot, helpful empty screens",
+  "title": "Faster first visit, robot and fuel shadows fixed, personal bests on the Drills cards, more leaderboard scores on laptops",
   "items": [
+   "The site opens faster and downloads about half as much on a first visit: only the robot you drive loads at the start. The other robots load when you open the robot picker, Splitscreen, an online room or a replay (their pictures say “Loading 3D preview…” for a moment), and community robots load when they are used instead of all at once.",
+   "The loading screen no longer freezes for about a second and a half while it paints the driver station's tread plate.",
+   "Fonts and menu pictures are stored more compactly (they look the same, about 2 MB less to download).",
+   "Fixed: robots and fuel cast no shadow at Medium graphics, and at High only parts of a robot did. They now cast their full shadows, drawn from simpler copies of the robots, so High graphics draw fewer shadow triangles than before.",
    "Each drill card shows your personal best, for example “Best 1.23 s per target” or “Best lap 21.50 s”, and the Training plan card shows how many of its goals you have met.",
    "On a laptop the leaderboard shows about three times as many scores at once: the board and robot choices share one row and the rows are more compact.",
    "On most laptops the Practice screen's robot picture now sits beside the robot number and is about twice as large.",
