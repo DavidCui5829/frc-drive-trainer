@@ -41,7 +41,7 @@
 #menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active{
   background:var(--awty-green);color:#fffbed;
 }
-#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active::before{background:var(--awty-gold)}
+#menu .home-menu[data-home-input] :is(#homeList,#homeSubmenu) button.mitem.home-input-active::before{display:none}
 #menu :is(#homeList,#homeSubmenu) .menu-parent{color:var(--team-gold-light)}
 /* Supporting navy gives Online/LAN their own identity without recoloring alliance choices. */
 #menu #scr-online-menu.mscr.online-home-card:not(.elastic-screen),#menu #scr-lan.mscr.multiplayer-entry:not(.elastic-screen),#menu .compact-room-card{
@@ -114,7 +114,7 @@
 @media(forced-colors:none){
   #menu .scene-panel:not(.elastic-screen) :is(button,input,select,textarea,a[href]):is(:focus-visible,.gpf),
   #drawer .settings-window :is(button,input,select,textarea):is(:focus-visible,.gpf),#drawer .settings-window .sx-box:focus-within{
-    background:#183b4d!important;color:#f5fbff!important;box-shadow:inset 3px 0 var(--itkan-blue)!important;
+    outline:2px solid var(--itkan-blue)!important;outline-offset:-2px!important;box-shadow:none!important;
   }
 }
 /* Progress is colored, never animated independently of the real loading value. */
@@ -126,7 +126,7 @@
 #loader .loader-progress{border-top-color:var(--team-border)}
 #pauseMenu .pm-card,#help .card{background:var(--team-canvas);border-color:var(--team-border)}
 #pauseMenu .pm-title{color:var(--team-gold-light)}
-#pauseMenu .pm-card button:first-of-type{background:var(--awty-green);color:#fffbed}
+#pauseMenu .pm-card .pm-item.sel{background:var(--awty-green);color:#fffbed}
 @media(max-width:700px){
   #menu .home-header .product-name{padding-left:8px}
 }
