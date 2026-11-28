@@ -20,7 +20,12 @@ Gaussian in script (three extended box blurs, premultiplied, transparent edges);
 mean 1.8/255 of Chrome's (it was 9.7 off), 60-100 ms extra load in WebKit here; Chrome still uses its filter. (9) Mac key
 names (Option, Cmd, Return, Delete; elsewhere MetaLeft shows L-Win). WebKit (Playwright 26.6) loads and plays the site
 with no errors. Not done: a frame-rate limit option for 120 Hz (owner's call), Safari-only CSS prefixes (not needed for
-Chrome).
+Chrome). Full run (256 tests, on the build before the last Auto graphics step): 253 passed. stressroom failed once with
+open item 5's signature (a 50 ms host stall, the host's own robot 26 and 30 cm in two frames, joiners 64-66 cm) and passed
+twice on the final build; rbengines saw one checksum mismatch on the WebKit joiner (recovered; no changed code on that
+path) and passed twice; macos.mjs had been updated ahead of that build. On the final build crashsafe failed once of three
+runs: after the reload the page read the settings of a fresh profile (graphics low from the setup script, no run record),
+so the previous page's storage writes had not arrived (the test's comment mentions a run like it).
 
 > **November 27 (later), lighter loading and real shadows (Claude):** (1) diamondPlate() blurred its 768 bars one canvas
 filter pass at a time (1.6 s of frozen loading screen here): one layer per pass with a 16 px wrap margin, 25 ms, the same
