@@ -525,7 +525,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <button id="m-free" aria-pressed="true">Free</button><button id="m-targets" aria-pressed="false">Targets</button><button id="m-gates" aria-pressed="false">Gates</button><button id="m-aim" aria-pressed="false">Aim</button><button id="m-snaps" aria-pressed="false">Snaps</button><button id="m-cycles" aria-pressed="false">Cycles</button><button id="m-calls" aria-pressed="false">Calls</button>
   </div>
   <div class="panel seg pe" role="group" aria-label="Camera"><span class="lbl">View</span>
-    <button id="c-ds" aria-pressed="true">Driver station</button><button id="c-top" aria-pressed="false">Overhead</button><button id="c-chase" aria-pressed="false">Chase</button>
+    <button id="c-ds" aria-pressed="true">Driver station</button><button id="c-top" aria-pressed="false">Overhead</button><button id="c-chase" aria-pressed="false">Chase</button><button id="c-onboard" aria-pressed="false">Onboard</button><button id="c-broadcast" aria-pressed="false">Broadcast</button><button id="c-free" aria-pressed="false">Free</button>
   </div>
   <div class="panel seg pe" role="group" aria-label="Station"><span class="lbl">Station</span>
     <button id="s-1" aria-pressed="false">1</button><button id="s-2" aria-pressed="true">2</button><button id="s-3" aria-pressed="false">3</button>
@@ -873,7 +873,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div><h4>Xbox controller (matches RobotContainer)</h4>
         <dl id="helpPad"></dl></div>
       <div><h4>Keyboard</h4>
-        <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
+        <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera (driver station, overhead, chase, onboard, broadcast, free) · station</dd><dt>Free camera</dt><dd>Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
         <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through 9 gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl></div>
     </div>
@@ -6257,8 +6257,21 @@ let camMode='ds';
 // Only driver-station runs are ranked; returning from Chase/Overhead cannot restore that attempt.
 const rankedView=c=>c==='ds';
 const VIEW={backAt:-1e9,name:''};const rankedViewSince=t0=>rankedView(camMode)&&VIEW.backAt<=t0;
-const VIEWNAME={top:'Overhead',chase:'Chase'};
+const VIEWNAME={top:'Overhead',chase:'Chase',onboard:'Onboard',broadcast:'Broadcast',free:'Free camera'};
+/* the views, in the order C / D-pad up goes through them. 2026-11-28 added (FRS and others have them): Onboard (first person,
+   from the top of the robot, looking where it faces; the chase flip looks back), Broadcast (the arena screens' wide shot from
+   the scoring table side) and Free (around your robot: drag to turn it, the wheel or a pinch to zoom, Shift or right drag to
+   move it, double click to put it back; the keys still drive). Leaderboard runs stay driver station only (rankedView). */
+const CAM_ORDER=['ds','top','chase','onboard','broadcast','free'];
 let look={yaw:0,pitch:0,dragYaw:0,dragPitch:0};
+const ONBOARD_FOV=80;
+// the free camera, kept in each driver's view state: around the robot, at first behind it as seen from your driver station
+function freeCam(){return look.free||(look.free={yaw:S.alliance==='red'?Math.PI:0,pitch:0.55,dist:4.5,px:0,py:0});}
+// the top of this robot's model (m), measured once per model
+function robotTop(){const m=playerMesh;if(!m)return 0.6;const k=m.userData;if(k.topH!=null&&k.topFor===m.children.length)return k.topH;
+  const B=new THREE.Box3(),inv=new THREE.Matrix4();m.updateMatrixWorld(true);inv.copy(m.matrixWorld).invert();let top=0.3;
+  m.traverse(o=>{if(!o.isMesh||!o.visible||!o.geometry)return;o.geometry.computeBoundingBox?.();if(!o.geometry.boundingBox)return;B.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld));if(B.max.y<1.6)top=Math.max(top,B.max.y);});
+  k.topH=top;k.topFor=m.children.length;return top;}
 function dsEye(){const st=S.station,red=S.alliance==='red';if(FM==='rebuilt')return red?{x:L+0.62,y:RB.stations.red[st-1],fwd:Math.PI}:{x:-0.62,y:RB.stations.blue[st-1],fwd:0};const y0=FIELD.cy,stW=(W-2*FIELD.cy)/3;
   // station 1 = left as seen by the driver
   const yBlue=[W-FIELD.cy-stW/2,W/2,FIELD.cy+stW/2][st-1];const yRed=[FIELD.cy+stW/2,W/2,W-FIELD.cy-stW/2][st-1];
@@ -6294,6 +6307,18 @@ function updateCameraInner(dt){topHide(camMode==='top');
     if(S.seeThru==='all')chaseCut([e.x,e.y,S.eye],[P.x,P.y,0.35],true);
   }else if(camMode==='top'){
     const red=S.alliance==='red';camera.position.set(0,17.5,0.001);camera.up.set(red?-1:1,0,0);camera.lookAt(0,0,0);
+  }else if(camMode==='onboard'){
+    // first person: over the middle of the robot, a little above its top, looking where it faces (flipped: behind it)
+    const top=robotTop(),back=!!look.chaseFront,yaw=P.th+(back?Math.PI:0),c=Math.cos(yaw),s2=Math.sin(yaw),z=(P.tz||0)+top+0.12;
+    camera.position.copy(fp(P.x+c*0.05,P.y+s2*0.05,z));camera.up.set(0,1,0);camera.lookAt(fp(P.x+c*6,P.y+s2*6,z-0.9));
+    if(camera.fov!==ONBOARD_FOV){camera.fov=ONBOARD_FOV;camera.updateProjectionMatrix();}return;
+  }else if(camMode==='broadcast'){
+    camera.position.copy(fp(L/2,-6.4,7.2));camera.up.set(0,1,0);camera.lookAt(fp(L/2,W/2+0.35,0.0));
+    if(camera.fov!==bcam.fov){camera.fov=bcam.fov;camera.updateProjectionMatrix();}return;
+  }else if(camMode==='free'){
+    const F=freeCam(),tx=P.x+F.px,ty=P.y+F.py,cp=Math.cos(F.pitch),x=tx-Math.cos(F.yaw)*cp*F.dist,y=ty-Math.sin(F.yaw)*cp*F.dist,z=0.3+Math.sin(F.pitch)*F.dist;
+    camera.position.copy(fp(x,y,z));camera.up.set(0,1,0);camera.lookAt(fp(tx,ty,0.3));chaseCut([x,y,z],[P.x,P.y,0.35]);
+    if(camera.fov!==CHASE.fov){camera.fov=CHASE.fov;camera.updateProjectionMatrix();}return;
   }else{
     // field-centric third person: straight behind the robot as seen from your driver station, high and back, looking
     // down the field (the robot sits just below the centre of the view); the robot's rotation does not move the camera
@@ -6314,10 +6339,17 @@ function updateCameraInner(dt){topHide(camMode==='top');
 }
 let dragging=null;
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&kbBound('Mouse'+e.button)&&!menuOpen)return;   // a bound mouse button drives, it doesn't drag the view
-  if(camMode==='ds'){dragging={x:e.clientX,y:e.clientY,yaw:look.dragYaw,pitch:look.dragPitch};renderer.domElement.setPointerCapture(e.pointerId);}});
-renderer.domElement.addEventListener('pointermove',e=>{if(dragging){look.dragYaw=clamp(dragging.yaw-(e.clientX-dragging.x)*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-(e.clientY-dragging.y)*0.004,-0.2,0.2);}});
+  if(camMode==='ds'){dragging={x:e.clientX,y:e.clientY,yaw:look.dragYaw,pitch:look.dragPitch};renderer.domElement.setPointerCapture(e.pointerId);}
+  else if(camMode==='free'){const F=freeCam();dragging={free:true,pan:e.shiftKey||e.button===2,x:e.clientX,y:e.clientY,yaw:F.yaw,pitch:F.pitch,px:F.px,py:F.py};renderer.domElement.setPointerCapture(e.pointerId);}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-dragging.x,dy=e.clientY-dragging.y;
+  if(dragging.free){const F=freeCam();if(dragging.pan){const k=F.dist*0.0015,c=Math.cos(F.yaw),s=Math.sin(F.yaw);F.px=clamp(dragging.px-(-s*-dx+c*dy)*k,-L,L);F.py=clamp(dragging.py-(c*-dx+s*dy)*k,-W,W);}
+    else{F.yaw=dragging.yaw-dx*0.006;F.pitch=clamp(dragging.pitch+dy*0.005,0.08,1.45);}return;}
+  look.dragYaw=clamp(dragging.yaw-dx*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-dy*0.004,-0.2,0.2);});
 renderer.domElement.addEventListener('pointerup',()=>{dragging=null;});
-renderer.domElement.addEventListener('dblclick',()=>{look.dragYaw=0;look.dragPitch=0;});
+renderer.domElement.addEventListener('dblclick',()=>{if(camMode==='free'){look.free=null;return;}look.dragYaw=0;look.dragPitch=0;});
+renderer.domElement.addEventListener('contextmenu',e=>{if(camMode==='free')e.preventDefault();});   // right drag moves the free camera
+renderer.domElement.addEventListener('wheel',e=>{if(camMode!=='free'||menuOpen)return;e.preventDefault();const F=freeCam(),d=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1);
+  F.dist=clamp(F.dist*Math.exp(d*(e.ctrlKey?0.01:0.0015)),1.2,25);},{passive:false});   // wheel, or a trackpad pinch (a wheel with Ctrl), zooms
 
 /* ---------------- match audio: the FRC field sounds (assets/audio), fired once per event by matchTick ----------------
    start · end of auto: End then Resume · every shift change · 30 s: Warning · 0 s: End · before the results: Match Result.
@@ -6670,8 +6702,8 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
     if(i>=0&&j>=0&&k>=0&&i<V.nx&&j<V.ny&&k<V.nz&&g[(k*V.ny+j)*V.nx+i])return Math.max(0,(s-1)/n);}
   return 1;}
 // right stick press in chase view: camera behind the robot <-> in front of it, looking back
-function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
-function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
+function chaseFlip(){if(camMode!=='chase'&&camMode!=='onboard')return;look.chaseFront=!look.chaseFront;}
+function cycleCam(){const o=CAM_ORDER;setCam(o[(o.indexOf(camMode)+1)%o.length]);}
 function setCam(c){if(rankedView(c)&&!rankedView(camMode)){VIEW.backAt=simTime;VIEW.backAtW=performance.now();}if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
 function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
@@ -6733,7 +6765,7 @@ function pausePad(edge){if(settingsOpen()){if(edge(1))closeSettings();return;}
   if(edge(1)||edge(8)||edge(9))closePause();else if(edge(12))pmSel(pmCur()-1);else if(edge(13))pmSel(pmCur()+1);else if(edge(0)){const b=pmItems()[pmCur()];if(b)pmDo(b.dataset.pm);}}
 ['free','targets','gates','aim','snaps','cycles','calls'].forEach(m=>$('m-'+m).onclick=()=>setMode(m));
 $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
-['ds','top','chase'].forEach(c=>$('c-'+c).onclick=()=>setCam(c));
+CAM_ORDER.forEach(c=>$('c-'+c).onclick=()=>setCam(c));
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
 $('b-pieces').onclick=()=>{S.pieces=!piecesOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
 $('b-def').onclick=()=>{S.defender=!defOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
