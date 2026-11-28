@@ -11,7 +11,7 @@ menuKey=function(event,key){
       const rows=[...home.querySelectorAll('.home-menu button.mitem')].filter(row=>!row.disabled&&row.offsetParent!==null);
       const surface=activeMenuSurface(),controls=surface?visibleControls(surface):[];
       const focused=document.activeElement?.closest('button');
-      const row=rows.length?(rows.find(button=>button.classList.contains('home-input-active'))||rows[0]):
+      const row=rows.length?(rows.find(button=>button.classList.contains('home-input-active'))||(rows.includes(focused)?focused:rows[0])):   // the highlighted row, else the focused one (U23)
         (controls.includes(focused)?focused:controls.find(control=>control.tagName==='BUTTON'));
       if(row){event.preventDefault();focusControl(row);row.click();}
       return;
