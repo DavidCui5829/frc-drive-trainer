@@ -911,7 +911,7 @@ let NETROOM=null;
 const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentric speedLimit speedAt12 autoAlign rotCap maxRot pro mu battR brownout batDrain supplyLimit slipCurrent steerKP steerKD tireFade aimAssist net hpThrow autoMode ppAuto fuelCount'.split(' ');
 // All online drivers use manual AUTO. The selected PathPlanner auto only affects single-player simulation.
 const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined&&(!network||k!=='ppAuto')).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
-const DEFAULTS={gfx:'auto',hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
+const DEFAULTS={gfx:'auto',fpsCap:0,hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
   speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
@@ -6490,7 +6490,12 @@ function netStatTick(now){const N=NETSTAT;N.fr++;const on=S.netStats&&ONL.role&&
 const SPIN_AX=new THREE.Vector3(),SPIN_Q=new THREE.Quaternion();
 function ballSpin(o,dt){let rvx=o.vx,rvy=o.vy;const rb=o.rideOn;if(rb&&simTime-o.rideT<0.05){rvx-=rb.vx-rb.w*(o.y-rb.y);rvy-=rb.vy+rb.w*(o.x-rb.x);}
   const sp=Math.hypot(rvx,rvy);if(sp>1e-3){SPIN_AX.set(-rvy/sp,0,-rvx/sp);SPIN_Q.setFromAxisAngle(SPIN_AX,sp*dt/BALL_R);o.q.premultiply(SPIN_Q);}}
-function frame(now,bg){const fw0=performance.now();PERF.sim=PERF.ren=0;try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);perfTick(now);}}}
+/* Frame rate limit (Settings → Display, 2026-11-28): a frame that comes sooner than the limit allows is not drawn (the canvas
+   keeps the last picture). The simulation, online play and the online picture clock still run on every frame, and a replay
+   video records every frame. */
+function fpsCapSkip(now,bg){const cap=+S.fpsCap||0;if(!cap||bg||REP.vg)return false;const iv=1000/cap;if(now<(QUAL.nextDraw||0)-1)return true;
+  QUAL.nextDraw=((QUAL.nextDraw||0)<now-iv?now:QUAL.nextDraw)+iv;return false;}
+function frame(now,bg){const fw0=performance.now();PERF.sim=PERF.ren=0;try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);if(!QUAL.capSkip)perfTick(now);}}}
 /* Performance stats panel (Settings -> Performance stats; laid out like FRS's): per second, the frame rate, the average and worst
    frame interval, simulation and drawing time per frame (average and worst), and this frame's draw calls and triangles (all
    views and the shadow pass). Off: one flag test per frame. */
@@ -6553,7 +6558,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
-  QUAL.drew=false;if(!window.__noDraw){const pr0=performance.now();if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}PERF.ren+=performance.now()-pr0;}  // __noDraw: tests that only check the netcode
+  QUAL.drew=false;QUAL.capSkip=fpsCapSkip(now,bg);if(!window.__noDraw&&!QUAL.capSkip){const pr0=performance.now();if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}PERF.ren+=performance.now()-pr0;}  // __noDraw: tests that only check the netcode
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
@@ -6594,9 +6599,10 @@ function gfxApply(level){const P=GFX_P[level];if(!P)return;GFXL=level;let real=f
 function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto';
   if(want!=='auto'){QUAL.check=null;if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
   if(!LD.done||performance.now()-LD.doneT<3000)return;
-  if(menuOpen||pmOpen||!QUAL.drew){QUAL.acc=QUAL.n=QUAL.good=QUAL.bad=0;return;}   // only frames that drew the 3D view in play say how fast it draws (a new count after a menu)
-  QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
+  if(menuOpen||pmOpen||!QUAL.drew&&!QUAL.capSkip){QUAL.acc=QUAL.n=QUAL.good=QUAL.bad=0;return;}   // only frames that drew the 3D view in play say how fast it draws (a new count after a menu)
+  QUAL.acc+=dt;if(QUAL.drew)QUAL.n++;/* frames held back by the frame rate limit count as time, not as frames */if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
   const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf(gfxCapped('high')),calm=now-(QUAL.changed||0)>3000;
+  const lim=+S.fpsCap||0,slowAt=lim?Math.min(48,lim*0.8):48,goodAt=lim?Math.min(57,lim*0.95):57;   // under a frame rate limit, judged against it
   /* A drop that does not make the game faster is undone. Chrome's Energy Saver (on battery, Macs included) holds pages at 30
      frames a second, and Auto went all the way down to Potato for nothing (and started there next time). Two seconds after a
      drop has settled the game must run 15 % faster than before it, or at 48 and up; if not, one more level is tried (from High
@@ -6604,13 +6610,13 @@ function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto'
      started and takes that frame rate for a cap (QUAL.cap): only a frame rate well below it counts as slow, until one well
      above it (plugged in again). */
   const ck=QUAL.check;if(ck&&calm){ck.s.push(fps);if(ck.s.length<2)return;const after=(ck.s[0]+ck.s[1])/2;ck.s=[];
-    if(after>=48||after>=ck.fps*1.15)QUAL.check=null;   // it helped: Auto carries on as usual
+    if(after>=slowAt||after>=ck.fps*1.15)QUAL.check=null;   // it helped: Auto carries on as usual
     else if(ck.n<2&&i>0){ck.n++;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=QUAL.good=0;return;}
     else{QUAL.check=null;QUAL.cap=Math.max(ck.fps,after);diagLog('gfx-cap','Auto graphics: '+ck.n+' levels lower ran no faster ('+Math.round(ck.fps)+' → '+Math.round(after)+' FPS), back to '+GFX_NAME[ck.from]);
       gfxApply(gfxCapped(ck.from));QUAL.changed=now;QUAL.bad=QUAL.good=0;return;}}
   if(QUAL.cap&&fps>QUAL.cap*1.3)QUAL.cap=0;
-  if(fps<48&&!(QUAL.cap&&fps>=QUAL.cap*0.85)){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;QUAL.check={fps,from:GFXL,n:1,s:[]};gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
-  else{QUAL.bad=0;if(fps>57){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
+  if(fps<slowAt&&!(QUAL.cap&&fps>=QUAL.cap*0.85)){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;QUAL.check={fps,from:GFXL,n:1,s:[]};gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
+  else{QUAL.bad=0;if(fps>goodAt){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);
 
@@ -7005,6 +7011,7 @@ const SCHEMA=[
   {k:'_report',l:'Problem report',t:'action',b:'Copy',hint:'If the game crashes or acts strangely, copy this and send it to the team. It lists this device, its browser and graphics, and the last problems this page noticed. Nothing is sent by itself.'},
   {g:'Graphics',tab:'display'},
   {k:'gfx',l:'Graphics quality',t:'select',get o(){const now=GFXL&&(S.gfx||'auto')==='auto'?' · now '+GFX_NAME[GFXL]:'';return [['auto','Auto (default)'+now],['ultra','Ultra · realistic lighting, crowd, sharpest'],['high','High'],['medium','Medium'],['low','Low · no shadows, simple shading'],['potato','Potato · lowest resolution']];},rebuild:16,hint:'Auto picks the level from your frame rate: it steps down when the game slows and back up when there is room.'},
+  {k:'fpsCap',l:'Frame rate limit',t:'select',o:[['0','Off · as fast as the screen (default)'],['30','30 FPS'],['60','60 FPS'],['90','90 FPS'],['120','120 FPS'],['144','144 FPS'],['240','240 FPS']],hint:'Draws at most this many frames a second: less heat and battery on fast screens (a 120 Hz MacBook Pro draws 120). The simulation and online play keep their own pace.'},
   {k:'fov',l:'Driver station field of view',t:'range',min:40,max:85,step:1,u:'°'},
   {g:'On screen',tab:'display'},
   {k:'hud',l:'On-screen panels',t:'select',o:[['minimal','Minimal (default)'],['full','Full · tool buttons, drill and shot panel, speed and battery']],rebuild:17,hint:'Minimal keeps just the score bar and what the drill needs.'},
@@ -7033,7 +7040,7 @@ const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
-  if(f.k==='rotAxis')v=parseInt(v,10);S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
+  if(f.k==='rotAxis')v=parseInt(v,10);if(f.k==='fpsCap')v=+v||0;S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
