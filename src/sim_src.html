@@ -95,6 +95,7 @@ body.menu-on #cdown,body.pm-on #cdown,body.help-on #cdown{visibility:hidden}
 /* settings: full-screen, tabbed (General / Display / Robot / Keyboard / Controller); every change saves at once */
 #drawer{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;background:radial-gradient(1000px 600px at 50% -10%,rgba(19,90,50,.32),rgba(5,10,7,0) 60%),#050a07;opacity:0;visibility:hidden;transition:opacity .16s ease,visibility .16s;padding-top:env(safe-area-inset-top,0px)}
 #drawer.open{opacity:1;visibility:visible}
+#drawer:not(.open){pointer-events:none}   /* while it fades out it no longer swallows a click or a bound mouse button on the field */
 #drawer .sx-title{width:min(980px,calc(100% - 32px));font:var(--t-title);letter-spacing:.01em;text-transform:uppercase;margin:clamp(16px,3.4vh,32px) 0 var(--sp-4)}
 #drawer .sx-w{width:min(980px,calc(100% - 32px));box-sizing:border-box}
 .sx-tabs{display:flex;gap:4px;padding:4px;border:1px solid var(--stroke);border-radius:var(--r-3);background:var(--s-1)}
