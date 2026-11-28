@@ -40,7 +40,7 @@ for(const [name,key] of Object.entries(MAP)){const c=CAD.poses[name];if(!c){fail
   const want=[270-c.block.armRevolute_deg,c.elevator.carriageRise_m/IN],sp=P.sp[key];cadRows.push([name,key,sp,want.map(x=>+x.toFixed(3))]);
   const w=SOLVED[key]||want;
   ok(sp&&Math.abs(sp[0]-w[0])<0.01&&sp[1]===0&&Math.abs(sp[2]-w[1])<0.02,`${key} = ${SOLVED[key]?'solved (CAD '+name+' '+want.map(x=>x.toFixed(2))+')':'CAD '+name}: ${JSON.stringify(sp)} vs ${w}`);}
-ok(JSON.stringify(P.sp.l4BDrop)==='[180,0,47.18]'&&JSON.stringify(P.sp.l4FDrop)==='[0,0,46.94]'&&JSON.stringify(P.sp.l4BPlace)===JSON.stringify(P.sp.l4BDrop),'L4 drop poses: the RA1 seat solve (and L4 back place = its drop) '+JSON.stringify([P.sp.l4BDrop,P.sp.l4FDrop,P.sp.l4BPlace]));
+ok(JSON.stringify(P.sp.l4BDrop)==='[180,0,47.18]'&&JSON.stringify(P.sp.l4FDrop)==='[0,0,46.94]'&&!P.sp.l4BPlace,'L4 drop poses: the RA1 seat solve (no 2910-style l4BPlace, RA40) '+JSON.stringify([P.sp.l4BDrop,P.sp.l4FDrop]));
 for(const k of ['l2B','l3B','l2F','l3F']){const a=P.sp[k],b=P.sp[k+'Drop'];ok(b&&b[0]===a[0]&&b[1]===0&&Math.abs(a[2]-b[2]-1.5)<1e-9,`${k}Drop: the carriage 1.5 in lower, the arm as at ${k} ${JSON.stringify([a,b])}`);}
 // the solved L4 drop poses: held coral centre within 3 cm of the branch seat (0.10 m below the tip, 0.7796 m from the reef centre,
 // robot centre 0.8317 + 0.438 m out) with the bumper flush and 1 cm off; upright like the branch

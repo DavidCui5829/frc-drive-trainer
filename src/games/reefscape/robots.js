@@ -147,7 +147,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
   // on by itself (SP2) while the carriage finishes the drop. L4: the seat pose
   // solved through kin with the bumper flush (RA1: arm level, block 90 / 270, the coral upright round the branch 1.5 cm
   // from its axis, 2.5 cm 1 cm off, carriage 1.198 / 1.192 m): the carriage 3.07 in lower and the arm 15 deg down.
-  l2BDrop:[142.5,0,1.75],l3BDrop:[149.25,0,19.5],l4BDrop:[180,0,47.18],l4BPlace:[180,0,47.18],
+  l2BDrop:[142.5,0,1.75],l3BDrop:[149.25,0,19.5],l4BDrop:[180,0,47.18],
   l2FDrop:[37.5,0,1.75],l3FDrop:[30.75,0,19.5],l4FDrop:[0,0,46.94],
   groundAlgae:[207.15,0,0],                                     // CAD Algae Ground Intake (block 62.85)
   barge:[124.25,0,53.25],bargePlace:[124.25,0,53.25],           // CAD Net Scoring (block 145.75, carriage 1.353 m)

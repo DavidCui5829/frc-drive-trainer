@@ -51,6 +51,25 @@ const R = await page.evaluate(shots => {
   out.rear0 = { L2: score('E', 2, true, 0), L3: score('E', 3, true, 0), L4: score('E', 4, true, 0) };
   out.front0 = { L2: score('G', 2, false, 0), L3: score('G', 3, false, 0), L4: score('G', 4, false, 0) };
   out.want = { L2: (RP.ss.sp.l2B[2] - RP.ss.sp.l2BDrop[2]), L3: (RP.ss.sp.l3B[2] - RP.ss.sp.l3BDrop[2]), L4B: RP.ss.sp.l4B[2] - RP.ss.sp.l4BDrop[2], L4F: RP.ss.sp.l4F[2] - RP.ss.sp.l4FDrop[2] };
+  // Place pressed right after the level (RA40): the coral stays held until the level's pose is reached, then the drop runs
+  // and it scores on the intended branch. From the cradle 0.6 m out (as above), the level and Place in the same breath,
+  // the robot put at the face once the mechanism is 90% of the way (from the cradle the arm would meet the REEF, MC12)
+  const early = (letter, lvl, back, align) => { H.stow(); let fl = H.flush('blue', letter, back); const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1;
+    player.x -= k * c * 0.6; player.y -= k * s * 0.6; H.still(); H.run(0.1); reefGive('coral'); const ss = RS.ss, p = P[ss.hc], pre = 'l' + lvl + (back ? 'B' : 'F');
+    H.press(B['L' + lvl]);
+    if (align) { player.x -= k * c * 0.3; player.y -= k * s * 0.3; H.hold = B.ALIGNL; }   // auto-align from 0.9 m out, Place while it drives in
+    else { window.__forceShoot = true; }
+    H.tap = (align ? B.ALIGNL : 0) | B.PLACE;
+    let t = 0, reached = false, rel = null, br = null, moved = false;
+    for (let i = 0; i < 4000 * 3 && p.st !== 'scored'; i++) { if (i === 160) window.__forceShoot = false; if (!align && !moved && i > 160 && ss.u >= 0.9) { fl = H.flush('blue', letter, back); moved = true; }
+      __sim.step(); t += 1 / 4000;
+      if (ss.pose === pre && ss.u >= 0.98) reached = true;
+      if (rel === null && p.st !== 'held') rel = { t: r3(t), pose: ss.pose, reached, arm: r3(ss.j.arm), ext: +(ext() / IN).toFixed(2), off: r3(Math.hypot(player.x - (align ? RS.aa.tx : fl.x), player.y - (align ? RS.aa.ty : fl.y))), dth: r3(player.th - (align ? RS.aa.th : fl.th)) }; }
+    window.__forceShoot = false; H.hold = 0; H.run(0.05);
+    br = p.sc && p.sc.k === 'br' ? p.sc.br + p.sc.lvl : null; const r = { pre, rel, st: p.st, br, t: r3(t) };
+    if (p.st !== 'scored') Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 });
+    window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.stow(); return r; };
+  out.early = { L4: early('I', 4, true), L2: early('J', 2, true), L4align: early('K', 4, true, true) };   // branches nothing has scored on yet
   // Place away from the REEF (open carpet): the drop still runs and the coral is let go, falling to the carpet
   { H.stow(); player.x = 6.0; player.y = 2.0; player.th = Math.PI; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.1); const i = reefGive('coral'); H.press(B.L3); H.waitU(4);
     const ss = RS.ss, p = P[i], e0 = ext(); let t = 0, tRel = null; window.__forceShoot = true;
@@ -74,6 +93,8 @@ for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.
   ok(r.tRel !== null && (l === 'L4' ? r.dropAtRel >= 2.0 : r.tRel <= 0.05 && r.dropAtRel < 0.5), `${side} ${l}: ${l === 'L4' ? 'carried at least 2 in down onto the pipe' : 'let go as the drop starts'} ${JSON.stringify(r)}`);
   ok(r.st === 'scored' && r.br === letter + l[1] && r.t !== null && r.t <= 1.0, `${side} ${l}: the coral ends scored on branch ${letter}${l[1]} within 1 s of Place ${JSON.stringify(r)}`);
   ok(r.penHeld <= 0.01 && r.penFree <= 0.01, `${side} ${l}: the pipe never goes more than 1 cm into the coral's wall (held or free) ${JSON.stringify(r)}`); }
+for (const [k, r] of Object.entries(R.early)) ok(r.rel && r.rel.reached && r.rel.pose === r.pre + 'Drop' && r.st === 'scored' && r.br && r.br[1] === k[1] && (k === 'L4align' || r.br[0] === (k === 'L4' ? 'I' : 'J')),
+  `${k}: Place pressed with the level, before the pose: the coral stays held until ${k.slice(0, 2)}'s pose is reached, then drops and scores on the intended branch ${JSON.stringify(r)}`);
 ok(/^l3[FB]Drop$/.test(R.open.pose) && Math.abs(R.open.drop - R.want.L3) <= 0.05 && R.open.tRel !== null && R.open.tRel <= 0.6 && R.open.st === 'floor' && !R.open.sc, 'Place away from the REEF drops and lets go; the coral falls to the carpet ' + JSON.stringify(R.open));
 ok(R.l1.pose0 === R.l1.pose1 && Math.abs(R.l1.dExt) < 0.01 && Math.abs(R.l1.dArm) < 0.5 && R.l1.st !== 'held', 'L1 places without a drop ' + JSON.stringify(R.l1));
 report(R, fails, errs);
