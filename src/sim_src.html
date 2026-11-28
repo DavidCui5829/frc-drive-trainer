@@ -3167,6 +3167,18 @@ function circleVsApp(b,cx,cy,cr,geometry){const A=b.app,dx=cx-b.x,dy=cy-b.y;let 
   const qx=clamp(lx,A.x0,A.x1),qy=clamp(ly,-A.hw,A.hw);let ddx=lx-qx,ddy=ly-qy,d=Math.hypot(ddx,ddy);if(d>=cr)return null;let nlx,nly,pen;
   if(d<1e-6){const ox=A.x1-lx,oy=A.hw-Math.abs(ly);if(ox<oy){nlx=-1;nly=0;pen=ox+cr;}else{nlx=0;nly=-sgn(ly)||1;pen=oy+cr;}}else{nlx=-ddx/d;nly=-ddy/d;pen=cr-d;}
   return {nx:nlx*c-nly*s,ny:nlx*s+nly*c,pen,px:b.x+qx*c-qy*s,py:b.y+qx*s+qy*c};}
+/* where fuel on its way to the shooter is drawn (robot frame), e seconds after the robot loop's last 20 ms step: along its
+   path; once its feed has ended within this step and the shooter is ready, already flying out at the shot's speed and angle
+   (it goes out at the next step, flying from the moment its feed ended, as launchFuel sets it but for the shot's small random
+   spread); fuel waiting for the shooter stays at the end of its path. A single turret's path ends at its muzzle, where the
+   shot starts (it used to jump there from the turret's pivot). 2026-11-28 */
+const FEED_P=[0,0,0];
+function feedDrawLocal(o,e,out){const u=(o.ft+(o.ft<o.fd?e:0))/o.fd,A=o.f0;let B=o.f1;
+  const c=SPLIT?SPLIT.c.find(q=>q.RS===o.own):null,rs=c?c.RS:RS,rp=c?c.RP:RP,SH=rp.shot,tur=rp.kind==='turret'&&!!rp.turret&&!(rp.turrets&&rp.turrets.length>1)&&!o.staged;
+  if(tur)B=[rp.turret.x+Math.cos(rs.turret||0)*(rp.turret.muzzle||0),rp.turret.y+Math.sin(rs.turret||0)*(rp.turret.muzzle||0),B[2]];
+  if(u<=1||o.fWait||o.staged||!SH||!rs.shot.ready||importedShooter(rp)&&rs.rpm<rs.rpmT*.99){const k=Math.min(1,u);for(let i=0;i<3;i++)out[i]=A[i]+(B[i]-A[i])*k;return out;}
+  const sol=rs.lastSol||{v:5},sp=sol.v*clamp(rs.rpm/Math.max(1,rs.rpmT||1),0.55,1.08),el=(90-rs.hoodDeg)*Math.PI/180,yw=rp.kind==='turret'?(rs.turret||0):Math.PI,t=(u-1)*o.fd;
+  out[0]=B[0]+sp*Math.cos(el)*Math.cos(yw)*t;out[1]=B[1]+sp*Math.cos(el)*Math.sin(yw)*t;out[2]=B[2]+sp*Math.sin(el)*t;return out;}
 function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th);sol=sol||RS.lastSol||{v:5};
   const scale=clamp(RS.rpm/Math.max(1,rpmT||RS.rpmT||1),0.55,1.08),el=(90-RS.hoodDeg)*Math.PI/180;
   const yaw=turret?b.th+RS.turret+(simRandom()-0.5)*0.025:b.th+Math.PI+(simRandom()-0.5)*0.02,e2=el+(simRandom()-0.5)*0.015,sp=sol.v*scale*(1+(simRandom()-0.5)*0.03);
@@ -3274,7 +3286,12 @@ function stepShooter(dt){
   // Queued fuel waits for a valid shooting command, including after RT is released.
   // Releasing RT during a trench/aim hold must not fire it with a moving hood or outside the scoring zone.
   const hold=!ready;
-  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold||o.staged||auto&&RS.shoot&&RS.rpm<rpmT*.99){o.ft=o.fd;continue;}RS.feedQ.splice(i,1);heldSync();launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);}
+  for(let i=RS.feedQ.length-1;i>=0;i--){const o=RS.feedQ[i];o.ft+=dt;if(o.ft<o.fd)continue;if(hold||o.staged||auto&&RS.shoot&&RS.rpm<rpmT*.99){o.ft=o.fd;o.fWait=true;continue;}
+    const late=o.fWait?0:o.ft-o.fd;o.fWait=false;RS.feedQ.splice(i,1);heldSync();launchFuel(o,o.lane,sol,turret,px,py,pz,rpmT);
+    // its feed ended part way through this 20 ms tick, and it went out then: it has flown that long already (it sat at the
+    // shooter for up to a tick and then jumped ahead, 2026-11-28). Fuel that waited for the shooter goes out now. (This
+    // tick's own 2 ms fuel step, which runs after the robot loop, is the last of those steps.)
+    for(let n=Math.round(late/0.002)-1;n>0&&o.st==='air';n--)stepAir(o,0.002);}
   RS.shotV=sol?sol.v:0;
 }
 /* robots with more than one turret (RP.turrets, made in the robot editor): every turret aims, sets its own hood and
@@ -6508,14 +6525,18 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
+  /* fuel moves in steps: its flight every 2 ms, its way from the hopper to the shooter every 20 ms (the robot's loop), while
+     the screen draws every 16.7 ms. Where this page runs the physics, fuel is drawn where it is between those steps (8 or 9
+     flight steps a frame ran it 12 % faster every third frame, and the feed stood still a frame at a time) */
+  const loc=ONL.role!=='client'&&!REP.on,mechE=loc?(tick%80)*PH:0,flyE=loc?(tick%8)*PH:0;
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);tmpV.copy(fp(...o._drawWorld));tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden
       const pmw=(o.own&&own.get(o.own))||pmw0;
       if(st==='held'||st==='intake'){if(o.hx!==undefined){tmpV.set(o.hx,o.hz,-o.hy).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);}else tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}
-      if(st==='feed'){const u=Math.min(1,o.ft/o.fd),A=o.f0,B=o.f1;tmpV.set(A[0]+(B[0]-A[0])*u,A[2]+(B[2]-A[2])*u,-(A[1]+(B[1]-A[1])*u)).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
+      if(st==='feed'){const L=feedDrawLocal(o,mechE,FEED_P);tmpV.set(L[0],L[2],-L[1]).applyMatrix4(pmw);tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);return;}
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
-      tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
+      if(st==='air'&&flyE)tmpV.copy(fp(o.x+(o.vx||0)*flyE,o.y+(o.vy||0)*flyE,o.z+(o.vz||0)*flyE));else tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   }}finally{if(roomDraw)netRoomEndDraw();}
   if(ONL.role==='host')netHostTick(now);
   recTick();lbWatch();

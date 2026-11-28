@@ -432,7 +432,9 @@ function netRoomFuelDrawBounds(q,ctx){for(const {player:p}of ctx.values()){
 // FRS's offset for other robots; 30 ms for this page's robot and within 0.8 m of it, so contacts look right). The physics,
 // checkpoints and collision poses never see it. Late turning controls can revise the heading by over 90 degrees at 200 ms,
 // so any heading eases; a move over 1 m (a checkpoint recovery after a desync) is shown as it is.
-const NET_ROOM_DRAW_GAIN=.16,NET_ROOM_DRAW_FAST=1.5,NET_ROOM_DRAW_SOFT=1/3,NET_ROOM_DRAW_APPROACH=.05,NET_ROOM_DRAW_TAU=.12,NET_ROOM_DRAW_TAU_NEAR=.03,NET_ROOM_DRAW_NEAR=.8,NET_ROOM_DRAW_MAX=1;
+/* picture clock (netRoomBeginDraw): its delay behind the room's frame clock (frames), the share of real time it runs faster or
+   slower to reach that moment (5 % per frame behind it, at most NET_ROOM_DRAW_CATCH) and the offset (frames) jumped instead */
+const NET_ROOM_DRAW_D=1.1,NET_ROOM_DRAW_TRIM=.05,NET_ROOM_DRAW_CATCH=.25,NET_ROOM_DRAW_SNAP=10,NET_ROOM_DRAW_SOFT=1/3,NET_ROOM_DRAW_APPROACH=.05,NET_ROOM_DRAW_TAU=.12,NET_ROOM_DRAW_TAU_NEAR=.03,NET_ROOM_DRAW_NEAR=.8,NET_ROOM_DRAW_MAX=1;
 function netRoomRobotRevisions(R){const old=R.draw,offsets=R.robotOffsets||(R.robotOffsets=new Map());
   if(!old||old.rewinds===R.session.stats.rewinds&&old.recoveries===(R.recoveries||0))return;
   const lo=Math.floor(old.at),hi=Math.min(R.session.head,lo+1),A=R.session.states.get(lo),B=R.session.states.get(hi),u=old.at-lo;
@@ -445,6 +447,20 @@ function netRoomRobotOffset(R,id,p,dt){const o=R.robotOffsets?.get(id);if(!o)ret
   const k=Math.exp(-Math.max(0,Math.min(dt||0,.1))/(near?NET_ROOM_DRAW_TAU_NEAR:NET_ROOM_DRAW_TAU));o.x*=k;o.y*=k;o.th*=k;
   if(Math.abs(o.x)+Math.abs(o.y)<1e-4&&Math.abs(o.th)<1e-4){R.robotOffsets.delete(id);return;}
   p.x+=o.x;p.y+=o.y;p.th+=o.th;}
+/* The picture's moment (frames), drawn NET_ROOM_DRAW_D frames behind the room's frame clock `sched` so it moves at exactly real
+   time (2026-11-28). It used to chase the newest frame, which steps every 20 ms while the screen draws every 16.7 ms: the
+   picture ran at 0.85 to 1.5 times real time, about 590 changes a minute even on a calm link, so fast fuel visibly slowed
+   down and sped up. (The newest frame lags the clock by 0 to 1 frame, p90 0.96; the delay was about 0.8 frame.) When the
+   simulation is further behind (a slow frame, a replay of late controls: about 1 % of frames), the newest frame is
+   approached gradually as before. The picture then catches up 5 %
+   faster than real time, up to 25 % after a long stall, so it and this page's own robot are not left behind for long; it
+   slows by at most 5 % to fall back to its moment, and a large offset (a recovery) is jumped. */
+function netRoomDrawClock(at,sched,dt,head,oldest){const adv=Math.max(0,dt)*1000/NET_ROOM_MS,ideal=sched-NET_ROOM_DRAW_D;
+  if(at==null||Math.abs(ideal-at)>NET_ROOM_DRAW_SNAP)return Math.max(oldest,Math.min(head,ideal));
+  if(ideal<=head){const e=ideal-(at+adv),up=adv*clamp(NET_ROOM_DRAW_TRIM*e,NET_ROOM_DRAW_TRIM,NET_ROOM_DRAW_CATCH);
+    return Math.max(oldest,Math.min(head,at+adv+clamp(e,-NET_ROOM_DRAW_TRIM*adv,up)));}
+  const gap=head-at,step=Math.min(adv,Math.max(0,gap-NET_ROOM_DRAW_SOFT)+Math.min(gap,NET_ROOM_DRAW_SOFT)*(1-Math.exp(-Math.max(0,dt)/NET_ROOM_DRAW_APPROACH)));
+  return Math.max(oldest,Math.min(head,at+Math.max(0,step)));}
 function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='running'||!R.session.head)return false;
   if(!R.session.work&&R.session.dirty==null){const head=R.session.head,oldest=R.session.oldest;
     // The drawn moment trails the newest frame by about one frame. While the simulation is behind its schedule (a replay of
@@ -452,9 +468,7 @@ function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='run
     // newest frame stopped the picture dead until the next one. Afterwards it catches up at up to 1.5x (was 1.3x), so the
     // picture and this page's own robot are not left 100+ ms behind for half a second after each stall. On schedule the
     // pacing is unchanged.
-    if(R.drawAt==null)R.drawAt=Math.max(oldest,head-1);else{const gap=head-R.drawAt;let step=dt*50*clamp(1+(gap-1)*NET_ROOM_DRAW_GAIN,.85,NET_ROOM_DRAW_FAST);
-      if(head<(R.target??head))step=Math.min(step,Math.max(0,gap-NET_ROOM_DRAW_SOFT)+Math.min(gap,NET_ROOM_DRAW_SOFT)*(1-Math.exp(-Math.max(0,dt)/NET_ROOM_DRAW_APPROACH)));
-      R.drawAt=Math.max(oldest,Math.min(head,R.drawAt+Math.max(0,step)));}
+    R.drawAt=netRoomDrawClock(R.drawAt,(now-R.startAt)/NET_ROOM_MS,dt,head,oldest);
     const lo=Math.floor(R.drawAt),hi=Math.min(head,lo+1),a=R.session.states.get(lo),b=R.session.states.get(hi);
     if(a&&b){const u=R.drawAt-lo,lerp=(x,y)=>(x||0)+((y||0)-(x||0))*u,ang=(x,y)=>(x||0)+wrapPi((y||0)-(x||0))*u,ctx=new Map(),holdersA=new Map(),holdersB=new Map(),views=new Map();
       netRoomRobotRevisions(R);
