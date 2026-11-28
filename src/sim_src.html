@@ -871,7 +871,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
     <p class="sub" id="helpSub">Your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on the official 2026 REBUILT field. You stand behind the blue driver station glass, just like at an event.</p>
     <div class="cols">
       <div><h4>Xbox controller (matches RobotContainer)</h4>
-        <dl><dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd><dt>A (hold)</dt><dd>X-brake</dd><dt>B (hold)</dt><dd>Point wheels at left stick</dd><dt>LB</dt><dd>Reset heading (drive base only)</dd><dt>Start</dt><dd>Reset heading (team robots) / reset robot</dd><dt>X</dt><dd>Reset robot (sim only)</dd><dt>View</dt><dd>Pause menu</dd><dt>D-pad ↑</dt><dd>Change camera (sim only)</dd><dt>Right stick press</dt><dd>Chase view: look from the front / back</dd><dt>D-pad ← →</dt><dd>Change driver station</dd><dt>Y</dt><dd>Hide / show UI</dd><dt>LT (hold)</dt><dd>Intake (stays deployed)</dd><dt>LB</dt><dd>Retract intake (team robots)</dd><dt>RT (hold)</dt><dd>Shoot, aims itself</dd><dt>RB (hold)</dt><dd>Outtake</dd></dl></div>
+        <dl id="helpPad"></dl></div>
       <div><h4>Keyboard</h4>
         <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera · station</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
       <div><h4>Drills</h4>
@@ -4167,6 +4167,18 @@ const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'
 const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
   ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['flip','Chase view: turn 180° (driving turns with it)'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
 const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
+/* controller buttons (the browser's standard layout), rebindable in Settings → Controller (S.padKeys: action → button), as the
+   keyboard is (2026-11-28). The sticks stay, and so do the buttons that work the menus (A, B, Menu). */
+const PADDEF={brake:0,point:1,resetAll:2,hideUI:3,retract:4,eject:5,intake:6,shoot:7,pause:8,restart:9,flip:11,view:12,seed:13,stationL:14,stationR:15};
+const PADLAB=[['Driving'],['brake','X-brake (hold)'],['point','Point wheels at the left stick (hold)'],['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot, aims itself (hold)'],['eject','Outtake (hold)'],['retract','Retract intake (a drive base: reset heading)'],
+  ['Sim'],['seed','Reset heading'],['resetAll','Reset robot'],['restart','Restart match / reset'],['view','Change camera'],['flip','Chase view: look from the front / back'],['hideUI','Hide / show UI'],['pause','Pause menu'],['stationL','Driver station ←'],['stationR','Driver station →']];
+const PAD_NAMES=['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press','D-pad ↑','D-pad ↓','D-pad ←','D-pad →','Guide'];
+const padCode=a=>{const v=S.padKeys&&S.padKeys[a];return Number.isInteger(v)?v:PADDEF[a];},padName=i=>PAD_NAMES[i]||'Button '+(i+1);
+let padRebind=null;   // the action waiting for a controller button (Settings → Controller)
+function padBind(a,i){const K=Object.assign({},PADDEF,S.padKeys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===i)K[x]=prev;K[a]=i;S.padKeys=K;saveS();padRebind=null;if(typeof buildSettings==='function')buildSettings();padHelp();}
+// the controls card's controller list, from the current buttons
+function padHelp(){const el=document.getElementById('helpPad');if(!el)return;
+  el.innerHTML='<dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>';}
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
 // Macs (and iPads with a keyboard): the keys are named as printed there (Option, Cmd, Return, Delete)
@@ -4238,25 +4250,27 @@ function pollInput(dt,controlsOnly=false){
     const ax=gp.axes;const glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;
     if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed);
-    a=a||bt(0);b=bt(1);
-    const av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;RS.want=av(6)>0.3||kIntake();RS.shoot=av(7)>0.3||kShoot();RS.eject=bt(5)||kEject();RS.retract=(hasMech()&&bt(4))||kRetract();
+    a=a||bt(padCode('brake'));b=bt(padCode('point'));
+    const av=i=>{const q=gp.buttons[mb(i)];return q?q.value||(q.pressed?1:0):0;};RS.want=av(padCode('intake'))>0.3||kIntake();RS.shoot=av(padCode('shoot'))>0.3||kShoot();RS.eject=bt(padCode('eject'))||kEject();RS.retract=(hasMech()&&bt(padCode('retract')))||kRetract();
     if(!controlsOnly){
       const edge=i=>bt(i)&&!prevBtn[mb(i)];
-      if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
+      if(padRebind&&settingsOpen()){for(let i=0;i<gp.buttons.length;i++)if(edge(i)){padBind(padRebind,i);break;}}   // Settings → Controller: the next button pressed
+      else if(!$('updDlg').hidden){if(edge(0)||edge(9))location.reload();}   // the reload screen takes the controller too
       else if(helpOpen){if(edge(0)||edge(1)||edge(9))closeHelp();}
       else if(menuOpen)menuPad(edge);
       else if(pmOpen)pausePad(edge);
       else{
-        if(edge(4)&&!hasMech())seed();
-        if(edge(2))userResetAll();
-        if(edge(3))toggleUI();
-        if(edge(9))fullReset();
-        if(edge(13))seed();
-        if(edge(8))openPause();   // View: pause menu
-        if(edge(12))cycleCam();   // D-pad up: camera
-        if(edge(11))chaseFlip();
-        if(edge(14))setStation(Math.max(1,S.station-1));
-        if(edge(15))setStation(Math.min(3,S.station+1));
+        const pe=a=>edge(padCode(a));
+        if(pe('retract')&&!hasMech())seed();
+        if(pe('resetAll'))userResetAll();
+        if(pe('hideUI'))toggleUI();
+        if(pe('restart'))fullReset();
+        if(pe('seed'))seed();
+        if(pe('pause'))openPause();   // View: pause menu
+        if(pe('view'))cycleCam();   // D-pad up: camera
+        if(pe('flip'))chaseFlip();
+        if(pe('stationL'))setStation(Math.max(1,S.station-1));
+        if(pe('stationR'))setStation(Math.min(3,S.station+1));
       }
       prevBtn=gp.buttons.map(x=>x.pressed);
     }
@@ -6976,7 +6990,7 @@ if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)
 function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
 function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
-  if(setTab==='keyboard'||setTab==='controller'){S.keys=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();toast('Controls reset');return;}
+  if(setTab==='keyboard'||setTab==='controller'){S.keys=null;delete S.padKeys;padRebind=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();padHelp();toast('Controls reset');return;}
   let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
   for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
@@ -7031,12 +7045,12 @@ const SCHEMA=[
   {k:'deadband',l:'Stick deadzone',t:'range',min:0,max:20,step:1,u:'%',hint:'Round, measured from the centre (WPILib applyDeadband), so it never bends your direction. Speed starts at 0 at its edge. Raise it if the robot creeps with the sticks released.'},
   {k:'rotAxis',l:'Rotation stick axis',t:'select',o:[['2','Axis 2 (standard)'],['3','Axis 3'],['4','Axis 4']]},
   {g:'Buttons',tab:'controller'},
-  {k:'_padmap',t:'padmap'},
+  {k:'_padReset',l:'Controller buttons',t:'action',b:'Reset to defaults',hint:'Click a control below, then press the button for it on the controller (a button already in use takes the old one).'},
+  {k:'_padkeys',t:'padkeys'},
 ];
 let setTab='general',rebindA=null;
 const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
-const PADMAP=[['Left stick','Drive'],['Right stick','Rotate'],['RT','Shoot (hold)'],['LT','Intake (hold)'],['RB','Outtake'],['LB','Retract intake'],['A','X-brake'],['B','Point wheels'],['X','Reset robot'],['Y','Hide UI'],['Back','Change view'],['Start','Restart match / reset'],['D-pad ↓','Reset heading'],['D-pad ← / →','Driver station 1–3']];
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
@@ -7079,7 +7093,9 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
     else if(f.t==='action')h+=`<div class="sx-row">${lab(f)}<div class="sx-ctl"><button class="sx-act" id="${id}">${esc(f.b)}</button></div></div>`;
     else if(f.t==='keys'){let first=true;for(const [a,l] of KEYLAB){if(!l){if(!first){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;}first=false;continue;}
         h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key${rebindA===a?' wait':''}" data-act="${a}">${rebindA===a?'Press a key or mouse button…':esc(keyName(kbCode(a)))}</button></div></div>`;}}
-    else if(f.t==='padmap')h+=`<div class="sx-map">${PADMAP.map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
+    else if(f.t==='padkeys'){h+=`<div class="sx-map">${[['Left stick','Drive'],['Right stick','Rotate']].map(([b,a])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
+      for(const [a,l] of PADLAB){if(!l){h+=`</div><div class="sx-gh"><span>${esc(a)}</span></div><div class="sx-card">`;continue;}
+        h+=`<div class="sx-row"><div class="sx-lab">${esc(l)}</div><div class="sx-ctl"><button class="sx-key sx-pad${padRebind===a?' wait':''}" data-pad="${a}">${padRebind===a?'Press a controller button…':esc(padName(padCode(a)))}</button></div></div>`;}}
   }
   close();
   h+=`<div class="sx-note"><span>${TAB_NOTE[setTab]}</span><span>Changes save automatically.</span></div>`;
@@ -7091,8 +7107,10 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
       el.querySelector('span').textContent=o[i][1];setVal(f,f.t==='device'?o[i][0]:o[i][0]);});
     else if(f.t==='text')el.addEventListener('change',()=>setVal(f,el.value));
     else if(f.k==='_batt')el.onclick=()=>{battery.ah=0;toast('Fresh battery');};
-    else if(f.k==='_report')el.onclick=()=>diagCopy();}
-  body.querySelectorAll('.sx-key').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;buildSettings();});
+    else if(f.k==='_report')el.onclick=()=>diagCopy();
+    else if(f.k==='_padReset')el.onclick=()=>{delete S.padKeys;padRebind=null;saveS();buildSettings();padHelp();toast('Controller buttons back to the defaults');};}
+  body.querySelectorAll('.sx-key:not(.sx-pad)').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;padRebind=null;buildSettings();});
+  body.querySelectorAll('.sx-pad').forEach(b=>b.onclick=()=>{padRebind=padRebind===b.dataset.pad?null:b.dataset.pad;rebindA=null;buildSettings();});
 }
 function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
@@ -7100,8 +7118,8 @@ function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','
   $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;}
 function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
 function settingsOpen(){return $('drawer').classList.contains('open');}
-function openSettings(tab){if(tab)setTab=tab;rebindA=null;buildSettings();$('drawer').classList.add('open');}
-function closeSettings(){rebindA=null;$('drawer').classList.remove('open');}
+function openSettings(tab){if(tab)setTab=tab;rebindA=null;padRebind=null;buildSettings();$('drawer').classList.add('open');}
+function closeSettings(){rebindA=null;padRebind=null;$('drawer').classList.remove('open');}
 // key capture for rebinding runs before every other key handler
 addEventListener('keydown',e=>{if(!rebindA||!settingsOpen())return;e.preventDefault();e.stopImmediatePropagation();
   if(e.code!=='Escape'){const a=rebindA,c=e.code,K=Object.assign({},KEYDEF,S.keys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===c)K[x]=prev;K[a]=c;S.keys=K;saveS();}
@@ -7119,8 +7137,8 @@ for(const ev of ['click','auxclick','contextmenu','mouseup'])addEventListener(ev
   if(!rebindMouseButtons.has(e.button)||(ev==='click'&&e.detail===0))return; // allow keyboard activation
   e.preventDefault();e.stopImmediatePropagation();
 },true);
-keyHints();applyHud();
-document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;buildSettings();$('setBody').scrollTop=0;});
+keyHints();padHelp();applyHud();
+document.querySelectorAll('#setTabs button').forEach(b=>b.onclick=()=>{setTab=b.dataset.tab;rebindA=null;padRebind=null;buildSettings();$('setBody').scrollTop=0;});
 addEventListener('gamepadconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 addEventListener('gamepaddisconnected',()=>{if(settingsOpen()&&setTab==='controller'&&!rebindA)buildSettings();});
 function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)+(f.u?' '+f.u:'');}
@@ -7235,9 +7253,9 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   const kIn=useKb&&(p1?codes.has('ShiftLeft'):codes.has('ShiftRight')),kSh=useKb&&(p1?kd(' '):(codes.has('Enter')||codes.has('NumpadEnter'))),kEj=p1&&kd('o'),kRt=p1&&kd('g');
   RS.want=kIn;RS.shoot=kSh;RS.eject=kEj;RS.retract=kRt;
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
-    const bt=i=>!!(gp.buttons[i]&&gp.buttons[i].pressed),av=i=>gp.buttons[i]?gp.buttons[i].value||(gp.buttons[i].pressed?1:0):0;
-    a=a||bt(0);b=bt(1);RS.want=RS.want||av(6)>0.3;RS.shoot=RS.shoot||av(7)>0.3;RS.eject=RS.eject||bt(5);RS.retract=RS.retract||(hasMech()&&bt(4));
-    const edge=i=>bt(i)&&!c.prev[i];if(!menuOpen){if(edge(9))fullReset();if(edge(13))seed();if(edge(12))cycleCam();if(edge(8))openPause();if(edge(11))chaseFlip();if(edge(2)&&c.i===0)userResetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
+    const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed),av=i=>{const q=gp.buttons[mb(i)];return q?q.value||(q.pressed?1:0):0;};
+    a=a||bt(padCode('brake'));b=bt(padCode('point'));RS.want=RS.want||av(padCode('intake'))>0.3;RS.shoot=RS.shoot||av(padCode('shoot'))>0.3;RS.eject=RS.eject||bt(padCode('eject'));RS.retract=RS.retract||(hasMech()&&bt(padCode('retract')));
+    const edge=i=>bt(i)&&!c.prev[mb(i)],pe=a=>edge(padCode(a));if(!menuOpen){if(pe('restart'))fullReset();if(pe('seed'))seed();if(pe('view'))cycleCam();if(pe('pause'))openPause();if(pe('flip'))chaseFlip();if(pe('resetAll')&&c.i===0)userResetAll();}c.prev=gp.buttons.map(x=>x.pressed);}
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;}
 function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the drivers in the same order (by id)
   for(const c of C){if(c.ghost)continue;useCtx(c);const P=player,enabled=!battery.brown&&robotsEnabled();   // a server room's own slot has no robot (ghost)

@@ -231,6 +231,7 @@ run tests/macos.mjs "$D"
 run tests/shotsmooth.mjs "$D"
 run tests/bumperpads.mjs "$D"
 run tests/fpscap.mjs "$D"
+run tests/padbind.mjs "$D"
 # Menu and room-screen reviews, brought back up to date on 2026-11-27 (they had drifted from the current menus). They give
 # their verdict by exit code; screenshots go to dist/ui-review, which is not deployed.
 unit tests/multiplayer-menu.mjs "$D"
