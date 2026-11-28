@@ -6576,15 +6576,19 @@ function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto'
   if(menuOpen||pmOpen||!QUAL.drew){QUAL.acc=QUAL.n=QUAL.good=QUAL.bad=0;return;}   // only frames that drew the 3D view in play say how fast it draws (a new count after a menu)
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
   const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf(gfxCapped('high')),calm=now-(QUAL.changed||0)>3000;
-  /* A drop that did not make the game at least 15 % faster (two seconds after it settled) is undone: the frame rate was
-     capped, not held back by the drawing. Chrome's Energy Saver (on battery, Macs included) holds pages at 30 frames a second,
-     and Auto went all the way down to Potato for nothing (and started there next time). Under such a cap (QUAL.cap) only a
-     frame rate well below it counts as slow; it is forgotten once the frame rate rises well above it (plugged in again). */
-  const ck=QUAL.check;if(ck&&calm){ck.s.push(fps);if(ck.s.length<2)return;QUAL.check=null;const after=(ck.s[0]+ck.s[1])/2;
-    if(after<ck.fps*1.15){QUAL.cap=Math.max(ck.fps,after);diagLog('gfx-cap','Auto graphics: '+GFX_NAME[GFXL]+' ran no faster ('+Math.round(ck.fps)+' → '+Math.round(after)+' FPS), back to '+GFX_NAME[ck.from]);
+  /* A drop that does not make the game faster is undone. Chrome's Energy Saver (on battery, Macs included) holds pages at 30
+     frames a second, and Auto went all the way down to Potato for nothing (and started there next time). Two seconds after a
+     drop has settled the game must run 15 % faster than before it, or at 48 and up; if not, one more level is tried (from High
+     to Medium little changes on a screen of 1 pixel per point), and if that does not help either, Auto goes back to where it
+     started and takes that frame rate for a cap (QUAL.cap): only a frame rate well below it counts as slow, until one well
+     above it (plugged in again). */
+  const ck=QUAL.check;if(ck&&calm){ck.s.push(fps);if(ck.s.length<2)return;const after=(ck.s[0]+ck.s[1])/2;ck.s=[];
+    if(after>=48||after>=ck.fps*1.15)QUAL.check=null;   // it helped: Auto carries on as usual
+    else if(ck.n<2&&i>0){ck.n++;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=QUAL.good=0;return;}
+    else{QUAL.check=null;QUAL.cap=Math.max(ck.fps,after);diagLog('gfx-cap','Auto graphics: '+ck.n+' levels lower ran no faster ('+Math.round(ck.fps)+' → '+Math.round(after)+' FPS), back to '+GFX_NAME[ck.from]);
       gfxApply(gfxCapped(ck.from));QUAL.changed=now;QUAL.bad=QUAL.good=0;return;}}
   if(QUAL.cap&&fps>QUAL.cap*1.3)QUAL.cap=0;
-  if(fps<48&&!(QUAL.cap&&fps>=QUAL.cap*0.85)){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;QUAL.check={fps,from:GFXL,s:[]};gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
+  if(fps<48&&!(QUAL.cap&&fps>=QUAL.cap*0.85)){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;QUAL.check={fps,from:GFXL,n:1,s:[]};gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
   else{QUAL.bad=0;if(fps>57){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);

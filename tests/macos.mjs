@@ -10,8 +10,9 @@
 //    (a swipe of 60 small events turned it 300° before).
 // 5. Replay video: on a Mac an H.264 MP4 (QuickTime, Photos and iMovie open it; none plays WebM), named .mp4; elsewhere WebM
 //    as before; an MP4-only recorder (Safari before 18.4) is saved as .mp4, not under a .webm name. A real recording here.
-// 6. Auto graphics under a frame-rate cap (Chrome's Energy Saver holds pages at 30 FPS on battery): a drop that does not make
-//    the game faster is undone, so it stays on High instead of going down to Potato; a drop that helps is kept.
+// 6. Auto graphics under a frame-rate cap (Chrome's Energy Saver holds pages at 30 FPS on battery): when two levels lower run
+//    no faster, Auto goes back up and stays on High instead of going down to Potato; a drop that helps is kept, also when
+//    only the second level down helps.
 // 7. A 120 Hz screen (MacBook Pro) redraws the arena screens 15 times a second, as at 60 Hz (it was 30).
 // 8. Safari has no canvas blur; the script blur used there makes the tread plate and carpet shading as Chrome's blur does.
 //                                                                              node tests/macos.mjs <dist>
@@ -104,11 +105,12 @@ for(const mac of [true,false]){const {ctx,page}=await open(mac),tag=mac?'Mac':'L
   if(mac){const ag=await page.evaluate(()=>{const realNow=performance.now;let T=realNow.call(performance);performance.now=()=>T;const out={};
       const sim=(name,secs,fpsOf)=>{S.gfx='auto';Object.assign(QUAL,{cap:0,check:null,lock:false,upT:0,changed:0,acc:0,n:0,good:0,bad:0});gfxApply('high');LD.doneT=T-10000;const seq=['high'];
         for(let t=0;t<secs*1000;){const f=fpsOf(GFXL,t);T+=1000/f;t+=1000/f;QUAL.drew=true;adaptQuality(1/f);if(seq[seq.length-1]!==GFXL)seq.push(GFXL);}out[name]={seq,end:GFXL,cap:Math.round(QUAL.cap)};};
-      try{sim('capped',60,()=>30);sim('gpuBound',60,l=>({high:30,medium:52}[l]||60));sim('capThenPlugged',60,(l,t)=>t<25000?30:60);}finally{delete performance.now;}
+      try{sim('capped',60,()=>30);sim('gpuBound',60,l=>({high:30,medium:52}[l]||60));sim('lowHelps',60,l=>({high:30,medium:31}[l]||55));sim('capThenPlugged',60,(l,t)=>t<25000?30:60);}finally{delete performance.now;}
       S.gfx='auto';gfxApply('high');return out;});
     console.log('auto graphics',JSON.stringify(ag));
-    ok(ag.capped.end==='high'&&ag.capped.seq.join()==='high,medium,high'&&ag.capped.cap===30,'held at 30 FPS: one drop, undone, stays on High ('+ag.capped.seq+')');
+    ok(ag.capped.end==='high'&&ag.capped.seq.join()==='high,medium,low,high'&&ag.capped.cap===30,'held at 30 FPS: two levels lower run no faster, so it goes back to High and stays ('+ag.capped.seq+')');
     ok(ag.gpuBound.end==='medium'&&ag.gpuBound.seq.join()==='high,medium','slow to draw (30 FPS on High, 52 on Medium): the drop is kept ('+ag.gpuBound.seq+')');
+    ok(ag.lowHelps.end==='low'&&ag.lowHelps.seq.join()==='high,medium,low'&&ag.lowHelps.cap===0,'Medium no faster but Low is (30, 31, 55 FPS): it goes on to Low and keeps it ('+ag.lowHelps.seq+')');
     ok(ag.capThenPlugged.end==='high'&&ag.capThenPlugged.cap===0,'the cap is forgotten once the frame rate rises ('+JSON.stringify(ag.capThenPlugged)+')');
   }
   // 7. arena screens at 120 Hz and 60 Hz (frames given their times; the screens themselves are not drawn)

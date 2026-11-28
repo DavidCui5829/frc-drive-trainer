@@ -10,9 +10,10 @@ canvas only: a scroll-blocking listener on the page would make every menu scroll
 Mapbox's test), else 5° per 40 px accumulated (60 trackpad events of 3 px turned it 300°). (5) Replay video: IS_MAC puts
 H.264 MP4 types first (Chrome 126+; QuickTime/Photos/iMovie do not play WebM), elsewhere WebM first as before; plain
 'video/mp4' last (Safari before 18.4 records only that and it was saved as .webm); the file is named from the recorded
-type. (6) adaptQuality: a drop that is not 15 % faster over two 1-s samples after it settles is undone and QUAL.cap set
-(Chrome Energy Saver holds 30 FPS on battery: Auto went High->Potato and remembered it); under a cap only < 0.85 cap is
-slow; the cap is forgotten above 1.3 cap. (7) Arena screens: every 4th frame and >= 60 ms (8th, 120 ms on Low) since the
+type. (6) adaptQuality: two 1-s samples after a drop settles must be 15 % faster than before it or >= 48 FPS; if not, one more
+level is tried (High->Medium changes little at 1 pixel per point), and if that fails too Auto goes back to the starting
+level and sets QUAL.cap (Chrome Energy Saver holds 30 FPS on battery: Auto went High->Potato and remembered it); under a
+cap only < 0.85 cap is slow; the cap is forgotten above 1.3 cap. A manual level drops the pending check. (7) Arena screens: every 4th frame and >= 60 ms (8th, 120 ms on Low) since the
 last, so 120 Hz does 15/s like 60 Hz (it was 30; 3.7 ms CPU each here). Shadow-map refresh stays per frame count (cheap
 on real GPUs; changing its cadence would change the picture). (8) Safari has no ctx.filter: drawBlurred() makes the
 Gaussian in script (three extended box blurs, premultiplied, transparent edges); the tread plate's normal map is within
