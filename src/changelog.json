@@ -1,5 +1,20 @@
 [
  {
+  "date": "2026-11-28",
+  "title": "Better on Macs: no stuck keys with Cmd, trackpads, replay videos that open in QuickTime",
+  "items": [
+   "Fixed on Macs: a driving key let go while Cmd was held stayed pressed, so the robot kept driving by itself. Letting go of Cmd now lets go of the keys (a key you are still holding picks up again by itself).",
+   "On a Mac, Cmd shortcuts such as Cmd+F, Cmd+C or Cmd+P no longer reset the heading, change the view or pause the game. If you bound Cmd to a control in Settings, it works as before.",
+   "While you drive, a pinch on a trackpad no longer zooms the page, and a sideways two-finger swipe can no longer take you back a page and out of the game.",
+   "Turning your starting position with a trackpad on the start map is no longer far too fast (a swipe turned the robot round several times). A mouse wheel still turns it 5° a click.",
+   "Replay videos saved on a Mac are MP4 files that QuickTime, Photos and iMovie open (Chrome 126 and later). Elsewhere they are WebM as before.",
+   "Auto graphics no longer lowers the picture quality when that cannot help. With Chrome's Energy Saver on battery, the game is held at 30 frames a second and Auto used to drop all the way to Potato. It now stays where it was.",
+   "On 120 Hz screens such as a MacBook Pro's, the arena screens are no longer redrawn twice as often as on other screens.",
+   "Settings and help show Mac key names: Option, Cmd, Return and Delete.",
+   "In Safari, the driver station's tread plate and the soft shading around the field elements on the carpet now look the same as in Chrome."
+  ]
+ },
+ {
   "date": "2026-11-27",
   "title": "Faster first visit, robot and fuel shadows fixed, personal bests on the Drills cards, more leaderboard scores on laptops",
   "items": [

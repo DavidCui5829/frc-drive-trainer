@@ -26,7 +26,7 @@
   color-scheme:dark;
 }
 [hidden]{display:none!important}
-html,body{height:100%;background:var(--bg);color:var(--text);overflow:hidden}
+html,body{height:100%;background:var(--bg);color:var(--text);overflow:hidden;overscroll-behavior:none}   /* none: a sideways two-finger swipe on a Mac trackpad went back a page (out of the game) */
 body{font-family:var(--f-body);font-size:14px;-webkit-font-smoothing:antialiased}
 #stage{position:fixed;inset:0}
 #stage canvas{display:block;width:100%;height:100%;outline:none}
@@ -4152,7 +4152,10 @@ const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['le
 const kbCode=a=>(S.keys&&S.keys[a])||KEYDEF[a],kdA=a=>codes.has(kbCode(a));
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
-function keyName(c){if(!c)return '—';if(/^Mouse\d$/.test(c))return MOUSE_NAMES[+c[5]]||'Mouse '+(+c[5]+1);const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
+// Macs (and iPads with a keyboard): the keys are named as printed there (Option, Cmd, Return, Delete)
+const IS_MAC=/^Mac/.test(navigator.platform||'')||/^mac/i.test(navigator.userAgentData&&navigator.userAgentData.platform||'');window.IS_MAC=IS_MAC;
+function keyName(c){if(!c)return '—';if(/^Mouse\d$/.test(c))return MOUSE_NAMES[+c[5]]||'Mouse '+(+c[5]+1);if(IS_MAC){const k={AltLeft:'L-Option',AltRight:'R-Option',MetaLeft:'L-Cmd',MetaRight:'R-Cmd',Enter:'Return',Backspace:'Delete'}[c];if(k)return k;}
+  const m={Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',MetaLeft:'L-Win',MetaRight:'R-Win',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Tab:'Tab',Backspace:'Backspace',CapsLock:'Caps Lock',Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'='};
   return m[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');}
 const MOUSE_NAMES=['Left click','Middle click','Right click','Mouse back','Mouse forward'];
 // mouse buttons bind like keys: code 'Mouse0'..'Mouse4' (left, middle, right, back, forward) in the same held-codes set
@@ -4161,6 +4164,9 @@ const kb={lx:0,ly:0,rx:0};
 let pad={on:false,blocked:false,id:''}, prevBtn=[], helpOpen=false, paused=false, menuOpen=true, menuStarted=false;
 addEventListener('keydown',e=>{
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;
+  // Cmd + a key is a browser shortcut (Cmd+F, Cmd+C, Cmd+P...), not driving or a one-press action (Cmd+F reset the heading,
+  // Cmd+C changed the view), unless the driver bound Cmd itself to something
+  if(e.metaKey&&!/^Meta/.test(e.code)&&!kbBound('MetaLeft')&&!kbBound('MetaRight'))return;
   const k=e.key.toLowerCase();keys.add(k);codes.add(e.code);
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();
   if(e.repeat)return;
@@ -4178,8 +4184,18 @@ addEventListener('keydown',e=>{
   netDigitalEdge(ec);
 });
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
-addEventListener('keyup',e=>{if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());const held=codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}if(held)netDigitalEdge(e.code);});
+addEventListener('keyup',e=>{if(e.key==='Meta'||e.code==='MetaLeft'||e.code==='MetaRight')cmdUp(e);if(menuOpen&&(e.key==='j'||e.key==='J'||e.key==='l'||e.key==='L'))rotHold=0;if(e.key===' '&&!(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')))e.preventDefault();keys.delete(e.key.toLowerCase());const held=codes.delete(e.code);if(e.key==='Shift'){keys.delete('shift');}if(held)netDigitalEdge(e.code);});
 addEventListener('blur',()=>{keys.clear();codes.clear();});
+/* macOS sends no keyup for a key let go while Cmd is held, so that key stayed pressed (the robot drove on by itself after,
+   say, a Cmd shortcut or with an action bound to Cmd). When Cmd goes up every key is let go except the other modifiers still
+   held; a key that is still held is back with its next auto-repeat. */
+function cmdUp(e){const still=c=>/^Mouse/.test(c)||e.shiftKey&&/^Shift/.test(c)||e.altKey&&/^Alt/.test(c)||e.ctrlKey&&/^Control/.test(c);
+  for(const c of [...codes])if(!still(c)){codes.delete(c);netDigitalEdge(c);}
+  for(const k of [...keys])if(!(e.shiftKey&&k==='shift'||e.altKey&&k==='alt'||e.ctrlKey&&k==='control'))keys.delete(k);}
+/* trackpads, during play: a pinch (Chrome sends it as a wheel with Ctrl) zoomed the page over the game, and a sideways
+   two-finger swipe could go back a page; the game has no use for either. Menus, panels and Cmd +/- zoom are left alone. */
+addEventListener('wheel',e=>{if(menuOpen||pmOpen||helpOpen||settingsOpen()||!(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;
+  const t=e.target;if(t&&t.closest&&t!==renderer.domElement&&t.closest('#menu,#drawer,.menu,input,select,textarea'))return;e.preventDefault();},{passive:false});
 // one-press actions, from a key or a bound mouse button
 function codeAction(ec){if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset'))fullReset();else if(ec===kbCode('view'))cycleCam();else if(ec===kbCode('pause'))togglePause();
   else if(ec===kbCode('hideUI'))toggleUI();else if(ec===kbCode('flip'))chaseFlip();else return false;return true;}
@@ -4887,6 +4903,39 @@ const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);sc
 for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
 // no environment map: the simple (Lambert) shading does not use one (and its cube-UV macros break that shader in three r128)
 
+/* Canvas blur. Safari has no canvas filter (it ignores ctx.filter), so textures drawn with a blur came out hard-edged on Macs:
+   the tread plate's bars had no rounded shoulders and the carpet's shading round the field elements no soft edge. There the
+   same Gaussian (CSS blur: its standard deviation in pixels) is made in script, on premultiplied pixels and transparent past
+   the edges as the canvas filter has it: three extended box blurs (Gwosdek et al.: a running sum plus a fraction of the next
+   pixel each side, so the three variances add up to exactly s²). Grey pictures blur one colour plane; an opaque one's alpha
+   is worked out from two 1-D edge profiles. (window.__swBlur: tests use the script blur in any browser.) */
+const CANVAS_BLUR='filter' in CanvasRenderingContext2D.prototype;
+function drawBlurred(g,src,px,x,y){if(CANVAS_BLUR&&!window.__swBlur){g.filter='blur('+px+'px)';g.drawImage(src,x,y);g.filter='none';return;}
+  const w=src.width,h=src.height,c=document.createElement('canvas');c.width=w;c.height=h;const cc=c.getContext('2d');cc.drawImage(src,0,0);
+  const im=cc.getImageData(0,0,w,h);blurPixels(im.data,w,h,px);cc.putImageData(im,0,0);g.drawImage(c,x,y);}
+const BLUR_BUF=[];   // scratch planes, shared by the blurs made together while loading and let go a few seconds after the last
+function blurPlane(i,n){clearTimeout(BLUR_BUF.t);BLUR_BUF.t=setTimeout(()=>{BLUR_BUF.length=0;},3000);let p=BLUR_BUF[i];if(!p||p.length<n)p=BLUR_BUF[i]=new Float32Array(n);return p.length===n?p:p.subarray(0,n);}
+function blurPixels(d,w,h,s){const n=w*h,v=s*s/3,r=Math.max(0,Math.floor(0.5*Math.sqrt(12*v+1)-0.5)),al=(2*r+1)*(3*v-r*(r+1))/(6*((r+1)*(r+1)-v));
+  let grey=true,opaque=true;for(let i=0;i<n*4&&(grey||opaque);i+=4){if(d[i]!==d[i+1]||d[i]!==d[i+2])grey=false;if(d[i+3]!==255)opaque=false;}
+  const planes=(grey?[0]:[0,1,2]).map(c=>{const p=blurPlane(c,n);for(let i=0,j=c;i<n;i++,j+=4)p[i]=d[j]*d[j-c+3]/255;return p;});
+  let A=null;if(!opaque){A=blurPlane(3,n);for(let i=0;i<n;i++)A[i]=d[i*4+3];planes.push(A);}
+  const t=blurPlane(4,n);for(const p of planes)for(let k=0;k<3;k++){boxRows(p,t,w,h,r,al);boxCols(t,p,w,h,r,al);}
+  let fx,fy;if(opaque){const edge=len=>{const p=new Float32Array(len).fill(1),q=new Float32Array(len);for(let k=0;k<3;k++){boxRows(p,q,len,1,r,al);p.set(q);}return p;};fx=edge(w);fy=edge(h);}
+  const R=planes[0],G=grey?R:planes[1],B=grey?R:planes[2];
+  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){const a=A?A[i]:255*fx[x]*fy[y],k=a>0?255/a:0,o=i*4;d[o]=R[i]*k;d[o+1]=G[i]*k;d[o+2]=B[i]*k;d[o+3]=a;}}
+// one extended box blur along each row: a running sum over 2r+1 pixels plus `al` of the one beyond each end (none past the
+// edges); the middle of the row, where every pixel it reads is inside, runs without the edge tests
+function boxRows(src,dst,w,h,r,al){const inv=1/(2*r+1+2*al),x0=Math.min(w,r+1),x1=Math.max(x0,w-r-1);
+  for(let o=0,end=w*h;o<end;o+=w){let acc=0;for(let x=0;x<=r&&x<w;x++)acc+=src[o+x];
+    for(let x=0;x<w;x++){if(x===x0&&x<x1){for(let i=o+x0,e=o+x1;i<e;i++){const a=src[i+r+1];dst[i]=(acc+al*(src[i-r-1]+a))*inv;acc+=a-src[i-r];}x=x1-1;continue;}
+      const lo=x-r-1,hi=x+r+1;dst[o+x]=(acc+(lo>=0?al*src[o+lo]:0)+(hi<w?al*src[o+hi]:0))*inv;if(hi<w)acc+=src[o+hi];if(x-r>=0)acc-=src[o+x-r];}}}
+// the same down each column, a row at a time (one running sum per column) so it reads the picture in order
+function boxCols(src,dst,w,h,r,al){const inv=1/(2*r+1+2*al),acc=new Float64Array(w);
+  for(let y=0;y<=r&&y<h;y++)for(let x=0,o=y*w;x<w;x++)acc[x]+=src[o+x];
+  for(let y=0;y<h;y++){const o=y*w,hi=y+r+1<h?(y+r+1)*w:-1,lo=y-r-1>=0?(y-r-1)*w:-1,out=y-r>=0?(y-r)*w:-1;
+    if(lo>=0&&hi>=0)for(let x=0;x<w;x++){const a=src[hi+x];dst[o+x]=(acc[x]+al*(src[lo+x]+a))*inv;acc[x]+=a;}
+    else{for(let x=0;x<w;x++)dst[o+x]=(acc[x]+(lo>=0?al*src[lo+x]:0)+(hi>=0?al*src[hi+x]:0))*inv;if(hi>=0)for(let x=0;x<w;x++)acc[x]+=src[hi+x];}
+    if(out>=0)for(let x=0;x<w;x++)acc[x]-=src[out+x];}}
 function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep[0],rep[1]);}return t;}
 /* the simulation's own random numbers (netcode stage 2): one seeded generator, saved and restored with the state, so a re-run
    draws the same numbers (shot spread, feeder timing, hub exits, human player). Seeded differently on every page load, as before;
@@ -5262,8 +5311,8 @@ function diamondPlate(){if(diamondPlate.T)return diamondPlate.T;const N=512,n=14
   const M=16,L=document.createElement('canvas');L.width=L.height=N+2*M;const l=L.getContext('2d');
   for(const [blur,v] of [[4,90],[2,170],[0.8,255]]){l.clearRect(0,0,N+2*M,N+2*M);l.fillStyle=`rgb(${v},${v},${v})`;
     for(const [cx,cy,a] of cells)for(const ox of [-N,0,N])for(const oy of [-N,0,N])if(cx+ox>-st-M&&cx+ox<N+st+M&&cy+oy>-st-M&&cy+oy<N+st+M)bar(l,cx+ox+M,cy+oy+M,a,g=>g.fill());
-    h.filter='blur('+blur+'px)';h.drawImage(L,-M,-M);}
-  h.filter='none';const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
+    drawBlurred(h,L,blur,-M,-M);}
+  const hd=h.getImageData(0,0,N,N).data,ht=(x,y)=>hd[(((y+N)%N)*N+((x+N)%N))*4]/255;
   // colour: brushed sheet (fine horizontal streaks), bars a little brighter on top
   const C=mk(),g=C.getContext('2d');g.fillStyle='#b4b9bf';g.fillRect(0,0,N,N);
   for(let i=0;i<2600;i++){const v=150+Math.random()*80|0,y=Math.random()*N;g.fillStyle=`rgba(${v},${v+2},${v+6},${0.08+Math.random()*0.12})`;g.fillRect(Math.random()*N-40,y,40+Math.random()*160,1);}
@@ -5401,7 +5450,7 @@ function addTags(tags){const n=tags.length,cols=8,rows=Math.max(1,Math.ceil(n/co
 /* carpet ambient occlusion from the CAD obstacle map (soft dark halos at walls and field elements) */
 function carpetAOFromMap(){if(!FMAP.ready)return;const W2=1024,H2=512,c=document.createElement('canvas');c.width=W2;c.height=H2;const g=c.getContext('2d');const img=g.createImageData(W2,H2);
   for(let v=0;v<H2;v++)for(let u=0;u<W2;u++){const x=(u+0.5)/W2*L,y=(1-(v+0.5)/H2)*W;const blocked=gridAt(FMAP.minz,x,y,0)<600;const hb=bumpAt(x,y);const k=(v*W2+u)*4;const val=blocked?40:hb>0.01?190:255;img.data[k]=img.data[k+1]=img.data[k+2]=val;img.data[k+3]=255;}
-  g.putImageData(img,0,0);const c2=document.createElement('canvas');c2.width=W2;c2.height=H2;const g2=c2.getContext('2d');g2.filter='blur(9px)';g2.drawImage(c,0,0);g2.filter='none';g2.globalAlpha=0.5;g2.drawImage(c,0,0);
+  g.putImageData(img,0,0);const c2=document.createElement('canvas');c2.width=W2;c2.height=H2;const g2=c2.getContext('2d');drawBlurred(g2,c,9,0,0);g2.globalAlpha=0.5;g2.drawImage(c,0,0);
   const t=new THREE.CanvasTexture(c2);if(window.CARPET&&CARPET.material){CARPET.material.aoMap=t;CARPET.material.aoMapIntensity=1;CARPET.material.needsUpdate=true;}}
 /* alliance colour spill on the carpet (cheap stand-in for coloured bounce light) */
 function addSpill(){const tex=canvasTex(128,128,(g,w,h)=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
@@ -6383,7 +6432,10 @@ function syncBotMesh(bot,mesh){
   if(mesh.userData.front)mesh.userData.front.visible=S.frontMark;
   if(mesh.userData.rsl){const en=!battery.brown&&robotsEnabled()&&!paused;mesh.userData.rsl.emissiveIntensity=(!en||(simTime*2)%1<0.5)?1.2:0.03;}
 }
-let lastT=performance.now(),scrTick=0;
+/* scrTick, scrT: the arena screens (a second view of the field drawn into the screens) are redrawn every 4th frame (8th on Low)
+   and no sooner than 60 ms (120) after the last, the 15 (7.5) a second they get at 60 Hz: on a 120 Hz screen (MacBook Pro)
+   every 4th frame drew them twice as often */
+let lastT=performance.now(),scrTick=0,scrT=0;
 /* network stats panel (Settings, Network stats; online only). Measured: ping and route from the browser's own connection
    stats (selected candidate pair), bytes per second of the whole link (transport stats), messages on the fast lane, lost
    snapshots (gaps in their numbers), frame rate and the time each frame's work takes, corrections to this page's robot.
@@ -6472,7 +6524,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(mode==='gates')gateGroup.children.forEach((sub,i)=>{const on=i===gateState.i;sub.userData.line.material.opacity=on?0.95:0.25;sub.userData.sp.material.opacity=on?1:0.35;sub.userData.ar.visible=on;});
   // sound
   if(AC&&whineGain){let wsum=0,isum=0;for(const md of player.mods){wsum+=Math.abs(md.wr);isum+=Math.abs(md.I);}const rps=wsum/4/TAU;whine.frequency.setTargetAtTime(60+rps*5.5,AC.currentTime,0.03);whineGain.gain.setTargetAtTime(soundOn&&!paused?Math.min(0.06,0.004+rps*0.0004+isum*0.00008):0,AC.currentTime,0.05);}
-  pbrSync();arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible())updateBroadcast(dt*scrEvery);
+  pbrSync();arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&++scrTick>=scrEvery&&now-scrT>=scrEvery*15){scrTick=0;const el=now-scrT;scrT=now;if(screenVisible())updateBroadcast(Math.min(0.5,el/1000));}
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
   updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
@@ -6517,12 +6569,20 @@ function gfxApply(level){const P=GFX_P[level];if(!P)return;GFXL=level;let real=f
   if(real)applyRealistic();if(robot&&typeof refreshRobotShadows==='function')refreshRobotShadows();
   const pr=Math.min(QUAL.max,P.pr);if(QUAL.pr!==pr)applyPR(pr);pbrSync();if((S.gfx||'auto')==='auto')S._gfxAuto=level;saveS();}
 function adaptQuality(dt){if(!GFXL)gfxApply(gfxStart());const want=S.gfx||'auto';
-  if(want!=='auto'){if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
+  if(want!=='auto'){QUAL.check=null;if(GFXL!==want&&GFX_P[want])gfxApply(want);return;}
   if(!LD.done||performance.now()-LD.doneT<3000)return;
   if(menuOpen||pmOpen||!QUAL.drew){QUAL.acc=QUAL.n=QUAL.good=QUAL.bad=0;return;}   // only frames that drew the 3D view in play say how fast it draws (a new count after a menu)
   QUAL.acc+=dt;QUAL.n++;if(QUAL.acc<1)return;const fps=QUAL.n/QUAL.acc;QUAL.acc=0;QUAL.n=0;if(document.hidden)return;
   const now=performance.now(),i=GFX_ORDER.indexOf(GFXL),top=GFX_ORDER.indexOf(gfxCapped('high')),calm=now-(QUAL.changed||0)>3000;
-  if(fps<48){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
+  /* A drop that did not make the game at least 15 % faster (two seconds after it settled) is undone: the frame rate was
+     capped, not held back by the drawing. Chrome's Energy Saver (on battery, Macs included) holds pages at 30 frames a second,
+     and Auto went all the way down to Potato for nothing (and started there next time). Under such a cap (QUAL.cap) only a
+     frame rate well below it counts as slow; it is forgotten once the frame rate rises well above it (plugged in again). */
+  const ck=QUAL.check;if(ck&&calm){ck.s.push(fps);if(ck.s.length<2)return;QUAL.check=null;const after=(ck.s[0]+ck.s[1])/2;
+    if(after<ck.fps*1.15){QUAL.cap=Math.max(ck.fps,after);diagLog('gfx-cap','Auto graphics: '+GFX_NAME[GFXL]+' ran no faster ('+Math.round(ck.fps)+' → '+Math.round(after)+' FPS), back to '+GFX_NAME[ck.from]);
+      gfxApply(gfxCapped(ck.from));QUAL.changed=now;QUAL.bad=QUAL.good=0;return;}}
+  if(QUAL.cap&&fps>QUAL.cap*1.3)QUAL.cap=0;
+  if(fps<48&&!(QUAL.cap&&fps>=QUAL.cap*0.85)){QUAL.good=0;if(++QUAL.bad>=2&&i>0&&calm){if(QUAL.upT&&now-QUAL.upT<10000)QUAL.lock=true;QUAL.check={fps,from:GFXL,s:[]};gfxApply(GFX_ORDER[i-1]);QUAL.changed=now;QUAL.bad=0;}}
   else{QUAL.bad=0;if(fps>57){if(++QUAL.good>=8&&i<top&&!QUAL.lock&&calm){gfxApply(GFX_ORDER[i+1]);QUAL.upT=QUAL.changed=now;QUAL.good=0;}}else QUAL.good=0;}}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();if(typeof PP!=='undefined'&&PP)ppResize();}
 addEventListener('resize',resize);
@@ -6872,7 +6932,12 @@ if(window.ResizeObserver){let w0=0,h0=0,q=0;new ResizeObserver(es=>{const r=es[0
     setStart({y:yy,under:false});};
   cv.addEventListener('pointerdown',e=>{drag={warned:0};cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
   cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
-  cv.addEventListener('wheel',e=>{e.preventDefault();const c=startCfg();setStart({th:c.th+(e.deltaY>0?-5:5)});},{passive:false});
+  /* a mouse wheel turns the start 5° a notch; a trackpad turns it 5° per 40 px of scrolling (its swipe is dozens of small
+     wheel events, and taken as notches one flick spun the robot round several times). Notches: 50 px and more (Windows, Linux),
+     or Chrome on a Mac's whole multiples of 4.000244 px (the test Mapbox uses). */
+  let wAcc=0;cv.addEventListener('wheel',e=>{e.preventDefault();const d=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1);if(!d)return;
+    let n;if(Math.abs(d)>=50||Math.abs(d)%4.000244140625===0){wAcc=0;n=Math.sign(d);}else{wAcc+=d;n=Math.trunc(wAcc/40);wAcc-=n*40;}
+    if(n){const c=startCfg();setStart({th:c.th-5*n});}},{passive:false});
   addEventListener('resize',()=>{if(menuOpen)drawStart();});}
 if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)nav(sc);},0);}
 function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
@@ -8270,7 +8335,7 @@ function netLeave(quiet){netRoomStop();netOwnRestore();ONL.rbSlow=false;ONL.rbNo
    Every match played on this page (single player, splitscreen, or hosting a room) is recorded as the snapshots the host
    sends its joiners, 20 per second of match time: each robot's pose and mechanisms, the fuel (only the fuel that moved,
    with a full copy every 5 s), the clock and the score. The last 25 are kept in this browser (IndexedDB). FILE saves one
-   as a .dtreplay file (gzip), OPEN REPLAY FILE loads one, VIDEO plays it once and saves a .webm. Watching one plays the
+   as a .dtreplay file (gzip), OPEN REPLAY FILE loads one, VIDEO plays it once and saves a video (.webm; on a Mac an .mp4 where the browser can record one). Watching one plays the
    snapshots through the joiner's drawing code (netDraw) with no robot of your own. */
 const REC={on:false},REP={on:false},REP_KEEP=25,RB_N=31;
 function recTick(){
@@ -8388,9 +8453,14 @@ function repStop(toList){if(!REP.on)return;const back=REP.back||'replays';Object
 function repVideoStart(){const R=REP;
   if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('This browser cannot record video. Try Chrome or Edge.',true);$('repBar').hidden=false;return;}
   const cv=document.createElement('canvas');cv.width=1280;cv.height=720;R.vg=cv.getContext('2d');
-  const mt=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-  const rec=new MediaRecorder(cv.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:6e6}:undefined),parts=[],rep=R.rep;
-  rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};rec.onstop=()=>{if(rec._keep&&parts.length)repSaveAs(new Blob(parts,{type:'video/webm'}),repName(rep,'webm'));};
+  /* WebM, as before; on a Mac an H.264 MP4 first (Chrome 126 and later record one), which QuickTime, Photos and iMovie open
+     (none of them plays WebM). Plain MP4 last: what Safari before 18.4 records (it was saved under a .webm name). */
+  const H264=['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1.4d0028','video/mp4;codecs=avc1.42001f','video/mp4;codecs=avc1'],WEBM=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  const mt=(IS_MAC?[...H264,...WEBM]:[...WEBM,...H264]).concat('video/mp4').find(t=>MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(cv.captureStream(30),mt?{mimeType:mt,videoBitsPerSecond:6e6}:{videoBitsPerSecond:6e6}),parts=[],rep=R.rep;R.videoType=mt||'';
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
+  rec.onstop=()=>{if(!rec._keep||!parts.length)return;const type=((parts[0].type||rec.mimeType||mt||'video/webm').split(';')[0]),mp4=/mp4/.test(type);
+    repSaveAs(new Blob(parts,{type:mp4?'video/mp4':'video/webm'}),repName(rep,mp4?'mp4':'webm'));};
   rec.start(1000);R.video=rec;$('repRec').hidden=false;toast('Recording the replay as a video. It saves when the match ends; Esc stops without saving.');}
 function repVideoFrame(){const g=REP.vg;if(!g)return;const W2=1280,H2=720,src=renderer.domElement,sc=Math.max(W2/src.width,H2/src.height),dw=src.width*sc,dh=src.height*sc;
   g.drawImage(src,(W2-dw)/2,(H2-dh)/2,dw,dh);

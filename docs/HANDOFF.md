@@ -1,3 +1,26 @@
+> **November 28, Macs (Claude):** the drivers use Chrome or Ghost Browser (Chromium) on MacBooks. tests/macos.mjs emulates a
+Mac in Chromium (navigator.platform 'MacIntel', 2 pixels per point); the same checks on the previous build (d5b0442) showed
+each problem. (1) macOS sends no keyup for a key let go while Cmd is held: W stayed pressed. cmdUp() (keyup of Meta) lets go
+of every held key except Shift/Alt/Ctrl still held and mouse buttons, with netDigitalEdge for each; a key still held
+returns with its auto-repeat (the keydown handler adds repeats before its e.repeat return). (2) Cmd + a key is ignored as
+game input unless MetaLeft/MetaRight is bound (Cmd+F reset the heading, Cmd+C changed the view). (3) html,body
+overscroll-behavior:none (Chrome's two-finger swipe back left the game; there are no history entries), and in play a
+non-passive wheel listener cancels Ctrl+wheel (trackpad pinch) and mostly-sideways wheels unless over the menu or a
+control. (4) #startMap wheel: 5° per notch (>=50 px, or a whole multiple of 4.000244 px, Chrome on a Mac's mouse wheel,
+Mapbox's test), else 5° per 40 px accumulated (60 trackpad events of 3 px turned it 300°). (5) Replay video: IS_MAC puts
+H.264 MP4 types first (Chrome 126+; QuickTime/Photos/iMovie do not play WebM), elsewhere WebM first as before; plain
+'video/mp4' last (Safari before 18.4 records only that and it was saved as .webm); the file is named from the recorded
+type. (6) adaptQuality: a drop that is not 15 % faster over two 1-s samples after it settles is undone and QUAL.cap set
+(Chrome Energy Saver holds 30 FPS on battery: Auto went High->Potato and remembered it); under a cap only < 0.85 cap is
+slow; the cap is forgotten above 1.3 cap. (7) Arena screens: every 4th frame and >= 60 ms (8th, 120 ms on Low) since the
+last, so 120 Hz does 15/s like 60 Hz (it was 30; 3.7 ms CPU each here). Shadow-map refresh stays per frame count (cheap
+on real GPUs; changing its cadence would change the picture). (8) Safari has no ctx.filter: drawBlurred() makes the
+Gaussian in script (three extended box blurs, premultiplied, transparent edges); the tread plate's normal map is within
+mean 1.8/255 of Chrome's (it was 9.7 off), 60-100 ms extra load in WebKit here; Chrome still uses its filter. (9) Mac key
+names (Option, Cmd, Return, Delete; elsewhere MetaLeft shows L-Win). WebKit (Playwright 26.6) loads and plays the site
+with no errors. Not done: a frame-rate limit option for 120 Hz (owner's call), Safari-only CSS prefixes (not needed for
+Chrome).
+
 > **November 27 (later), lighter loading and real shadows (Claude):** (1) diamondPlate() blurred its 768 bars one canvas
 filter pass at a time (1.6 s of frozen loading screen here): one layer per pass with a 16 px wrap margin, 25 ms, the same
 texture within 3 of 255 (tests/loadwork.mjs). (2) First visit 11.2 MB -> 6.6 MB (local, community list stubbed): fonts as
