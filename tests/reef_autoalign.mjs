@@ -10,7 +10,11 @@
 //   pose's kinematic standoff scores at +/- 2 cm too; no level and then L4 while holding scores;
 // - releasing gives the sticks back at once; the sticks are ignored while held; disabled, a menu or Settings open: no
 //   drive; a rollback (a snapshot taken mid-hold, loaded and run again) and a run repeated from a save end bit for bit the
-//   same; the red alliance too; Q / E and LB / RB on 2910 and 9128, a 10 ms tap of Q is ignored, rebinding moves it.
+//   same; the red alliance too; Q / E and LB / RB on 2910 and 9128, a 10 ms tap of Q is ignored, rebinding moves it;
+// - Settings / pause stop it through the input only (pollInput zeroes stick.rb): a driver's stick.rb set directly (a remote
+//   driver) still aligns with them open (AA8);
+// - the braking calibration is pure (the same table during a battery sag, live state bit for bit untouched: AA6), runs after
+//   a reset when the page is idle, not in the step, and not at all for a tank drive (AA7).
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
 const R = {};
@@ -52,7 +56,15 @@ const runRobot = async (robot, alliance = 'blue') => {
   await page.evaluate(SETUP);
   const r = await page.evaluate(({ robot, alliance }) => { const H = window.__R, B = H.B, out = {}, mech = !!RP.ss;
     // the calibration (once per robot, at load): its numbers and its cost, measured again here with the cache cleared
-    { const k = Object.keys(REEF_AA_CAL); for (const x of k) delete REEF_AA_CAL[x]; const t0 = performance.now(), C = reefAlignCal(); out.cal = { ms: +(performance.now() - t0).toFixed(1), steps: C.steps, vtop: +C.vtop.toFixed(3), tau: +C.tau.toFixed(4), acc0: +C.acc0.toFixed(2), dec: +C.dec.toFixed(2), stop1: +C.tab[20].toFixed(3), T: +reefAlignT(C).toFixed(4) }; }
+    // (stop1: the stopping distance from 1 m/s, or from the top speed on a robot slower than that)
+    const clr = () => { for (const x of Object.keys(REEF_AA_CAL)) delete REEF_AA_CAL[x]; };
+    { clr(); const t0 = performance.now(), C = reefAlignCal(); out.cal = { ms: +(performance.now() - t0).toFixed(1), steps: C.steps, vtop: +C.vtop.toFixed(3), tau: +C.tau.toFixed(4), acc0: +C.acc0.toFixed(2), dec: +C.dec.toFixed(2), stop1: +C.tab[Math.min(20, C.tab.length - 1)].toFixed(3), T: +reefAlignT(C).toFixed(4) }; }
+    // the calibration is pure (AA6): run during a battery sag it gives the same table as on a full battery, and it leaves the
+    // live state bit for bit as it was (robot, battery, pieces and their RNG seed, robot state, settings, the tick)
+    { const snap = () => JSON.stringify({ p: player, b: battery, r: REEFP, rs: RS, s: S, t: tick, st: stick });
+      const b0 = Object.assign({}, battery); battery.V = 9.3; battery.Isum = 120; clr(); const s0 = snap(), C1 = reefAlignCal(), s1 = snap();
+      Object.assign(battery, b0); clr(); const C2 = reefAlignCal(), same = (a, b) => a.tab.length === b.tab.length && a.tab.every((v, i) => v === b.tab[i]) && ['vcap', 'vtop', 'tau', 'acc0', 'dec', 'r', 'steps'].every(k => a[k] === b[k]);
+      out.calPure = { state: s0 === s1, sag: same(C1, C2), V: battery.V === b0.V }; }
     // 1. start poses near every face, both buttons, various headings (red: fewer)
     out.poses = []; const hs = [0, 90, 180, -135, 45, -60];
     for (let fi = 0; fi < 6; fi += alliance === 'red' ? 2 : 1) for (const [k, bit] of [[0, B.ALIGNL], [1, B.ALIGNR]]) { const dist = 2 + 0.5 * ((fi + k) % 3), lat = k ? 0.4 : -0.4, th = hs[(fi * 2 + k) % 6];
@@ -80,6 +92,11 @@ const runRobot = async (robot, alliance = 'blue') => {
     { if (mech) H.stow(); H.at(3, 2.2, 0, 0); CDOWN.t = 1; const x0 = player.x, y0 = player.y; H.hold = B.ALIGNL; H.run(0.6); H.hold = 0; CDOWN.t = 0; out.disabled = +Math.hypot(player.x - x0, player.y - y0).toFixed(4); H.tick(); }
     { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openSettings('keyboard'); const x0 = player.x; H.run(0.6); out.settings = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closeSettings(); H.run(0.3); out.settings.after = RS.aa.on; H.hold = 0; H.tick(); }
     { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openPause(); const x0 = player.x; H.run(0.6); out.pause = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closePause(); if (!paused) togglePause(); H.hold = 0; H.tick(); }
+    // 5b. that comes from this screen's input only (AA8): the aligner runs for every driver (split screen, a host's remote
+    // drivers, whose stick.rb comes from the network), so with Settings or the pause menu open here a driver's held align
+    // button still drives that driver's robot
+    { H.at(3, 2.2, 0, 0); const r1 = s => { s(); stick.rb = B.ALIGNL; reefAlign(0.02); const o = { on: RS.aa.on, req: player.req.type }; stick.rb = 0; reefAlign(0.02); return o; };
+      out.remote = { settings: r1(() => openSettings('keyboard')) }; closeSettings(); out.remote.pause = r1(() => openPause()); closePause(); if (!paused) togglePause(); H.tick(); }
     // 6. deterministic: a save, the same align run twice from it; and a rollback: a snapshot taken mid-hold, loaded, run on
     { if (mech) H.stow(); H.at(4, 2.7, -0.2, 120); H.tick(); const s0 = simSave(); const run = () => { simLoad(s0); const a = H.align(B.ALIGNR, 3, 3); H.letGo(); return [player.x, player.y, player.th, a.t]; };
       const a = run(), b = run(); out.det = a.every((v, i) => v === b[i]);
@@ -117,6 +134,13 @@ const runRobot = async (robot, alliance = 'blue') => {
       const brs = REEF.vol.br.filter(b => b.al === H.al && b.face === 0 && b.lvl === 2), want = brs.find(b => b.letter === H.lr(0, 2)[1]), lat = Math.abs((player.x - want.seat[0]) * -T.ny + (player.y - want.seat[1]) * T.nx);
       out.flush = { t: a.t, gap: +off.toFixed(4), lat: +lat.toFixed(4), hit: a.hit, minGap: a.minGap, over: a.over }; H.letGo(); }
     return out; }, { robot, alliance });
+  // the calibration runs outside the 50 Hz step (AA7): a reset only asks for it, it is there once the page is idle; a tank
+  // drive (no auto-align) never runs it
+  r.lazy = await page.evaluate(async () => { const wait = ms => new Promise(f => setTimeout(f, ms)), clr = () => { for (const x of Object.keys(REEF_AA_CAL)) delete REEF_AA_CAL[x]; };
+    await wait(1200); clr(); reefSSReset(); const o = { atReset: Object.keys(REEF_AA_CAL).length }; await wait(1500); o.later = !!REEF_AA_CAL[reefAlignKey()];
+    const d0 = window.dtOf; window.dtOf = b => Object.assign(Object.create(d0(b)), { tank: true });
+    try { clr(); o.tankCal = reefAlignCal(); reefSSReset(); await wait(1500); o.tankCached = Object.keys(REEF_AA_CAL).length; stick.rb = window.__R.B.ALIGNL; reefAlign(0.02); o.tankOn = RS.aa.on; stick.rb = 0; }
+    finally { window.dtOf = d0; } return o; });
   // 8. the keys: Q / E, LB / RB, a tap ignored (2910 and 9128); rebinding (2910)
   if (alliance === 'blue' && robot !== 'mk5n') {
     r.keys = await page.evaluate(KEYS);
@@ -142,6 +166,9 @@ for (const [robot, r] of Object.entries(R)) {
   ok(r.stick.t !== null && r.stick.d < 0.01 && r.stick.he < 1, `${robot} sticks ignored while aligning ${JSON.stringify(r.stick)}`);
   ok(r.disabled < 1e-3, `${robot} disabled: does not move ${r.disabled}`);
   ok(r.settings.moved < 1e-3 && r.settings.on === 0 && r.settings.after > 0 && r.pause.moved < 1e-3 && r.pause.on === 0, `${robot} Settings / pause menu open: no drive, resumes after ${JSON.stringify([r.settings, r.pause])}`);
+  ok(r.calPure.state && r.calPure.sag && r.calPure.V, `${robot} calibration: the same table during a battery sag, live state untouched ${JSON.stringify(r.calPure)}`);
+  ok(r.lazy.atReset === 0 && r.lazy.later && r.lazy.tankCal === null && r.lazy.tankCached === 0 && r.lazy.tankOn === 0, `${robot} calibration after a reset, outside the step; none for a tank drive ${JSON.stringify(r.lazy)}`);
+  if (r.remote) ok(r.remote.settings.on === 1 && r.remote.settings.req === 'auto' && r.remote.pause.on === 1 && r.remote.pause.req === 'auto', `${robot} a driver's held align (stick.rb) still aligns with Settings / pause open on this screen ${JSON.stringify(r.remote)}`);
   ok(r.det && r.rollback, `${robot} deterministic (save / load) and rollback mid-hold ${JSON.stringify([r.det, r.rollback])}`);
   if (r.score) for (const [k, s] of Object.entries(r.score)) ok(s.t !== null && s.st === 'scored' && s.br === s.want && s.lvl === +k[1] && !s.hit, `${robot} ${k}: aligned (no contact) and scored on ${s.want} ${JSON.stringify(s)}`);
   if (r.defThenL4) ok(r.defThenL4.a0.t !== null && r.defThenL4.st === 'scored' && r.defThenL4.lvl === 4 && r.defThenL4.br === r.defThenL4.want, `${robot} no level, then L4 while holding: scores ${JSON.stringify(r.defThenL4)}`);

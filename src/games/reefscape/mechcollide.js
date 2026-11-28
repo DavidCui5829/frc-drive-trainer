@@ -115,7 +115,11 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
   // prisms near the robot
   let nn=0;for(let v=0;v<P.length;v++)if(reefMCSd(P[v].h,b.x,b.y)<=reach)M.near[nn++]=v;
   for(let q=0;q<nn;q++){const v=M.near[q],V=P[v],h=V.h,z0=V.z0,z1=V.z1;
-    for(let i=0;i<Lk.length;i++){const l=Lk[i];if((mode===0&&l.push)||(l.ee&&((V.proc&&V.al===eeProc)||(V.sta&&V.al===eeSta)||(eeL1&&V.reef))))continue;const o=S[i],sl=l.push?v+M.n:v;
+    // MC17: the L1 exclusion (MC15) covers the own alliance's REEF base through the face the robot is at only (the side of
+    // the hexagon whose plane it is furthest outside of): an end-effector point inside the base counts unless that face is
+    // its nearest side, and the other alliance's REEF counts in full
+    let l1f=-1;if(eeL1&&V.reef&&V.al===own){let m=-1e9;for(let e=0;e<h.length;e+=3){const d=h[e]*b.x+h[e+1]*b.y-h[e+2];if(d>m){m=d;l1f=e;}}}
+    for(let i=0;i<Lk.length;i++){const l=Lk[i];if((mode===0&&l.push)||(l.ee&&((V.proc&&V.al===eeProc)||(V.sta&&V.al===eeSta))))continue;const o=S[i],sl=l.push?v+M.n:v,l1=l.ee?l1f:-1;
       if(o[2]+o[5]<=z0||o[2]-o[5]>=z1)continue;
       let sep=false;for(let e=0;e<h.length;e+=3){const nx=h[e],ny=h[e+1],pp=nx*c+ny*s,qq=-nx*s+ny*c;   // the box wholly outside one side: no contact
         if(nx*o[0]+ny*o[1]-h[e+2]>o[3]*(pp<0?-pp:pp)+o[4]*(qq<0?-qq:qq)){sep=true;break;}}
@@ -124,7 +128,7 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
       if(Wk[i]!==tag){Wk[i]=tag;const f=F[l.f],ox=f[0],oz=f[1],fc=f[2],fs=f[3],p=l.p;   // the link's points in field coordinates, once a check
         for(let k=0;k<p.length;k+=3){const X=ox+p[k]*fc-p[k+1]*fs,Y=p[k+2];w[k]=b.x+X*c-Y*s;w[k+1]=b.y+X*s+Y*c;w[k+2]=oz+p[k]*fs+p[k+1]*fc+lift;}}
       for(let k=0;k<w.length;k+=3){const Z=w[k+2];if(Z<=z0||Z>=z1)continue;const x=w[k],y=w[k+1];
-        let m=-1e9,mi=0;for(let e=0;e<h.length;e+=3){const d=h[e]*x+h[e+1]*y-h[e+2];if(d>m){m=d;mi=e;}}if(m>=0)continue;
+        let m=-1e9,mi=0;for(let e=0;e<h.length;e+=3){const d=h[e]*x+h[e+1]*y-h[e+2];if(d>m){m=d;mi=e;}}if(m>=0||mi===l1)continue;
         if(mode===1){let me=-1e9,ei=-1;for(let e=0;e<h.length;e+=3){if(h[e]*b.x+h[e+1]*b.y-h[e+2]<=0)continue;const d=h[e]*x+h[e+1]*y-h[e+2];if(d>me){me=d;ei=e;}}
           if(ei>=0){m=me;mi=ei;}}   // driving: out through the side the robot is on (it came in there), not the nearest (MC6)
         const hd=-m,vd=Z-z0<z1-Z?Z-z0:z1-Z;let d;
@@ -220,7 +224,7 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
     if(hits||m.na||m.npl){let na=0,npl=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
       for(let v=0;v<2*M.n;v++){const d=D[v],a=m.al[v];
         if(jump){m.al[v]=d;m.pl[v]=d;}
-        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
+        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef&&M.P[v].al===own))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
         else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v],sn=v<M.P.length||(v>=M.n&&v<M.n+M.P.length)?M.sn[v]:0;impulseStatic(b,sn>1?M.sx[v]/sn:M.px[v],sn>1?M.sy[v]/sn:M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
           if(e>REEF_MC_PUSH){const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}   // and while some is left, no speed into it at all (a spin cannot outrun the cap, MC14)
         else if(d<a)m.al[v]=d;

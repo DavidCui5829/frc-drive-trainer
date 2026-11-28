@@ -47,6 +47,13 @@ function reefSpawnPieces(){
 function reefAtStation(s,p){const dx=p.x-s.x,dy=p.y-s.y,a=dx*s.ix+dy*s.iy-STATION_BOX.out,b=-dx*s.iy+dy*s.ix;return p.z<0.4&&Math.abs(a)<=STATION_BOX.depth/2&&Math.abs(b)<=STATION_BOX.width/2;}
 function reefStationCount(s){let n=0;for(const p of REEFP.pieces)if(p.t==='coral'&&p.st!=='held'&&p.st!=='scored'&&p.st!=='scoredHidden'&&reefAtStation(s,p))n++;return n;}
 function reefBots(){if(SPLIT)return SPLIT.c.filter(c=>!c.ghost).map(c=>c.player);const a=[player];if(defOn)a.push(defender);return a;}
+/* the body height (the top of the frame box that pieces meet and land on) of robot b from its own profile (G11): in split
+   screen or an online room each driver's context has its own RP; the defender has no profile and is the sim's drive-base
+   dummy (0.5 m, as the REBUILT piece code takes it). bodyHeight() reads RP, so the bot's profile is swapped in for the call. */
+function reefBotTop(b){let P=null;
+  if(SPLIT){for(const c of SPLIT.c)if(c.player===b){P=c.RP;break;}}else if(b===player)P=RP;
+  if(!P)return 0.5;if(P===RP)return Math.max(0.3,bodyHeight());
+  const s=RP;let h;try{RP=P;h=bodyHeight();}finally{RP=s;}return Math.max(0.3,h);}
 // sample spheres of a piece: ALGAE one, CORAL lying three along its axis, CORAL upright one (tall)
 function pieceSamples(p,out){out.length=0;
   if(p.t==='algae'){out.push(p.x,p.y,p.z,ALGAE_R);return out;}
@@ -81,11 +88,15 @@ function collideReefPinned(b){const Q=REEF_PINNED;for(let k=0;k<Q.length;k+=4){c
    ran down through the robot). It bounces like on the carpet and its velocity relaxes toward the robot's surface velocity
    there (friction: CORAL_SLIDE, the ALGAE rolls), so it rides along and slides or rolls off the edge. It stays 'air': with
    nothing under it, it falls again; one pushed down up to REEF_TOP_TOL into the top by a piece landing on it stays on it.
-   True if it landed (no side contact with this robot this step). */
+   True if it landed (no side contact with this robot this step). G12: it is held up only with its centre (the centroid of
+   its samples) over the frame footprint, else it tips or slides off the edge (the side contact pushes it out); the 3 cm
+   tolerance applies only to a piece that rested on a robot top the step before (p.otT: the piece clock then) and is not
+   rising, so an ALGAE thrown sideways at bumper-top height bounces off the side instead of being lifted onto the top. */
 const REEF_TOP_TOL=0.03;   // a piece resting on the top that another one landing on it pushed down (piece pass) is still on it
-function reefOnBotTop(b,p,S2,top,dt){const half=pieceHalf(p),zb=p.z-half;if(zb>=top||zb-p.vz*dt<top-REEF_TOP_TOL)return false;
-  let over=false;for(let k=0;k<S2.length&&!over;k+=4)over=!!circleVsBot(b,S2[k],S2[k+1],S2[k+3]);if(!over)return false;
-  p.z=top+half;if(p.vz<0)p.vz=p.vz<-PIECE_BOUNCE_MIN?-p.vz*(p.t==='algae'?ALGAE_E:CORAL_E):0;
+function reefOnBotTop(b,p,S2,top,dt){const half=pieceHalf(p),zb=p.z-half;if(zb>=top)return false;
+  const rest=p.otT!=null&&p.otT>=REEFP.t-1.5*dt&&p.vz<=0;if(zb-p.vz*dt<(rest?top-REEF_TOP_TOL:top))return false;   // its bottom at the start of the step
+  const dx=p.x-b.x,dy=p.y-b.y,c=Math.cos(b.th),s=Math.sin(b.th),lx=dx*c+dy*s,ly=-dx*s+dy*c;if(lx>b.hx||lx<-b.hx||ly>b.hy||ly<-b.hy)return false;
+  p.z=top+half;p.otT=REEFP.t;if(p.vz<0)p.vz=p.vz<-PIECE_BOUNCE_MIN?-p.vz*(p.t==='algae'?ALGAE_E:CORAL_E):0;
   const bvx=b.vx-b.w*(p.y-b.y),bvy=b.vy+b.w*(p.x-b.x),rx=p.vx-bvx,ry=p.vy-bvy,rv=Math.sqrt(rx*rx+ry*ry),dv=(p.t==='algae'?ALGAE_ROLL:CORAL_SLIDE)*dt;
   if(rv<=dv){p.vx=bvx;p.vy=bvy;}else{const k=dv/rv;p.vx-=rx*k;p.vy-=ry*k;}
   return true;}
@@ -156,7 +167,7 @@ function reefStep(dt){
     const lim=0.02+r;if(p.x<lim){p.x=lim;p.vx=Math.abs(p.vx)*e;}if(p.x>L-lim){p.x=L-lim;p.vx=-Math.abs(p.vx)*e;}if(p.y<lim){p.y=lim;p.vy=Math.abs(p.vy)*e;}if(p.y>W-lim){p.y=W-lim;p.vy=-Math.abs(p.vy)*e;}
   }
   // robots push pieces (bumpers and frame, up to the robot's body height)
-  for(const b of bots){if(!b||b.x<-20)continue;const top=Math.max(0.3,bodyHeight()),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
+  for(const b of bots){if(!b||b.x<-20)continue;const top=reefBotTop(b),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
     for(const p of P){if(p.st==='reef'||p.st==='held'||(p.st==='air'&&p.bt>=0)||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
       const S2=pieceSamples(p,_ps);
       if(p.st==='air'&&reefOnBotTop(b,p,S2,top,dt))continue;   // coming down onto the robot: it lands on its top, not in its frame
@@ -165,7 +176,10 @@ function reefStep(dt){
       for(let k=0;k<S2.length;k+=4){const zc=S2[k+2],r0=S2[k+3];if(zc-r0>=top)continue;const r=zc>top?Math.sqrt(r0*r0-(zc-top)*(zc-top)):r0;const h=circleVsBot(b,S2[k],S2[k+1],r);if(h&&(!hit||h.pen>hit.pen))hit=h;}
       let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
       if(!hit)continue;
-      if(p.st==='perch')p.st='air';   // the bumper meets the ALGAE on a CORAL MARK before the CORAL under it (3.5 times as wide): knocked off
+      // the bumper meets the ALGAE on a CORAL MARK before the CORAL under it (3.5 times as wide): knocked off. 9128's deployed
+      // intake (soft) does not knock it off: its star wheels hold it on the mark until the gripper takes it (mark algae
+      // forward, the arm reaching over the intake) or the bumper comes up to it (G10)
+      if(p.st==='perch'){if(soft)continue;p.st='air';}
       const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
       const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
       if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}

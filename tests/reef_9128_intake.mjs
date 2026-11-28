@@ -15,6 +15,8 @@
 //   nothing (the coral stays in the gripper instead of being let go inside the body);
 // - the bumpers on blue are luq's dark navy 0x021835 with the CAD's own "9128" lettering; red stays the alliance red and a
 //   REBUILT robot carrying bumperHex keeps the alliance blue.
+// - front mark algae (stackAlgaeF) driven into a CORAL MARK: the deployed intake meets the algae first and does not knock
+//   it off; the gripper takes it, the coral stays standing (G10);
 //   node tests/reef_9128_intake.mjs dist
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
@@ -138,6 +140,18 @@ const R = await page.evaluate(() => {
     o.net = []; for (const dd of [0.85, 0.95, 1.05]) for (const da of [-0.15, 0, 0.15]) { restore(true); reefSSReset(); const N = V.net.blue; player.x = L / 2 - dd; player.y = (N.y0 + N.y1) / 2; player.th = Math.PI + da; H.still(); H.run(0.2);
       const ai = reefGive('algae'); H.press(B.L4); H.waitU(2); H.run(0.2); const E = reefHoldPose(player, RS.ss, null, {}); H.place(); let t = 0; while (P[ai].st !== 'scored' && t < 2) { H.tick(); t += 0.02; }
       o.net.push({ d: dd, a: da, st: P[ai].st, t: r3(t), centre: r3(E.z), bottom: r3(E.z - ALGAE_R), netTop: r3(N.z1) }); } }
+  // ---- mark algae forward (stackAlgaeF: the arm reaches over the deployed intake, fold.keepDown), front first into a CORAL
+  // MARK: at 0.5 m/s right after Mark Algae + Intake (the intake meets the algae before the arm is there) and at 1 m/s with
+  // the arm there; the gripper takes the algae off the coral, which stays standing, and the intake never knocks it off (G10) ----
+  out.mark = []; for (const [v, wait] of [[0.5, false], [1, true]]) { restore(true); reefSSReset();
+    const ai = P.findIndex(p => p.t === 'algae' && p.st === 'perch'), a = P[ai], ci = P.findIndex(q => q.t === 'coral' && q.st === 'stand' && Math.abs(q.x - a.x) < 1e-6 && Math.abs(q.y - a.y) < 1e-6); a.on = P[ci];
+    for (let i = 0; i < P.length; i++) if (i !== ai && i !== ci) P[i].st = 'scoredHidden'; reefPiecesDirty();
+    player.x = a.x + 1.3; player.y = a.y; player.th = Math.PI; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 });
+    H.press(B.STOW); H.waitU(3); if (RS.ss.mode !== 'algae') H.press(B.MODE); H.press(B.L1); H.intake(true); if (wait) { H.waitU(3); H.run(0.3); }
+    let t = 0, got = -1, off = -1, touch = -1; const sm = [];
+    for (let i = 0; i < 4000 * 2; i++) { player.vx = -v; player.vy = 0; player.w = 0; __sim.step(); t += 1 / 4000;
+      if (a.st === 'perch' && touch < 0 && reefIntakeHit(player, a, pieceSamples(a, sm))) touch = t; if (off < 0 && a.st !== 'perch' && a.st !== 'held') off = t; if (RS.ss.ha === ai) { got = t; break; } }
+    H.intake(false); H.still(); out.mark.push({ v, wait, pose: RS.ss.pose, touch: r3(touch), got: r3(got), off: r3(off), coral: P[ci].st }); H.stash('ha'); window.__ap = null; }
   return out; });
 const b = R.bumper; // (the page stores colours in linear space; read back in sRGB they may round one step: 01/02)
 const near = (h, w) => [0, 2, 4].every(k => Math.abs(parseInt(h.slice(k, k + 2), 16) - parseInt(w.slice(k, k + 2), 16)) <= 1);
@@ -171,6 +185,8 @@ ok(A.high.got && A.low.got, 'reef high and low algae taken ' + JSON.stringify([A
 ok(A.proc.st === 'scoredHidden' && A.proc.release > 0 && A.proc.maxStep <= 0.03, 'processor: scores, the algae never moves more than 3 cm in a step (carry -> processor pose -> release) ' + JSON.stringify(A.proc));
 // (the CAD's own check: the ball bottom 2.269 m over its net top 2.239 m; the field's net box top is 2.442 m: the ball centre is over it)
 for (const n of A.net) ok(n.st === 'scored' && n.bottom >= 2.239 && n.centre >= n.netTop, 'net from ' + n.d + ' m, heading off by ' + n.a + ' rad: scores, the ball where the CAD has it (bottom over the CAD net top, centre over the field net box) ' + JSON.stringify(n));
+for (const m of R.mark) ok(m.pose === 'stackAlgaeF' && m.got > 0 && m.off < 0 && m.coral === 'stand' && (m.wait || (m.touch > 0 && m.touch < m.got)),
+  `9128 front mark algae at ${m.v} m/s${m.wait ? ' (arm there)' : ' (the intake meets it first)'}: taken off the CORAL MARK, never knocked off, the coral still standing ${JSON.stringify(m)}`);
 const io = R.intakeOff; ok(io.minX >= io.bumper - 0.012 && io.endX <= io.bumper + 0.03 && io.rollerMaxDeg > 0 && !io.held && io.st !== 'held', 'Intake off: a lying coral passes under the floating roller and stops at the bumper ' + JSON.stringify(io));
 const pz = R.placeRest; ok(pz.rest === 'cradle' && pz.pose === 'cradle' && pz.held && pz.sp === 'stow' && pz.insideSteps === 0, 'Place at rest with a coral does nothing: it stays in the gripper (not let go inside the body) ' + JSON.stringify(pz));
 // red alliance and a REBUILT robot (a second and third page)

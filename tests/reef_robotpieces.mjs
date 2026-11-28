@@ -3,7 +3,9 @@
 // path, along it, standing, and an algae, from all four sides (and corner first), centred and off centre, in the open and
 // against a wall, no piece ever gets inside the robot's footprint (a sample sphere's centre inside the chassis box, below the
 // body height) and none passes through it; a coral fed in between the bumper and a second coral is not squeezed in either.
-// Pieces the robot takes (held) are skipped: Intake is off throughout.
+// Pieces the robot takes (held) are skipped: Intake is off throughout. Landing on the top: only with the piece's centre over
+// the footprint, an algae thrown at the side just under the top bounces off (G12); two robots each with their own body
+// height (G11).
 //   node tests/reef_robotpieces.mjs dist
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
@@ -96,6 +98,25 @@ for (const key of ['2910r', '9128r', 'mk5n']) {
         window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.still();
         out.reef.push({ what, off, vMax: +vMax.toFixed(2), wMax: +wMax.toFixed(3), wAt, dec: +dec.toFixed(0), closest: +dmin.toFixed(3), contact, wholeRun: { wMax: +wAll.toFixed(3), dec: +decAll.toFixed(0) } }); }
       window.__ap = null; }
+    // G12: support on the top needs the piece's centre over the footprint: an ALGAE dropped with its centre 5 cm past the
+    // front bumper (its ball over the top) does not stay on the edge, it ends on the carpet in front; an ALGAE thrown at the
+    // robot's side with its bottom 2 cm under the top (a robot top a piece could reach within the old 3 cm tolerance) is not
+    // lifted onto the top, it bounces off the side
+    { empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const pa = Object.assign(mk('algae', X0 + player.hx + 0.05, Y0, 0), { st: 'air', z: 1.0 }); P.push(pa); reefPiecesDirty();
+      let maxRest = 0, rt = REEFP.t; for (let i = 0; i < 4000 * 1.5; i++) { __sim.step(); if (REEFP.t === rt) continue; rt = REEFP.t; if (Math.abs(pa.z - (top() + ALGAE_R)) < 1e-9) maxRest++; }
+      out.edge = { z: +pa.z.toFixed(3), st: pa.st, ahead: +(pa.x - player.x - player.hx).toFixed(3), restSteps: maxRest };
+      empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const z0 = top() - 0.02 + ALGAE_R, pt = Object.assign(mk('algae', X0, Y0 + player.hy + ALGAE_R + 0.03, 0), { st: 'air', z: z0, vy: -4 }); P.push(pt); reefPiecesDirty();
+      let zMax = z0; for (let i = 0; i < 4000 * 0.1; i++) { __sim.step(); zMax = Math.max(zMax, pt.z); }
+      out.side = { z0: +z0.toFixed(4), zMax: +zMax.toFixed(4), vy: +pt.vy.toFixed(2), off: +(pt.y - player.y - player.hy).toFixed(3) }; }
+    // G11: two robots with their own body heights (2910 0.476 m, 9128 0.40 m) in one field (split screen, the pieces' step
+    // run directly with both drivers' contexts; their superstructures not stepped): a coral dropped on each lands on that
+    // robot's own top
+    { empty(); const P1 = ROBOTS['2910r'], P2 = ROBOTS['9128r'], hOf = Q => { const s = RP; RP = Q; const h = bodyHeight(); RP = s; return h; };
+      const b1 = player, b2 = makeBot(true); sizeBot(b2); placeBot(b1, X0, Y0, 0); H.still(); b2.x = X0; b2.y = Y0 + 2.0; b2.th = 0; b2.vx = b2.vy = b2.w = 0;
+      const c1 = Object.assign(mk('coral', b1.x, b1.y, Math.PI / 2), { st: 'air', z: 0.9 }), c2 = Object.assign(mk('coral', b2.x, b2.y, Math.PI / 2), { st: 'air', z: 0.9 }); P.push(c1, c2); reefPiecesDirty();
+      const sp = SPLIT, ss = window.reefSSPhysAll; SPLIT = { c: [{ player: b1, RP: P1 }, { player: b2, RP: P2 }] }; window.reefSSPhysAll = () => { REEF_IBOTS.length = 0; };
+      let tops; try { tops = [reefBotTop(b1), reefBotTop(b2)]; for (let i = 0; i < 250; i++) reefStep(0.004); } finally { SPLIT = sp; window.reefSSPhysAll = ss; }
+      out.two = { h: [hOf(P1), hOf(P2)], tops, z: [+(c1.z - CORAL_R).toFixed(4), +(c2.z - CORAL_R).toFixed(4)], st: [c1.st, c2.st], def: reefBotTop(defender) }; H.still(); }
     out.respawns = respawns; return out; });
   await page.close();
 }
@@ -104,6 +125,11 @@ const TOL = 0.035;   // the robot moves up to 2 cm between two piece steps (5 m/
 for (const k in R) { const F = R[k].reef, base = F[0]; console.log(k, 'reef approach', JSON.stringify(F));
   for (const r of F.slice(1)) ok(r.vMax > 3 && r.wMax <= 1.0 && r.dec <= base.wholeRun.dec * 1.1, `${k}: full speed into the REEF with ${r.what} ahead (off ${r.off} m): no yaw over 1 rad/s, no harsher stop than the bumper on the REEF ${JSON.stringify(r)} (bumper alone: ${JSON.stringify(base)})`); }
 for (const k in R) { const r = R[k].rest; ok(Math.abs(r.rest.z - r.rest.want) < 0.01 && r.rest.st === 'air' && r.end.z < 0.07 && r.end.st === 'floor' && r.end.behind > 0.3, `${k}: a coral dropped on the robot rests on its top, then slides off when it drives away ${JSON.stringify(r)}`); }
+for (const k in R) { const e = R[k].edge, s = R[k].side, t = R[k].two; console.log(k, "top", JSON.stringify({ edge: e, side: s, two: t }));
+  ok(e.restSteps === 0 && e.st === 'floor' && Math.abs(e.z - 0.2032) < 0.01 && e.ahead > 0, `${k}: an algae dropped with its centre past the bumper does not rest on the edge of the top (G12) ${JSON.stringify(e)}`);
+  ok(s.zMax <= s.z0 + 1e-6 && s.vy > 0 && s.off > 0, `${k}: an algae thrown at the side 2 cm under the top bounces off, not lifted onto the top (G12) ${JSON.stringify(s)}`);
+  ok(Math.abs(t.h[0] - 0.476) < 1e-6 && Math.abs(t.h[1] - 0.40) < 1e-6 && t.tops.every((v, i) => Math.abs(v - t.h[i]) < 1e-9) && t.z.every((v, i) => Math.abs(v - t.h[i]) < 1e-3) && t.st.every(x => x === 'air') && t.def === 0.5,
+    `${k}: two robots, each piece lands on its own robot's top (2910 0.476 m, 9128 0.40 m; G11) ${JSON.stringify(t)}`); }
 for (const k in R) { const o = R[k]; const bad = o.runs.filter(r => r.inside > 0 || r.pen > (/into the wall.*algae/.test(r.name) ? ALGAE_GIVE : TOL));
   console.log(k, 'runs', o.runs.length, 'worst pen', Math.max(...o.runs.map(r => r.pen)).toFixed(4), 'inside runs', o.runs.filter(r => r.inside > 0).length, 'respawns', o.respawns);
   for (const r of bad) ok(false, `${k} ${r.name}: a piece got inside the robot (centre inside ${r.inside} steps, depth ${r.pen} m) ${JSON.stringify(r.worst)}`); }

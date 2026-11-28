@@ -4,7 +4,8 @@
 // allowed in is never pushed out more than 1 cm a check; (2) 9128's intake deploying with the front bumper 1 cm off a face:
 // at most 1 cm a check, the robot ends with the intake outside the base; (3) 9128 flush at rear L2 going home to the cradle:
 // the arm stops at the REEF (steady, no jitter, the gripper waits), and goes on to the cradle once the robot backs off;
-// the 2910 arm pressing the BARGE truss every step: the cost of a blocked joint step.   node tests/reef_mechcollide.test.mjs
+// (8) the L1 exclusion only at the own REEF through the scored face (MC17); the 2910 arm pressing the BARGE truss every
+// step: the cost of a blocked joint step.   node tests/reef_mechcollide.test.mjs
 import fs from 'node:fs';import vm from 'node:vm';
 const rd=f=>fs.readFileSync(new URL('../src/games/reefscape/'+f,import.meta.url),'utf8');
 const D=JSON.parse(fs.readFileSync(new URL('../assets/field_reef.json',import.meta.url),'utf8'));
@@ -87,6 +88,21 @@ for(const o of R.slant)ok(o.target===o.wantB&&o.gap<0.015&&Math.abs(o.lateralErr
   for(let i=0;i<200;i++){m=Math.max(m,A.driveStep(-nx*4.7,-ny*4.7));mx=Math.max(mx,depthOf('reef base',1));mw=Math.max(mw,Math.abs(P.w));}
   R.f7={maxMm:mx,maxPush:+m.toFixed(4),maxSpin:+mw.toFixed(2),gap:+gap().toFixed(3),endMm:depthOf('reef base',1)};
   ok(m<=0.0101&&mx<=25&&R.f7.endMm<=3,'(7) 4.7 m/s off-centre into the face: push capped at 1 cm, at most 25 mm in on the way, outside at the end '+JSON.stringify(R.f7));}
+// ---- (8) MC17: the L1 exclusion (MC15) is the own alliance's REEF base through the face being scored only. The joints set
+// to the L1 pose with the bumper 1 cm off a face (the gripper's lower edge 2 cm into the trough lip there): nothing at the
+// own REEF; the same at the other alliance's REEF counts; and at the own REEF square to a corner (the robot's centre on the
+// line through a vertex, pushed in until the gripper is in the base) the part nearest the other face counts ----
+{const at=(al,fi,gap,lt=0,corner=false)=>{const Rf=D.reef[al],F=Rf.faces[fi],n=[-F.normal[0],-F.normal[1]],t=[L/2-F.trough.centre[0],W/2-F.trough.centre[1]];
+    let ux=n[0],uy=n[1];if(corner){const G=Rf.faces[(fi+1)%6],m=[-G.normal[0],-G.normal[1]];ux=n[0]+m[0];uy=n[1]+m[1];const k=Math.sqrt(ux*ux+uy*uy);ux/=k;uy/=k;}
+    const c=[L/2-Rf.centre[0],W/2-Rf.centre[1]],tn=(t[0]-c[0])*n[0]+(t[1]-c[1])*n[1],d=(corner?tn/(n[0]*ux+n[1]*uy):tn)+P.hx+gap;
+    P.x=c[0]+ux*d-uy*lt;P.y=c[1]+uy*d+ux*lt;P.th=Math.atan2(-uy,-ux);P.vx=P.vy=P.w=0;};
+  const pose=key=>{const pr=A.REEF_SS[key],nm=pr.sp.l1Trough?'l1Trough':'l1Vert',s=pr.sp[nm];A.ss.pose=nm;A.ss.sp='l1';A.ss.j.arm=s[0];A.ss.j.wrist=s[1];A.ss.j.e1=s[2]*IN;A.ss.j.e2=0;return nm;};
+  R.f8={};for(const key of ['2910r']){   // (9128's gripper stays above the base at its L1 pose: nothing to exclude)
+    A.use(key);const o=R.f8[key]={};
+    for(const [k,al,own,corner,gap] of [['own','blue','blue',false,0.01],['other','red','blue',false,0.01],['ownAsRed','red','red',false,0.01],['corner','blue','blue',true,0.02]]){
+      g.S.alliance=own;at(al,0,gap,0,corner);o.pose=pose(key);o[k]=depthOf('reef base '+al);}
+    g.S.alliance='blue';
+    ok(o.own===0&&o.ownAsRed===0&&o.other>0&&o.corner>0,'(8) '+key+' L1 exclusion: the own REEF base through the scored face only (other alliance and other faces count) '+JSON.stringify(o));}}
 // ---- cost of a blocked joint step: 2910 under the truss pressing up with L4 held, every step taken back ----
 {A.use('2910r');P.x=L/2+0.30;P.y=W/2-3.8227+1.0+W/2-W/2;P.th=0;P.vx=P.vy=P.w=0;run(0.2);A.give('coral');press(B.L4);run(3);
   const st=A.ss.mcStop,u=A.ss.u,N=20000,ss=A.ss,j=ss.j,sv=JSON.stringify(j);let t=performance.now();

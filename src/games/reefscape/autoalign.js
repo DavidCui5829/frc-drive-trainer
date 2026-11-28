@@ -25,14 +25,20 @@ const REEF_AA_LVL={l1:1,l2:2,l3:3,l4:4},REEF_AA_ALG={lowAlgae:1,highAlgae:1},_ra
    gives the stopping distance from every speed (table, 0.05 m/s steps), the drive's response time to a new request (tau:
    the decel reaching 63 % of its peak; it includes the steering feedback delay and the motor and tread response), the top
    speed reached, and the acceleration from rest and the average braking (for the heading profile). About 7000 physics steps;
-   tests/reef_autoalign.mjs times it. */
+   tests/reef_autoalign.mjs times it. AA6: the copy runs on its own battery, starting full (K.Voc) and sagging with its own
+   current: the steering code reads the global battery.V, so that is set to the copy's voltage each step and put back after
+   (a calibration during a sag would otherwise cache different stopping tables on different peers); the result depends on
+   the key only. A tank drive has no auto-align (null). */
 const REEF_AA_CAL={};
-function reefAlignCal(){const key=(RP.key||'')+'|'+player.m+'|'+player.I+'|'+(S.pro?1:0)+'|'+(S.speedLimit||100)+'|'+S.battR+'|'+(S.tireFade??0.08);
+function reefAlignKey(){return (RP.key||'')+'|'+player.m+'|'+player.I+'|'+(S.pro?1:0)+'|'+(S.speedLimit||100)+'|'+S.battR+'|'+(S.tireFade??0.08);}
+function reefAlignCal(){const key=reefAlignKey();
   if(REEF_AA_CAL[key])return REEF_AA_CAL[key];
   const b=makeBot(true);sizeBot(b);b.m=player.m;b.I=player.I;b.x=b.y=b.th=0;
-  const D=dtOf(b),vcap=D.vmax*(S.speedLimit||100)/100,rq=S.pro?16:40,fb=S.pro?4:40,lag=S.pro?0:Math.round(K.steerDelay/PH);
-  let Is=0,V=K.Voc,n=0;
-  const step=()=>{if(n%rq===0)applyRequest(b);if(n%fb===0)histRead(b,lag);if(n%4===0)for(const md of b.mods)steerControl(b,md,0.001);
+  const D=dtOf(b);if(D.tank)return null;
+  const vcap=D.vmax*(S.speedLimit||100)/100,rq=S.pro?16:40,fb=S.pro?4:40,lag=S.pro?0:Math.round(K.steerDelay/PH);
+  let Is=0,V=K.Voc,n=0;const bV=battery.V;
+  try{
+  const step=()=>{battery.V=V;if(n%rq===0)applyRequest(b);if(n%fb===0)histRead(b,lag);if(n%4===0)for(const md of b.mods)steerControl(b,md,0.001);
     const I=physBot(b,PH,V,true)+K.baseLoad;histPush(b);Is+=(I-Is)*0.05;V=K.Voc-Is*S.battR/1000;n++;};
   b.req={type:'robot',vx:vcap,vy:0,w:0};let v01=0;
   while(n<4000*3){step();if(n===400)v01=b.vx;if(b.vx>=0.98*vcap&&n>=400)break;}
@@ -45,7 +51,16 @@ function reefAlignCal(){const key=(RP.key||'')+'|'+player.m+'|'+player.I+'|'+(S.
     let i=0;while(i<vs.length&&vs[i]>g)i++;const xi=i<xs.length?xs[i]:xe;tab[k]=xe-xi;}
   for(let k=1;k<=N;k++)if(tab[k]<tab[k-1])tab[k]=tab[k-1];   // monotone
   const r=Math.sqrt(b.mods[0].mx*b.mods[0].mx+b.mods[0].my*b.mods[0].my);
-  return REEF_AA_CAL[key]={vcap,vtop:v1,tab,G,tau,acc0:v01/0.1,dec:v1*v1/(2*(xe-x1)),r,steps:n};}
+  return REEF_AA_CAL[key]={vcap,vtop:v1,tab,G,tau,acc0:v01/0.1,dec:v1*v1/(2*(xe-x1)),r,steps:n};
+  }finally{battery.V=bV;}}
+/* AA7: the calibration (about 7000 physics steps) runs ahead of use, outside the 50 Hz step: a reset (reefSSReset) asks for
+   it and it runs when the page is next idle (requestIdleCallback, at most 1 s later; else a 0 ms timer), never inside a
+   physics step. It is pure given its key (robot, mass, rate, speed limit, battery resistance, tire fade), so when it ran
+   changes nothing: an align held before it ran calibrates there and then (the same numbers). A tank drive skips it. */
+let REEF_AA_WARM=false;
+function reefAlignWarm(){if(REEF_AA_WARM||typeof window==='undefined')return;REEF_AA_WARM=true;
+  const go=()=>{REEF_AA_WARM=false;if(!REEF||!REEF.vol)return;if(dtOf(player).tank||REEF_AA_CAL[reefAlignKey()])return;reefAlignCal();};
+  if(window.requestIdleCallback)window.requestIdleCallback(go,{timeout:1000});else setTimeout(go,0);}
 // the fastest speed from which the robot can still stop within d (calibrated table, with the margin)
 function reefAlignVmax(C,d){d=(d-REEF_AA.stopM)/REEF_AA.stopK;if(d<=0)return 0;const t=C.tab,N=t.length-1;if(d>=t[N])return N*C.G;
   let lo=0,hi=N;while(hi-lo>1){const mid=(lo+hi)>>1;if(t[mid]<=d)lo=mid;else hi=mid;}const f=t[hi]>t[lo]?(d-t[lo])/(t[hi]-t[lo]):0;return (lo+f)*C.G;}
@@ -96,9 +111,11 @@ function reefAlignNew(){return {on:0,face:-1,end:-1,ph:0,vx:0,vy:0,w:0,tx:0,ty:0
 // 50 Hz, after reefControl: overrides player.req while an align button is held
 function reefAlign(dt){if(!REEF||!REEF.vol)return;const A=RS.aa||(RS.aa=reefAlignNew()),rb=stick.rb|0,B=REEF_BTN;
   const lr=rb&B.ALIGNL?(rb&B.ALIGNR&&A.on===2?2:1):rb&B.ALIGNR?2:0,b=player,ss=RS.ss,D=dtOf(b);
-  // released, disabled, browned out, braking, climbing, or a menu / Settings open: the sticks (or nothing) drive from this tick
-  if(!lr||!robotsEnabled()||battery.brown||D.tank||stick.a||(ss&&(ss.sp==='climb'||ss.sp==='climbed'))||pmOpen||settingsOpen()||(menuOpen&&!window.__ap)){A.on=0;A.ok=false;A.wait=false;return;}
-  const al=S.alliance==='red'?'red':'blue',C=reefAlignCal(),Th=reefAlignT(C);
+  // released, disabled, browned out, braking or climbing: the sticks (or nothing) drive from this tick. Only this driver's
+  // inputs and robot state count (AA8): it runs for every driver (split screen, a host's remote drivers), so a menu or
+  // Settings open on this screen acts through the input layer (pollInput zeroes the local stick.rb), never here
+  if(!lr||!robotsEnabled()||battery.brown||D.tank||stick.a||(ss&&(ss.sp==='climb'||ss.sp==='climbed'))){A.on=0;A.ok=false;A.wait=false;return;}
+  const al=S.alliance==='red'?'red':'blue',C=reefAlignCal();if(!C){A.on=0;return;}const Th=reefAlignT(C);
   if(!A.on){reefAlignFace(A,b,al);A.ph=0;A.t=0;A.wt=0;}   // a new press: pick the face (kept while held)
   A.on=lr;A.t+=dt;
   const sel=reefAlignTarget(A,b,al,A.face,lr);
