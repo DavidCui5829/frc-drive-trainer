@@ -5,8 +5,8 @@ of every held key except Shift/Alt/Ctrl still held and mouse buttons, with netDi
 returns with its auto-repeat (the keydown handler adds repeats before its e.repeat return). (2) Cmd + a key is ignored as
 game input unless MetaLeft/MetaRight is bound (Cmd+F reset the heading, Cmd+C changed the view). (3) html,body
 overscroll-behavior:none (Chrome's two-finger swipe back left the game; there are no history entries), and in play a
-non-passive wheel listener cancels Ctrl+wheel (trackpad pinch) and mostly-sideways wheels unless over the menu or a
-control. (4) #startMap wheel: 5° per notch (>=50 px, or a whole multiple of 4.000244 px, Chrome on a Mac's mouse wheel,
+non-passive wheel listener on the 3D view's canvas cancels Ctrl+wheel (trackpad pinch) and mostly-sideways wheels (on the
+canvas only: a scroll-blocking listener on the page would make every menu scroll wait for the main thread). (4) #startMap wheel: 5° per notch (>=50 px, or a whole multiple of 4.000244 px, Chrome on a Mac's mouse wheel,
 Mapbox's test), else 5° per 40 px accumulated (60 trackpad events of 3 px turned it 300°). (5) Replay video: IS_MAC puts
 H.264 MP4 types first (Chrome 126+; QuickTime/Photos/iMovie do not play WebM), elsewhere WebM first as before; plain
 'video/mp4' last (Safari before 18.4 records only that and it was saved as .webm); the file is named from the recorded

@@ -4192,10 +4192,7 @@ addEventListener('blur',()=>{keys.clear();codes.clear();});
 function cmdUp(e){const still=c=>/^Mouse/.test(c)||e.shiftKey&&/^Shift/.test(c)||e.altKey&&/^Alt/.test(c)||e.ctrlKey&&/^Control/.test(c);
   for(const c of [...codes])if(!still(c)){codes.delete(c);netDigitalEdge(c);}
   for(const k of [...keys])if(!(e.shiftKey&&k==='shift'||e.altKey&&k==='alt'||e.ctrlKey&&k==='control'))keys.delete(k);}
-/* trackpads, during play: a pinch (Chrome sends it as a wheel with Ctrl) zoomed the page over the game, and a sideways
-   two-finger swipe could go back a page; the game has no use for either. Menus, panels and Cmd +/- zoom are left alone. */
-addEventListener('wheel',e=>{if(menuOpen||pmOpen||helpOpen||settingsOpen()||!(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))return;
-  const t=e.target;if(t&&t.closest&&t!==renderer.domElement&&t.closest('#menu,#drawer,.menu,input,select,textarea'))return;e.preventDefault();},{passive:false});
+
 // one-press actions, from a key or a bound mouse button
 function codeAction(ec){if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset'))fullReset();else if(ec===kbCode('view'))cycleCam();else if(ec===kbCode('pause'))togglePause();
   else if(ec===kbCode('hideUI'))toggleUI();else if(ec===kbCode('flip'))chaseFlip();else return false;return true;}
@@ -4875,6 +4872,11 @@ const renderer=(()=>{for(const o of [{antialias:true,powerPreference:'high-perfo
 // lost 3D (a GPU reset): three.js asks the browser for it back and draws again once it is restored. Note it, and with Auto
 // graphics come back one level lower and stay at or below it on this device (S._gfxCap).
 renderer.domElement.addEventListener('webglcontextlost',()=>{diagLog('3d-lost','3D graphics stopped (WebGL context lost, '+runWhere()+')');toast('3D graphics stopped; the browser is restarting them…',true,5000);});
+/* trackpads, during play: a pinch (Chrome sends it as a wheel with Ctrl) zoomed the page over the game, and a sideways
+   two-finger swipe could go back a page (html,body overscroll-behavior stops that as well); the game has no use for either.
+   Listened for on the 3D view only: a scroll-blocking wheel listener on the page would make every menu scroll wait for the
+   game's frame. Menus and Cmd +/- zoom are left alone. */
+renderer.domElement.addEventListener('wheel',e=>{if(!menuOpen&&!pmOpen&&!helpOpen&&!settingsOpen()&&(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))e.preventDefault();},{passive:false});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{if(PZ)PZ.dirty=true;diagLog('3d-back','3D graphics restarted');if((S.gfx||'auto')==='auto'&&GFXL){const lower=GFX_ORDER[Math.max(0,GFX_ORDER.indexOf(GFXL)-1)];S._gfxCap=gfxCapped(lower);gfxApply(S._gfxCap);toast('3D graphics restarted at '+GFX_NAME[S._gfxCap]+' quality',true,5000);}});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
