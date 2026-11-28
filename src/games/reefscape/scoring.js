@@ -171,6 +171,32 @@ function reefBranchStep(p,k,b,h,dt){const t=b.tip,d=b.dir,C=REEF_BR_C,o=_bo,sx=p
       if(rn<1e-6)return false;nx=rx/rn*0.3;ny=ry/rn*0.3;}}
   p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen;const vn=p.vx*nx+p.vy*ny+p.vz*nz;if(vn<0){const f=(1+CORAL_E)*vn;p.vx-=f*nx;p.vy-=f*ny;p.vz-=f*nz;}
   return false;}
+/* RA39: a coral the mechanism carries down onto a branch (9128's drop on Place, superstructure.js) is let go when it meets
+   it. True when, held at E (field frame: centre x, y, z and axis ax, ay, az): it is threaded (as reefBranchStep) and the
+   pipe bears on its bore wall (the centre line more than the REEF_BR_C play off its axis at either end of the stretch
+   inside it), or its lower end is within 1 cm of the stop (seated), or the branch already has a coral; or, not threaded,
+   its lower end is at the tip (the tip within 2 cm of that end's plane or past it, beside the opening: going on straight
+   down would take a coral held off the branch's angle across the pipe, so the rollers push it on from there), the tube
+   touches a straight pipe (an open end with the pipe inside the opening is no contact) or a coral scored on a branch.
+   Geometry only: no state, Math.sqrt only. */
+function reefDropContact(E){const V=REEF.vol;if(!V)return false;const h=CORAL_LEN/2,o=_bo,R=CORAL_R+REEF_PIPE_R;
+  for(const al in V.reefC){const c=V.reefC[al],ex0=E.x-c[0],ey0=E.y-c[1];if(ex0*ex0+ey0*ey0>1.3*1.3)continue;
+    for(let k=0;k<V.br.length;k++){const b=V.br[k];if(b.al!==al)continue;const t=b.tip,d=b.dir,L=b.len;
+      const qx=t[0]-d[0]*L*0.5-E.x,qy=t[1]-d[1]*L*0.5-E.y,qz=t[2]-d[2]*L*0.5-E.z,rr=h+L*0.5+0.09+2*CORAL_R;if(qx*qx+qy*qy+qz*qz>rr*rr)continue;
+      let ux=E.ax,uy=E.ay,uz=E.az,cu=ux*d[0]+uy*d[1]+uz*d[2];if(cu<0){ux=-ux;uy=-uy;uz=-uz;cu=-cu;}
+      const lx=E.x-ux*h,ly=E.y-uy*h,lz=E.z-uz*h,tx=t[0]-lx,ty=t[1]-ly,tz=t[2]-lz,lt=tx*ux+ty*uy+tz*uz;
+      // a coral already on this branch: the carried one meets it (tube on tube)
+      for(const p of REEFP.pieces){if(!p.sc||p.sc.k!=='br'||p.sc.bi!==k||p.st!=='scored')continue;
+        if(reefSegD2(lx,ly,lz,2*h*ux,2*h*uy,2*h*uz,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,2*h*p.ax,2*h*p.ay,2*h*p.az)<4*CORAL_R*CORAL_R)return true;}
+      if(cu>=REEF_BR_COS&&lt>=0){const Lr=b.lvl===4?0.40:L;let s0=(lt-2*h)/cu,s1=lt/cu;if(s0<0)s0=0;if(s1>Lr)s1=Lr;
+        if(s1>=s0){reefPipeOff(o,0,tx,ty,tz,d,s0,ux,uy,uz);reefPipeOff(o,5,tx,ty,tz,d,s1,ux,uy,uz);
+          if(o[3]<=CORAL_RI&&o[8]<=CORAL_RI){if(o[3]>REEF_BR_C||o[8]>REEF_BR_C||reefBrTaken(k)||tx*d[0]+ty*d[1]+tz*d[2]>=REEF_BR_STOP-0.01)return true;continue;}}}
+      // not threaded: its lower end at the tip, or the tube against the straight pipe
+      {const wx=tx-lt*ux,wy=ty-lt*uy,wz=tz-lt*uz;if(lt>=-0.02&&lt<=2*h&&wx*wx+wy*wy+wz*wz<=R*R)return true;}
+      reefSegCP(_cp,lx,ly,lz,2*h*ux,2*h*uy,2*h*uz,t[0],t[1],t[2],-d[0]*L,-d[1]*L,-d[2]*L);if(_cp[2]>=R*R)continue;
+      if(_cp[0]<=0||_cp[0]>=1){const q=_cp[1],ex=t[0]-d[0]*L*q-lx,ey=t[1]-d[1]*L*q-ly,ez=t[2]-d[2]*L*q-lz,a=ex*ux+ey*uy+ez*uz,wx=ex-a*ux,wy=ey-a*uy,wz=ez-a*uz;if(wx*wx+wy*wy+wz*wz<=CORAL_RI*CORAL_RI)continue;}
+      return true;}}
+  return false;}
 // one CORAL per branch (found from the pieces, so a rollback snapshot of REEFP covers it)
 function reefBrTaken(k){for(const p of REEFP.pieces)if(p.sc&&p.sc.k==='br'&&p.sc.bi===k&&p.st==='scored')return true;return false;}
 // end of the AUTO grace: AUTO branch coral keep the blocked/unblocked state they had then (AUTO is assessed when it ends)

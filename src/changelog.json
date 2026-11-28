@@ -3,6 +3,7 @@
   "date": "2026-11-27",
   "title": "Auto-align at the reef",
   "items": [
+   "REEFSCAPE, robot 9128: pressing Place at L2, L3 or L4 now lowers the elevator onto the branch (at L4 the arm also tips down to level, carrying the coral down the pole), and the rollers let the coral go as it goes onto the pole. The level buttons put the robot in the pose just before placing, as in its CAD.",
    "REEFSCAPE: hold LB or RB (Q or E on the keyboard) and the robot drives itself at full speed to the left or right branch of the nearest reef face, turned the right way round and at the distance your selected level scores from. Let go and you are driving again.",
    "The menus are back to the older compact style: a small dark panel over the field with Singleplayer, Multiplayer, Robot, Leaderboard, Replays and Settings. Each choice opens its own short list in the same panel, with Back at the bottom. The row you are on is lighter with a thin white line on its left, and the arrow keys or D-pad move it. Both games, phones too."
   ]

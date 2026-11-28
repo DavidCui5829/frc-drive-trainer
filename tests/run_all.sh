@@ -106,6 +106,7 @@ unit tests/reef_9128.test.mjs || fail=1  # REEFSCAPE M4 (node): 9128 CAD setpoin
 unit tests/reef_mechcollide.test.mjs || fail=1  # REEFSCAPE (node, real field JSON): mechanism pushes at most 1 cm a check, 9128 arm stops at the REEF going home and resumes
 run tests/reef_9128.mjs "$D"       # REEFSCAPE M4: 9128 scores L2-L4 rear and front, no climb, drawing, bumpers
 run tests/reef_9128_intake.mjs "$D"   # 9128 intake: starts folded, cradle rest pose, 1 m/s pickups, floating roller, super cycling, algae hold, navy bumpers
+run tests/reef_9128_place.mjs "$D"   # 9128 Place drops onto the branch from the L2-L4 poses (RA39): drop sizes, scored, no pipe through the coral, open-field and L1 places
 run tests/reef_mechcollide.mjs "$D" # REEFSCAPE mechanisms vs the field: L4 arm at the barge, deployed intake at the reef, raising under the truss
 run tests/reef_algae.mjs "$D"        # algae scoring: 9128 front algae poses, side by heading, net shots (both robots, standoff window), processor both sides
 run tests/reef_2910.mjs "$D"   # 2910: L1 intake mode (sideways pickup, rigid sideways hold, L1 trough from a standoff), CAD bumpers in alliance colours

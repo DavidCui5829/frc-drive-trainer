@@ -43,11 +43,17 @@ const gap=()=>(P.x-tc[0])*nx+(P.y-tc[1])*ny-P.hx;
 const run=(s,bits=0,o)=>{let m=0;for(let k=0;k<s/0.02;k++)m=Math.max(m,A.tick(bits,o));return m;};
 const press=bit=>{let m=A.tick(bit);return Math.max(m,A.tick(0));};
 const M=A.field();
-// ---- (1) rear L4 placed 2.9 cm off, then home: the gripper leaves the branch, at most 1 cm a check ----
-{A.use('9128r');place(0.029,true);run(0.3);A.give('coral');let m=press(B.L4);m=Math.max(m,run(3));const pose=A.ss.pose,g0=gap();
+// ---- (1) rear L4 placed 2.9 cm off (Place: down to the drop pose, RA39), then home: the gripper leaves the branch, at most 1 cm a check ----
+{A.use('9128r');place(0.029,true);run(0.3);A.give('coral');let m=press(B.L4);m=Math.max(m,run(3));m=Math.max(m,press(B.PLACE),run(1));const pose=A.ss.pose,g0=gap();
   const touch0=depthOf('branch A',1);m=0;A.ss.hc=-1;let seed=0;A.tick(B.STOW);for(let k=0;k<25;k++){m=Math.max(m,A.tick(0));seed=Math.max(seed,Math.max(...A.ss.mc.al));}m=Math.max(m,run(2.5));
   R.f1={pose,pose2:A.ss.pose,maxPush:+m.toFixed(4),seededMm:+(seed*1000).toFixed(1),endDepthMm:depthOf('branch'),gapBefore:+g0.toFixed(4),gapAfter:+gap().toFixed(4)};
-  ok(pose==='l4B'&&m<=0.0101&&seed>0.001&&R.f1.endDepthMm===0&&Math.abs(R.f1.gapAfter-g0)<0.002,'(1) rear L4 2.9 cm off then home: what the scoring pose hid is kept (seeded), never pushed, the gripper ends outside the branch '+JSON.stringify(R.f1));}
+  ok(pose==='l4BDrop'&&m<=0.0101&&seed>0.001&&R.f1.endDepthMm===0&&Math.abs(R.f1.gapAfter-g0)<0.002,'(1) rear L4 2.9 cm off, placed, then home: what the scoring pose hid is kept (seeded), never pushed, the gripper ends outside the branch '+JSON.stringify(R.f1));}
+// ---- (1b) the same from L4's own pose (the CAD pose over the branch, RA39) without placing: the gripper waits at the branch
+// (never pushed over 1 cm a check) and goes home to the cradle once the robot drives 0.4 m away ----
+{A.use('9128r');place(0.029,true);run(0.3);A.give('coral');let m=press(B.L4);m=Math.max(m,run(3));const pose=A.ss.pose;A.ss.hc=-1;A.tick(B.STOW);m=Math.max(m,run(1.5));const arm1=A.ss.j.arm;
+  const c=Math.cos(P.th),s=Math.sin(P.th);for(let k=0;k<200;k++)m=Math.max(m,A.driveStep(c*0.5,s*0.5));for(let k=0;k<250;k++)m=Math.max(m,A.driveStep(0,0));m=Math.max(m,run(1.5));
+  R.f1b={pose,arm1:+arm1.toFixed(1),pose2:A.ss.pose,u:+A.ss.u.toFixed(3),arm:+A.ss.j.arm.toFixed(1),maxPush:+m.toFixed(4),endDepthMm:depthOf('branch')};
+  ok(pose==='l4B'&&m<=0.0101&&R.f1b.pose2==='cradle'&&R.f1b.u>0.98&&R.f1b.endDepthMm===0,'(1b) rear L4 2.9 cm off, home without placing: never pushed over 1 cm, home once the robot backs off '+JSON.stringify(R.f1b));}
 // ---- (2) the intake deploying with the front 1 cm off the face ----
 {A.use('9128r');place(0.01,false);run(0.3);const f0=A.ss.j.fold;let m=run(0.5,0,{want:true});m=Math.max(m,run(1.0));
   const base=A.mcView(1).filter(x=>x[0].startsWith('reef base')).reduce((a,x)=>Math.max(a,x[1]),0);

@@ -36,7 +36,7 @@ const REEF_MC_LINKS={
     {f:'fold',push:1,b:[-0.051,0,-0.051,0.049,-0.347,0.348]},{f:'fold',push:1,b:[0,0.10,-0.162,0.049,-0.348,0.348]},       // four-bar intake in 0.1 m
     {f:'fold',push:1,b:[0.10,0.20,-0.293,0.059,-0.36,0.36]},{f:'fold',push:1,b:[0.20,0.30,-0.308,0.032,-0.359,0.359]},      // slices (folded up it stays
     {f:'fold',push:1,b:[0.30,0.343,-0.187,-0.078,-0.322,0.324]}]};                                                         // inside the bumper), rollers
-const REEF_MC_EEPIPE={l1Trough:1,l1Vert:1,l2F:1,l2B:1,l3F:1,l3B:1,l4F:1,l4B:1,l4BPlace:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
+const REEF_MC_EEPIPE={l1Trough:1,l1Vert:1,l2F:1,l2B:1,l3F:1,l3B:1,l4F:1,l4B:1,l4BPlace:1,l2FDrop:1,l2BDrop:1,l3FDrop:1,l3BDrop:1,l4FDrop:1,l4BDrop:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
 const REEF_MC_STEP=0.08,REEF_MC_SLOP=0.002,REEF_MC_PUSH=0.01,REEF_MC_EEWIN=0.10,REEF_MC_CORAL_R=0.05715,REEF_MC_CORAL_H=0.1508,REEF_MC_EPS=1e-4,REEF_MC_SKIN=0.02,REEF_MC_JUMP=0.05,REEF_MC_PIPE_R=0.021;
 // the points a box is checked with: a grid on its six faces, at most REEF_MC_STEP apart (corners and edges included)
 function reefMCPoints(B){const n=(a,b)=>Math.max(2,Math.ceil((b-a)/REEF_MC_STEP)+1),nx=n(B[0],B[1]),nz=n(B[2],B[3]),ny=n(B[4],B[5]),p=[];

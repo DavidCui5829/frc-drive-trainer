@@ -108,6 +108,8 @@ const _rrs=[];
 function reefMirror(t){return t._m||(t._m={x:-t.x,y:t.y,z:t.z,ax:-t.ax,ay:t.ay,az:t.az});}
 
 /* ---------------- state machine (50 Hz) ---------------- */
+// a level's drop pose (RA39, profile placeDrop: 9128): where Place takes the mechanism from the level's pose
+const REEF_DROP={l2F:'l2FDrop',l2B:'l2BDrop',l3F:'l3FDrop',l3B:'l3BDrop',l4F:'l4FDrop',l4B:'l4BDrop'},REEF_DROPPED={l2FDrop:1,l2BDrop:1,l3FDrop:1,l3BDrop:1,l4FDrop:1,l4BDrop:1};
 function reefOwnReef(al){const c=REEF.D.reef[al].centre;return [REEF.fx(c),REEF.fy(c)];}
 function reefPoseName(ss,sp){sp=sp||ss.sp;
   switch(sp){
@@ -125,6 +127,7 @@ function reefPoseName(ss,sp){sp=sp||ss.sp;
     case 'processor':case 'barge':{const pr=REEF_SS[ss.key];return ss.as>0&&pr&&pr.sp[sp+'F']?sp+'F':sp;}
     case 'climb':case 'climbed':return sp;
     case 'place':{const l=ss.last;if(l==='barge'){const pr=REEF_SS[ss.key];return ss.as>0&&pr&&pr.sp.bargePlaceF?'bargePlaceF':'bargePlace';}
+      if(l==='l2'||l==='l3'||l==='l4'){const pd=REEF_SS[ss.key],n=pd&&pd.placeDrop&&REEF_DROP[reefPoseName(ss,l)];if(n&&pd.sp[n])return n;}   // 9128: down onto the branch (RA39)
       if(l==='l4'&&ss.face<0&&ss.place===2&&ss.rollT>=0.05)return 'l4BPlace';
       return l&&l!=='place'?reefPoseName(ss,l):'stow';}}
   return 'stow';}
@@ -385,7 +388,8 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
         if(ns){const o=reefNetDir(pr,ss,_rnd);reefLetGo(p,E.vx+c*o.x*ns.v,E.vy+s*o.x*ns.v,E.vz+o.z*ns.v,slot);}
         else{const sg=last==='barge'?ss.as:last==='processor'?rs:ss.face,k=R.algae*sg;reefLetGo(p,E.vx+c*k,E.vy+s*k,E.vz,slot);}
         ss.ha=-1;ss.place=2;ss.rollT=0;}}
-    else if(ss.hc>=0){if(at&&ss.esT>=ss.esNeed){const p=P[ss.hc];let dx,dy,dz,k;
+    else if(ss.hc>=0){const dp=!!(pr.placeDrop&&REEF_DROPPED[ss.pose]);   // RA39: carried down onto the branch; let go on contact, at the stop, once down or after tmax
+      if(dp?ss.esT>=ss.esNeed&&(reefDropDone(ss,pr)||ss.placeT>=pr.placeDrop.tmax||(typeof reefDropContact==='function'&&(reefDropContact(E)||reefDropContact(reefDropAhead(E,dt,R.coralReef))))):at&&ss.esT>=ss.esNeed){const p=P[ss.hc];let dx,dy,dz,k;
         // it leaves from where it is held (the drawn gripper; 2910's reef holds are the scoring hold)
         // (rigid grip: no snap to a scoring hold and no turn; the release speed is along the coral's own axis)
         if(last==='l2'||last==='l3'||last==='l4'){const g=E.az>0?-1:1;dx=g*E.ax;dy=g*E.ay;dz=g*E.az;k=R.coralReef;}   // into the branch: along the coral axis, down
@@ -393,7 +397,10 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
           dx=-q.ax*c;dy=-q.ax*s;dz=-q.az;k=R.coralTrough;}   // straight channel's front end, -coral axis), lying flat across it
         else if(ss.imode==='l1'){dx=-s;dy=c;dz=0;k=R.coralTrough;}                                  // trough mode: sideways
         else{dx=c*rs;dy=s*rs;dz=0;k=R.coralL1Vert;}
-        reefLetGo(p,E.vx+dx*k,E.vy+dy*k,E.vz+dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;}}
+        reefLetGo(p,E.vx+dx*k,E.vy+dy*k,E.vz+dz*k,slot);ss.hc=-1;ss.place=2;ss.rollT=0;
+        // let go on the way down (RA39): the gripper carried it through this step, so the piece step that follows moves it
+        // on from where it is let go, not a second time over the same step
+        if(dp){p.x-=p.vx*dt;p.y-=p.vy*dt;p.z-=p.vz*dt;}}}
     else{ss.place=2;ss.rollT=0;}}
   else if(ss.place===2&&en)ss.rollT+=dt;
   // knock-off: the end effector (a 0.08 m sphere at the hold point) driven into an ALGAE in the REEF faster than 0.5 m/s frees it
@@ -418,6 +425,13 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
       const rem=K.liftT*(1-C.lift/K.lift),q=rem>dt?dt/rem:1;b.x+=(tx-b.x)*q;b.y+=(ty-b.y)*q;C.lift=Math.min(K.lift,C.lift+K.lift*dt/K.liftT);}
     b.vx=b.vy=b.w=0;}}
 let REEF_NO_RUMBLE=false;
+// RA39: the drop is done once the carriage is within 2 mm and the arm within 1 deg of the drop pose (not ss.u: a joint that
+// barely moves, the arm at L2 / L3, makes u wait out its last hundredths of a degree); where the held coral would be one
+// step on if let go now (its velocity: the robot's and the joints', plus the rollers' k m/s down its axis), so it is let go
+// before its bore bears on the pipe
+function reefDropDone(ss,pr){const e=ss.tg.ext-ss.j.e1-ss.j.e2,a=ss.tg.arm-ss.j.arm;return (e<0?-e:e)<=0.002&&(a<0?-a:a)<=1;}
+const _rda={x:0,y:0,z:0,ax:0,ay:0,az:0};
+function reefDropAhead(E,dt,k){const o=_rda,g=E.az>0?-k:k;o.x=E.x+(E.vx+g*E.ax)*dt;o.y=E.y+(E.vy+g*E.ay)*dt;o.z=E.z+(E.vz+g*E.az)*dt;o.ax=E.ax;o.ay=E.ay;o.az=E.az;return o;}
 // the net shot's direction (robot frame x, z; unit): out of the end effector, from the arm pivot (9128: along the arm, the
 // gripper wheels drive the ball off its end) or the wrist pivot (2910) to the held ball, with x toward the side that faces
 // the net (ss.as; 9128's pose is already on that side, 2910's arm stands upright at the net)

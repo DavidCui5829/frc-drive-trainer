@@ -5,7 +5,8 @@
 //    top, comes to rest and scores L1 for that REEF; coral stacked on trough coral (two and three high) score L1; coral on
 //    the carpet beside the REEF (lying along it, end against it, at a corner) and a coral resting on a branch do not.
 //  - branches by physics (luq: "coral shouldn't automatically go from the end effector to the pole"): placements from
-//    2910 and 9128 score with no position jump over 2 cm in any 250 Hz step from release to score; a coral dropped
+//    2910 and 9128 score with no position jump over 2 cm (past what its velocity carries it) in any 250 Hz step from
+//    release to score; a coral dropped
 //    crosswise onto a branch tip does not score on the branch; one lined up on the tip slides on and scores.
 //  - cost of the branch contact per call.
 //   node tests/reef_coralphys.mjs <dist>
@@ -118,10 +119,12 @@ for (const [key, cases] of [['2910r', [['C', false, 2, 0], ['D', false, 3, 0], [
       H.stow(); const fl = H.flush('blue', letter, back), fc = Math.cos(fl.th), fs = Math.sin(fl.th), kk = back ? 1 : -1, m = gg - 0.01;
       placeBot(player, fl.x + kk * fc * 0.6, fl.y + kk * fs * 0.6, fl.th); H.still(); const ci = reefGive('coral'), p = P[ci]; H.press(B['L' + l]); const ready = H.waitU(4);
       placeBot(player, fl.x + kk * fc * m, fl.y + kk * fs * m, fl.th); H.still(); H.run(0.1);
-      window.__forceShoot = true; let free = false, t = 0, jump = 0, px = p.x, py = p.y, pz = p.z;
+      window.__forceShoot = true; let free = false, t = 0, jump = 0, px = p.x, py = p.y, pz = p.z, pvx = 0, pvy = 0, pvz = 0;
+      // a jump: a move in one 250 Hz step past what the velocity it had carries it (RA39: 9128 lets go on the way down, so a
+      // coral can leave at the gripper's speed plus the rollers', over 5 m/s, and travel more than 2 cm a step without a snap)
       for (let i = 0; i < 4000 * 2 && p.st !== 'scored'; i++) { if (i === 160) window.__forceShoot = false; __sim.step(); if (i % 16 !== 15) continue;
-        if (p.st !== 'held') { jump = Math.max(jump, Math.hypot(p.x - px, p.y - py, p.z - pz)); free = true; t += 0.004; }   // from the last held step (the hold pose at release) on
-        px = p.x; py = p.y; pz = p.z; }
+        if (p.st !== 'held') { jump = Math.max(jump, Math.hypot(p.x - px - pvx * 0.004, p.y - py - pvy * 0.004, p.z - pz - pvz * 0.004)); free = true; t += 0.004; }   // from the last held step (the hold pose at release) on
+        px = p.x; py = p.y; pz = p.z; pvx = p.vx; pvy = p.vy; pvz = p.vz; }
       window.__forceShoot = false;
       const b = p.sc && p.sc.k === 'br' ? V.br[p.sc.bi] : null, s = b && b.seat, d = b && b.dir, o = s ? [p.x - s[0], p.y - s[1], p.z - s[2]] : null, al = o ? o[0] * d[0] + o[1] * d[1] + o[2] * d[2] : null;
       res.push({ side: back ? 'back' : 'front', letter, l, off: +gg.toFixed(4), ready, st: p.st, sc: p.sc ? p.sc.k + (p.sc.lvl || '') + (p.sc.br || '') : null, settle: +t.toFixed(3), jump: +jump.toFixed(4),
