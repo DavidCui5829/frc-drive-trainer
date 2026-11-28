@@ -104,7 +104,8 @@ menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css
 menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
 menu_styles += ['broadcast-home.css']
-menu_styles += ['menu-polish.css']   # last: the 2026-11-26 menu polish layer (U13+)
+menu_styles += ['menu-polish.css']   # the 2026-11-26 menu polish layer (U13+)
+menu_styles += ['compact-menu.css']   # last: the compact MoSim-like menu skin (U23)
 menu_css = '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles)
 MENU_LINES = menu_css.count('\n')   # the menu CSS goes into <style>: subtracted from the line numbers of the scripts after it
 MENU_AT = src.index('/* __MENU_STYLES__ */')   # scripts before this point (the pre-paint game flag) are not shifted
@@ -145,6 +146,7 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), enco
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-home.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-polish.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'compact-menu.js'), encoding='utf-8').read()
 src += '\n<script>\n(()=>{\n' + menu_js + '\n})();\n</script>\n'
 assert src.count('window.ASSETS=__ASSETS__;') == 1
 
