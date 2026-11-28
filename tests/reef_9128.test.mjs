@@ -191,9 +191,12 @@ A.reset();press(B.CLIMB);for(let k=0;k<50;k++)A.tick(0);ok(A.ss.sp==='stow'&&A.s
 press(B.CLIMB|B.STOW);ok(A.ss.sp==='stow','D-pad down (stow+climb) stays at stow');
 ok(A.view().climber===false&&A.view().clOut===false,'view: no climber');
 // ---- place waits for the pose; then releases into the branch ----
-A.reset();A.player.th=back;{const ci=A.give('coral');A.tick(B.L4);A.tick(0);A.tick(0,{shoot:true});let rel=-1,uAt=0;
-  for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(was==='held'&&A.REEFP.pieces[ci].st==='air'&&rel<0){rel=t;uAt=A.ss.u;}}
-  ok(rel>0&&uAt>=0.98,`place at L4 back releases only at the pose (RA39: its drop pose; no branch in this test) (t ${rel.toFixed(3)} s, u ${uAt.toFixed(3)})`);}
+A.reset();A.player.th=back;{const ci=A.give('coral');A.tick(B.L4);A.tick(0);A.tick(0,{shoot:true});let rel=-1,uAt=0,reached=false,at=null;
+  for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(A.ss.pose==='l4B'&&A.ss.u>=0.98)reached=true;
+    if(was==='held'&&A.REEFP.pieces[ci].st==='air'&&rel<0){rel=t;uAt=A.ss.u;at={pose:A.ss.pose,dArm:+(A.ss.tg.arm-A.ss.j.arm).toFixed(2),dExt:+(A.ss.tg.ext-A.ss.j.e1-A.ss.j.e2).toFixed(4)};}}
+  // RA40: Place right after L4 waits for L4's pose, then the drop runs; with no branch here it lets go once at the drop
+  // pose (arm within 1 deg, carriage within 2 mm)
+  ok(rel>0&&reached&&at&&at.pose==='l4BDrop'&&Math.abs(at.dArm)<=1&&Math.abs(at.dExt)<=0.002,`place at L4 back waits for the pose, then releases at its drop pose (t ${rel.toFixed(3)} s, u ${uAt.toFixed(3)}, ${JSON.stringify(at)})`);}
 // ---- 2910 keeps its behaviour: wrist moves, CLIMB works, the front is the front ----
 A.use('2910r');press(B.CLIMB);ok(A.ss.sp==='climb','2910: CLIMB still deploys');A.reset();A.player.th=front;A.give('coral');press(B.L2);settle();ok(A.ss.pose==='l2F'&&Math.abs(A.ss.j.wrist-5.55)<1,'2910: L2 front with its wrist ('+A.ss.j.wrist.toFixed(1)+')');
 ok(!P2910.guard&&!P2910.rear&&P2910.placeGate==='pose'&&P2910.lock,'2910 profile: no guard or rear; place at the setpoint and the arm interlocks (its code)');
