@@ -91,6 +91,9 @@ try{
   assert.equal(anims,0,tag+': reduced motion switches the list without animation');
   // the other routes still open their screens
   for(const [route,expect] of [['leader','leader'],['replays','replays'],['settings','settings']]){await page.evaluate(()=>nav('home',false));await page.locator('#homeList [data-nav='+route+']').click();assert.equal(await page.evaluate(()=>settingsOpen()?'settings':mScreen),expect,tag+': '+route);await page.evaluate(()=>{if(settingsOpen())closeSettings();});}
+  // Settings On / Off: the pressed half must stand out from its track (it was the row grey, about 1.5:1)
+  const tog=await page.evaluate(()=>{openSettings('general');const lum=c=>{const [r,g,b]=c.match(/[\d.]+/g).slice(0,3).map(Number).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;};const on=document.querySelector('#drawer .settings-window .sx-tog button[aria-pressed=true]');const o={on:on&&getComputedStyle(on).backgroundColor,track:on&&getComputedStyle(on.parentElement).backgroundColor};closeSettings();if(!on)return {...o,ratio:0};const a=lum(o.on),b=lum(o.track);o.ratio=+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2);return o;});
+  assert.ok(tog.ratio>=3,tag+': pressed Settings toggle stands out from its track (3:1) '+JSON.stringify(tog));
   await page.close();
  }
  assert.deepEqual(errors,[]);

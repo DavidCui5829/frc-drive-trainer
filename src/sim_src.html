@@ -4226,7 +4226,7 @@ function pollInput(dt,controlsOnly=false){
   if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;
   if(menuOpen&&!window.__ap){stick.lx=stick.ly=stick.rx=0;stick.a=stick.b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}  // a host's sim runs under the menu
-  /*reef-hook*/if(FM==='reefscape')stick.rb=reefPadCapture(gp)||(pmOpen||settingsOpen()||menuOpen&&!window.__ap)?0:reefPoll(gp);   // superstructure buttons as level bits (none while a menu or Settings is open on this screen: auto-align AA8)
+  /*reef-hook*/if(FM==='reefscape')stick.rb=reefPadCapture(gp)||(pmOpen||menuOpen&&!window.__ap)?0:settingsOpen()?reefPoll(gp)&~(REEF_BTN.ALIGNL|REEF_BTN.ALIGNR):reefPoll(gp);   // superstructure buttons as level bits (none while a menu is open on this screen; Settings drops only auto-align, so a held level key gives no new press when it closes: AA8)
 }
 // AUTO for the practice match: drive straight back from the hub to a comfortable shot, then auto-aim and shoot the preload
 /* preload AUTO: back straight off the starting line (out of the trench lane if it starts under the trench) until the

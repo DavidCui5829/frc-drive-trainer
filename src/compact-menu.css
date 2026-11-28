@@ -57,6 +57,8 @@ body.compact-ui #menu #scr-home.broadcast-home .home-menu:not(:has(.home-input-a
 body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu .menu-parent{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;min-height:44px;padding:8px 16px;color:var(--cm-muted);font:500 clamp(20px,1.75vw,26px)/1.2 var(--cm-font);letter-spacing:-.02em;text-transform:none;background:transparent}
 body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu button.menu-back{margin-top:0;border-top:0;border-radius:4px}
 body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) :is(.reef-only-note,small){display:block;flex-basis:auto;margin-top:2px;padding-left:0;color:var(--cm-muted);font:500 12px/1.3 var(--cm-font);letter-spacing:0}
+/* on the lighter selected row the grey note drops under 4.5:1, so it brightens there */
+body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf,:focus-visible) :is(.reef-only-note,small){color:#bfc2c8}
 /* panel head: the game line and the game switcher (a quiet row above the list) */
 body.compact-ui #menu .broadcast-hero.compact-head{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:0 0 4px;padding:0 0 4px;border-bottom:1px solid var(--cm-line);text-align:left;pointer-events:auto}
 body.compact-ui #menu #scr-home.broadcast-home:not([data-home-screen=home]) .broadcast-hero.compact-head{display:none}
@@ -114,6 +116,9 @@ body.compact-ui #menu .mscr .mlab,body.compact-ui #menu .mscr .widget-title{text
 body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button{background:var(--cm-row);border-color:transparent;color:var(--cm-text)}
 body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button[aria-pressed=true],body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button.on{position:relative;background:var(--cm-sel)!important;color:#fff!important;border-color:transparent!important}
 body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button:is([aria-pressed=true],.on)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
+/* Settings On / Off: team-theme paints the pressed half with --awty-green, which the panel palette above turns into the
+   row grey (about 1.5:1 on the track, so On and Off looked alike). The pressed half is the light chip instead. */
+body.compact-ui #drawer .settings-window .sx-tog button[aria-pressed=true]{background:#eeeeef;color:#191a1d}
 
 /* panel headings: no forest-to-navy wash or gold top line, just the title on the panel */
 body.compact-ui #menu .mscr.scene-panel:not(.elastic-screen)>.mh,body.compact-ui #drawer .settings-window>.settings-heading,body.compact-ui #nameDlg form{background:transparent;box-shadow:none;border-color:var(--cm-line)}

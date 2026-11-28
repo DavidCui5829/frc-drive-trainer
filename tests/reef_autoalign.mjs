@@ -91,6 +91,10 @@ const runRobot = async (robot, alliance = 'blue') => {
     // 5. disabled (countdown), Settings open, the pause menu open: holding it does not drive the robot
     { if (mech) H.stow(); H.at(3, 2.2, 0, 0); CDOWN.t = 1; const x0 = player.x, y0 = player.y; H.hold = B.ALIGNL; H.run(0.6); H.hold = 0; CDOWN.t = 0; out.disabled = +Math.hypot(player.x - x0, player.y - y0).toFixed(4); H.tick(); }
     { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openSettings('keyboard'); const x0 = player.x; H.run(0.6); out.settings = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closeSettings(); H.run(0.3); out.settings.after = RS.aa.on; H.hold = 0; H.tick(); }
+    // Settings drops only the align bits: a held level key stays held (no fresh press, so no toggle back to stow, when it closes)
+    { H.hold = B.L4 | B.ALIGNL; openSettings('keyboard'); H.tick(); out.setMask = { l4: !!(stick.rb & B.L4), align: !!(stick.rb & B.ALIGNL) }; closeSettings(); H.hold = 0; H.tick(); }
+    // the calibration key covers the drive settings it reads (a steering-gain change gives a fresh table, not a stale one)
+    { const k0 = reefAlignKey(), kp = S.steerKP; S.steerKP = (kp ?? 1) + 1; const k1 = reefAlignKey(); S.steerKP = kp; out.keySteer = k0 !== k1 && reefAlignKey() === k0; }
     { H.at(3, 2.2, 0, 0); H.hold = B.ALIGNL; openPause(); const x0 = player.x; H.run(0.6); out.pause = { moved: +Math.abs(player.x - x0).toFixed(4), on: RS.aa.on }; closePause(); if (!paused) togglePause(); H.hold = 0; H.tick(); }
     // 5b. that comes from this screen's input only (AA8): the aligner runs for every driver (split screen, a host's remote
     // drivers, whose stick.rb comes from the network), so with Settings or the pause menu open here a driver's held align
@@ -165,6 +169,8 @@ for (const [robot, r] of Object.entries(R)) {
   ok(r.release.moving > 0.5 && r.release.req === 'field' && r.release.stopped < 0.05 && Math.hypot(...r.release.stickV) > 1 && r.release.on === 0 && r.release.marker && Math.hypot(...r.release.marker) < 1e-3 && r.release.markerOff, `${robot} release gives the sticks back at once (the floor marker on the target while held, gone after) ${JSON.stringify(r.release)}`);
   ok(r.stick.t !== null && r.stick.d < 0.01 && r.stick.he < 1, `${robot} sticks ignored while aligning ${JSON.stringify(r.stick)}`);
   ok(r.disabled < 1e-3, `${robot} disabled: does not move ${r.disabled}`);
+  ok(r.setMask.l4 && !r.setMask.align, `${robot} Settings open keeps a held level key and drops only auto-align ${JSON.stringify(r.setMask)}`);
+  ok(r.keySteer, `${robot} calibration key changes with the steering gains`);
   ok(r.settings.moved < 1e-3 && r.settings.on === 0 && r.settings.after > 0 && r.pause.moved < 1e-3 && r.pause.on === 0, `${robot} Settings / pause menu open: no drive, resumes after ${JSON.stringify([r.settings, r.pause])}`);
   ok(r.calPure.state && r.calPure.sag && r.calPure.V, `${robot} calibration: the same table during a battery sag, live state untouched ${JSON.stringify(r.calPure)}`);
   ok(r.lazy.atReset === 0 && r.lazy.later && r.lazy.tankCal === null && r.lazy.tankCached === 0 && r.lazy.tankOn === 0, `${robot} calibration after a reset, outside the step; none for a tank drive ${JSON.stringify(r.lazy)}`);

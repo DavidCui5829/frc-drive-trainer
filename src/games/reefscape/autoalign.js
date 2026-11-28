@@ -30,7 +30,9 @@ const REEF_AA_LVL={l1:1,l2:2,l3:3,l4:4},REEF_AA_ALG={lowAlgae:1,highAlgae:1},_ra
    (a calibration during a sag would otherwise cache different stopping tables on different peers); the result depends on
    the key only. A tank drive has no auto-align (null). */
 const REEF_AA_CAL={};
-function reefAlignKey(){return (RP.key||'')+'|'+player.m+'|'+player.I+'|'+(S.pro?1:0)+'|'+(S.speedLimit||100)+'|'+S.battR+'|'+(S.tireFade??0.08);}
+// every setting the hidden copy's drive reads is in the key (steering gains, tyre grip, current limits, motor speed, frame
+// size), so a settings change gives a fresh table instead of a stale cached one
+function reefAlignKey(){return [RP.key||'',player.m,player.I,S.pro?1:0,S.speedLimit||100,S.battR,S.tireFade??0.08,S.steerKP,S.steerKD,S.mu,S.slipCurrent,S.supplyLimit,S.speedAt12,S.brownout,S.bumperIn,S.frameIn].join('|');}
 function reefAlignCal(){const key=reefAlignKey();
   if(REEF_AA_CAL[key])return REEF_AA_CAL[key];
   const b=makeBot(true);sizeBot(b);b.m=player.m;b.I=player.I;b.x=b.y=b.th=0;
