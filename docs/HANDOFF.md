@@ -1,3 +1,24 @@
+> **November 28 (later), shots, settings and views (Claude):** (1) Shot fuel on 5829 left the shooter, slowed, then sped up,
+worse online. Single player: the feed to the shooter advanced in the robot loop's 20 ms steps (drawn fuel stood still a
+frame), a ball whose feed ended inside a step went out at the next (stop at the shooter, jump ahead), and flying fuel moves
+in 2 ms steps, 8 or 9 a 60 Hz frame (12 % uneven). Now: stepShooter launches a ball as from the moment its feed ended
+(stepAir for the overshoot, less this tick's own fuel step; fuel that waited launches now, o.fWait), and where the page
+runs the physics frameInner draws fuel between steps (feedDrawLocal: the feed, then already flying out at the shot's speed
+once its feed has ended and the shooter is ready; a single turret's path ends at its muzzle; air fuel extrapolated by its
+velocity over (tick%8)*PH). Online (rollback rooms) the picture chased the newest frame (20 ms steps vs 16.7 ms screen
+frames): 0.85-1.5x real time, ~590 changes a minute on a calm link. netRoomDrawClock draws NET_ROOM_DRAW_D=1.1 frames
+behind the room clock at real time; behind that (about 1 % of frames) it approaches the newest frame as before and then
+catches up 5 % faster, up to 25 % after a long stall; offsets over 10 frames are jumped. Measured on joiners (scratch probe
+from rbsync): calm link 91-94 % of frames at real time (was 42 %), delay p50 22 ms (was 16.5); 20/70 ms with 15 ms jitter
+71-80 % (was 36 %), delay p50 20-21 ms (about the same). Rejected: a delay that grew on each stall (46-53 ms) and a peak
+follower (p90 66-74 ms). Snapshot rooms (rollback off) still draw a joiner's own shot from the delayed snapshots.
+tests/shotsmooth.mjs. (2) 5829's bumper: the pads closed joints under 9 cm and kept "real openings"; its 16.5 cm opening
+beside the ramp showed as a corner gap; profile bumperJoin 0.2 closes it (tests/bumperpads.mjs). (3) Settings → Display →
+Frame rate limit (fpsCapSkip: frames sooner than the limit skip drawing only; Auto graphics counts drawn frames and judges
+them against the limit; tests/fpscap.mjs). (4) Settings → Controller: rebindable buttons (PADDEF/S.padKeys, swap on
+conflict, flip still applies, splitscreen per player, the help card's list is generated; tests/padbind.mjs). (5) Views:
+onboard, broadcast, free (CAM_ORDER; rankedView stays ds only; tests/cameras.mjs).
+
 > **November 28, Macs (Claude):** the drivers use Chrome or Ghost Browser (Chromium) on MacBooks. tests/macos.mjs emulates a
 Mac in Chromium (navigator.platform 'MacIntel', 2 pixels per point); the same checks on the previous build (d5b0442) showed
 each problem. (1) macOS sends no keyup for a key let go while Cmd is held: W stayed pressed. cmdUp() (keyup of Meta) lets go
