@@ -1,7 +1,8 @@
 // REEFSCAPE M4 in the browser (?game=reefscape, robot 9128): it is on the roster, in the robot picker and in Settings; it
 // scores coral on L2, L3 and L4 over its rear and on L4 and L2 (and L3, after the raise-swing-lower order) from the front,
-// with the bumper flush and 1 cm off, each within 1.5 s: L4 held on the seat by the solved setpoints, L2 / L3 from the CAD
-// poses sliding down the branch from its tip once let go (RA1-RA3, RA14); the coral is gripped rigidly and leaves from the
+// with the bumper flush and 1 cm off, each within 1.5 s: from the CAD poses Place lowers the mechanism onto the branch and
+// the coral is let go on the way (RA39; L4 down to the solved seat pose, RA1), L2 / L3 sliding down the branch from its tip
+// (RA1-RA3, RA14; tests/reef_9128_place.mjs has the drop itself); the coral is gripped rigidly and leaves from the
 // drawn gripper (no step over 3 cm); a coral dropped crosswise or thrown fast at a branch tip does not score; the four-bar intake is down at stow and rear L4 and up
 // before the arm swings forward for L4 forward (RA12);
 // CLIMB does nothing next to a cage, the HUD, key hints and results do not offer a climb; its CAD model (stage 1, carriage,
@@ -79,7 +80,7 @@ for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.
 ok(R.drops[0] !== 'scored:br' && R.drops[1] !== 'scored:br' && R.drops[2] === 'scored:br', 'a coral dropped crosswise with an end on a branch tip, or thrown at it fast from 1 m out, does not score on the branch (landing in the trough is L1, SP1); one lined up on the tip slides on ' + JSON.stringify(R.drops));
 for (const [l, r] of Object.entries(R.rear)) ok(r.ready && r.pose === l.toLowerCase() + 'B', `rear ${l} pose ${JSON.stringify(r)}`);
 for (const [l, r] of Object.entries(R.front)) ok(r.ready && r.pose === l.toLowerCase() + 'F', `front ${l} pose ${JSON.stringify(r)}`);
-for (const [side, S] of [['rear', R.rear], ['front', R.front]]) for (const [l, r] of Object.entries(S)) ok(r.leave !== null && r.leave <= 0.03 && (l !== 'L4' || r.seat <= 0.03), `${side} ${l}: leaves from the gripper and never jumps (> 3 cm in a step; L4 held within 3 cm of the seat) ${JSON.stringify([r.leave, r.maxStep, r.seat])}`);
+for (const [side, S] of [['rear', R.rear], ['front', R.front]]) for (const [l, r] of Object.entries(S)) ok(r.leave !== null && r.leave <= 0.03 && (l !== 'L4' || r.seat <= 0.21), `${side} ${l}: leaves from the gripper and never jumps (> 3 cm in a step; L4 let go on its way down from the CAD pose, 0.20 m above the seat, RA39) ${JSON.stringify([r.leave, r.maxStep, r.seat])}`);
 ok(R.fold.restPose === 'cradle' && R.fold.stow < 1 && R.fold.l4B < 1 && R.fold.l4F > 137 && R.fold.atSwing > 137.25 && R.fold.back < 1, 'intake (once deployed) down in the cradle and at rear L4, fully up before the arm passes forward for L4 forward, down again at stow ' + JSON.stringify(R.fold));
 ok(R.drawL4B.pose === 'l4B' && R.drawL4B.dist <= 0.03 && R.drawL4F.pose === 'l4F' && R.drawL4F.dist <= 0.03, 'drawn gripper within 3 cm of the hold pose at L4 rear and front ' + JSON.stringify([R.drawL4B, R.drawL4F]));
 ok(Math.abs(R.drawL4B.intakeDeg) < 5 && Math.abs(R.drawL4F.intakeDeg - 137.75) < 5, 'intake deployed at rear L4, folded for front L4 (as in the CAD) ' + JSON.stringify([R.drawL4B.intakeDeg, R.drawL4F.intakeDeg]));

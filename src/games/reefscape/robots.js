@@ -134,11 +134,21 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
   // L2 / L3: the CAD poses (block 127.5 / 120.75), whose coral has its lower end on the branch tip with the bumper flush.
   // With the coral gripped rigidly they cannot be lined up with the seat: the seat is 0.574 m out (0.584 with the bumper
   // 1 cm off), the gripper reaches 0.475 m (0.0985 m short even with the arm level, the coral then upright against a 35
-  // deg branch): once let go the coral slides down the branch from its tip onto the seat (RA14, scoring.js). L4: solved through kin for the seat with the bumper flush: arm level (block 90 / 270), the coral upright
-  // round the branch 1.5 cm from its axis (2.5 cm with the bumper 1 cm off), carriage 1.198 / 1.192 m (robot accuracy,
-  // RA1). Before: l4B and l4BPlace 165/0/50.25 (block 105), l4F 15/0/50.25 (block 255, coral 0.20 m above the seat).
-  l2B:[142.5,0,3.25],l3B:[149.25,0,21],l4B:[180,0,47.18],l4BPlace:[180,0,47.18],
-  l2F:[37.5,0,3.25],l3F:[30.75,0,21],l4F:[0,0,46.94],          // forward: the rear arm angle mirrored (NOTES section 7)
+  // deg branch): once let go the coral slides down the branch from its tip onto the seat (RA14, scoring.js).
+  // L4 (RA39): the CAD pose again (block 105 / 255: the arm 15 deg above level, carriage 50.25 in), the coral 0.20 m above
+  // its seat with its lower end just over the branch tip. All three are the pose just before placing (luq: "the cad
+  // positions were it when it is right about to place"); Place then lowers the mechanism onto the branch (placeDrop).
+  l2B:[142.5,0,3.25],l3B:[149.25,0,21],l4B:[165,0,50.25],
+  l2F:[37.5,0,3.25],l3F:[30.75,0,21],l4F:[15,0,50.25],          // forward: the rear arm angle mirrored (NOTES section 7)
+  // the drop poses (RA39, placeDrop): L2 / L3 the carriage 1.5 in lower, the arm as it is (L2 keeps 1.75 in, L3 forward
+  // stays above the guard's 0.46-0.49 m hold band). At the CAD poses the coral's lower end is already at the tip (1.9 cm
+  // short to 0.9 cm past it along its axis, bumper 1 cm off) and the coral is 17-24 deg off the 35 deg branch, so going
+  // straight down presses its bore onto the pipe within 0.05-0.31 in: the rollers let it go there and it turns and slides
+  // on by itself (SP2) while the carriage finishes the drop. L4: the seat pose
+  // solved through kin with the bumper flush (RA1: arm level, block 90 / 270, the coral upright round the branch 1.5 cm
+  // from its axis, 2.5 cm 1 cm off, carriage 1.198 / 1.192 m): the carriage 3.07 in lower and the arm 15 deg down.
+  l2BDrop:[142.5,0,1.75],l3BDrop:[149.25,0,19.5],l4BDrop:[180,0,47.18],l4BPlace:[180,0,47.18],
+  l2FDrop:[37.5,0,1.75],l3FDrop:[30.75,0,19.5],l4FDrop:[0,0,46.94],
   groundAlgae:[207.15,0,0],                                     // CAD Algae Ground Intake (block 62.85)
   barge:[124.25,0,53.25],bargePlace:[124.25,0,53.25],           // CAD Net Scoring (block 145.75, carriage 1.353 m)
   lowAlgaeB:[180,0,14.8],highAlgaeB:[180,0,30.7],               // derived: arm level to the rear, the held algae (0.709 m down the arm: at the algae poses it sits out on the wheels, RA29) at the reef algae height
@@ -163,6 +173,12 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // ball at -15 deg clears the star wheels from 5 in)
  guard:{fwd:75,safe:110,swing:[0.45,0.58],hold:[0.46,0.49],over:0.60,tol:2,low:{fold:[36,0.254],down:[-8,0.14]}},
  placeGate:'pose',                         // MoSim 4414: a piece is released only once the joints are at the place pose
+ // Place at L2-L4 (RA39, luq: "make 9128 go down when placing, not just outtake"): the mechanism moves from the level's pose
+ // (the CAD pose just before placing) to its drop pose (sp <pose>Drop) at the joints' own speed, carrying the coral down
+ // onto the branch; the rollers let it go just before its bore bears on the pipe, as it reaches the stop, meets a pipe or
+ // coral outside the bore or (not threaded) has its end at the tip, once the drop is done, or after tmax s
+ // (reefDropContact). The mechanism stays down (it does not go back up into the coral).
+ placeDrop:{tmax:0.5},
  // luq 2026-11-26: Stow is only the starting configuration (match start, reset, robot swap, with the intake folded up);
  // from the driver's first input on, every return to stow (Stow, letting go of Intake, after placing) goes to the cradle
  home:'cradle',
@@ -209,7 +225,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // arm pivot on the carriage (z 0.533 stowed), the coral seat 0.475 m and the tip 0.545 m down the arm; the four-bar
  // intake turns about D (x 0.300, z 0.314), deployed flat to x 0.643, stowed 137.7 deg up.
  draw:{kind:'elevator',pivotZ:0.5334,postY:0.235,stage0:[0.10,1.066],arm:0.545,seat:0.475,intakeD:[0.2996,0.3141],intakeLen:0.36,
-   intakeUp:{l2F:1,l3F:1,l4F:1}},   // luq 2026-11-26: deployed in every state but the forward scoring poses (before: also stow, coral / algae stow, L1 high)
+   intakeUp:{l2F:1,l3F:1,l4F:1,l2FDrop:1,l3FDrop:1,l4FDrop:1}},   // luq 2026-11-26: deployed in every state but the forward scoring poses (before: also stow, coral / algae stow, L1 high)
  // CAD kinematics (NOTES sections 3-4): arm pivot on the carriage at z 0.5334 + carriage rise, the coral seat 0.475 m and
  // the algae 0.621 m down the arm (RA25: luq "pinch the algae more, have it fill the arc": the ball, r 0.2032, nested in the
  // end effector's cutout, its surface on the notch bottom 0.418 m down the arm (notch circle centre 0.475, radius 0.058, in

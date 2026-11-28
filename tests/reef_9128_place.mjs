@@ -1,0 +1,81 @@
+// REEFSCAPE 9128 places by dropping onto the branch (RA39, luq: "make 9128 go down when placing, not just outtake ... the
+// cad positions were it when it is right about to place"). From each level's pose, lined up at a branch (rear and front,
+// the bumper 1 cm off and flush), Place moves the mechanism to the level's drop pose at the joints' own speed (L2 / L3:
+// the carriage 1.5 in lower; L4: the carriage 3.07 / 3.31 in lower and the arm 15 deg down to level). At L4 the coral is
+// carried at least 2 in down the pipe; at L2 / L3 (the coral's end already at the tip, the coral off the branch's angle) it
+// is let go as the drop starts. It ends scored on that branch, and at no step (held or free) does the pipe go into the
+// coral's wall by more than 1 cm (it never passes through the pole). Place away from the REEF still drops and lets
+// go (the coral falls to the carpet); L1 is unchanged (no drop). Reports the Place-to-score times.
+//   node tests/reef_9128_place.mjs dist [screenshot folder]
+import { launch, openPage, report } from './reef_lib.mjs';
+import fs from 'node:fs'; import path from 'node:path';
+const SHOTS = process.argv[3] || null; if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
+const page = await openPage(browser, '?game=reefscape', { reefRobot: '9128r' }, errs);
+const R = await page.evaluate(shots => {
+  const H = window.__R, B = H.B, P = REEFP.pieces, V = REEF.vol, out = { shots: {} }, IN = 0.0254, r3 = x => +x.toFixed(3);
+  for (const p of P) if (p.t === 'algae' && p.st === 'reef') Object.assign(p, { st: 'floor', x: 0.8, y: 0.6, z: ALGAE_R, vx: 0, vy: 0, vz: 0 });
+  reefPiecesDirty(); REEFP.stations.forEach(s => s.tm = -1e9);
+  const ext = () => RS.ss.j.e1 + RS.ss.j.e2;
+  // how far the pipe of branch b is into the coral's wall (m; 0 = clear): threaded (the pipe's centre line inside the bore
+  // along the stretch within the coral), the centre line's offset past the 0.030 m play; otherwise the tube against the
+  // straight pipe, except an open end with the pipe inside the opening (scoring.js's own geometry)
+  const pen = (p, b) => { const h = CORAL_LEN / 2, d = b.dir, t = b.tip, L = b.len; let ux = p.ax, uy = p.ay, uz = p.az, cu = ux * d[0] + uy * d[1] + uz * d[2]; if (cu < 0) { ux = -ux; uy = -uy; uz = -uz; cu = -cu; }
+    const lx = p.x - ux * h, ly = p.y - uy * h, lz = p.z - uz * h, tx = t[0] - lx, ty = t[1] - ly, tz = t[2] - lz, lt = tx * ux + ty * uy + tz * uz;
+    const off = s => { const px = tx - d[0] * s, py = ty - d[1] * s, pz = tz - d[2] * s, a = px * ux + py * uy + pz * uz; return Math.hypot(px - a * ux, py - a * uy, pz - a * uz); };
+    if (cu >= REEF_BR_COS && lt >= 0) { let s0 = (lt - 2 * h) / cu, s1 = lt / cu; if (s0 < 0) s0 = 0; const Lr = b.lvl === 4 ? 0.40 : L; if (s1 > Lr) s1 = Lr;
+      if (s1 >= s0) { const o0 = off(s0), o1 = off(s1); if (o0 <= CORAL_RI && o1 <= CORAL_RI) return Math.max(0, Math.max(o0, o1) - REEF_BR_C); } }
+    const c = new Float64Array(3); reefSegCP(c, lx, ly, lz, 2 * h * ux, 2 * h * uy, 2 * h * uz, t[0], t[1], t[2], -d[0] * L, -d[1] * L, -d[2] * L);
+    const rr = CORAL_R + REEF_PIPE_R, ds = Math.sqrt(c[2]); if (ds >= rr) return 0;
+    if (c[0] <= 0 || c[0] >= 1) { const ex = t[0] - d[0] * L * c[1] - lx, ey = t[1] - d[1] * L * c[1] - ly, ez = t[2] - d[2] * L * c[1] - lz, a = ex * ux + ey * uy + ez * uz; if (Math.hypot(ex - a * ux, ey - a * uy, ez - a * uz) <= CORAL_RI) return 0; }
+    return rr - ds; };
+  const shot = (cam, look) => { syncBotMesh(player, playerMesh); reefDrawRobots(); if (typeof reefDraw === 'function') reefDraw(); playerMesh.updateMatrixWorld(true);
+    const p = playerMesh.position, th = player.th, ca = Math.cos(th), sa = Math.sin(th), at = (fx, ly, z) => new THREE.Vector3(p.x + fx * ca - ly * sa, z, p.z - (fx * sa + ly * ca));
+    camera.position.copy(at(...cam)); camera.lookAt(at(...look)); camera.updateMatrixWorld(true); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); };
+  // the level pressed 0.6 m out, then the robot put at the face (as reef_9128), Place, followed every sim step
+  const score = (letter, lvl, back, gap, shotKey) => { H.stow(); let fl = H.flush('blue', letter, back); { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x -= k * c * 0.6; player.y -= k * s * 0.6; }
+    H.run(0.1); reefGive('coral'); H.press(B['L' + lvl]); const ready = H.waitU(4); fl = H.flush('blue', letter, back); if (gap === 0) { const c = Math.cos(fl.th), s = Math.sin(fl.th), k = back ? -1 : 1; player.x += k * c * 0.01; player.y += k * s * 0.01; } H.run(0.1);
+    const ss = RS.ss, p = P[ss.hc], b = V.br.find(q => q.al === 'blue' && q.letter === letter && q.lvl === lvl), pose0 = ss.pose, ext0 = ext(), arm0 = ss.j.arm;
+    if (shotKey) out.shots[shotKey + '_before'] = shot([-0.25, -1.35, 1.45], [-0.6, 0, 1.15]);
+    let t = 0, tRel = null, dRel = null, penH = 0, penF = 0, tScore = null; window.__forceShoot = true;
+    for (let i = 0; i < 4000 * 1.5 && p.st !== 'scored'; i++) { if (i === 160) window.__forceShoot = false; __sim.step(); t += 1 / 4000;
+      const q = pen(p, b); if (p.st === 'held') penH = Math.max(penH, q); else { if (tRel === null) { tRel = t; dRel = (ext0 - ext()) / IN; } penF = Math.max(penF, q); } }
+    if (p.st === 'scored') tScore = t; window.__forceShoot = false; H.run(0.3);
+    const r = { pose0, pose1: ss.pose, ready, st: p.st, br: p.sc && p.sc.k === 'br' ? p.sc.br + p.sc.lvl : null, ext0: +(ext0 / IN).toFixed(2), drop: +((ext0 - ext()) / IN).toFixed(3), darm: +(ss.j.arm - arm0).toFixed(2),
+      tRel: tRel === null ? null : r3(tRel), dropAtRel: dRel === null ? null : +dRel.toFixed(3), t: tScore === null ? null : r3(tScore), penHeld: +penH.toFixed(4), penFree: +penF.toFixed(4) };
+    if (shotKey) out.shots[shotKey + '_after'] = shot([-0.25, -1.35, 1.45], [-0.6, 0, 1.15]);
+    if (p.st !== 'scored') Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 });
+    H.stow(); return r; };
+  out.rear = { L2: score('A', 2, true), L3: score('A', 3, true, undefined, shots ? 'L3rear' : null), L4: score('A', 4, true) };
+  out.front = { L2: score('B', 2, false), L3: score('C', 3, false), L4: score('B', 4, false) };
+  out.rear0 = { L2: score('E', 2, true, 0), L3: score('E', 3, true, 0), L4: score('E', 4, true, 0) };
+  out.front0 = { L2: score('G', 2, false, 0), L3: score('G', 3, false, 0), L4: score('G', 4, false, 0) };
+  out.want = { L2: (RP.ss.sp.l2B[2] - RP.ss.sp.l2BDrop[2]), L3: (RP.ss.sp.l3B[2] - RP.ss.sp.l3BDrop[2]), L4B: RP.ss.sp.l4B[2] - RP.ss.sp.l4BDrop[2], L4F: RP.ss.sp.l4F[2] - RP.ss.sp.l4FDrop[2] };
+  // Place away from the REEF (open carpet): the drop still runs and the coral is let go, falling to the carpet
+  { H.stow(); player.x = 6.0; player.y = 2.0; player.th = Math.PI; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.1); const i = reefGive('coral'); H.press(B.L3); H.waitU(4);
+    const ss = RS.ss, p = P[i], e0 = ext(); let t = 0, tRel = null; window.__forceShoot = true;
+    for (let k = 0; k < 4000 * 1.0; k++) { if (k === 160) window.__forceShoot = false; __sim.step(); t += 1 / 4000; if (tRel === null && p.st !== 'held') tRel = t; }
+    window.__forceShoot = false; H.run(1.0);
+    out.open = { pose: ss.pose, drop: +((e0 - ext()) / IN).toFixed(3), tRel: tRel === null ? null : r3(tRel), st: p.st, sc: p.sc ? p.sc.k : null, z: r3(p.z) };
+    Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); }
+  // L1 (the trough) is not a drop: the pose stays, the carriage does not move
+  { H.stow(); player.x = 6.0; player.y = 2.0; player.th = Math.PI; H.still(); H.run(0.1); const i = reefGive('coral'); H.press(B.L1); H.waitU(4);
+    const ss = RS.ss, pose0 = ss.pose, e0 = ext(), a0 = ss.j.arm; H.place(); H.run(0.5);
+    out.l1 = { pose0, pose1: ss.pose, dExt: +((e0 - ext()) / IN).toFixed(3), dArm: +(ss.j.arm - a0).toFixed(2), st: P[i].st };
+    Object.assign(P[i], { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); }
+  return out; }, !!SHOTS);
+for (const [k, u] of Object.entries(R.shots)) if (SHOTS && u) fs.writeFileSync(path.join(SHOTS, '9128_' + k + '.png'), Buffer.from(u.split(',')[1], 'base64'));
+delete R.shots;
+for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.rear0], ['front flush', R.front0]]) for (const [l, r] of Object.entries(S)) {
+  const want = l === 'L4' ? (side.startsWith('rear') ? R.want.L4B : R.want.L4F) : R.want[l], letter = { rear: 'A', front: l === 'L3' ? 'C' : 'B', 'rear flush': 'E', 'front flush': 'G' }[side];
+  ok(r.ready && r.pose1 === r.pose0 + 'Drop' && Math.abs(r.drop - want) <= 0.05, `${side} ${l}: Place takes the mechanism from ${r.pose0} down to its drop pose, the carriage ${want.toFixed(2)} in lower ${JSON.stringify(r)}`);
+  ok(l !== 'L4' || Math.abs(Math.abs(r.darm) - 15) <= 0.5, `${side} ${l}: the arm pivots 15 deg down to level ${JSON.stringify(r)}`);
+  // L4: carried at least 2 in down the pipe; L2 / L3: let go as the drop starts (the coral's end is at the tip already)
+  ok(r.tRel !== null && (l === 'L4' ? r.dropAtRel >= 2.0 : r.tRel <= 0.05 && r.dropAtRel < 0.5), `${side} ${l}: ${l === 'L4' ? 'carried at least 2 in down onto the pipe' : 'let go as the drop starts'} ${JSON.stringify(r)}`);
+  ok(r.st === 'scored' && r.br === letter + l[1] && r.t !== null && r.t <= 1.0, `${side} ${l}: the coral ends scored on branch ${letter}${l[1]} within 1 s of Place ${JSON.stringify(r)}`);
+  ok(r.penHeld <= 0.01 && r.penFree <= 0.01, `${side} ${l}: the pipe never goes more than 1 cm into the coral's wall (held or free) ${JSON.stringify(r)}`); }
+ok(/^l3[FB]Drop$/.test(R.open.pose) && Math.abs(R.open.drop - R.want.L3) <= 0.05 && R.open.tRel !== null && R.open.tRel <= 0.6 && R.open.st === 'floor' && !R.open.sc, 'Place away from the REEF drops and lets go; the coral falls to the carpet ' + JSON.stringify(R.open));
+ok(R.l1.pose0 === R.l1.pose1 && Math.abs(R.l1.dExt) < 0.01 && Math.abs(R.l1.dArm) < 0.5 && R.l1.st !== 'held', 'L1 places without a drop ' + JSON.stringify(R.l1));
+report(R, fails, errs);
+await browser.close();
+process.exit(fails.length || errs.length ? 1 : 0);

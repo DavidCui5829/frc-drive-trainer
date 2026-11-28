@@ -100,7 +100,8 @@ function reefAlignTarget(A,b,al,fi,lr){const V=REEF.vol,T=V.trough.find(t=>t.al=
   let u=0;if(!REEF_AA_ALG[sel]){let lo=1e9,hi=-1e9;for(const q of V.br){if(q.al!==al||q.face!==fi||q.lvl!==lvl)continue;const k=(q.seat[0]-T.cx)*tx+(q.seat[1]-T.cy)*ty;if(k<lo)lo=k;if(k>hi)hi=k;}u=lr===1?lo:hi;}   // reef algae: the face centre
   let rear,gap=REEF_AA.flush;
   if(pr&&ss){const name=sel?reefPoseName(ss,sel):reefAlignDefPose(pr),L=REEF_AA_LVL[sel]||(sel?0:4);
-    rear=name&&pr.sp[name]?reefAlignRear(pr,name):true;gap=name&&L>1&&pr.sp[name]?reefAlignGap(pr,name,L):REEF_AA.flush;}   // L1 / reef algae: 1 cm
+    const gn=REEF_DROP[name]&&pr.sp[REEF_DROP[name]]?REEF_DROP[name]:name;   // a profile that places by dropping (9128, RA39): where the coral ends up
+    rear=name&&pr.sp[name]?reefAlignRear(pr,name):true;gap=name&&L>1&&pr.sp[name]?reefAlignGap(pr,gn,L):REEF_AA.flush;}   // L1 / reef algae: 1 cm
   else rear=A.end<0;   // no mechanism (MK5n): the end chosen at the press
   const d=b.hx+gap;A.tx=T.cx+tx*u+T.nx*d;A.ty=T.cy+ty*u+T.ny*d;A.th=Math.atan2(-T.ny,-T.nx)+(rear?Math.PI:0);A.nx=T.nx;A.ny=T.ny;A.gap=gap;return sel;}
 // the nearest face: bearing from the REEF centre against each face's normal, plus a little of the turn it needs
