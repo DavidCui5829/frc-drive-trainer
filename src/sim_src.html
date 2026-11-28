@@ -1101,7 +1101,7 @@ const ROBOTS={
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
       ferryRpm:[[1,1290],[1.5,1704],[2,2059],[3,2667],[4,3194],[5,3669],[6,4110],[7,4525],[8,4920],[9,5300],[10,5500],[13,5500]]}},
-  '5829':{key:'5829',name:'5829 · dumper',team:'5829',model:'r5829',finish:'real',
+  '5829':{key:'5829',name:'5829 · dumper',team:'5829',model:'r5829',finish:'real',bumperJoin:0.2,   // the 16.5 cm opening in its CAD bumper (beside the ramp) is filled: the owner, 2026-11-28
     // CAD colours vs the real robot (team photos and notes), linear RGB: orange hood/shooter plates (back half) are clear Lexan; the small
     // rollers are black silicone wraps on aluminium; the round side covers are AwtyBots green; compliant wheels bright green;
     // the teal truss plates raw aluminium
@@ -5799,7 +5799,7 @@ function bumperShell(root){if(root.userData.shell)return root.userData.shell;con
   for(const [a,sg] of [[0,1],[0,-1],[2,1],[2,-1]]){const O=ext[a+''+sg],u=a===0?2:0,Op=ext[u+'1'],Om=ext[u+'-1'],iv=[];
     for(const t of T)if(t.every(p=>Math.abs(sg*p[a]-O)<0.0015)){const us=t.map(p=>p[u]);iv.push([Math.min(...us),Math.max(...us)]);}
     if(!iv.length)continue;iv.sort((p,q)=>p[0]-q[0]);const mg=[iv[0].slice()];
-    for(const q of iv.slice(1)){const l=mg[mg.length-1];if(q[0]<=l[1]+0.09)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());}  // joints (< 9 cm) close up; real openings (5829's ramp, 16.5 cm) stay
+    for(const q of iv.slice(1)){const l=mg[mg.length-1];if(q[0]<=l[1]+(RP.bumperJoin||0.09))l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());}  // joints (< 9 cm, or the profile's bumperJoin) close up; real openings stay
     // cross-section of this side, away from the corners and the joints
     // (slices across the side: a long flat face has no vertices in the middle, so cut the triangles with planes u = c)
     const pts=[];for(const c of [-0.2,-0.12,-0.04,0.04,0.12,0.2]){if(c>Op-0.13||c<-Om+0.13)continue;
