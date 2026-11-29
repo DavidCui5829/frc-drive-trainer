@@ -2,7 +2,7 @@
 import {chromium} from 'playwright';import path from 'node:path';import fs from 'node:fs';import assert from 'node:assert/strict';import {fileURLToPath,pathToFileURL} from 'node:url';
 const VENDOR=fileURLToPath(new URL('./vendor',import.meta.url)),dir=path.resolve(process.argv[2]||fileURLToPath(new URL('../dist',import.meta.url)));
 const built=fs.readFileSync(path.join(dir,'index.html'),'utf8'),setupHint=built.match(/<div class="mhint">Leaderboard runs count in ([\s\S]*?)<\/div>/)?.[1].replace(/<[^>]+>/g,'');
-assert.match(setupHint||'',/Driver station view only/);assert.match(setupHint,/Chase and Overhead runs do not count/);assert.doesNotMatch(built,/Driver station or Chase view/);
+assert.match(setupHint||'',/^Driver station view only\.$/);assert.doesNotMatch(built,/Driver station or Chase view/);
 if(process.argv.includes('--copy-only')){console.log('LEADERBOARD DS-ONLY SETUP COPY VERIFIED');process.exit(0);}
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']}),page=await browser.newPage({viewport:{width:1280,height:760}}),errs=[],posts=[];page.on('pageerror',e=>errs.push(e.message));
 try{
