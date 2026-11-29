@@ -302,8 +302,8 @@ function reefJoints(ss,pr,dt){const J=pr.joints,j=ss.j,v=ss.v,eP=ss.eP,T=reefGua
   let u=1;const ea=Math.abs(ss.tg.arm-j.arm),ew=J.wrist?Math.abs(reefWristErr(j.wrist,ss.tg.wrist,J.wrist.noWrap)):0,ee=Math.abs(ss.tg.ext-j.e1-j.e2);
   if(ss.e0.arm>1e-3)u=Math.min(u,1-ea/ss.e0.arm);if(ss.e0.wrist>1e-3)u=Math.min(u,1-ew/ss.e0.wrist);if(ss.e0.ext>1e-4)u=Math.min(u,1-ee/ss.e0.ext);
   ss.u=u<0?0:u>1?1:u;}
-// a held piece leaves the robot as a free piece
-function reefLetGo(p,vx,vy,vz,slot){p.st='air';p.vx=vx;p.vy=vy;p.vz=vz;p.rel=slot;delete p.by;if(p.t==='algae'){p.rax=p.rax||1;p.ray=p.ray||0;}reefPiecesDirty();}
+// a held piece leaves the robot as a free piece (p.gm -1: it may leave the robot's parts it still overlaps, G13 in pieces.js)
+function reefLetGo(p,vx,vy,vz,slot){p.st='air';p.vx=vx;p.vy=vy;p.vz=vz;p.rel=slot;p.gm=-1;delete p.gs;delete p.by;if(p.t==='algae'){p.rax=p.rax||1;p.ray=p.ray||0;}reefPiecesDirty();}
 function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&&!battery.brown,C=ss.climb;
   // pieces this robot holds must still be there (a reset or the pieces switch rebuilds the list)
   for(const k of ['hc','ha','pc','pa','hcc']){const i=ss[k];if(i>=0&&(!P[i]||P[i].st!=='held'))ss[k]=-1;}

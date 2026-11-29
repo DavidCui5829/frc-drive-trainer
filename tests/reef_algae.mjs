@@ -4,7 +4,8 @@
 // - the side follows the heading: at the net, the robot spun 180 deg over 1 s moves the arm to the other side once (no
 //   flicker), with the intake up whenever the arm is forward, and the shot from the new side scores;
 // - the net shot (both robots, front and rear): the ball is launched by the end effector on a ballistic arc. Shots from the
-//   stated standoffs score; too far, the ball hits the barge's face or top edge and drops back out on the near side; too
+//   stated standoffs score; too far, the ball hits the barge's face or top edge and drops back out on the near side (where
+//   its own robot stands under it: G13, the robot is solid, so it may bounce off the raised arm anywhere after that); too
 //   close (the robot under the barge), it carries past the far edge. Gap = bumper to the net's near edge (x 0.5227 m
 //   from the centre line).
 // - AS7: a held algae driven into / along / under the barge without Place stays in the gripper and outside the net
@@ -23,12 +24,12 @@ const run = robot => async () => { const page = await openPage(browser, '?game=r
     // rear (-1) toward it; the ball tracked until it scores or settles ----
     const shot = (gap, side) => { restore(); reefSSReset(); deploy(); player.x = N.x0 - player.hx - gap; player.y = ny; player.th = side > 0 ? 0 : Math.PI; H.still(); H.run(0.1);
       const ai = reefGive('algae'); H.press(B.L4); H.waitU(3); H.run(0.2); const ss = RS.ss, pose = ss.pose, E = reefHoldPose(player, ss, null, {});
-      H.place(); let t = 0, rel = null, maxX = -1e9, hitFace = false, px = null;
+      H.place(); let t = 0, rel = null, maxX = -1e9, hitFace = false, px = null, back = false;
       while (t < 3) { H.tick(); t += 0.02; const q = P[ai]; if (q.st === 'held') continue;
         if (!rel) rel = { x: r3(q.x - N.x0), z: r3(q.z), vx: r3(q.vx), vz: r3(q.vz) };
-        if (q.x > maxX) maxX = q.x; if (px !== null && q.vx < 0 && px > 0 && q.z > V.bargeF.zl - ALGAE_R) hitFace = true; px = q.vx;
+        if (q.x > maxX) maxX = q.x; else if (q.x < maxX - 0.05 && q.x < N.x0) back = true; if (px !== null && q.vx < 0 && px > 0 && q.z > V.bargeF.zl - ALGAE_R) hitFace = true; px = q.vx;
         if (q.st === 'scored' || (q.st === 'floor' && Math.abs(q.vx) + Math.abs(q.vy) < 0.05)) break; }
-      const q = P[ai]; return { gap, side, pose, as: ss.as, held: { x: r3(E.x - N.x0), z: r3(E.z) }, rel, st: q.st, t: r3(t), maxX: r3(maxX - N.x0), endX: r3(q.x - N.x0), hitFace, far: r3(N.x1 - N.x0) }; };
+      const q = P[ai]; return { gap, side, pose, as: ss.as, held: { x: r3(E.x - N.x0), z: r3(E.z) }, rel, st: q.st, t: r3(t), maxX: r3(maxX - N.x0), endX: r3(q.x - N.x0), back, hitFace, far: r3(N.x1 - N.x0) }; };
     out.shots = [];
     const gaps = RP.key === '9128r' ? [-0.95, -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.10, 0.20, 0.30, 0.45] : [-0.9, -0.5, 0, 0.05, 0.10, 0.25, 0.40];
     for (const side of [1, -1]) for (const g of gaps) out.shots.push(shot(g, side));
@@ -87,7 +88,7 @@ for (const k of ['9128r', '2910r']) { const R = res[k];
     if (s.gap < lo && !s.rel) { R.blocked = (R.blocked || []).concat(k + ' ' + (s.side > 0 ? 'front' : 'rear') + ' ' + s.gap); ok(s.st !== 'scored', tag + ': under the barge the arm is blocked by the truss, nothing launched ' + JSON.stringify(s)); continue; }
     ok(s.rel && s.rel.vz > 0.3, tag + ': launched upward out of the end effector ' + JSON.stringify(s.rel));
     if (s.gap >= lo - 1e-9 && s.gap <= hi + 1e-9) ok(s.st === 'scored', tag + ': scores ' + JSON.stringify(s));
-    else if (s.gap > hi) ok(s.st !== 'scored' && s.endX < 0 && s.maxX > -ALG - 0.02, tag + ': too far, hits the barge and drops back out on the near side ' + JSON.stringify(s));
+    else if (s.gap > hi) ok(s.st !== 'scored' && (s.endX < 0 || s.back) && s.maxX > -ALG - 0.02, tag + ': too far, hits the barge and drops back out on the near side ' + JSON.stringify(s));
     else ok(s.st !== 'scored' && s.endX > s.far, tag + ': too close, carries past the far edge ' + JSON.stringify(s)); }
   const p = R.shots.find(s => s.side > 0 && s.gap === 0), q = R.shots.find(s => s.side < 0 && s.gap === 0);
   ok(k === '9128r' ? p.pose === 'bargeF' && q.pose === 'barge' : p.pose === 'barge' && q.pose === 'barge', k + ': net pose front ' + p.pose + ', rear ' + q.pose);
