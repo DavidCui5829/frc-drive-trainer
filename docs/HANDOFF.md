@@ -1,3 +1,5 @@
+> **November 29, online host stutters (Codex).** Rollback joiners can simulate through up to 200 ms more host silence once the match is underway, within retained history and the existing input prediction limit. In a two-joiner driving comparison, frames frozen at the simulation head fell from 223/197 to 0/2. Heavier runs can still stall, and the fix leaves the host in charge of confirmed state and effects. [Details and measurements](NETCODE_REWRITE.md#joiner-prediction-during-a-host-stutter-november-29-2026).
+
 > **November 29, Practice layout (Codex).** The second camera row left the 1366×768 laptop robot preview 145 px tall. The leaderboard hint now fits on one line there and states the Driver station rule for every camera. The Practice layout, all six camera choices and leaderboard submission checks pass in Chromium.
 
 > **Camera and frame-limit follow-up (Codex, continuing `claude/deadline-fuel`).** Practice setup offers all six camera views. The frame limiter now passes the time between draws to camera tracking in both single-player and splitscreen. On the branch build, the setup picker had only three choices and driver-station tracking advanced 0.50 s during 2 s at 30 FPS on a simulated 120 Hz display. With the fixes, every setup button selected its view, the camera advanced 1.983 s, and the simulation advanced 2 s. The two new assertions failed on the branch build and passed after the fixes.
@@ -556,9 +558,9 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
    driver-to-driver trip's median while the pages were idle and up to a stall's length when they were busy; no bound
    changed from pass to fail (NETCODE_REWRITE "rbsync's links"). Drawing the lobby in software still skews a joiner's start
    clock through a real WebSocket (late instead of early), so the test still does not draw it. Still open:
-   - `RB_STALL=200:4:host` fails the frozen-frames bound with either link (4.0-4.6 % of frames): a joiner runs at most
+   - Before the November 29 fix above, `RB_STALL=200:4:host` failed the frozen-frames bound with either link (4.0-4.6 % of frames): a joiner runs at most
      ⌈rtt/40⌉+2 frames past the host's last stamped frame (`netRoomFrame`), so each 200 ms host stall stops both joiners
-     for about 150 ms. That is the room's design (a netcode decision), not a test fault.
+     for about 150 ms. The extra lead added November 29 addresses that cap. Missing inputs can still stop prediction.
    - `tests/rbtrace.mjs` and `tests/netmechlead.mjs` still delay their links with the route.
 
 9. Robot detail, for the owner to decide (2026-11-26). The robot models are most of the GPU work in play: 5829 has 316k

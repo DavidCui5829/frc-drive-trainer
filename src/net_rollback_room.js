@@ -309,6 +309,7 @@ function netRoomCommit(R){if(R.session.work||R.session.dirty!=null)return;const 
 const NET_ROOM_REPLAY_MS=24,NET_ROOM_PING_MS=500,NET_ROOM_SLEW=.02,NET_ROOM_SLEW_FAST=.1,NET_ROOM_SLEW_FAST_MS=50;
 function netRoomClockFollow(R,dt){if(R.hostStart==null)return;const at=ONL.clock?.toLocal(R.hostStart);if(at==null)return;
   const err=at-R.startAt,step=(dt||0)*1000*(Math.abs(err)>NET_ROOM_SLEW_FAST_MS?NET_ROOM_SLEW_FAST:NET_ROOM_SLEW);R.startAt+=clamp(err,-step,step);R.clockErr=err;}
+const NET_ROOM_HOST_STALL_FRAMES=10;  // 200 ms of additional silence after the first host frame
 function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   // stamped when it leaves (net_clock.js): now is this frame's start, earlier by the work the frame did before this point
   if(ONL.role==='client'&&now-ONL.lastPing>NET_ROOM_PING_MS){ONL.lastPing=now;netFastSend(ONL.host,{t:'ping',c:performance.now()});}
@@ -321,7 +322,15 @@ function netRoomFrame(now,dt){const R=NETROOM;if(!R||!SPLIT)return;
   if(R.recoveryPending&&now-R.recoveryPending>NET_ROOM_RECOVERY_TIMEOUT){netRoomFail('checkpoint recovery did not complete');return;}
   if(R.recoveryPending&&now-R.lastRecovery>=1000)netRoomRecover(R);
   if(now<R.startAt)return;let target=Math.max(0,Math.floor((now-R.startAt)/NET_ROOM_MS));
-  if(ONL.role==='client')target=Math.min(target,R.hostFrame+Math.ceil((ONL.rtt||120)/40)+2);
+  if(ONL.role==='client'){
+    // A busy host stops stamping frames. Let joiners use the spare rollback history through that gap.
+    // Keep room for inputs the host itself may be predicting. Session.advance still enforces the
+    // separate prediction limit from the last contiguous inputs.
+    const networkLead=Math.ceil((ONL.rtt||120)/(2*NET_ROOM_MS))+2;
+    const spareHistory=R.session.history-R.session.predict-1-networkLead;
+    const stallLead=R.hostFrame>0?clamp(spareHistory,0,NET_ROOM_HOST_STALL_FRAMES):0;
+    target=Math.min(target,R.hostFrame+networkLead+stallLead);
+  }
   target=Math.min(target,R.session.head+R.session.history);R.target=target;
   try{netRoomSample(R);const next=R.nextSample;
   if(ONL.role==='client')netRoomSend(R,now);

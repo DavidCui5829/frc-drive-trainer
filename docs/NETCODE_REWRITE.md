@@ -639,6 +639,14 @@ checkpoint recoveries, and the one common retained frame identical. In the other
 switched the room to snapshots before a final checksum comparison. Claude's original WebRTC run remains pending.
 The dedicated-server regression also detected a deliberately corrupted world and restored it from the server checkpoint.
 
+### Joiner prediction during a host stutter, November 29, 2026
+
+A joiner used to cap its simulation at the last host frame plus the estimated one-way trip and two frames. A busy host stops sending these stamps even while a joiner can still simulate. The joiner now gets up to ten extra 20 ms frames once it receives the first host frame. The extra lead fits inside the history left after reserving for the host's own prediction. The existing 12-frame cap beyond contiguous inputs still applies, and only acknowledged effects are committed. A long outage or a late stream of inputs can still make a joiner wait.
+
+`tests/netroomdeadline.test.mjs` reproduces a 200 ms host stall at 80 ms RTT using the real room-frame scheduler. It also checks the missing-input cap, a longer outage, the history bound at higher RTT, and resume after a new stamp. The stall assertion fails with the old code. The packet format, simulation steps and draw clock are unchanged.
+
+In an initial dedicated-room comparison on this machine, two Chromium joiners used 40 ms one-way delay plus 15 ms jitter. Both runs injected eight 200 ms host stalls. With the extra lead, frozen draw frames went from 273/1220 and 253/1223 to 5/1450 and 6/1476. Frames frozen at the simulation head went from 223 and 197 to 0 and 2. Both versions stayed in rollback without checksum mismatches or checkpoint recoveries. One position correction in the fixed run measured 8.4 cm against the test's 8 cm bound. A heavier run with shooting still exceeded the freeze and late-control bounds. A 40 ms run without injected stalls also exceeded the smoothness bounds on this machine. The final build's repeat with seven injected stalls froze 24/1319 and 14/1305 frames (1.82% and 1.07%), below the 3% freeze threshold. It had no neutral fills, checksum mismatches or recoveries. Maximum position corrections of 8.7 and 8.9 cm still exceeded the separate 8 cm threshold.
+
 ### Rollback room shot presentation, November 28, 2026
 
 `netRoomDrawClock` draws 1.1 simulated frames (22 ms) behind the room clock on a steady link. A late simulation frame lets the picture approach the available history, then catch up at up to 1.25× speed. Offsets larger than ten frames reset the presentation clock to the available history.

@@ -123,6 +123,40 @@ console.log('PASS immediate rollback transitions, unchanged journal and paced re
  g.ONL.role='host';g.NETROOM=R;
 }
 console.log('PASS stalled joiner only commits input through its simulated frame plus room delay ERRORS []');
+// A busy host sends no frame stamps for 200 ms. A joiner can still advance from its existing history,
+// and the host's missing controls and a longer outage each retain their own limit.
+{
+ const stick={lx:0,ly:0,rx:0,a:false,b:false},RS={};
+ const session=world(),local={epoch:'host-stall',phase:'running',signature:'test',startAt:0,hostFrame:50,delay:3,
+   home:{netId:2,stick,RS},session,nextSample:50,lastSend:0,acks:new Map(),checks:new Map(),effects:new Map(),emitted:49};
+ for(let f=0;f<51;f++){session.submit(1,f,{});session.submit(2,f,{});}
+ session.advance(50,{budgetMs:Infinity,maxSteps:100});
+ Object.assign(g,{stick,RS,SPLIT:{c:[local.home]},NETROOM:local,document:{hidden:false},PERF:{sim:0},
+   netRoomSignature:()=>'test',useCtx:()=>{},pollInput:()=>{stick.lx=.6;},netFastSend:()=>{}});
+ Object.assign(g.ONL,{role:'client',me:2,host:peer,rtt:80});
+ let effectCount=0;
+ local.effects.set(50,[{fn:()=>effectCount++,args:[]}]);
+ // A stamp received two frames late, then 200 ms of silence.
+ for(let f=52;f<=62;f++){g.netRoomFrame(f*20,.02);assert.equal(session.head,f,'the joiner keeps moving through a 200 ms host stall');}
+ assert.equal(local.hostFrame,50);
+ assert.equal(effectCount,0,'predicted frames cannot publish unacknowledged effects');
+ for(let f=63;f<=68;f++)g.netRoomFrame(f*20,.02);
+ assert.equal(session.head,63,'the missing-input limit still stops the joiner');
+ // A delayed stamp also limits the lead when all driver inputs are available.
+ for(let f=51;f<80;f++)session.submit(1,f,{});
+ g.netRoomFrame(1400,.02);
+ assert.equal(session.head,64,'the host-stamp cap still bounds a longer outage');
+ g.netRoomClientData({t:'rbAck',ep:local.epoch,rv:0,hf:70,ak:[[1,69],[2,63]]});
+ g.netRoomFrame(1420,.02);
+ assert.ok(session.head>64,'play resumes on a new host stamp');
+ assert.equal(effectCount,1,'acknowledged effects are emitted once');
+ g.ONL.rtt=400;
+ g.netRoomFrame(2000,.02);
+ assert.equal(local.target,89,'at high RTT the extra lead fits inside the history left after host prediction');
+ assert.ok(session.oldest<=70-session.predict,'inputs the host might still need remain in the journal');
+ g.ONL.role='host';g.NETROOM=R;
+}
+console.log('PASS joiner prediction through a short host stall, bounded outage and acknowledged resume ERRORS []');
 // Driver contexts outlive a match, but input frame numbers restart. A previous match's high frame (or the
 // snapshot predictor's unrelated rbRow array) must never suppress a new epoch's resume handshake.
 for(const oldRow of [9000,[1,2,'snapshot']]){

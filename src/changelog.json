@@ -1,8 +1,9 @@
 [
  {
   "date": "2026-11-29",
-  "title": "More room for the Practice robot preview",
+  "title": "Smoother online play and more room for the Practice preview",
   "items": [
+   "In online rollback rooms, your game can keep moving through a brief host stutter when enough inputs are available.",
    "The Practice setup keeps all six camera choices and gives the robot preview more room on laptops. The leaderboard note now applies to every camera view."
   ]
  },
