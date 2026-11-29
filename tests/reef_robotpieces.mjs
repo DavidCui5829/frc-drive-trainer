@@ -63,8 +63,10 @@ for (const key of ['2910r', '9128r', 'mk5n']) {
     for (const z of [0.7, 1.2]) for (const [vx, w] of [[0, 0], [2, 0], [0, WR]]) for (const kind of ['coral', 'algae'])
       out.runs.push(run({ name: `dropped ${kind} from ${z} m, robot v${vx} w${w ? 'spin' : '0'}`, x0: X0, y0: Y0, th: 0, vx, vy: 0, w, T: 1.0, pieces: [[kind, X0 + 0.05, Y0 + 0.05, Math.PI / 2, { st: 'air', z }]] }));
     for (const z of [0.1, 0.3, 0.45]) out.runs.push(run({ name: `thrown coral at ${z} m`, x0: X0, y0: Y0, th: 0, vx: 0, vy: 0, w: 0, T: 0.6, pieces: [['coral', X0 + 1.0, Y0, Math.PI / 2, { st: 'air', z, vx: -6 }]] }));
-    // a dropped coral lands on the top and rests there (robot still), then slides off when the robot drives away
-    { empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const pc = Object.assign(mk('coral', X0, Y0, Math.PI / 2), { st: 'air', z: 1.0 }); P.push(pc); reefPiecesDirty();
+    // a dropped coral lands on the top and rests there (robot still), then slides off when the robot drives away. Dropped on
+    // the rear right quarter of the top, which no part covers on any robot (G13: the mechanism is solid; at the robot's middle
+    // 9128's arm hub stands over the frame and holds it 0.25 m up), along the robot
+    { empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const pc = Object.assign(mk('coral', X0 - 0.25, Y0 - 0.25, 0), { st: 'air', z: 1.0 }); P.push(pc); reefPiecesDirty();
       H.run(1.0); const rest = { z: +pc.z.toFixed(3), st: pc.st, want: +(top() + CORAL_R).toFixed(3) }; for (let i = 0; i < 4000 * 1.5; i++) { player.vx = 3; player.vy = 0; player.w = 0; __sim.step(); } H.still(); H.run(0.5);
       out.rest = { rest, end: { z: +pc.z.toFixed(3), st: pc.st, behind: +(player.x - pc.x).toFixed(2) }, kept: P.includes(pc) }; }
     // a CORAL STATION dropping coral onto the robot parked under its chute (back to it, Intake off) for 8 s
@@ -99,12 +101,13 @@ for (const key of ['2910r', '9128r', 'mk5n']) {
         out.reef.push({ what, off, vMax: +vMax.toFixed(2), wMax: +wMax.toFixed(3), wAt, dec: +dec.toFixed(0), closest: +dmin.toFixed(3), contact, wholeRun: { wMax: +wAll.toFixed(3), dec: +decAll.toFixed(0) } }); }
       window.__ap = null; }
     // G12: support on the top needs the piece's centre over the footprint: an ALGAE dropped with its centre 5 cm past the
-    // front bumper (its ball over the top) does not stay on the edge, it ends on the carpet in front; an ALGAE thrown at the
+    // right bumper, in the rear half (its ball over the top; G13: 2910's wrist stands over the front bumper at stow and holds a
+    // ball there, so not the front) does not stay on the edge, it ends on the carpet beside it; an ALGAE thrown at the
     // robot's side with its bottom 2 cm under the top (a robot top a piece could reach within the old 3 cm tolerance) is not
     // lifted onto the top, it bounces off the side
-    { empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const pa = Object.assign(mk('algae', X0 + player.hx + 0.05, Y0, 0), { st: 'air', z: 1.0 }); P.push(pa); reefPiecesDirty();
+    { empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const pa = Object.assign(mk('algae', X0 - 0.25, Y0 - player.hy - 0.05, 0), { st: 'air', z: 1.0 }); P.push(pa); reefPiecesDirty();
       let maxRest = 0, rt = REEFP.t; for (let i = 0; i < 4000 * 1.5; i++) { __sim.step(); if (REEFP.t === rt) continue; rt = REEFP.t; if (Math.abs(pa.z - (top() + ALGAE_R)) < 1e-9) maxRest++; }
-      out.edge = { z: +pa.z.toFixed(3), st: pa.st, ahead: +(pa.x - player.x - player.hx).toFixed(3), restSteps: maxRest };
+      out.edge = { z: +pa.z.toFixed(3), st: pa.st, ahead: +(player.y - player.hy - pa.y).toFixed(3), restSteps: maxRest };
       empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); H.run(0.05); const z0 = top() - 0.02 + ALGAE_R, pt = Object.assign(mk('algae', X0, Y0 + player.hy + ALGAE_R + 0.03, 0), { st: 'air', z: z0, vy: -4 }); P.push(pt); reefPiecesDirty();
       let zMax = z0; for (let i = 0; i < 4000 * 0.1; i++) { __sim.step(); zMax = Math.max(zMax, pt.z); }
       out.side = { z0: +z0.toFixed(4), zMax: +zMax.toFixed(4), vy: +pt.vy.toFixed(2), off: +(pt.y - player.y - player.hy).toFixed(3) }; }

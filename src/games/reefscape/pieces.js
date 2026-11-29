@@ -59,6 +59,11 @@ function pieceSamples(p,out){out.length=0;
   if(p.t==='algae'){out.push(p.x,p.y,p.z,ALGAE_R);return out;}
   const h=CORAL_LEN/2-CORAL_R;out.push(p.x,p.y,p.z,CORAL_R);out.push(p.x+p.ax*h,p.y+p.ay*h,p.z+p.az*h,CORAL_R,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,CORAL_R);return out;}
 const _ps=[],_qs=[];
+// G13: against a robot's frame a CORAL is five spheres (the three, plus one between each pair): with three, a bumper corner
+// or a flat face meeting the tube at a slant reached 2.4 cm into it between them (the waist of two 0.094 m apart is 0.033 m
+// thick, not 0.057), so a spinning robot's corner went 2 cm into a coral at every piece step; with five the gap is 0.5 cm
+function pieceSamplesBot(p,out){if(p.t==='algae')return pieceSamples(p,out);pieceSamples(p,out);const h=(CORAL_LEN/2-CORAL_R)/2;
+  out.push(p.x+p.ax*h,p.y+p.ay*h,p.z+p.az*h,CORAL_R,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,CORAL_R);return out;}
 // half height of a piece (centre to its lowest point)
 const pieceHalf=p=>p.t==='algae'?ALGAE_R:Math.abs(p.az)*(CORAL_LEN/2-CORAL_R)+CORAL_R;
 // push a piece out of walls and structures below 0.5 m (FMAP.sdfD), bouncing its velocity off them; true if it moved
@@ -100,6 +105,91 @@ function reefOnBotTop(b,p,S2,top,dt){const half=pieceHalf(p),zb=p.z-half;if(zb>=
   const bvx=b.vx-b.w*(p.y-b.y),bvy=b.vy+b.w*(p.x-b.x),rx=p.vx-bvx,ry=p.vy-bvy,rv=Math.sqrt(rx*rx+ry*ry),dv=(p.t==='algae'?ALGAE_ROLL:CORAL_SLIDE)*dt;
   if(rv<=dv){p.vx=bvx;p.vy=bvy;}else{const k=dv/rv;p.vx-=rx*k;p.vy-=ry*k;}
   return true;}
+/* G13 (luq 2026-11-29, "the coral still phases through", "Through the robot"): pieces against the robot's own solids above
+   and beyond the frame box. The chassis box (bumpers up to the body height) was the only robot solid pieces met, so a coral
+   dropped or knocked onto 9128's arm, its elevator tower or 2910's raised arm and wrist went straight through them, and one
+   lying in front of a robot whose arm or end effector reaches out past the bumper (low algae, processor, ground poses) was
+   passed through by it. Now each robot's mechanism is solid to pieces: the link boxes mechcollide.js poses from the joints
+   for the field (REEF_MC_LINKS, measured from the CAD, MC3) and the static parts above the body top that no joint moves
+   (REEF_SOL_STATIC: 9128's elevator stage 0, two posts and the top crossbar, from its CAD model's static mesh above 0.40 m).
+   9128's four-bar intake counts only while it is folded up (deployed, it is reefIntakeHit's soft box with the floating
+   roller). A coral is its capsule (axis segment, radius CORAL_R), an algae its sphere, against each oriented box (the box's
+   signed distance minimised along the coral's axis: convex, golden section). The piece is pushed out along the contact
+   normal (3D: one landing on an arm rests on it and rides along with the link's own velocity, worked out from the joints'
+   velocities and the robot's motion over the step), bouncing as on the carpet (PIECE_BOUNCE_MIN). Not against: a held piece;
+   the end effector while it is intaking that kind of piece (its mouth takes it), 9128's four-bar intake while Intake is held
+   (it swings down onto the coral it takes); and the parts a piece the robot just let go
+   of still overlaps (p.gm: bit per box, p.gs: the robot's slot, set on the first pass after the release and cleared box by
+   box as it leaves them), so a coral placed on a branch or dropped out of the gripper leaves it. State: p.gm / p.gs only
+   (plain data in REEFP); per step Math.sqrt plus the robot's cos / sin (as mechcollide). */
+const REEF_SOL_STATIC={'9128r':[[0.127,0.159,0.203,0.266,0.40,0.891],[-0.159,-0.127,0.203,0.266,0.40,0.891],[-0.171,0.167,0.146,0.331,0.891,1.057]]};   // robot frame [x0,x1, y0,y1, z0,z1]
+const REEF_SOL_FAR2=1.3*1.3;   // no robot part reaches further than this from its centre, level (2910 0.87 m, 9128 0.67 m at their furthest setpoints)
+const REEF_SB_W=30,REEF_SB=new Float64Array(24*REEF_SB_W),_rsF={},_rsF0={},_rsc={pen:0,nx:0,ny:0,nz:0,qx:0,qy:0,qz:0,k:-1,mask:0},REEF_SOL_COST={n:0,t:0};
+// the driver context of robot b (superstructure state and profile, slot), or null (the defender, a drive base)
+function reefBotSS(b){if(SPLIT){for(const c of SPLIT.c)if(c.player===b&&!c.ghost)return c.RS&&c.RS.ss&&c.RP&&c.RP.ss?{ss:c.RS.ss,pr:c.RP.ss,slot:c.i|0}:null;return null;}
+  return b===player&&RS.ss&&RP.ss?{ss:RS.ss,pr:RP.ss,slot:0}:null;}
+// robot b's solids this step into REEF_SB: per box its centre, axes u (link x), w (link z), v (robot left), half sizes, a
+// bounding radius, the same centre and axes one step ago (for the link's velocity), an end-effector flag and its bit.
+// Returns how many; REEF_SB.reach: the furthest box reach from the robot centre (level)
+function reefSolids(b,ss,pr,dt){const Lk=reefMCLinks(pr.key),ST=REEF_SOL_STATIC[pr.key],B=REEF_SB,W=REEF_SB_W;if(!Lk&&!ST)return 0;
+  const c=Math.cos(b.th),s=Math.sin(b.th),t0=b.th-b.w*dt,c0=Math.cos(t0),s0=Math.sin(t0),x0=b.x-b.vx*dt,y0=b.y-b.vy*dt,lift=ss.climb&&ss.climb.lift||0;let n=0,reach=0;
+  const put=(X,Z,Y,fc,fs,X0,Z0,fc0,fs0,hu,hw,hv,ee,bit)=>{const o=n*W;   // ee: 1 end effector, 2 the four-bar intake
+    B[o]=b.x+X*c-Y*s;B[o+1]=b.y+X*s+Y*c;B[o+2]=Z+lift;B[o+3]=fc*c;B[o+4]=fc*s;B[o+5]=fs;B[o+6]=-fs*c;B[o+7]=-fs*s;B[o+8]=fc;B[o+9]=-s;B[o+10]=c;B[o+11]=0;
+    B[o+12]=hu;B[o+13]=hw;B[o+14]=hv;B[o+15]=Math.sqrt(hu*hu+hw*hw+hv*hv);
+    B[o+16]=x0+X0*c0-Y*s0;B[o+17]=y0+X0*s0+Y*c0;B[o+18]=Z0+lift;B[o+19]=fc0*c0;B[o+20]=fc0*s0;B[o+21]=fs0;B[o+22]=-fs0*c0;B[o+23]=-fs0*s0;B[o+24]=fc0;B[o+25]=-s0;B[o+26]=c0;B[o+27]=0;
+    B[o+28]=ee||0;B[o+29]=bit;const h=Math.sqrt(X*X+Y*Y)+B[o+15];if(h>reach)reach=h;n++;};
+  if(Lk&&pr.kin){const j=ss.j,v=ss.v,F=reefMCFrames(pr,j.arm,j.wrist,j.e1+j.e2,j.fold,_rsF),F0=reefMCFrames(pr,j.arm-v.arm*dt,j.wrist-v.wrist*dt,j.e1+j.e2-(v.e1+v.e2)*dt,j.fold-v.fold*dt,_rsF0);
+    for(let i=0;i<Lk.length;i++){const l=Lk[i];if(l.push&&j.fold<=1)continue;   // 9128's deployed intake: reefIntakeHit
+      const f=F[l.f],g=F0[l.f],cx=l.cx,cz=l.cz;put(f[0]+cx*f[2]-cz*f[3],f[1]+cx*f[3]+cz*f[2],l.cy,f[2],f[3],g[0]+cx*g[2]-cz*g[3],g[1]+cx*g[3]+cz*g[2],g[2],g[3],(l.b[1]-l.b[0])/2,(l.b[3]-l.b[2])/2,(l.b[5]-l.b[4])/2,l.ee?1:l.push?2:0,i);}}
+  if(ST)for(let k=0;k<ST.length;k++){const q=ST[k],X=(q[0]+q[1])/2,Y=(q[2]+q[3])/2,Z=(q[4]+q[5])/2;put(X,Z,Y,1,0,X,Z,1,0,(q[1]-q[0])/2,(q[5]-q[4])/2,(q[3]-q[2])/2,false,(Lk?Lk.length:0)+k);}
+  B.reach=reach;return n;}
+// signed distance from box o (REEF_SB offset) to the point at local coordinates (a,b,c) -- local: along u, w, v
+function reefSolSd(o,a,b2,c2){const B=REEF_SB,qa=(a<0?-a:a)-B[o+12],qb=(b2<0?-b2:b2)-B[o+13],qc=(c2<0?-c2:c2)-B[o+14],ea=qa>0?qa:0,eb=qb>0?qb:0,ec=qc>0?qc:0,out=ea*ea+eb*eb+ec*ec;
+  return out>0?Math.sqrt(out):qa>qb?(qa>qc?qa:qc):(qb>qc?qb:qc);}
+/* the deepest contact of piece p with the n solids (bits in skip left out): _rsc (depth, normal out of the box, contact
+   point on the box) and the mask of every box it overlaps; -1 if none */
+function reefSolHit(p,n,skip){const B=REEF_SB,W=REEF_SB_W,isA=p.t==='algae',H=isA?0:CORAL_LEN/2-CORAL_R,r=isA?ALGAE_R:CORAL_R,R=H+r,out=_rsc;out.k=-1;out.pen=0;out.mask=0;
+  const Ax=p.x-(isA?0:p.ax*H),Ay=p.y-(isA?0:p.ay*H),Az=p.z-(isA?0:p.az*H),Dx=isA?0:2*p.ax*H,Dy=isA?0:2*p.ay*H,Dz=isA?0:2*p.az*H;
+  for(let k=0;k<n;k++){const o=k*W,ex=p.x-B[o],ey=p.y-B[o+1],ez=p.z-B[o+2],rr=B[o+15]+R;if(ex*ex+ey*ey+ez*ez>rr*rr)continue;
+    const ux=B[o+3],uy=B[o+4],uz=B[o+5],wx=B[o+6],wy=B[o+7],wz=B[o+8],vx=B[o+9],vy=B[o+10],vz=B[o+11],
+      ax=Ax-B[o],ay=Ay-B[o+1],az=Az-B[o+2],a0=ax*ux+ay*uy+az*uz,b0=ax*wx+ay*wy+az*wz,c0=ax*vx+ay*vy+az*vz,da=Dx*ux+Dy*uy+Dz*uz,db=Dx*wx+Dy*wy+Dz*wz,dc=Dx*vx+Dy*vy+Dz*vz;
+    // the closest point of the axis segment to the box: the signed distance along it is convex (golden section, 1/1000 of the
+    // coral); first its middle: every point of the axis is within H of it (the distance is 1-Lipschitz), so far enough off, no contact
+    let t=0,d;if(isA)d=reefSolSd(o,a0,b0,c0);else{if(reefSolSd(o,a0+da*0.5,b0+db*0.5,c0+dc*0.5)>=R)continue;let lo=0,hi=1,t1=0.381966,t2=0.618034,f1=reefSolSd(o,a0+da*t1,b0+db*t1,c0+dc*t1),f2=reefSolSd(o,a0+da*t2,b0+db*t2,c0+dc*t2);
+      for(let it=0;it<14;it++){if(f1<f2){hi=t2;t2=t1;f2=f1;t1=lo+0.381966*(hi-lo);f1=reefSolSd(o,a0+da*t1,b0+db*t1,c0+dc*t1);}else{lo=t1;t1=t2;f1=f2;t2=lo+0.618034*(hi-lo);f2=reefSolSd(o,a0+da*t2,b0+db*t2,c0+dc*t2);}}
+      t=f1<f2?t1:t2;d=f1<f2?f1:f2;const e0=reefSolSd(o,a0,b0,c0),e1=reefSolSd(o,a0+da,b0+db,c0+dc);if(e0<d){d=e0;t=0;}if(e1<d){d=e1;t=1;}}
+    const pen=r-d;if(pen<=0)continue;out.mask|=1<<B[o+29];if((skip>>B[o+29])&1)continue;if(pen<=out.pen)continue;
+    // normal (box local) at the closest point: out of the nearest face inside, else from the box surface to the point
+    const la=a0+da*t,lb=b0+db*t,lc=c0+dc*t,ha=B[o+12],hb=B[o+13],hc=B[o+14],ka=la>ha?ha:la<-ha?-ha:la,kb=lb>hb?hb:lb<-hb?-hb:lb,kc=lc>hc?hc:lc<-hc?-hc:lc;
+    let na=la-ka,nb=lb-kb,nc=lc-kc,nn=na*na+nb*nb+nc*nc;
+    if(nn>1e-14){nn=Math.sqrt(nn);na/=nn;nb/=nn;nc/=nn;}
+    else{const qa=ha-(la<0?-la:la),qb=hb-(lb<0?-lb:lb),qc=hc-(lc<0?-lc:lc);na=nb=nc=0;if(qa<=qb&&qa<=qc)na=la<0?-1:1;else if(qb<=qc)nb=lb<0?-1:1;else nc=lc<0?-1:1;}
+    out.k=k;out.pen=pen;out.nx=na*ux+nb*wx+nc*vx;out.ny=na*uy+nb*wy+nc*vy;out.nz=na*uz+nb*wz+nc*vz;
+    out.qx=B[o]+ka*ux+kb*wx+kc*vx;out.qy=B[o+1]+ka*uy+kb*wy+kc*vy;out.qz=B[o+2]+ka*uz+kb*wz+kc*vz;}
+  return out.k;}
+// pieces against robot b's solids (after its chassis contact): up to two contacts a step per piece
+// (intaking: the end effector at an intake pose for that piece, and 9128's four-bar intake while it swings down, take it)
+function reefSolPush(b,bc,p,n,dt){const ss=bc.ss,isA=p.t==='algae',eeOff=ss.ia&&(isA?REEF_ALGAE_IN[ss.pose]:REEF_CORAL_IN[ss.pose]);
+  let skip=0;if(ss.ia)for(let k=0;k<n;k++){const f=REEF_SB[k*REEF_SB_W+28];if((f===1&&eeOff)||f===2)skip|=1<<REEF_SB[k*REEF_SB_W+29];}
+  const gh=p.gm!=null&&(p.gm===-1?(p.rel==null||p.rel<0||p.rel===bc.slot):p.gs===bc.slot);
+  let seen=-1;
+  for(let it=0;it<2;it++){const k=reefSolHit(p,n,skip|(gh&&p.gm>0?p.gm:0));
+    if(it===0&&gh){if(p.gm===-1){p.gm=_rsc.mask;p.gs=bc.slot;if(_rsc.k>=0&&((p.gm>>REEF_SB[_rsc.k*REEF_SB_W+29])&1))continue;}else p.gm&=_rsc.mask;   // just let go: what it overlaps now it may leave
+      if(!p.gm){delete p.gm;delete p.gs;}}
+    if(k<0||_rsc.k<0)break;const c=_rsc;if(c.k===seen&&c.pen<1e-6)break;seen=c.k;
+    let nx=c.nx,ny=c.ny,nz=c.nz,pen=c.pen;
+    // on the carpet a push down cannot go anywhere: out sideways instead (a tube under a link coming down rolls out)
+    if(nz<-0.3&&p.st!=='air'){const h=Math.sqrt(nx*nx+ny*ny);if(h<0.2)break;pen=Math.min(0.05,pen/h);nx/=h;ny/=h;nz=0;}
+    p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen;
+    // the box's velocity at the contact point (where that point of the link was one step ago)
+    const o=c.k*REEF_SB_W,B=REEF_SB,qx=c.qx-B[o],qy=c.qy-B[o+1],qz=c.qz-B[o+2],la=qx*B[o+3]+qy*B[o+4]+qz*B[o+5],lb=qx*B[o+6]+qy*B[o+7]+qz*B[o+8],lc=qx*B[o+9]+qy*B[o+10]+qz*B[o+11];
+    const px=B[o+16]+la*B[o+19]+lb*B[o+22]+lc*B[o+25],py=B[o+17]+la*B[o+20]+lb*B[o+23]+lc*B[o+26],pz=B[o+18]+la*B[o+21]+lb*B[o+24]+lc*B[o+27];
+    const bvx=(c.qx-px)/dt,bvy=(c.qy-py)/dt,bvz=(c.qz-pz)/dt,rx=p.vx-bvx,ry=p.vy-bvy,rz=p.vz-bvz,vn=rx*nx+ry*ny+rz*nz;
+    if(vn<0){const e=-vn>PIECE_BOUNCE_MIN?(isA?ALGAE_E:CORAL_E):0;p.vx-=(1+e)*vn*nx;p.vy-=(1+e)*vn*ny;p.vz-=(1+e)*vn*nz;}
+    if(nz>0.5){const tx=p.vx-bvx,ty=p.vy-bvy,tv=Math.sqrt(tx*tx+ty*ty),dv=(isA?ALGAE_ROLL:CORAL_SLIDE)*dt;if(tv<=dv){p.vx=bvx;p.vy=bvy;}else{const q=dv/tv;p.vx-=tx*q;p.vy-=ty*q;}}   // resting on it: rides along
+    if(p.st==='perch'||(p.st==='floor'&&nz>0.2))p.st='air';
+    else if(p.st==='stand'){p.st='air';const hv=Math.sqrt(nx*nx+ny*ny);if(hv<1e-6)continue;const hx=nx/hv,hy=ny/hv,m=Math.sqrt(1.04);p.ax=hx/m;p.ay=hy/m;p.az=0.2/m;   // knocked over away from the part (G5): its base stays, its middle moves out
+      const q=(CORAL_LEN/2-CORAL_R)/m;p.x+=hx*q;p.y+=hy*q;}}}
 // support height under (x,y) for something whose bottom is at zb: the carpet, or a structure top just below it
 function pieceGround(x,y,zb){let t=fieldTop(x,y);if(t>zb+0.06){const u=reefBaseUnder(x,y);if(u>0)t=u;}return t>0.02&&t<=zb+0.06&&fieldLow(x,y)<t+0.01?t:0;}
 /* SP4: the REEF base under the branches. The field map keeps one top per 2 cm cell, so where a branch overhangs the trough
@@ -120,6 +210,44 @@ function reefBaseUnder(x,y){const V=REEF&&REEF.vol;if(!V||!V.reefHex)return 0;
 // is the field solid at (x,y) between heights z0..z1
 function fieldSolid(x,y,z0,z1){const lo=fieldLow(x,y);if(lo>=8.9||lo>z1)return false;const t=fieldTop(x,y);return t<=0||t>z0;}
 
+/* robot b's chassis against piece p (the bumpers and frame up to its body height `top`; G4, G8-G12): landing on its top,
+   pushed out of its box (or 9128's deployed intake), knocked over, pinned against a wall (the robot held off) */
+function reefBotPush(b,p,top,dt,sdf,bots){
+      const S2=pieceSamplesBot(p,_ps);
+      if(p.st==='air'&&reefOnBotTop(b,p,S2,top,dt))return;   // coming down onto the robot: it lands on its top, not in its frame
+
+      let hit=null;
+      // a sample whose centre is above the body top meets the bumper with its slice at that height (a perched ALGAE's lower half)
+      for(let k=0;k<S2.length;k+=4){const zc=S2[k+2],r0=S2[k+3];if(zc-r0>=top)continue;const r=zc>top?Math.sqrt(r0*r0-(zc-top)*(zc-top)):r0;const h=circleVsBot(b,S2[k],S2[k+1],r);if(h&&(!hit||h.pen>hit.pen))hit=h;}
+      let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
+      if(!hit)return;
+      // the bumper meets the ALGAE on a CORAL MARK before the CORAL under it (3.5 times as wide): knocked off. 9128's deployed
+      // intake (soft) does not knock it off: its star wheels hold it on the mark until the gripper takes it (mark algae
+      // forward, the arm reaching over the intake) or the bumper comes up to it (G10)
+      if(p.st==='perch'){if(soft)return;p.st='air';}
+      const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
+      const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
+      if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
+      if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
+        const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
+      // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / ALGAE_PIN_SQ, G4 / G9)
+      const wx=p.x,wy=p.y;
+      if(pieceWalls(p,0,sdf)){const S3=pieceSamplesBot(p,_qs),alg=p.t==='algae',sq=alg?ALGAE_PIN_SQ:CORAL_SQ;let comp=0;
+        for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h){if(h.pen>comp)comp=h.pen;if(h.pen>sq)reefPinPush(b,h,sq,false);}}
+        // a squeezed ALGAE pops out sideways along the wall, away from the bumper's middle (head-on: the way the robot slides, else +)
+        const gx=p.x-wx,gy=p.y-wy,g=Math.sqrt(gx*gx+gy*gy);
+        if(alg&&comp>0&&g>1e-9){const tx=-gy/g,ty=gx/g;let sd=(p.x-b.x)*tx+(p.y-b.y)*ty;if(sd*sd<1e-6)sd=b.vx*tx+b.vy*ty;const sg=sd<0?-1:1,vt=p.vx*tx+p.vy*ty,want=sg*Math.min(ALGAE_OUT_V,ALGAE_OUT_K*comp);
+          if(want*sg>vt*sg){p.vx+=(want-vt)*tx;p.vy+=(want-vt)*ty;}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
+  reefJam(b,p,bots);}
+/* G13: a piece pushed out of robot b into another robot's frame is jammed between the two (a defender shoving a coral into
+   a robot drove it 11-22 cm into the other one's box: each robot's push ignored the other): it stays where b put it and
+   holds the other robot off, as against a wall (G4 / G9: CORAL_SQ, ALGAE_PIN_SQ); its spheres go in REEF_PINNED, so both
+   robots meet it in their 1000 Hz contact pass until the next piece step */
+function reefJam(b,p,bots){if(bots.length<2)return;let S3=null;
+  for(const o of bots){if(o===b||!o||o.x<-20)continue;const dx=p.x-o.x,dy=p.y-o.y,R=Math.sqrt(o.hx*o.hx+o.hy*o.hy)+0.25;if(dx*dx+dy*dy>R*R)continue;
+    const top=reefBotTop(o),alg=p.t==='algae',sq=alg?ALGAE_PIN_SQ:CORAL_SQ;if(!S3)S3=pieceSamplesBot(p,_qs);let any=false;
+    for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>=top)continue;const h=circleVsBot(o,S3[k],S3[k+1],S3[k+3]);if(!h)continue;any=true;if(h.pen>sq)reefPinPush(o,h,sq,false);}
+    if(any)for(let k=0;k<S3.length;k+=4)if(S3[k+2]-S3[k+3]<top)REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);}}
 // linear drag factors for one step, worked out once per step size (not an exp per piece per step)
 const REEF_DK={dt:0,c:1,a:1};
 function reefStep(dt){
@@ -167,32 +295,13 @@ function reefStep(dt){
     const lim=0.02+r;if(p.x<lim){p.x=lim;p.vx=Math.abs(p.vx)*e;}if(p.x>L-lim){p.x=L-lim;p.vx=-Math.abs(p.vx)*e;}if(p.y<lim){p.y=lim;p.vy=Math.abs(p.vy)*e;}if(p.y>W-lim){p.y=W-lim;p.vy=-Math.abs(p.vy)*e;}
   }
   // robots push pieces (bumpers and frame, up to the robot's body height)
-  for(const b of bots){if(!b||b.x<-20)continue;const top=reefBotTop(b),R2=(Math.hypot(b.hx,b.hy)+0.25)**2;
-    for(const p of P){if(p.st==='reef'||p.st==='held'||(p.st==='air'&&p.bt>=0)||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y;if(dx*dx+dy*dy>R2)continue;
-      const S2=pieceSamples(p,_ps);
-      if(p.st==='air'&&reefOnBotTop(b,p,S2,top,dt))continue;   // coming down onto the robot: it lands on its top, not in its frame
-      let hit=null;
-      // a sample whose centre is above the body top meets the bumper with its slice at that height (a perched ALGAE's lower half)
-      for(let k=0;k<S2.length;k+=4){const zc=S2[k+2],r0=S2[k+3];if(zc-r0>=top)continue;const r=zc>top?Math.sqrt(r0*r0-(zc-top)*(zc-top)):r0;const h=circleVsBot(b,S2[k],S2[k+1],r);if(h&&(!hit||h.pen>hit.pen))hit=h;}
-      let soft=false;if(REEF_IBOTS.length){const ih=reefIntakeHit(b,p,S2);if(ih&&(!hit||ih.pen>hit.pen)){hit=ih;soft=true;}}   // 9128's deployed intake (superstructure.js): no bounce off its soft wheels
-      if(!hit)continue;
-      // the bumper meets the ALGAE on a CORAL MARK before the CORAL under it (3.5 times as wide): knocked off. 9128's deployed
-      // intake (soft) does not knock it off: its star wheels hold it on the mark until the gripper takes it (mark algae
-      // forward, the arm reaching over the intake) or the bumper comes up to it (G10)
-      if(p.st==='perch'){if(soft)continue;p.st='air';}
-      const nx=-hit.nx,ny=-hit.ny;p.x+=nx*hit.pen;p.y+=ny*hit.pen;
-      const bvx=b.vx-b.w*(hit.py-b.y),bvy=b.vy+b.w*(hit.px-b.x),rel=(p.vx-bvx)*nx+(p.vy-bvy)*ny;
-      if(rel<0){const k=-(soft?1:1+0.3)*rel;p.vx+=k*nx;p.vy+=k*ny;}
-      if(p.st==='stand'){p.st='air';const v=Math.hypot(p.vx,p.vy)||1;p.ax=p.vx/v;p.ay=p.vy/v;p.az=0.2;const n=Math.hypot(p.ax,p.ay,p.az);p.ax/=n;p.ay/=n;p.az/=n;
-        const o=Math.abs(p.ax*nx+p.ay*ny)*(CORAL_LEN/2-CORAL_R);p.x+=nx*o;p.y+=ny*o;}
-      // pushed into a wall: it goes back to the wall, and the robot is held off it instead (squeezing CORAL_SQ / ALGAE_PIN_SQ, G4 / G9)
-      const wx=p.x,wy=p.y;
-      if(pieceWalls(p,0,sdf)){const S3=pieceSamples(p,_qs),alg=p.t==='algae',sq=alg?ALGAE_PIN_SQ:CORAL_SQ;let comp=0;
-        for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>top)continue;REEF_PINNED.push(S3[k],S3[k+1],S3[k+3],sq);const h=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(h){if(h.pen>comp)comp=h.pen;if(h.pen>sq)reefPinPush(b,h,sq,false);}}
-        // a squeezed ALGAE pops out sideways along the wall, away from the bumper's middle (head-on: the way the robot slides, else +)
-        const gx=p.x-wx,gy=p.y-wy,g=Math.sqrt(gx*gx+gy*gy);
-        if(alg&&comp>0&&g>1e-9){const tx=-gy/g,ty=gx/g;let sd=(p.x-b.x)*tx+(p.y-b.y)*ty;if(sd*sd<1e-6)sd=b.vx*tx+b.vy*ty;const sg=sd<0?-1:1,vt=p.vx*tx+p.vy*ty,want=sg*Math.min(ALGAE_OUT_V,ALGAE_OUT_K*comp);
-          if(want*sg>vt*sg){p.vx+=(want-vt)*tx;p.vy+=(want-vt)*ty;}}}}}   // it tips over away from the bumper: the base stays at the contact, the tube's middle moves out
+  const t0=window.__solCost?performance.now():0;
+  for(const b of bots){if(!b||b.x<-20)continue;const top=reefBotTop(b),R2=(Math.hypot(b.hx,b.hy)+0.25)**2,bc=reefBotSS(b);let ns=-1,M2=bc?REEF_SOL_FAR2:0;   // the solids are posed on the first piece near enough
+    for(const p of P){if(p.st==='reef'||p.st==='held'||(p.st==='air'&&p.bt>=0)||p.st==='scored'||p.st==='scoredHidden')continue;const dx=p.x-b.x,dy=p.y-b.y,d2=dx*dx+dy*dy;if(d2>R2&&d2>M2)continue;
+      if(d2<=R2)reefBotPush(b,p,top,dt,sdf,bots);
+      if(bc&&d2<=M2&&p.st!=='held'){if(ns<0){ns=reefSolids(b,bc.ss,bc.pr,dt);M2=ns?Math.min(REEF_SOL_FAR2,(REEF_SB.reach+0.2)*(REEF_SB.reach+0.2)):0;if(d2>M2)continue;}reefSolPush(b,bc,p,ns,dt);}}}   // the mechanism and the static parts above the frame (G13)
+  for(const p of P)if(p.gm===-1){delete p.gm;delete p.gs;}   // let go away from its robot's parts (never near them this step): nothing to leave
+  if(t0){REEF_SOL_COST.n++;REEF_SOL_COST.t+=performance.now()-t0;}
   // pieces against each other (spheres, weighted by mass: a coral moves an algae less than another coral). Scored pieces are static: they collide but never move.
   for(let i=0;i<P.length;i++){const a=P[i];if(a.st==='reef'||a.st==='held'||a.st==='scoredHidden'||a.st==='perch')continue;const A=pieceSamples(a,_ps),sa=a.st==='scored';
     for(let j=i+1;j<P.length;j++){const b=P[j];if(b.st==='reef'||b.st==='held'||b.st==='scoredHidden'||b.st==='perch')continue;const sb=b.st==='scored';if(sa&&sb)continue;
