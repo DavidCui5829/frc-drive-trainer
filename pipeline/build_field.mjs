@@ -3,7 +3,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { MeshoptSimplifier } from 'meshoptimizer-v1';
-import { join, joinPrimitives, meshopt, prune, transformPrimitive, weldPrimitive } from '@gltf-transform/functions';
+import { join, joinPrimitives, meshopt, prune, transformPrimitive, weld, weldPrimitive } from '@gltf-transform/functions';
 import { mat4 } from 'gl-matrix';
 import fs from 'node:fs';
 
@@ -20,15 +20,19 @@ const out = new Document();
 const buffer = out.createBuffer();
 const scene = out.createScene('field');
 const buckets = new Map();
+const ordinaryParts = new Map();
 const tags = [];
 const fuel = [];
 
 const SOLID = /^Shelf\b|Sponsor Panel/;
 const CLEAR = /Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
 const DROP = /Tower Upper Plastic Vinyl/;
-const DETAILED_PART = /AprilTag|Bump Plastic|Hub Side Panel/;
+const DETAILED_PART = /AprilTag|Bump Plastic|Hub Side Panel|Lever Handle/;
+const TRENCH_DETAIL = /Trench (Hinged (Arm|Riser (Top|Outside Body|Inside Body))|Fixed (Arm|Riser)|.*Pin|.*Shaft|.*Skirt|Top Hard Stop|Bottom Hard Stop)/;
+const TRENCH_ARM_OR_RISER = /Trench (Hinged|Fixed)/;
 const DENSE_HARDWARE = /^REV-|Spur Gear|^42 Hinge Half|CIM Motor|Sensor Reflector/;
 const HUB_VINYL = /^GE-26327-Vinyl: Hub Side Panel Vinyl/;
+const BATCH_ERROR = 0.001;
 
 function materialBucket(color, clear) {
   const key = (clear ? 'poly' : 'c') + '_' + color.slice(0, 3).map(value => Math.round(value * 100)).join('_');
@@ -98,8 +102,10 @@ function bakePart(node, mesh, world, element, perimeter) {
 
   // Onshape exports separate faces as primitives, even when they share a material. Join the faces
   // of this physical part first so the topology-aware simplifier sees the seams and holes.
-  const detailed = /Trench/.test(element) || DETAILED_PART.test(name);
-  const budget = detailed ? Math.min(+error, 0.0015) : DENSE_HARDWARE.test(name) ? +error * 3 : +error * 1.5;
+  const detailed = DETAILED_PART.test(name) || TRENCH_DETAIL.test(name);
+  const budget = detailed
+    ? Math.min(+error, TRENCH_ARM_OR_RISER.test(name) ? 0.0015 : 0.003)
+    : +error * (DENSE_HARDWARE.test(name) ? 6 : 2.5);
   for (const [{ mesh: target }, faces] of byMaterial) {
     const part = faces.length === 1 ? faces[0] : joinPrimitives(faces);
     if (faces.length > 1) faces.forEach(face => face.dispose());
@@ -114,7 +120,11 @@ function bakePart(node, mesh, world, element, perimeter) {
       const [dst] = MeshoptSimplifier.simplify(src, part.getAttribute('POSITION').getArray(), 3, goal, budget, flags);
       if (dst.length >= 3) indices.setArray(dst);
     }
-    target.addPrimitive(part);
+    if (detailed) target.addPrimitive(part);
+    else {
+      if (!ordinaryParts.has(target)) ordinaryParts.set(target, []);
+      ordinaryParts.get(target).push(part);
+    }
   }
 }
 
@@ -141,8 +151,29 @@ async function bakeAssembly(path, skip, perimeter) {
 await bakeAssembly(fieldPath, /Fuel|Carpet|Seaming|SCORING TABLE|Welded Perimeter/, false);
 await bakeAssembly(perimeterPath, /^$/, true);
 
-// Batch by material after simplification, with one quantization grid for parts that meet across colors.
-await out.transform(join({ keepMeshes: true, keepNamed: false }), prune(),
+// Welding the ordinary parts in material groups removes seams that were split across CAD parts.
+// Keep the shapes with tight clearances or visible layers out of the batch simplification.
+for (const [target, parts] of ordinaryParts) {
+  const batch = parts.length === 1 ? parts[0] : joinPrimitives(parts);
+  if (parts.length > 1) parts.forEach(part => part.dispose());
+  weldPrimitive(batch);
+
+  const indices = batch.getIndices();
+  const positions = batch.getAttribute('POSITION').getArray();
+  const source = new Uint32Array(indices.getArray());
+  const [simplified] = MeshoptSimplifier.simplify(source, positions, 3, 0, BATCH_ERROR, ['ErrorAbsolute']);
+  if (simplified.length >= 3) indices.setArray(simplified);
+  if (simplified.length > 1200) {
+    const goal = Math.floor(simplified.length * 0.35 / 3) * 3;
+    const scale = MeshoptSimplifier.getScale(positions, 3);
+    const [clustered] = MeshoptSimplifier.simplifySloppy(simplified, positions, 3, null, goal, BATCH_ERROR / scale);
+    if (clustered.length >= 3) indices.setArray(clustered);
+  }
+  target.addPrimitive(batch);
+}
+
+// Share identical vertices within each final material and use one quantization grid across colors.
+await out.transform(join({ keepMeshes: true, keepNamed: false }), weld(), prune(),
   meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizationVolume: 'scene' }));
 await io.write(meshPath, out);
 fs.writeFileSync(dataPath, JSON.stringify({ tags, fuel }));

@@ -4,6 +4,7 @@
   "title": "Cleaner REBUILT field visuals and smoother online play",
   "items": [
    "Rebuilt the field model from the original CAD to clean up the trench arms, bump panels and AprilTag mounts. The hub side panels no longer flicker where the vinyl sits against the metal.",
+   "The field now draws nearly half as many triangles as the first CAD fix and keeps the corrected trench and hub details.",
    "In online rollback rooms, your game can keep moving through a brief host stutter when enough inputs are available.",
    "The Practice setup keeps all six camera choices and gives the robot preview more room on laptops. The leaderboard note now applies to every camera view."
   ]

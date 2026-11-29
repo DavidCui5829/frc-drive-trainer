@@ -92,5 +92,5 @@ const meshes = baked.getRoot().listMeshes();
 const triangles = meshes.flatMap(mesh => mesh.listPrimitives())
   .reduce((sum, p) => sum + p.getIndices().getCount() / 3, 0);
 assert.equal(meshes.length, 26, 'batch field meshes by material');
-assert.ok(triangles < 160000, `field geometry budget: ${triangles} triangles`);
+assert.ok(triangles < 90000, `field geometry budget: ${triangles} triangles`);
 console.log(`PASS REBUILT trench surfaces match field CAD, ${meshes.length} batches, ${triangles} triangles`);
