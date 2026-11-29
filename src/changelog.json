@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-11-29",
+  "title": "Auto-align left and right from where you stand",
+  "items": [
+   "REEFSCAPE auto-align: LB / RB (Q / E) now always pick the branch on your left or right as you see it from your driver station, so on the far side of the reef they no longer feel swapped. It does not matter which end of the robot faces the reef."
+  ]
+ },
+ {
   "date": "2026-11-28",
   "title": "9128 places onto the branch",
   "items": [
