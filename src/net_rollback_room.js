@@ -463,11 +463,6 @@ function netRoomDrawClock(at,sched,dt,head,oldest){const adv=Math.max(0,dt)*1000
   return Math.max(oldest,Math.min(head,at+Math.max(0,step)));}
 function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='running'||!R.session.head)return false;
   if(!R.session.work&&R.session.dirty==null){const head=R.session.head,oldest=R.session.oldest;
-    // The drawn moment trails the newest frame by about one frame. While the simulation is behind its schedule (a replay of
-    // late controls, a slow frame), the last third of a frame is approached gradually (time constant 50 ms): running into the
-    // newest frame stopped the picture dead until the next one. Afterwards it catches up at up to 1.5x (was 1.3x), so the
-    // picture and this page's own robot are not left 100+ ms behind for half a second after each stall. On schedule the
-    // pacing is unchanged.
     R.drawAt=netRoomDrawClock(R.drawAt,(now-R.startAt)/NET_ROOM_MS,dt,head,oldest);
     const lo=Math.floor(R.drawAt),hi=Math.min(head,lo+1),a=R.session.states.get(lo),b=R.session.states.get(hi);
     if(a&&b){const u=R.drawAt-lo,lerp=(x,y)=>(x||0)+((y||0)-(x||0))*u,ang=(x,y)=>(x||0)+wrapPi((y||0)-(x||0))*u,ctx=new Map(),holdersA=new Map(),holdersB=new Map(),views=new Map();

@@ -1,3 +1,7 @@
+> **Camera and frame-limit follow-up (Codex, continuing `claude/deadline-fuel`).** Practice setup offers all six camera views. The frame limiter now passes the time between draws to camera tracking in both single-player and splitscreen. On the branch build, the setup picker had only three choices and driver-station tracking advanced 0.50 s during 2 s at 30 FPS on a simulated 120 Hz display. With the fixes, every setup button selected its view, the camera advanced 1.983 s, and the simulation advanced 2 s. The two new assertions failed on the branch build and passed after the fixes.
+>
+> Built with `python3 build.py`. Headless Chromium passed `shotsmooth`, `bumperpads`, `fpscap`, `padbind`, `cameras` and `netroomstate`. Two browser pages reached identical state through 16 shots and a mid-match rollback. Fourteen related physics, networking and leaderboard checks also passed. Controller checks used a simulated gamepad. The full suite and physical hardware were outside this verification pass.
+
 > **November 28 (later), shots, settings and views (Claude):** (1) Shot fuel on 5829 left the shooter, slowed, then sped up,
 worse online. Single player: the feed to the shooter advanced in the robot loop's 20 ms steps (drawn fuel stood still a
 frame), a ball whose feed ended inside a step went out at the next (stop at the shooter, jump ahead), and flying fuel moves

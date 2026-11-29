@@ -4,8 +4,8 @@
   "title": "Smoother shots, new camera views, a frame rate limit, controller buttons you can change, and better on Macs",
   "items": [
    "Shots look smooth again. Fuel no longer stops at the shooter and then jumps ahead, and it flies without stutter. In online rooms the picture no longer keeps speeding up and slowing down (it did so hundreds of times a minute, which made fast fuel look like it went through a slow-motion zone).",
-   "Three new camera views: Onboard (first person, from the top of your robot; V looks behind), Broadcast (the arena screens' wide shot) and Free (drag to turn around your robot, scroll or pinch to zoom, Shift-drag to move it, double-click to reset). Press C or use the View buttons. Leaderboard runs still count only from the driver station view.",
-   "New setting: Frame rate limit (Settings → Display), from 30 to 240 frames a second, or off. A lower limit means less heat and longer battery on fast screens; the game itself runs exactly the same.",
+   "Three new camera views: Onboard (first person, from the top of your robot; V looks behind), Broadcast (the arena screens' wide shot) and Free (drag to turn around your robot, scroll or pinch to zoom, Shift-drag to move it, double-click to reset). Choose a view in Practice setup or switch while driving with C. Leaderboard runs still count only from the driver station view.",
+   "New setting: Frame rate limit (Settings → Display), from 30 to 240 frames a second, or off. A lower limit means less heat and longer battery on fast screens; the simulation and camera tracking keep their pace.",
    "Controller buttons can now be changed (Settings → Controller): click an action, then press the button you want for it. The controls card (H) lists your buttons.",
    "5829's bumper no longer has a gap at its back corner.",
    "Fixed on Macs: a driving key let go while Cmd was held stayed pressed, so the robot kept driving by itself. Letting go of Cmd now lets go of the keys (a key you are still holding picks up again by itself).",

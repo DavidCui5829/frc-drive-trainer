@@ -65,7 +65,7 @@
   #menu #scr-single .mall [aria-pressed=true]::after{font-size:10px}
   #menu #scr-single #spView{display:grid;grid-template-columns:auto 1fr 1fr 1fr;align-items:center}
   #menu #scr-single #spView button{padding:5px 4px;white-space:normal}
-  #menu #scr-single #spView .lb{padding:0 3px 0 0}
+  #menu #scr-single #spView .lb{grid-row:span 2;padding:0 3px 0 0}
   #menu #scr-single #spMode{display:flex;flex-wrap:nowrap}
   #menu #scr-single #spMode button{min-width:0;white-space:normal}
   #menu #scr-single .mhint{margin-top:5px}

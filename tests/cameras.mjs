@@ -24,6 +24,12 @@ const R=await page.evaluate(async()=>{startFromMenu('free');closeMenu();paused=t
   // 1. the cycle and the buttons
   setCam('ds');const seen=[];for(let i=0;i<7;i++){seen.push(camMode+':'+(document.getElementById('c-'+camMode)?.getAttribute('aria-pressed')));cycleCam();}
   out.cycle=seen;setCam('ds');
+  // Pick each view through the single-player setup before driving.
+  openMenu();nav('single');
+  out.setup=[...document.querySelectorAll('#spView [data-cam]')].map(button=>{
+    button.click();return [button.dataset.cam,camMode,button.getAttribute('aria-pressed')].join(':');
+  });
+  closeMenu();
   // 2. onboard
   setCam('onboard');look.chaseFront=false;settle();const top=robotTop();let p=field(camera.position),d=dir();
   out.onboard={top:+top.toFixed(2),over:Math.hypot(p.x-P.x,p.y-P.y),above:+(p.z-top).toFixed(2),aim:Math.abs(wrapPi(Math.atan2(d.y,d.x)-P.th)),down:d.z<0};
@@ -46,6 +52,7 @@ const R=await page.evaluate(async()=>{startFromMenu('free');closeMenu();paused=t
   return out;});
 console.log(JSON.stringify(R));
 ok(R.cycle.join()==='ds:true,top:true,chase:true,onboard:true,broadcast:true,free:true,ds:true','C goes through all six views and back, the button pressed each time ('+R.cycle+')');
+ok(R.setup.join()==='ds:ds:true,top:top:true,chase:chase:true,onboard:onboard:true,broadcast:broadcast:true,free:free:true','all six views can be selected in practice setup ('+R.setup+')');
 ok(R.onboard.over<0.1&&R.onboard.above>0.05&&R.onboard.aim<0.03&&R.onboard.down,'Onboard: over the robot, above its top, looking where it faces ('+JSON.stringify(R.onboard)+')');
 ok(R.onboard.flipAim<0.03,'Onboard flipped looks behind the robot');
 ok(R.broadcast.y<-6&&R.broadcast.z>7&&Math.abs(R.broadcast.x-8.27)<0.1&&R.broadcast.looksIn,'Broadcast: beyond the scoring table side, high, looking at the field ('+JSON.stringify(R.broadcast)+')');

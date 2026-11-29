@@ -666,7 +666,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         </div></div><div class="elastic-widget"><h3 class="widget-title">Match configuration</h3><div class="widget-body"><div class="mlab">Mode</div>
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
         <div class="mlab">Options</div>
-        <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button></div>
+        <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button><button data-cam="onboard">Onboard</button><button data-cam="broadcast">Broadcast</button><button data-cam="free">Free</button></div>
         <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only. Chase and Overhead runs do not count.</div>
         </div></div>
       </div>
@@ -6604,7 +6604,27 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
-  QUAL.drew=false;QUAL.capSkip=fpsCapSkip(now,bg);if(!window.__noDraw&&!QUAL.capSkip){const pr0=performance.now();if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}refUiFrame();if(SPLIT&&!SPLIT.online)renderSplit(dt);else{const rv=REP.on&&repView();if(rv)useCtx(rv);updateCamera(dt);renderMain();if(REP.vg)repVideoFrame();if(rv)useCtx(SPLIT.c[0]);}PERF.ren+=performance.now()-pr0;}  // __noDraw: tests that only check the netcode
+  QUAL.drew=false;
+  QUAL.capSkip=fpsCapSkip(now,bg);
+  if(QUAL.capSkip)QUAL.cameraElapsed+=dt;
+  else{
+    const cameraDt=QUAL.cameraElapsed+dt;
+    QUAL.cameraElapsed=0;
+    if(!window.__noDraw){
+      const pr0=performance.now();
+      if(PERF.on){renderer.info.autoReset=false;renderer.info.reset();}
+      refUiFrame();
+      if(SPLIT&&!SPLIT.online)renderSplit(cameraDt);
+      else{
+        const rv=REP.on&&repView();
+        if(rv)useCtx(rv);
+        updateCamera(cameraDt);renderMain();
+        if(REP.vg)repVideoFrame();
+        if(rv)useCtx(SPLIT.c[0]);
+      }
+      PERF.ren+=performance.now()-pr0;
+    }
+  }
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
   requestAnimationFrame(frame);
 }
@@ -6616,7 +6636,7 @@ let snFirst=false;
 function simpleNormals(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||o.userData.fieldPBR&&pbrOn()||g.attributes.normal||!g.attributes.position)return;g.computeVertexNormals();});}
 function screenVisible(){camera.updateMatrixWorld();_pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pm);return SCREENS.some(m=>{m.updateMatrixWorld();return _frus.intersectsObject(m);});}
 // auto graphics: drop render resolution when the frame rate sags, raise it back when there is headroom
-const QUAL={pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0,bad:0};
+const QUAL={cameraElapsed:0,pr:Math.min(1.5,window.devicePixelRatio||1),max:Math.min(2,window.devicePixelRatio||1),acc:0,n:0,good:0,bad:0};
 function applyPR(pr){QUAL.pr=pr;renderer.setPixelRatio(pr);resize();}
 /* Graphics quality levels. Auto starts from the level it settled on last time (High the first time), drops one level after
    two seconds under ~48 FPS and climbs back after eight seconds over ~57 FPS (never into Ultra, never again soon after a climb

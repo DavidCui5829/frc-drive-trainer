@@ -639,6 +639,12 @@ checkpoint recoveries, and the one common retained frame identical. In the other
 switched the room to snapshots before a final checksum comparison. Claude's original WebRTC run remains pending.
 The dedicated-server regression also detected a deliberately corrupted world and restored it from the server checkpoint.
 
+### Rollback room shot presentation, November 28, 2026
+
+`netRoomDrawClock` draws 1.1 simulated frames (22 ms) behind the room clock on a steady link. A late simulation frame lets the picture approach the available history, then catch up at up to 1.25× speed. Offsets larger than ten frames reset the presentation clock to the available history.
+
+In the deterministic clock test, all steady samples at 60, 120 and 144 Hz stayed within 5% of real time at a 22 ms delay. After a simulated 200 ms stall at 60 Hz, the delay returned to within 2 ms of its target in 1.32 s. See `tests/shotsmooth.mjs` and the November 28 entry in [the handoff](HANDOFF.md) for the separate browser-room measurements.
+
 ### Room clock, replays on screen and draw pacing (November 23, 2026)
 
 The owner reported that online play and synchronization still felt shaky. `tests/rbsync.mjs` (new) measures it: a
