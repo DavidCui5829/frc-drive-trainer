@@ -6,6 +6,9 @@
 // - holding there (after 0.3 s) the command is under 3 cm/s and does not flip back and forth;
 // - the approach from 2 m is close to the fastest the drive physics allows (its own acceleration and braking, measured
 //   here with the sticks, not with autoalign.js's numbers);
+// - AA10: LB / RB go to the branch on the driver's left / right as seen from the own alliance wall (red mirrored), on a near
+//   face, a near and a far side face and the far face (where that is the other branch from a viewer standing at the face),
+//   the robot scoring over its front and over its rear alike (2910, 9128, MK5n blue; 2910 red);
 // - placing L2 / L3 / L4 from the aligned pose scores on the expected branch (2910 and 9128 rear, 9128 L4 front), and each
 //   pose's kinematic standoff scores at +/- 2 cm too; no level and then L4 while holding scores;
 // - releasing gives the sticks back at once; the sticks are ignored while held; disabled, a menu or Settings open: no
@@ -40,6 +43,9 @@ const SETUP = () => { const H = window.__R;
   H.letGo = () => { H.hold = 0; H.tick(); };
   // the branch letter a driver standing in front of face fi has on the left / right (independent of autoalign.js)
   H.lr = (fi, lvl) => { const T = H.T(fi), lx = T.ny, ly = -T.nx; const bs = REEF.vol.br.filter(b => b.al === H.al && b.face === fi && b.lvl === lvl).map(b => ({ l: b.letter, k: b.seat[0] * lx + b.seat[1] * ly })).sort((a, b) => b.k - a.k); return [bs[0].l, bs[1].l]; };
+  // AA10: the branch letters on the driver's left / right as seen from the own alliance wall: the drivers' left along y is
+  // toward their station 1 (FRC numbering, REEF.ds), so the branch further that way is the left one
+  H.dl = (fi, lvl) => { const ds = REEF.ds[H.al], ly = Math.sign(ds[0] - ds[2]); const bs = REEF.vol.br.filter(b => b.al === H.al && b.face === fi && b.lvl === lvl).map(b => ({ l: b.letter, k: b.seat[1] * ly })).sort((a, b) => b.k - a.k); return [bs[0].l, bs[1].l]; };
   H.hide = p => { Object.assign(p, { st: 'scoredHidden', x: -5, y: -5, z: 0, vx: 0, vy: 0, vz: 0 }); delete p.sc; reefPiecesDirty(); };
 };
 const KEYS = () => { const H = window.__R; window.__reefIn = null; const o = {}; if (RS.ss) H.stow(); H.at(0, 2.2, 0, 0);
@@ -69,6 +75,18 @@ const runRobot = async (robot, alliance = 'blue') => {
     out.poses = []; const hs = [0, 90, 180, -135, 45, -60];
     for (let fi = 0; fi < 6; fi += alliance === 'red' ? 2 : 1) for (const [k, bit] of [[0, B.ALIGNL], [1, B.ALIGNR]]) { const dist = 2 + 0.5 * ((fi + k) % 3), lat = k ? 0.4 : -0.4, th = hs[(fi * 2 + k) % 6];
       if (mech) H.stow(); H.at(fi, dist, lat, th); const a = H.align(bit, 4, 0.5); H.letGo(); out.poses.push({ fi, k, dist, th0: th, ...a, x: undefined, y: undefined, th: undefined }); }
+    // 1b. AA10: which branch LB / RB pick, on a near face (0), a near side face (1), a far side face (2) and the far face (3):
+    // the target's place along the face against the branches there, from a robot facing the face with its front and with its
+    // rear (a mechanism robot: a level it scores both ways selected, so the pose is F and B; the drive base: its nearer end)
+    { const lv = mech ? [4, 3, 2].find(l => RP.ss.sp['l' + l + 'B'] && RP.ss.sp['l' + l + 'F']) || null : null; out.side = [];
+      for (const fi of [0, 1, 2, 3]) for (const end of ['F', 'B']) for (const [k, bit] of [[0, B.ALIGNL], [1, B.ALIGNR]]) {
+        const T = H.T(fi), fa = Math.atan2(-T.ny, -T.nx), lvl = lv || (mech ? 4 : 2); if (mech) H.stow(); H.at(fi, 2.2, 0, (fa * 180 / Math.PI) + (end === 'F' ? 15 : 160));
+        let ci = -1; if (lv) { ci = reefGive('coral'); H.press(B['L' + lv]); }
+        H.hold = bit; H.run(0.1); const a = RS.aa, tl = (a.tx - T.cx) * -T.ny + (a.ty - T.cy) * T.nx;
+        const brs = REEF.vol.br.filter(q => q.al === H.al && q.face === fi && q.lvl === lvl).map(q => ({ l: q.letter, e: Math.abs((q.seat[0] - T.cx) * -T.ny + (q.seat[1] - T.cy) * T.nx - tl) })).sort((p, q) => p.e - q.e);
+        out.side.push({ fi, end, k, pose: mech ? RS.ss.pose : null, rear: Math.abs(wrapPi(a.th - fa)) > Math.PI / 2, got: brs[0].l, e: +brs[0].e.toFixed(4), want: H.dl(fi, lvl)[k], viewer: H.lr(fi, lvl)[k], on: a.on, face: a.face });
+        H.letGo(); if (ci >= 0) { H.hide(REEFP.pieces[ci]); if (RS.ss.hc === ci) RS.ss.hc = -1; } }
+      out.sideLv = lv; }
     if (alliance === 'red') return out;
     // 2. the approach from 2 m straight out (heading already right), no level: time and peak speed, against the fastest the
     // drive physics allows, from its own acceleration and braking measured here with the sticks (full stick from rest for
@@ -113,13 +131,13 @@ const runRobot = async (robot, alliance = 'blue') => {
         H.stow(); H.at(fi, 2.2, k ? 0.5 : -0.5, fa + (front ? 15 : 180 - 20)); reefGive('coral'); H.press(B['L' + lvl]);
         const pose = RS.ss.pose, a = H.align(bit, 5, 0.1), ci = RS.ss.hc, p = REEFP.pieces[ci];
         H.hold = bit; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } H.letGo();
-        const want = H.lr(fi, lvl)[k];
+        const want = H.dl(fi, lvl)[k];
         out.score[(front ? 'F' : 'B') + lvl + '@' + fi] = { pose, gap: +RS.aa.gap.toFixed(4), t: a.t, d: a.d, he: a.he, hit: a.hit, minGap: a.minGap, over: a.over, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want, tPlace: +t.toFixed(2) };
         H.hide(p); }
       // 7b. no level selected (both robots: the rear L4 standoff), then L4 while still holding: it scores without letting go
       { H.stow(); H.at(0, 2.4, 0.2, 10); reefGive('coral'); const a0 = H.align(B.ALIGNL, 4); H.hold = B.ALIGNL; H.press(B.L4 | B.ALIGNL); const a1 = H.align(B.ALIGNL, 5, 0.1); const ci = RS.ss.hc, p = REEFP.pieces[ci];
         H.hold = B.ALIGNL; H.place(); let t = 0; while (p.st !== 'scored' && t < 1.5) { H.tick(); t += 0.02; } H.letGo();
-        out.defThenL4 = { a0: { t: a0.t, d: a0.d }, a1: { t: a1.t, d: a1.d, he: a1.he }, pose: RS.ss.pose, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want: H.lr(0, 4)[0] }; H.hide(p); }
+        out.defThenL4 = { a0: { t: a0.t, d: a0.d }, a1: { t: a1.t, d: a1.d, he: a1.he }, pose: RS.ss.pose, st: p.st, br: p.sc && p.sc.br, lvl: p.sc && p.sc.lvl, want: H.dl(0, 4)[0] }; H.hide(p); }
       // 7c. the kinematic standoff of every L2-L4 pose (both sides) scores at -2, 0 and +2 cm (robot placed, centred on the branch)
       out.window = {}; const letters = 'ABCDEFGHIJKL'; let li = 0;
       for (const nm of ['l2B', 'l3B', 'l4B', 'l2F', 'l3F', 'l4F']) { if (!RP.ss.sp[nm]) continue; const lvl = +nm[1], g = reefAlignGap(RP.ss, nm, lvl), res = [];
@@ -135,7 +153,7 @@ const runRobot = async (robot, alliance = 'blue') => {
         out.window[nm] = { gap: +g.toFixed(4), res }; } }
     else { // MK5n: the bumper flush (1 cm) with its centre on the branch
       H.at(0, 2.3, 0, 200); const a = H.align(B.ALIGNR, 4); const T = H.T(0), off = (player.x - T.cx) * T.nx + (player.y - T.cy) * T.ny - player.hx;
-      const brs = REEF.vol.br.filter(b => b.al === H.al && b.face === 0 && b.lvl === 2), want = brs.find(b => b.letter === H.lr(0, 2)[1]), lat = Math.abs((player.x - want.seat[0]) * -T.ny + (player.y - want.seat[1]) * T.nx);
+      const brs = REEF.vol.br.filter(b => b.al === H.al && b.face === 0 && b.lvl === 2), want = brs.find(b => b.letter === H.dl(0, 2)[1]), lat = Math.abs((player.x - want.seat[0]) * -T.ny + (player.y - want.seat[1]) * T.nx);
       out.flush = { t: a.t, gap: +off.toFixed(4), lat: +lat.toFixed(4), hit: a.hit, minGap: a.minGap, over: a.over }; H.letGo(); }
     return out; }, { robot, alliance });
   // the calibration runs outside the 50 Hz step (AA7): a reset only asks for it, it is there once the page is idle; a tank
@@ -164,6 +182,12 @@ R['2910r red'] = await runRobot('2910r', 'red');
 for (const [robot, r] of Object.entries(R)) {
   ok(r.cal && r.cal.vtop > 3 && r.cal.tau > 0 && r.cal.tau < 0.1 && r.cal.dec > 2, `${robot} calibration ${JSON.stringify(r.cal)}`);
   for (const p of r.poses) ok(p.face === p.fi && p.t !== null && p.t <= 3 && p.d < 0.01 && p.he < 1 && !p.hit && p.over < 0.01 && p.cmax < 0.03 && p.flips <= 1, `${robot} face ${p.fi} ${p.k ? 'right' : 'left'} from ${p.dist} m, heading ${p.th0}: picks the face, there within 3 s, < 1 cm / 1 deg, no contact, overshoot < 1 cm, holds with a ~0 command that does not flip ${JSON.stringify(p)}`);
+  if (r.side) { const sd = r.side, mech = !robot.startsWith('mk5n');
+    for (const q of sd) ok(q.face === q.fi && q.on === q.k + 1 && q.got === q.want && q.e < 0.01, `${robot} AA10 face ${q.fi} ${q.k ? 'RB' : 'LB'} (${q.end === 'F' ? 'front' : 'rear'} toward the REEF${q.pose ? ', ' + q.pose : ''}): the branch on the driver's ${q.k ? 'right' : 'left'} from the ${robot.endsWith('red') ? 'red' : 'blue'} wall ${JSON.stringify(q)}`);
+    for (const fi of [0, 1, 2, 3]) for (const k of [0, 1]) { const f = sd.find(q => q.fi === fi && q.k === k && q.end === 'F'), b = sd.find(q => q.fi === fi && q.k === k && q.end === 'B');
+      ok(f.got === b.got && (mech && !r.sideLv ? true : !f.rear && b.rear), `${robot} AA10 face ${fi} ${k ? 'RB' : 'LB'}: front- and rear-scoring pick the same branch ${JSON.stringify([f, b])}`); }
+    // the test means something: on the far half the driver's left is the other branch from a viewer's standing at the face
+    ok(sd.every(q => (q.fi >= 2) === (q.want !== q.viewer)), `${robot} AA10: far faces mirrored, near faces not ${JSON.stringify(sd.map(q => [q.fi, q.want, q.viewer]))}`); }
   if (robot.endsWith('red')) continue;
   const a = r.approach; ok(a.t !== null && a.pk >= 0.85 * a.peakIdeal && a.t <= 1.25 * a.tIdeal && a.d < 0.01 && !a.hit && a.over < 0.01, `${robot} approach from 2 m close to the fastest the drive allows (peak >= 85 % of the ideal, time <= 1.25 x), no contact, stops on the target ${JSON.stringify(a)}`);
   ok(r.release.moving > 0.5 && r.release.req === 'field' && r.release.stopped < 0.05 && Math.hypot(...r.release.stickV) > 1 && r.release.on === 0 && r.release.marker && Math.hypot(...r.release.marker) < 1e-3 && r.release.markerOff, `${robot} release gives the sticks back at once (the floor marker on the target while held, gone after) ${JSON.stringify(r.release)}`);

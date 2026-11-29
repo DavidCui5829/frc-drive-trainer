@@ -1,7 +1,7 @@
 /* =========================================================================
    REEFSCAPE auto-align (luq: "make left bumper and right bumper auto align"). While Auto-align left / right is held (LB / RB,
    Q / E on the keyboard; bits ALIGNL / ALIGNR in stick.rb, so replays and rollback see them) the robot drives itself to the
-   scoring pose for the LEFT or RIGHT branch (as the driver sees it, standing in front of that face) of the nearest face of
+   scoring pose for the LEFT or RIGHT branch (as the driver sees it from the own alliance wall, AA10) of the nearest face of
    its own alliance's REEF. Like Team 2910's drive-to-point: the target is the branch line out from the face at the standoff
    the pose's own kinematics give; with the heading more than 5 deg off, or the mechanism still on its way to the selected
    level, it aims 6 in (0.1524 m) further out first. It drives through the normal drive physics (player.req, so collisions
@@ -17,6 +17,8 @@
 // kinematics put it closer (AA3)
 const REEF_AA={pre:0.1524,preDeg:5,backDeg:10,kP:15,kH:15,vMin:0.02,vP:0.1,kV:8,stopK:1.1,stopM:0.005,waitMax:2.5,face:0.3,flush:0.01,clr:0.02};
 const REEF_AA_LVL={l1:1,l2:2,l3:3,l4:4},REEF_AA_ALG={lowAlgae:1,highAlgae:1},_raf={};
+// AA10: the driver's viewing direction along the field (+x from the blue wall at x = 0, -x from the red wall at x = L)
+const REEF_AA_FWD={blue:1,red:-1};
 
 /* ---------------- the robot's own braking, from its drive physics (AA4) ----------------
    Once per drivetrain, mass, update rate and speed limit: a copy of the player's robot (same modules, mass, drive and
@@ -96,8 +98,13 @@ function reefAlignDefPose(pr){return pr.sp.l4B?'l4B':null;}
 /* the target pose for face fi (own alliance al), branch side lr (1 left, 2 right); writes A.tx, A.ty, A.th, A.nx, A.ny */
 function reefAlignTarget(A,b,al,fi,lr){const V=REEF.vol,T=V.trough.find(t=>t.al===al&&t.face===fi),ss=RS.ss,pr=RP.ss,sel=reefAlignSel(ss);
   const lvl=sel&&REEF_AA_LVL[sel]>1?REEF_AA_LVL[sel]:pr&&!sel?4:2,tx=-T.ny,ty=T.nx;
-  // branch lateral offset along the face (tangent t); the driver's left (looking at the face, along -n) is -t
-  let u=0;if(!REEF_AA_ALG[sel]){let lo=1e9,hi=-1e9;for(const q of V.br){if(q.al!==al||q.face!==fi||q.lvl!==lvl)continue;const k=(q.seat[0]-T.cx)*tx+(q.seat[1]-T.cy)*ty;if(k<lo)lo=k;if(k>hi)hi=k;}u=lr===1?lo:hi;}   // reef algae: the face centre
+  // branch lateral offset along the face (tangent t). AA10: left / right as the driver sees it from the own alliance wall
+  // (luq: "the auto align side should change when scoring on opposite side of reef"): someone standing in front of the
+  // face has -t on the left; the driver sees the same on a face whose normal points back toward the driver wall (n . fwd < 0:
+  // face AB and the two beside it) and mirrored on the far half (n . fwd > 0), so there left is +t. That is the branch
+  // further toward the driver's left, from the face and alliance only (latched with the face), whichever end scores
+  let u=0;if(!REEF_AA_ALG[sel]){let lo=1e9,hi=-1e9;for(const q of V.br){if(q.al!==al||q.face!==fi||q.lvl!==lvl)continue;const k=(q.seat[0]-T.cx)*tx+(q.seat[1]-T.cy)*ty;if(k<lo)lo=k;if(k>hi)hi=k;}
+    const far=T.nx*REEF_AA_FWD[al]>0;u=(lr===1)!==far?lo:hi;}   // reef algae: the face centre
   let rear,gap=REEF_AA.flush;
   if(pr&&ss){const name=sel?reefPoseName(ss,sel):reefAlignDefPose(pr),L=REEF_AA_LVL[sel]||(sel?0:4);
     const gn=REEF_DROP[name]&&pr.sp[REEF_DROP[name]]?REEF_DROP[name]:name;   // a profile that places by dropping (9128, RA39): where the coral ends up
