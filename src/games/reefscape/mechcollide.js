@@ -15,7 +15,8 @@
      motion clears. 9128's intake fold is the exception: deploying into a field part pushes the robot back. Exclusions
      (MC8, MC12): held pieces; the end effector against the one branch it is scoring on (its coral seat within 0.10 m
      sideways, MC13) in the REEF scoring and L1 poses, against its own processor's frame in the processor pose and its own coral stations in the station pose.
-     The held coral (its tube as a capsule) meets every other branch. A drive push is at most 1 cm a check; what an ending exclusion or hang uncovers is kept like a placement.
+     The held coral (its tube as a capsule) meets every other branch; the held algae (a sphere) meets the BARGE and the net's
+   top rails when driving (AS7), never stopping a joint. A drive push is at most 1 cm a check; what an ending exclusion or hang uncovers is kept like a placement.
    State: RS.ss.mc and RS.ss.mcStop only (plain numbers), so a rollback snapshot covers it and replays stay exact. Per
    step: Math.sqrt, sin and cos only (no hypot, atan2 or exp). Everything here only declares at load (it runs on REBUILT
    pages too).
@@ -37,7 +38,7 @@ const REEF_MC_LINKS={
     {f:'fold',push:1,b:[0.10,0.20,-0.293,0.059,-0.36,0.36]},{f:'fold',push:1,b:[0.20,0.30,-0.308,0.032,-0.359,0.359]},      // slices (folded up it stays
     {f:'fold',push:1,b:[0.30,0.343,-0.187,-0.078,-0.322,0.324]}]};                                                         // inside the bumper), rollers
 const REEF_MC_EEPIPE={l1Trough:1,l1Vert:1,l2F:1,l2B:1,l3F:1,l3B:1,l4F:1,l4B:1,l4BPlace:1,l2FDrop:1,l2BDrop:1,l3FDrop:1,l3BDrop:1,l4FDrop:1,l4BDrop:1,lowAlgaeF:1,lowAlgaeB:1,highAlgaeF:1,highAlgaeB:1};
-const REEF_MC_STEP=0.08,REEF_MC_SLOP=0.002,REEF_MC_PUSH=0.01,REEF_MC_EEWIN=0.10,REEF_MC_CORAL_R=0.05715,REEF_MC_CORAL_H=0.1508,REEF_MC_EPS=1e-4,REEF_MC_SKIN=0.02,REEF_MC_JUMP=0.05,REEF_MC_PIPE_R=0.021;
+const REEF_MC_STEP=0.08,REEF_MC_SLOP=0.002,REEF_MC_PUSH=0.01,REEF_MC_EEWIN=0.10,REEF_MC_CORAL_R=0.05715,REEF_MC_CORAL_H=0.1508,REEF_MC_EPS=1e-4,REEF_MC_SKIN=0.02,REEF_MC_JUMP=0.05,REEF_MC_PIPE_R=0.021,REEF_MC_RAIL=0.0508;
 // the points a box is checked with: a grid on its six faces, at most REEF_MC_STEP apart (corners and edges included)
 function reefMCPoints(B){const n=(a,b)=>Math.max(2,Math.ceil((b-a)/REEF_MC_STEP)+1),nx=n(B[0],B[1]),nz=n(B[2],B[3]),ny=n(B[4],B[5]),p=[];
   for(let i=0;i<nx;i++)for(let k=0;k<nz;k++)for(let l=0;l<ny;l++){if(i>0&&i<nx-1&&k>0&&k<nz-1&&l>0&&l<ny-1)continue;
@@ -52,7 +53,7 @@ function reefMCLinks(key){if(REEF_MC_LK[key]!==undefined)return REEF_MC_LK[key];
 /* ---------------- field volumes (field coordinates, built once) ---------------- */
 function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=REEF.fx,fy=REEF.fy,P=[],C=[],G=[];
   const prism=(k,pl,z0,z1)=>{P.push({k,h:new Float64Array(pl.flat()),z0,z1,proc:k.startsWith('processor'),sta:k.startsWith('station'),reef:k.startsWith('reef base'),al:/\bred\b/.test(k)?'red':/\bblue\b/.test(k)?'blue':''});};
-  const box=(k,x0,x1,y0,y1,z0,z1)=>prism(k,[[1,0,x1],[-1,0,-x0],[0,1,y1],[0,-1,-y0]],z0,z1);
+  const box=(k,x0,x1,y0,y1,z0,z1)=>{prism(k,[[1,0,x1],[-1,0,-x0],[0,1,y1],[0,-1,-y0]],z0,z1);const V=P[P.length-1];V.bb=[x0,x1,y0,y1];V.bar=k.startsWith('barge');return V;};
   // REEF (MC2): the hexagonal base up to the trough lip (each face's trough edge, 0.832 m from the centre, top 0.457 m), its
   // top inside the troughs (0.58 m, 0.52 m) and centre (0.32 m, 0.70 m) from the CAD raster's highest surfaces, and the
   // 12 branch pipes (1.66 in pipe: trunk, the L2 / L3 branches, the bend out and the vertical L4 part)
@@ -73,6 +74,11 @@ function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REE
   // net tubes), the net's sloping sides (to 0.34 m, from 1.95 m) and the centre posts (the raster's two legs, 0.32 x 0.26 m)
   const cx=L0/2,cy=W0/2,tb=D.barge.trussBottom,N=D.barge.nets,nt=Math.max(N.blue.max[2],N.red.max[2]),ny=Math.max(N.blue.max[1],N.red.max[1],-N.blue.min[1],-N.red.min[1]);
   box('barge truss',cx-0.17,cx+0.17,0,W0,tb,nt);box('barge net',cx-0.34,cx+0.34,cy-ny,cy+ny,1.95,nt);box('barge posts',cx-0.16,cx+0.16,cy-0.13,cy+0.13,0,tb);
+  // the net's top rails (AS7): the two long tubes along the net's top edges (the CAD net box's x edges at the net tubes'
+  // top, where a flying ALGAE meets the frame, REEF.vol.bargeF, AS5), 2 in square (the tube size is an estimate); only the
+  // held ALGAE meets them (the links meet the truss and net above). Under them the net hangs inward to its pocket (MC16).
+  {const fx0=cx-Math.max(N.blue.max[0],N.red.max[0]),fx1=cx-Math.min(N.blue.min[0],N.red.min[0]),fy0=cy-Math.max(N.blue.max[1],N.red.max[1]),fy1=cy-Math.min(N.blue.min[1],N.red.min[1]),fz=nt-REEF_MC_RAIL;
+    box('barge rail near',fx0-REEF_MC_RAIL/2,fx0+REEF_MC_RAIL/2,fy0,fy1,fz,nt).alg=true;box('barge rail far',fx1-REEF_MC_RAIL/2,fx1+REEF_MC_RAIL/2,fy0,fy1,fz,nt).alg=true;}
   // coral stations (MC2): the slanted face 0.08 m in front of the chute opening from its 0.28 m ledge to 1.70 m (raster; the
   // bumpers fit under the ledge, the chassis map has that part), across the corner
   for(const s of D.stations){const ix=-s.inward[0],iy=-s.inward[1],ox=fx(s.opening),oy=fy(s.opening);prism('station '+s.alliance+' '+s.side,[[ix,iy,ix*ox+iy*oy+0.08]],0.28,1.70);}
@@ -84,13 +90,14 @@ function reefMCField(){if(REEF.mc)return REEF.mc;const D=REEF.D,L0=REEF.L,W0=REE
     wall('guardrail',-1,px-0.43,0,0.51);wall('guardrail',px+0.43,L0+1,0,0.51);wall('processor',px-0.43,px-hw,0,1.44);wall('processor',px+hw,px+0.43,0,1.44);
     wall('processor sill',px-hw,px+hw,0,z0);wall('processor top',px-hw,px+hw,z1,1.44);}
   const n=P.length+C.length;
-  // per-volume slots 0..n-1, and n..2n-1 for the push links' own contacts when driving (MC7)
-  const n2=2*n,BR=[];for(const g of G)for(const br of g.br)BR[br.id]=br;return REEF.mc={P,C,G,BR,n,tgF:-1,tgWin:false,tgTouch:false,D:new Float64Array(n2),D0:new Float64Array(n2),D1:new Float64Array(n2),px:new Float64Array(n2),py:new Float64Array(n2),nx:new Float64Array(n2),ny:new Float64Array(n2),
+  // per-volume slots 0..n-1, n..2n-1 for the push links' own contacts when driving (MC7), and 2n.. for the held ALGAE
+  // against each prism (AS7: it never stops a joint, so a joint sweep carries it where the profiles go; driving cannot add)
+  const n2=2*n+P.length,BR=[];for(const g of G)for(const br of g.br)BR[br.id]=br;return REEF.mc={P,C,G,BR,n,n2,tgF:-1,tgWin:false,tgTouch:false,D:new Float64Array(n2),D0:new Float64Array(n2),D1:new Float64Array(n2),px:new Float64Array(n2),py:new Float64Array(n2),nx:new Float64Array(n2),ny:new Float64Array(n2),
     lk:new Int8Array(n2),vt:new Int8Array(n2),sx:new Float64Array(n2),sy:new Float64Array(n2),sn:new Int32Array(n2),pmax:0,F:{},near:new Int32Array(P.length),cost:{n:0,t:0}};}
 // the driver's own alliance (the processor and station exclusions are for its own only)
 function reefMCOwn(){return typeof S!=='undefined'&&S&&S.alliance==='red'?'red':'blue';}
 // which exclusions (MC8) and hang (MC5) are on: when this changes, what becomes visible is kept like a placement (MC6)
-function reefMCKey(ss){return (REEF_MC_EEPIPE[ss.pose]?1:0)|((ss.pose==='processor'||ss.pose==='processorF'||ss.pose==='processorB')?2:0)|(ss.pose==='stationCoral'?4:0)|(ss.climb&&ss.climb.ph==='climbed'?8:0)|((ss.climb&&ss.climb.lift)>0?16:0)|(ss.pose==='l1Trough'||ss.pose==='l1Vert'?32:0);}
+function reefMCKey(ss){return (REEF_MC_EEPIPE[ss.pose]?1:0)|((ss.pose==='processor'||ss.pose==='processorF'||ss.pose==='processorB')?2:0)|(ss.pose==='stationCoral'?4:0)|(ss.climb&&ss.climb.ph==='climbed'?8:0)|((ss.climb&&ss.climb.lift)>0?16:0)|(ss.pose==='l1Trough'||ss.pose==='l1Vert'?32:0)|(ss.ha>=0?65536:0);}   // 65536: an ALGAE held (AS7)
 // horizontal signed distance from a prism's sides (max over its half-planes; exact inside, a lower bound outside)
 function reefMCSd(h,x,y){let m=-1e9;for(let i=0;i<h.length;i+=3){const d=h[i]*x+h[i+1]*y-h[i+2];if(d>m)m=d;}return m;}
 
@@ -112,9 +119,14 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
     o[0]=b.x+X*c-Y*s;o[1]=b.y+X*s+Y*c;o[2]=Z+lift;const h=Math.sqrt(X*X+Y*Y)+l.r;if(h>reach)reach=h;
     // the box's reach along a level direction (times |its component along the link's level heading|) and up
     const B=l.b,hx=(B[1]-B[0])/2,hz=(B[3]-B[2])/2,ac=f[2]<0?-f[2]:f[2],as=f[3]<0?-f[3]:f[3];o[3]=hx*ac+hz*as;o[4]=(B[5]-B[4])/2;o[5]=hx*as+hz*ac;}
+  // the held ALGAE (AS7): a sphere at the gripper's algae point (the hold's kinematics at these joints) meets the BARGE
+  const ha=ss.ha>=0&&pr.kin?reefKinFK(pr.kin,arm,wrist,ext,true,_rma,ss.ao):null,hax=ha?b.x+ha.x*c:0,hay=ha?b.y+ha.x*s:0,haz=ha?ha.z+lift:0;
+  if(ha){const h=(ha.x<0?-ha.x:ha.x)+ALGAE_R;if(h>reach)reach=h;}
   // prisms near the robot
   let nn=0;for(let v=0;v<P.length;v++)if(reefMCSd(P[v].h,b.x,b.y)<=reach)M.near[nn++]=v;
   for(let q=0;q<nn;q++){const v=M.near[q],V=P[v],h=V.h,z0=V.z0,z1=V.z1;
+    if(ha&&V.bar){const w=2*M.n+v,d=reefMCBall(b,V,hax,hay,haz,mode,M,w,D);if(d>D[w]){if(D[w]===0)hits++;D[w]=d;M.lk[w]=-1;}}
+    if(V.alg)continue;   // the net's top rails: the held algae only
     // MC17: the L1 exclusion (MC15) covers the own alliance's REEF base through the face the robot is at only (the side of
     // the hexagon whose plane it is furthest outside of): an end-effector point inside the base counts unless that face is
     // its nearest side, and the other alliance's REEF counts in full
@@ -170,6 +182,24 @@ function reefMCEval(b,ss,pr,arm,wrist,ext,fold,mode,D){const M=REEF.mc,Lk=reefMC
       for(let k=br.i0;k<br.i1;k++){const Cp=C[k];if(reefMCSegD2(o,Cp.a,Cp.b)>lr*lr)continue;
         const sl=P.length+k+(l.push?M.n:0),d=reefMCPipe(b,c,s,lift,F[l.f],l,Cp,mode===1?M:null,sl);if(d>0&&d>D[sl]){if(D[sl]===0)hits++;D[sl]=d;M.lk[sl]=i;M.vt[sl]=0;}}}}}
   return hits;}
+/* the held ALGAE (radius ALGAE_R, centre x, y, z) against a BARGE box (V.bb, V.z0..z1; AS7): mode 0 the depth a joint
+   step adds, min(horizontal, vertical) clearance; mode 1 (driving) the horizontal clearance when no deeper than the
+   vertical one (a ball resting on or under a top is left to the joints, MC5), with the contact point and the level
+   normal (out of the box toward the ball; the ball's centre over the box: out through the side the robot is on, MC6) */
+const _rma={};
+function reefMCBall(b,V,x,y,z,mode,M,v,D){const B=V.bb,z0=V.z0,z1=V.z1,R=ALGAE_R;
+  const qx=x<B[0]?B[0]:x>B[1]?B[1]:x,qy=y<B[2]?B[2]:y>B[3]?B[3]:y,qz=z<z0?z0:z>z1?z1:z,ex=x-qx,ey=y-qy,dz=z-qz,dh2=ex*ex+ey*ey,dz2=dz*dz;
+  if(dh2+dz2>=R*R)return 0;
+  let dh,nx=0,ny=0;
+  if(dh2>1e-12){dh=Math.sqrt(dh2);nx=ex/dh;ny=ey/dh;}
+  else{const g=[x-B[0],B[1]-x,y-B[2],B[3]-y];let k=0;   // inside the box's outline: the nearest side (joints), the robot's side (driving)
+    if(mode===1){const r=[B[0]-b.x,b.x-B[1],B[2]-b.y,b.y-B[3]];for(let i=1;i<4;i++)if(r[i]>r[k])k=i;}else{for(let i=1;i<4;i++)if(g[i]<g[k])k=i;}
+    dh=-g[k];nx=k===0?-1:k===1?1:0;ny=k===2?-1:k===3?1:0;}
+  const adz=dz<0?-dz:dz,inz=z>z0&&z<z1?(z-z0<z1-z?z-z0:z1-z):0,hd=Math.sqrt(R*R-dz2)-dh,vd=(dh>0?Math.sqrt(R*R-dh*dh):R)-adz+inz;
+  if(mode===0)return hd<vd?hd:vd;
+  if(hd>vd)return 0;
+  if(hd>D[v]){M.vt[v]=0;M.px[v]=qx;M.py[v]=qy;M.nx[v]=nx;M.ny[v]=ny;M.sx[v]=qx;M.sy[v]=qy;M.sn[v]=1;}
+  return hd;}
 // squared distance from point o to segment a-b (3D)
 function reefMCSegD2(o,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L2=dx*dx+dy*dy+dz*dz;let t=L2>0?((o[0]-a[0])*dx+(o[1]-a[1])*dy+(o[2]-a[2])*dz)/L2:0;t=t<0?0:t>1?1:t;
   const ex=a[0]+dx*t-o[0],ey=a[1]+dy*t-o[1],ez=a[2]+dz*t-o[2];return ex*ex+ey*ey+ez*ez;}
@@ -204,11 +234,11 @@ function reefMCPipe(b,c,s,lift,f,l,Cp,M,v){const B=l.b,hx=(B[1]-B[0])/2,hz=(B[3]
 // per-driver state: the depth each field volume may keep (al: what a reset or a test placement started with, shrinking as
 // the robot leaves; driving can never add to it) and the robot pose at the last check (a jump of more than 5 cm is a
 // placement, not driving: MC6)
-function reefMCState(M){return {x:0,y:0,th:0,na:0,npl:0,key:0,tp:'',tg:-1,ok:false,al:new Array(2*M.n).fill(0),pl:new Array(2*M.n).fill(0)};}
+function reefMCState(M){return {x:0,y:0,th:0,na:0,npl:0,key:0,tp:'',tg:-1,ok:false,al:new Array(M.n2).fill(0),pl:new Array(M.n2).fill(0)};}
 // driving (250 Hz: collideBot runs at 1000 Hz, this every 4th call, just before the joints step; MC11): push the robot out of
 // what driving added, along the contact normal, velocity into it stopped
 function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;const ss=RS.ss,pr=RP.ss;if(!ss||!pr||!pr.kin||!reefMCLinks(pr.key))return;
-  const t0=window.__mcCost?performance.now():0,M=reefMCField(),m=ss.mc&&ss.mc.al&&ss.mc.al.length===2*M.n&&ss.mc.pl?ss.mc:(ss.mc=reefMCState(M));
+  const t0=window.__mcCost?performance.now():0,M=reefMCField(),m=ss.mc&&ss.mc.al&&ss.mc.al.length===M.n2&&ss.mc.pl?ss.mc:(ss.mc=reefMCState(M));
   let dth=b.th-m.th;if(dth>Math.PI||dth<-Math.PI)dth-=2*Math.PI*Math.round(dth/(2*Math.PI));
   const jump=!m.ok||Math.abs(b.x-m.x)>REEF_MC_JUMP||Math.abs(b.y-m.y)>REEF_MC_JUMP||Math.abs(dth)>0.2;
   if(!window.__mcOff&&ss.climb.ph!=='climbed'){   // climbed: the hang holds the robot (superstructure.js)
@@ -220,9 +250,9 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
     const kb=reefMCKey(ss),key=kb+64*(m.tg+1),seen=key!==m.key,ko=m.key&63,own=reefMCOwn(),nP=M.P.length;
     // what an ending exclusion uncovers is kept, only for the parts it covered (MC14): the branch it was on, the own
     // processor / station, everything when the hang starts or ends
-    const sAll=seen&&((ko^kb)&24)!==0,sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
+    const sAll=seen&&(((ko^kb)&24)!==0||((m.key^kb)&65536)!==0),sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
     if(hits||m.na||m.npl){let na=0,npl=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
-      for(let v=0;v<2*M.n;v++){const d=D[v],a=m.al[v];
+      for(let v=0;v<M.n2;v++){const d=D[v],a=m.al[v];
         if(jump){m.al[v]=d;m.pl[v]=d;}
         else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef&&M.P[v].al===own))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
         else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v],sn=v<M.P.length||(v>=M.n&&v<M.n+M.P.length)?M.sn[v]:0;impulseStatic(b,sn>1?M.sx[v]/sn:M.px[v],sn>1?M.sy[v]/sn:M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
@@ -262,10 +292,10 @@ function reefMechStep(b,ss,pr,dt){const j=ss.j,v=ss.v,a0=j.arm,w0=j.wrist,e10=j.
   // what the joints add (at this robot pose) is theirs, not driving's: the drive check keeps it (the 9128 intake only while
   // it folds up: deploying into a part pushes the robot, MC7)
   if(j.arm===a0&&j.wrist===w0&&j.e1===e10&&j.e2===e20&&!up)near=false;   // all taken back: nothing new to keep
-  const m=ss.mc;if(near&&m&&m.al&&m.al.length===2*M.n&&reefMCEval(b,ss,pr,j.arm,j.wrist,j.e1+j.e2,j.fold,1,D1)){reefMCEval(b,ss,pr,a0,w0,e10+e20,f0,1,D0);
-    for(let k=0;k<2*M.n;k++){if(k>=M.n&&!up)continue;const inc=D1[k]-D0[k];if(inc>0){if(!(m.al[k]>0))m.na++;m.al[k]+=inc;}}}
+  const m=ss.mc;if(near&&m&&m.al&&m.al.length===M.n2&&reefMCEval(b,ss,pr,j.arm,j.wrist,j.e1+j.e2,j.fold,1,D1)){reefMCEval(b,ss,pr,a0,w0,e10+e20,f0,1,D0);
+    for(let k=0;k<M.n2;k++){if(k>=M.n&&k<2*M.n&&!up)continue;const inc=D1[k]-D0[k];if(inc>0){if(!(m.al[k]>0))m.na++;m.al[k]+=inc;}}}
   if(t0){M.cost.n++;M.cost.t+=performance.now()-t0;}}
 // test / debug view: every field volume the mechanism touches now, deepest first (name, depth in mm)
 function reefMCView(mode){const ss=RS.ss,pr=RP.ss;if(!ss||!pr||!REEF||!reefMCLinks(pr.key))return [];const M=reefMCField(),j=ss.j,D=M.D;
-  reefMCEval(player,ss,pr,j.arm,j.wrist,j.e1+j.e2,j.fold,mode|0,D);const o=[];for(let w=0;w<D.length;w++)if(D[w]>0){const v=w%M.n;o.push([v<M.P.length?M.P[v].k:M.C[v-M.P.length].k,+(D[w]*1000).toFixed(1),M.lk[w],M.vt[w]?'v':'h']);}
+  reefMCEval(player,ss,pr,j.arm,j.wrist,j.e1+j.e2,j.fold,mode|0,D);const o=[];for(let w=0;w<D.length;w++)if(D[w]>0){const v=w%M.n;o.push([w>=2*M.n?M.P[w-2*M.n].k+' (held algae)':v<M.P.length?M.P[v].k:M.C[v-M.P.length].k,+(D[w]*1000).toFixed(1),M.lk[w],M.vt[w]?'v':'h']);}
   return o.sort((a,b)=>b[1]-a[1]);}

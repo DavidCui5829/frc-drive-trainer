@@ -7,6 +7,8 @@
 //   stated standoffs score; too far, the ball hits the barge's face or top edge and drops back out on the near side; too
 //   close (the robot under the barge), it carries past the far edge. Gap = bumper to the net's near edge (x 0.5227 m
 //   from the centre line).
+// - AS7: a held algae driven into / along / under the barge without Place stays in the gripper and outside the net
+//   (never in the net box, at most 25 mm into the net's top rails).
 //   node tests/reef_algae.mjs dist
 import { launch, openPage, report } from './reef_lib.mjs';
 const browser = await launch(), errs = [], fails = []; const ok = (c, m) => { if (!c) fails.push(m); };
@@ -39,6 +41,22 @@ const run = robot => async () => { const page = await openPage(browser, '?game=r
       player.x = N.x0 - player.hx - 0.05; H.still(); for (let k = 0; k < 100; k++) { H.tick(); const ss = RS.ss; if (ss.as !== pa) { sw++; pa = ss.as; } if (pr.fold && ss.j.arm < pr.guard.fwd - 0.5 && ss.j.fold < pr.kin.fold - 0.5) bad++; }
       o.after = { pose: RS.ss.pose, as: RS.ss.as, u: r3(RS.ss.u), arm: r3(RS.ss.j.arm) }; o.switches = sw; o.foldBad = bad;
       H.place(); let t = 0; while (P[ai].st !== 'scored' && t < 3) { H.tick(); t += 0.02; } o.shot = { st: P[ai].st, t: r3(t) }; }
+    // ---- AS7: a held algae driven at the barge (no Place) stays in the gripper and outside the barge: robot holding it at
+    // stow or in the net pose (raised clear of the barge), driven 3 s straight into it from 1.4 m, or along its face while
+    // pushing into it, and (stow) along under it; front / rear / sideways, two speeds;
+    // the ball must stay held (state and gripper index) and never sink into the net's top rails (where a free ball meets
+    // the frame, AS5) or come to be inside the net box while still held ----
+    out.drive = [];
+    { const F = V.bargeF, rl = 0.0508, frameIn = q => { if (q.y < F.y0 || q.y > F.y1) return 0; let m = 0; for (const fx of [F.x0, F.x1]) { const qx = q.x < fx - rl / 2 ? fx - rl / 2 : q.x > fx + rl / 2 ? fx + rl / 2 : q.x, qz = q.z < F.zt - rl ? F.zt - rl : q.z > F.zt ? F.zt : q.z, dx = q.x - qx, dz = q.z - qz, d = Math.sqrt(dx * dx + dz * dz); if (ALGAE_R - d > m) m = ALGAE_R - d; } return m; };   // the ball into a net top rail (2 in, at the frame's top edge)
+      for (const [pn, bit] of [['stow', 0], ['net', B.L4]]) for (const th of [0, Math.PI, Math.PI / 2]) for (const sp of [0.5, 1]) for (const mode of pn === 'stow' ? ['into', 'along', 'under'] : ['into', 'along']) {
+        restore(); reefSSReset(); deploy(); player.x = mode === 'into' ? N.x0 - 1.4 : mode === 'along' ? N.x0 - player.hx - 0.05 : N.x0 + 0.1; player.y = mode === 'into' ? ny : N.y0 + 0.3; player.th = th; H.still(); H.run(0.1);
+        const ai = reefGive('algae'); if (bit) H.press(bit); H.waitU(3); H.run(0.2); const pose = RS.ss.pose;
+        window.__ap = () => mode === 'into' ? ({ lx: 0, ly: -sp, rx: 0 }) : mode === 'along' ? ({ lx: -sp, ly: -0.4 * sp, rx: 0 }) : ({ lx: -sp, ly: 0, rx: 0 });
+        let t = 0, kept = true, inNet = 0, frame = 0;
+        while (t < 3) { H.tick(); t += 0.02; const q = P[ai]; if (q.st !== 'held' || RS.ss.ha !== ai) { kept = false; break; }
+          if (q.y >= N.y0 && q.y <= N.y1 && q.x >= N.x0 && q.x <= N.x1 && q.z >= N.z0 && q.z <= N.z1) inNet++; const f = frameIn(q); if (f > frame) frame = f; }
+        window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.1);
+        out.drive.push({ pn, pose, th: r3(th), sp, mode, kept, t: r3(t), inNet, frameMm: r3(frame * 1000), px: r3(player.x - N.x0) }); } }
     if (RP.key !== '9128r') return out;
     // ---- reef algae over the front and the rear (bumper flush on a REEF face) ----
     out.reef = [];
@@ -74,7 +92,10 @@ for (const k of ['9128r', '2910r']) { const R = res[k];
   const p = R.shots.find(s => s.side > 0 && s.gap === 0), q = R.shots.find(s => s.side < 0 && s.gap === 0);
   ok(k === '9128r' ? p.pose === 'bargeF' && q.pose === 'barge' : p.pose === 'barge' && q.pose === 'barge', k + ': net pose front ' + p.pose + ', rear ' + q.pose);
   const S = R.spin; ok(S.before.as === 1 && S.after.as === -1 && S.switches === 1 && S.after.u > 0.98 && S.foldBad === 0 && S.shot.st === 'scored' && S.after.pose === 'barge',
-    k + ': spun 180 deg at the net, the arm goes to the other side once (no flicker, intake up while forward) and scores ' + JSON.stringify(S)); }
+    k + ': spun 180 deg at the net, the arm goes to the other side once (no flicker, intake up while forward) and scores ' + JSON.stringify(S));
+  // AS7: driven at / under the barge without Place, the held algae stays held and outside the barge (up to MC9's 2 cm
+  // skin plus a drive check's slop into the frame)
+  for (const d of R.drive) ok(d.kept && d.inNet === 0 && d.frameMm <= 25, k + ' held algae (' + d.pn + ') driven ' + d.mode + ' the barge: stays in the gripper, outside the net and its rails ' + JSON.stringify(d)); }
 for (const r of A9.reef) ok(r.got && r.t < 2 && r.pose === (r.lvl === 'high' ? 'highAlgae' : 'lowAlgae') + (r.side === 'front' ? 'F' : 'B') && (r.side === 'rear' || r.fold > 137), '9128 reef ' + r.lvl + ' algae over the ' + r.side + ' ' + JSON.stringify(r));
 for (const r of A9.proc) ok(r.st === 'scoredHidden' && r.t < 1.5 && r.pose === (r.side === 'front' ? 'processorF' : 'processor') && (r.side === 'rear' || r.fold < 1), '9128 processor over the ' + r.side + ' ' + JSON.stringify(r));
 report(res, fails, errs);
