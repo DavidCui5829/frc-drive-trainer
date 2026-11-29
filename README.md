@@ -667,18 +667,16 @@ perimeter. Then:
 
 ```bash
 cd pipeline
-ABS=0.0015 SLOPPY=1.0 node build_field.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andymark_perimeter.glb \
-  ../assets/field_m.glb ../assets/field_m.json 0.01 0.01 0.09
+node build_field.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andymark_perimeter.glb \
+  ../assets/field_m.glb ../assets/field_m.json
 ```
 
-What it does: reads both GLBs; records every node named `GE-26900: Fuel` as a fuel position and every `AprilTag … Vinyl`
-part as a tag; drops carpet, seaming, scoring table and the welded perimeter (from the element file); merges parts into
-one mesh per colour (clear polycarbonate panels become a transparent material: thin perimeter panels, plus the parts
-matched by `CLEAR` — the hub's lower front/rear panels and funnel, the tower's upper plastic, the outpost's panels, chute
-and corral walls; `DROP` removes the tower
-vinyl, which z-fights once simplified); simplifies each part with an error
-budget per element type (hubs 10 mm, bumps 20 mm, guardrails/stations/trench/tower/outpost 8 mm, other 5 mm); quantizes
-and meshopt-compresses. Args after the paths: weld/simplify ratio, error, and the minimum part size kept (m).
+The exporter records fuel and AprilTag positions from the source CAD, then skips the carpet, seaming, scoring table and
+original welded perimeter. It classifies transparent panels and simplifies each physical part before batching by material.
+The trench, bump skins, AprilTag mounts, and hub side panels use a 1.5 mm error budget. The other parts use 12 mm, with up to 24 mm for dense hardware. The hub vinyl has a
+0.65 mm render offset to separate it from the adjacent metal. Meshopt compresses the field on a shared 16-bit position grid.
+The optional trailing arguments are target triangle ratio, simplification error in metres, and minimum part size in metres
+(defaults: `0.01 0.008 0.09`).
 CAD axes: x toward the blue wall, origin at field centre; the page converts with `x = 8.27 + x_cad, y = 4.035 − y_cad`.
 
 ### 6.2 Field collision grid

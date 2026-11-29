@@ -1,73 +1,153 @@
 import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
-import { MeshoptSimplifier, MeshoptEncoder } from 'meshoptimizer';
-import { weld, simplify, join, prune, dedup, transformPrimitive, quantize, meshopt, weldPrimitive, simplifyPrimitive } from '@gltf-transform/functions';
-import { mat4, vec3 } from 'gl-matrix';
-import fs from 'fs';
-import { MeshoptSimplifier as MS2 } from 'meshoptimizer-v1';
-await MS2.ready;
-const [fieldPath,perimPath,outPath,jsonPath,RATIO,ERR,MINDIAG]=process.argv.slice(2);
-await MeshoptEncoder.ready;await MeshoptSimplifier.ready;MeshoptSimplifier.useExperimentalFeatures=true;
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'draco3d.decoder': await draco3d.createDecoderModule(),'meshopt.encoder':MeshoptEncoder});
-// CAD (x toward blue wall, y, z up; origin = field center) -> three (x=-cadX, y=cadZ, z=cadY)
-const toThree=mat4.fromValues(-1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,1);
-const out=new Document();const buf=out.createBuffer();const outScene=out.createScene('field');
-const buckets=new Map();const tags=[];const fuel=[];
-function bucket(key,col,panel){if(!buckets.has(key)){const m=out.createMaterial(key).setBaseColorFactor(panel?[0.85,0.9,0.95,0.18]:[col[0],col[1],col[2],1]).setMetallicFactor(0).setRoughnessFactor(panel?0.1:0.7);if(panel)m.setAlphaMode('BLEND').setDoubleSided(true);const mesh=out.createMesh(key);const node=out.createNode(key).setMesh(mesh);outScene.addChild(node);buckets.set(key,{mesh,mat:m});}return buckets.get(key);}
-const t=[0,0,0];
-function worldBBox(mesh,w){const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(const p of mesh.listPrimitives()){const a=p.getAttribute('POSITION');for(let i=0;i<a.getCount();i++){a.getElement(i,t);for(let k=0;k<3;k++){const v=w[k]*t[0]+w[4+k]*t[1]+w[8+k]*t[2]+w[12+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}}}return {mn,mx};}
-// clear polycarbonate parts of the field elements (rendered transparent): the hub's lower front/rear panels and funnel,
-// and the tower's upper plastic. Its vinyl sits 6 mm in front of it and turns to jagged z-fighting once simplified: dropped.
-// the outpost's upper and lower panels, its chute and the corral walls (game manual 5.9.2: polycarbonate) too
-// thin perimeter sheets that are not polycarbonate: the driver station shelf (aluminium) and the white sponsor panel
-const SOLID=/^Shelf\b|Sponsor Panel/;
-const CLEAR=/Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
-const DROP=/Tower Upper Plastic Vinyl/;
-let kept=0,dropped=0;const stat=new Map();
-async function proc(path,skipRe,isPerim){
-  const doc=await io.read(path);for(const e of doc.getRoot().listExtensionsUsed())if(e.extensionName==='KHR_draco_mesh_compression')e.dispose();
-  // fuel positions first (before simplification)
-  for(const n of doc.getRoot().listNodes()){if(/^GE-26900: Fuel$/.test(n.getName())&&n.getMesh()){const w=n.getWorldMatrix();const b=worldBBox(n.getMesh(),w);fuel.push([+(-(b.mn[0]+b.mx[0])/2).toFixed(3),+((b.mn[1]+b.mx[1])/2).toFixed(3),+((b.mn[2]+b.mx[2])/2).toFixed(3)]);}}
-  await doc.transform(weld({tolerance:0.0002}),simplify({simplifier:MeshoptSimplifier,ratio:+RATIO,error:+ERR,lockBorder:false}));
-  const top=doc.getRoot().listScenes()[0].listChildren();
-  for(const g of top)for(const el of g.listChildren()){const elName=el.getName().replace(/^occurrence of /,'');if(skipRe.test(elName))continue;
-    el.traverse(c=>{const mesh=c.getMesh();if(!mesh)return;let nm=c.getName();const w=c.getWorldMatrix();const bb=worldBBox(mesh,w);const ext=[0,1,2].map(k=>bb.mx[k]-bb.mn[k]);const diag=Math.hypot(...ext);
-      const isTape=/Gaffer Tape/.test(elName);if(DROP.test(nm)||DROP.test(elName)){dropped++;return;}
-      if(/AprilTag/.test(nm)&&/Vinyl/.test(nm)){const id=(nm.match(/ID(\d+)/)||[])[1];const ctr=[(bb.mn[0]+bb.mx[0])/2,(bb.mn[1]+bb.mx[1])/2,(bb.mn[2]+bb.mx[2])/2];const thin=ext.indexOf(Math.min(...ext));tags.push({id:+id,c:ctr,ext,thin});}
-      if(!isTape&&diag<+MINDIAG){dropped++;return;}
-      const sorted=ext.slice().sort((a,b)=>a-b);const panel=(isPerim&&sorted[0]<0.008&&sorted[1]>0.25&&!SOLID.test(nm))||CLEAR.test(nm);
-      const M=mat4.create();mat4.multiply(M,toThree,w);if(isTape){const T=mat4.fromTranslation(mat4.create(),[0,0.004,0]);mat4.multiply(M,T,M);}
-      for(const p of mesh.listPrimitives()){const mat=p.getMaterial();const col=mat?mat.getBaseColorFactor():[0.7,0.7,0.7,1];const key=(panel?'poly':'c')+'_'+col.slice(0,3).map(v=>Math.round(v*100)).join('_');const B=bucket(key,col,panel);
-        const np=out.createPrimitive().setMode(p.getMode()).setMaterial(B.mat);
-        for(const sem of ['POSITION']){const a=p.getAttribute(sem);if(!a)continue;np.setAttribute(sem,out.createAccessor().setType(a.getType()).setArray(new Float32Array(a.getArray())).setBuffer(buf));}
-        const ix=p.getIndices();if(ix)np.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(ix.getArray())).setBuffer(buf));
-        transformPrimitive(np,M);
-        const eAbs=(/Hub/.test(elName)?0.010:/Bump/.test(elName)?0.02:/Guardrail|Driver Station|Upright|Trench|Tower|Outpost/.test(elName)?0.008:0.005)*(+process.env.EMUL||1);
-        if(np.getIndices()&&np.getIndices().getCount()>90){weldPrimitive(np,{tolerance:0.001});const pa=np.getAttribute('POSITION');const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],t[k]);hi[k]=Math.max(hi[k],t[k]);}}
-          const rad=Math.max(1e-3,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2);simplifyPrimitive(np,{simplifier:MeshoptSimplifier,ratio:0.01,error:Math.min(1,eAbs/rad),lockBorder:false});
-          const ixA=np.getIndices();if(ixA&&ixA.getCount()>600){const idx=new Uint32Array(ixA.getArray());const pos=new Float32Array(np.getAttribute('POSITION').getArray());const tgt=Math.max(180,Math.floor(idx.length*0.04/3)*3);
-            const r=MeshoptSimplifier.simplifySloppy(idx,pos,3,tgt,Math.min(1,eAbs/rad));const ni=Array.isArray(r)?r[0]:r;if(ni&&ni.length>=3)ixA.setArray(new Uint32Array(ni));}}
-        B.mesh.addPrimitive(np);const k2=elName.replace(/ <\d+>$/,'');stat.set(k2,(stat.get(k2)||0)+(np.getIndices()?np.getIndices().getCount()/3:0));}
-      kept++;});}
+import { MeshoptEncoder } from 'meshoptimizer';
+import { MeshoptSimplifier } from 'meshoptimizer-v1';
+import { join, joinPrimitives, meshopt, prune, transformPrimitive, weldPrimitive } from '@gltf-transform/functions';
+import { mat4 } from 'gl-matrix';
+import fs from 'node:fs';
+
+const [fieldPath, perimeterPath, meshPath, dataPath, ratio = '0.01', error = '0.008', minSize = '0.09'] = process.argv.slice(2);
+await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  'draco3d.decoder': await draco3d.createDecoderModule(),
+  'meshopt.encoder': MeshoptEncoder,
+});
+
+// CAD is centered on the field with x towards the blue wall and z up.
+const toThree = mat4.fromValues(-1,0,0,0, 0,0,1,0, 0,1,0,0, 0,0,0,1);
+const out = new Document();
+const buffer = out.createBuffer();
+const scene = out.createScene('field');
+const buckets = new Map();
+const tags = [];
+const fuel = [];
+
+const SOLID = /^Shelf\b|Sponsor Panel/;
+const CLEAR = /Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
+const DROP = /Tower Upper Plastic Vinyl/;
+const DETAILED_PART = /AprilTag|Bump Plastic|Hub Side Panel/;
+const DENSE_HARDWARE = /^REV-|Spur Gear|^42 Hinge Half|CIM Motor|Sensor Reflector/;
+const HUB_VINYL = /^GE-26327-Vinyl: Hub Side Panel Vinyl/;
+
+function materialBucket(color, clear) {
+  const key = (clear ? 'poly' : 'c') + '_' + color.slice(0, 3).map(value => Math.round(value * 100)).join('_');
+  if (!buckets.has(key)) {
+    const mat = out.createMaterial(key)
+      .setBaseColorFactor(clear ? [0.85, 0.9, 0.95, 0.18] : [...color.slice(0, 3), 1])
+      .setMetallicFactor(0)
+      .setRoughnessFactor(clear ? 0.1 : 0.7);
+    if (clear) mat.setAlphaMode('BLEND').setDoubleSided(true);
+    const mesh = out.createMesh(key);
+    scene.addChild(out.createNode(key).setMesh(mesh));
+    buckets.set(key, { mesh, mat });
+  }
+  return buckets.get(key);
 }
-await proc(fieldPath,/Fuel|Carpet|Seaming|SCORING TABLE|Welded Perimeter/,false);
-await proc(perimPath,/^$/,true);
-console.log([...stat].sort((a,b)=>b[1]-a[1]).slice(0,16).map(([k,v])=>k.slice(0,40)+': '+v).join('\n'));console.log('parts kept',kept,'dropped(small)',dropped,'buckets',buckets.size);
-await out.transform(join({keepMeshes:true,keepNamed:false}),prune());
-const ABS=+(process.env.ABS||0.008);
-for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){if(!p.getIndices())continue;const c0=p.getIndices().getCount()/3;
-  weldPrimitive(p,{tolerance:0.0008});const pa=p.getAttribute('POSITION');const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],t[k]);hi[k]=Math.max(hi[k],t[k]);}}
-  const rad=Math.max(0.01,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2);
-  simplifyPrimitive(p,{simplifier:MeshoptSimplifier,ratio:0.02,error:Math.min(1,ABS*0.6/rad),lockBorder:false});
-  const ix=p.getIndices();const c1=ix.getCount()/3;
-  if(c1>2000){const r=MS2.simplifySloppy(new Uint32Array(ix.getArray()),new Float32Array(p.getAttribute('POSITION').getArray()),3,null,Math.floor(c1*(+process.env.SLOPPY||0.3)/3)*3,Math.min(1,ABS/rad));const ni=Array.isArray(r)?r[0]:r;if(ni&&ni.length>=3)ix.setArray(new Uint32Array(ni));}
-  console.log(m.getName().padEnd(16),c0,'->',c1,'->',p.getIndices().getCount()/3);}
-await out.transform(prune());
-let tris=0;for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives())tris+=(p.getIndices()?p.getIndices().getCount():p.getAttribute('POSITION').getCount())/3;
-console.log('output tris',tris);
-await out.transform(quantize({quantizePosition:14}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
-await io.write(outPath,out);
-console.log('size',fs.statSync(outPath).size);
-fs.writeFileSync(jsonPath,JSON.stringify({tags,fuel}));
-console.log('tags',tags.length,'fuel',fuel.length);
+
+function worldBounds(mesh, matrix) {
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], point = [0, 0, 0];
+  for (const primitive of mesh.listPrimitives()) {
+    const pos = primitive.getAttribute('POSITION');
+    for (let i = 0; i < pos.getCount(); i++) {
+      pos.getElement(i, point);
+      for (let k = 0; k < 3; k++) {
+        const value = matrix[k] * point[0] + matrix[4 + k] * point[1] + matrix[8 + k] * point[2] + matrix[12 + k];
+        lo[k] = Math.min(lo[k], value);
+        hi[k] = Math.max(hi[k], value);
+      }
+    }
+  }
+  return { center: lo.map((value, k) => (value + hi[k]) / 2), extent: lo.map((value, k) => hi[k] - value) };
+}
+
+function copyPrimitive(source, material, matrix) {
+  const primitive = out.createPrimitive().setMode(source.getMode()).setMaterial(material);
+  const pos = source.getAttribute('POSITION');
+  primitive.setAttribute('POSITION', out.createAccessor().setType('VEC3').setArray(new Float32Array(pos.getArray())).setBuffer(buffer));
+  const indices = source.getIndices();
+  if (indices) primitive.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(indices.getArray())).setBuffer(buffer));
+  transformPrimitive(primitive, matrix);
+  return primitive;
+}
+
+function bakePart(node, mesh, world, element, perimeter) {
+  const name = node.getName();
+  if (DROP.test(name) || DROP.test(element)) return;
+
+  const { center, extent } = worldBounds(mesh, world);
+  const [thickness, span] = extent.slice().sort((a, b) => a - b);
+  const tape = /Gaffer Tape/.test(element);
+  const tag = /AprilTag.*Vinyl|Vinyl.*AprilTag/.test(name) && name.match(/ID(\d+)/);
+  if (tag) tags.push({ id: +tag[1], c: center, ext: extent, thin: extent.indexOf(thickness) });
+  if (!tape && Math.hypot(...extent) < +minSize) return;
+
+  const clear = (perimeter && thickness < 0.008 && span > 0.25 && !SOLID.test(name)) || CLEAR.test(name);
+  const matrix = mat4.multiply(mat4.create(), toThree, world);
+  if (tape) matrix[13] += 0.004;
+  // The vinyl is 0.25 mm thick and sits flush on the metal. Leave room for depth and GLB quantization.
+  if (HUB_VINYL.test(name)) matrix[14] += Math.sign(center[1]) * 0.00065;
+
+  const byMaterial = new Map();
+  for (const primitive of mesh.listPrimitives()) {
+    const color = primitive.getMaterial()?.getBaseColorFactor() ?? [0.7, 0.7, 0.7, 1];
+    const bucket = materialBucket(color, clear);
+    if (!byMaterial.has(bucket)) byMaterial.set(bucket, []);
+    byMaterial.get(bucket).push(copyPrimitive(primitive, bucket.mat, matrix));
+  }
+
+  // Onshape exports separate faces as primitives, even when they share a material. Join the faces
+  // of this physical part first so the topology-aware simplifier sees the seams and holes.
+  const detailed = /Trench/.test(element) || DETAILED_PART.test(name);
+  const budget = detailed ? Math.min(+error, 0.0015) : DENSE_HARDWARE.test(name) ? +error * 3 : +error * 1.5;
+  for (const [{ mesh: target }, faces] of byMaterial) {
+    const part = faces.length === 1 ? faces[0] : joinPrimitives(faces);
+    if (faces.length > 1) faces.forEach(face => face.dispose());
+    weldPrimitive(part);
+    const indices = part.getIndices();
+    if (indices.getCount() > 90) {
+      const flags = ['ErrorAbsolute'];
+      if (byMaterial.size > 1) flags.push('LockBorder');
+      if (!detailed && byMaterial.size === 1) flags.push('Prune');
+      const src = new Uint32Array(indices.getArray());
+      const goal = Math.floor(src.length * +ratio / 3) * 3;
+      const [dst] = MeshoptSimplifier.simplify(src, part.getAttribute('POSITION').getArray(), 3, goal, budget, flags);
+      if (dst.length >= 3) indices.setArray(dst);
+    }
+    target.addPrimitive(part);
+  }
+}
+
+async function bakeAssembly(path, skip, perimeter) {
+  const doc = await io.read(path);
+  for (const node of doc.getRoot().listNodes()) {
+    if (node.getName() !== 'GE-26900: Fuel' || !node.getMesh()) continue;
+    const [x, y, z] = worldBounds(node.getMesh(), node.getWorldMatrix()).center;
+    fuel.push([-x, y, z].map(value => +value.toFixed(3)));
+  }
+
+  for (const root of doc.getRoot().listScenes()[0].listChildren()) {
+    for (const node of root.listChildren()) {
+      const element = node.getName().replace(/^occurrence of /, '');
+      if (skip.test(element)) continue;
+      node.traverse(part => {
+        const mesh = part.getMesh();
+        if (mesh) bakePart(part, mesh, part.getWorldMatrix(), element, perimeter);
+      });
+    }
+  }
+}
+
+await bakeAssembly(fieldPath, /Fuel|Carpet|Seaming|SCORING TABLE|Welded Perimeter/, false);
+await bakeAssembly(perimeterPath, /^$/, true);
+
+// Batch by material after simplification, with one quantization grid for parts that meet across colors.
+await out.transform(join({ keepMeshes: true, keepNamed: false }), prune(),
+  meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizationVolume: 'scene' }));
+await io.write(meshPath, out);
+fs.writeFileSync(dataPath, JSON.stringify({ tags, fuel }));
+
+const triangles = out.getRoot().listMeshes().flatMap(mesh => mesh.listPrimitives())
+  .reduce((total, primitive) => total + primitive.getIndices().getCount() / 3, 0);
+console.log(triangles, 'triangles,', buckets.size, 'material batches,', fs.statSync(meshPath).size, 'bytes');
+console.log('tags', tags.length, 'fuel', fuel.length);

@@ -64,6 +64,7 @@ unit tests/netroomdraw.test.mjs || fail=1
 unit tests/ordereddelay.test.mjs || fail=1
 unit tests/delayproxy.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
+unit tests/fieldmesh.test.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
 run tests/netroomstate.mjs "$D"
