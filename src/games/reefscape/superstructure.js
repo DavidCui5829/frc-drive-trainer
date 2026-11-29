@@ -310,7 +310,13 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   if(ss.hcc<0){ss.ho=false;ss.hf=0;}
   // RA40: a drop starts only once the level's pose has been reached after Place (latched; cleared by a new Place or setpoint),
   // and, while auto-align is driving this robot in, once it is on target (1 cm, 1 deg: RS.aa.ok)
-  if(pr.placeDrop&&en&&ss.sp==='place'&&!ss.dropOk&&(ss.last==='l2'||ss.last==='l3'||ss.last==='l4')&&ss.pose===reefPoseName(ss,ss.last)&&ss.u>=0.98&&!(RS.aa&&RS.aa.on&&!RS.aa.ok)){ss.dropOk=1;ss.dropT=0;}
+  // RA41: "reached" is u >= 0.98 or the joints within 2 deg and 0.5 in of the pose (held a little short by a contact); and a
+  // queued Place never waits for ever: once placeWait s have passed since the press with the joints and the robot at a stop
+  // (the pose blocked, e.g. the arm against the REEF from the cradle with the bumper flush) the drop starts from there
+  if(pr.placeDrop&&en&&ss.sp==='place'&&!ss.dropOk&&(ss.last==='l2'||ss.last==='l3'||ss.last==='l4')&&ss.pose===reefPoseName(ss,ss.last)){const D=pr.placeDrop,ea=ss.tg.arm-ss.j.arm,ee=ss.tg.ext-ss.j.e1-ss.j.e2,
+      near=ss.u>=0.98||((ea<0?-ea:ea)<=D.nearDeg&&(ee<0?-ee:ee)<=D.nearIn*REEF_IN),
+      still=(ss.v.arm<0?-ss.v.arm:ss.v.arm)<0.02&&(ss.v.e1<0?-ss.v.e1:ss.v.e1)<0.005&&(ss.v.e2<0?-ss.v.e2:ss.v.e2)<0.005&&b.vx*b.vx+b.vy*b.vy<0.0025&&(b.w<0?-b.w:b.w)<0.05;
+    if((near&&!(RS.aa&&RS.aa.on&&!RS.aa.ok))||(ss.place===1&&ss.placeT>=D.wait&&still)){ss.dropOk=1;ss.dropT=0;}}
   reefResolve(b,ss,pr);
   if(en)reefMechStep(b,ss,pr,dt);   // reefJoints, with joint steps into the field taken back (mechcollide.js)
   // 9128's held algae: pinched into the arc (kin.algae) when carried, out on the gripper wheels (kin.algaeReach, the CAD's
