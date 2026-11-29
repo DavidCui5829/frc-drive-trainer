@@ -178,7 +178,7 @@ const REEF_SS={'2910r':{kind:'superstructure',key:'2910r',team:'2910',dual:false
  // onto the branch; the rollers let it go just before its bore bears on the pipe, as it reaches the stop, meets a pipe or
  // coral outside the bore or (not threaded) has its end at the tip, once the drop is done, or after tmax s
  // (reefDropContact). The mechanism stays down (it does not go back up into the coral).
- placeDrop:{tmax:0.5},
+ placeDrop:{tmax:0.5,nearDeg:2,nearIn:0.5,wait:1.0},   // RA41: near = the level's pose reached for the drop; wait: a blocked pose's queued Place starts its drop after this (s, joints and robot still)
  // luq 2026-11-26: Stow is only the starting configuration (match start, reset, robot swap, with the intake folded up);
  // from the driver's first input on, every return to stow (Stow, letting go of Intake, after placing) goes to the cradle
  home:'cradle',

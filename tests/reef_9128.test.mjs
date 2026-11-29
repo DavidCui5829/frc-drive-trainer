@@ -192,7 +192,7 @@ press(B.CLIMB|B.STOW);ok(A.ss.sp==='stow','D-pad down (stow+climb) stays at stow
 ok(A.view().climber===false&&A.view().clOut===false,'view: no climber');
 // ---- place waits for the pose; then releases into the branch ----
 A.reset();A.player.th=back;{const ci=A.give('coral');A.tick(B.L4);A.tick(0);A.tick(0,{shoot:true});let rel=-1,uAt=0,reached=false,at=null;
-  for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(A.ss.pose==='l4B'&&A.ss.u>=0.98)reached=true;
+  for(let t=0;t<2;t+=0.004){const was=A.REEFP.pieces[ci].st;A.step();if(A.ss.pose==='l4B'&&(A.ss.u>=0.98||(Math.abs(A.ss.tg.arm-A.ss.j.arm)<=2&&Math.abs(A.ss.tg.ext-A.ss.j.e1-A.ss.j.e2)<=0.5*IN)))reached=true;
     if(was==='held'&&A.REEFP.pieces[ci].st==='air'&&rel<0){rel=t;uAt=A.ss.u;at={pose:A.ss.pose,dArm:+(A.ss.tg.arm-A.ss.j.arm).toFixed(2),dExt:+(A.ss.tg.ext-A.ss.j.e1-A.ss.j.e2).toFixed(4)};}}
   // RA40: Place right after L4 waits for L4's pose, then the drop runs; with no branch here it lets go once at the drop
   // pose (arm within 1 deg, carriage within 2 mm)
