@@ -1,9 +1,12 @@
 [
  {
   "date": "2026-11-29",
-  "title": "Auto-align left and right from where you stand",
+  "title": "Auto-align sides, solid robots, cleaner placing",
   "items": [
-   "REEFSCAPE auto-align: LB / RB (Q / E) now always pick the branch on your left or right as you see it from your driver station, so on the far side of the reef they no longer feel swapped. It does not matter which end of the robot faces the reef."
+   "REEFSCAPE auto-align: LB / RB (Q / E) now always pick the branch on your left or right as you see it from your driver station, so on the far side of the reef they no longer feel swapped. It does not matter which end of the robot faces the reef.",
+   "REEFSCAPE: coral and algae now bounce off the whole robot, including the arm, elevator, wrist and intake, instead of passing through them. A piece can rest on a raised arm, and an arm lowered onto a coral lying on the carpet pushes it aside.",
+   "REEFSCAPE: an algae held in the gripper now hits the barge's frame, net and top rails, so it can no longer end up inside the net while you are still holding it.",
+   "REEFSCAPE, robot 9128: Place no longer waits for ever when the arm is stuck against the reef. After a second it lets the coral go from where it is, unless you are still holding auto-align and the robot has not reached the branch."
   ]
  },
  {
