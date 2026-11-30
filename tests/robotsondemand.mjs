@@ -53,7 +53,7 @@ const others=a=>a.filter(f=>/^(r9995|r9995_x|mk5n_base)\.glb$/.test(f));
   ok(sp.toasts.some(t=>/Loading player 2 robot/.test(t)),'it says it is loading player 2\'s robot meanwhile');
   await ctx.close();}
 // 4. approved community robots: listed at startup, their models only when shown (three were 8.7 MB on every first visit)
-{const prof=await (async()=>{const {ctx,page}=await open();const p=await page.evaluate(()=>JSON.parse(JSON.stringify(ROBOTS['9995'])));await ctx.close();return p;})();
+{const prof=await (async()=>{const {ctx,page}=await open();const p=await page.evaluate(()=>JSON.parse(JSON.stringify(ROBOTS['9995'],(k,v)=>k.startsWith('_')?undefined:v)));await ctx.close();return p;})();
   const row={id:'c0badc0de',team:'1234',name:'Community test robot',kind:prof.kind,info:{num:'1234',name:'Community test robot',tags:['Community']},profile:prof};
   const ctx=await b.newContext({viewport:{width:1366,height:768}});const modelAsks=[];let listed=0;
   await ctx.route('**/*',r=>{const u=r.request().url();const m=/\/api\/robots(\?model=(c[0-9a-f]{8}))?/.exec(u);
