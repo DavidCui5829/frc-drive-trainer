@@ -62,7 +62,7 @@ try {
   for (const failure of ['before', 'after']) {
     const posts = counts.post, puts = counts.put, key = 'dsubmit' + failure;
     await page.evaluate(async key => {
-      const profile = JSON.parse(JSON.stringify(ROBOTS['5829'])); profile.key = key; profile.model = 'draft:' + key;
+      const profile = JSON.parse(JSON.stringify(ROBOTS['5829'], (k, v) => k.startsWith('_') ? undefined : v));   // as the editor's makeProfile: no page-only data (a built-in robot's part fields are 1.3 MB) profile.key = key; profile.model = 'draft:' + key;
       const draft = { key, profile, kind: 'dumper', info: { num: '5829', name: 'Recovery test', tags: [] }, tris: 1, size: 20, base: { key: '5829', mass: 58.97, moi: 6.905 } };
       await riPut('glb', 'draft:' + key, new Uint8Array(20)); await riPut('drafts', key, draft);
       const index = JSON.parse(localStorage.getItem(RI_KEYS.drafts) || '{}'); index[key] = draft; localStorage.setItem(RI_KEYS.drafts, JSON.stringify(index));
