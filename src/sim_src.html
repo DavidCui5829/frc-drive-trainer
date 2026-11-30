@@ -2476,7 +2476,10 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     RobotIntake.contact(o,T,dt,RS.rollersOn||feed,o.reject?-1.5:feed&&!RS.rollersOn?Math.min(2.5,intakeSurfaceSpeed()):intakeSurfaceSpeed());   // fed with the rollers stopped: eased in (at roller speed it was thrown off a half-raised intake)
     if(o.reject&&RobotIntake.progress(o,T)<-0.02){intakeRelease(o);Q.splice(i--,1);continue;}   // out of the mouth onto the carpet
     if(o.hz<R-(player.tz||0)){o.hz=R-(player.tz||0);if(o.hvz<0)o.hvz=0;o.hvx*=.998;o.hvy*=.998;}
-    shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
+    shooterFuelContact(o);const pk=(o.stuckT||0)>0.25&&!o.room&&(RS.held>=RP.cap*0.9||o.noRoom)?2:true,px=o.hx,py=o.hy,pz=o.hz;for(const q of RS.hb)RobotIntake.fuelContact(o,q,false,pk);   // freeze pressure against a full pile; a partial pile with room must still move to clear the inlet
+    /* held against a full pile (pk 2) the fuel takes the whole overlap, and a pile pressed into it (a built-in robot's top cover
+       and parts pack its fuel, 2026-11-30) shoved it 7 cm in one 4 ms step: it gives way no faster than the rollers' surface */
+    if(pk===2){const mx=0.9*intakeSurfaceSpeed()*dt,dx=o.hx-px,dy=o.hy-py,dz=o.hz-pz,l=Math.hypot(dx,dy,dz);if(l>mx){const f=mx/l;o.hx=px+dx*f;o.hy=py+dy*f;o.hz=pz+dz*f;}}
     for(let j=i+1;j<Q.length;j++)if(RobotIntake.fuelContact(o,Q[j]))RobotIntake.confine(Q[j],T);
     RobotIntake.confine(o,T);   // pile/channel contacts cannot push a captured ball through its lower guide
     const inside=intakeWithinHopper(o),canIn=inside&&o.hx<T.ax-R&&RS.capTok>=1&&intakeStorageClear(o);
@@ -2765,7 +2768,7 @@ function cadFuelPose(){const imp=RP._interior||(!RP._partF&&ROBOT3D&&ROBOT3D._ri
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
 function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
 function shooterFuelClear(x,y,z){if(!RP._interior||!RS.cadShooters?.length)return true;for(const c of RS.cadShooters)if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
-function shooterFuelContact(o){if(!(RP._interior||RP._partF)||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=RP._interior?BALL_R-.002:BALL_R-PART_SQUEEZE;if(d>=R)continue;const h=.01;
+function shooterFuelContact(o){if(!RP._interior||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const v=cadIntakeVelocity(c,o.hx,o.hy,o.hz,RS,RP,CAD_VELOCITY),vn=(o.hvx-v.x)*nx+(o.hvy-v.y)*ny+(o.hvz-v.z)*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
 /* every import: the inner faces of the hopper's solid side plates, mapped from its CAD (every 2 cm along the hopper and up it),
    from 12 cm inside the measured sides outward. Fuel is held inside them, so a plate that stands in from the measured
@@ -2788,7 +2791,9 @@ function sideHold(o){if(inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)
    Built-in robots keep their tuned hopper (box, floor, feed rules) and now also meet their real parts (RP._partF, the
    contact fields imports carry), squeezing up to PART_SQUEEZE into rollers and plates as foam fuel does. Their intake
    (comp_1) keeps its own contact (hopSlap, the hopper front), which moves it: a squeezed contact lifted fuel onto 9995's
-   retracting slide, where nothing fed it. The box let fuel rest where the parts are (5829's back row sat on its column of
+   retracting slide, where nothing fed it. A turret's own parts (cadShooters, shooterFuelContact) stay imports-only: no
+   stored fuel of 9995's reaches them, and fuel on its way in through the intake was jerked 7 cm by them (tests/intakeflow.mjs).
+   The box let fuel rest where the parts are (5829's back row sat on its column of
    small feeder rollers, 9995's top layer 4 cm up through its closed top), so 5829's lanes also take fuel up to PART_REACH
    past the box's feed depth at any height: in front of its rollers, resting on them and in the channel behind them, where
    the parts now hold it (without that 11-17 of a full hopper stayed there). Stored fuel squeezes 8 mm against other fuel,
