@@ -57,12 +57,13 @@ for (const key of robots) {
     // one run: worst depth over the run's pieces at every tick and after piece steps, and the bound between steps
     const run = o => { empty(); forced = o.pose || null; player.x = o.x0; player.y = o.y0; player.th = o.th; H.still(); force(); H.run(0.05);
       const ps = o.pieces.map(q => { const p = mk(q[0], q[1], q[2], q[3], q[4]); P.push(p); return p; }); reefPiecesDirty(); if (o.after) o.after();
-      let tick = { d: -1 }, step = { d: -1 }, rt = REEFP.t, live = false; const motion = (Math.hypot(o.vx, o.vy) + Math.abs(o.w) * Rmax() + (o.dv || 0)) * 0.004;
-      for (let i = 0; i < 4000 * o.T; i++) { player.vx = o.vx; player.vy = o.vy; player.w = o.w; force(); if (o.each) o.each(); __sim.step(); const atStep = REEFP.t !== rt; rt = REEFP.t; if (atStep) live = true; if (!live) continue;
+      let tick = { d: -1 }, step = { d: -1 }, rt = REEFP.t, live = false, prevS = null, partMove = 0; const motion = (Math.hypot(o.vx, o.vy) + Math.abs(o.w) * Rmax() + (o.dv || 0)) * 0.004;
+      for (let i = 0; i < 4000 * o.T; i++) { player.vx = o.vx; player.vy = o.vy; player.w = o.w; force(); if (o.each) o.each(); __sim.step(); const atStep = REEFP.t !== rt; rt = REEFP.t; if (atStep) { live = true; const S = solids(player, RS.ss); if (prevS) S.forEach((o, k) => { const q = prevS[k]; if (!q || q.n !== o.n) return; const dd = (a, b2) => Math.sqrt((a[0] - b2[0]) ** 2 + (a[1] - b2[1]) ** 2 + (a[2] - b2[2]) ** 2);
+          const m = dd(o.c, q.c) + dd(o.u, q.u) * o.h[0] + dd(o.w, q.w) * o.h[1] + dd(o.v, q.v) * o.h[2]; if (m > partMove) partMove = m; }); prevS = S; } if (!live) continue;
         for (const p of ps) { if (!P.includes(p) || p.st === 'held' || p.st === 'scoredHidden' || p.st === 'scored') continue;
           for (const so of solids(player, RS.ss)) { const d = pen(so, p); if (d > tick.d) tick = { d, part: so.n, t: i / 4000, st: p.st }; if (atStep && d > step.d) step = { d, part: so.n, t: i / 4000, st: p.st }; }
           if (o.def) { const d = pen(solids(defender)[0], p); if (d > tick.d) tick = { d, part: 'defender', t: i / 4000 }; if (atStep && d > step.d) step = { d, part: 'defender', t: i / 4000 }; } } }
-      forced = null; H.still(); const f = x => +x.toFixed(4); return { name: o.name, tick: f(tick.d), step: f(step.d), part: tick.part, partStep: step.part, at: tick.t, motion: f(motion) }; };
+      forced = null; H.still(); const f = x => +x.toFixed(4); return { name: o.name, tick: f(tick.d), step: f(step.d), part: tick.part, partStep: step.part, at: tick.t, motion: f(Math.max(motion, partMove)) }; };   // between steps: the robot's or its parts' own motion in one piece step, the larger
     const out = { key, top: reefBotTop(player), runs: [] }, X0 = 6.2, Y0 = 2.0;
     const half = th => Math.abs(Math.cos(th)) * player.hx + Math.abs(Math.sin(th)) * player.hy;
     const sides = [['front', 0], ['back', Math.PI], ['left', -Math.PI / 2], ['right', Math.PI / 2], ['corner', Math.PI / 4]];
@@ -75,7 +76,29 @@ for (const key of robots) {
         for (const [vx, ang, kind] of [[0, Math.PI / 2, 'coral'], [1.5, 0, 'coral'], [0, 0, 'algae']])
           out.runs.push(run({ name: `drop ${kind} on ${o.n} at ${pose} v${vx}`, pose, x0: X0, y0: Y0, th: 0, vx, vy: 0, w: 0, T: 1.0, dv: 6,   // dv: falling up to 6 m/s (2.4 cm a step)
             pieces: [[kind, o.c[0], o.c[1], ang, { st: 'air', z: zt + 0.35 + (kind === 'algae' ? ALGAE_R : CORAL_R) }]] })); } }
-    // each setpoint: driven at 2 m/s into a lying coral (front, back, side), spinning beside a coral and an algae
+    // G14: the mechanism lowered onto a coral lying on the carpet: for each setpoint with a part that reaches down to the
+    // carpet outside the frame, the coral lies under that part and the joints move there from each setpoint where the part is
+    // higher (0.4 s, then held 0.4 s; joint velocities as they move, so the parts' own speed is real); intake off
+    if (pr && (!only || only.includes('lower'))) { const J = n => { const s = pr.sp[n]; return [s[0], s[1], s[2] * REEF_IN, pr.fold ? (pr.draw.intakeUp[n] ? pr.kin.fold : 0) : 0]; };
+      const setJ = (q, v) => { const ss = RS.ss, j = ss.j; j.arm = q[0]; j.wrist = q[1]; j.e1 = j.e2 = q[2] / 2; j.fold = q[3]; ss.tg.arm = q[0]; ss.tg.wrist = q[1]; ss.tg.ext = q[2];
+        ss.v.arm = v[0]; ss.v.wrist = v[1]; ss.v.e1 = ss.v.e2 = v[2] / 2; ss.v.fold = v[3]; };
+      const bottom = o => o.c[2] - Math.abs(o.u[2]) * o.h[0] - Math.abs(o.w[2]) * o.h[1];
+      const at = n => { forced = n; empty(); player.x = X0; player.y = Y0; player.th = 0; H.still(); force(); H.run(0.01); forced = null; return solids(player, RS.ss); };
+      for (const B of poses) { const SB = at(B);
+        SB.forEach((o, bi) => { if (o.n === 'chassis' || bottom(o) > 2 * CORAL_R + 0.01) return; const dx = o.c[0] - X0, dy = o.c[1] - Y0; if (Math.abs(dx) < player.hx + 0.06 && Math.abs(dy) < player.hy + 0.06) return;
+          const froms = poses.filter(A => A !== B && (() => { const SA = at(A); return SA[bi] && SA[bi].n === o.n && bottom(SA[bi]) > 0.2; })()).slice(0, 3);
+          for (const A of froms) for (const ang of [Math.PI / 2, 0]) { const qa = J(A), qb = J(B), T = 0.4, v = qb.map((x, k) => (x - qa[k]) / T); let i = 0;
+            out.runs.push(run({ name: `lowered ${o.n} from ${A} to ${B} onto a coral ${ang ? 'across' : 'along'}`, x0: X0, y0: Y0, th: 0, vx: 0, vy: 0, w: 0, T: 0.85, dv: 2,
+              after: () => { i = 0; setJ(qa, [0, 0, 0, 0]); }, each: () => { const f = Math.min(1, i / (4000 * T)); i++; setJ(qa.map((x, k) => x + (qb[k] - x) * f), f < 1 ? v : [0, 0, 0, 0]); },
+              pieces: [['coral', o.c[0], o.c[1], ang]] })); } }); } }
+    // G14: a part out past the bumper (the lowered cases' poses) pinning a coral against the field wall: driven at 1.5 m/s
+    // facing the wall with the coral at its foot; the part holds the robot off (1 cm squeeze), the coral stays out of it
+    if (pr && (!only || only.includes('pin'))) for (const pose of poses) { forced = pose; empty(); player.x = X0; player.y = Y0; player.th = -Math.PI / 2; H.still(); force(); H.run(0.01); forced = null;
+      const low = solids(player, RS.ss).filter(o => o.n !== 'chassis' && o.c[2] - Math.abs(o.u[2]) * o.h[0] - Math.abs(o.w[2]) * o.h[1] < 2 * CORAL_R + 0.01 && Y0 - o.c[1] > player.hx + 0.06);
+      if (!low.length) continue; const reach = Math.max(...low.map(o => Y0 - o.c[1] + Math.abs(o.u[1]) * o.h[0] + o.h[2] * Math.abs(o.v[1])));
+      for (const ang of [0, 0.4]) out.runs.push(run({ name: `wall pinned by ${low[0].n} at ${pose}, coral ${ang ? 'slanted' : 'along the wall'}`, pose, x0: X0, y0: 0.02 + 2 * CORAL_R + reach + 0.25, th: -Math.PI / 2, vx: 0, vy: -1.5, w: 0, T: 1.0,
+        pieces: [['coral', X0 + (low[0].c[0] - X0), 0.02 + CORAL_R + 0.005, ang]] })); }
+
     if (pr && (!only || only.includes('pose'))) for (const pose of poses) { for (const [side, th] of sides.slice(0, 3)) for (const ang of [Math.PI / 2, 0]) out.runs.push(run({ name: `${pose}: drive 2 m/s ${side} into coral ${ang ? 'across' : 'along'}`, pose, x0: X0 - half(th) - 0.7, y0: Y0 + 0.05, th, vx: 2, vy: 0, w: 0, T: 1.0, pieces: [['coral', X0, Y0, ang]] }));
       out.runs.push(run({ name: `${pose}: spin beside coral`, pose, x0: X0, y0: Y0, th: 0, vx: 0, vy: 0, w: WR, T: 0.8, pieces: [['coral', X0 + player.hx + 0.25, Y0, Math.PI / 2]] }));
       out.runs.push(run({ name: `${pose}: spin beside algae`, pose, x0: X0, y0: Y0, th: 0, vx: 0, vy: 0, w: WR, T: 0.8, pieces: [['algae', X0 + player.hx + 0.3, Y0, 0]] })); }
@@ -108,11 +131,11 @@ for (const key of robots) {
 // bounds: a free piece 1 cm; one squeezed against the REEF / a CORAL STATION or between two robots holds the robot off at
 // CORAL_SQ (1 cm) measured at its five contact spheres, so a bumper corner pressing it between two of them reaches up to
 // 0.5 cm more (r - sqrt(r^2 - (s/2)^2), s = 0.0468 m apart): 1.6 cm
-const SQ = 0.01, FREE = SQ, PINNED = SQ + 0.005 + 0.001, lim = r => /^(REEF|CORAL STATION|defender)/.test(r.name) ? PINNED : FREE;
+const SQ = 0.01, FREE = SQ, PINNED = SQ + 0.005 + 0.001, lim = r => /^(REEF|CORAL STATION|defender|wall pinned)/.test(r.name) ? PINNED : FREE;
 for (const k in R) { const o = R[k], bad = o.runs.filter(r => r.step > lim(r) || r.tick > lim(r) + r.motion);
   const worst = (f) => o.runs.reduce((a, r) => f(r) > f(a) ? r : a, o.runs[0]);
   console.log(k, 'top', o.top, 'runs', o.runs.length, 'worst after a piece step', JSON.stringify(worst(r => r.step)), 'worst at a tick', JSON.stringify(worst(r => r.tick)), 'worst tick past its bound', JSON.stringify(worst(r => r.tick - r.motion)));
-  const g = {}; for (const r of o.runs) { const n = r.name.startsWith('drop') ? 'drop ' + r.name.split(' ')[1] : r.name.includes(': drive') ? 'pose drive' : r.name.includes(': spin') ? 'pose spin' : r.name.split(' ')[0]; const e = g[n] || (g[n] = { n: 0, step: -1, tick: -1, over: 0 }); e.n++; e.step = Math.max(e.step, r.step); e.tick = Math.max(e.tick, r.tick); if (r.step > lim(r) || r.tick > lim(r) + r.motion) e.over++; }
+  const g = {}; for (const r of o.runs) { const n = r.name.startsWith('drop') ? 'drop ' + r.name.split(' ')[1] : r.name.startsWith('lowered') ? 'lowered' : r.name.includes(': drive') ? 'pose drive' : r.name.includes(': spin') ? 'pose spin' : r.name.split(' ')[0]; const e = g[n] || (g[n] = { n: 0, step: -1, tick: -1, over: 0 }); e.n++; e.step = Math.max(e.step, r.step); e.tick = Math.max(e.tick, r.tick); if (r.step > lim(r) || r.tick > lim(r) + r.motion) e.over++; }
   console.log(k, 'by group', JSON.stringify(g));
   for (const r of bad.slice(0, 60)) ok(false, `${k} ${r.name}: ${r.step} m into ${r.partStep} after a piece step / ${r.tick} m into ${r.part} at ${r.at} s (bound ${lim(r)} m, ${+(lim(r) + r.motion).toFixed(4)} m between steps)`);
   if (bad.length > 60) ok(false, `${k}: ${bad.length - 60} more runs over the bound`);
