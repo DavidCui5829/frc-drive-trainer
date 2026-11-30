@@ -10,6 +10,8 @@
 //    (at most 5 cm into a part; the straight line went 7.5 cm, its centre on a part's surface).
 // 4. Their hoppers work as before: filled with the intake down they hold at least 36 (5829) and 50 (9995), and shooting
 //    empties them (every stored fuel fired within 7 s).
+// 5. Stored fuel meets the parts too: in the full hopper none is more than 3 cm into a part (the box let 5829's back row
+//    sit on its small feeder rollers, up to 6.6 cm in, and 9995's top layer 4-5 cm up through its closed top).
 //                                                                              node tests/robotparts.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -82,19 +84,23 @@ for (const robot of ['5829', '9995']) {
     window.__ap = () => { RS.want = true; RS.shoot = false; return { lx: 0, ly: 0, rx: 0 }; }; for (let i = 0; i < 4000; i++) __sim.step();
     let k = 0; for (let tries = 0; tries < 600 && k < RP.cap; tries++) { const o = { x: 0, y: 0, z: -5, vx: 0, vy: 0, vz: 0, rvx: 0, rvy: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'held' }; if (hopAdd(o, (Math.random() - 0.5) * 0.4)) { balls.push(o); k++; } for (let i = 0; i < 200; i++) __sim.step(); }
     rebuildBallMesh(); window.__ap = () => { RS.want = false; RS.shoot = false; return { lx: 0, ly: 0, rx: 0 }; }; for (let i = 0; i < 2000; i++) __sim.step();
+    syncBotMesh(player, playerMesh); playerMesh.updateMatrixWorld(true);
     const depth = __ref(true), held = RS.held, g0 = GAME.shotsFired, O = [0, 0, 0], feed = []; let worst = null;
+    const sd = RS.hb.map(o => { const [pen, part] = depth(o.hx, o.hy, o.hz); return { pen: +pen.toFixed(3), part, at: [o.hx, o.hy, o.hz].map(x => +x.toFixed(3)) }; }).sort((a, b) => b.pen - a.pen);
+    const stored = { n: sd.length, over3cm: sd.filter(q => q.pen > 0.03).length, max: sd.length ? sd[0].pen : 0, worst: sd[0] || null };
     window.__ap = () => { RS.want = false; RS.shoot = true; return { lx: 0, ly: 0, rx: 0 }; };
     for (let i = 0; i < 4000 * 7; i++) {
       __sim.step(); if (i % 4 || RP.kind !== 'dumper') continue; syncBotMesh(player, playerMesh); playerMesh.updateMatrixWorld(true); const e = (tick % 80) * PH;
       for (const o of RS.feedQ) { if (o.staged) continue; feedDrawLocal(o, e, O); const [pen, part] = depth(O[0], O[1], O[2]); feed.push(pen); if (!worst || pen > worst.pen) worst = { pen: +pen.toFixed(3), part, at: O.map(x => +x.toFixed(3)) }; }
     }
     feed.sort((a, b) => a - b);
-    return { held, fired: GAME.shotsFired - g0, left: RS.held, feed: feed.length ? { n: feed.length, p50: +feed[feed.length >> 1].toFixed(3), max: +feed.at(-1).toFixed(3), worst } : null };
+    return { held, stored, fired: GAME.shotsFired - g0, left: RS.held, feed: feed.length ? { n: feed.length, p50: +feed[feed.length >> 1].toFixed(3), max: +feed.at(-1).toFixed(3), worst } : null };
   });
   console.log(robot, 'hopper', JSON.stringify(H));
   ok(H.held >= (robot === '5829' ? 36 : 50) && H.left === 0 && H.fired >= H.held, robot + ': the hopper fills (' + H.held + ') and shooting empties it (' + H.fired + ' fired, ' + H.left + ' left)');
+  ok(H.stored.over3cm === 0, robot + ': stored fuel is no more than 3 cm into a part (' + JSON.stringify(H.stored) + ')');
   if (robot === '5829') ok(H.feed && H.feed.max <= 0.05, '5829: fuel on its way to the shooter is drawn along the channel, at most 5 cm into a part (' + JSON.stringify(H.feed) + ')');
   await page.close();
 }
 await b.close();
-console.log('ERRORS', JSON.stringify(errs)); console.log(ck.length || errs.length ? 'FAIL ' + ck.join('; ') : 'PASS built-in robots\' parts: loose fuel stays out of them, 5829\'s feed follows its channel, hoppers fill and empty ERRORS []'); process.exit(ck.length || errs.length ? 1 : 0);
+console.log('ERRORS', JSON.stringify(errs)); console.log(ck.length || errs.length ? 'FAIL ' + ck.join('; ') : 'PASS built-in robots\' parts: loose and stored fuel stay out of them, 5829\'s feed follows its channel, hoppers fill and empty ERRORS []'); process.exit(ck.length || errs.length ? 1 : 0);

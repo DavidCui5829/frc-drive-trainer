@@ -80,6 +80,7 @@ run tests/netbumperfuel.mjs "$D"
 run tests/netsnapshotpile.mjs "$D"
 run tests/netdensefuel.mjs "$D"
 run tests/netbumperwire.mjs "$D"
+run tests/netbumperwire.mjs "$D" --clock-lag
 run tests/intakefuelblock.mjs "$D" 5829 9995 c4b17c446
 run tests/trenchjam9128.mjs "$D"
 run tests/intakefull9128.mjs "$D"

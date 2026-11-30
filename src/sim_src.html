@@ -2598,8 +2598,9 @@ function stepHopper(dt){
 
     o._fx=fx;o._fy=fy;o._fz=gz;o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   // foam fuel packed in an imported robot's hopper squeezes by up to 8 mm per contact: rigid spheres settled at about
-  // 0.53 packing, short of the 0.6 that real foam fuel reaches (2910 held ~45 where its binder says 50+)
-  const D=2*BALL_R-(RP._interior?0.008:0),D2=D*D;
+  // 0.53 packing, short of the 0.6 that real foam fuel reaches (2910 held ~45 where its binder says 50+). A built-in robot
+  // whose fuel meets its parts (partHopper) packs the same way: 5829 held 38-43 without it where its box held 41-47
+  const D=2*BALL_R-(RP._interior||partHopper()?0.008:0),D2=D*D;
   for(const o of RS.hb)o._nc=0;
   const iters=n>16?3:2;RS._hdt=dt/iters;for(let it=0;it<iters;it++){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j],dx=a.hx-q.hx,xx=dx*dx;
@@ -2747,7 +2748,8 @@ function cadFuelPose(){const imp=RP._interior||(!RP._partF&&ROBOT3D&&ROBOT3D._ri
        the turned box stood a full arm's height in front of the bumper and hit the trench's side before the intake did.
        Only what reaches past the bumper counts */
     /* intake-driven parts: their surface above the trench opening, where they are now (intakeHiPts); the rest: the body height */
-    if(imp){const P=intakeSurface(c.F),e=c.pose.elements,driven=c.F.name==='comp_1'||!!c.intakeJoints?.length,hv=(c.F.VS||0.008)/2;   // samples are voxel centres: a surface can stand half a voxel higherif(!P&&rest)miss=true;   // a part without a measured surface: its height is unknown, the robot keeps its CAD height
+    if(imp){const P=intakeSurface(c.F),e=c.pose.elements,driven=c.F.name==='comp_1'||!!c.intakeJoints?.length,hv=(c.F.VS||0.008)/2;   // samples are voxel centres: a surface can stand half a voxel higher
+      if(!P&&rest)miss=true;   // a part without a measured surface: its height is unknown, the robot keeps its CAD height
       if(P&&(driven||rest))for(let i=0;i<P.length;i+=3){const x=P[i],y=P[i+1],z=P[i+2],pz=e[1]*x+e[5]*y+e[9]*z+e[13];
       if(!driven){if(pz+hv>bodyTop)bodyTop=pz+hv;continue;}if(pz+hv>inTop)inTop=pz+hv;if(rest&&pz>0.3)inPts.push(e[0]*x+e[4]*y+e[8]*z+e[12],pz+hv,-(e[2]*x+e[6]*y+e[10]*z+e[14]));if(pz+hv<=TRENCH_CLEAR)continue;const px=e[0]*x+e[4]*y+e[8]*z+e[12],py=-(e[2]*x+e[6]*y+e[10]*z+e[14]),k=Math.round(px/.025)*10000+Math.round(py/.025),o=hiCell.get(k);
       if(o){if(pz+hv>o[2])o[2]=pz+hv;}else{const r=[px,py,pz+hv];hiCell.set(k,r);hi.push(r);}}}
@@ -2763,7 +2765,7 @@ function cadFuelPose(){const imp=RP._interior||(!RP._partF&&ROBOT3D&&ROBOT3D._ri
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
 function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
 function shooterFuelClear(x,y,z){if(!RP._interior||!RS.cadShooters?.length)return true;for(const c of RS.cadShooters)if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
-function shooterFuelContact(o){if(!RP._interior||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
+function shooterFuelContact(o){if(!(RP._interior||RP._partF)||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=RP._interior?BALL_R-.002:BALL_R-PART_SQUEEZE;if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const v=cadIntakeVelocity(c,o.hx,o.hy,o.hz,RS,RP,CAD_VELOCITY),vn=(o.hvx-v.x)*nx+(o.hvy-v.y)*ny+(o.hvz-v.z)*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
 /* every import: the inner faces of the hopper's solid side plates, mapped from its CAD (every 2 cm along the hopper and up it),
    from 12 cm inside the measured sides outward. Fuel is held inside them, so a plate that stands in from the measured
@@ -2782,10 +2784,23 @@ function sideHold(o){if(inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)
     const vn=o.hvx*nx+o.hvy*ny+o.hvz*nz;if(vn<0){o.hvx-=(1+e)*vn*nx;o.hvy-=(1+e)*vn*ny;o.hvz-=(1+e)*vn*nz;}wallGrip(o,nx,ny,nz,vn);
   }
 }
-function hopperCADContact(o){const C=RS.cadHopper;if(!RP._interior||!C||!C.length||o.bag)return;   // imports (a built-in robot's stored fuel keeps its tuned hopper: 2026-11-30)
+/* A built-in robot's stored fuel and its parts (2026-11-30; the owner saw fuel pass through 5829's small shooter rollers).
+   Built-in robots keep their tuned hopper (box, floor, feed rules) and now also meet their real parts (RP._partF, the
+   contact fields imports carry), squeezing up to PART_SQUEEZE into rollers and plates as foam fuel does. Their intake
+   (comp_1) keeps its own contact (hopSlap, the hopper front), which moves it: a squeezed contact lifted fuel onto 9995's
+   retracting slide, where nothing fed it. The box let fuel rest where the parts are (5829's back row sat on its column of
+   small feeder rollers, 9995's top layer 4 cm up through its closed top), so 5829's lanes also take fuel up to PART_REACH
+   past the box's feed depth at any height: in front of its rollers, resting on them and in the channel behind them, where
+   the parts now hold it (without that 11-17 of a full hopper stayed there). Stored fuel squeezes 8 mm against other fuel,
+   as in imports (stepHopper). Measured, full hopper over three fill orders (before -> now): 5829 held 41/41/47 -> 41/43/48,
+   fuel more than 3 cm into a part 9-11 (up to 6.6 cm) -> 0 (2.8 cm at most), emptied by shooting in 3-3.5 s -> 3-3.5 s;
+   9995 held 54 -> 54, 9-11 (up to 4.9 cm) -> 0 (2.5 cm), 15 fired after 2 s on average -> 15, all in 5.0-5.5 s -> 5.0-5.5 s */
+const PART_SQUEEZE=0.025,PART_REACH=0.08;
+function partHopper(){return !RP._interior&&!!RP._partF;}
+function hopperCADContact(o){const C=RS.cadHopper,imp=!!RP._interior;if(!(imp||RP._partF)||!C||!C.length||o.bag)return;   // imports, and built-in robots' parts (above)
   // in the shooter's ball path the CAD still collides (rollers, ramps, plates are solid) but fuel squeezes 2 cm, so it
   // fits through the gaps the feeder's rollers leave for it, as foam fuel does; it used to pass through them freely
-  const R=inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.01:BALL_R+0.004;/* fuel keeps 4 mm off the CAD (it overlapped 2 mm and showed through 9128's cage), squeezes 1 cm in the shooter's rollers (2 cm before) */for(const c of C){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
+  const R=!imp?BALL_R-PART_SQUEEZE:inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.01:BALL_R+0.004;/* fuel keeps 4 mm off the CAD (it overlapped 2 mm and showed through 9128's cage), squeezes 1 cm in the shooter's rollers (2 cm before) */for(const c of C){if(!imp&&c.F.name==='comp_1')continue;const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
   let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;let pen=R-d;
     /* a side plate is a few mm thick: a fuel the pile has pushed past its middle was pushed on out through it (the distance
        to the nearest face points outward). Next to the hopper's sides, a contact pointing out of the hopper sends the fuel
@@ -2847,12 +2862,15 @@ function feedWay(lane){if(RP.kind!=='dumper'||!(RP._interior||RP._partF))return 
     for(let i=0;i<n;i++){const r=Math.min(3,i,n-1-i);let x=0,z=0;for(let j=i-r;j<=i+r;j++){x+=raw[j][0];z+=raw[j][1];}pts.push([x/(2*r+1),z/(2*r+1)]);}
     const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));w={pts,cum,len:cum[cum.length-1]};}
   if(C.size>64)C.clear();C.set(k,w);return w;}
-// a point a share k of the way along: from A (the fuel's place in the hopper) into the channel, along it, out at B (the exit)
-function feedWayAt(W,A,B,k,out){const P=W.pts,a=Math.hypot(P[0][0]-A[0],P[0][1]-A[2]),b=Math.hypot(B[0]-P[P.length-1][0],B[2]-P[P.length-1][1]),L=a+W.len+b,d=k*L;
+// where fuel at A joins the channel: its nearest point (fuel the feeder takes from on top of its rollers or from the
+// channel itself goes on from there, not back down to the channel's hopper end through the rollers)
+function feedWayJoin(W,A){let j=0,bd=1e9;for(let i=0;i<W.pts.length;i++){const d=Math.hypot(W.pts[i][0]-A[0],W.pts[i][1]-A[2]);if(d<bd){bd=d;j=i;}}return j;}
+// a point a share k of the way along: from A (the fuel's place in the hopper) into the channel at its point j, along it, out at B (the exit)
+function feedWayAt(W,A,B,k,out,j=0){const P=W.pts,C=W.cum,len=W.len-C[j],a=Math.hypot(P[j][0]-A[0],P[j][1]-A[2]),b=Math.hypot(B[0]-P[P.length-1][0],B[2]-P[P.length-1][1]),L=a+len+b,d=k*L;
   out[1]=A[1]+(B[1]-A[1])*k;
-  if(d<=a){const t=a>1e-9?d/a:1;out[0]=A[0]+(P[0][0]-A[0])*t;out[2]=A[2]+(P[0][1]-A[2])*t;return out;}
-  if(d>=a+W.len){const t=b>1e-9?(d-a-W.len)/b:1,E=P[P.length-1];out[0]=E[0]+(B[0]-E[0])*t;out[2]=E[1]+(B[2]-E[1])*t;return out;}
-  const s=d-a,C=W.cum;let lo=0,hi=C.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(C[m]<=s)lo=m;else hi=m;}const t=(s-C[lo])/Math.max(1e-9,C[hi]-C[lo]);
+  if(d<=a){const t=a>1e-9?d/a:1;out[0]=A[0]+(P[j][0]-A[0])*t;out[2]=A[2]+(P[j][1]-A[2])*t;return out;}
+  if(d>=a+len){const t=b>1e-9?(d-a-len)/b:1,E=P[P.length-1];out[0]=E[0]+(B[0]-E[0])*t;out[2]=E[1]+(B[2]-E[1])*t;return out;}
+  const s=d-a+C[j];let lo=j,hi=C.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(C[m]<=s)lo=m;else hi=m;}const t=(s-C[lo])/Math.max(1e-9,C[hi]-C[lo]);
   out[0]=P[lo][0]+(P[hi][0]-P[lo][0])*t;out[2]=P[lo][1]+(P[hi][1]-P[lo][1])*t;return out;}
 // station fuel along the detected paths while not shooting: the deepest empty slot of a lane takes the next fuel at that
 // lane's mouth, which slides along the path into it; stationed fuel counts as carried and fires first
@@ -2886,8 +2904,8 @@ function hopRamp(o,H){const P=H.ramp,R=BALL_R,q1=Math.hypot(1,P.k),S2=Math.SQRT2
 // the feed point a fuel heads for: with several turrets (RP.turrets) the one nearest across the robot, otherwise the hopper's
 function hopFeedOf(o){const T=RP.turrets,H=RP.hop;if(!T||T.length<2)return shooterFeed(H.feed);let best=H.feed,bd=1e9;for(const t of T){const f=t.feed||H.feed,d=Math.abs(f.y-o.hy);if(d<bd){bd=d;best=f;}}return shooterFeed(best);}
 function hopPickFeed(){const H=RP.hop,F=shooterFeed(H.feed);let best=null,bd=1e9;for(const o of RS.hb){if(o.hz>hopFloorNear(o.hx)+BALL_R+(H.route==='back'?0.13:0.06))continue;if(H.route==='back'&&o.hx>H.x0+BALL_R+0.035)continue;const d=Math.hypot(o.hx-F.x,o.hy-F.y);if(d<F.r&&d<bd){bd=d;best=o;}}return best;}
-function hopPickLane(ly){const H=RP.hop;let best=null,bd=1e9;for(const o of RS.hb){const inFeeder=RP._interior&&inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz);   // already in the shooter's feeder path: any height
-    if(!inFeeder&&(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>hopFloorNear(o.hx)+BALL_R+0.08))continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best;}
+function hopPickLane(ly){const H=RP.hop,reach=partHopper()?H.x0+H.feedDepth+PART_REACH:-9;let best=null,bd=1e9,back=null,bb=1e9;for(const o of RS.hb){if(o.hx<reach){const d=Math.abs(o.hy-ly);if(d<0.13&&d<bb){bb=d;back=o;}}/* held against the feeder by its parts (above): fed when nothing waits on the floor */const inFeeder=RP._interior&&inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz);   // already in the shooter's feeder path: any height
+    if(!inFeeder&&(o.hx>Math.max(H.x0+H.feedDepth,storageRear(o.hy,o.hz)+.065)||o.hz>hopFloorNear(o.hx)+BALL_R+0.08))continue;const d=Math.abs(o.hy-ly);if(d<0.13&&d<bd){bd=d;best=o;}}return best||back;}
 /* outtake: the intake rollers run backwards and spit fuel out of the intake mouth across its whole width. The front
    row of stored fuel (as many as fit side by side across the intake, within one fuel of the front-most) goes at once, each from its own place across the
    intake (clamped to the intake's width), low at the roller, with the roller's surface speed plus the robot's own
@@ -3196,7 +3214,7 @@ const FEED_P=[0,0,0];
 function feedDrawLocal(o,e,out){const u=(o.ft+(o.ft<o.fd?e:0))/o.fd,A=o.f0;let B=o.f1;
   const c=SPLIT?SPLIT.c.find(q=>q.RS===o.own):null,rs=c?c.RS:RS,rp=c?c.RP:RP,SH=rp.shot,tur=rp.kind==='turret'&&!!rp.turret&&!(rp.turrets&&rp.turrets.length>1)&&!o.staged;
   if(tur)B=[rp.turret.x+Math.cos(rs.turret||0)*(rp.turret.muzzle||0),rp.turret.y+Math.sin(rs.turret||0)*(rp.turret.muzzle||0),B[2]];
-  if(u<=1||o.fWait||o.staged||!SH||!rs.shot.ready||importedShooter(rp)&&rs.rpm<rs.rpmT*.99){const k=Math.min(1,u);if(o.way&&!o.staged&&!tur)return feedWayAt(o.way,A,B,k,out);for(let i=0;i<3;i++)out[i]=A[i]+(B[i]-A[i])*k;return out;}
+  if(u<=1||o.fWait||o.staged||!SH||!rs.shot.ready||importedShooter(rp)&&rs.rpm<rs.rpmT*.99){const k=Math.min(1,u);if(o.way&&!o.staged&&!tur)return feedWayAt(o.way,A,B,k,out,o.wayJ||0);for(let i=0;i<3;i++)out[i]=A[i]+(B[i]-A[i])*k;return out;}
   const sol=rs.lastSol||{v:5},sp=sol.v*clamp(rs.rpm/Math.max(1,rs.rpmT||1),0.55,1.08),el=(90-rs.hoodDeg)*Math.PI/180,yw=rp.kind==='turret'?(rs.turret||0):Math.PI,t=(u-1)*o.fd;
   out[0]=B[0]+sp*Math.cos(el)*Math.cos(yw)*t;out[1]=B[1]+sp*Math.cos(el)*Math.sin(yw)*t;out[2]=B[2]+sp*Math.sin(el)*t;return out;}
 function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th);sol=sol||RS.lastSol||{v:5};
@@ -3301,7 +3319,7 @@ function stepShooter(dt){
       // fuel stationed along this lane's path goes first, at the lane's own rate (nearest the exit first)
       {let st=null;for(const q of RS.feedQ)if(q.staged&&q.lane===lane&&q.ft>=q.fd&&(!st||q.slot<st.slot))st=q;if(st){st.staged=false;heldSync();RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+simRandom()*0.3));return;}}
       const o=turret?hopPickFeed():hopPickLane(lane);if(!o){RS.laneT[i]=0.02+simRandom()*0.04;return;}
-      hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+simRandom()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;o.way=turret?null:feedWay(lane);RS.feedQ.push(o);
+      hopRemove(o);o.st='feed';o.ft=0;o.fd=(turret?0.09:0.06)*(0.8+simRandom()*0.4);o.f0=[o.hx,o.hy,o.hz];o.f1=turret?[RP.turret.x,RP.turret.y,SH.z]:[SH.x,lane,SH.z];o.lane=lane;o.way=turret?null:feedWay(lane);o.wayJ=o.way?feedWayJoin(o.way,o.f0):0;RS.feedQ.push(o);
       RS.laneT[i]=Math.max(0,RS.laneT[i]+(lanes.length/SH.rate)*(0.85+simRandom()*0.3));});}   // carries the overshoot of the 20 ms tick: SH.rate is the real rate
   // Queued fuel waits for a valid shooting command, including after RT is released.
   // Releasing RT during a trench/aim hold must not fire it with a moving hood or outside the scoring zone.
@@ -8108,11 +8126,6 @@ function netBumperFuel(o,local,reference,decay){
   // and each one made the pair pass check every ball near it (12-18 ms a frame in a pile)
   if(Math.abs(o.nContactX)+Math.abs(o.nContactY)<0.001){o.x=bx;o.y=by;o.nContactX=o.nContactY=0;}
 }
-/* Updates late (over 250 ms: a slow or relayed link): the other robots are still drawn where they are now, the fuel where the
-   host last had it. Floor fuel is drawn pushed out of the other robots' bumpers, not inside them (drawing only; the host owns it). */
-function netFuelApart(o){if(o.z>bumpAt(o.x,o.y)+BALL_R+0.06)return;
-  for(let i=1;i<SPLIT.c.length;i++){const p=SPLIT.c[i].player,reach=p.hx+p.hy+BALL_R;if(Math.abs(o.x-p.x)>reach||Math.abs(o.y-p.y)>reach)continue;
-    const r=circleVsBot(p,o.x,o.y,BALL_R);if(r){o.x-=r.nx*r.pen;o.y-=r.ny*r.pen;}}}
 function netBumperFuelSolid(o,local,yieldLocal=false){const bx=o.x,by=o.y;let x=bx,y=by;
   for(let pass=0;pass<2;pass++)for(const c of SPLIT.c){const p=c.player,reach=p.hx+p.hy+BALL_R;
     if(Math.abs(x-p.x)>reach||Math.abs(y-p.y)>reach||o.z+BALL_R<=(p.tz||0)+(p.bumperBottom??.03)||o.z-BALL_R>=(p.tz||0)+(p.bumperBottom??.03)+.127)continue;
@@ -8415,7 +8428,12 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
   const n=b.s.n;if(balls.length!==n){balls=[];for(let k=0;k<n;k++)balls.push({st:'air',x:0,y:0,z:BALL_R,vx:0,vy:0,q:new THREE.Quaternion()});rebuildBallMesh();}
   const sameN=a.B.length===b.B.length,early=sameN&&a!==b&&u<1-1e-9,worldA={},worldB={},BA=sameN?a.B:b.B,BB=b.B,HA=sameN?a.H:b.H,HB=b.H,byId=new Map();for(const c of SPLIT.c)byId.set(c===SPLIT.c[0]?me:c.netId,c);
   for(const c of SPLIT.c)c.RS.hb=[];   // rebuilt from the snapshot: the hopper net shapes itself around these
-  const fspan=sameN&&b!==a?Math.max(0,b.s.st-a.s.st):0,ft=Lr(a.s.st,b.s.st),fuelPredict=me>=0&&ONL.role==='client'&&now-Q[Q.length-1].at<=250,fuelDecay=Math.exp(-Math.max(0,dt)/.075);   // fuel stays on the buffered host timeline
+  // A visible loose ball stays solid to the immediate local bumper during clock lag or a packet gap (c84c6ba, 2026-11-07,
+  // lost in the 2026-11-17 squash; restored 2026-11-30): with updates over 250 ms old the joiner's own robot was drawn
+  // driving through fuel, up to 51 cm into it (tests/netbumperwire.mjs failed whenever a gap fell in its push). This is
+  // a position-only display constraint; samples, velocities, ownership and scoring stay host-authoritative, and
+  // netBumperFuelSolid keeps the fuel out of the other robots' bumpers too (netFuelApart did that only when late).
+  const fspan=sameN&&b!==a?Math.max(0,b.s.st-a.s.st):0,ft=Lr(a.s.st,b.s.st),fuelPredict=me>=0&&ONL.role==='client',fuelDecay=Math.exp(-Math.max(0,dt)/.075);   // fuel stays on the buffered host timeline
   for(let k=0;k<n;k++){const o=balls[k],z1=BB[k*3+2],z0=BA[k*3+2],hb=HB[k],ha=HA[k];
     const handBack=crowded&&o.lc,priorX=o.x,priorY=o.y;if(handBack)o.lc=null;
     if(early&&(z0===-32768||z1===-32768)){if(z0===-32768){o.st='hub';o.nOwner=-1;continue;}
@@ -8440,7 +8458,7 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
     if(handBack&&o.z<=bumpAt(o.x,o.y)+BALL_R+.03){const dx=priorX-o.x,dy=priorY-o.y,d=Math.hypot(dx,dy);
       if(d<.25){const k=d>.15?.15/d:1;o.nContactX=dx*k;o.nContactY=dy*k;}}
     if(fuelPredict&&!o.lc)netBumperFuel(o,SPLIT.c[0].player,SPLIT.c[0].netFuelBase,fuelDecay);
-    else{o.nContactX=o.nContactY=0;if(!o.lc&&me>=0)netFuelApart(o);}}
+    else{o.nContactX=o.nContactY=0;}}
   if(me>=0&&ONL.role==='client'){
     if(fuelPredict){
       const local=SPLIT.c[0].player;

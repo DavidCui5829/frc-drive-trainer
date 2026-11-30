@@ -1,11 +1,14 @@
 [
  {
   "date": "2026-11-30",
-  "title": "Fuel bounces off 5829's and 9995's real parts",
+  "title": "Fuel stays out of 5829's and 9995's real parts",
   "items": [
    "Fuel no longer sinks into 5829 and 9995. Fuel that lands on them or is thrown at them now bounces off their real frame, hopper walls, rollers and top cover. Before, it went up to 7 cm into the parts at the edge of the frame and then jumped back out.",
+   "Fuel stored inside 5829 and 9995 stays out of their parts too. A full 5829 no longer has fuel sitting inside its small shooter rollers (up to 7 cm in before), and the top layer of 9995's fuel no longer pokes up through its closed top. Both hold as much fuel as before and shoot it out just as fast.",
    "Fuel can no longer fall through 9995's closed top into its hopper.",
-   "On 5829, fuel on its way to the shooter now goes up the gap between its small rollers and the back wall and over the navy shooter roller, instead of cutting straight through them."
+   "On 5829, fuel on its way to the shooter now goes up the gap between its small rollers and the back wall and over the navy shooter roller, instead of cutting straight through them.",
+   "Online: when updates from the host arrive late, your own robot no longer drives through fuel on your screen. The fuel stays in front of your bumper, as it does when updates arrive on time. This fix from early November had been lost in a later merge.",
+   "Imported robots: a part too small to measure now counts at the robot's full CAD height for the trench, as intended. The three published community robots are not affected."
   ]
  },
  {
