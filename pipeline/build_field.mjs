@@ -27,7 +27,8 @@ const fuel = [];
 const SOLID = /^Shelf\b|Sponsor Panel/;
 const CLEAR = /Hub (Front|Rear) Panel, Bottom|Hub Funnel Side|Hub Funnel Base|Tower Upper Plastic(?! Vinyl)|Outpost (Lower|Upper) Panel|Outpost Chute (Side|Top|Bottom)|Outpost Exchange Border/;
 const DROP = /Tower Upper Plastic Vinyl/;
-const DETAILED_PART = /AprilTag|Bump Plastic|Hub Side Panel|Lever Handle/;
+const DETAILED_PART = /AprilTag|Bump Plastic|Hub Side Panel|Lever Handle|Tower Rung|Depot, (Front|Side) Tube/;
+const PERIMETER_DETAIL = /Outrigger|^(Side|Gate) Rail (Top|Bottom) Extrusion|End Station Tread Plate/;
 const TRENCH_DETAIL = /Trench (Hinged (Arm|Riser (Top|Outside Body|Inside Body))|Fixed (Arm|Riser)|.*Pin|.*Shaft|.*Skirt|Top Hard Stop|Bottom Hard Stop)/;
 const TRENCH_ARM_OR_RISER = /Trench (Hinged|Fixed)/;
 const DENSE_HARDWARE = /^REV-|Spur Gear|^42 Hinge Half|CIM Motor|Sensor Reflector/;
@@ -102,7 +103,7 @@ function bakePart(node, mesh, world, element, perimeter) {
 
   // Onshape exports separate faces as primitives, even when they share a material. Join the faces
   // of this physical part first so the topology-aware simplifier sees the seams and holes.
-  const detailed = DETAILED_PART.test(name) || TRENCH_DETAIL.test(name);
+  const detailed = DETAILED_PART.test(name) || TRENCH_DETAIL.test(name) || PERIMETER_DETAIL.test(name);
   const budget = detailed
     ? Math.min(+error, TRENCH_ARM_OR_RISER.test(name) ? 0.0015 : 0.003)
     : +error * (DENSE_HARDWARE.test(name) ? 6 : 2.5);
