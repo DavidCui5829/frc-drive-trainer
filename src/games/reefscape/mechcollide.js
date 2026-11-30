@@ -250,11 +250,11 @@ function reefMechDrive(b){if(b!==player||tick%16!==0||!REEF||!REEF.ready)return;
     const kb=reefMCKey(ss),key=kb+64*(m.tg+1),seen=key!==m.key,ko=m.key&63,own=reefMCOwn(),nP=M.P.length;
     // what an ending exclusion uncovers is kept, only for the parts it covered (MC14): the branch it was on, the own
     // processor / station, everything when the hang starts or ends
-    const sAll=seen&&(((ko^kb)&24)!==0||((m.key^kb)&65536)!==0),sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
+    const sAll=seen&&((ko^kb)&24)!==0,sHa=seen&&((m.key^kb)&65536)!==0,sBr=seen&&tg0>=0&&tg0!==m.tg?M.BR[tg0]:null,sB0=sBr?nP+sBr.i0:0,sB1=sBr?nP+sBr.i1:0,sPr=seen&&(ko&2)&&!(kb&2),sSt=seen&&(ko&4)&&!(kb&4),sRf=seen&&(ko&32)&&!(kb&32);
     if(hits||m.na||m.npl){let na=0,npl=0;   // na: how many volumes keep a depth (nothing to do while none is touched or kept)
       for(let v=0;v<M.n2;v++){const d=D[v],a=m.al[v];
         if(jump){m.al[v]=d;m.pl[v]=d;}
-        else if(d>a&&(sAll||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef&&M.P[v].al===own))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
+        else if(d>a&&(sAll||(sHa&&v>=2*M.n)||(v>=sB0&&v<sB1)||((sPr||sSt)&&v<nP&&M.P[v].al===own&&((sPr&&M.P[v].proc)||(sSt&&M.P[v].sta)))||(sRf&&v<nP&&M.P[v].reef&&M.P[v].al===own))){m.al[v]=d;if(d>m.pl[v])m.pl[v]=d;}   // uncovered: kept (MC6, MC14)
         else if(d>a+REEF_MC_SLOP){const e=d-a,nx=M.nx[v],ny=M.ny[v],sn=v<M.P.length||(v>=M.n&&v<M.n+M.P.length)?M.sn[v]:0;impulseStatic(b,sn>1?M.sx[v]/sn:M.px[v],sn>1?M.sy[v]/sn:M.py[v],nx,ny,e>REEF_MC_PUSH?REEF_MC_PUSH:e,0,0.2);   // at most 1 cm a check, the rest on the next (MC5)
           if(e>REEF_MC_PUSH){const vn=b.vx*nx+b.vy*ny;if(vn<0){b.vx-=vn*nx;b.vy-=vn*ny;}}}   // and while some is left, no speed into it at all (a spin cannot outrun the cap, MC14)
         else if(d<a)m.al[v]=d;

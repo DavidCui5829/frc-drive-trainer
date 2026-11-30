@@ -94,6 +94,14 @@ for(const o of R.slant)ok(o.target===o.wantB&&o.gap<0.015&&Math.abs(o.lateralErr
   for(let i=0;i<200;i++){m=Math.max(m,A.driveStep(-nx*4.7,-ny*4.7));mx=Math.max(mx,depthOf('reef base',1));mw=Math.max(mw,Math.abs(P.w));}
   R.f7={maxMm:mx,maxPush:+m.toFixed(4),maxSpin:+mw.toFixed(2),gap:+gap().toFixed(3),endMm:depthOf('reef base',1)};
   ok(m<=0.0101&&mx<=25&&R.f7.endMm<=3,'(7) 4.7 m/s off-centre into the face: push capped at 1 cm, at most 25 mm in on the way, outside at the end '+JSON.stringify(R.f7));}
+// ---- (9) AS8: taking an ALGAE keeps only the held algae's own depths (a placement for the ball), not the links': the 9128
+// intake resting on the REEF base face, the robot moved 4 cm into it in one check (driving, under MC6's 5 cm jump), an
+// algae given in that same step, then the robot left still: the base still pushes it out, 1 cm a check ----
+{A.use('9128r');place(0.4,false);run(0.3);run(0.5,0,{want:true});run(0.6);for(let k=0;k<300;k++)A.driveStep(-nx*0.3,-ny*0.3);for(let k=0;k<50;k++)A.driveStep(0,0);
+  const g0=gap(),t0=depthOf('reef base',1);P.x-=nx*0.04;P.y-=ny*0.04;A.give('algae');let m=0,d0=0;
+  for(let k=0;k<150;k++){m=Math.max(m,A.driveStep(0,0));if(k===0)d0=depthOf('reef base',1);}
+  R.f9={gapTouch:+g0.toFixed(3),touchMm:t0,inMm:d0,ha:A.ss.ha>=0,endMm:depthOf('reef base',1),maxPush:+m.toFixed(4),gap:+gap().toFixed(3)};A.ss.ha=-1;
+  ok(R.f9.ha&&R.f9.endMm<=3&&m>0.005&&m<=0.0101&&gap()>g0-0.005,'(9) an algae taken with the intake moved 4 cm into the REEF base: the base still pushes the robot back out (at most 1 cm a check) '+JSON.stringify(R.f9));}
 // ---- (8) MC17: the L1 exclusion (MC15) is the own alliance's REEF base through the face being scored only. The joints set
 // to the L1 pose with the bumper 1 cm off a face (the gripper's lower edge 2 cm into the trough lip there): nothing at the
 // own REEF; the same at the other alliance's REEF counts; and at the own REEF square to a corner (the robot's centre on the
