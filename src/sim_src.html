@@ -1308,7 +1308,9 @@ function fieldTilesClear(tiles,x0,x1,y0,y1,level,upper){
   return true;
 }
 function loadFieldMap(src,done){
-  const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
+  // willReadFrequently: a CPU canvas, so the 1:1 copy is read back without waiting on the GPU (busy compiling the warm-up shaders,
+  // it held this readback for over a second on REBUILT High); the same pixels (Performance, 2026-11-29)
+  const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
     let peak=0;
     for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;peak=Math.max(peak,FMAP.bump[p]);}
@@ -1323,7 +1325,7 @@ function loadFieldMap(src,done){
   go();
 }
 function loadFieldTop(src){if(!src)return;fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bmp=>{
-  const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data,N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
+  const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data,N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
   for(let p=0;p<N;p++)t[p]=d[4*p];FMAP.top=t;if(FMAP.ready&&FM==='rebuilt')FMAP.sdfTr=buildTrenchSDF();}).catch(e=>console.warn('fieldtop',e));}   // the hood's trench bar needs both maps
 // squared Euclidean distance transform (Felzenszwalb) of a binary mask; returns distance (cells) to nearest target cell
 function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for(let i=0;i<N;i++)f[i]=mask[i]===target?0:INF;
@@ -4983,9 +4985,12 @@ if(FM==='practice'){buildDS('blue');buildDS('red');}else buildDSRebuilt();
 
 /* arena: bleachers on the long sides */
 {const bm=new THREE.MeshStandardMaterial({color:0x4f545b,roughness:0.85}),seatM=new THREE.MeshStandardMaterial({color:0x2346c8,roughness:0.6});
- for(const side of [-1,1]){for(let r=0;r<9;r++){const m=new THREE.Mesh(new THREE.BoxGeometry(L+8,0.42,0.8),bm);m.position.set(0,0.21+r*0.42,side*(W/2+3.2+r*0.8));m.receiveShadow=true;scene.add(m);const st=new THREE.Mesh(new THREE.BoxGeometry(L+8,0.07,0.34),seatM);st.position.set(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2));scene.add(st);}
-  const wall=new THREE.Mesh(new THREE.BoxGeometry(L+20,12,0.3),new THREE.MeshStandardMaterial({color:0x2b2e34,roughness:0.95}));wall.position.set(0,6,side*(W/2+11));scene.add(wall);}
- for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(0.3,12,W+24),new THREE.MeshStandardMaterial({color:0x26292e,roughness:0.95}));wall.position.set(side*(L/2+9),6,0);scene.add(wall);}
+ // the 36 steps and seat rows are two meshes (one per material, the same boxes at the same places): 34 fewer draws a frame (Performance, 2026-11-29)
+ const rows=[],seatRows=[];for(const side of [-1,1])for(let r=0;r<9;r++){rows.push(new THREE.BoxGeometry(L+8,0.42,0.8).translate(0,0.21+r*0.42,side*(W/2+3.2+r*0.8)));seatRows.push(new THREE.BoxGeometry(L+8,0.07,0.34).translate(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2)));}
+ {const m=new THREE.Mesh(mergeGeos(rows),bm);m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);const st=new THREE.Mesh(mergeGeos(seatRows),seatM);st.matrixAutoUpdate=false;scene.add(st);}
+ // the hall walls: one mesh per pair (each pair had two copies of the same material)
+ {const w=new THREE.Mesh(mergeGeos([-1,1].map(side=>new THREE.BoxGeometry(L+20,12,0.3).translate(0,6,side*(W/2+11)))),new THREE.MeshStandardMaterial({color:0x2b2e34,roughness:0.95}));w.matrixAutoUpdate=false;scene.add(w);}
+ {const w=new THREE.Mesh(mergeGeos([-1,1].map(side=>new THREE.BoxGeometry(0.3,12,W+24).translate(side*(L/2+9),6,0))),new THREE.MeshStandardMaterial({color:0x26292e,roughness:0.95}));w.matrixAutoUpdate=false;scene.add(w);}
  // the arena roof (photo: a dark ceiling with a grid of bright point lights over the whole hall, the field lit well)
  const roof=new THREE.Mesh(new THREE.PlaneGeometry(L+20,W+24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0x050608}));roof.position.y=12.4;scene.add(roof);
  const pts=[];for(let x=-L/2-7;x<=L/2+7;x+=2.6)for(let z=-W/2-9;z<=W/2+9;z+=2.6)pts.push([x+((Math.round(z/2.6))%2?1.3:0),z]);
@@ -5099,6 +5104,7 @@ const PEOPLE_G={legs:mergeGeos([new THREE.CylinderGeometry(0.075,0.065,0.84,8).t
   torso:mergeGeos([new THREE.CylinderGeometry(0.21,0.18,0.62,12).scale(1,1,0.64).translate(0,1.18,0),new THREE.CylinderGeometry(0.052,0.045,0.6,6).translate(-0.26,1.13,0),new THREE.CylinderGeometry(0.052,0.045,0.6,6).translate(0.26,1.13,0)]),
   head:new THREE.SphereGeometry(0.11,12,10).translate(0,1.62,0)};
 const refTex=canvasTex(64,64,(g,w,h)=>{for(let x=0;x<w;x+=8){g.fillStyle=(x/8)%2?'#111':'#f2f2f2';g.fillRect(x,0,8,h);}},[2,2]);
+mergeStatic(arena);   // the venue's plain black and aluminium parts (screen bezels, monitors, truss cables): 2 draws instead of 13 (Ultra)
 const staffGroup=new THREE.Group();arena.add(staffGroup);
 function buildPeople(list){
   while(staffGroup.children.length)staffGroup.remove(staffGroup.children[0]);
@@ -5129,7 +5135,7 @@ function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canv
     for(let yy=0;yy<NY;yy++)for(let xx=0;xx<NX;xx++){const on=px[(yy*NX+xx)*4]>110;g.fillStyle=on?'#ff3a32':'#1e0707';g.beginPath();g.arc(xx*8+4,yy*8+4,on?3.2:2.2,0,Math.PI*2);g.fill();}});}
 const signGroup=new THREE.Group();scene.add(signGroup);
 function buildSigns(){
-  while(signGroup.children.length)signGroup.remove(signGroup.children[0]);
+  while(signGroup.children.length){const o=signGroup.children[0];if(o.name==='merged')o.geometry.dispose();signGroup.remove(o);}
   const y0=FIELD.cy,y1=W-FIELD.cy,stW=(y1-y0)/3,people=[];
   let sk=3;const skin=()=>SKINS[(sk=(sk*7+3)%SKINS.length)];
   for(const side of ['blue','red']){const x=side==='blue'?0:L,out=side==='blue'?-1:1,ac=side==='blue'?0x2f6bff:0xff3b3b;
@@ -5156,7 +5162,7 @@ function buildSigns(){
   [[2.6,-1.3],[L-2.6,-1.3],[2.6,W+1.3],[L-2.6,W+1.3]].forEach(([x,y],i)=>{const tx=x<L/2?0:L,dx=tx-x,dy=W/2-y;people.push({x,y,face:i,rot:Math.atan2(dx,-dy),shirt:0x1d5c37,pants:0x23262b,h:[0.95,1.02,0.99,1][i]});});
   people.push({x:L/2-5.5,y:W+1.0,shirt:0xf2d024,pants:0x2b2f36,skin:skin()});
   for(const dx of [-1,0,1])people.push({x:L/2+dx,y:-2.75,shirt:dx===0?0x1b2a4a:0x3b4048,skin:skin()});
-  buildPeople(people);drawLowerThird();linearize(signGroup);
+  buildPeople(people);drawLowerThird();linearize(signGroup);mergeStatic(signGroup);   // the black backs, boxes, caps and rims of the six stations: one draw instead of 24
 }
 
 if(FM==='practice'){
@@ -5310,6 +5316,7 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){for(int ci=0;ci<8;ci++){if(float(ci)<uCutN&&all(greaterThan(vCutW,uCutA[ci]))&&all(lessThan(vCutW,uCutB[ci])))discard;}}');};
+  if(!prev||prev===THREE.Material.prototype.onBeforeCompile)m.onBeforeCompile.cutOnly=true;   // the cut alone (per pixel, from world position): mergeStatic may bake such meshes together
   m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr'+(pbrOn()?'1':'0'):'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
@@ -5540,12 +5547,13 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
 // Draw calls, not triangles, cost the most on school laptops: the station props are ~200 small static meshes (one draw call each).
 // Meshes whose materials render identically are baked into one geometry per bucket (same look, same see-through cut, which works
 // per pixel from world position). Textured, transparent, instanced, mirrored and multi-material meshes are left as they are.
+// A material whose only shader change is that cut (cutOnly) merges too (Performance, 2026-11-29).
 function mergeStatic(root,split=()=>''){root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),buckets=new Map();
   const mapped=m=>['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','bumpMap','alphaMap','lightMap','displacementMap','envMap'].some(k=>m[k]);
   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;
     for(let p=o;p;p=p.parent)if(!p.visible)return;const m=o.material,g=o.geometry;
-    if(!m||m.transparent||mapped(m)||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||!g.attributes.position||!g.attributes.normal||g.morphAttributes.position||o.matrixWorld.determinant()<=0)return;
-    const key=[split(o),m.type,m.color?.getHex(),m.roughness,m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side,m.flatShading,m.opacity,m.toneMapped,m.vertexColors,m.wireframe,m.depthWrite,m.depthTest,m.fog,
+    if(!m||m.transparent||mapped(m)||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile&&!m.onBeforeCompile.cutOnly||!g.attributes.position||!g.attributes.normal||g.morphAttributes.position||o.matrixWorld.determinant()<=0)return;
+    const key=[split(o),!!m.onBeforeCompile.cutOnly,m.type,m.color?.getHex(),m.roughness,m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side,m.flatShading,m.opacity,m.toneMapped,m.vertexColors,m.wireframe,m.depthWrite,m.depthTest,m.fog,
       o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,Object.keys(g.attributes).sort().join(),!!g.index].join('|');
     (buckets.get(key)||buckets.set(key,[]).get(key)).push(o);});
   let merged=0;
@@ -5556,7 +5564,7 @@ function mergeStatic(root,split=()=>''){root.updateMatrixWorld(true);const inv=n
     if(parts[0].index){const total=parts.reduce((s,p)=>s+p.index.count,0);vtx=parts.reduce((s,p)=>s+p.attributes.position.count,0);const idx=vtx>65535?new Uint32Array(total):new Uint16Array(total);let off=0,base=0;
       for(const p of parts){const ia=p.index;for(let i=0;i<ia.count;i++)idx[off+i]=ia.getX(i)+base;off+=ia.count;base+=p.attributes.position.count;}out.setIndex(new THREE.BufferAttribute(idx,1));}
     out.computeBoundingBox();out.computeBoundingSphere();
-    const first=list[0],mesh=new THREE.Mesh(out,first.material);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.name='merged';
+    const first=list[0],mesh=new THREE.Mesh(out,first.material);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.name='merged';mesh.matrixAutoUpdate=false;   // baked in place: its own matrix stays identity
     root.add(mesh);for(const o of list)o.parent.remove(o);merged+=list.length-1;}
   return merged;}
 /* the field image in Elastic's field widget (the owner's 2026 field image): transparent field, each alliance's hub strip with its
@@ -5610,6 +5618,15 @@ let dashT=0;function dashTick(now){if(FM!=='rebuilt'||camMode!=='ds'||now-dashT<
     mode:match.on?(match.phase==='auto'?'Autonomous Enabled':'Teleop Enabled'):'Teleop Enabled',time:match.on?Math.floor(Math.max(0,match.t)/60)+':'+String(Math.floor(Math.max(0,match.t)%60)).padStart(2,'0'):'',auto:autoModeNow(),rpm:Math.round(RS.rpm||0)});}
 /* robot assembly: CAD body + MK5n modules at its module centres + alliance-coloured bumpers */
 function deqOf(a){if(!a.normalized)return 1;const A=a.array;return A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1;}
+/* the merged meshes' vertex-coloured materials: one per finish, shared by every node and robot (Performance, 2026-11-29). A node
+   had its own copy, so the 9128 robot drew 94 materials with 16 different looks and three re-sent every material's uniforms
+   (lights, shadows) at each draw; with one copy per look, draws of the same finish run back to back. Nothing changes these
+   materials per node afterwards (bumpers, textured and transparent parts are never merged). */
+const NODE_MATS=new Map();
+function nodeMat(src){const M=src.clone();M.vertexColors=true;M.color.setRGB(1,1,1);M.userData.lin=1;
+  if(['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','alphaMap','bumpMap','envMap','lightMap'].some(t=>M[t])){M.needsUpdate=true;return M;}   // textured: kept apart
+  let k;try{const j=M.toJSON();delete j.uuid;delete j.name;k=JSON.stringify(j)+'|'+(M.name==='bumper'||M.name==='srpp'?M.name:'');}catch(e){M.needsUpdate=true;return M;}
+  const c=NODE_MATS.get(k);if(c){M.dispose();return c;}M.needsUpdate=true;NODE_MATS.set(k,M);return M;}
 function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.isMesh&&o.parent)parents.add(o.parent);});let before=0,after=0;
   const v=new THREE.Vector3(),nrm=new THREE.Vector3(),N3=new THREE.Matrix3(),cl=new THREE.Color();
   for(const P of parents){const kids=P.children.filter(o=>o.isMesh&&o.children.length===0&&o.material&&!Array.isArray(o.material)&&!o.material.transparent&&o.material.name!=='bumper'&&!o.material.map&&o.geometry.attributes.position);
@@ -5624,7 +5641,7 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
         if(g.index){const I=g.index.array;for(let i=0;i<I.length;i++)idx[io+i]=I[i]+vo;io+=I.length;}else{for(let i=0;i<pa.count;i++)idx[io+i]=vo+i;io+=pa.count;}
         vo+=pa.count;P.remove(m);}
       const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));if(nor)G.setAttribute('normal',new THREE.BufferAttribute(nor,3));G.setAttribute('color',new THREE.BufferAttribute(col,3));G.setIndex(new THREE.BufferAttribute(idx,1));G.computeBoundingSphere();
-      const M0=ms[0].material.clone();M0.vertexColors=true;M0.color.setRGB(1,1,1);M0.userData.lin=1;M0.needsUpdate=true;const mesh=new THREE.Mesh(G,M0);mesh.castShadow=ms[0].castShadow;mesh.receiveShadow=true;P.add(mesh);after++;}}
+      const M0=nodeMat(ms[0].material);const mesh=new THREE.Mesh(G,M0);mesh.castShadow=ms[0].castShadow;mesh.receiveShadow=true;P.add(mesh);after++;}}
   return [before,after];}
 // team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
 function loadRobotGLB(model,cb,onErr){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));},onErr);}
@@ -6293,7 +6310,14 @@ function pinHud(){const el=$('pinTag');if(!el)return;const R=menuOpen||!refOn()?
   if(!R){if(!el.hidden)el.hidden=true;return;}const n=Math.min(9,Math.floor(R.pn.t)+1),online=!!SPLIT?.online,me=online?R.A.id===ONL.me:R.A.me,them=online?R.B.id===ONL.me:R.B.me,name=r=>esc(online?(ONL.roster.find(c=>c.id===r.id)?.name||'Driver'):(r.who||'Driver'));
   el.className='hud panel'+(me?' me':'');
   el.innerHTML=(me?'You are pinning':them?'Pinned':name(R.A)+' pinning '+name(R.B))+` <b>${n}</b><small>${me?'back off 1 ft (30 cm) for 1 s':'the pinning robot must back off'}</small>`;el.hidden=false;}
-function updateHud(now){pinHud();
+/* the HUD's text is rewritten every 80 ms: a write that would put back the same text or markup is skipped, so an unchanged
+   HUD no longer invalidates the page's style and layout five times a second (Performance, 2026-11-29). Compared with what
+   the element holds now, so a skipped write never leaves stale text. */
+function hudGuard(ids){const tc=Object.getOwnPropertyDescriptor(Node.prototype,'textContent'),ih=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');
+  for(const id of ids){const e=$(id);if(!e||e.__hg)continue;e.__hg=1;
+    Object.defineProperty(e,'textContent',{configurable:true,get(){return tc.get.call(this);},set(v){v=v==null?'':String(v);if(tc.get.call(this)!==v)tc.set.call(this,v);}});
+    Object.defineProperty(e,'innerHTML',{configurable:true,get(){return ih.get.call(this);},set(v){v=String(v);if(ih.get.call(this)!==v)ih.set.call(this,v);}});}}
+function updateHud(now){pinHud();if(!updateHud.g){updateHud.g=1;hudGuard(['tFps','tSpeed','tHead','tVolt','tAmp','tRot','tFlags','padTxt','teamName','clock','modeLbl','scoreL','scoreR','scoreRLbl']);}
   fpsN++;if(now-fpsT>500){const f=fpsN*1000/(now-fpsT);fpsN=0;fpsT=now;const e=$('tFps');if(e)e.textContent=f.toFixed(0);}
   if(now-lastHud<80)return;lastHud=now;
   const sp=Math.hypot(player.vx,player.vy);
@@ -7040,8 +7064,30 @@ const PV_CORE=['5829','9995','mk5n'];
 function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){if(!PV_CORE.includes(k)&&k!==S.robot)continue;const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',!CADF||!!FIELD3D,0.32],['Building collision maps',!CADF||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
+/* warm-up shader compile without blocking the page (Performance, 2026-11-29). three r128 waits on each new program as it
+   builds it (the link log straight after linkProgram, then the uniform list), so renderer.compile() compiled the scene's
+   shaders one after another in one task (REBUILT High: 5.7-7 s on a real GPU). With KHR_parallel_shader_compile:
+   1) every scene material's program is issued (compile + link) without waiting: the link-log check is off and the first
+      uniform query is stopped (three keeps the program in its cache and finishes the material on its next use);
+   2) the loader polls COMPLETION_STATUS each frame while the driver compiles them in parallel, off the page's thread;
+   3) then the ordinary renderer.compile(), which now finds every program built, and a failed link is reported as before.
+   The same programs, the same materials; without the extension it is the old single compile. true = ready. */
+function ldCompile(){const gl=renderer.getContext(),C=LD.cp;
+  if(!C){const ext=gl.getExtension('KHR_parallel_shader_compile');
+    if(!ext){try{renderer.compile(scene,camera);}catch(e){}return true;}
+    const chk=renderer.debug.checkShaderErrors,before=new Set(renderer.info.programs||[]),STOP={},list=[];
+    scene.traverse(o=>{const m=o.material;if(!m)return;if(Array.isArray(m))for(const x of m){const p=Object.create(o);p.material=x;list.push(p);}else list.push(o);});
+    scene.traverse=function(cb){for(const o of list)try{cb(o);}catch(e){if(e!==STOP)throw e;}};   // one material at a time, past the stop
+    const gpp=gl.getProgramParameter;gl.getProgramParameter=function(p,n){if(n===gl.ACTIVE_UNIFORMS)throw STOP;return gpp.call(this,p,n);};
+    renderer.debug.checkShaderErrors=false;
+    try{renderer.compile(scene,camera);}catch(e){}finally{delete scene.traverse;delete gl.getProgramParameter;renderer.debug.checkShaderErrors=chk;}
+    LD.cp={ext,chk,t:performance.now(),list:(renderer.info.programs||[]).filter(p=>!before.has(p))};return false;}
+  if(performance.now()-C.t<20000&&C.list.some(p=>p.program&&gl.getProgramParameter(p.program,C.ext.COMPLETION_STATUS_KHR)===false))return false;
+  if(C.chk)for(const p of C.list)if(p.program&&gl.getProgramParameter(p.program,gl.LINK_STATUS)===false)console.error('THREE.WebGLProgram: shader error: ',p.name,gl.getProgramInfoLog(p.program));
+  try{renderer.compile(scene,camera);}catch(e){}
+  return true;}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
-  if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
+  if(st.slice(0,4).every(x=>x[1])&&LD.warm<3&&(LD.warm>0||ldCompile())){if(LD.warm===0)renderer.shadowMap.needsUpdate=true;LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
   const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);}}

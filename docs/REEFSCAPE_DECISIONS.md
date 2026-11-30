@@ -386,3 +386,52 @@ launched into the barge."
 | SP7 | L1 by touch (manual 6.5.1): (A) a coral held up by something else (st 'air', e.g. a loose algae) with a sphere down on the base (within 15 mm) counts; (B) resting on an L1 coral needs the contact at least 30 deg up from level, the coral's centre inside the hexagon or 10 cm past it and its bottom within the base band: a coral held up by a branch or algae that only touches an L1 coral from the side, or one outside the REEF, does not count. | Review finding 6. | | |
 | SP8 | Robots do not push a coral that is on a pipe (threaded, `p.bt>=0`, in the air): the old 'slide' skips (dead since SP2) are replaced by that in the robot push and removed from the piece-vs-piece loop. A coral on a pipe asks for a redraw only when it moved (one resting on a blocked branch is still). | Review findings 4 and 5. | Make the bore a hard constraint against robots. | |
 | SP9 | Auto-align window, measured with the physics (robot placed at the gap, centred on the branch, as reef_autoalign 7c): 9128 scores from 0.3 to 3 cm off the face on L2 and L4 both sides and L3 front, to 4 cm on L3 rear; further out the pipe tip lands 5.3-5.5 cm off the coral's axis (bore radius 5.11 cm), on the tube's rim. Its standoff (reefAlignGap, 2 cm: the 2 cm clearance floor) stays inside it; reef_autoalign tests 9128 at -1.7 / 0 / +1 cm (2910 stays at -2 / 0 / +2). 2910: L2/L3 front to 8 cm, L4 front to 5 cm, L2 back 0.3-16 cm, L3 back to 8 cm, L4 back at 16-18 cm (at 13 cm it now lands on L3 below; under 13 cm it falls into the trough). **done** | Coordinator: 9128 missed at 4 cm once the seat snap was gone. | Move the standoff to the window's middle (1.65 cm, under the 2 cm bumper clearance). | |
+
+## Performance: rendering and load (2026-11-29)
+
+Render, scene graph, materials, asset decoding and HUD only (the per-step sim code was another agent's). Measured with
+`tests/perf_profile.mjs` (Chrome with the AMD GPU, ANGLE / D3D11) and a render-only benchmark (frame loop stopped, four fixed
+views, `renderMain` 60 times each, shadow map redrawn every 2nd frame on High / 4th on Low, median of 7, base and new
+interleaved). Nothing drawn was removed or simplified: a per-look triangle signature of everything static (world-space
+triangles per material look, shadow flags, texture size) is identical before and after.
+
+| # | Change | Measured effect | Bit-identical? |
+|---|---|---|---|
+| P20 | Warm-up shader compile in parallel (`ldCompile`): with KHR_parallel_shader_compile every scene program is issued first (three's link-log check off, its first uniform query stopped so it cannot wait), the loader polls COMPLETION_STATUS each frame, then the normal `renderer.compile()` runs on built programs and a failed link is still reported. Without the extension it is the old compile. **done** | REBUILT High: the 5.7-7 s compile task is gone (programs compile in ~1.9 s off the page's thread while the loader animates); playable 11.9-15.6 s -> 7.4-8.1 s, longest load task 5.7-6.9 s -> 2.0-2.1 s (that one is now the page's first script run). Low: playable 6.5-8.3 -> 4.7-4.9 s, longest 2.4-3.0 -> 1.2 s. Same 45 / 43 programs. | Sim yes; drawing the same programs |
+| P21 | Field-map PNG readback on a CPU canvas (`willReadFrequently`) in `loadFieldMap` / `loadFieldTop`: the GPU canvas readback waited on the GPU while it compiled shaders. **done** | the 1.27 s `loadFieldTop` task is gone; FMAP minz/bump/top and every SDF hash identical | Yes |
+| P22 | Bleachers: the 36 step and seat boxes are two merged meshes; the four hall walls two (each pair had two copies of one material). **done** | 38 -> 4 draws (~27 us CPU each, measured by hiding them) | Drawing only |
+| P23 | `mergeStatic` also merges materials whose only shader change is the see-through cut (`cutOnly`, per pixel from world position); used on the station signs (24 black backs/boxes/caps/rims -> 1, and the six amber lenses -> 1) and the Ultra venue (bezels, monitors, cables). Merged meshes keep identity matrices with matrixAutoUpdate off. **done** | REBUILT main pass 230 -> 175 draws together with P22 | Drawing only |
+| P24 | `mergeNodeMeshes` shares one vertex-coloured material per look (`nodeMat`, keyed by the material's JSON minus uuid/name) instead of a copy per node. **done** | 9128: 94 -> 19 materials (16 looks), material switches a frame 165 -> 90 | Drawing only |
+| P25 | HUD: writes that would put back the same text/markup on the 14 HUD fields are skipped (compared with the element's current content, never a cache). **done** | no DOM mutation / style invalidation from an unchanged HUD every 80 ms | n/a |
+
+Render-only benchmark, ms per frame (two interleaved rounds, base / new):
+
+| Scene | High | Low |
+|---|---|---|
+| REBUILT 5829 | 9.75, 9.52 / 8.11, 8.57 (and 10.20, 9.27 / 8.99, 8.88) | 5.57, 5.68 / 5.02, 5.20 |
+| REEFSCAPE 2910 | 5.26, 5.73 / 5.24, 5.88 | 3.77, 3.76 / 3.01, 3.00 |
+| REEFSCAPE 9128 | 5.37, 4.86 / 4.47, 5.57 | 3.98, 3.79 / 3.07, 3.61 |
+
+perf_profile (one run each, same session; draw calls are per frame while driving):
+
+| Scene | draw calls | geometries | programs | playable s | longest load task s | render ms (sampled) |
+|---|---|---|---|---|---|---|
+| REBUILT High | 268 -> 212 | 668 -> 609 | 45 | 15.6 -> 7.7 | 6.87 -> 2.00 | 4.96 -> 6.48 |
+| REBUILT Low | 234 -> 177 | 668 -> 609 | 43 | 8.3 -> 4.9 | 3.02 -> 1.18 | 4.79 -> 5.36 |
+| 2910 High | 278 -> 223 | 664 -> 608 | 44 | 5.4 -> 4.4 | 1.37 -> 1.12 | 7.96 -> 7.34 |
+| 2910 Low | 233 -> 177 | 664 -> 608 | 40 | 5.7 -> 4.4 | 1.31 -> 0.98 | 7.02 -> 6.42 |
+| 9128 High | 287 -> 231 | 671 -> 615 | 43 | 4.9 -> 4.9 | 1.12 -> 1.03 | 7.51 -> 8.04 |
+| 9128 Low | 240 -> 184 | 671 -> 615 | 39 | 5.7 -> 4.9 | 1.53 -> 1.07 | 7.31 -> 6.33 |
+
+The sampled render column moves both ways by more than the change (the machine was shared with the sim agent's runs: the
+same base build measured 5.5-6.3 ms on REBUILT High earlier the same night); the interleaved benchmark is the figure to use.
+
+Not done, and why:
+- PMREM (fieldEnv) still compiles its 3-4 shaders one after another in the first script run (~0.5 s), and grittyCarpet's
+  90,000 canvas fills (~0.3-0.4 s): both would need a different output or three internals to change.
+- Material switches on the field CAD (one material per colour) and the stations: the next step would be vertex colours
+  for the field, which changes its shading path (fieldPBR).
+- Pixel comparison: deterministic stills (frame loop stopped, fixed cameras, fuel spin reset) differ from base by 1-2 levels
+  on parts of the fuel and floor: draw order changed with fewer objects/materials (three r128 sorts by program, then
+  material id), which changes which of two equal-depth surfaces wins and the uniform state carried between draws. The
+  drawn triangles and looks are identical (signature above).
