@@ -87,6 +87,15 @@ const R = await page.evaluate(shots => {
     for (; t < 3; t += 0.02) { H.tick(); if (rel === null && p.st !== 'held') { rel = r3(t); u = r3(RS.ss.u); } }
     out.blocked = { rel, u, pose: RS.ss.pose, st: p.st, sc: p.sc ? p.sc.k : null };
     if (p.st !== 'scored') Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); delete p.sc; if (RS.ss.hc >= 0) H.stash('hc'); H.stow(); }
+  // RA42: the same blocked pose with auto-align held and the robot stalled 2 cm short of its target (pinned there every sim
+  // step, as against another robot): no drop and no release while align is held (3 s); let go, the fallback runs (2 s)
+  { H.stow(); const fl = H.flush('blue', 'H', true), c = Math.cos(fl.th), s = Math.sin(fl.th); const px = fl.x - c * 0.01, py = fl.y - s * 0.01;   // bumper on the face (align's target is 2 cm off)
+    const pin = () => { player.x = px; player.y = py; player.th = fl.th; player.vx = player.vy = player.w = 0; };
+    pin(); H.run(0.2); const p = P[reefGive('coral')]; H.press(B.L2); H.hold = B.ALIGNL; H.tap = B.ALIGNL | B.PLACE;
+    let held = 0, relA = null, aaOn = false, aaOk = false; for (let i = 0; i < 4000 * 3; i++) { __sim.step(); pin(); if (i % 400 === 0) { aaOn = aaOn || !!(RS.aa && RS.aa.on); aaOk = aaOk || !!(RS.aa && RS.aa.ok); } if (relA === null && p.st !== 'held') relA = r3(i / 4000); }
+    const dropA = RS.ss.dropOk; H.hold = 0; let relB = null; for (let i = 0; i < 4000 * 2; i++) { __sim.step(); pin(); if (relB === null && p.st !== 'held') relB = r3(i / 4000); }
+    out.blockedAlign = { aaOn, aaOk, relWhileAlign: relA, dropOkWhileAlign: dropA, relAfterLetGo: relB, st: p.st, u: r3(RS.ss.u) };
+    if (p.st !== 'scored') Object.assign(p, { st: 'floor', x: 1.0, y: 0.6, z: CORAL_R, vx: 0, vy: 0, vz: 0, ax: 1, ay: 0, az: 0 }); delete p.sc; if (RS.ss.hc >= 0) H.stash('hc'); H.stow(); }
   // Place away from the REEF (open carpet): the drop still runs and the coral is let go, falling to the carpet
   { H.stow(); player.x = 6.0; player.y = 2.0; player.th = Math.PI; H.still(); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); H.run(0.1); const i = reefGive('coral'); H.press(B.L3); H.waitU(4);
     const ss = RS.ss, p = P[i], e0 = ext(); let t = 0, tRel = null; window.__forceShoot = true;
@@ -113,6 +122,8 @@ for (const [side, S] of [['rear', R.rear], ['front', R.front], ['rear flush', R.
 for (const [k, r] of Object.entries(R.early)) ok(r.rel && r.rel.reached && r.rel.pose === r.pre + 'Drop' && r.st === 'scored' && r.br && r.br[1] === k[1] && (k === 'L4align' || r.br[0] === (k === 'L4' ? 'I' : 'J')),
   `${k}: Place pressed with the level, before the pose: the coral stays held until ${k.slice(0, 2)}'s pose is reached, then drops and scores on the intended branch ${JSON.stringify(r)}`);
 for (const [m, S] of Object.entries(R.driveIn)) for (const [l, r] of Object.entries(S)) ok(r.st === 'scored' && r.br && r.br[1] === l[1] && r.t <= 1.5, `driven in (${m}) while ${l} rises, then Place: scores on ${l} within 1.5 s ${JSON.stringify(r)}`);
+ok(R.blockedAlign.aaOn && !R.blockedAlign.aaOk && R.blockedAlign.relWhileAlign === null && !R.blockedAlign.dropOkWhileAlign && R.blockedAlign.relAfterLetGo !== null && R.blockedAlign.relAfterLetGo <= 2.0,
+  'Place with the pose blocked while auto-align is held and the robot stalled short of its target: no drop or release while held; let go of align, the fallback lets the coral go ' + JSON.stringify(R.blockedAlign));
 ok(R.blocked.rel !== null && R.blocked.rel >= 1.0 && R.blocked.rel <= 2.0 && R.blocked.u < 0.9, 'Place with the level pose blocked (rear L2 flush from the cradle): held for the first second (no release mid-swing), let go from where it is within 2 s ' + JSON.stringify(R.blocked));
 ok(/^l3[FB]Drop$/.test(R.open.pose) && Math.abs(R.open.drop - R.want.L3) <= 0.05 && R.open.tRel !== null && R.open.tRel <= 0.6 && R.open.st === 'floor' && !R.open.sc, 'Place away from the REEF drops and lets go; the coral falls to the carpet ' + JSON.stringify(R.open));
 ok(R.l1.pose0 === R.l1.pose1 && Math.abs(R.l1.dExt) < 0.01 && Math.abs(R.l1.dArm) < 0.5 && R.l1.st !== 'held', 'L1 places without a drop ' + JSON.stringify(R.l1));

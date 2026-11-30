@@ -316,7 +316,9 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
   if(pr.placeDrop&&en&&ss.sp==='place'&&!ss.dropOk&&(ss.last==='l2'||ss.last==='l3'||ss.last==='l4')&&ss.pose===reefPoseName(ss,ss.last)){const D=pr.placeDrop,ea=ss.tg.arm-ss.j.arm,ee=ss.tg.ext-ss.j.e1-ss.j.e2,
       near=ss.u>=0.98||((ea<0?-ea:ea)<=D.nearDeg&&(ee<0?-ee:ee)<=D.nearIn*REEF_IN),
       still=(ss.v.arm<0?-ss.v.arm:ss.v.arm)<0.02&&(ss.v.e1<0?-ss.v.e1:ss.v.e1)<0.005&&(ss.v.e2<0?-ss.v.e2:ss.v.e2)<0.005&&b.vx*b.vx+b.vy*b.vy<0.0025&&(b.w<0?-b.w:b.w)<0.05;
-    if((near&&!(RS.aa&&RS.aa.on&&!RS.aa.ok))||(ss.place===1&&ss.placeT>=D.wait&&still)){ss.dropOk=1;ss.dropT=0;}}
+    // RA42: while auto-align is held and not on target, neither starts the drop (the fallback would drop off-target); it
+    // goes ahead once auto-align is let go or reaches its target
+    if(!(RS.aa&&RS.aa.on&&!RS.aa.ok)&&(near||(ss.place===1&&ss.placeT>=D.wait&&still))){ss.dropOk=1;ss.dropT=0;}}
   reefResolve(b,ss,pr);
   if(en)reefMechStep(b,ss,pr,dt);   // reefJoints, with joint steps into the field taken back (mechcollide.js)
   // 9128's held algae: pinched into the arc (kin.algae) when carried, out on the gripper wheels (kin.algaeReach, the CAD's
