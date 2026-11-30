@@ -11,6 +11,7 @@ const R=await page.evaluate(()=>{startFromMenu('match');closeMenu();CDOWN.t=0;le
   const merged=[],screens=new Set(Object.values(DSP.dash));let screensSeen=0;dsGroups.props.traverse(o=>{if(o.name==='merged')merged.push(o);if(o.isMesh&&screens.has(o.material.map))screensSeen++;});
   return {calls,tris:Math.round(tris),merged:merged.length,mergedCut:merged.every(o=>CUT_DONE.has(o.material)),screens:screens.size,screensSeen,dsCalls:(()=>{let n=0;dsGroups.props.traverse(o=>{if(o.isMesh)n++;});return n;})()};});
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
-const ok=R.calls<=300&&R.tris===433733&&R.merged>0&&R.mergedCut&&R.screens===6&&R.screensSeen===6&&R.dsCalls<=60&&!errs.length;
+// 433541 triangles since 0e65ad6 (real tag36h11 AprilTags, one face per tag instead of two): -192 tag triangles, nothing else
+const ok=R.calls<=300&&R.tris===433541&&R.merged>0&&R.mergedCut&&R.screens===6&&R.screensSeen===6&&R.dsCalls<=60&&!errs.length;
 console.log(ok?`PASS merged driver-station props: ${R.calls} draw calls (was 418), same ${R.tris} triangles, 6 live dashboards kept, see-through cut on every merged mesh`:'FAIL');
 await browser.close();process.exit(ok?0:1);
