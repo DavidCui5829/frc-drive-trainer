@@ -3025,7 +3025,7 @@ function intakeSweepBounds(points){
    limitIntakeMotion) cannot change what depthAt reports is skipped. The points are still tested in the same order, so the first one too deep and
    the deepest one are the same (Performance, 2026-11-26: 5829's slapdown intake held down against the field tested ~66,000 points
    per 50 Hz tick, about half of each frame's CPU time). */
-const INTAKE_SWEEP_CHUNKS=new WeakMap(),INTAKE_CHUNK=64;
+const INTAKE_SWEEP_CHUNKS=new WeakMap(),INTAKE_CHUNK=16;   // 16 (was 64, 2026-11-29 P10): tighter bounds skip more runs; the answer is the same
 function intakeSweepChunks(points){
   let out=INTAKE_SWEEP_CHUNKS.get(points);if(out)return out;out=[];
   for(let i0=0;i0<points.length;i0+=3*INTAKE_CHUNK){const i1=Math.min(points.length,i0+3*INTAKE_CHUNK);
@@ -3041,10 +3041,32 @@ const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it w
    fieldPointDepth) written out in one small top-level function, the same operations in the same order, so the result is
    bit for bit the same. The closure version was too big to inline, so each point passed and returned its numbers boxed
    (~120 bytes per point, about 0.5 MB per frame with the intake held against the field; Performance, 2026-11-29, P8). */
-function armRunDepth(samples,i0,ie,fpx,fpz,c,s,bx,by,bz,m00,m01,m02,m10,m11,m12,m20,m21,m22,sd,nearField,limit,depth){
-  for(let i=i0;i<ie;i+=3){const x=samples[i]-fpx,z=samples[i+1]-fpz,px=fpx+x*c-z*s,py=-samples[i+2],pz=fpz+x*s+z*c;
-    const wx=bx+m00*px+m01*py+m02*pz,wy=by+m10*px+m11*py+m12*pz,wz=bz+m20*px+m21*py+m22*pz;
-    depth=Math.max(depth,fieldPointDepth(wx,wy,wz,sd,nearField));if(depth>limit)return depth;}
+// limitIntakeMotion's tileExt, at the top level (NaN for its null: the box is past the map)
+function armTileExt(tiles,x0,x1,y0,y1,upper){if(!tiles)return NaN;const NX=FMAP.NX,NY=FMAP.NY,RES=FMAP.RES,lo=Math.floor((FGX-x1)/RES-.5),hi=Math.floor((FGX-x0)/RES-.5),bottom=Math.floor((FGY-y1)/RES-.5),top=Math.floor((FGY-y0)/RES-.5);
+  if(lo<0||hi>=NX-1||bottom<0||top>=NY-1)return NaN;const end=hi>>FIELD_TILE_SHIFT,last=top>>FIELD_TILE_SHIFT;let v=upper?-Infinity:Infinity;
+  for(let j=bottom>>FIELD_TILE_SHIFT;j<=last;j++)for(let i=lo>>FIELD_TILE_SHIFT;i<=end;i++){const t=tiles.values[j*tiles.cols+i];v=upper?Math.max(v,t):Math.min(v,t);}return v;}
+/* the whole run loop of the slapdown sweep (no other robot near): each run's bound (limitIntakeMotion's boxBound) and its
+   points, one call per pose instead of one per run and per point (Performance, 2026-11-29, P8/P10) */
+function armSweepDepth(samples,CH,fpx,fpz,c,s,ac,as,bx,by,bz,m00,m01,m02,m10,m11,m12,m20,m21,m22,sd,nearField,limit,depth){
+  const NX=FMAP.NX,NY=FMAP.NY,RES=FMAP.RES,BP=FMAP.bumpPeak,BUMP=FMAP.bump,MINZ=FMAP.minz,TOP=FMAP.top;
+  const ready=FMAP.ready,a20=Math.abs(m20),a21=Math.abs(m21),a22=Math.abs(m22),a00=Math.abs(m00),a01=Math.abs(m01),a02=Math.abs(m02),a10=Math.abs(m10),a11=Math.abs(m11),a12=Math.abs(m12);
+  for(let q=0;q<CH.length;q++){const K=CH[q];
+    if(ready){const x=fpx+(K.x-fpx)*c-(K.z-fpz)*s,y=K.y,z=fpz+(K.x-fpx)*s+(K.z-fpz)*c,hx=K.hx*ac+K.hz*as,hy=K.hy,hz=K.hx*as+K.hz*ac;
+      const lowZ=bz+m20*x+m21*y+m22*z-(a20*hx+a21*hy+a22*hz)-1e-6;let ub=Math.max(0,-lowZ-.012),out=false;
+      const wx=bx+m00*x+m01*y+m02*z,wy=by+m10*x+m11*y+m12*z,rx=a00*hx+a01*hy+a02*hz+1e-6,ry=a10*hx+a11*hy+a12*hz+1e-6;
+      if(lowZ<FMAP.bumpPeak){const mb=armTileExt(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,true);if(mb!==mb)out=true;else ub=Math.max(ub,mb-lowZ-.012);}
+      if(!out&&nearField){const ms=armTileExt(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,false);if(ms!==ms)out=true;else ub=Math.max(ub,-ms);}
+      if(!out){ub=ub+1e-9;if(ub<=depth||limit!==Infinity&&ub<=limit)continue;}}
+    for(let i=K.i0,ie=K.i1;i<ie;i+=3){const x=samples[i]-fpx,z=samples[i+1]-fpz,px=fpx+x*c-z*s,py=-samples[i+2],pz=fpz+x*s+z*c;
+      const wx=bx+m00*px+m01*py+m02*pz,wy=by+m10*px+m11*py+m12*pz,wz=bz+m20*px+m21*py+m22*pz;
+      // fieldPointDepth(wx,wy,wz,sd,nearField) written out (its gridMix too): the same operations in the same order
+      let pd;const sampleBump=ready&&!(wz>=BP);
+      if(!sampleBump&&!nearField)pd=Math.max(0,-wz-.012);
+      else{const gx=(FGX-wx)/RES-.5,gy=(FGY-wy)/RES-.5,gi=Math.floor(gx),gj=Math.floor(gy),outside=gi<0||gj<0||gi>=NX-1||gj>=NY-1,fx=gx-gi,fy=gy-gj,k=gj*NX+gi;
+        pd=Math.max(0,(sampleBump&&!outside?(BUMP[k]*(1-fx)+BUMP[k+1]*fx)*(1-fy)+(BUMP[k+NX]*(1-fx)+BUMP[k+NX+1]*fx)*fy:0)-wz-.012);
+        if(nearField&&(outside?65535:(MINZ[k]*(1-fx)+MINZ[k+1]*fx)*(1-fy)+(MINZ[k+NX]*(1-fx)+MINZ[k+NX+1]*fx)*fy)/1000<wz&&(!TOP||(outside?0:(TOP[k]*(1-fx)+TOP[k+1]*fx)*(1-fy)+(TOP[k+NX]*(1-fx)+TOP[k+NX+1]*fx)*fy)/100>wz))
+          pd=Math.max(pd,-(outside?-.5:(sd[k]*(1-fx)+sd[k+1]*fx)*(1-fy)+(sd[k+NX]*(1-fx)+sd[k+NX+1]*fx)*fy));}
+      depth=Math.max(depth,pd);if(depth>limit)return depth;}}
   return depth;}
 function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.slide||0;
   if(d0===d1&&p0===p1&&s0===s1)return 1;const b=player,H=RP.hop,F=RP.intake.type==='slide'||d0===d1?null:slapField(),samples=F?intakeMotionPoints(F):null,angle=window.__slapA||RP.intake.angle||1.92;
@@ -3071,17 +3093,8 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
   };
   /* the deepest any point inside a box can be in the field (fieldPointDepth's terrain and wall terms, from the per-tile
      maxima / minima the maps keep): a run of points whose bound cannot reach the limit (or the deepest point already
-     found) cannot change what depthAt reports, so it is skipped. Infinity when unknown (another robot near, the box
-     past the map). */
-  const tileExt=(tiles,x0,x1,y0,y1,upper)=>{if(!tiles)return null;const {NX,NY,RES}=FMAP,lo=Math.floor((FGX-x1)/RES-.5),hi=Math.floor((FGX-x0)/RES-.5),bottom=Math.floor((FGY-y1)/RES-.5),top=Math.floor((FGY-y0)/RES-.5);
-    if(lo<0||hi>=NX-1||bottom<0||top>=NY-1)return null;const end=hi>>FIELD_TILE_SHIFT,last=top>>FIELD_TILE_SHIFT;let v=upper?-Infinity:Infinity;
-    for(let j=bottom>>FIELD_TILE_SHIFT;j<=last;j++)for(let i=lo>>FIELD_TILE_SHIFT;i<=end;i++){const t=tiles.values[j*tiles.cols+i];v=upper?Math.max(v,t):Math.min(v,t);}return v;};
-  const boxBound=(x,y,z,hx,hy,hz)=>{if(others.length||!FMAP.ready)return Infinity;
-    const lowZ=(b.tz||0)+m20*x+m21*y+m22*z-(Math.abs(m20)*hx+Math.abs(m21)*hy+Math.abs(m22)*hz)-1e-6;let ub=Math.max(0,-lowZ-.012);
-    const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,rx=Math.abs(m00)*hx+Math.abs(m01)*hy+Math.abs(m02)*hz+1e-6,ry=Math.abs(m10)*hx+Math.abs(m11)*hy+Math.abs(m12)*hz+1e-6;
-    if(lowZ<FMAP.bumpPeak){const mb=tileExt(FMAP.bump.maxTiles,wx-rx,wx+rx,wy-ry,wy+ry,true);if(mb==null)return Infinity;ub=Math.max(ub,mb-lowZ-.012);}
-    if(nearField){const ms=tileExt(sd.minTiles,wx-rx,wx+rx,wy-ry,wy+ry,false);if(ms==null)return Infinity;ub=Math.max(ub,-ms);}
-    return ub+1e-9;};   // + a margin for the rounding in gridMix
+     found) cannot change what depthAt reports, so it is skipped (armSweepDepth: the bound + 1e-9, a margin for the
+     rounding in gridMix; unknown, so never skipped, when the box is past the map). */
   // Check terrain throughout the sweep: an arm above the floor at rest can still rotate into it.
   const pointDepth=(x,y,z,limit)=>{const wx=b.x+m00*x+m01*y+m02*z,wy=b.y+m10*x+m11*y+m12*z,wz=(b.tz||0)+m20*x+m21*y+m22*z;let depth=fieldPointDepth(wx,wy,wz,sd,nearField);if(depth>limit)return depth;
     for(let oi=0;oi<others.length;oi++){const {q,c,s,parts}=others[oi],dx=wx-q.x,dy=wy-q.y,lx=dx*c+dy*s,ly=-dx*s+dy*c,lz=wz-(q.tz||0);   // indexed, not for-of: no iterator per point
@@ -3101,10 +3114,9 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
     else if(F&&samples){
       const B=armBox,ac=Math.abs(c),as=Math.abs(s);
       if(!B||!clearBox(F.px+(B.x-F.px)*c-(B.z-F.pz)*s,B.y,F.pz+(B.x-F.px)*s+(B.z-F.pz)*c,B.hx*ac+B.hz*as,B.hy,B.hx*as+B.hz*ac)){
-        const CH=B&&!window.__perfSlow?intakeSweepChunks(samples):null,nc=CH?CH.length:1;   // armBox exists only when clearBox can pass (no other robot near)
-        for(let q=0;q<nc;q++){const K=CH&&CH[q];if(K){const ub=boxBound(F.px+(K.x-F.px)*c-(K.z-F.pz)*s,K.y,F.pz+(K.x-F.px)*s+(K.z-F.pz)*c,K.hx*ac+K.hz*as,K.hy,K.hx*as+K.hz*ac);if(ub<=depth||limit!==Infinity&&ub<=limit)continue;}
-          if(!others.length&&!window.__perfSlow){depth=armRunDepth(samples,K?K.i0:0,K?K.i1:samples.length,F.px,F.pz,c,s,b.x,b.y,b.tz||0,m00,m01,m02,m10,m11,m12,m20,m21,m22,sd,nearField,limit,depth);if(depth>limit)return depth;continue;}
-          for(let i=K?K.i0:0,ie=K?K.i1:samples.length;i<ie;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}}
+        const CH=B&&!window.__perfSlow?intakeSweepChunks(samples):null;   // armBox exists only when clearBox can pass (no other robot near)
+        if(CH){depth=armSweepDepth(samples,CH,F.px,F.pz,c,s,ac,as,b.x,b.y,b.tz||0,m00,m01,m02,m10,m11,m12,m20,m21,m22,sd,nearField,limit,depth);if(depth>limit)return depth;}
+        else for(let i=0;i<samples.length;i+=3){const x=samples[i]-F.px,z=samples[i+1]-F.pz;depth=Math.max(depth,pointDepth(F.px+x*c-z*s,-samples[i+2],F.pz+x*s+z*c,limit));if(depth>limit)return depth;}
       }
     }
     else if(linear){const points=intakeSurface(linear.F),e=linear.pose.elements,dx=push-(RS.cadPush||0);if(points)for(let i=0;i<points.length;i+=3){const x=points[i],y=points[i+1],z=points[i+2];depth=Math.max(depth,pointDepth(e[0]*x+e[4]*y+e[8]*z+e[12]+dx,-(e[2]*x+e[6]*y+e[10]*z+e[14]),e[1]*x+e[5]*y+e[9]*z+e[13],limit));if(depth>limit)return depth;}}
