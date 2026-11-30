@@ -307,6 +307,58 @@ Not done, and why:
 | P7 | Performance review fixes (2026-11-26): `tests/hopperphysics.test.mjs` now includes the fast fuel-pair helper (`HOP_PAIR`, `hopPairsFast`) and passes on both the fast path and the original loop (`PERF_SLOW=1`); `robot_intake.js` notes that a finite-limit `depthAt` value is only valid as a `<=limit` comparison. Open: perfparity does not yet count fast-path hits or cover REEFSCAPE / a defender near the arm. **done** | Found by the code review (the review found the sim changes bit-identical). | n/a | Strengthen perfparity. |
 | RA19 | 2910 L2 back and L4 back use Team 2910's code poses (107 / 3 / 0 in and 100 / -21 / 40.5 in). The CAD-solved poses put the coral on the seat from a flush bumper but needed the wrist at -123.7 and -46.9 deg, past its -30 deg stop (the code's wrist runs about -21 to 156 deg here), reached the long way round; inside the wrist's travel no pose lands the coral on the seat from flush. With the code poses the coral is held above the branch and dropped, and slides on from the tip (RA14), as the real robot does: measured L2 back scores from flush to 18 cm off the REEF face, L4 back from 8 to 18 cm off (the code's auto-align stops about 13 cm off). The 27 in wrist cap now applies on the way up to L4 back. Closes the RA16 open item. **done** | luq: "Yes, fix it". | Allow the wrist past its stop. | L4 back no longer scores with the bumper flush on the REEF. |
 
+## Simulation CPU (2026-11-29)
+
+Coordinator: cut the per-step simulation cost (another agent took rendering and load). Every change is the same arithmetic
+in the same order, so results stay bit for bit: tests/perfparity.mjs (fast vs the original loops), tests/reef_parity.mjs
+(REBUILT scripted drive = main), determinism, netmathdeterminism and replay pass, and a scratch bench (REBUILT 5829 intake
+held, REEFSCAPE 2910 / 9128 cycling to L4, 6-14 s from a saved state and from a fresh page) hashed every robot, fuel and
+coral number identical to a build of 82bc37d.
+
+What the numbers were:
+- REBUILT "superstructure" 7 ms was stepMech's limitIntakeMotion: 5829's slapdown held against the carpet sweeps ~4,000
+  arm points per pose, ~5,000 point tests per 50 Hz tick. pointDepth / fieldPointDepth were closures too large for V8 to
+  inline, so each point passed and returned its numbers boxed (~120 bytes per point): 0.5-0.7 MB a frame and most of the
+  1.6 MB. The rest: collideBotSDF (a robot pressed on a wall: ~60 contact arrays per 1 ms step, each with normal and
+  gradient arrays, and the outline's running minimum boxed per point), the fuel step and drive physics.
+- 9128's collisions were 8x 2910's because in perf_profile's circle 9128 drifts into the field corner after ~7 s and stays
+  pinned (about 20 wall contacts every 1 ms step), while 2910 is still in open field. Not a detailed outline: both use the
+  same 1 cm bumper outline.
+
+| # | Change | Bit-identical? |
+|---|---|---|
+| P8 | limitIntakeMotion's arm sweep (no other robot near): the run loop, each run's bound (was the boxBound / tileExt closures) and each point's fieldPointDepth + gridMix, written out in one top-level function (armSweepDepth, armTileExt). With another robot near, or window.__perfSlow, the original per-point loop runs (perfparity compares them). | Same operations, same order |
+| P9 | collideBotSDF: contacts are columns of numbers reused every call (SDP), sorted as indices with the old comparator (same sort, same order), grouped with the same field-by-field comparisons; normals and gradients into scratch (sdfGradInto); the outline loop is a top-level function (sdfOutline). Runs of outline points (8 cm cells) whose box lies on field tiles all clear past sdfContact's limit are skipped: sdfContact returns that limit at each of them, which neither adds a contact nor sets fieldT (off under __perfSlow). | Yes |
+| P10 | Arm sweep runs of 16 points (INTAKE_CHUNK, was 64): tighter bounds skip more runs. limitMotion only compares depths with its limit, and a skipped run can change neither the deepest point nor the first past the limit. | Yes (perfparity) |
+| P11 | stepBallsRebuilt: hz a number from the start (was null until needed, so boxed per fuel per step), bumpGradInto (no array), the fuel and mouth loops indexed instead of for-of (the function often runs unoptimized, where for-of allocates per element). | Yes |
+| P12 | pieceSamples / pieceSamplesBot write their scratch array by index; `out.length=0` + push gave it a new backing store on every call. | Yes |
+
+Before / after: CPU ms per frame on this machine (tests/perf_profile.mjs, installed Chrome with the AMD GPU, the same
+3 s warm-up and 8 s window, both builds measured back to back; the CPU was shared with the other agent). These are CPU
+times, not FPS claims; fps is only what the tool measured headless.
+
+| Scene | fps | work ms | physics | collisions | pieces | superstructure | simOther | gc | render | alloc KB/f |
+|---|---|---|---|---|---|---|---|---|---|---|
+| REBUILT 5829 High | 33.2 -> 44.5 | 22.3 -> 17.5 | 1.81 -> 1.56 | 1.91 -> 1.15 | 3.08 -> 2.79 | 5.70 -> 0.97 | 0.64 -> 0.81 | 0.74 -> 0.35 | 5.81 -> 7.86 | 1321 -> 543 |
+| REBUILT 5829 Low | 35.1 -> 40.4 | 20.1 -> 18.1 | 1.28 -> 1.99 | 1.63 -> 1.54 | 2.89 -> 3.58 | 4.79 -> 1.09 | 0.59 -> 0.65 | 0.59 -> 0.41 | 4.34 -> 6.84 | 1131 -> 584 |
+| REEFSCAPE 2910 High | 50.9 -> 53.7 | 13.0 -> 10.7 | 0.74 -> 0.58 | 0.31 -> 0.33 | 0.47 -> 0.26 | 0.85 -> 0.61 | 0.28 -> 0.23 | 0.20 -> 0.13 | 9.12 -> 7.78 | 209 -> 207 |
+| REEFSCAPE 2910 Low | 50.6 -> 54.6 | 11.1 -> 8.6 | 0.77 -> 0.61 | 0.37 -> 0.34 | 0.49 -> 0.21 | 0.61 -> 0.58 | 0.30 -> 0.25 | 0.14 -> 0.11 | 7.52 -> 5.83 | 197 -> 168 |
+| REEFSCAPE 9128 High | 52.6 -> 51.2 | 12.5 -> 10.7 | 0.72 -> 0.76 | 2.45 -> 1.35 | 0.55 -> 0.37 | 0.28 -> 0.30 | 0.28 -> 0.26 | 0.28 -> 0.20 | 6.90 -> 6.88 | 473 -> 302 |
+| REEFSCAPE 9128 Low | 52.7 -> 53.2 | 10.8 -> 9.7 | 0.75 -> 0.76 | 2.49 -> 1.39 | 0.51 -> 0.38 | 0.33 -> 0.38 | 0.29 -> 0.28 | 0.27 -> 0.15 | 5.22 -> 5.66 | 462 -> 278 |
+
+The same machine is noisy at this scale (render, untouched here, moved by up to 2 ms between the runs; REBUILT Low's physics and pieces rose with it). Sim-only, without drawing (a scratch bench: 14 simulated s from one saved state, wall time, the same hashes): REBUILT 5829 intake held 4.6 s -> 2.7-3.2 s, REEFSCAPE 9128 pinned in the corner 1.9 s -> 1.8 s, 2910 1.1-1.4 s both. The coordinator's earlier High baseline (perf_base.json) had REBUILT at 25.1 ms total, 7.1 ms superstructure, 1621 KB/f. tests/perf.mjs (REBUILT splitscreen, sim ms per simulated second, two runs each): 292 / 270 -> 195 / 205.
+
+Not done, and why:
+- stepBallsRebuilt is still the largest sim cost (~180 KB a frame). V8 keeps deoptimizing it ("wrong map": fuel objects
+  come in five or more property layouts, `sl`, `rvx`, `shot`, `hp`, `kd`, `inHub` added as they change state), so it runs
+  from baseline code, where every number is boxed. A fix gives every fuel object one layout from spawn; that changes the
+  snapshot and wire shapes, so it needs its own change and netcode tests.
+- RS is a V8 dictionary object (more than 128 properties), so every RS number write allocates; and simLoad's in-place
+  restore turns player and its modules into dictionaries as well (V8 %HasFastProperties, measured after simLoad), so
+  every step after a rollback restore writes them the slow way. Fixing either touches the state layout and the rollback code.
+- tests/collisionhotpath.test.mjs and tests/fuelgrid.test.mjs fail on 82bc37d itself (their extracted code needs FGX /
+  CADF, added on this branch); not changed here.
+
 ## Field
 
 | # | Decision | Why | Alternatives | Revisit / undo |
