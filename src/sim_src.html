@@ -2600,7 +2600,7 @@ function stepHopper(dt){
   // foam fuel packed in an imported robot's hopper squeezes by up to 8 mm per contact: rigid spheres settled at about
   // 0.53 packing, short of the 0.6 that real foam fuel reaches (2910 held ~45 where its binder says 50+). A built-in robot
   // whose fuel meets its parts (partHopper) packs the same way: 5829 held 38-43 without it where its box held 41-47
-  const D=2*BALL_R-(RP._interior||partHopper()?0.008:0),D2=D*D;
+  const D=2*BALL_R-(RP._interior||RP._partF?0.008:0),D2=D*D;
   for(const o of RS.hb)o._nc=0;
   const iters=n>16?3:2;RS._hdt=dt/iters;for(let it=0;it<iters;it++){
     for(let i=0;i<n;i++){const a=RS.hb[i];for(let j=i+1;j<n;j++){const q=RS.hb[j],dx=a.hx-q.hx,xx=dx*dx;
