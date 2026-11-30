@@ -31,6 +31,9 @@ FILES = {
     'r5829':     ('r5829.glb',     'model/gltf-binary'),  # team 5829 robot (comp_0 hood, comp_1 slapdown, comp_2 hopper)
     'r9995_x':   ('r9995_x.glb',   'model/gltf-binary'),  # 9995 add-on: hopper floor rollers + belts (black), robot frame
     'r5829_x':   ('r5829_x.glb',   'model/gltf-binary'),  # 5829 add-on: indexer belts + pulleys toward the shooter (black)
+    # contact fields of the built-in robots' parts (model + add-on), made by pipeline/robot_contacts.mjs: fuel collides with them
+    'r9995_ri':  ('r9995_ri.bin',  'application/octet-stream'),
+    'r5829_ri':  ('r5829_ri.bin',  'application/octet-stream'),
     # Draco decoder for compressed community / draft robot models (three r128 copies, identical to the jsdelivr files): served
     # with the site so a slow or filtered CDN cannot stop those models (and their previews) from loading
     'draco_loader':  ('draco/DRACOLoader.js',        'application/javascript'),

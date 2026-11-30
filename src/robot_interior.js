@@ -24,9 +24,28 @@ function distance(F,x,y,z){const [NX,NY,NZ]=F.size,gx=(x-F.origin[0])/F.VS-.5,gy
   if(i<0||j<0||k<0||i>=NX-1||j>=NY-1||k>=NZ-1)return .255;const u=gx-i,v=gy-j,w=gz-k,D=F.d,b=(k*NY+j)*NX+i,NXY=NX*NY;
   const a=(D[b]*(1-u)+D[b+1]*u)*(1-v)+(D[b+NX]*(1-u)+D[b+NX+1]*u)*v,b1=b+NXY,c=(D[b1]*(1-u)+D[b1+1]*u)*(1-v)+(D[b1+NX]*(1-u)+D[b1+NX+1]*u)*v;return (a*(1-w)+c*w)/1000;}
 async function pack(F){let bytes=F.d,zip=typeof CompressionStream!=='undefined';if(zip)bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return {...F,d:btoa(s),zip};}
-async function unpack(F){const N=Array.isArray(F.size)&&F.size.length===3&&F.size.every(n=>Number.isInteger(n)&&n>1)&&F.size.reduce((a,b)=>a*b,1);if(!N||N>4000000||F.VS!==.01||!Array.isArray(F.origin)||F.origin.length!==3||!F.origin.every(Number.isFinite)||typeof F.d!=='string'||F.d.length>5500000||!Array.isArray(F.rest)||F.rest.length!==16||!F.rest.every(Number.isFinite)||!/^(chassis|comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/.test(F.name))throw new Error('Invalid CAD contact field');
-  let bytes=Uint8Array.from(atob(F.d),c=>c.charCodeAt(0));if(F.zip){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(),parts=[];let total=0;for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>N){await reader.cancel();throw new Error('CAD contact field exceeds its bounds');}parts.push(value);}bytes=new Uint8Array(total);let offset=0;for(const p of parts){bytes.set(p,offset);offset+=p.length;}}
+const FIELD_NAME=/^(chassis|comp_\d+|hood|tur_\d+(_hood)?|mech_\d+)$/;
+function fieldCells(F){const N=Array.isArray(F.size)&&F.size.length===3&&F.size.every(n=>Number.isInteger(n)&&n>1)&&F.size.reduce((a,b)=>a*b,1);
+  if(!N||N>4000000||F.VS!==.01||!Array.isArray(F.origin)||F.origin.length!==3||!F.origin.every(Number.isFinite)||!Array.isArray(F.rest)||F.rest.length!==16||!F.rest.every(Number.isFinite)||typeof F.name!=='string'||!FIELD_NAME.test(F.name))throw new Error('Invalid CAD contact field');return N;}
+// deflate-compressed bytes back to exactly N cells (refusing anything that would grow past them)
+async function inflateCells(bytes,N){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader(),parts=[];let total=0;
+  for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>N){await reader.cancel();throw new Error('CAD contact field exceeds its bounds');}parts.push(value);}
+  const out=new Uint8Array(total);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}if(out.length!==N)throw new Error('Incomplete CAD contact field');return out;}
+async function unpack(F){const N=fieldCells(F);if(typeof F.d!=='string'||F.d.length>5500000)throw new Error('Invalid CAD contact field');
+  let bytes=Uint8Array.from(atob(F.d),c=>c.charCodeAt(0));if(F.zip)bytes=await inflateCells(bytes,N);
   if(bytes.length!==N)throw new Error('Incomplete CAD contact field');return {...F,d:bytes};}
+/* A built-in robot's contact fields, made once from its model by pipeline/robot_contacts.mjs and shipped beside it (2026-11-30):
+   'RIF1', the header's byte length (uint32, little endian), the header (JSON: each field's name, rest matrix, origin, size,
+   voxel size, bounds and compressed length), then each field's cells, deflate-compressed, in the header's order. Every page
+   reads the same bytes, so online rooms agree on them (fields built in each browser could differ in the last bit) */
+async function unpackBin(buf){const b=buf instanceof Uint8Array?buf:new Uint8Array(buf);
+  if(b.length<8||b[0]!==82||b[1]!==73||b[2]!==70||b[3]!==49)throw new Error('Not a CAD contact file');
+  const n=new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(4,true);if(n<2||n>262144||8+n>b.length)throw new Error('Invalid CAD contact file');
+  const H=JSON.parse(new TextDecoder().decode(b.subarray(8,8+n)));if(!H||H.v!==1||!Array.isArray(H.fields)||!H.fields.length||H.fields.length>32)throw new Error('Invalid CAD contact file');
+  let at=8+n,total=0;const out=[];
+  for(const F of H.fields){const N=fieldCells(F);total+=N;if(total>8000000||!Number.isInteger(F.bytes)||F.bytes<1||at+F.bytes>b.length||!Array.isArray(F.bounds)||F.bounds.length!==6||!F.bounds.every(Number.isFinite))throw new Error('Invalid CAD contact file');
+    const d=await inflateCells(b.subarray(at,at+F.bytes),N);at+=F.bytes;out.push({name:F.name,rest:F.rest,origin:F.origin,size:F.size,VS:F.VS,bounds:F.bounds,d});}
+  if(at!==b.length)throw new Error('Invalid CAD contact file');return out;}
 // Hopper-facing envelope of fixed shooter surfaces. Horizontal floor/roof triangles do not become rear walls.
 // Keep a whole fuel radius clear of the shooter, including its curved rollers, rather than using the frame as storage.
 function storageRear(F,H,R=.075){const step=.02,y0=H.y0+R,y1=H.y1-R,z0=H.floor+R,z1=H.top-R;
@@ -54,5 +73,5 @@ function sideFaces(F,y0,y1){const key=y0+'|'+y1;let cache=SIDE_FACES.get(F);if(!
       const x=F.origin[0]+(i+.5)*F.VS,h=F.origin[1]+(k+.5)*F.VS,ix=Math.max(0,Math.min(nx-1,Math.floor((x-B[0])/st))),iz=Math.max(0,Math.min(nz-1,Math.floor((h-B[1])/st))),n=ix*nz+iz;if(left)lo[n]=Math.max(lo[n],y);if(right)hi[n]=Math.min(hi[n],y);}}
   const out={x0:B[0],z0:B[1],st,nx,nz,lo,hi};if(cache.size>=8)cache.delete(cache.keys().next().value);cache.set(key,out);return out;
 }
-G.RobotInterior={build,distance,pack,unpack,storageRear,rearAt,surfaceSamples,sideFaces};
+G.RobotInterior={build,distance,pack,unpack,unpackBin,storageRear,rearAt,surfaceSamples,sideFaces};
 })(globalThis);

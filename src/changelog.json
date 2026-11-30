@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-11-30",
+  "title": "Fuel bounces off 5829's and 9995's real parts",
+  "items": [
+   "Fuel no longer sinks into 5829 and 9995. Fuel that lands on them or is thrown at them now bounces off their real frame, hopper walls, rollers and top cover. Before, it went up to 7 cm into the parts at the edge of the frame and then jumped back out.",
+   "Fuel can no longer fall through 9995's closed top into its hopper.",
+   "On 5829, fuel on its way to the shooter now goes up the gap between its small rollers and the back wall and over the navy shooter roller, instead of cutting straight through them."
+  ]
+ },
+ {
   "date": "2026-11-29",
   "title": "Cleaner REBUILT field visuals and smoother online play",
   "items": [
