@@ -38,6 +38,9 @@ async function run(perturb){
     pollInput=()=>{const t=simTime-origin,i=CUR.netId===7?1:0,m=moves[i][Math.floor(t/.35)%moves[i].length];Object.assign(stick,{lx:m.lx||0,ly:m.ly||0,rx:m.rx||0,a:false,b:false});RS.want=false;RS.shoot=false;RS.eject=false;RS.retract=false;};
     // Count robot-to-robot pushes (the contact solver's impulses); the physics is unchanged.
     const collide=RobotContacts.collide;let pushes=0;RobotContacts.collide=(a,b,o)=>{const j=collide(a,b,o);if(j>0)pushes++;return j;};
+    // as a room does when its session starts: the robots' immutable data (profiles, CAD and part contact fields) and model
+    // nodes are references, not state (the built-in robots' part contacts, 2026-11-30, hold their model's nodes)
+    simConfigureReferences(false);
     const hashes=[];let minGap=9;
     for(let f=0;f<FRAMES;f++){for(let i=0;i<80;i++)step();hashes.push(NetState.checksum(simSave()));
       minGap=Math.min(minGap,Math.hypot(contexts[0].player.x-contexts[1].player.x,contexts[0].player.y-contexts[1].player.y));}
