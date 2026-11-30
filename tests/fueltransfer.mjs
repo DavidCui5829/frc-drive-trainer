@@ -44,7 +44,7 @@ try{
     RS.deploy=1;RS.slapT=1;RP.agitation.enabled=false;for(let i=0;i<100;i++)stepMech(.02);return {before,after,off:RS.deploy};
   });assert.equal(settings.before,1);assert.ok(Math.abs(settings.after-.6)<.005);assert.equal(settings.off,1);
   const closed=await page.evaluate(()=>{
-    hopClear();balls=[];RS.deploy=1;RS.slide=0;RS.rollersOn=false;RS.feeding=false;RS.nearBar=false;RP.noNet=true;RP.cap=55;RP._slapF=null;
+    hopClear();balls=[];RS.deploy=1;RS.slide=0;RS.rollersOn=false;RS.feeding=false;RS.nearBar=false;RP.noNet=true;RP.cap=55;RP._slapF=null;RP._partF=null;   // a plain box: neither 5829's slapdown nor its parts (they stand inside this larger box)
     RP.hop={x0:-.37,x1:.37,y0:-.37,y1:.37,floor:.145,top:.59,entry:{dx:-.09,z:.305,vx:-2.5,vz:.4},feed:{x:-.3,y:0,r:.1}};
     for(let i=0;i<800&&RS.held<55;i++){const o={st:'floor',q:new THREE.Quaternion()};if(hopAdd(o,(i%7-3)*.08))balls.push(o);for(let k=0;k<25;k++)stepHopper(.002);}
     return {held:RS.held,inside:RS.hb.every(o=>o.hz<=RP.hop.top-BALL_R+.005&&o.hz>=RP.hop.floor+BALL_R-.005)};
