@@ -55,15 +55,17 @@ function reefBotTop(b){let P=null;
   if(!P)return 0.5;if(P===RP)return Math.max(0.3,bodyHeight());
   const s=RP;let h;try{RP=P;h=bodyHeight();}finally{RP=s;}return Math.max(0.3,h);}
 // sample spheres of a piece: ALGAE one, CORAL lying three along its axis, CORAL upright one (tall)
-function pieceSamples(p,out){out.length=0;
-  if(p.t==='algae'){out.push(p.x,p.y,p.z,ALGAE_R);return out;}
-  const h=CORAL_LEN/2-CORAL_R;out.push(p.x,p.y,p.z,CORAL_R);out.push(p.x+p.ax*h,p.y+p.ay*h,p.z+p.az*h,CORAL_R,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,CORAL_R);return out;}
+// written by index (Performance, 2026-11-29, P12): emptying the scratch array and pushing gave it a new backing store on every call
+function pieceSamples(p,out){
+  if(p.t==='algae'){out[0]=p.x;out[1]=p.y;out[2]=p.z;out[3]=ALGAE_R;out.length=4;return out;}
+  const h=CORAL_LEN/2-CORAL_R;out[0]=p.x;out[1]=p.y;out[2]=p.z;out[3]=CORAL_R;
+  out[4]=p.x+p.ax*h;out[5]=p.y+p.ay*h;out[6]=p.z+p.az*h;out[7]=CORAL_R;out[8]=p.x-p.ax*h;out[9]=p.y-p.ay*h;out[10]=p.z-p.az*h;out[11]=CORAL_R;out.length=12;return out;}
 const _ps=[],_qs=[];
 // G13: against a robot's frame a CORAL is five spheres (the three, plus one between each pair): with three, a bumper corner
 // or a flat face meeting the tube at a slant reached 2.4 cm into it between them (the waist of two 0.094 m apart is 0.033 m
 // thick, not 0.057), so a spinning robot's corner went 2 cm into a coral at every piece step; with five the gap is 0.5 cm
 function pieceSamplesBot(p,out){if(p.t==='algae')return pieceSamples(p,out);pieceSamples(p,out);const h=(CORAL_LEN/2-CORAL_R)/2;
-  out.push(p.x+p.ax*h,p.y+p.ay*h,p.z+p.az*h,CORAL_R,p.x-p.ax*h,p.y-p.ay*h,p.z-p.az*h,CORAL_R);return out;}
+  out[12]=p.x+p.ax*h;out[13]=p.y+p.ay*h;out[14]=p.z+p.az*h;out[15]=CORAL_R;out[16]=p.x-p.ax*h;out[17]=p.y-p.ay*h;out[18]=p.z-p.az*h;out[19]=CORAL_R;return out;}
 // half height of a piece (centre to its lowest point)
 const pieceHalf=p=>p.t==='algae'?ALGAE_R:Math.abs(p.az)*(CORAL_LEN/2-CORAL_R)+CORAL_R;
 // push a piece out of walls and structures below 0.5 m (FMAP.sdfD), bouncing its velocity off them; true if it moved

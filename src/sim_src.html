@@ -1421,6 +1421,7 @@ function sdfContact(sd,x,y,limit){
 function sdfGrad(sd,x,y){const h=0.02;return [(sdfAt(sd,x+h,y)-sdfAt(sd,x-h,y))/(2*h),(sdfAt(sd,x,y+h)-sdfAt(sd,x,y-h))/(2*h)];}
 const bumpAt=(x,y)=>FMAP.ready?gridAt(FMAP.bump,x,y,0):0;
 function bumpGrad(x,y){const h=0.02;return [(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h),(bumpAt(x,y+h)-bumpAt(x,y-h))/(2*h)];}
+const BUMP_G=[0,0];function bumpGradInto(x,y,out){const h=0.02;out[0]=(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h);out[1]=(bumpAt(x,y+h)-bumpAt(x,y-h))/(2*h);return out;}   // bumpGrad's numbers, no new array
 
 /* robot vs CAD obstacles: sample the bumper outline every 2.5 cm against the signed distance field */
 function edgePoints(b){if(b._ep&&b._ep.hx===b.hx&&b._ep.hy===b.hy)return b._ep.p;const p=[],st=0.01;   // 1 cm: a thin post (a trench upright) slipped 1.4 cm between 2.5 cm samples before it was felt, then shoved the robot out in one step
@@ -3636,14 +3637,15 @@ function stepBallsRebuilt(dt0,full){
       g.c=Math.cos(b.th);g.s=Math.sin(b.th);g.radius2=radius*radius;g.wake2=wake*wake;
     }
   }
-  for(const o of balls){
+  const BL=balls;for(let bi=0;bi<BL.length;bi++){const o=BL[bi];   // indexed, not for-of: no iterator result per fuel while this runs unoptimized (P11)
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop){airVsBots(o,pz,bots,tops,ins,dt0);if(o.st==='air')airRecoverFuel(o,ins);}
       if(o.st==='air'&&o.vz<=0.5&&o.z<0.55&&!o.inHub)airOnFloorFuel(o);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
     if(!full||o.st!=='floor')continue;
     let sp=o.vx===0&&o.vy===0?0:Math.hypot(o.vx,o.vy);
-    let hz=o.z>BALL_R+FUEL_STACK_Z?bumpAt(o.x,o.y):null;
-    const stk=hz!==null&&o.z>hz+BALL_R+FUEL_STACK_Z;
+    // hz: a number from the start (was null until needed, which kept it boxed: a new number per fuel per step; P11)
+    let hasHz=o.z>BALL_R+FUEL_STACK_Z,hz=hasHz?bumpAt(o.x,o.y):0;
+    const stk=hasHz&&o.z>hz+BALL_R+FUEL_STACK_Z;
     if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>0.2){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
       // asleep below 4 cm/s: at the measured 0.128 m/s^2 it would have rolled at most 6 mm further (v^2/2a), and creeping fuel
       // kept ~10 balls awake per step for nothing. Only wakes if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
@@ -3655,27 +3657,27 @@ function stepBallsRebuilt(dt0,full){
       if(!near&&!(stk&&o.sl>0.5)){GL.push(o);continue;}if(stk&&o.sl>0.5)o.sl=0.21;}}else o.sl=0;
     if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
-    hz??=bumpAt(o.x,o.y);if(hz>0.002){const g=bumpGrad(o.x,o.y),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
+    if(!hasHz){hz=bumpAt(o.x,o.y);hasHz=true;}if(hz>0.002){const g=bumpGradInto(o.x,o.y,BUMP_G),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
     o.x+=o.vx*dt;o.y+=o.vy*dt;
     if(stk){o.vz=(o.vz||0)-GRAV*dt;o.z+=o.vz*dt;if(o.z<=hz+BALL_R){o.z=hz+BALL_R;o.vz=0;}}else{o.z=hz+BALL_R;o.vz=0;}   // on top of other fuel: falls until held up (the contacts below)
     const cor=FM==='rebuilt'&&corralStep(o);
     const wallX=o.x,wallY=o.y,wallHit=floorWalls(o,cor,sd,o.wg?FUEL_WALL_GIVE:0);if(o.wg&&!cor)fuelWallRelax(o,dt,sd);   // only fuel a robot pushed into the wall stays in it (fuel rolling into the wall bounces off the face)
     // intake: fuel in the mouth is grabbed by the spinning rollers and pulled in, not bumped away by the intake frame
     let inMouth=null,got=false;
-    for(const it of openMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    for(let q=0;q<openMouths.length;q++){const it=openMouths[q],P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){inMouth=it;if(it.c)useCtx(it.c);intakeLooseContact(o);
         if(intakeCapture(o,ly))got=true;else RS.full=RS.held+RS.intakeQ.length>=RP.cap||simTime-(RS.chanFull??-9)<0.3;
         if(SPLIT)useCtx(SPLIT.c[0]);break;}}
     if(got)continue;
     // a full robot's rollers still spin: fuel under the intake (between the bumper and the front roller) is rolled back out
     // of the front, instead of lying there inside the intake (9128: it sat under the slid-out hopper's front)
-    if(!inMouth)for(const it of fullMouths){const P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
+    if(!inMouth)for(let q=0;q<fullMouths.length;q++){const it=fullMouths[q],P=it.P,dx=o.x-P.x,dy=o.y-P.y,lx=dx*it.pc+dy*it.ps,ly=-dx*it.ps+dy*it.pc;
       if(lx>it.mX0&&lx<it.mX1&&Math.abs(ly)<it.mHW){const rvx=o.vx-P.vx,rvy=o.vy-P.vy,vf=rvx*it.pc+rvy*it.ps;if(vf<1.2){const k=Math.min(1.2-vf,8*dt);o.vx+=it.pc*k;o.vy+=it.ps*k;o.rvx=o.vx;o.rvy=o.vy;}o.sl=0;break;}}
-    for(const it of movers)if(it!==inMouth&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){
-      if(it.state.cadContacts?.length)airVsCAD(o,it,dt);else movingIntakeFuel(o,it,dt);const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z>floor+.002)o.st='air';else if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}}
+    for(let q=0;q<movers.length;q++){const it=movers[q];if(it!==inMouth&&Math.abs(o.x-it.P.x)<1.3&&Math.abs(o.y-it.P.y)<1.3){
+      if(it.state.cadContacts?.length)airVsCAD(o,it,dt);else movingIntakeFuel(o,it,dt);const floor=bumpAt(o.x,o.y)+BALL_R;if(o.z>floor+.002)o.st='air';else if(o.z<floor){o.z=floor;if(o.vz<0)o.vz=0;}}}
     if(o.st==='air')continue; // a lifted fuel now uses the 3D contacts, rather than a second floor-only bumper impulse
     for(let i=0;i<bots.length;i++){const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r)impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}
-    for(const it of intakeBodies){if(inMouth===it)continue;const P=it.P,r=circleVsApp(P,o.x,o.y,BALL_R,it);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}
+    for(let q=0;q<intakeBodies.length;q++){const it=intakeBodies[q];if(inMouth===it)continue;const P=it.P,r=circleVsApp(P,o.x,o.y,BALL_R,it);if(r){impulsePair(o,P,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);o.sl=0;}}
     // the walls win over a robot's push, after a little give: a robot or an intake can press fuel up to 3 cm into the
     // perimeter (FUEL_WALL_GIVE, never further and never out of the field), and it eases back out once let go. Pressed that
     // far, the fuel is a solid block for the robot: it squeezes 3 cm (foam) and then holds the robot off
