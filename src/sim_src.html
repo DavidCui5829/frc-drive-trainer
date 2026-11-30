@@ -2084,7 +2084,7 @@ function airRecoverFuel(o,ins){if(o.shot||o.from&&simTime-(o.fromT||0)<.5)return
     const prior=CUR;if(it.c)useCtx(it.c);try{if(RS.held+RS.intakeQ.length>=RP.cap)continue;
       if(it.cap&&intakeCapture(o,0))return true;const p=fuelBodyLocal(b,o,AIR_LOCAL),a={hx:p.x,hy:p.y,hz:p.z};
       if(!intakeWithinHopper(a)||!shooterFuelClear(a.hx,a.hy,a.hz)||!slapClear(a.hx,a.hy,a.hz)||!hopFree(a.hx,a.hy,a.hz))continue;
-      if(RS.cadHopper?.some(c=>shooterFuelDistance(c,a.hx,a.hy,a.hz)<BALL_R-.003))continue;
+      if(RP._interior&&RS.cadHopper?.some(c=>shooterFuelDistance(c,a.hx,a.hy,a.hz)<BALL_R-.003))continue;
       const rx=o.x-b.x,ry=o.y-b.y,v={x:o.vx-b.vx+(b.w||0)*ry,y:o.vy-b.vy-(b.w||0)*rx,z:o.vz-(b.tz||0)},out=fuelBodyLocal(b,{x:b.x+v.x,y:b.y+v.y,z:(b.tz||0)+o.vz},AIR_NORMAL);
       Object.assign(o,a,{st:'held',own:RS,hvx:out.x,hvy:out.y,hvz:out.z,hp:null});RS.hb.push(o);heldSync();return true;
     }finally{if(it.c)useCtx(prior);}}return false;}
@@ -2541,7 +2541,7 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
   const D=2*BALL_R+0.004,put=[],G=0.04,x1=hopFront()-BALL_R-0.005;
   for(let z=H.floor+BALL_R+0.005;loaded<n&&z<=H.top-BALL_R;z+=G)for(let x=H.x0+BALL_R+0.005;loaded<n&&x<=x1;x+=G)for(let y=H.y0+BALL_R+0.005;loaded<n&&y<=H.y1-BALL_R-0.005;y+=G){
     if(z<hopFloor(x)+BALL_R)continue;if(put.some(q=>(q[0]-x)**2+(q[1]-y)**2+(q[2]-z)**2<D*D))continue;
-    if(RP.kind==='dumper'&&RP._interior&&x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!slapClear(x,y,z)||RS.cadHopper?.some(c=>shooterFuelDistance(c,x,y,z)<BALL_R-.003))continue;
+    if(RP.kind==='dumper'&&RP._interior&&x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!slapClear(x,y,z)||RP._interior&&RS.cadHopper?.some(c=>shooterFuelDistance(c,x,y,z)<BALL_R-.003))continue;
     const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:x,hy:y,hz:z,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
     put.push([x,y,z]);balls.push(o);RS.hb.push(o);loaded++;}
   heldSync();rebuildBallMesh();}
