@@ -5,7 +5,7 @@ const source=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf
 const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
 const ctx=vm.createContext({assert,performance,console});
 vm.runInContext(`
-const FMAP={RES:.02,NX:47,NY:31,ready:true},clamp=(v,a,b)=>v<a?a:v>b?b:v,sgn=v=>v>0?1:v<0?-1:0;
+const FMAP={RES:.02,NX:47,NY:31,ready:true},FGX=16.67,FGY=8.235,CADF=true,clamp=(v,a,b)=>v<a?a:v>b?b:v,sgn=v=>v>0?1:v<0?-1:0;
 ${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
 ${section('function gridAt(','function sdfGrad(')}
 ${section('function circleVsBot(','function collideBots(')}

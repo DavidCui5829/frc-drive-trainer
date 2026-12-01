@@ -2268,8 +2268,8 @@ function spawnFuelRebuilt(){
   const neutral=floor.filter(p=>p[0]>RB.zoneX&&p[0]<L-RB.zoneX),zones=floor.filter(p=>!(p[0]>RB.zoneX&&p[0]<L-RB.zoneX));
   const nWant=Math.max(0,want-zones.length-store.length);const step=neutral.length/Math.max(1,nWant);
   const pick=[...zones];for(let k=0;k<nWant&&k<neutral.length;k++)pick.push(neutral[Math.floor(k*step)]);
-  for(const [x,y] of pick)balls.push({x,y,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'floor'});
-  for(const [x,y] of store){const al=x<0?'blue':'red',o={x,y,z:0.85,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'store',al};balls.push(o);hpChuteAdd(al,o,true);}
+  for(const [x,y] of pick)balls.push({st:'floor',x,y,z:BALL_R,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0});
+  for(const [x,y] of store){const al=x<0?'blue':'red',o={st:'store',x,y,z:0.85,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,al};balls.push(o);hpChuteAdd(al,o,true);}
 }
 /* ---------- HUMAN PLAYER at each OUTPOST ----------
    Rules (2026 manual and team updates): fuel enters the field only through the CHUTE, through the opening at the bottom of
@@ -2300,10 +2300,11 @@ function stepHP(dt){if(!HP.blue)hpReset();if(CDOWN.t>0)return;   // human player
   const bots=hpBots(),ph=hubPhase();
   for(const al of ['blue','red']){const H=HP[al];H.cool-=dt;
     // chute fuel rolls down to the place in front of it (one leaves, the rest move up)
-    H.chute.forEach((o,i)=>{const S2=CHUTE_SLOTS[i],[tx,ty]=hpLoc(al,S2[0],S2[1]),dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),st=1.2*dt;
-      if(d>st){o.x+=dx/d*st;o.y+=dy/d*st;}else{o.x=tx;o.y=ty;}o.z=S2[2]+(o.z>S2[2]?Math.max(0,o.z-S2[2]-1.2*dt):0);});
+    const red=al==='red',CH=H.chute;   // indexed, hpLoc written out: no closure or [x, y] array per chute fuel per step
+    for(let i=0;i<CH.length;i++){const o=CH[i],S2=CHUTE_SLOTS[i],tx=red?L-S2[0]:S2[0],ty=red?W-S2[1]:S2[1],dx=tx-o.x,dy=ty-o.y,d=Math.hypot(dx,dy),st=1.2*dt;
+      if(d>st){o.x+=dx/d*st;o.y+=dy/d*st;}else{o.x=tx;o.y=ty;}o.z=S2[2]+(o.z>S2[2]?Math.max(0,o.z-S2[2]-1.2*dt):0);}
     // an own robot waiting at the outpost: within 1.7 m of the wall and 2.1 m of the side, slower than 1.8 m/s, for 0.4 s
-    let near=null;for(const r of bots){if(r.al!==al||r.RP.kind==='none'||r.RS.held>=r.RP.cap)continue;const [lx,ly]=hpLoc(al,r.b.x,r.b.y);
+    let near=null;for(const r of bots){if(r.al!==al||r.RP.kind==='none'||r.RS.held>=r.RP.cap)continue;const lx=red?L-r.b.x:r.b.x,ly=red?W-r.b.y:r.b.y;
       if(lx<1.7&&ly<2.1&&Math.hypot(r.b.vx,r.b.vy)<1.8){near=r;break;}}
     H.nearT=near?H.nearT+dt:0;H.dump=H.nearT>0.4;
     if(H.dump){
@@ -2541,7 +2542,7 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
   // stationed there and fires first; the rest goes into the hopper
   let loaded=0;const BP=RP.kind==='dumper'?ballPaths():null;
   if(BP)for(let si=0;loaded<n;si++){let any=false;for(const p of BP){if(!p||si>=p.slots.length||loaded>=n)continue;any=true;const S=p.slots[si];
-    const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'feed',hx:S[0],hy:S[1],hz:S[2],hvx:0,hvy:0,hvz:0,pre:true,own:RS,staged:true,slot:si,lane:p.lane,ft:0.25,fd:0.25,f0:[S[0],S[1],S[2]],f1:[S[0],S[1],S[2]]};
+    const o={st:'feed',x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,hx:S[0],hy:S[1],hz:S[2],hvx:0,hvy:0,hvz:0,pre:true,own:RS,staged:true,slot:si,lane:p.lane,ft:0.25,fd:0.25,f0:[S[0],S[1],S[2]],f1:[S[0],S[1],S[2]]};
     balls.push(o);RS.feedQ.push(o);loaded++;}if(!any)break;}
   // the rest goes into the hopper, lowest first: spots on a 4 cm grid that are clear of the CAD, the stowed slapdown
   // and the fuel already placed (a fixed 15.5 cm lattice lost whole spots to 5829's slapdown and preloaded 6 of 8)
@@ -2549,7 +2550,7 @@ function preloadFuel(n){if(!hasMech()||!RP.hop||FM!=='rebuilt')return;const H=RP
   for(let z=H.floor+BALL_R+0.005;loaded<n&&z<=H.top-BALL_R;z+=G)for(let x=H.x0+BALL_R+0.005;loaded<n&&x<=x1;x+=G)for(let y=H.y0+BALL_R+0.005;loaded<n&&y<=H.y1-BALL_R-0.005;y+=G){
     if(z<hopFloor(x)+BALL_R)continue;if(put.some(q=>(q[0]-x)**2+(q[1]-y)**2+(q[2]-z)**2<D*D))continue;
     if(RP.kind==='dumper'&&RP._interior&&x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!slapClear(x,y,z)||RS.cadHopper?.some(c=>shooterFuelDistance(c,x,y,z)<BALL_R-.003))continue;
-    const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'held',hx:x,hy:y,hz:z,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
+    const o={st:'held',x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,hx:x,hy:y,hz:z,hvx:0,hvy:0,hvz:0,pre:true,own:RS};
     put.push([x,y,z]);balls.push(o);RS.hb.push(o);loaded++;}
   heldSync();rebuildBallMesh();}
 // 500 Hz: gravity (with bump tilt), robot acceleration, turning, fuel-fuel contact, hopper walls, floor belt while feeding
@@ -3423,7 +3424,7 @@ function countHub(o,h){GAME.fuel[h.alliance]++;const live=hubLive(h.alliance);
 // highest / lowest obstacle surface in the 2 cm cell under (x,y): fuel in the air hits the trench, tower, guardrails, walls
 function fieldTop(x,y){if(!FMAP.top)return 0;const i=Math.floor((FGX-x)/FMAP.RES),j=Math.floor((FGY-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 0;return FMAP.top[j*FMAP.NX+i]/100;}
 function fieldLow(x,y){const i=Math.floor((FGX-x)/FMAP.RES),j=Math.floor((FGY-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 9;return FMAP.minz[j*FMAP.NX+i]/1000;}
-function inHubBox(x,y){for(const h of RB.hubs)if(Math.abs(x-h.x)<RB.hubHalf+0.25&&Math.abs(y-h.y)<RB.hubHalf+0.25)return true;return false;}
+function inHubBox(x,y){const HB=RB.hubs;for(let i=0;i<HB.length;i++){const h=HB[i];if(Math.abs(x-h.x)<RB.hubHalf+0.25&&Math.abs(y-h.y)<RB.hubHalf+0.25)return true;}return false;}
 function airBlocked(x,y,z){const T=fieldTop(x,y);return T>0&&z-BALL_R<T&&z+BALL_R>fieldLow(x,y)&&!inHubBox(x,y);}
 function stepAir(o,dt){
   const sp=Math.hypot(o.vx,o.vy,o.vz),k=(o.kd||0.023)*sp;
@@ -3440,7 +3441,7 @@ function stepAir(o,dt){
       if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;fuelSurface(o,0,0,1,0,0,0,dt,.35);}
       else{const bx=airBlocked(lx,py0,o.z),by=airBlocked(px0,ly,o.z);if(bx||!by)o.vx=-o.vx*0.4;if(by||!bx)o.vy=-o.vy*0.4;o.x=px0;o.y=py0;}
       o.lift=0;o.kd=0;}}
-  for(const h of RB.hubs){const dx=o.x-h.x,dy=o.y-h.y;
+  const HB=RB.hubs;for(let hi=0;hi<HB.length;hi++){const h=HB[hi],dx=o.x-h.x,dy=o.y-h.y;
     // backstop net on the neutral side of the funnel catches overshots
     const nside=h.alliance==='blue'?1:-1;if(o.z>1.66&&o.z<3.0&&Math.abs(dy)<0.72&&dx*nside>0.58&&dx*nside<0.75&&o.vx*nside>0){o.vx*=-0.18;o.vy*=0.4;}
     if(Math.abs(dx)<RB.hubHalf+BALL_R&&Math.abs(dy)<RB.hubHalf+BALL_R){
@@ -3515,9 +3516,9 @@ function fuelGrid(n,reuse=false){if(GORD.length<n){GORD=new Int32Array(n*2);GKEY
   let changed=!reuse;for(let i=0;i<n;i++){const o=GL[i],gx=Math.min(GW-2,Math.max(1,((o.x/GCELL)|0)+1)),gy=Math.min(GH-2,Math.max(1,((o.y/GCELL)|0)+1)),k=gx*GH+gy;if(k!==GKEY[i])changed=true;GKEY[i]=k;}
   if(!changed)return;
   // Contacts move fuel across cell boundaries. Reindex only when a key changed; keep deterministic cell/index order.
-  for(const k of GACTIVE){GCUR[k]=0;GEND[k]=0;}GACTIVE.length=0;GBITS.fill(0);
+  for(const k of GACTIVE){GCUR[k]=0;GEND[k]=0;}GBITS.fill(0);
   for(let i=0;i<n;i++){const k=GKEY[i];GCUR[k]++;GBITS[k>>>5]|=1<<(k&31);}
-  let offset=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE.push(k);GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}
+  let offset=0,na=0;for(let word=0;word<GBITS.length;word++){let bits=GBITS[word];while(bits){const bit=31-Math.clz32(bits&-bits),k=(word<<5)+bit,count=GCUR[k];GACTIVE[na++]=k;GSTART[k]=offset;offset+=count;GEND[k]=offset;GCUR[k]=GSTART[k];bits&=bits-1;}}GACTIVE.length=na;
   for(let i=0;i<n;i++)GORD[GCUR[GKEY[i]]++]=i;
 }
 function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy,wake2=(2*BALL_R+0.02)**2;
@@ -3631,7 +3632,7 @@ function stepBallsRebuilt(dt0,full){
   for(const it of ins){const roof=netRoofTop(it);if(roof!=null)airTop=Math.max(airTop,roof+(it.P.tz||0)+.05);}
   if(SPLIT)useCtx(SPLIT.c[0]);
   if(full){
-    GL.length=0;PINNED.length=0;stepHP(dt);
+    PINNED.length=0;stepHP(dt);
     for(let i=0;i<bots.length;i++){
       const b=bots[i],g=FUEL_BUMPERS[i]||(FUEL_BUMPERS[i]={});
       const radius=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+BALL_R+1e-6;
@@ -3639,7 +3640,7 @@ function stepBallsRebuilt(dt0,full){
       g.c=Math.cos(b.th);g.s=Math.sin(b.th);g.radius2=radius*radius;g.wake2=wake*wake;
     }
   }
-  const BL=balls;for(let bi=0;bi<BL.length;bi++){const o=BL[bi];   // indexed, not for-of: no iterator result per fuel while this runs unoptimized (P11)
+  let gln=0;const BL=balls;for(let bi=0;bi<BL.length;bi++){const o=BL[bi];   // indexed, not for-of: no iterator result per fuel while this runs unoptimized (P11)
     if(o.st==='air'){const pz=o.z;stepAir(o,dt0);if(o.st==='air'&&o.z-BALL_R<airTop){airVsBots(o,pz,bots,tops,ins,dt0);if(o.st==='air')airRecoverFuel(o,ins);}
       if(o.st==='air'&&o.vz<=0.5&&o.z<0.55&&!o.inHub)airOnFloorFuel(o);continue;}
     if(o.st==='hub'){stepHubBall(o,dt0);continue;}
@@ -3648,7 +3649,7 @@ function stepBallsRebuilt(dt0,full){
     // hz: a number from the start (was null until needed, which kept it boxed: a new number per fuel per step; P11)
     let hasHz=o.z>BALL_R+FUEL_STACK_Z,hz=hasHz?bumpAt(o.x,o.y):0;
     const stk=hasHz&&o.z>hz+BALL_R+FUEL_STACK_Z;
-    if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>0.2){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=o.rvy=0;sp=0;
+    if(sp<0.04&&(!stk||Math.abs(o.vz||0)<0.1)){o.sl=(o.sl||0)+dt;if(o.sl>0.2){if(stk)o.vz=0;o.vx=o.vy=0;o.rvx=0;o.rvy=0;sp=0;
       // asleep below 4 cm/s: at the measured 0.128 m/s^2 it would have rolled at most 6 mm further (v^2/2a), and creeping fuel
       // kept ~10 balls awake per step for nothing. Only wakes if a robot (or its intake) gets close; still joins the contact grid so moving fuel can bump it
       // near = within the robot's farthest reach (frame corner or deployed intake, any heading) + 0.3 m: a robot at 5 m/s
@@ -3656,7 +3657,7 @@ function stepBallsRebuilt(dt0,full){
       // that no robot could touch in the next step.
       let near=false;for(let i=0;i<bots.length;i++){const b=bots[i],ex=o.x-b.x,ey=o.y-b.y;if(ex*ex+ey*ey<FUEL_BUMPERS[i].wake2){near=true;break;}}
       // fuel asleep on top of other fuel takes one step every 0.3 s to check it is still held up (the fuel under it may be gone)
-      if(!near&&!(stk&&o.sl>0.5)){GL.push(o);continue;}if(stk&&o.sl>0.5)o.sl=0.21;}}else o.sl=0;
+      if(!near&&!(stk&&o.sl>0.5)){GL[gln++]=o;continue;}if(stk&&o.sl>0.5)o.sl=0.21;}}else o.sl=0;
     if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     // on a bump slope a rolling ball speeds up / slows at 5/7 g sin(slope), spin and all
     if(!hasHz){hz=bumpAt(o.x,o.y);hasHz=true;}if(hz>0.002){const g=bumpGradInto(o.x,o.y,BUMP_G),ax=GRAV*0.71*g[0]*dt,ay=GRAV*0.71*g[1]*dt;o.vx-=ax;o.vy-=ay;o.rvx=(o.rvx||0)-ax;o.rvy=(o.rvy||0)-ay;}
@@ -3688,15 +3689,16 @@ function stepBallsRebuilt(dt0,full){
     const wallDirty=wallHit||o.x!==wallX||o.y!==wallY;
     if(wallDirty&&!cor&&!o.wg&&fuelInWall(o,sd))o.wg=1;
     if(wallDirty&&floorWalls(o,cor,sd,FUEL_WALL_GIVE)){PINNED.push(o);for(let i=0;i<bots.length;i++){const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r&&r.pen>PIN_SQ)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
-    if(o.z>hz+BALL_R+FUEL_STACK_Z){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}GL.push(o);
+    if(o.z>hz+BALL_R+FUEL_STACK_Z){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}GL[gln++]=o;
   }
+  if(full)GL.length=gln;   // GL refilled in place: length=0 dropped its backing store every step
   if(full){const n=GL.length;fuelGrid(n);GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];
     if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
     let separated=false;
-    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;separated=false;
-      for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK.push(p);}
+    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);separated=false;
+      let na=0;for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>0.4)){GWAKE[p]=1;GAWK[na++]=p;}GAWK.length=na;
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
           for(let q=GSTART[nk];q<b1;q++){if(q===p||GWAKE[q]&&q<p)continue;const c=GL[GORD[q]];

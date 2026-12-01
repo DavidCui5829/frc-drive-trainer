@@ -51,7 +51,7 @@ for(const n of [0,1,2,4,40,456,1400,0,8,456])for(let trial=0;trial<6;trial++){
 const section=(from,to)=>source.slice(source.indexOf(from),source.indexOf(to,source.indexOf(from)));
 const gridContext=vm.createContext({assert,random});
 vm.runInContext(`
-const BALL_R=.075,L=16.54,W=8.07,FMAP={NX:840,NY:420,RES:.02};
+const BALL_R=.075,L=16.54,W=8.07,FMAP={NX:840,NY:420,RES:.02},FGX=16.67,FGY=8.235;   // REBUILT grid origin (sim: FGX/FGY)
 ${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
 ${section('function gridAt(','// A swept intake point')}
 ${globals}

@@ -357,7 +357,67 @@ Not done, and why:
   restore turns player and its modules into dictionaries as well (V8 %HasFastProperties, measured after simLoad), so
   every step after a rollback restore writes them the slow way. Fixing either touches the state layout and the rollback code.
 - tests/collisionhotpath.test.mjs and tests/fuelgrid.test.mjs fail on 82bc37d itself (their extracted code needs FGX /
-  CADF, added on this branch); not changed here.
+  CADF, added on this branch); not changed here (fixed in P45).
+
+## REBUILT fuel CPU (2026-11-30)
+
+Coordinator, after P8-P12 (merged at 5ebe5e1): the REBUILT fuel step (stepBallsRebuilt) is the largest sim cost left.
+Same rule: allocation, hidden-class and loop changes only, the same arithmetic in the same order, the same snapshot keys.
+
+What it is (measured on 5ebe5e1, scratch probes with V8 natives, not shipped):
+- stepBallsRebuilt is optimized (TurboFan, %GetOptimizationStatus), not running from baseline as noted above. It still
+  allocated ~35-50 KB per 250 Hz full step with every floor fuel asleep: about 100 bytes per resting fuel. The cause is
+  hidden classes, not the interpreter: every number read or written through a property access that sees mixed or too many
+  fuel layouts is boxed.
+- Fuel spawned as `{x,y,z,...,st}` shared V8's transition tree with every other 10-key literal that starts x, y, z; one of
+  those stores a non-number there, so z (and in some page loads y) were tagged fields: every z/y write of every fuel
+  allocated a new number (11-20 bytes per store, measured per field).
+- With only never-touched fuel on the field (human player throws off) the fuel step allocates 2.5 MB per simulated second;
+  with 3-5 fuel that were thrown / scored / dumped lying among them, 9-11 MB/s and ~2x the time. Those fuel carry the extra
+  keys of their history (al, shot, hp, kd, lift, from, inHub, hubIn, t, hubT, hubP, hubHide, hubF, ctlBy, ctlT, ctlF ...),
+  so their layouts differ from the 400 untouched ones, and every access site in the loop turns polymorphic / megamorphic.
+
+| # | Change | Bit-identical? |
+|---|---|---|
+| P40 | Fuel object literals start with `st` (spawn floor / store, preload feed / held): the same keys and values in another insertion order, so fuel gets its own V8 layouts and x, y, z stay unboxed double fields. Snapshots sort keys (NetState pack / checksum) and simClone copies whatever order it finds, so checkpoints, the desync checksum and the wire are unchanged (checked: checkpoint checksums every 2 s equal between the builds). | Yes |
+| P41 | GL (floor fuel list), GACTIVE (occupied grid cells) and GAWK (awake fuel per pass) refilled by index and trimmed to their final length, instead of `length=0` + push (`length=0` drops the backing store, so each full step re-grew them). Contents and lengths at the end of each step are the same. | Yes |
+| P42 | stepHP: the chute loop indexed (was forEach with a closure) and hpLoc's mirror written out for the chute slots and the robot check (no [x, y] array per chute fuel per step; `red ? L-x : x` is hpLoc's own expression). | Yes |
+| P43 | stepAir and inHubBox loop over RB.hubs by index (no iterator in baseline code). | Yes |
+| P44 | A fuel falling asleep sets rvx before rvy (`o.rvx=0;o.rvy=0`, was `o.rvx=o.rvy=0`, which adds rvy first), the order fuelCarpet and the bump slope use: one layout for resting fuel instead of two. Same values. | Yes |
+| P45 | tests/fuelgrid.test.mjs and tests/collisionhotpath.test.mjs: the extracted code's contexts define FGX / FGY (REBUILT grid origin) and CADF, so both run again (they failed on 82bc37d and 5ebe5e1). | Test only |
+
+Checked bit for bit: a scratch A/B (two scripted 20-24 s REBUILT runs, 5829: the start-pose circle with intake held, and
+from (5.6, 4.0) intaking to 55 held, human-player throws scoring, a simSave/simLoad every 4 s) gave the same hash of every
+robot number every 0.1 s and every fuel field at the end, and the same NetState.checksum of the rollback checkpoint every
+2 s, on 5ebe5e1 and on this change. perfparity, reef_parity, determinism, replay, lbreplay, netmathdeterminism, netroomstate,
+netrollbackroom, netrollbackserver and the fuel / shooter / net tests pass (netbumperwire fails the same way on 5ebe5e1;
+trenchjam9128 failed once on a seed-dependent median, 30.4 > 30 m/s2, then passed twice; it passes and fails on 5ebe5e1 by
+seed as well, its page seeds simRandom from an unpatched Math.random).
+
+Before / after: tests/perf_profile.mjs --only=rebuilt (installed Chrome, AMD GPU, 8 s window), 5ebe5e1 and this change
+alternated three times each, medians. CPU ms per frame on this machine, not FPS claims (fps is what the tool measured).
+
+| Scene | fps | work ms | physics | collisions | pieces | superstructure | simOther | gc | render | alloc KB/f |
+|---|---|---|---|---|---|---|---|---|---|---|
+| REBUILT 5829 High | 36.1 -> 36.7 | 17.18 -> 16.78 | 1.75 -> 1.88 | 1.37 -> 1.32 | 3.39 -> 3.02 | 1.19 -> 1.19 | 0.72 -> 0.68 | 0.43 -> 0.43 | 6.72 -> 6.86 | 710 -> 620 |
+| REBUILT 5829 Low | 35.0 -> 37.1 | 16.55 -> 15.59 | 1.82 -> 1.74 | 1.37 -> 1.36 | 3.68 -> 2.92 | 1.19 -> 1.14 | 0.74 -> 0.70 | 0.49 -> 0.36 | 5.82 -> 5.75 | 678 -> 586 |
+
+Sim only (scratch probe, no drawing, 5829 circle with intake held, sampling heap profiler): fuelGrid's ~1.6 MB and stepHP's
+~1.0 MB of allocation per simulated second are gone; stepBallsRebuilt itself still allocates ~8 MB per simulated second
+(~150 KB a frame in perf_profile), the polymorphism described above. tests/perf.mjs (SwiftShader) shows no difference
+beyond its noise: single 554 (5ebe5e1) vs 619 / 566 ms per simulated second, balls part 151 vs 190 / 157, split 276 vs
+254 / 268.
+
+Not done, and why:
+- One fuel layout from spawn (every key a fuel can ever get, present from the start) would make the loop monomorphic and
+  remove most of what is left (the 2.5 vs 9-11 MB/s above), but it adds keys to every fuel in every checkpoint: the
+  rollback checkpoint, its checksum and NetState.pack change (old and new pages could no longer share a room; NET_V would
+  have to change). Deleting the history keys when fuel lands changes them the same way. Left for an owner decision.
+- RS is a dictionary object on a fresh page (93 keys, %HasFastProperties false, no simLoad involved): keys added by keyed
+  stores count against V8's 12-key soft limit. Making it fast means creating it with its full key set (a snapshot key
+  change) or prototype tricks; not done.
+- limitIntakeMotion's armSweepDepth (P8) is still the largest single sim function in the 5829 circle (~16 % of sim CPU);
+  P8 owns it.
 
 ## Field
 
