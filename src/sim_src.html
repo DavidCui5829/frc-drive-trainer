@@ -5251,7 +5251,7 @@ function updateBroadcast(dt){
   // fixed wide shot from high above the scoring-table side: blue on the left, red on the right
   bcam.position.copy(fp(L/2,-6.4,7.2));bcam.lookAt(fp(L/2,W/2+0.35,0.0));
   drawOverlay();
-  const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(screenRT);fuelView(bcam);renderer.render(scene,bcam);
+  const au=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(screenRT);fuelView(bcam);{const lw=lodSwap(bcam);try{renderer.render(scene,bcam);}finally{lodRestore(lw);}}
   const ac=renderer.autoClear;renderer.autoClear=false;renderer.clearDepth();renderer.render(ovScene,ovCam);renderer.autoClear=ac;
   renderer.setRenderTarget(null);renderer.shadowMap.autoUpdate=au;}
 // overhead truss with light cans
@@ -5824,19 +5824,54 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
    (22 m over 2,048), so the shadow looks the same. The copy is a child of the mesh (it moves with every mechanism) on the
    shadow-only layer that only the sun's shadow camera draws (as the fuel's); the full mesh still receives shadows. */
 const SHADOW_CELL=0.015,SHADOW_MAT=new THREE.MeshBasicMaterial({color:0}),SHADOW_COPIES=new WeakMap();
+/* Lighter robot copies (2026-12-02, the owner asked for them): robots were most of the graphics work (5829 316k triangles,
+   9995 302k; even Potato drew all of it). Each robot mesh over LOD_MIN triangles gets a copy with its corners snapped
+   together on a grid (as the shadow copies, keeping both faces of thin parts) and flat normals, made once per geometry when
+   the robot is built (imports included, nothing to download): 1 cm, drawn at Low and for a robot more than LOD_FAR from
+   the camera (1 cm there is under half a pixel at 1080p), and 2.5 cm, drawn at Potato and beyond LOD_FAR2 (under a pixel
+   there). Measured on 5829: 283k triangles full, 164k at 1 cm. Only for the draw: the
+   full geometry is put back right after each render, so everything that reads a robot's mesh (the hood against the trench,
+   outlines, previews) keeps the full shape, and physics never sees the copy */
+const LOD_CELLS=[0.01,0.025],LOD_FAR=5.5,LOD_FAR2=10,LOD_MIN=1500,LOD_GEOMS=new WeakMap();
+// a geometry's copies [1 cm, 2.5 cm] (each null where it would save under 30 %), made once
+function lodGeometry(g){let c=LOD_GEOMS.get(g);if(c!==undefined)return c;c=[null,null];
+  const n=g.index?g.index.count/3:g.attributes.position.count/3;
+  if(n>=LOD_MIN)for(let k=0;k<LOD_CELLS.length;k++){const C=clusterGeometry(g,LOD_CELLS[k],true),m=C.index.count/3;if(m<0.7*n){const N=C.toNonIndexed();N.computeVertexNormals();N.computeBoundingSphere();c[k]=N;}C.dispose();}
+  if(!c[0]&&!c[1])c=null;else if(!c[1])c[1]=c[0];LOD_GEOMS.set(g,c);return c;}
+function lodList(root){let L=root.userData.lodList;if(L)return L;L=[];
+  root.traverse(o=>{if(!o.isMesh||o.userData.shadowProxy||!o.geometry?.attributes?.position||Array.isArray(o.material)||o.material.map||o.material.transparent)return;const l=lodGeometry(o.geometry);if(l)L.push([o,o.geometry,l]);});return root.userData.lodList=L;}
+/* made in idle time, one mesh at a time (120-140 ms for a whole 5829 or 9995 here: a robot joining a room mid-match would have
+   frozen a frame); the full meshes are drawn until a robot's copies are all made */
+function robotRootDone(root){root.userData.robotRoot=true;const gs=new Set();
+  root.traverse(o=>{if(o.isMesh&&!o.userData.shadowProxy&&o.geometry?.attributes?.position&&!Array.isArray(o.material)&&!o.material.map&&!o.material.transparent&&!LOD_GEOMS.has(o.geometry))gs.add(o.geometry);});
+  const todo=[...gs],idle=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:100}):f=>setTimeout(()=>f({timeRemaining:()=>8}),30);
+  // up to 6 ms of work a turn (a forced turn reports no idle time left; the hundreds of small meshes cost almost nothing each)
+  const work=dl=>{const t0=performance.now();try{do{const g=todo.pop();if(!g)break;lodGeometry(g);}while(todo.length&&(performance.now()-t0<6||dl.timeRemaining()>4));}catch(e){todo.length=0;}
+    if(todo.length)idle(work);else{try{lodList(root);}catch(e){root.userData.lodList=[];}}};
+  idle(work);return root;}
+// the lighter copies in for one draw from this camera; lodRestore puts the full ones back
+function lodSwap(cam){const out=[];if(!cam)return out;
+  for(const r of scene.children){if(!r.userData.robotRoot||!r.visible)continue;const d=cam.position.distanceTo(r.position),
+      k=GFXL==='potato'||d>LOD_FAR2?1:GFXL==='low'||d>LOD_FAR?0:-1;if(k<0)continue;
+    const L=r.userData.lodList;if(!L)continue;for(const e of L){const g=e[2][k];if(g){e[0].geometry=g;out.push(e);}}}return out;}   // copies not made yet: the full meshes
+function lodRestore(sw){for(const e of sw)e[0].geometry=e[1];}
 // a geometry's shadow copy on a grid of the given cell, made once (the same module or part appears in several robots)
 function shadowCopy(g,cell){let m=SHADOW_COPIES.get(g);if(!m)SHADOW_COPIES.set(g,m=new Map());const k=cell.toPrecision(6);let c=m.get(k);if(c===undefined){c=clusterGeometry(g,cell);m.set(k,c);}return c;}
-function clusterGeometry(g,cell){const pa=g.attributes.position,dq=deqOf(pa),n=pa.count,map=new Map(),cid=new Int32Array(n),sum=[];
+function clusterGeometry(g,cell,bothFaces=false){const pa=g.attributes.position,dq=deqOf(pa),n=pa.count,map=new Map(),cid=new Int32Array(n),sum=[];
   // (2026-11-27) a cell as one number, not text (half the time; the same clusters in the same order): each index within
   // +-65536, so the key is at most 2^51 and exact; a mesh larger than that keeps the text key
   let big=false;for(let i=0;i<n&&!big;i++){if(Math.abs(pa.getX(i)/dq/cell)>=65535||Math.abs(pa.getY(i)/dq/cell)>=65535||Math.abs(pa.getZ(i)/dq/cell)>=65535)big=true;}
+  const ca=bothFaces?g.attributes.color:null,maps=ca?new Map():null,ccol=ca?[]:null;
   for(let i=0;i<n;i++){const x=pa.getX(i)/dq,y=pa.getY(i)/dq,z=pa.getZ(i)/dq,ix=Math.floor(x/cell),iy=Math.floor(y/cell),iz=Math.floor(z/cell),k=big?ix+','+iy+','+iz:((ix+65536)*131072+(iy+65536))*131072+(iz+65536);
-    let c=map.get(k);if(c===undefined){c=sum.length/4;map.set(k,c);sum.push(0,0,0,0);}cid[i]=c;sum[c*4]+=x;sum[c*4+1]+=y;sum[c*4+2]+=z;sum[c*4+3]++;}
+    let M=map;if(ca){const r=ca.getX(i),gg=ca.getY(i),bb=ca.getZ(i),ck=Math.round(r*1023)*1048576+Math.round(gg*1023)*1024+Math.round(bb*1023);M=maps.get(ck);if(!M){M=new Map();M.rgb=[r,gg,bb];maps.set(ck,M);}}
+    let c=M.get(k);if(c===undefined){c=sum.length/4;M.set(k,c);sum.push(0,0,0,0);if(ca)ccol.push(M.rgb);}cid[i]=c;sum[c*4]+=x;sum[c*4+1]+=y;sum[c*4+2]+=z;sum[c*4+3]++;}
   const I=g.index?g.index.array:null,nt=I?I.length/3:n/3,out=[],seen=new Set();
   for(let t=0;t<nt;t++){const a=cid[I?I[3*t]:3*t],b=cid[I?I[3*t+1]:3*t+1],c=cid[I?I[3*t+2]:3*t+2];if(a===b||b===c||a===c)continue;
-    const lo=Math.min(a,b,c),hi=Math.max(a,b,c),key=lo*4294967296+hi*65536+(a+b+c-lo-hi);if(seen.has(key))continue;seen.add(key);out.push(a,b,c);}
+    const lo=Math.min(a,b,c),hi=Math.max(a,b,c);let key=lo*4294967296+hi*65536+(a+b+c-lo-hi);if(bothFaces){const s1=lo===a?b:lo===b?c:a;key=key*2+(s1===hi?1:0);}if(seen.has(key))continue;seen.add(key);out.push(a,b,c);}   // bothFaces: the winding counts (a plate's two faces stay two)
   const nc=sum.length/4,pos=new Float32Array(nc*3);for(let c=0;c<nc;c++){const w=sum[c*4+3];pos[c*3]=sum[c*4]/w;pos[c*3+1]=sum[c*4+1]/w;pos[c*3+2]=sum[c*4+2]/w;}
-  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setIndex(new THREE.BufferAttribute(nc>65535?new Uint32Array(out):new Uint16Array(out),1));G.computeBoundingSphere();return G;}
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  if(ca){const col=new Float32Array(nc*3);for(let c=0;c<nc;c++){const q=ccol[c];col[c*3]=q[0];col[c*3+1]=q[1];col[c*3+2]=q[2];}G.setAttribute('color',new THREE.BufferAttribute(col,3));}
+  G.setIndex(new THREE.BufferAttribute(nc>65535?new Uint32Array(out):new Uint16Array(out),1));G.computeBoundingSphere();return G;}
 function robotShadowProxies(root,style){style=style||(SPLIT?SPLIT.c[0].S:S).robotShadow||'block';root.updateMatrixWorld(true);
   const list=[],proxies=[];root.traverse(o=>{if(!o.isMesh)return;if(o.userData.shadowProxy){proxies.push(o);return;}if((o.castShadow||o.userData.shadowSource)&&o.geometry?.attributes.position){o.userData.shadowSource=true;const g=o.geometry;list.push([o,g.index?g.index.count/3:g.attributes.position.count/3]);}});
   const ready=proxies.some(o=>o.userData.shadowKind===style);let before=0,after=0;
@@ -6212,7 +6247,7 @@ function addElectronics(grp,y0,yF,fh){
 }
 let CAD=null;
 function buildRobotMesh(bot,colorMat,label){
-  if(bot.isPlayer&&!robotUsesCad(RP)&&ROBOT3D&&MODS3D){const model=buildRealRobot(bot,colorMat,label);window.__shadowR=robotShadowProxies(model);return model;}
+  if(bot.isPlayer&&!robotUsesCad(RP)&&ROBOT3D&&MODS3D){const model=buildRealRobot(bot,colorMat,label);window.__shadowR=robotShadowProxies(model);return robotRootDone(model);}
   const grp=new THREE.Group();
   const useCad=!!(CAD&&bot.isPlayer&&robotUsesCad(RP));
   const fh=S.frameIn*IN/2, bh=bot.hx;
@@ -6263,7 +6298,7 @@ function buildRobotMesh(bot,colorMat,label){
   // front marker (on the pan, between the front modules)
   const fm=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.14,3).rotateZ(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x34d399}));fm.scale.set(1,0.12,1);fm.position.set(fh-0.085,panTop+0.004,0);fm.visible=S.frontMark;grp.add(fm);grp.userData.front=fm;
   grp.userData.mods=modGroups;
-  window.__shadowR=robotShadowProxies(grp);return grp;
+  window.__shadowR=robotShadowProxies(grp);return robotRootDone(grp);
 }
 let playerMesh=null, defenderMesh=null;
 function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
@@ -7352,7 +7387,7 @@ function pauseKeep(){if(!(pmOpen&&paused)||!LD.done){PZ.dirty=true;return false;
   put(cv.width);put(cv.height);if(ch){PZ.same=0;return false;}return ++PZ.same>3;}   // a few more frames after a change: shadows update every other frame
 function drawSkip(){return !REP.vg&&(menuCovers()||pauseKeep());}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)PZ.dirty=true;});   // back in a tab: the kept picture is drawn again
-function renderMain(){if(drawSkip())return;fuelView(camera);if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);QUAL.drew=true;}
+function renderMain(){if(drawSkip())return;fuelView(camera);const lw=lodSwap(camera);try{if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}finally{lodRestore(lw);}QUAL.drew=true;}
 
 /* ---------------- local splitscreen: two drivers, one screen ----------------
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
@@ -7419,7 +7454,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the
   if(tick%4===0)for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)if(!C[i].ghost&&!C[j].ghost)collideBots(C[i].player,C[j].player);  // every pair of drivers
   if(tick%8===0&&balls.length&&FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full){for(const c of C){if(c.ghost)continue;useCtx(c);stepHopper(0.004);}useCtx(A);}}}
 function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2),skip=drawSkip();renderer.setScissorTest(true);
-  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);if(skip)return;renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);renderer.render(scene,camera);});
+  SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);if(skip)return;renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);const lw=lodSwap(camera);try{renderer.render(scene,camera);}finally{lodRestore(lw);}});
   useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);if(!skip)QUAL.drew=true;}
 /* ---------------- online multiplayer: one driver hosts, the others join with a room code ----------------
    WebRTC data channels through PeerJS (its public signalling server and default STUN/TURN; nothing for us to run).
