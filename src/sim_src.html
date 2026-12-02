@@ -913,7 +913,7 @@ const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentr
 const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined&&(!network||k!=='ppAuto')).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
 const DEFAULTS={gfx:'auto',fpsCap:0,hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'rebuilt',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
-  speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'squared',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
+  speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'linear',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
@@ -928,6 +928,11 @@ try{const raw=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(raw.
 if(!S._set3){for(const k of ['net','brownout','hpThrow','ballCount','matchAudio','stickCurve','aimAssist','eye','headTrack','teleDetail','foulToast','nameTags','frontMark','batDrain'])S[k]=DEFAULTS[k];S._set3=1;}
 S.hudTools=S.hudInfo=S.hudTele=S.hud==='full';
 if(!S._set2){for(const k of ['netPresent','netSnapCorr','netRollback','netRoomRollback','seeThru'])S[k]=DEFAULTS[k];S.netStats=!!S.perfStats;S._set2=1;}   // 2026-11-17: rollback became the default once for everyone; turning it off afterwards sticks
+/* 2026-12-02: the stick response is linear, as the team's YAGSL code drives (SwerveInputStream: a 10 % deadband, no cube on
+   either axis; awtybots/Offseason-Kraken RobotContainer). It was squared (AdvantageKit's template), so half stick turned at a
+   fifth of full rate (2.4 rad/s on 5829 instead of 5.6) and the owner found turning slower than the real robot. The choice is
+   not in Settings (fixed at its default since 2026-11-17), so stored settings take the new default once */
+if(!S._set4){S.stickCurve=DEFAULTS.stickCurve;S._set4=1;}
 if(S.rumble===false&&S.rumbleStr==null)S.rumbleStr=0;delete S.tallCAD;   // the old 9995 CAD-height option is gone
 if(S._am!==1){if(S.autoMode==='shoot')S.autoMode='drive';S._am=1;}   // AUTO default is now 'I drive' (everyone had the old default saved)
 if(S.autoMode!=='drive'&&S.autoMode!=='pp')S.autoMode='drive';
@@ -4914,11 +4919,11 @@ function robotPeriodic(){
 }
 /* The robot code's joystick drive, as most FRC teams write it (WPILib MathUtil.applyDeadband on the stick's distance from
    centre, AdvantageKit's DriveCommands.joystickDrive): a round deadzone rescaled so speed starts at 0 at its edge, the
-   stick's direction kept exactly, then the response curve on that distance (squared by default: fine control low, full
-   speed at full stick). The old per-axis deadzone (YAGSL) snapped the direction to the axes, up to 11 degrees off at half
+   stick's direction kept exactly, then the response curve on that distance (linear by default, as the team's YAGSL
+   SwerveInputStream; squared and cubic give finer control low, full speed at full stick either way). The old per-axis deadzone (YAGSL) snapped the direction to the axes, up to 11 degrees off at half
    stick, and orbits came out as octagons. Rotation: the same deadzone and curve on its own axis. A stick past its gate
    (keyboard diagonals) counts as full. slow: output scale (slow mode halves speed, not the stick). */
-function teleopShape(lx,ly,rx,slow){const d=clamp((S.deadband??10)/100,0,0.5),p=S.stickCurve==='linear'?1:S.stickCurve==='cubic'?3:2,k0=slow??1;
+function teleopShape(lx,ly,rx,slow){const d=clamp((S.deadband??10)/100,0,0.5),p=S.stickCurve==='squared'?2:S.stickCurve==='cubic'?3:1,k0=slow??1;
   const db=v=>{const a=Math.abs(v);return a<=d?0:Math.sign(v)*Math.min(1,(a-d)/(1-d));};
   const pw=v=>p===1?v:p===2?v*v:v*v*v;   // products, not Math.pow: the same bits in every browser (a rollback room re-simulates this)
   const m=Math.hypot(lx,ly),o={lx:0,ly:0,rx:0};

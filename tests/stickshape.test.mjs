@@ -20,6 +20,6 @@ for(const c of [lin,sq,cub]){near(Math.hypot(shape(c,1,0,0).lx,0),1);const d=sha
 near(shape(sq,0,0,-0.5).rx,-(u*u));near(shape(lin,0,0,1).rx,1);assert.equal(shape(sq,0,0,0.08).rx,0);
 // slow mode halves the output, not the stick
 near(Math.hypot(...Object.values(shape(sq,0,1,0,0.5)).slice(0,2)),0.5);near(shape(sq,0,0,1,0.5).rx,0.5);
-// default (no setting saved yet) is squared with a 10% deadzone
-near(Math.hypot(...Object.values(shape({},0,0.5,0)).slice(0,2)),u*u);
+// default (no setting saved yet) is linear with a 10% deadzone, as the team's YAGSL code (2026-12-02; it was squared)
+near(Math.hypot(...Object.values(shape({},0,0.5,0)).slice(0,2)),u);near(shape({},0,0,0.5).rx,u);
 console.log('PASS teleop stick shaping: round rescaled deadzone, direction kept, linear/squared/cubic, gate, slow mode');
