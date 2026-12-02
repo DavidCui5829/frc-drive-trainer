@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-12-01",
+  "title": "Faster, same game",
+  "items": [
+   "REBUILT runs noticeably smoother: on our test laptop the simulation now uses about 40% less processor time per frame, and it makes about a third of the memory garbage, so there are fewer hitches.",
+   "Loading no longer freezes the page: the graphics warm up in the background while the loading bar moves, and REBUILT is ready to play sooner.",
+   "Fewer separate things to draw on both fields and robots (about 55 fewer per frame), and REEFSCAPE with 9128 near a wall costs less too.",
+   "Nothing about how the robots, game pieces or graphics behave has changed: every physics result is checked to be exactly the same as before."
+  ]
+ },
+ {
   "date": "2026-11-29",
   "title": "Auto-align sides, solid robots, cleaner placing",
   "items": [
