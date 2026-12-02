@@ -3014,6 +3014,14 @@ function shotModeH(b){const cx=ax(b.x),line=ferryLine(),m=RS.zoneM;let z=cx>=lin
 function ferryTarget(px,py){const red=S.alliance==='red';const pts=red?[[14.3,6],[14.3,2]]:[[2.1,2],[2.1,6]];let bi=0,bd=1e9;pts.forEach((p,i)=>{const d=Math.hypot(p[0]-px,p[1]-py);if(d<bd){bd=d;bi=i;}});
   // keep the current ferry spot unless the other one is clearly closer (no flip-flop on the field centre line)
   const ci=RS.ferryI;if(ci===0||ci===1){const dc=Math.hypot(pts[ci][0]-px,pts[ci][1]-py);if(dc<bd+0.5)bi=ci;}RS.ferryI=bi;return {x:pts[bi][0],y:pts[bi][1]};}
+// would the hood, raised to deg, reach the trench roof before it could fold down? The robot's pose is carried along its
+// present velocity and turn for the fold's time (at HOOD_TUCK_RATE) plus 0.15 s, in 50 ms steps; hoodDepth tests the hood's
+// own shape (any robot's, an import's too) against the trench roof. Within 4 cm counts. The target angle, not the present
+// one, is tested, so a folded hood stays down until the robot is clear (no flicker under the bar)
+const HOOD_TUCK_RATE=240;   // degrees a second: hoods fold quickly for the trench
+function hoodTrenchAhead(b,deg){const SH=RP.shot;if(!FMAP.sdfTr||!b.isPlayer||!(deg>SH.hoodMin+(SH.hoodTol||0.5)))return false;
+  const look=(Math.max(deg,RS.hoodDeg)-SH.hoodMin)/HOOD_TUCK_RATE+0.15,p={x:0,y:0,th:0},w=b.w||0;
+  for(let t=0;t<=look+1e-9;t+=0.05){p.x=b.x+b.vx*t;p.y=b.y+b.vy*t;p.th=b.th+w*t;if(hoodDepth(p,deg)<0.04)return true;}return false;}
 function nearTrench(b,look){const SH=RP.shot;for(let t=0;t<=look+1e-9;t+=0.05){const x=b.x+b.vx*t,y=b.y+b.vy*t;const inX=Math.abs(x-RB.hubs[0].x)<=SH.trenchHX||Math.abs(x-RB.hubs[1].x)<=SH.trenchHX;const inY=y<=SH.trenchY||y>=W-SH.trenchY;if(inX&&inY)return true;}return false;}
 // launch speed for a fixed exit angle, solved with the sim's drag so the fuel drops in at the target height (cached per angle)
 const SHOTTAB={};
@@ -3306,11 +3314,15 @@ function stepShooter(dt){
   // 5829: no trench lock while shooting (its code defines TRENCH_BUFFER_M 0.8 and TRENCH_LOOKAHEAD_S 0.5 but never uses
   // them); the raised hood is the hard stop against the trench (see collideBotSDF).
   // 9995 keeps its team code's lock: it tucks within 0.6 m of the trench, with no lookahead (TRENCH_THRESHOLD).
-  const tucked=RP.kind==='dumper'?false:nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
+  // Every robot, imports included (the owner, 2026-12-02: hoods fold fast and in time, from now on and for future imports):
+  // a hood that, raised to where it is going, would reach the trench roof within the time it takes to fold back down (at
+  // HOOD_TUCK_RATE, plus 0.15 s) at the robot's present motion folds now. It was a hard stop: 5829's hood (no lock in its
+  // code) hit the bar at speed while shooting, and 9995's 0.6 m lock without lookahead folded too late at full speed.
+  const tucked=hoodTrenchAhead(b,hoodT)||RP.kind!=='dumper'&&nearTrench(b,SH.trenchLook);if(tucked)hoodT=SH.hoodMin;
   if(!RS.shoot){rpmT=0;hoodT=SH.hoodMin;}
   // the trench roof stops the hood, not the robot: a hood that would rise into the roof holds (one already in it is
   // pushed down), so pressing shoot half under the trench never shoves the robot out sideways
-  {const hr=hoodRateOf(SH),step=clamp(hoodT-RS.hoodDeg,-hr*dt,hr*dt);let blocked=false;
+  {const hr=tucked?Math.max(hoodRateOf(SH),HOOD_TUCK_RATE):hoodRateOf(SH),step=clamp(hoodT-RS.hoodDeg,-hr*dt,hr*dt);let blocked=false;
     // the trench bar stops the hood from rising into it; a raised hood pressed against the bar (driven or shoved into it)
     // holds where it is: it is a hard stop and does not fold down to let the robot under
     if(FMAP.sdfTr&&b.isPlayer&&step!==0&&hoodDepth(b,RS.hoodDeg+step)<Math.min(-0.002,hoodDepth(b,RS.hoodDeg)))blocked=true;
