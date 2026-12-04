@@ -89,5 +89,13 @@ html[data-game=reefscape] #loader .ld-word{font-size:clamp(48px,7.4vw,92px)}
   html[data-game=reefscape] #loader .ld-word{font-size:48px}
   #loader .loader-progress{margin-top:16px;padding-top:16px}
 }
+/* The menu while loading (P61): once the menu works, the loading screen shrinks to this strip at the bottom of the page
+   (the same step text and real progress bar) and lets the menu be used; it never takes clicks. */
+#loader.dock{inset:auto auto 24px 50%;transform:translateX(-50%);width:min(360px,calc(100vw - 32px));padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(25,26,29,.94);box-shadow:0 8px 32px rgba(0,0,0,.35);pointer-events:none}
+#loader.dock :is(.loader-header,.loader-footer,.ld-word,.loader-progress>span){display:none}
+#loader.dock .ld-in{width:100%;transform:none}
+#loader.dock .loader-progress{margin:0;padding:0;border:0}
+#loader.dock .ld-txt{font-size:14px}
+#loader.dock .ld-bar{height:4px;margin-top:8px}
 @media(prefers-reduced-motion:reduce){#loader,#loader *{animation:none!important;transition:none!important}}
 @media(forced-colors:active){#loader{background:Canvas;color:CanvasText}#loader .ld-word :is(.o,.f),#loader .ld-txt,#loader .loader-progress>span,#loader .loader-footer,#loader .loader-header>span,#loader .loader-header .product-name{color:CanvasText}#loader .ld-bar{border:1px solid CanvasText;background:Canvas}#loader .ld-bar i{background:Highlight}}

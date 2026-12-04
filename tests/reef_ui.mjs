@@ -151,6 +151,9 @@ for (const vp of [{ width: 375, height: 812 }, { width: 1440, height: 900 }]) {
     const o = document.querySelector('#loader .ld-word .o'), box = document.querySelector('#loader .ld-in'); if (!o || !box) return null;
     // .o is an inline span (its scrollWidth is always 0): measure its box, and the block .ld-word's overflow width
     const w = document.querySelector('#loader .ld-word');
+    // the full loader is measured: once the menu works it docks into a strip without the word (P61), and comes back whole
+    // when play is started before loading is done
+    document.getElementById('loader').classList.remove('dock');
     return { word: Math.ceil(Math.max(o.getBoundingClientRect().width, w ? w.scrollWidth : 0)), box: box.clientWidth, shown: !!o.getClientRects().length }; });
   perf.loaderFit[vp.width] = fit;
   ok(fit && fit.shown && fit.word > 0 && fit.word <= fit.box, `REEFSCAPE loader word fits at ${vp.width}x${vp.height}: ` + JSON.stringify(fit));

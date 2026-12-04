@@ -56,13 +56,14 @@ for _k, _f, _mt in [('field_reef', 'field_reef.glb', 'model/gltf-binary'), ('fie
 if os.path.exists(os.path.join(A, 'logo.png')):
     # Use the authentic green/gold artwork supplied by AwtyBots.
     FILES['logo'] = ('logo.png', 'image/png')
-FILES['menu_font'] = ('poppins-regular.ttf', 'font/ttf')
-FILES['menu_font_medium'] = ('poppins-medium.ttf', 'font/ttf')
-FILES['menu_font_semibold'] = ('poppins-semibold.ttf', 'font/ttf')
-FILES['menu_font_bold'] = ('poppins-bold.ttf', 'font/ttf')
+# menu fonts: lossless WOFF2 of the .ttf beside them (tools/woff2.mjs; tests/fonts_woff2.mjs checks they draw the same pixels)
+FILES['menu_font'] = ('poppins-regular.woff2', 'font/woff2')
+FILES['menu_font_medium'] = ('poppins-medium.woff2', 'font/woff2')
+FILES['menu_font_semibold'] = ('poppins-semibold.woff2', 'font/woff2')
+FILES['menu_font_bold'] = ('poppins-bold.woff2', 'font/woff2')
 FILES['menu_font_license'] = ('poppins-OFL.txt', 'text/plain')
 FILES['third_party_notices'] = ('THIRD-PARTY-NOTICES.txt', 'text/plain')   # every open-source library and font the site ships, with its license (What's new -> Licenses)
-FILES['setup_font'] = ('inter.ttf', 'font/ttf')
+FILES['setup_font'] = ('inter.woff2', 'font/woff2')
 FILES['itkan_logo'] = ('itkan.svg', 'image/svg+xml')
 FILES['menu_field'] = ('menu-field.png', 'image/png')
 FILES['home_robot_5829'] = ('home-robot-5829.png', 'image/png')
@@ -174,7 +175,7 @@ _end = src.rindex('</script>') + len('</script>')
 EDITOR_JS = ''.join(open(os.path.join(ROOT, 'src', f), encoding='utf-8').read() for f in ('robot_cad.js', 'robot_editor.js', 'robot_room_browser.js'))
 BUILDER_GATE_JS = open(os.path.join(ROOT, 'src', 'robot-builder-gate.js'), encoding='utf-8').read()
 ROOM_ACCESS_JS = open(os.path.join(ROOT, 'src', 'room-access.js'), encoding='utf-8').read()
-src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>\n<script>\n(()=>{\n' + ROOM_ACCESS_JS + '\n})();\n</script>\n<script>\n(()=>{\n' + BUILDER_GATE_JS + '\n})();\n</script>' + src[_end:]
+src = src[:_end] + '\n<script>\n' + EDITOR_JS + '\n</script>\n<script>\n(()=>{\n' + ROOM_ACCESS_JS + '\n})();\n</script>\n<script>\n(()=>{\n' + BUILDER_GATE_JS + '\n})();\nwindow.__uiReady=1;   // the last of the page\'s scripts has run: the menu works (the loading screen may uncover it, P61)\n</script>' + src[_end:]
 # fuel layout + AprilTags come from the field build (field_m.json); convert CAD (centre origin) to field coords
 fj = json.load(open(os.path.join(A, 'field_m.json')))
 fuel = [[round(8.27 + p[0], 3), round(4.035 - p[1], 3)] for p in fj['fuel']]
@@ -224,6 +225,29 @@ emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(src_of(f), 'rb').rea
 # for the REEFSCAPE robots and a REEFSCAPE page for the REBUILT ones (Performance, 2026-11-26). Small entries stay inline.
 LAZY_JS = ('(function(A,K){K.forEach(function(k){var own=function(v){Object.defineProperty(A,k,{value:v,writable:true,configurable:true,enumerable:true});};'
            'Object.defineProperty(A,k,{configurable:true,enumerable:true,set:own,get:function(){var e=document.getElementById("asset-"+k),v=e?e.textContent:undefined;own(v);if(e&&e.parentNode)e.parentNode.removeChild(e);return v;}});});return A;})')
+# Hosted page: the files every page of a game asks for at start are requested from the first line of <head> (link rel=preload,
+# all at once), in parallel with the 2 MB page and three.js being downloaded and run. Without it, each was requested only
+# when the page's script reached it (after the whole page had been parsed and the scene built: 1.4-4.7 s in, P60), and the
+# robots' add-on models only after their main model. Each link matches the request the page makes later (as / crossorigin /
+# the same URL), so nothing is fetched twice; the page itself is unchanged. Single-file pages embed their files: no links.
+# (Splitting the models into a second batch after the page was measured on a 10 Mbit/s line: no gain, P60.)
+PRE_COMMON = ['menu_font', 'menu_font_medium', 'menu_font_semibold', 'menu_font_bold', 'setup_font', 'logo', 'itkan_logo', 'mk5n_mods', 'mk5n_base', 'faces']
+PRE_GAME = {'rebuilt': ['field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n', 'r5829', 'r5829_x', 'r9995', 'r9995_x', 'menu_field'],
+            'reefscape': ['field_reef', 'fieldmap_reef', 'fieldtop_reef', 'carpet', 'carpet_n', 'r2910_25', 'r9128_25', 'srpp_30in']}
+PRE_FIELD = {'field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n'}   # not on the REBUILT practice field (no CAD field)
+def pre_attrs(k):
+    f, mt = FILES[k]
+    if mt.startswith('font/'): return 'font', True, 'high'
+    if k in ('carpet', 'carpet_n', 'faces', 'srpp_30in'): return 'image', True, 'auto'   # three.js TextureLoader: <img crossorigin=anonymous>
+    if mt.startswith('image/') and k not in ('fieldmap', 'fieldtop', 'fieldmap_reef', 'fieldtop_reef'): return 'image', False, 'auto'   # plain <img>
+    return 'fetch', True, ('low' if os.path.getsize(src_of(f)) > 400000 else 'high')   # fetch(): the models and the collision-map PNGs
+def preload_js(urls):
+    ent = lambda ks: [[urls[k]] + list(pre_attrs(k)) + [1 if k in PRE_FIELD else 0] for k in ks if k in FILES]
+    data = {'c': ent(PRE_COMMON), 'rebuilt': ent(PRE_GAME['rebuilt']), 'reefscape': ent(PRE_GAME['reefscape'])}
+    return ('<script>(function(P){try{var d=document,g=d.documentElement.dataset.game==="reefscape"?"reefscape":"rebuilt",pr=false;'
+            'if(g==="rebuilt"){try{pr=JSON.parse(localStorage.getItem("drivetrainer5829")||"{}").field==="practice";}catch(e){}}'
+            'P.c.concat(P[g]).forEach(function(x){if(x[4]&&pr)return;var l=d.createElement("link");l.rel="preload";l.href=x[0];l.as=x[1];if(x[2])l.crossOrigin="anonymous";'
+            'if(x[3]!=="auto")l.setAttribute("fetchpriority",x[3]);d.head.appendChild(l);});}catch(e){}})(' + json.dumps(data, separators=(',', ':')) + ');</script>')
 def art_of(E):
     small = {k: v for k, v in E.items() if len(v) < 8192}
     big = [k for k in E if k not in small]
@@ -231,7 +255,7 @@ def art_of(E):
     blocks = ''.join('<script type="text/plain" id="asset-%s">%s</script>\n' % (k, E[k]) for k in big)
     js = 'window.ASSETS=' + LAZY_JS + '(' + json.dumps(small) + ',' + json.dumps(big) + ');'   # the whole object, getters included, in one assignment
     assert src.count('<script>window.ASSETS=__ASSETS__;') == 1
-    return src.replace('<script>window.ASSETS=__ASSETS__;', blocks + '<script>' + js + fielddata)
+    return src.replace('<!--__PRELOAD__-->\n', '').replace('<script>window.ASSETS=__ASSETS__;', blocks + '<script>' + js + fielddata)
 art = art_of(emb)
 open(os.path.join(DIST, 'standalone.html'), 'w', encoding='utf-8').write(art_of({k: v for k, v in emb.items() if k not in NO_ART}))
 open(os.path.join(DIST, 'index.html'), 'w', encoding='utf-8').write(wrap(art))
@@ -251,7 +275,7 @@ for f in sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))):   # the server
 urls = {k: 'assets/' + f for k, (f, mt) in FILES.items()}
 # build id: the hosted page carries it and compares it with version.json, so an open tab knows when a newer one is deployed
 import hashlib
-page = src.replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)
+page = src.replace('<!--__PRELOAD__-->', preload_js(urls)).replace('window.ASSETS=__ASSETS__;', 'window.ASSETS=' + json.dumps(urls) + ';' + fielddata)
 build = hashlib.sha1((page + ''.join(sorted(os.listdir(os.path.join(ROOT, 'deploy', 'api'))))).encode('utf-8')).hexdigest()[:12]
 open(os.path.join(vd, 'index.html'), 'w', encoding='utf-8').write(wrap(page.replace('window.ASSETS=', 'window.BUILD=' + json.dumps(build) + ';window.ASSETS=', 1)))
 open(os.path.join(vd, 'version.json'), 'w', encoding='utf-8').write(json.dumps({'build': build}))

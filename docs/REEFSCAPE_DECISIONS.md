@@ -419,6 +419,76 @@ Not done, and why:
 - limitIntakeMotion's armSweepDepth (P8) is still the largest single sim function in the 5829 circle (~16 % of sim CPU);
   P8 owns it.
 
+## Start-up loading (2026-12-04)
+
+Owner (luq): "make things load in parallel, frsim.com loads basically instantly". Rules: no feature, graphics or behaviour
+change, the simulation bit-identical, no new dependency or hosting cost, fonts self-hosted, the loader keeps real progress,
+standalone.html still works offline.
+
+What it was (measured on 487cb04 with tests/load_profile.mjs, hosted build over HTTP/2 + brotli with Vercel's cache
+headers, installed Chrome, this machine under load from other programs):
+- Every start-up file (fonts, logos, collision maps, carpet photos, field and robot models: ~5.5 MB) was requested only
+  when the page's script reached it: after the 2.3 MB page and three.js had been downloaded, parsed and run and the scene
+  built, 1.4-4.7 s in (fonts at ~3 s). The robots' add-on models waited for their main model.
+- The menu could not be used until every model, collision map and shader was ready: the loader covered it to the end.
+- The carpet's procedural grit (a 2048 canvas, ~0.7 M random draws) was drawn on every page and then replaced by the
+  carpet photo.
+- The asset decoders (GLB, collision PNGs, robot previews) started inside the main script, before the menu had painted.
+- The menu fonts were TTF (Poppins 4 x ~158 KB, Inter 877 KB).
+
+| # | Change | Bit-identical? |
+|---|---|---|
+| P60 | build.py: the hosted page gets `<link rel=preload>` for every start-up file of its game from the first line of `<head>` (a small script reads `data-game`; the REBUILT practice field skips the field files). Each link matches the later request exactly (fonts `as=font crossorigin`; textures three loads `as=image crossorigin`; `<img>` images plain `as=image`; models and maps `as=fetch crossorigin`, fetchpriority low above 400 KB), so nothing is fetched twice (tests/loader_menu.mjs checks this from the network log and that Chrome gives no unused-preload warning). Single-file pages (index.html, standalone.html) embed their files and get no links. A split into two batches (models only after the page) was measured on a 10 Mbit/s line and gave no gain, so it was not kept. | Yes (requests only) |
+| P61 | The menu works while the rest loads: once the menu UI and its fonts are in (1.5 s cap on the fonts), the loader shrinks to a strip at the bottom (`#loader.dock`, the same text and bar, no clicks taken) and the home menu takes clicks. Starting a match before everything is ready keeps the menu open and brings the full loader back (`ldGate`: `LD.hold`); the match starts by itself at `LD.done`; a replay picked while loading starts then too. Online (a room / replay / server-room link, or a live room) keeps the old order: the menu closes and the full loader comes back over the field (`LD.cover`), since room clients step the game while the menu is closed. The menu's robot previews and start-spot rotation run while the strip shows. The robot model's load callback keeps its own model key, so a robot swapped while loading is not given the old model. Automated browsers keep closing the menu straight away unless a test sets `__ldGateTest`, so existing tests see the same flow. | Yes |
+| P62 | With a carpet photo present, the procedural grit is not drawn (the photo replaces it); `seedR` is advanced by exactly the 712,144 draws it would have used (Lehmer modpow, BigInt), so every later random number is the same. The material is created with the same parameters; if a photo fails to load, the grit is drawn then from the saved seed. 'Loading the field' waits for the photos. Checked: seedR after load and the final carpet material equal 487cb04's on both games. | Yes |
+| P63 | loadCad, loadFieldModel, loadFieldMap/loadFieldTop, loadRobotModels and pvLoadAll are queued to DOMContentLoaded (same order), so the menu paints before the decoders run; their files are already downloading (P60). The synchronous scene set-up is unchanged. | Yes |
+| P64 | Menu and setup fonts served as WOFF2 (tools/woff2.mjs: a lossless null-transform WOFF2 writer on Node's brotli; Poppins ~158 -> ~63 KB each, Inter 877 -> 365 KB). The .ttf and OFL files stay. tests/fonts_woff2.mjs checks the files match the tool's output and draw the same pixels as the .ttf (diff 0). | Yes |
+
+Before / after (tests/load_profile.mjs, ms from navigation; "menu" = the home menu's first button takes a click,
+"playable" = the same condition as perf_profile; cold = empty cache, warm = reload with cache). Normal network: two
+interleaved runs of each build, median. 10 Mbit/s / 40 ms: one run each. This machine was at 100 % CPU from other programs
+throughout, so single numbers move by ~1-2 s; the menu gain is far outside that, the playable numbers are within it.
+
+| Normal network | menu 487cb04 -> now | playable 487cb04 -> now |
+|---|---|---|
+| REBUILT High cold | 7061 -> 4757 | 7061 -> 6872 |
+| REBUILT High warm | 5153 -> 1921 | 5153 -> 4808 |
+| REBUILT Low cold | 7547 -> 5451 | 7547 -> 8651 |
+| REBUILT Low warm | 5218 -> 2443 | 5218 -> 5213 |
+| REEFSCAPE High cold | 9193 -> 5656 | 9193 -> 11914 |
+| REEFSCAPE High warm | 5276 -> 2209 | 5276 -> 7522 |
+| REEFSCAPE Low cold | 7624 -> 5802 | 7624 -> 8801 |
+| REEFSCAPE Low warm | 5164 -> 2422 | 5164 -> 6991 |
+
+| 10 Mbit/s, 40 ms | menu 487cb04 -> now | playable 487cb04 -> now |
+|---|---|---|
+| REBUILT High cold | 13781 -> 7660 | 13781 -> 10332 |
+| REBUILT High warm | 7660 -> 1938 | 7661 -> 4776 |
+| REBUILT Low cold | 10591 -> 9009 | 10591 -> 11857 |
+| REBUILT Low warm | 5862 -> 1848 | 5862 -> 4367 |
+| REEFSCAPE High cold | 11596 -> 7186 | 11596 -> 11387 |
+| REEFSCAPE High warm | 5410 -> 1597 | 5410 -> 4347 |
+| REEFSCAPE Low cold | 9592 -> 6986 | 9592 -> 11016 |
+| REEFSCAPE Low warm | 5131 -> 1439 | 5131 -> 4223 |
+
+Bytes on a cold load: REBUILT 8157 -> 8025 KB, REEFSCAPE 7486 -> 7354 KB (the fonts). Reference only (nothing copied):
+frsim.com cold first paint 1.9 s, load 2.8 s, 1.7 MB; reefscape.frsim.com cold first paint 1.9 s, 2.4 MB; both ~0.4-0.5 s
+warm. They show a splash, then a menu with one robot preview, and fetch the field and game files later.
+
+The playable time on normal-network REEFSCAPE runs came out higher on this build; with one to two runs per cell on a
+saturated machine that is not separable from noise (the throttled runs show the opposite), and is left for a quiet-machine
+re-measure.
+
+Not done, and why:
+- Cold first paint is ~4 s on the normal network in both builds: the GPU process is busy rastering the 14 accelerated
+  2D texture canvases the page draws at start, and the DOM waits behind them. Making those canvases CPU canvases
+  (`willReadFrequently`) brought REBUILT High cold first paint from ~4.2 to ~2.2 s, but the textures then differ from
+  487cb04's by 1-3 levels in most pixels (up to 255 on some glyph edges): a visual change, so reverted. Owner decision.
+- The Google-hosted fonts (Barlow, Saira Condensed, JetBrains Mono) are still loaded from Google; self-hosting them needs
+  their files downloaded into assets/ (OFL), which was not done without the owner's go-ahead.
+- GLB decoding and collision-map building in a worker; a service worker / stale-while-revalidate cache (risk of an old
+  page after a deploy). Not started.
+
 ## Field
 
 | # | Decision | Why | Alternatives | Revisit / undo |

@@ -129,6 +129,8 @@ run tests/defender.mjs "$D" 5829
 run tests/defender.mjs "$D" 9995
 run tests/menu.mjs "$D"
 run tests/loader.mjs "$D"
+run tests/loader_menu.mjs "$D"   # hosted build: start-up files preloaded once each; the menu works while loading (P60-P63)
+run tests/fonts_woff2.mjs "$D"   # the WOFF2 menu fonts draw the same pixels as their .ttf (P64)
 run tests/split.mjs "$D" 9995 blue
 run tests/netfill.mjs "$D" 5829
 run tests/netbar.mjs "$D"

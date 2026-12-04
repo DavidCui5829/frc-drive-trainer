@@ -88,10 +88,12 @@ function syncHomeSubmenu(previous){
   if(document.getElementById('nameDlg').hidden)focusControl(homeSubmenu.querySelector('button'));
 }
 document.querySelectorAll('#menu .mscr:not(.elastic-screen):not(.hub-screen):not(#scr-home)').forEach(screen=>screen.classList.add('scene-panel'));
+{const menuFonts=[];
 for(const [family,asset,weight] of [['Poppins','menu_font','400'],['Poppins','menu_font_medium','500'],['Poppins','menu_font_semibold','600'],['Poppins','menu_font_bold','700'],['Inter','setup_font','100 900']]){
   const font=new FontFace(family,`url(${window.ASSETS[asset]})`,{weight});
-  font.load().then(face=>document.fonts.add(face)).catch(()=>{});
+  menuFonts.push(font.load().then(face=>document.fonts.add(face)).catch(()=>{}));
 }
+Promise.all(menuFonts).then(()=>{window.__menuFontsOk=true;});}   // the loading screen uncovers the menu once its fonts are in (loaderTick)
 document.getElementById('settingsControls').onclick=()=>{closeSettings();openHelp();};
 
 for(const screen of document.querySelectorAll('.elastic-screen')){

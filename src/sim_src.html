@@ -3,6 +3,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Saira+Condensed:wght@600;700;800&display=swap">
 <script>try{const q=new URLSearchParams(location.search);let g=(q.get('game')||'').toLowerCase();if(g!=='reefscape'&&g!=='rebuilt'&&['room','replay','rj','rh','serverRoom'].some(k=>q.has(k)))g='rebuilt';if(g!=='reefscape'&&g!=='rebuilt'){try{g=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}').game||''}catch(e){g=''}}if(g==='reefscape')document.documentElement.dataset.game='reefscape'}catch(e){}</script>
+<!--__PRELOAD__-->
 <style>
 /* Layout: full-bleed 3D field with an FRC-scoreboard bar on top, telemetry bottom-left, tools top-right, settings drawer on the right. Single dark look. */
 :root{
@@ -4973,12 +4974,21 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
 {const sh=new THREE.Shape(boundary.map(p=>new THREE.Vector2(p[0]-L/2,p[1]-W/2)));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
  const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,(uv.getX(i)+L/2)/L,(uv.getY(i)+W/2)/W);}
  g.setAttribute('uv2',uv.clone());
- const gc=CADF?grittyCarpet():null;
- window.CARPET=addMesh(g,new THREE.MeshStandardMaterial(gc?{map:gc.map,normalMap:gc.normalMap,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1}),new THREE.Vector3(0,0,0),0,null,false,true);}
+ /* the procedural grit is only the stand-in for the photo carpet below (which replaces its map and normal map when it loads):
+    with a photo to load, it is drawn only if that photo fails (P62; it cost 0.25-0.65 s of the first script run). The random
+    stream is moved on by exactly the 712,144 draws the grit takes (450,000 + 512x512), so every later draw is the same, and
+    the fallback grit is drawn from the same starting state, so it is the same picture. The loader waits for the photo. */
+ const gritLater=CADF&&!!(window.ASSETS||{}).carpet,gritSeed=seedR;
+ if(gritLater)seedR=Number(BigInt(seedR)*((b,e,m)=>{let r=1n;for(b%=m;e>0n;e>>=1n,b=b*b%m)if(e&1n)r=r*b%m;return r;})(16807n,712144n,2147483647n)%2147483647n);
+ const gc=CADF&&!gritLater?grittyCarpet():null;
+ window.CARPET=addMesh(g,new THREE.MeshStandardMaterial(gc||gritLater?{map:gc?gc.map:null,normalMap:gc?gc.normalMap:null,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1}),new THREE.Vector3(0,0,0),0,null,false,true);
+ window.__gritFallback=()=>{if(!gritLater||CARPET.material.map&&CARPET.material.normalMap)return;const s=seedR;seedR=gritSeed;const G=grittyCarpet();seedR=s;   // a photo failed: the stand-in, as before
+   if(!CARPET.material.map)CARPET.material.map=G.map;if(!CARPET.material.normalMap)CARPET.material.normalMap=G.normalMap;CARPET.material.needsUpdate=true;};}
  // photo carpet (grey loop pile, ~16 cm tile) replaces the procedural grit once it has loaded
  if(CADF&&window.CARPET&&(window.ASSETS||{}).carpet){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
-   TL.load((window.ASSETS||{}).carpet,t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
-   if((window.ASSETS||{}).carpet_n)TL.load((window.ASSETS||{}).carpet_n,t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
+   const pend=f=>{window.__carpetPend=(window.__carpetPend||0)+1;return [t=>{window.__carpetPend--;f(t);},undefined,()=>{window.__carpetPend--;__gritFallback();}];};
+   TL.load((window.ASSETS||{}).carpet,...pend(t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;}));
+   if((window.ASSETS||{}).carpet_n)TL.load((window.ASSETS||{}).carpet_n,...pend(t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;}));else __gritFallback();}
 function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,new THREE.MeshStandardMaterial({color,roughness:0.6}),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
 // Visual centerline on both fields; tape never participates in collision or scoring.
 tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
@@ -5700,7 +5710,7 @@ function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.is
 // team robot + its add-on parts (<model>_x: parts the AdvantageScope export lacks, already in the robot frame)
 function loadRobotGLB(model,cb,onErr){loadGLB(model,g=>{const u=assetURL(model+'_x');if(!u)return cb(g);GLL.load(u,x=>{g.scene.add(x.scene);cb(g);},undefined,()=>cb(g));},onErr);}
 function loadRobotModels(){if(robotUsesCad(RP))return;let n=0;const done=()=>{if(++n===2){rebuildRobots();window.__robotLoaded=true;window.__cadLoaded=true;}};
-  loadRobotGLB(RP.model,g=>{ROBOT3D=prepRobotModel(g.scene,RP.model);done();},/*reef-hook*/FM==='reefscape'?reefModelLost(RP.model):null);   // REEFSCAPE: a robot CAD that does not load falls back to the placeholder
+  const m0=RP.model;loadRobotGLB(m0,g=>{if(RP.model===m0)ROBOT3D=prepRobotModel(g.scene,m0);done();},/*reef-hook*/FM==='reefscape'?reefModelLost(RP.model):null);   // REEFSCAPE: a robot CAD that does not load falls back to the placeholder
   loadGLB('mk5n_mods',g=>{MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);done();});}
 // split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
 // the mesh itself when every triangle passes, or null when none does
@@ -6552,7 +6562,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(AC&&whineGain){let wsum=0,isum=0;for(const md of player.mods){wsum+=Math.abs(md.wr);isum+=Math.abs(md.I);}const rps=wsum/4/TAU;whine.frequency.setTargetAtTime(60+rps*5.5,AC.currentTime,0.03);whineGain.gain.setTargetAtTime(soundOn&&!paused?Math.min(0.06,0.004+rps*0.0004+isum*0.00008):0,AC.currentTime,0.05);}
   pbrSync();arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;const lost=glLost();if(S.arena&&(++scrTick%scrEvery===0)&&screenVisible()&&!lost)try{updateBroadcast(dt*scrEvery);}catch(e){if(!glLost())throw e;}
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
-  updateHubLights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
+  updateHubLights(now);loaderTick(dt);if(menuOpen&&(LD.done||LD.dock&&!LD.hold))menuFrame(now,dt);
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one
@@ -6767,7 +6777,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
     splitInputs().forEach((x,i)=>{const e=$('p'+(i+1)+'In');e.textContent=x.t;e.classList.toggle('warn',x.miss);});}
   drawStart();}
 function openMenu(){if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
-function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
+function closeMenu(){if(!menuOpen)return;if(ldGate())return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
 function startFromMenu(m){if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
@@ -7117,7 +7127,7 @@ const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
 const PV_CORE=['5829','9995','mk5n'];
 function pvReady(){if(!MODS3D)return false;for(const k of ROSTER){if(!PV_CORE.includes(k)&&k!==S.robot)continue;const P=ROBOTS[k];if(robotUsesCad(P)?!(PV.cad||CAD):!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error'))return false;}return true;}
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
-  return [['Loading the field',!CADF||!!FIELD3D,0.32],['Building collision maps',!CADF||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
+  return [['Loading the field',!CADF||!!FIELD3D&&!window.__carpetPend,0.32],['Building collision maps',!CADF||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 /* warm-up shader compile without blocking the page (Performance, 2026-11-29). three r128 waits on each new program as it
    builds it (the link log straight after linkProgram, then the uniform list), so renderer.compile() compiled the scene's
    shaders one after another in one task (REBUILT High: 5.7-7 s on a real GPU). With KHR_parallel_shader_compile:
@@ -7140,11 +7150,23 @@ function ldCompile(){const gl=renderer.getContext(),C=LD.cp;
   if(C.chk)for(const p of C.list)if(p.program&&gl.getProgramParameter(p.program,gl.LINK_STATUS)===false)console.error('THREE.WebGLProgram: shader error: ',p.name,gl.getProgramInfoLog(p.program));
   try{renderer.compile(scene,camera);}catch(e){}
   return true;}
-function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
+/* the menu while loading (P61): the loading screen covers the page only until the page's own scripts (the menu) have run and
+   the menu fonts are in (at most 1.5 s more), then it shrinks into a progress strip at the bottom (.dock) and the menu can be
+   used while the field and robots finish loading behind it. Leaving the menu for the field before that (closeMenu) brings the
+   full loading screen back (LD.hold); the menu closes the moment loading is done, so the game still opens fully rendered (the
+   simulation does not run while the menu is open: nothing has started yet). Automated tests (navigator.webdriver) keep the
+   old order (they close the menu straight away) unless they set window.__ldGateTest. Online rooms, replays and server rooms
+   (a room / replay link, or a live connection) also keep the old order: their clients step the game while the menu is closed. */
+const LD_ONLINE=['room','replay','rj','rh','serverRoom'].some(k=>new URLSearchParams(location.search).has(k));
+function ldGate(){const el=$('loader');if(LD.done||!el)return false;let live=LD_ONLINE;try{live=live||netLive();}catch(e){}
+  if(live){LD.cover=true;el.classList.remove('dock');return false;}   // online: the menu closes as before, under the full loading screen
+  if(navigator.webdriver&&!window.__ldGateTest)return false;LD.hold=true;el.classList.remove('dock');return true;}
+function ldDock(el){if(LD.dock||LD.hold||LD.cover||!window.__uiReady)return;const t=performance.now();LD.uiT=LD.uiT||t;if(!window.__menuFontsOk&&t-LD.uiT<1500)return;LD.dock=true;el.classList.add('dock');}
+function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}ldDock(el);const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3&&(LD.warm>0||ldCompile())){if(LD.warm===0)renderer.shadowMap.needsUpdate=true;LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
-  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);}}
+  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();el.classList.add('out');setTimeout(()=>el.remove(),700);if(LD.hold){LD.hold=false;closeMenu();}if(LD.after){const f=LD.after;LD.after=null;f();}}}
 
 /* ---------------- realistic graphics (opt-in: Settings → Display → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every
@@ -8407,6 +8429,7 @@ function repDecode(rep){const out=[],meta=new Map(rep.robots.map(r=>[r.id,r]));l
 function repWatch(rep,video,back){if(FM==='reefscape'){toast('Open REBUILT to watch this replay');return;}   // replays are REBUILT matches (fuel, hubs, the 2026 field)
   if(netLive()){toast('Leave the room first to watch a replay',true);return;}
   let F;try{F=repDecode(rep);}catch(e){F=[];}if(F.length<2){toast('That replay has nothing in it',true);return;}
+  if(ldGate()){LD.after=()=>repWatch(rep,video,back);return;}   // still loading (P61): the replay starts when loading is done
   if(REC.on)recFinish();closeMenu();endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();pvLoadAll();
   const A={i:0,netId:-99,name:'',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:true,replay:true};CUR=A;ctxSave(A);playerMesh.visible=false;
   ONL.roster=rep.robots.map(r=>({id:r.id,name:r.name}));
@@ -8712,11 +8735,17 @@ $('rsMenu').onclick=()=>{hideResults();if(typeof netLive==='function'&&netLive()
 /* ---------------- boot ---------------- */
 GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
 buildStatic();buildHubLights();buildHubGraphics();rebuildRobots();buildGhost();spawnPlayer();spawnBalls();rebuildBallMesh();buildGateVisuals();buildDrillVisuals();buildSettings();linearize(scene);
-loadCad();
-if(FM==='rebuilt'){loadFieldModel();GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags,'rebuilt');addSpill();loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));}
-if(FM==='reefscape'){loadFieldModel();addTags(REEF.tags,'reefscape');loadFieldMap(assetURL('fieldmap_reef'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop_reef'));reefInit();}
-loadRobotModels();
-setPressed('s',S.station);resize();applyRealistic();pvLoadAll();syncMenu();document.body.classList.add('menu-on');
+/* the field, robot and preview models (and the collision maps) start loading once the page's last script has run (P63):
+   their files are already on their way (the <head> preloads them, P60), but building them takes long tasks (glTF parsing,
+   collision fields) that the browser would otherwise run between the page's own scripts, holding up the menu. Same calls,
+   same order; nothing in the simulation runs before the menu closes. */
+const LD_Q=[],ldAfterUi=f=>{LD_Q.push(f);};
+{const run=()=>{for(const f of LD_Q.splice(0))f();};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else setTimeout(run,0);}
+ldAfterUi(loadCad);
+if(FM==='rebuilt'){ldAfterUi(loadFieldModel);GAME.fuelLayout=(window.FIELDDATA&&FIELDDATA.fuel)||[];spawnBalls();rebuildBallMesh();if(window.FIELDDATA)addTags(FIELDDATA.tags,'rebuilt');addSpill();ldAfterUi(()=>{loadFieldMap(assetURL('fieldmap'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop'));});}
+if(FM==='reefscape'){ldAfterUi(loadFieldModel);addTags(REEF.tags,'reefscape');ldAfterUi(()=>{loadFieldMap(assetURL('fieldmap_reef'),()=>{carpetAOFromMap();});loadFieldTop(assetURL('fieldtop_reef'));});reefInit();}
+ldAfterUi(loadRobotModels);
+setPressed('s',S.station);resize();applyRealistic();ldAfterUi(pvLoadAll);syncMenu();document.body.classList.add('menu-on');
 requestAnimationFrame(frame);
 /* ---- Netcode rewrite, stage 1 (docs/NETCODE_REWRITE.md): save and restore the whole simulation ----
    Rollback netcode re-runs the last moments of the match whenever another driver's controls arrive late, so the whole simulated
