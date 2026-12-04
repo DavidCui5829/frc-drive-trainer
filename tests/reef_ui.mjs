@@ -103,18 +103,19 @@ const publishCalls = page => page.evaluate(() => { const calls = [], real = wind
   const badBars = home.bars.map(norm).filter(b => b !== '2025 Reefscape');
   ok(home.bars.length > 0 && badBars.length === 0, 'every menu header reads 2025 Reefscape: ' + JSON.stringify([...new Set(badBars)]));
   scan.home = home.all;
-  // (d) Singleplayer start picker: no REBUILT map; the starting line rule instead; dragging does nothing
+  // (d) Singleplayer start picker: the 2025 field map (U31, custom start on the ROBOT STARTING LINE); the starting line
+  //     rule; dragging moves the REEFSCAPE spot (S.reefStart) and never REBUILT's S.start
   scan.single = await showScreen(page, 'single');
   await page.waitForTimeout(100);
   const sp = await page.evaluate(() => { const cv = document.getElementById('startMap'), before = JSON.stringify(S.start ?? null);
     const r = cv.getBoundingClientRect(), x = r.left + Math.max(1, r.width / 2), y = r.top + Math.max(1, r.height / 2);
     for (const t of ['pointerdown', 'pointermove', 'pointerup']) cv.dispatchEvent(new PointerEvent(t, { clientX: x, clientY: y, bubbles: true, pointerId: 1, isPrimary: true, button: 0, buttons: t === 'pointerup' ? 0 : 1 }));
-    return { title: window.__visText(document.querySelector('#startPicker .widget-title span')), mapHidden: cv.hidden || !cv.getClientRects().length || getComputedStyle(cv).display === 'none',
+    return { title: window.__visText(document.querySelector('#startPicker .widget-title span')), mapShown: !cv.hidden && !!cv.getClientRects().length && getComputedStyle(cv).display !== 'none', reefSpot: S.reefStart && S.reefStart.y,
       rule: window.__visText(document.getElementById('startRule')), same: before === JSON.stringify(S.start ?? null) }; });
   ok(norm(sp.title).toUpperCase() === '2025 REEFSCAPE', 'start picker title is 2025 REEFSCAPE: ' + JSON.stringify(sp.title));
-  ok(sp.mapHidden, 'REBUILT start map hidden on REEFSCAPE');
+  ok(sp.mapShown && typeof sp.reefSpot === 'number', 'the REEFSCAPE start map is shown and a drag sets the REEFSCAPE spot (U31) ' + JSON.stringify({ shown: sp.mapShown, y: sp.reefSpot }));
   ok(/STARTING LINE/i.test(sp.rule), 'start rule mentions the STARTING LINE: ' + JSON.stringify(norm(sp.rule)));
-  ok(sp.same, 'pointer on the start map leaves S.start unchanged');
+  ok(sp.same, 'pointer on the start map leaves REBUILT S.start unchanged');
   // (e) Settings
   const set = await settingsText(page);
   ok(/REEFSCAPE 2025/.test(set.body), 'Settings shows REEFSCAPE 2025');

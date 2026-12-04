@@ -1,7 +1,9 @@
 // Compact menu (U23, luq: "make the UI look more like the older MoSim-type UI"): on both games the main menu is one
 // small dark rounded panel over the field with the six rows Singleplayer, Multiplayer, Robot, Leaderboard, Replays,
-// Settings; each hub opens IN PLACE (same panel, same left edge) with a grey title first and Back last; the selection is
-// a lighter row with a thin white bar; keyboard and D-pad walk the list; it fits at 375 and 1440 px.
+// Settings; each hub opens IN PLACE (same panel, same left edge) with a gold-light title first and Back last; the selection
+// is the AwtyBots-green row with a thin gold bar (U26: the team colours of the live site, which replaced U23's neutral
+// grey row + white bar); both games have a field picture behind the panel (U29); keyboard and D-pad walk the list; it fits
+// at 375 and 1440 px.
 // usage: node tests/compact-menu.mjs dist
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {chromium} from 'playwright';
 import {serveSite} from './support/static-site.mjs';
@@ -44,7 +46,7 @@ try{
   // the field shows around the panel: REBUILT's field image is visible; REEFSCAPE's live view is not covered by the menu
   const field=await page.evaluate(()=>({menuBg:getComputedStyle(document.getElementById('menu')).backgroundColor,homeBg:getComputedStyle(document.getElementById('scr-home')).backgroundColor,img:(()=>{const i=document.getElementById('homeShowcase');return i&&!i.hidden&&getComputedStyle(i).visibility==='visible'&&getComputedStyle(i).display!=='none';})()}));
   assert.ok(/rgba\(0, 0, 0, 0\)|transparent/.test(field.menuBg)&&/rgba\(0, 0, 0, 0\)|transparent/.test(field.homeBg),tag+': menu and home are see-through '+JSON.stringify(field));
-  if(game==='rebuilt')assert.ok(field.img,tag+': REBUILT field backdrop visible');
+  assert.ok(field.img,tag+': field backdrop picture visible (REEFSCAPE has its own since U29)');
   // the game switcher is a quiet row at the top of the same panel
   const sw=await page.evaluate(()=>{const b=document.getElementById('hGame');if(!b)return null;const r=b.getBoundingClientRect(),c=document.querySelector('#scr-home .home-menu');return {inPanel:c.contains(b),top:r.y,bottom:r.bottom,h:r.height,text:b.textContent.replace(/\s+/g,' ').trim()};});
   assert.ok(sw&&sw.inPanel&&sw.bottom<=R[0].y+0.5&&sw.h>=40,tag+': game switcher row inside the panel, above the list '+JSON.stringify(sw));
@@ -53,7 +55,7 @@ try{
   await page.locator('#homeList [data-nav=solo]').focus();await page.keyboard.press('ArrowDown');
   const sel=await page.evaluate(()=>{const a=document.activeElement,s=getComputedStyle(a),b=getComputedStyle(a,'::before');return {nav:a.dataset.nav,active:a.classList.contains('home-input-active'),bg:s.backgroundColor,bar:{w:b.width,bg:b.backgroundColor,display:b.display,left:b.left,content:b.content},others:[...document.querySelectorAll('#homeList button.mitem')].filter(x=>x!==a&&x.offsetParent).map(x=>getComputedStyle(x).backgroundColor)};});
   assert.equal(sel.nav,'multiplayer',tag+': ArrowDown moves to Multiplayer');
-  assert.ok(sel.active&&sel.bg==='rgb(57, 59, 63)'&&sel.bar.display==='block'&&sel.bar.content!=='none'&&sel.bar.w==='3px'&&sel.bar.bg==='rgb(255, 255, 255)'&&sel.bar.left==='0px',tag+': selected row is lighter with a 3 px white bar at the left '+JSON.stringify(sel));
+  assert.ok(sel.active&&sel.bg==='rgb(7, 95, 49)'&&sel.bar.display==='block'&&sel.bar.content!=='none'&&sel.bar.w==='3px'&&sel.bar.bg==='rgb(198, 166, 72)'&&sel.bar.left==='0px',tag+': selected row is Awty green with a 3 px gold bar at the left '+JSON.stringify(sel));
   assert.ok(sel.others.every(c=>/rgba\(0, 0, 0, 0\)|transparent/.test(c)),tag+': only the selected row is filled '+JSON.stringify(sel.others));
   for(const k of ['ArrowDown','ArrowDown','ArrowDown','ArrowDown'])await page.keyboard.press(k);
   assert.equal(await page.evaluate(()=>document.activeElement.dataset.nav),'settings',tag+': down to Settings');
@@ -74,7 +76,7 @@ try{
    assert.ok(s.listHidden&&s.subVisible&&s.homeVisible&&s.inPanel,tag+' '+hub+': the submenu replaces the list inside the same panel '+JSON.stringify(s));
    assert.ok(Math.abs(s.panelX-P.x)<1,tag+' '+hub+': in place (same left edge)');
    assert.equal(s.title,title,tag+' '+hub+': title');assert.ok(s.titleIsRow,tag+' '+hub+': the title is not a button');
-   const [tr,tg,tb]=rgb(s.titleColor);assert.ok(Math.abs(tr-tg)<12&&Math.abs(tg-tb)<12&&tr>=120&&tr<=175,tag+' '+hub+': title is muted grey '+s.titleColor);
+   assert.equal(s.titleColor,'rgb(225, 198, 115)',tag+' '+hub+': title is the team gold-light, as on main');
    assert.notEqual(s.titleColor,s.rowColor,tag+' '+hub+': title colour differs from the items');
    assert.deepEqual(s.items,items,tag+' '+hub+': items, Back last');
    assert.ok(s.focus&&s.focus!=='back',tag+' '+hub+': focus lands on the first item');
@@ -98,5 +100,5 @@ try{
  }
  assert.deepEqual(errors,[]);
  fs.writeFileSync(path.join(out,'compact-menu-results.json'),JSON.stringify(report,null,2));
- console.log('PASS compact menu: both games at 1440 and 375 px, six rows in one dark rounded panel over the field, switcher row, in-place submenus (grey title, Back last), white-bar selection, keyboard + D-pad, reduced motion '+JSON.stringify(Object.fromEntries(Object.entries(report).map(([k,v])=>[k,[Math.round(v.panel.x),Math.round(v.panel.w),Math.round(v.panel.h)]]))));
+ console.log('PASS compact menu: both games at 1440 and 375 px, six rows in one dark team-green panel over the field picture, switcher row, in-place submenus (gold-light title, Back last), green row + gold bar selection, keyboard + D-pad, reduced motion '+JSON.stringify(Object.fromEntries(Object.entries(report).map(([k,v])=>[k,[Math.round(v.panel.x),Math.round(v.panel.w),Math.round(v.panel.h)]]))));
 }finally{await browser.close();}

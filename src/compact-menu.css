@@ -1,36 +1,42 @@
-/* Compact menu (2026-11-27, U23): the older MoSim-like look. Small near-black rounded panels over the field, a plain
-   Poppins list, and one selection mark everywhere: a slightly lighter row with a thin white bar at its left edge.
-   Last stylesheet: it re-skins the layers before it. The in-game HUD, the scoreboards and the results table are not
-   touched (HUD/boards are owner-fixed; the results table copies the FRC broadcast results, U21). */
+/* Compact menu (2026-11-27, U23; colours U26, 2026-12-04): the older MoSim-like layout. Small rounded panels over the
+   field, a plain Poppins list, and one selection mark everywhere: the row fills AwtyBots green with a thin gold bar at its
+   left edge. Since U26 the panels use the team palette of the live site (team-theme.css: Awty green / gold, ITKAN navy /
+   blue) instead of U23's neutral grey, and the Elastic-style setup screens keep their Elastic dashboard look (team-theme
+   and menu.css, as on main). Last stylesheet: it re-skins the layers before it. The in-game HUD, the scoreboards and the
+   results table are not touched (HUD/boards are owner-fixed; the results table copies the FRC broadcast results, U21). */
 :root{
-  --cm-panel:rgba(34,35,38,.96);--cm-panel-solid:#222326;--cm-row:#2b2c30;--cm-sel:#393b3f;--cm-line:rgba(255,255,255,.1);
-  --cm-line-2:rgba(255,255,255,.18);--cm-ink:#fff;--cm-text:#bfc2c8;--cm-muted:#96999f;--cm-scrim:rgba(14,15,17,.5);
-  --cm-radius:12px;--cm-font:Poppins,"Segoe UI",system-ui,sans-serif;
+  --cm-panel:rgba(22,42,33,.96);--cm-panel-solid:#162a21;--cm-shell:rgba(17,25,23,.96);--cm-shell-solid:#111917;
+  --cm-row:#25332d;--cm-row-hover:#30473b;--cm-sel:var(--awty-green);--cm-bar:var(--awty-gold);
+  --cm-ring:#51634b;--cm-line:rgba(121,149,131,.22);--cm-line-2:rgba(121,149,131,.4);
+  --cm-ink:#fffbed;--cm-text:#cfdbd0;--cm-muted:#b9c9c0;--cm-scrim:rgba(8,14,11,.55);
+  --cm-radius:12px;--cm-font:Poppins,"Segoe UI",system-ui,sans-serif;--cm-setup-font:Inter,"Segoe UI",system-ui,sans-serif;
 }
-/* Team accents inside the menus become the neutral panel palette (the root values, which the HUD and the team-theme
-   test read, are unchanged; logos and alliance red / blue keep their colours). */
-body.compact-ui :is(#menu,#drawer,#help,#plan,#nameDlg,#pauseMenu,#accountDialog){
-  --awty-green:var(--cm-sel);--awty-gold:#f5f5f2;--itkan-navy:var(--cm-sel);--itkan-blue:#fff;
-  --team-canvas:#17181b;--team-surface:var(--cm-panel-solid);--team-control:var(--cm-row);--team-border:var(--cm-line-2);
-  --team-muted:var(--cm-text);--team-ink:#17181b;--team-gold-light:#e4e5e8;--team-blue-light:#e4e5e8;
-  --s-0:#17181b;--s-1:var(--cm-panel-solid);--s-2:var(--cm-row);--s-3:var(--cm-sel);--stroke:var(--cm-line-2);--stroke-2:rgba(255,255,255,.3);
-  --line:var(--cm-line);--gold:#f5f5f2;--gold-2:#e4e5e8;--accent:#f5f5f2;--accent-ink:#17181b;--mY:#f5f5f2;--fg-2:var(--cm-text);--dim:var(--cm-muted);
-  --ui-line:var(--cm-line);--ui-line-2:var(--cm-line-2);--ui-line-3:rgba(255,255,255,.3);--ui-text-2:var(--cm-text);
-  --window-bg:#17181b;--window-card:var(--cm-panel-solid);--window-control:var(--cm-row);--window-border:var(--cm-line-2);
-  scrollbar-color:#6b6e76 transparent;
-}
-body.compact-ui :is(#menu,#drawer,#pauseMenu,#help,#plan,#nameDlg) ::selection{background:#e4e5e8;color:#17181b}
-body.compact-ui :is(#menu,#drawer) input{caret-color:#fff}
+/* One type system (U26): Poppins for the menus, Settings, pause, dialogs and help; Inter for the Elastic-style setup
+   widgets (as on main). The display / body families of the base sheet (Saira Condensed, Barlow) stay for the HUD, the
+   scoreboards and the results table only; inside the menus their variables point at the menu family. JetBrains Mono
+   stays for key caps and codes (--f-mono). */
+/* (the composite --t-* type tokens are re-declared too: a custom property that uses var() is resolved where it is declared,
+   so :root's --t-label kept Barlow inside the menus) */
+body.compact-ui :is(#menu,#drawer,#help,#nameDlg,#pauseMenu,#accountDialog,#results .rs-actions){--f-display:var(--cm-font);--f-body:var(--cm-font);
+  --t-title:800 clamp(30px,2.1vw + 14px,48px)/1 var(--cm-font);--t-h:800 clamp(20px,.8vw + 13px,26px)/1.1 var(--cm-font);--t-label:700 12px/1.25 var(--cm-font)}
+body.compact-ui :is(#menu .elastic-screen,#menu #scr-drills,#plan){--f-display:var(--cm-setup-font);--f-body:var(--cm-setup-font);
+  --t-title:800 clamp(30px,2.1vw + 14px,48px)/1 var(--cm-setup-font);--t-h:800 clamp(20px,.8vw + 13px,26px)/1.1 var(--cm-setup-font);--t-label:700 12px/1.25 var(--cm-setup-font)}
+body.compact-ui #drawer .sx-cyc button{font-family:var(--cm-font)}
+body.compact-ui :is(#menu,#drawer,#pauseMenu,#help,#nameDlg,#accountDialog){font-family:var(--cm-font)}
+body.compact-ui :is(#menu .elastic-screen,#menu #scr-drills,#plan){font-family:var(--cm-setup-font)}
+body.compact-ui #menu input{caret-color:var(--team-gold-light)}
 
 /* ---------- Home: the panel over the field ---------- */
 body.compact-ui.menu-on.broadcast-home-active:not(.showcase-settings) #homeShowcase.home-field-image{visibility:visible}
 body.compact-ui #menu,body.compact-ui #menu #scr-home.broadcast-home{background:transparent}
+/* no backdrop image (forced colours, or a build without it): the menu is the plain team canvas, never the live 3D view */
+body.compact-ui.menu-on:not(.showcase-active) #menu #scr-home.broadcast-home{background:var(--team-canvas)}
 body.compact-ui #menu :is(#homeList,#homeSubmenu) .ui-icon{display:none!important}
 /* the "Drive Trainer" page heading stays for screen readers only (the header logos carry the name on screen) */
 body.compact-ui #menu .broadcast-hero h1{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 body.compact-ui #menu #scr-home.broadcast-home .home-main{display:block;flex:1;position:relative;padding:0;gap:0}
 body.compact-ui #menu #scr-home.broadcast-home .home-menu{position:absolute;left:0;bottom:72px;width:min(340px,100%);max-height:calc(100dvh - 176px);overflow-y:auto;
-  padding:8px;margin:0;box-sizing:border-box;border-radius:var(--cm-radius);background:var(--cm-panel);box-shadow:0 16px 40px rgba(0,0,0,.35);scrollbar-width:thin}
+  padding:8px;margin:0;box-sizing:border-box;border-radius:var(--cm-radius);background:var(--cm-panel);box-shadow:0 0 0 1px var(--cm-ring),0 16px 40px rgba(0,0,0,.35);scrollbar-width:thin;scrollbar-color:#718d7b transparent}
 body.compact-ui #menu #scr-home.broadcast-home:not([data-home-screen=home]) .home-menu{width:min(340px,100%)}
 body.compact-ui #menu .home-menu::before{display:none}
 body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu){display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;max-width:none;
@@ -44,37 +50,39 @@ body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) butto
 body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) :is(.menu-row-label,.home-launch-label){font:inherit;color:inherit}
 body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu button.mitem.has-reef-note>.reef-only-note{flex-basis:auto;margin-top:2px;padding-left:0}
 body.compact-ui #menu #scr-home.broadcast-home .home-menu :is(#homeList,#homeSubmenu) button.mitem{box-shadow:none!important}
-/* the one selection mark: lighter row + thin white bar. home-input.js gives it to the hovered row, or to the focused
-   row when the keyboard / D-pad is driving (so it is also the focus indicator). */
+/* the one selection mark: green row + thin gold bar. home-input.js gives it to the hovered row, or to the focused row
+   when the keyboard / D-pad is driving (so it is also the focus indicator). */
 body.compact-ui #menu #scr-home.broadcast-home .home-menu :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf){background:var(--cm-sel);color:var(--cm-ink);box-shadow:none;outline:none}
 body.compact-ui #menu #scr-home.broadcast-home .home-menu[data-home-input=navigation] :is(#homeList,#homeSubmenu) button.mitem:focus-visible{background:var(--cm-sel);color:var(--cm-ink);box-shadow:none;outline:none}
-body.compact-ui #menu #scr-home.broadcast-home .home-menu :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf)::before,body.compact-ui #menu #scr-home.broadcast-home .home-menu[data-home-input=navigation] :is(#homeList,#homeSubmenu) button.mitem:focus-visible::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
+body.compact-ui #menu #scr-home.broadcast-home .home-menu :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf)::before,body.compact-ui #menu #scr-home.broadcast-home .home-menu[data-home-input=navigation] :is(#homeList,#homeSubmenu) button.mitem:focus-visible::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:var(--cm-bar)}
 body.compact-ui #menu #scr-home.broadcast-home .home-menu :is(#homeList,#homeSubmenu) button.mitem:not(.home-input-active):not(.gpf):not(:focus-visible)::before{display:none!important}
 body.compact-ui #menu #scr-home.broadcast-home .home-menu[data-home-input=pointer] :is(#homeList,#homeSubmenu) button.mitem:focus-visible:not(.home-input-active){outline:none}
 /* keyboard focus with nothing hovered (e.g. focus put back on a row): it gets the same mark, so focus is never invisible */
 body.compact-ui #menu #scr-home.broadcast-home .home-menu:not(:has(.home-input-active)) :is(#homeList,#homeSubmenu) button.mitem:focus-visible{background:var(--cm-sel);color:var(--cm-ink)}
-body.compact-ui #menu #scr-home.broadcast-home .home-menu:not(:has(.home-input-active)) :is(#homeList,#homeSubmenu) button.mitem:focus-visible::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu .menu-parent{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;min-height:44px;padding:8px 16px;color:var(--cm-muted);font:500 clamp(20px,1.75vw,26px)/1.2 var(--cm-font);letter-spacing:-.02em;text-transform:none;background:transparent}
+body.compact-ui #menu #scr-home.broadcast-home .home-menu:not(:has(.home-input-active)) :is(#homeList,#homeSubmenu) button.mitem:focus-visible::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:var(--cm-bar)}
+/* hub title (Singleplayer / Multiplayer / Robot): gold-light, as the submenu title on main */
+body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu .menu-parent{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;min-height:44px;padding:8px 16px;color:var(--team-gold-light);font:500 clamp(20px,1.75vw,26px)/1.2 var(--cm-font);letter-spacing:-.02em;text-transform:none;background:transparent}
 body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu button.menu-back{margin-top:0;border-top:0;border-radius:4px}
 body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) :is(.reef-only-note,small){display:block;flex-basis:auto;margin-top:2px;padding-left:0;color:var(--cm-muted);font:500 12px/1.3 var(--cm-font);letter-spacing:0}
-/* on the lighter selected row the grey note drops under 4.5:1, so it brightens there */
-body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf,:focus-visible) :is(.reef-only-note,small){color:#bfc2c8}
+/* on the green selected row the note brightens (AA 4.5:1) */
+body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) button.mitem:is(.home-input-active,.gpf,:focus-visible) :is(.reef-only-note,small){color:#e4ece6}
 /* panel head: the game line and the game switcher (a quiet row above the list) */
 body.compact-ui #menu .broadcast-hero.compact-head{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:0 0 4px;padding:0 0 4px;border-bottom:1px solid var(--cm-line);text-align:left;pointer-events:auto}
 body.compact-ui #menu #scr-home.broadcast-home:not([data-home-screen=home]) .broadcast-hero.compact-head{display:none}
-body.compact-ui #menu .compact-head .home-season{margin:0;padding:8px 16px 0;color:var(--cm-muted);font:600 11px/1.4 var(--cm-font);letter-spacing:.12em}
-body.compact-ui #menu .compact-head .home-game-switch{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:8px 16px;border:0;border-radius:4px;
+body.compact-ui #menu .compact-head .home-season{margin:0;padding:8px 16px 0;color:var(--team-gold-light);font:600 12px/1.4 var(--cm-font);letter-spacing:.12em}
+body.compact-ui #menu .compact-head .home-game-switch{position:relative;display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-height:44px;margin:0;padding:8px 16px;border:0;border-radius:4px;
   background:transparent;color:var(--cm-text);font:500 14px/1.3 var(--cm-font);text-align:left;cursor:pointer;box-shadow:none}
+body.compact-ui #menu .compact-head .home-game-switch .hg-k{color:var(--cm-muted);font-weight:500}
 body.compact-ui #menu .compact-head .home-game-switch .hg-v{color:var(--cm-ink);font-weight:600}
-body.compact-ui #menu .compact-head .home-game-switch svg{width:1em;height:1em;margin-left:auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-body.compact-ui #menu .compact-head .home-game-switch:is(:hover,:focus-visible){position:relative;background:var(--cm-sel);color:var(--cm-ink);outline:none}
-body.compact-ui #menu .compact-head .home-game-switch:is(:hover,:focus-visible)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #menu .compact-head .home-game-switch:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+body.compact-ui #menu .compact-head .home-game-switch svg{width:1em;height:1em;margin-left:auto;fill:none;stroke:var(--team-gold-light);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.compact-ui #menu .compact-head .home-game-switch:is(:hover,:focus-visible){background:var(--cm-sel);color:var(--cm-ink);outline:none}
+body.compact-ui #menu .compact-head .home-game-switch:is(:hover,:focus-visible) .hg-k{color:#e4ece6}
+body.compact-ui #menu .compact-head .home-game-switch:is(:hover,:focus-visible)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:var(--cm-bar)}
+body.compact-ui #menu .compact-head .home-game-switch:focus-visible{outline:2px solid var(--team-gold-light);outline-offset:-2px}
 body.compact-ui #menu .compact-head .home-game-switch:disabled{opacity:.6;cursor:progress}
-body.compact-ui #menu #scr-home.broadcast-home .home-header #hNews{color:#e4e5e8}
-body.compact-ui #menu #scr-home.broadcast-home .home-header{text-shadow:0 1px 3px rgba(0,0,0,.6)}
-body.compact-ui #menu #scr-home.broadcast-home .home-footer,body.compact-ui #menu #scr-home.broadcast-home #verTag{text-shadow:0 1px 3px rgba(0,0,0,.8)}
-body.compact-ui .home-team-credits :is(.awty-home-credit,.itkan-home-credit) b{color:#e4e5e8}
+/* header and footer text sit on the field picture: a soft shade under them keeps them readable on any backdrop */
+body.compact-ui #menu #scr-home.broadcast-home .home-header{text-shadow:0 1px 3px rgba(0,0,0,.7)}
+body.compact-ui #menu #scr-home.broadcast-home .home-footer,body.compact-ui #menu #scr-home.broadcast-home #verTag{text-shadow:0 1px 3px rgba(0,0,0,.85)}
 @media(max-width:700px){
   body.compact-ui #menu #scr-home.broadcast-home .home-menu,body.compact-ui #menu #scr-home.broadcast-home:not([data-home-screen=home]) .home-menu{left:0;right:0;width:auto;bottom:64px;max-height:calc(100dvh - 160px)}
   body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) button.mitem,body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu .menu-parent{font-size:20px;min-height:44px}
@@ -84,94 +92,52 @@ body.compact-ui .home-team-credits :is(.awty-home-credit,.itkan-home-credit) b{c
   body.compact-ui #menu #scr-home.broadcast-home :is(#homeList,#homeSubmenu) button.mitem,body.compact-ui #menu #scr-home.broadcast-home #homeSubmenu .menu-parent{min-height:44px;font-size:20px}
 }
 
-/* ---------- Every other screen: dark rounded panels over the field ---------- */
-body.compact-ui #menu,body.compact-ui #drawer,body.compact-ui #pauseMenu,body.compact-ui #help,body.compact-ui #plan,body.compact-ui #nameDlg{font-family:var(--cm-font)}
-body.compact-ui #menu .mscr:not(#scr-home){background:var(--cm-scrim)}
-body.compact-ui #menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen),
-body.compact-ui #menu #scr-online-menu.mscr.online-home-card:not(.elastic-screen),body.compact-ui #menu #scr-lan.mscr.multiplayer-entry:not(.elastic-screen),body.compact-ui #menu .compact-room-card{
-  background:var(--cm-panel);border:0;border-radius:var(--cm-radius);box-shadow:0 16px 40px rgba(0,0,0,.35);backdrop-filter:none}
-body.compact-ui #menu .mscr .mh,body.compact-ui #menu .mscr>.mh{color:#fff;font-family:var(--cm-font);font-weight:600;letter-spacing:-.02em;background:none}
-body.compact-ui #menu .mscr :is(.panel-head,.scene-head,.mhead){background:transparent!important;border-color:var(--cm-line)}
-body.compact-ui #menu .mscr .mbar{color:var(--cm-muted)}
-body.compact-ui #menu .mscr :is(.mfoot2,.scene-foot){background:transparent;border-top:1px solid var(--cm-line)}
-/* buttons: neutral rows; the main action is the white button of the old menus */
-body.compact-ui :is(#menu,#drawer,#plan,#help,#results .rs-actions) :is(.mbig2,.mbtn,.sx-big,.sx-act,.btn){background:var(--cm-row);border:1px solid transparent;border-radius:8px;color:#f0f1f3;font-family:var(--cm-font);box-shadow:none}
-body.compact-ui :is(#menu,#drawer,#plan,#help,#results .rs-actions) :is(.mbig2,.mbtn,.sx-big,.sx-act,.btn):hover{background:var(--cm-sel);color:#fff}
-body.compact-ui :is(#menu,#drawer,#plan,#help,#results .rs-actions) :is(.mbig2,.btn).go{background:#f5f5f2;border-color:#f5f5f2;color:#17181b}
-body.compact-ui :is(#menu,#drawer,#plan,#help,#results .rs-actions) :is(.mbig2,.btn).go:hover{background:#fff;color:#000}
-body.compact-ui :is(#menu,#drawer,#results .rs-actions) :is(.mbig2,.sx-big).danger{color:#ff8d8d}
-body.compact-ui :is(#menu .mscr:not(#scr-home),#menu #scr-home .home-header,#drawer,#plan,#help,#results .rs-actions) button:focus-visible,
-body.compact-ui #menu .mscr:not(#scr-home) .gpf{outline:2px solid #fff!important;outline-offset:2px}
-/* Elastic-style setup widgets (Practice, Splitscreen, Online setup): same widgets, neutral panels */
-body.compact-ui #menu .elastic-screen{background:var(--cm-scrim)}
-body.compact-ui #menu .elastic-screen :is(.elastic-widget,.pcard){background:var(--cm-panel);border:0;border-radius:var(--cm-radius);box-shadow:none;overflow:hidden}
-body.compact-ui #menu .elastic-screen .widget-title{background:transparent!important;color:var(--cm-muted);border-bottom:1px solid var(--cm-line);font-family:var(--cm-font);font-weight:600}
-body.compact-ui #menu .elastic-screen .widget-title span{color:var(--cm-muted)}
-body.compact-ui #menu .elastic-screen :is(.elastic-tabs,.elastic-status){background:var(--cm-panel)!important;border-color:var(--cm-line)}
-body.compact-ui #menu .elastic-tabs :is(button,a){color:var(--cm-text);background:transparent}
-body.compact-ui #menu .elastic-tabs :is(button[aria-current=page],button[aria-selected=true],.on){position:relative;background:var(--cm-sel)!important;color:#fff!important;border-color:transparent!important}
-body.compact-ui #menu .elastic-tabs :is(button[aria-current=page],button[aria-selected=true])::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #menu .mscr .mlab,body.compact-ui #menu .mscr .widget-title{text-transform:none}
-/* segmented choices (alliance aside): the picked one is the lighter row with the white bar */
-body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button{background:var(--cm-row);border-color:transparent;color:var(--cm-text)}
-body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button[aria-pressed=true],body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button.on{position:relative;background:var(--cm-sel)!important;color:#fff!important;border-color:transparent!important}
-body.compact-ui :is(#menu,#drawer) :is(.mseg2,.seg,.sx-seg) button:is([aria-pressed=true],.on)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-/* Settings On / Off: team-theme paints the pressed half with --awty-green, which the panel palette above turns into the
-   row grey (about 1.5:1 on the track, so On and Off looked alike). The pressed half is the light chip instead. */
-body.compact-ui #drawer .settings-window .sx-tog button[aria-pressed=true]{background:#eeeeef;color:#191a1d}
+/* ---------- Utility screens (robots, leaderboard, replays, news, rules...): team panels over the field ---------- */
+body.compact-ui #menu .mscr:not(#scr-home):not(.elastic-screen):not(#scr-drills){background:var(--cm-scrim)}
+body.compact-ui #menu .mscr.scene-panel:not(#scr-home):not(.elastic-screen),body.compact-ui #menu .compact-room-card{
+  background:var(--cm-shell);border:0;border-radius:var(--cm-radius);box-shadow:0 0 0 1px var(--team-border),0 16px 40px rgba(0,0,0,.35);backdrop-filter:none}
+/* Online / LAN keep ITKAN navy, as on main */
+body.compact-ui #menu #scr-online-menu.mscr.online-home-card:not(.elastic-screen),body.compact-ui #menu #scr-lan.mscr.multiplayer-entry:not(.elastic-screen){
+  background:#142537;border:0;border-radius:var(--cm-radius);box-shadow:0 0 0 1px #3b5871,0 16px 40px rgba(0,0,0,.35);backdrop-filter:none}
+body.compact-ui #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active{position:relative}
+body.compact-ui #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:var(--itkan-blue)}
+body.compact-ui #menu .mscr:not(.elastic-screen) .mh,body.compact-ui #menu .mscr:not(.elastic-screen)>.mh{font-family:var(--cm-font);font-weight:600;letter-spacing:-.02em}
+/* utility headings: the title on the panel with the thin gold line of the team shells, no forest-to-navy wash */
+body.compact-ui #menu .mscr.scene-panel:not(.elastic-screen)>.mh,body.compact-ui #drawer .settings-window>.settings-heading{background:transparent;border-color:var(--cm-line)}
+body.compact-ui #menu .mscr:not(.elastic-screen) :is(.mfoot2,.scene-foot){background:transparent;border-top:1px solid var(--cm-line)}
+/* buttons outside the Elastic setup screens: team controls; the main action is the gold button */
+body.compact-ui :is(#menu .mscr:not(.elastic-screen):not(#scr-drills),#drawer,#help,#results .rs-actions) :is(.mbig2,.mbtn,.sx-big,.sx-act,.btn){background:var(--team-control);border:1px solid var(--cm-line-2);border-radius:8px;color:#f0f1ec;font-family:var(--cm-font);box-shadow:none}
+body.compact-ui :is(#menu .mscr:not(.elastic-screen):not(#scr-drills),#drawer,#help,#results .rs-actions) :is(.mbig2,.mbtn,.sx-big,.sx-act,.btn):hover{background:var(--cm-row-hover);color:#fff}
+body.compact-ui :is(#menu,#drawer,#help,#results .rs-actions) :is(.mbig2,.btn).go{background:var(--awty-gold);border-color:var(--awty-gold);color:var(--team-ink)}
+body.compact-ui :is(#menu,#drawer,#help,#results .rs-actions) :is(.mbig2,.btn).go:hover{background:var(--team-gold-light);border-color:var(--team-gold-light);color:var(--team-ink)}
+body.compact-ui :is(#menu,#drawer,#results .rs-actions) :is(.mbig2,.sx-big).danger{color:#ff9d9d}
+body.compact-ui :is(#menu .mscr:not(#scr-home):not(.elastic-screen),#menu #scr-home .home-header,#drawer,#help,#results .rs-actions) button:focus-visible,
+body.compact-ui #menu .mscr:not(#scr-home):not(.elastic-screen) .gpf{outline:2px solid var(--itkan-blue)!important;outline-offset:2px}
+body.compact-ui #menu .mscr:not(.elastic-screen) .mlab{text-transform:none}
+/* Elastic-style setup screens (Practice, Drills, Training plan, Splitscreen, Online setup): the Elastic dashboard look
+   of main (team-theme.css / menu.css: widget cards with green or navy title bars, gold current tab, Inter) on the solid
+   team canvas; only their footer buttons need the setup family back (the base sheet gives buttons Saira Condensed). */
+body.compact-ui #menu :is(.elastic-screen,#scr-drills) :is(.mbig2,.mbtn,button){font-family:var(--cm-setup-font)}
+body.compact-ui #menu :is(.elastic-screen,#scr-drills) :is(.mbig2,.mbtn,button):focus-visible,body.compact-ui #menu :is(.elastic-screen,#scr-drills) .gpf{outline:2px solid var(--itkan-blue)!important;outline-offset:2px}
 
-/* panel headings: no forest-to-navy wash or gold top line, just the title on the panel */
-body.compact-ui #menu .mscr.scene-panel:not(.elastic-screen)>.mh,body.compact-ui #drawer .settings-window>.settings-heading,body.compact-ui #nameDlg form{background:transparent;box-shadow:none;border-color:var(--cm-line)}
-body.compact-ui #nameDlg form{background:var(--cm-panel-solid)}
-/* Online / LAN cards: neutral inputs and code boxes */
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell{background:var(--cm-row);border-color:var(--cm-line-2);color:#fff}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell:is(.is-caret,.is-selected){background:var(--cm-sel);border-color:#fff}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret::after{background:#fff}
-body.compact-ui #menu :is(#scr-online-menu .online-driver-name input,#scr-lan .lan-driver-row input){background:var(--cm-row);border-color:var(--cm-line-2);color:#fff}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan) button{border-color:transparent}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active{position:relative;background:var(--cm-sel);color:#fff}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-input-active::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #menu :is(#scr-online-menu,#scr-lan)>.mh,body.compact-ui #menu .room-directory-heading h3,body.compact-ui #menu .room-browser-group h3{color:#fff}
-body.compact-ui #menu .room-browser-row{border-top-color:var(--cm-line)}
-body.compact-ui #menu :is(.room-browser-row>button,.room-request-actions>button){color:#fff}
-
-/* sticky setup footers sit on a panel strip; drills rows use the selection mark */
-body.compact-ui #menu .elastic-screen>.mfoot2{background:var(--cm-panel)!important;border-top:1px solid var(--cm-line)!important}
-body.compact-ui #menu #scr-drills .dcard{position:relative;border-bottom-color:var(--cm-line);font-family:var(--cm-font)}
-body.compact-ui #menu #scr-drills .dcard>.drill-start{border:1px solid var(--cm-line-2);color:#fff}
-body.compact-ui #menu #scr-drills .dcard:is(:hover,:focus-visible,.gpf){background:var(--cm-sel);outline:none!important;border-radius:4px}
-body.compact-ui #menu #scr-drills .dcard:is(:hover,:focus-visible,.gpf)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #menu #scr-drills .dcard:is(:hover,:focus-visible,.gpf)>.drill-start{background:#f5f5f2;border-color:#f5f5f2;color:#17181b}
-
-/* ---------- Robot picker ---------- */
-body.compact-ui #menu #scr-robots .rtile{background:var(--cm-row);border:0;border-radius:8px;box-shadow:none}
-body.compact-ui #menu #scr-robots .rtile .lab{background:transparent!important}
-body.compact-ui #menu #scr-robots .rtile .lab b{color:#fff!important}
-body.compact-ui #menu #scr-robots .rtile[aria-pressed=true]{position:relative;background:var(--cm-sel)!important;outline:0;box-shadow:none}
-body.compact-ui #menu #scr-robots .rtile[aria-pressed=true]::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff;z-index:1}
-body.compact-ui #menu #scr-robots .rtile .rtile-check{background:#fff;color:#17181b;border-color:#fff}
-body.compact-ui #menu #scr-robots .rspec{background:var(--cm-row);border:0;border-radius:8px}
-body.compact-ui #menu #scr-robots :is(.sbar i.on,.bar i.on,.sbar .on){background:#e4e5e8}
-body.compact-ui #menu #scr-robots .tags span{border-color:var(--cm-line-2);color:var(--cm-text)}
-
-/* ---------- Settings drawer ---------- */
+/* ---------- Settings drawer: a team panel; gold marks the category, green means on (team-theme) ---------- */
 body.compact-ui #drawer{background:var(--cm-scrim)}
-body.compact-ui #drawer .settings-window,body.compact-ui #drawer>.settings-window{background:var(--cm-panel)!important;border:0;border-radius:var(--cm-radius);box-shadow:0 16px 40px rgba(0,0,0,.35)}
-body.compact-ui #drawer .settings-heading{background:transparent!important;border-bottom:1px solid var(--cm-line)}
+body.compact-ui #drawer .settings-window,body.compact-ui #drawer>.settings-window{background:var(--cm-shell)!important;border:0;border-radius:var(--cm-radius);box-shadow:0 0 0 1px var(--team-border),0 16px 40px rgba(0,0,0,.35)}
+body.compact-ui #drawer .settings-heading{border-bottom:1px solid var(--cm-line)}
 body.compact-ui #drawer .sx-title{color:#fff;font-family:var(--cm-font)}
-body.compact-ui #drawer .sx-tabs button{position:relative;background:transparent;color:var(--cm-text);border-radius:4px}
-body.compact-ui #drawer .sx-tabs button:is([aria-selected=true],.on){background:var(--cm-sel)!important;color:#fff!important}
-body.compact-ui #drawer .sx-tabs button:is([aria-selected=true],.on)::before{content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
-body.compact-ui #drawer :is(.sx-sec>h3,.sx-head,.sx-group-title,h2,h3){color:var(--cm-muted)}
-body.compact-ui #drawer :is(.sx-card,.sx-group){background:var(--cm-row);border-color:var(--cm-line);border-radius:8px}
+body.compact-ui #drawer .sx-tabs button{font-family:var(--cm-font);border-radius:4px}
+/* the pressed half of On / Off: a brighter team green with dark ink (5:1 text, 4:1 against the track; the darker
+   --awty-green on the dark track was about 1.6:1, so On and Off looked alike, U24) */
+body.compact-ui #drawer .settings-window .sx-tog button[aria-pressed=true]{background:#36a265;color:#0b1f14}
+body.compact-ui #drawer :is(.mseg2,.seg,.sx-seg) button[aria-pressed=true]{background:var(--awty-green);border-color:#61a477;color:#fffbed}
 
 /* ---------- Pause menu: the same list as home ---------- */
-body.compact-ui #pauseMenu .pm-card{background:var(--cm-panel);border:0;border-radius:var(--cm-radius);box-shadow:0 16px 40px rgba(0,0,0,.4);font-family:var(--cm-font)}
-body.compact-ui #pauseMenu #pmTitle{color:var(--cm-muted);font-weight:500}
+body.compact-ui #pauseMenu .pm-card{background:var(--cm-panel);border:0;border-radius:var(--cm-radius);box-shadow:0 0 0 1px var(--cm-ring),0 16px 40px rgba(0,0,0,.4);font-family:var(--cm-font)}
+body.compact-ui #pauseMenu #pmTitle{color:var(--team-gold-light);font-weight:500}
 body.compact-ui #pauseMenu .pm-item{position:relative;background:transparent!important;border:0!important;border-radius:4px;color:var(--cm-text);font-family:var(--cm-font);font-weight:600;box-shadow:none!important;outline:none}
 body.compact-ui #pauseMenu .pm-item .ui-icon{display:none}
-body.compact-ui #pauseMenu .pm-item:is(.sel,:hover,:focus-visible,.gpf){background:var(--cm-sel)!important;color:#fff!important}
-body.compact-ui #pauseMenu .pm-item:is(.sel,:hover,:focus-visible,.gpf)::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:#fff}
+body.compact-ui #pauseMenu .pm-item:is(.sel,:hover,:focus-visible,.gpf){background:var(--cm-sel)!important;color:var(--cm-ink)!important}
+body.compact-ui #pauseMenu .pm-item:is(.sel,:hover,:focus-visible,.gpf)::before{display:block!important;content:""!important;position:absolute;left:0;top:25%;width:3px;height:50%;border-radius:2px;background:var(--cm-bar)}
 body.compact-ui #pauseMenu .pm-item:not(.sel):not(:hover):not(:focus-visible):not(.gpf)::before{display:none!important}
 body.compact-ui #pauseMenu .pm-item:focus-visible{outline:none!important}
 body.compact-ui #pauseMenu .pm-keys{color:var(--cm-muted)}
@@ -179,22 +145,12 @@ body.compact-ui #pauseMenu .pm-keys{color:var(--cm-muted)}
 /* ---------- Results: the FRC results table stays; its action row uses the panel buttons ---------- */
 body.compact-ui #results .rs-actions .mbig2{border-radius:8px}
 
-/* ---------- Dialogs and the help / plan cards ---------- */
-body.compact-ui :is(#help,#plan) .card,body.compact-ui #nameDlg form,body.compact-ui #accountDialog{background:var(--cm-panel-solid);border:0;border-radius:var(--cm-radius)}
+/* ---------- Dialogs and the help card ---------- */
+body.compact-ui #help .card,body.compact-ui #nameDlg form,body.compact-ui #accountDialog{background:var(--cm-shell-solid);border:0;border-radius:var(--cm-radius);box-shadow:0 0 0 1px var(--team-border)}
+body.compact-ui #nameDlg form{background:var(--cm-shell-solid)}
 
-/* ---------- Loader: same layout and real progress fill, neutral colours (not gated on body.compact-ui: it shows
-   before the menu script runs) ---------- */
-@media(forced-colors:none){
-  #loader{background:#17181b}
-  #loader .ld-word .o{color:#3a3c41}
-  #loader .ld-word .f{color:#fff}
-  #loader .ld-bar{background:#2b2c30}
-  #loader .ld-bar i{background:#f5f5f2}
-  #loader .loader-progress{border-top-color:rgba(255,255,255,.12)}
-  #loader .loader-header .product-name{color:#fff}
-}
 @media(prefers-reduced-transparency:reduce){
-  body.compact-ui{--cm-panel:#222326;--cm-scrim:rgba(14,15,17,.85)}
+  body.compact-ui{--cm-panel:#162a21;--cm-shell:#111917;--cm-scrim:rgba(8,14,11,.88)}
 }
 @media(forced-colors:active){
   body.compact-ui #menu #scr-home.broadcast-home .home-menu{border:1px solid CanvasText}

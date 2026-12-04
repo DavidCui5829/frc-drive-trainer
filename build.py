@@ -65,6 +65,7 @@ FILES['third_party_notices'] = ('THIRD-PARTY-NOTICES.txt', 'text/plain')   # eve
 FILES['setup_font'] = ('inter.ttf', 'font/ttf')
 FILES['itkan_logo'] = ('itkan.svg', 'image/svg+xml')
 FILES['menu_field'] = ('menu-field.png', 'image/png')
+FILES['menu_field_reef'] = ('menu-field-reef.webp', 'image/webp')   # the REEFSCAPE home backdrop (U29: field only, the same framing; tools: home-showcase.js capture build)
 FILES['home_robot_5829'] = ('home-robot-5829.png', 'image/png')
 FILES['home_robot_9128'] = ('home-robot-9128.png', 'image/png')
 # optional: head textures for the teammates on the sidelines (pipeline/make_faces.py)
@@ -97,6 +98,9 @@ reef_js = '\n'.join(open(os.path.join(ROOT, 'src', 'games', 'reefscape', f), enc
 assert src.count('/*__GAME_REEFSCAPE__*/') == 1
 REEF_LINES = reef_js.count('\n')
 src = src.replace('/*__GAME_REEFSCAPE__*/', reef_js)
+# the first-open game page (U27): markup, style and its small script, before the loader's work and the heavy scripts
+assert src.count('<!-- __GAME_PICK__ -->') == 1
+src = src.replace('<!-- __GAME_PICK__ -->', open(os.path.join(ROOT, 'src', 'game-pick.html'), encoding='utf-8').read())
 menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
 menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css', 'workspace-ui.css', 'screen-news.css', 'home-input.css', 'builder-layout.css', 'static-home.css']
 menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', 'lan-card.css']
@@ -216,7 +220,7 @@ def wrap(page):
             + page[:i] + '\n</head><body>\n' + page[i:] + '\n</body></html>\n')
 
 os.makedirs(DIST, exist_ok=True)
-NO_ART = {'r2910_25', 'r9128_25', 'srpp_30in'}   # 2025 robot CAD: not in standalone.html (the claude.ai artifact stays under its size limit; REEFSCAPE there draws the placeholder arm)
+NO_ART = {'r2910_25', 'r9128_25', 'srpp_30in', 'menu_field_reef'}   # 2025 robot CAD: not in standalone.html (the claude.ai artifact stays under its size limit; REEFSCAPE there draws the placeholder arm)
 emb = {k: 'data:' + mt + ';base64,' + base64.b64encode(open(src_of(f), 'rb').read()).decode() for k, (f, mt) in FILES.items()}
 # Single-file pages: each embedded file (base64) sits in its own inert <script type="text/plain" id="asset-KEY"> block before
 # the page's scripts, and window.ASSETS reads it the first time the page asks for that key (then drops the block). Held as
