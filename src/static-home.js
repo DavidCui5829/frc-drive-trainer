@@ -21,10 +21,10 @@ function syncHomeField(){
 }
 homeFieldImage.addEventListener('load',()=>{homeFieldReady=homeFieldImage.naturalWidth>0;syncHomeField();});
 homeFieldImage.addEventListener('error',()=>{homeFieldFailed=true;syncHomeField();});
-// The pre-rendered backdrop is the REBUILT field. A REEFSCAPE page shows the plain menu background instead
-// (not ready, so the main render still runs); REBUILT and practice pages load the image as before.
-if(FM==='reefscape'){homeFieldFailed=true;syncHomeField();}
-else homeFieldImage.src=window.ASSETS.menu_field;
+// Each game has its own pre-rendered field (U29: REEFSCAPE showed the live arena view behind the menu, with the venue,
+// a mirrored banner and the driver-station laptop under the text). A build without the REEFSCAPE picture (standalone.html)
+// falls back to the plain team canvas (compact-menu.css), never the live view.
+{const src=FM==='reefscape'?window.ASSETS.menu_field_reef:window.ASSETS.menu_field;if(src)homeFieldImage.src=src;else{homeFieldFailed=true;syncHomeField();}}
 const baseStaticHomeNav=nav;nav=function(screen,push){baseStaticHomeNav(screen,push);syncHomeField();};window.nav=nav;
 const homeFieldObserver=new MutationObserver(syncHomeField);
 homeFieldObserver.observe(menuRoot,{attributes:true,attributeFilter:['hidden']});

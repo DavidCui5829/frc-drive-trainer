@@ -37,18 +37,20 @@ function addMenuHubLights(){
 }
 function addShowcaseField(){
  if(showcase.field||!FIELD3D)return;
- const cleaned=makeMenuField(FIELD3D),field=cleaned.field,materialClones=new Map();
- const holders=repairMenuNetHolders(field),tags=fillMenuTagHolders(field);
+ // the repairs (tag caps, net holders, trench panels) are REBUILT's; the 2025 CAD is used as it is (REEFSCAPE backdrop, U29)
+ const cleaned=FM==='reefscape'?{field:FIELD3D.clone(true),stats:{}}:makeMenuField(FIELD3D),field=cleaned.field,materialClones=new Map();
+ const holders=FM==='reefscape'?{}:repairMenuNetHolders(field),tags=FM==='reefscape'?{}:fillMenuTagHolders(field);
  Object.assign(showcase.stats,cleaned.stats,holders,tags);
  const cloneMaterial=material=>{
   if(!materialClones.has(material)){const copy=material.clone();copy.onBeforeCompile=()=>{};copy.customProgramCacheKey=()=> 'menu-snapshot';materialClones.set(material,copy);}
   return materialClones.get(material);
  };
- const prepare=root=>{root.visible=true;root.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material=Array.isArray(mesh.material)?mesh.material.map(cloneMaterial):cloneMaterial(mesh.material);mesh.castShadow=false;mesh.receiveShadow=false;});return root;};
+ // (REEFSCAPE keeps its own materials: their compile hooks do not survive the snapshot clone, the 2025 capture came out blank)
+ const prepare=root=>{root.visible=true;root.traverse(mesh=>{if(!mesh.isMesh)return;if(FM!=='reefscape')mesh.material=Array.isArray(mesh.material)?mesh.material.map(cloneMaterial):cloneMaterial(mesh.material);mesh.castShadow=false;mesh.receiveShadow=false;});return root;};
  prepare(field);
  // Retain alliance color under the menu's lighting instead of washing the CAD plastics out.
  const coloredMaterials=new Set();
- field.traverse(mesh=>{if(!mesh.isMesh)return;for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+ if(FM!=='reefscape')field.traverse(mesh=>{if(!mesh.isMesh)return;for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
   if(!material||coloredMaterials.has(material))continue;
   const color=material.name==='c_0_0_100'?0x194fcb:material.name==='c_100_0_0'?0xd12b3a:null;
   if(color!==null){material.color.set(color).convertSRGBToLinear();material.roughness=.85;material.metalness=0;coloredMaterials.add(material);}

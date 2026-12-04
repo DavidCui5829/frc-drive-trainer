@@ -2,7 +2,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Saira+Condensed:wght@600;700;800&display=swap">
-<script>try{const q=new URLSearchParams(location.search);let g=(q.get('game')||'').toLowerCase();if(g!=='reefscape'&&g!=='rebuilt'&&['room','replay','rj','rh','serverRoom'].some(k=>q.has(k)))g='rebuilt';if(g!=='reefscape'&&g!=='rebuilt'){try{g=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}').game||''}catch(e){g=''}}if(g==='reefscape')document.documentElement.dataset.game='reefscape'}catch(e){}</script>
+<script>try{const q=new URLSearchParams(location.search);let g=(q.get('game')||'').toLowerCase();if(g!=='reefscape'&&g!=='rebuilt'&&['room','replay','rj','rh','serverRoom'].some(k=>q.has(k)))g='rebuilt';if(g!=='reefscape'&&g!=='rebuilt'){try{g=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}').game||''}catch(e){g=''}}if(g==='reefscape')document.documentElement.dataset.game='reefscape';if(!g&&(!navigator.webdriver||window.__gamePickTest)&&/^(https?|file):$/.test(location.protocol)){try{const k='drivetrainer5829';if(localStorage.getItem(k)===null){localStorage.setItem(k,'{}');localStorage.removeItem(k);window.__gamePick=1}}catch(e){}}}catch(e){}</script>
 <!--__PRELOAD__-->
 <style>
 /* Layout: full-bleed 3D field with an FRC-scoreboard bar on top, telemetry bottom-left, tools top-right, settings drawer on the right. Single dark look. */
@@ -443,7 +443,7 @@ body.net-watch #tele,body.net-watch #hint,body.net-watch #tools,body.net-watch #
 .ld-word .o{color:#0a2014;-webkit-text-stroke:1.5px rgba(225,176,65,.3)}
 .ld-word .f{position:absolute;inset:0;color:var(--gold);clip-path:inset(0 calc(100% - var(--p)) 0 0);text-shadow:0 0 30px rgba(225,176,65,.5),0 0 8px rgba(244,210,122,.55);transition:clip-path .25s linear}
 /* REEFSCAPE pages only: start-picker parts that place a REBUILT start, and REBUILT drill buttons shown as not available yet */
-html[data-game=reefscape] :is(#startMap,#spReset,#spAuto,#placementHint){display:none!important}
+html[data-game=reefscape] :is(#spReset,#spAuto){display:none!important}
 html[data-game=reefscape] #menu .elastic-screen #startPicker .placement-detail{position:static;width:auto;height:auto;overflow:visible;clip-path:none;white-space:normal}
 html[data-game=reefscape] #results .rs-game{color:#0a6db3}   /* REEFSCAPE blue, as on the arena screens' game tab */
 html[data-game=reefscape] #tools [aria-disabled=true],html[data-game=reefscape] #b-plan[aria-disabled=true]{opacity:.45;cursor:not-allowed}
@@ -509,6 +509,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 </div>
 <div id="loader" role="status" aria-live="polite"><header class="loader-header"><div class="team-lockup"><img alt="AwtyBots FRC 5829" data-logo><span class="brand-divider"></span><span class="product-name">Drive<br>Trainer</span></div><span>2026 REBUILT</span></header><div class="ld-in"><div class="ld-word" aria-hidden="true"><span class="o">Rebuilt</span><span class="f">Rebuilt</span></div><div class="loader-progress"><div class="ld-txt" id="ldTxt">Loading</div><span>Getting the field ready for you.</span></div><div class="ld-bar"><i></i></div></div><footer class="loader-footer"><span>AwtyBots · FRC 5829</span><span>Drive Trainer · 2026</span></footer></div>
 <script>try{if(document.documentElement.dataset.game==='reefscape'){const L=document.getElementById('loader'),t=(s,v)=>L.querySelectorAll(s).forEach(e=>e.textContent=v);t('.loader-header>span','2025 REEFSCAPE');t('.ld-word span','Reefscape');t('.loader-footer>span:last-child','Drive Trainer · 2025');L.classList.add('g-ok')}}catch(e){}</script>
+<!-- __GAME_PICK__ -->
 <div id="stage"></div>
 
 <div id="score" class="hud panel">
@@ -1116,7 +1117,10 @@ if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS['5829'];S.mass=P0.mass;S.moi=P0.m
 const START_LINE=[4.03-0.0508,4.03];
 const START_PRESETS=[['ltrenchU','Under left trench',8.07-0.64,1],['ltrench','Left trench',8.07-0.66,0],['lbump','Left bump',(4.555+6.785)/2,0],['hub','Hub',8.07/2,0],['rbump','Right bump',(1.285+3.515)/2,0],['rtrench','Right trench',0.66,0],['rtrenchU','Under right trench',0.64,1]];
 const TRENCH_CLEAR=0.5652; // 22.25 in
-function startCfg(){return Object.assign({y:8.07/2,th:0,x:null,free:false,under:false},S.start||{});}
+function startCfg(){if(FM==='reefscape'){const r=reefStartCfg();return {y:r.y!=null?r.y:reefStationY(),th:r.th,x:null,free:false,under:false};}   // REEFSCAPE: its own saved spot (U31)
+  return Object.assign({y:8.07/2,th:0,x:null,free:false,under:false},S.start||{});}
+// REEFSCAPE: the driver station's spot on the starting line, in the driver's frame (ay)
+function reefStationY(){const al=S.alliance==='red'?'red':'blue',st=Math.min(3,Math.max(1,S.station|0||2)),y=REEF.ds[al][st-1];return al==='red'?REEF.W-y:y;}
 // the footprint fits in a trench lane and the robot fits under the trench (no net)
 // fits under the trench at the start of a match: the robot starts with its 8-fuel preload, which never lifts the net, so
 // this checks the starting height, not whatever the hopper holds right now (a full hopper from earlier play used to
@@ -1131,7 +1135,8 @@ function canUnder(th,y){const ey=extY(th,player);if(!((y-ey>=0.01&&y+ey<=1.285-0
   return startHeight()<=TRENCH_CLEAR+1e-4;}
 const extX=(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY=(th,b)=>Math.abs(b.hx*Math.sin(th))+Math.abs(b.hy*Math.cos(th));
 // onLine: put the front of the bumper footprint 1 cm short of the far edge of the line, 4 cm clear of the bump
-function startPose(onLine){const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,player),ey=extY(th,player),y=clamp(c.y,ey+0.01,8.07-ey-0.01);
+function startPose(onLine){if(FM==='reefscape'){const red=S.alliance==='red',p=reefStartPose(red,player);return {x:red?REEF.L-p.x:p.x,y:red?REEF.W-p.y:p.y,th:wrapPi(p.th+(red?Math.PI:0)),under:false};}
+  const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,player),ey=extY(th,player),y=clamp(c.y,ey+0.01,8.07-ey-0.01);
   let x=(c.free&&!onLine&&c.x!=null)?clamp(c.x,ex+0.01,16.54/2-ex):START_LINE[1]-0.01-ex;
   // under the trench: back bumper just on the line, the rest of the robot under the trench arm
   if((!c.free||onLine)&&c.under&&canUnder(th,y))x=START_LINE[0]+0.01+ex;
@@ -6650,7 +6655,9 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
 function chaseFlip(){if(camMode!=='chase')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const order=['ds','top','chase'];setCam(order[(order.indexOf(camMode)+1)%3]);}
 function setCam(c){if(rankedView(c)&&!rankedView(camMode))VIEW.backAt=simTime;if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
-function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
+function setStation(n){S.station=n;const reefMenu=FM==='reefscape'&&menuOpen;   // (the in-game 1 / 2 / 3 keys only change the signs, as before)
+  if(reefMenu&&S.reefStart&&typeof S.reefStart==='object')S.reefStart.y=null;setPressed('s',n);saveS();buildSigns();
+  if(reefMenu){if(mode==='free'&&!match.on&&!SPLIT)spawnPlayer();drawStart();}}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 // online there is no robot reset (R / Start / X / pause menu): it moved every robot in the room and put the fuel back
 const netRoomOn=()=>!!(SPLIT&&SPLIT.online);
@@ -6875,7 +6882,8 @@ function pvDraw(k,cv,ang){if(!cv||!cv.offsetParent)return;const o=pvObj(k);if(!o
   cam.aspect=da;cam.position.copy(dir.multiplyScalar(dist)).add(new THREE.Vector3(0,o.userData.pvY,0));cam.near=Math.max(0.05,dist-3);cam.far=dist+3;cam.lookAt(0,o.userData.pvY,0);cam.updateProjectionMatrix();
   const pl=()=>PV.r.getContext().isContextLost();if(pl())return;try{PV.r.render(PV.scene,cam);}catch(e){if(!pl())throw e;return;}   // context lost: no preview this time (see glLost)
   const g2=cv.getContext('2d');g2.clearRect(0,0,w,h);g2.drawImage(PV.r.domElement,0,0,w,h);return true;}
-function menuFrame(now,dt){if(rotHold&&FM!=='reefscape'){const c=startCfg();S.start=Object.assign(c,{th:c.th+rotHold*120*dt});startDirty=true;if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();}drawStart();}else if(startDirty){startDirty=false;saveS();}
+function menuFrame(now,dt){if(rotHold&&FM==='reefscape'){const r=reefStartCfg();S.reefStart=Object.assign({},S.reefStart,{th:((r.th+rotHold*120*dt)%360+360)%360});startDirty=true;if(mode==='free'&&!match.on)spawnPlayer();drawStart();}
+  else if(rotHold){const c=startCfg();S.start=Object.assign(c,{th:c.th+rotHold*120*dt});startDirty=true;if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();}drawStart();}else if(startDirty){startDirty=false;saveS();}
   if(now-PV.last<60||window.__noDraw)return;PV.last=now;const a=now/1000*0.55;
   if(mScreen==='single'){pvLoadAll();pvDraw(rkey(),$('spPrev'),a);}
   // roster: only the selected robot turns; the others are drawn once (each preview is a full WebGL render)
@@ -6883,7 +6891,7 @@ function menuFrame(now,dt){if(rotHold&&FM!=='reefscape'){const c=startCfg();S.st
   else if(mScreen==='multi'){pvLoadAll();pvDraw(rkey(),$('p1Prev'),a);pvDraw(ROBOTS[(S.p2||{}).robot]?S.p2.robot:'9995',$('p2Prev'),a);}
   else if(mScreen==='online'){pvLoadAll();pvDraw(rkey(),$(netLive()?'onPrevL':'onPrev'),a);if(netLive()&&now-(ONL.mapT||0)>250){ONL.mapT=now;drawStart();}}}
 /* starting spot: the whole field from above (blue on the left), like the real field drawings */
-function setStart(c){S.start=Object.assign(startCfg(),c);saveS();if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();if(hasMech())resetMech();}drawStart();}
+function setStart(c){if(FM==='reefscape'){setReefStart(c);return;}S.start=Object.assign(startCfg(),c);saveS();if(ONL.role==='client')netPrefStart();if(mode==='free'&&!match.on){spawnPlayer();if(hasMech())resetMech();}drawStart();}
 // the REBUILT field from above (alliance zones, bumps, trenches, hubs, towers, depots) on a 2D canvas; returns the field-to-canvas map
 function fieldPlan(g,cw,ch){const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
   const box=(x0,x1,y0,y1,fill,stroke)=>{const [a,b]=Pt(x0,y1),[c,d]=Pt(x1,y0);if(fill){g.fillStyle=fill;g.fillRect(a,b,c-a,d-b);}if(stroke){g.strokeStyle=stroke;g.lineWidth=1.2;g.strokeRect(a+0.5,b+0.5,c-a-1,d-b-1);}};
@@ -6896,7 +6904,7 @@ function fieldPlan(g,cw,ch){const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
     bx(0,1.14,3.695,4.945,null,col);bx(0,0.69,5.435,6.495,null,col);bx(0,0.95,0,1.30,null,col);}
   g.strokeStyle='#3b3e44';g.lineWidth=1;g.beginPath();g.moveTo(8.27*k,0);g.lineTo(8.27*k,ch);g.stroke();g.strokeStyle='#2b2e33';g.strokeRect(0.5,0.5,cw-1,ch-1);
   return Pt;}
-function drawStart(){if(FM==='reefscape')return;const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
+function drawStart(){if(FM==='reefscape'){reefDrawStart();return;}const cv=$('startMap');if(!cv||FM!=='rebuilt')return;const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*8.07/16.54);
   if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px';}
   const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const k=cw/16.54,Pt=(x,y)=>[x*k,(8.07-y)*k];
   fieldPlan(g,cw,ch);
@@ -6911,19 +6919,49 @@ function drawStart(){if(FM==='reefscape')return;const cv=$('startMap');if(!cv||F
   const hd=Math.round(((c.th%360)+540)%360-180);
   $('startRule').innerHTML=(L2.ok?'<span class="chip ok">Match legal</span>':'<span class="chip warn">Not match legal</span>')+(p.under?'<span class="chip">Under the trench</span>':'')+
     (L2.ok?`Bumpers on your starting line${p.under?', under the trench':''}, clear of the bumps, heading ${hd}°.`:(L2.bump?'Touching a bump. ':'Bumpers are off the starting line. ')+'Free drive starts here; a practice match moves it onto the line.');}
+/* REEFSCAPE custom start (U31): the same map, drag and J / L turning as REBUILT's, under the 2025 rule (G303 D: the
+   BUMPERS overlap the ROBOT STARTING LINE). The robot stays centred on its line, so only the spot along the line and the
+   heading are chosen; saved in S.reefStart and used by reefStartPose at every reset and match start (it is part of the setup). */
+function setReefStart(c){const o=Object.assign({y:null,th:null},S.reefStart&&typeof S.reefStart==='object'?S.reefStart:{});
+  if('y' in c)o.y=c.y==null||!isFinite(+c.y)?null:clamp(+c.y,0.3,REEF.W-0.3);
+  if('th' in c)o.th=c.th==null||!isFinite(+c.th)?null:((+c.th%360)+360)%360;
+  S.reefStart=o;saveS();if(mode==='free'&&!match.on){spawnPlayer();if(hasMech())resetMech();}drawStart();}
+// the 2025 field from above, blue on the left: alliance halves, ROBOT STARTING LINEs, REEFs, BARGE and cages
+function reefFieldPlan(g,cw,ch){const L0=REEF.L,W0=REEF.W,k=cw/L0,Pt=(x,y)=>[x*k,(W0-y)*k],V=REEF.vol;
+  g.fillStyle='#141619';g.fillRect(0,0,cw,ch);
+  for(const al of ['blue','red']){const red=al==='red',col=red?'#e0444c':'#3b82f6';
+    g.fillStyle=red?'rgba(224,68,76,0.10)':'rgba(59,130,246,0.12)';g.fillRect(red?cw/2:0,0,cw/2,ch);
+    const ln=V&&V.line&&V.line[al],lx=REEF.lineX(al),x0=ln?ln.x0:lx-0.0254,x1=ln?ln.x1:lx+0.0254;g.fillStyle=col;g.fillRect(x0*k,0,Math.max(2,(x1-x0)*k),ch);
+    const H=V&&V.reefHex&&V.reefHex[al];if(H&&H.n&&H.n.length>=2){const a0=Math.atan2(H.n[1],H.n[0])+Math.PI/6,R=H.A/Math.cos(Math.PI/6);g.beginPath();
+      for(let i=0;i<6;i++){const a=a0+i*Math.PI/3,[px,py]=Pt(H.cx+R*Math.cos(a),H.cy+R*Math.sin(a));i?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();
+      g.fillStyle=red?'rgba(224,68,76,0.35)':'rgba(59,130,246,0.35)';g.fill();g.strokeStyle=col;g.lineWidth=1.2;g.stroke();}}
+  const B=V&&V.bargeF;if(B){const [a,b]=Pt(B.x0,B.y1),[c,d]=Pt(B.x1,B.y0);g.fillStyle='#3b3e44';g.fillRect(a,b,Math.max(2,c-a),d-b);}
+  if(V&&V.cage)for(const c of V.cage){const [a,b]=Pt(c.x,c.y);g.beginPath();g.arc(a,b,Math.max(2,0.12*k),0,Math.PI*2);g.fillStyle=c.al==='red'?'#e0444c':'#3b82f6';g.fill();}
+  g.strokeStyle='#2b2e33';g.lineWidth=1;g.strokeRect(0.5,0.5,cw-1,ch-1);return Pt;}
+function reefDrawStart(){const cv=$('startMap');if(!cv)return;cv.style.aspectRatio=REEF.L+' / '+REEF.W;/* the 2025 field's own proportions (the setup CSS sizes the map for REBUILT's) */const cw=cv.clientWidth;if(!cw)return;const dpr=Math.min(2,window.devicePixelRatio||1),ch=Math.round(cw*REEF.W/REEF.L);
+  if(cv.width!==Math.round(cw*dpr)||cv.height!==Math.round(ch*dpr)){cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);cv.style.height=ch+'px';}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);const Pt=reefFieldPlan(g,cw,ch);
+  const red=S.alliance==='red',c=reefStartCfg(),p=reefStartPose(red,player),ct=Math.cos(p.th),st=Math.sin(p.th);
+  const cor=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([u,v])=>Pt(p.x+u*player.hx*ct-v*player.hy*st,p.y+u*player.hx*st+v*player.hy*ct));
+  g.beginPath();cor.forEach(([a,b],i)=>i?g.lineTo(a,b):g.moveTo(a,b));g.closePath();g.fillStyle='rgba(236,235,231,0.16)';g.fill();g.strokeStyle='#ecebe7';g.lineWidth=2;g.stroke();
+  const tip=Pt(p.x+(player.hx+0.26)*ct,p.y+(player.hx+0.26)*st),bl=Pt(p.x+(player.hx+0.05)*ct-0.17*st,p.y+(player.hx+0.05)*st+0.17*ct),br=Pt(p.x+(player.hx+0.05)*ct+0.17*st,p.y+(player.hx+0.05)*st-0.17*ct);
+  g.beginPath();g.moveTo(...tip);g.lineTo(...bl);g.lineTo(...br);g.closePath();g.fillStyle='#ecebe7';g.fill();
+  const hd=Math.round(((c.th-180)%360+540)%360-180),stn=Math.min(3,Math.max(1,S.station|0||2));
+  $('startRule').innerHTML='<span class="chip ok">Match legal</span>Bumpers on your ROBOT STARTING LINE, '+(c.y==null?'at station '+stn+'\'s spot':'your own spot')+', '+(hd===0?'facing your REEF':'turned '+hd+'° from your REEF')+'. A station button puts it back on that station\'s spot.';}
 // a named spot on the starting line (START_PRESETS id); used by tests and the online lobby defaults
 function startPreset(id){const P=START_PRESETS.find(q=>q[0]===id);if(!P)return false;const u=!!P[3];if(u&&!canUnder(startCfg().th*Math.PI/180,P[2]))return false;setStart({y:P[2],free:false,x:null,under:u});return true;}
-$('spReset').onclick=()=>{if(FM==='reefscape')return;setStart({y:8.07/2,th:0,x:null,free:false,under:false});};
-{const cv=$('startMap');let drag=false;const at=e=>{const r=cv.getBoundingClientRect(),k=r.width/16.54;let fx=(e.clientX-r.left)/k,fy=8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
+$('spReset').onclick=()=>{if(FM==='reefscape'){setStart({y:null,th:null});return;}setStart({y:8.07/2,th:0,x:null,free:false,under:false});};
+{const cv=$('startMap');let drag=false;const at=e=>{if(FM==='reefscape'){const r=cv.getBoundingClientRect(),fy=REEF.W*(1-(e.clientY-r.top)/r.height);setStart({y:S.alliance==='red'?REEF.W-fy:fy});return;}
+    const r=cv.getBoundingClientRect(),k=r.width/16.54;let fx=(e.clientX-r.left)/k,fy=8.07-(e.clientY-r.top)/k;const x=ax(fx),y=ay(fy),c=startCfg();
     const yy=clamp(y,0.3,8.07-0.3);if(c.free){setStart({x:clamp(x,0.3,8.0),y:yy});return;}
     // a drag into a trench lane at the line snaps the robot under the trench (centred in the lane) if it fits
     const th=c.th*Math.PI/180,ey=extY(th,player),lane=yy<1.285?0:yy>6.785?1:-1;
     if(lane>=0&&x>START_LINE[0]-0.35){const yc=lane===0?clamp(yy,ey+0.011,1.28-ey):clamp(yy,6.79+ey,8.059-ey);
       if(canUnder(th,yc)){setStart({y:yc,under:true});return;}if(!drag.warned){drag.warned=1;toast(RP._interior&&RP._intakeRestHi&&bodyHeight()<=TRENCH_CLEAR?'The stowed intake stands above the trench opening here: turn the robot so the intake faces away from the trench':startHeight()>=TRENCH_CLEAR?'Too tall for the trench':'Too wide for the trench lane at this heading',true);}}
     setStart({y:yy,under:false});};
-  cv.addEventListener('pointerdown',e=>{if(FM==='reefscape')return;drag={warned:0};cv.setPointerCapture(e.pointerId);at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
+  cv.addEventListener('pointerdown',e=>{drag={warned:0};try{cv.setPointerCapture(e.pointerId);}catch(_){}at(e);});cv.addEventListener('pointermove',e=>{if(drag)at(e);});
   cv.addEventListener('pointerup',()=>drag=false);cv.addEventListener('pointercancel',()=>drag=false);
-  cv.addEventListener('wheel',e=>{if(FM==='reefscape')return;e.preventDefault();const c=startCfg();setStart({th:c.th+(e.deltaY>0?-5:5)});},{passive:false});
+  cv.addEventListener('wheel',e=>{e.preventDefault();const c=startCfg();setStart({th:c.th+(e.deltaY>0?-5:5)});},{passive:false});
   addEventListener('resize',()=>{if(menuOpen)drawStart();});}
 if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)nav(sc);},0);}
 function openHelp(){helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
@@ -7093,8 +7131,8 @@ $('helpSub').innerHTML=(RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5
 if(FM==='reefscape'){const q=s=>document.querySelector(s),note=(id,t)=>{const d=document.createElement('div');d.className='mhint';if(id)d.id=id;d.textContent=t;return d;};
   // start picker: no drag placement (the REEF module puts the robot behind its starting line, by station)
   {const t=q('#startPicker .widget-title span');if(t)t.textContent=GAME_LBL.year+' '+GAME_LBL.name;}
-  $('startMap').hidden=true;$('spReset').hidden=true;
-  {const r=$('startRule'),hint=r.parentElement;hint.replaceChildren(r);r.textContent='You start on your alliance\'s ROBOT STARTING LINE, lined up with your driver station. Station buttons pick the spot.';}
+  $('spReset').hidden=true;   // the station buttons put the robot back on a station's spot (U31)
+  {const r=$('startRule');r.parentElement.replaceChildren(r);}   // the rule line only: the placement hint under the map already says drag / J L
   // practice setup: a 2:30 match (you drive AUTO yourself), no ranked runs
   {const b=q('#spMode [data-m=match]');if(b)b.textContent='Practice match · 2:30';}
   {const w=q('.auto-widget .widget-body');if(w){const a=$('spAuto');a.hidden=true;w.replaceChildren(...w.querySelectorAll(':scope>.mlab'),note(null,'AUTO is 0:15 and you drive it yourself: REEFSCAPE autos come later.'),a);}}

@@ -20,9 +20,15 @@ const REEF=(()=>{const D=window.FIELDDATA_REEF;if(FM!=='reefscape'||!D||!D.field
 /* starting pose: centred on the alliance's ROBOT STARTING LINE (its bumpers overlap the line, as MoSimulator spawns them:
    LEAVE is moving so they no longer overlap it at the end of AUTO), lined up with the driver's own station, facing the
    alliance's REEF (blue reef is toward x = 0) */
-function reefStartPose(red,b){const al=red?'red':'blue',th=red?0:Math.PI,lx=REEF.lineX(al);
-  const st=Math.min(3,Math.max(1,S.station|0||2)),y=REEF.ds[al][st-1];
+function reefStartPose(red,b){const al=red?'red':'blue',lx=REEF.lineX(al),c=reefStartCfg();
+  // custom start (U31, the Practice setup's field map): S.reefStart.y is the spot along the line in the driver's frame (ay),
+  // S.reefStart.th the heading in degrees in the blue frame (180 = facing the REEF); null = the station's spot / facing the
+  // REEF. The robot stays centred on the line, so its BUMPERS always overlap it (2025 G303 D) whatever the heading.
+  const th=c.th===180?(red?0:Math.PI):wrapPi(c.th*Math.PI/180+(red?Math.PI:0)),st=Math.min(3,Math.max(1,S.station|0||2));
+  const y=c.y!=null?(red?REEF.W-c.y:c.y):REEF.ds[al][st-1];
   return {x:lx,y:clamp(y,extY(th,b)+0.05,W-extY(th,b)-0.05),th};}
+// the saved REEFSCAPE start: { y: metres along the line in the driver's frame or null (the station's spot), th: degrees }
+function reefStartCfg(){const s=S.reefStart&&typeof S.reefStart==='object'?S.reefStart:{},y=s.y==null||!isFinite(+s.y)?null:+s.y,th=s.th==null||!isFinite(+s.th)?180:((+s.th%360)+360)%360;return {y,th,custom:y!=null||th!==180};}
 
 function reefInit(){REEF.ready=true;reefVolInit();reefSpawnPieces();}
 

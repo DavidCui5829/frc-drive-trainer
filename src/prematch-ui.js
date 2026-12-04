@@ -47,6 +47,7 @@ placementMap.addEventListener('blur',()=>setPlacement(false));
 placementMap.addEventListener('click',()=>{setPlacement(true);placementMap.focus({preventScroll:true});});
 // Free drive can place anywhere directly; practice retains its legal starting-line snapping.
 placementMap.addEventListener('pointerdown',()=>{
+  if(FM==='reefscape')return;   // REEFSCAPE has no free placement: the robot stays on its starting line (U31)
   if(mScreen==='single'){
     const free=S.spMode==='free',c=startCfg();
     if(c.free!==free)setStart({free,x:free?startPose(false).x:null});
