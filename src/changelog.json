@@ -1,5 +1,16 @@
 [
  {
+  "date": "2026-12-04",
+  "title": "Pick your game, menus look like the team again",
+  "items": [
+   "The first time you open the site you choose REBUILT (2026) or REEFSCAPE (2025) before anything big downloads. After that it opens straight into the game you picked last; links to rooms, replays and server rooms still go right in.",
+   "The menu shows up and works about 2 to 3 seconds sooner while the field and robots finish loading in a strip at the bottom. If you press Start early, it finishes loading first and then starts.",
+   "Menus are back in Awty green and gold (ITKAN navy and blue online), with one font per screen, and the Practice setup screens look like the Elastic dashboard again.",
+   "REEFSCAPE's home screen now has a clean field picture behind it instead of the see-through arena.",
+   "REEFSCAPE has a custom starting position: drag your robot along your starting line on the field map, turn it with J and L or the mouse wheel, and every reset and match uses it."
+  ]
+ },
+ {
   "date": "2026-12-01",
   "title": "Faster, same game",
   "items": [

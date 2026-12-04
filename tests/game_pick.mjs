@@ -12,7 +12,9 @@ const DIST = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', im
 const SHOTS = path.resolve(process.env.SHOTS || path.join(DIST, 'ui-review')); fs.mkdirSync(SHOTS, { recursive: true });
 const URL0 = pathToFileURL(path.join(DIST, 'index.html')).href;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-const errs = [], fails = [], out = {}; const ok = (c, m) => { if (!c) fails.push(m); };
+const errs = [], fails = [], out = {};
+// screenshots are for people to look at, not checks: a SwiftShader capture that fails is noted, not a test failure
+const shot = async (page, o) => { try { await page.screenshot(o); } catch (e) { console.log('note: no screenshot ' + path.basename(o.path) + ': ' + e.message.split('\n')[0]); } }; const ok = (c, m) => { if (!c) fails.push(m); };
 async function ctxPage({ viewport = { width: 1440, height: 900 }, pickTest = true } = {}) {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' });
   const page = await ctx.newPage(); page.on('pageerror', e => errs.push('PAGE: ' + e.message));
@@ -40,11 +42,11 @@ try {
     ok(s.btns.every(b => b.h >= 44 && b.right <= s.vw && b.bottom <= s.vh), 'touch-size choices inside the window');
     ok(s.btns[0].name === 'REBUILT FRC 2026' && s.btns[1].name === 'REEFSCAPE FRC 2025', 'accessible names ' + JSON.stringify(s.btns.map(b => b.name)));
     ok(!s.focus, 'neither choice is pre-selected (' + s.focus + ')');
-    await page.screenshot({ path: path.join(SHOTS, 'game-pick-1440-idle.png') });
+    await shot(page, { path: path.join(SHOTS, 'game-pick-1440-idle.png') });
     await page.keyboard.press('ArrowRight'); ok(await page.evaluate(() => document.activeElement.dataset.game) === 'rebuilt', 'the first arrow key focuses the first choice');
     out.focusRing = await page.evaluate(() => { const b = document.activeElement, st = getComputedStyle(b); return { outline: st.outlineStyle, w: st.outlineWidth, bg: st.backgroundColor }; });
     ok(out.focusRing.outline !== 'none' && out.focusRing.bg === 'rgb(7, 95, 49)', 'visible focus: gold ring on the green card ' + JSON.stringify(out.focusRing));
-    await page.screenshot({ path: path.join(SHOTS, 'game-pick-1440.png') });
+    await shot(page, { path: path.join(SHOTS, 'game-pick-1440.png') });
     await page.keyboard.press('ArrowRight'); const f2 = await page.evaluate(() => document.activeElement.dataset.game);
     ok(f2 === 'reefscape', 'ArrowRight moves to REEFSCAPE (' + f2 + ')');
     await page.keyboard.press('ArrowRight'); ok(await page.evaluate(() => document.activeElement.dataset.game) === 'rebuilt', 'ArrowRight wraps');
@@ -62,7 +64,7 @@ try {
   { const { ctx, page } = await ctxPage({ viewport: { width: 375, height: 812 } });
     const s = await shown(page); out.phone = s;
     ok(s.shown && s.btns.length === 2 && s.btns[1].y >= s.btns[0].bottom - 0.5 && s.btns.every(b => b.x >= 15.5 && b.right <= 375 - 15.5 && b.h >= 44) && s.sw <= 375, 'phone: stacked, inside 16 px gutters, no sideways scroll ' + JSON.stringify(s.btns));
-    await page.screenshot({ path: path.join(SHOTS, 'game-pick-375.png') });
+    await shot(page, { path: path.join(SHOTS, 'game-pick-375.png') });
     await Promise.all([page.waitForNavigation({ waitUntil: 'commit', timeout: 60000 }), page.locator('#gamePick [data-game=rebuilt]').click()]);
     await ready(page); out.afterClick = { fm: await page.evaluate(() => FM), saved: await saved(page) };
     ok(out.afterClick.fm === 'rebuilt' && out.afterClick.saved === 'rebuilt', 'a tap on REBUILT saves it and loads REBUILT ' + JSON.stringify(out.afterClick));
