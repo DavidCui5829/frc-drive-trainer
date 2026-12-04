@@ -72,7 +72,7 @@ html.game-pick-on #loader{display:none!important}
   try{window.stop();}catch(e){}
   // the self-hosted Poppins (the same files menu-ui.js loads later), requested after the stop so it cannot be cut off;
   // where the files are not beside the page (standalone.html) the system font stays
-  if(window.FontFace&&document.fonts)[['600','assets/poppins-semibold.ttf'],['500','assets/poppins-medium.ttf']].forEach(function(f){try{new FontFace('Poppins','url('+f[1]+')',{weight:f[0],display:'swap'}).load().then(function(x){document.fonts.add(x);},function(){});}catch(e){}});
+  if(window.FontFace&&document.fonts)[['600','assets/poppins-semibold.woff2'],['500','assets/poppins-medium.woff2']].forEach(function(f){try{new FontFace('Poppins','url('+f[1]+')',{weight:f[0],display:'swap'}).load().then(function(x){document.fonts.add(x);},function(){});}catch(e){}});
   var btns=[].slice.call(root.querySelectorAll('.gp-choice')),busy=false;
   function choose(g){if(busy)return;busy=true;btns.forEach(function(b){b.disabled=true;if(b.dataset.game===g)b.setAttribute('aria-busy','true');});
     document.getElementById('gpNote').textContent='Loading '+(g==='reefscape'?'REEFSCAPE':'REBUILT')+'…';

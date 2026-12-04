@@ -237,7 +237,7 @@ LAZY_JS = ('(function(A,K){K.forEach(function(k){var own=function(v){Object.defi
 # (Splitting the models into a second batch after the page was measured on a 10 Mbit/s line: no gain, P60.)
 PRE_COMMON = ['menu_font', 'menu_font_medium', 'menu_font_semibold', 'menu_font_bold', 'setup_font', 'logo', 'itkan_logo', 'mk5n_mods', 'mk5n_base', 'faces']
 PRE_GAME = {'rebuilt': ['field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n', 'r5829', 'r5829_x', 'r9995', 'r9995_x', 'menu_field'],
-            'reefscape': ['field_reef', 'fieldmap_reef', 'fieldtop_reef', 'carpet', 'carpet_n', 'r2910_25', 'r9128_25', 'srpp_30in']}
+            'reefscape': ['field_reef', 'fieldmap_reef', 'fieldtop_reef', 'carpet', 'carpet_n', 'r2910_25', 'r9128_25', 'srpp_30in', 'menu_field_reef']}
 PRE_FIELD = {'field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n'}   # not on the REBUILT practice field (no CAD field)
 def pre_attrs(k):
     f, mt = FILES[k]
@@ -250,7 +250,7 @@ def preload_js(urls):
     data = {'c': ent(PRE_COMMON), 'rebuilt': ent(PRE_GAME['rebuilt']), 'reefscape': ent(PRE_GAME['reefscape'])}
     return ('<script>(function(P){try{var d=document,g=d.documentElement.dataset.game==="reefscape"?"reefscape":"rebuilt",pr=false;'
             'if(g==="rebuilt"){try{pr=JSON.parse(localStorage.getItem("drivetrainer5829")||"{}").field==="practice";}catch(e){}}'
-            'P.c.concat(P[g]).forEach(function(x){if(x[4]&&pr)return;var l=d.createElement("link");l.rel="preload";l.href=x[0];l.as=x[1];if(x[2])l.crossOrigin="anonymous";'
+            'P.c.concat(P[g]).forEach(function(x){if(x[4]&&pr||window.__gamePick&&x[1]!=="font")return;var l=d.createElement("link");l.rel="preload";l.href=x[0];l.as=x[1];if(x[2])l.crossOrigin="anonymous";'
             'if(x[3]!=="auto")l.setAttribute("fetchpriority",x[3]);d.head.appendChild(l);});}catch(e){}})(' + json.dumps(data, separators=(',', ':')) + ');</script>')
 def art_of(E):
     small = {k: v for k, v in E.items() if len(v) < 8192}
