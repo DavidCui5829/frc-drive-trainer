@@ -65,9 +65,9 @@ function reefCageStep(dt){const P=REEFP.cages;if(!P||!P.length||!RCG.ok)return;
    CAGE_E. Skipped: a robot's own hanging cage, and in the climb pose (climber out) a cage behind it, which its climber
    takes in (CG7). */
 const _cgq={x:0,y:0,z:0};
-function reefCageBots(b){const P=REEFP.cages;if(!P||!P.length||!RCG.ok)return;const V=REEF.vol.cage,reach=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+RCG.R;
+function reefCageBots(b){const P=REEFP.cages;if(!P||!P.length||!RCG.ok)return;const V=REEF.vol.cage,reach=(b.contactReach||Math.sqrt(b.hx*b.hx+b.hy*b.hy))+RCG.pOff*1.4143+RCG.pR+0.01,lean=(RCG.sBot-RCG.sTop)/RCG.D;
   let bc=null,looked=false,top=0;
-  for(let i=0;i<P.length;i++){const g=V[i],c=P[i],k=RCG.sBot/RCG.D,bx=g.px+c.qx*k-b.x,by=g.py+c.qy*k-b.y,lim=reach+0.8;if(bx*bx+by*by>lim*lim)continue;
+  for(let i=0;i<P.length;i++){const g=V[i],c=P[i],k=RCG.sBot/RCG.D,bx=g.px+c.qx*k-b.x,by=g.py+c.qy*k-b.y,lim=reach+lean*Math.sqrt(c.qx*c.qx+c.qy*c.qy);if(bx*bx+by*by>lim*lim)continue;   // the robot's reach, a corner pipe's outside and how far the cage's upper contact can lean out from its bottom plate
     if(!looked){looked=true;bc=reefBotSS(b);top=reefBotTop(b);if(bc&&top<CAGE_SS_TOP)top=CAGE_SS_TOP;}   // a robot with a superstructure stands taller than its frame
     if(bc){const C=bc.ss.climb,K=bc.pr.climb;if(C&&K){if(C.ph==='climbed'&&C.cage===i)continue;
       if(bc.ss.sp==='climb'){const co=Math.cos(b.th),si=Math.sin(b.th),lx=bx*co+by*si,ly=-bx*si+by*co;if(lx<0&&Math.abs(ly)<K.hookR[1]+RCG.half)continue;}}}
