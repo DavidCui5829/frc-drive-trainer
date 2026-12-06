@@ -19,7 +19,9 @@ const run = robot => async () => { const page = await openPage(browser, '?game=r
     const snap = P.map(p => Object.assign({}, p));
     const restore = all => { P.length = 0; for (const q of snap) P.push(Object.assign({}, q)); if (!all) for (const p of P) if (p.st !== 'held') p.st = 'scoredHidden'; reefSSForget(); reefPiecesDirty(); };
     const deploy = () => { const ss = RS.ss; if (pr.fold) { ss.dep = true; ss.j.fold = 0; ss.home = true; } };
-    const N = V.net.blue, ny = (N.y0 + N.y1) / 2;
+    // shots along the blue net between its two cages nearest the centre (the net's middle is 0.15 m from the middle cage,
+    // which is solid and swings now, CG6: a robot under the barge there pushes it)
+    const N = V.net.blue, cy = V.cage.filter(c => c.al === 'blue').map(c => c.y).sort((a, b) => a - b), ny = (cy[0] + cy[1]) / 2;
     // ---- a net shot: robot centred on the blue net's length, its bumper gap m from the net's near edge, front (+1) or
     // rear (-1) toward it; the ball tracked until it scores or settles ----
     const shot = (gap, side) => { restore(); reefSSReset(); deploy(); player.x = N.x0 - player.hx - gap; player.y = ny; player.th = side > 0 ? 0 : Math.PI; H.still(); H.run(0.1);

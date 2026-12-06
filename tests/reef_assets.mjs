@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q
 await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const BASE = 'http://127.0.0.1:' + srv.address().port;
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const fails = [], errs = [], ok = (c, m) => { if (!c) fails.push(m); };
-const REEF_FILES = ['field_reef.glb', 'fieldmap_reef.png', 'fieldtop_reef.png'], REBUILT_FILES = ['field_m.glb', 'fieldmap.png', 'fieldtop.png'];
+const REEF_FILES = ['field_reef.glb', 'cage_reef.glb', 'fieldmap_reef.png', 'fieldtop_reef.png'], REBUILT_FILES = ['field_m.glb', 'fieldmap.png', 'fieldtop.png'];
 async function open(q) {
   const ctx = await browser.newContext({ viewport: { width: 800, height: 500 } }), page = await ctx.newPage(), got = new Map();
   page.on('pageerror', e => errs.push((q || 'REBUILT') + ' PAGE: ' + e.message));

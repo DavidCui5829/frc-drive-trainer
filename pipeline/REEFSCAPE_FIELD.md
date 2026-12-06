@@ -32,18 +32,28 @@ node --max-old-space-size=12000 step_to_glb.mjs <scratch>/FE-2025.STEP ../cad/fi
   --occt <scratch> --defl 0.002 --ang 0.5 --axes "-x,z,y"
 #    (an earlier output can be re-mapped without re-tessellating: step_to_glb.mjs in.glb out.glb --axes ...)
 
-# 2. visual field + tags/coral/algae
+# 2. visual field + tags/coral/algae, and the cage model (the cages are not in the field: they swing in the sim)
 EMUL=0.4 ABS=0.001 SLOPPY=1.0 node --max-old-space-size=12000 build_field.mjs ../cad/field/reefscape_2025_field.glb - \
-  ../assets/field_reef.glb /tmp/field_reef_build.json 0.01 0.001 0.09 --game reefscape
+  ../assets/field_reef.glb /tmp/field_reef_build.json 0.01 0.001 0.09 --game reefscape --cage ../assets/cage_reef.glb
 
 # 3. collision grid (2 cm, x0=-8.90 y0=-4.20, 890 x 420; written to grid.json and read by make_fieldmap.py)
 node raster.mjs ../cad/field/reefscape_2025_field.glb - /tmp/fm_reef --game reefscape
 python3 make_fieldmap.py /tmp/fm_reef ../assets/fieldmap_reef.png ../assets/fieldtop_reef.png
 
-# 4. layout JSON
+# 4. layout JSON (without --wpilib the tag check already in the output file is kept)
 node reef_layout.mjs ../cad/field/reefscape_2025_field.glb /tmp/field_reef_build.json ../assets/field_reef.json \
   --wpilib <path>/2025-reefscape-welded.json
 ```
+
+Cages (2026-12-06, docs/REEFSCAPE_DECISIONS.md CG1-CG9): all six hang deep. The six cage assemblies (GE-25200 children
+below the truss: cage, chain, carabiners, eyebolt, washers; `REEF_CAGE` in field_games.mjs) are left out of
+`field_reef.glb` (65,049 -> 63,753 triangles; the carabiner and eyebolt materials go) and of the collision grid. `--cage`
+writes the outer red cage nearest the centre (deep in the CAD) to `assets/cage_reef.glb` about its pivot (where the top
+carabiner hangs in the barge eye nut, 1.5138 m): meshes `frame` (plates and pipes) and `hw` (chain, carabiners, eyebolt,
+washers), 1,512 triangles, the alliance colours in the scene's extras. `reef_layout.mjs` writes every cage at the deep
+heights with its pivot (`barge.cages`), and the reference cage's shape, mass (16.2 kg), centre of mass (1.07 m below the
+pivot) and moment of inertia about the pivot (20.3 kg m^2) as `barge.cage`, from the part sizes (steel; 1 in Schedule 40
+pipe per manual 5.4.1; 1/4 in chain).
 
 (The REBUILT commands in README 6.1/6.2 are unchanged; `--game` defaults to `rebuilt`.) The STEP converted with the
 command above was 2 mm absolute deflection; `EMUL=0.4` gives ~65 k triangles (215 KB), about REBUILT's 70 k (309 KB).

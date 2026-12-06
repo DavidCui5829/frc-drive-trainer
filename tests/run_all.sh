@@ -99,6 +99,7 @@ run tests/reef_reefspeed.mjs "$D"  # REEFSCAPE: full speed at the REEF until the
 run tests/reef_score.mjs "$D"      # REEFSCAPE M3: L2-L4 on the REEF, algae blocking, trough, processor, net
 run tests/reef_coralphys.mjs "$D"  # REEFSCAPE coral physics: L1 anywhere on the trough and the coloured top, stacked; branches by physics (no snap, no jump over 2 cm)
 run tests/reef_match.mjs "$D"      # REEFSCAPE M3: match flow, LEAVE/PARK/DEEP CAGE, results, determinism; REBUILT Match button
+run tests/reef_cage.mjs "$D"       # REEFSCAPE cages: all deep, swing when rammed (no driving through), algae bounce, deep climb on each own cage, 2 draw calls
 run tests/reef_scoreboard.mjs "$D" # REEFSCAPE top scoreboard: 2025 broadcast layout, 1000 x 80 budget, fits 375 px; REBUILT keeps its own
 run tests/reef_controls.mjs "$D"   # REEFSCAPE M3: MoSim keys, taps, rebinding, controller; REBUILT controller unchanged
 run tests/reef_model.mjs "$D"      # REEFSCAPE M3: placeholder arm roles, drawn effector vs hold pose, climb lift

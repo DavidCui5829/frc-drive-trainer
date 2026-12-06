@@ -2037,7 +2037,7 @@ function collideBot(b){
     lx/=n;ly/=n;
     hit(b,impulseStatic(b,b.x+lx*co-ly*si,b.y+lx*si+ly*co,ed.nx,ed.ny,-d,weak?0:.12,weak ? .18 : .35));
   }
-  if(CADF){collideBotSDF(b);collidePinned(b);if(FM==='reefscape')collideReefPinned(b);/*reef-hook*/if(FM==='reefscape')reefMechDrive(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
+  if(CADF){collideBotSDF(b);collidePinned(b);if(FM==='reefscape'){collideReefPinned(b);reefCageBots(b);}/*reef-hook*/if(FM==='reefscape')reefMechDrive(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
   const c=Math.cos(b.th),s=Math.sin(b.th);
   for(const raw of staticPolys){
     const pts=raw;
@@ -6546,7 +6546,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
-  /*reef-hook*/if(FM==='reefscape'){reefDraw();reefDrawRobots();reefAlignDraw();}
+  /*reef-hook*/if(FM==='reefscape'){reefDraw();reefCageDraw();reefDrawRobots();reefAlignDraw();}
   if(ballMesh){playerMesh.updateMatrixWorld();const pmw0=playerMesh.matrixWorld,own=new Map();if(SPLIT)for(const c of SPLIT.c)if(c!==CUR){c.mesh.updateMatrixWorld();own.set(c.RS,c.mesh.matrixWorld);}
     balls.forEach((o,i)=>{if(o._drawSample){if(o._drawHidden)tmpM.makeScale(0,0,0);else{if(!paused&&!menuOpen)ballSpin(o,dt);{const w=o._drawWorld;tmpV.set(w[0]-L/2,w[2],-(w[1]-W/2));}tmpM.compose(tmpV,o.q,one);}ballMesh.setMatrixAt(i,tmpM);return;}const st=o.st||'floor';
       if(st==='hub'&&(!o.hubP||o.hubHide)){tmpM.makeScale(0,0,0);ballMesh.setMatrixAt(i,tmpM);return;}   // in the hub it is drawn on its way down (hubP); without a path (an older recording) it stays hidden

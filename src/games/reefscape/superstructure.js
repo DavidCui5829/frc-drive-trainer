@@ -429,14 +429,19 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
         const o=lat>F.maxXOff?F.maxXOff:lat<-F.maxXOff?-F.maxXOff:lat,v=F.strength+F.var*(2*reefRand()-1),px=-st.iy,py=st.ix;
         P.push({t:'coral',st:'air',x:st.x+st.ch[0]*0.12+px*o,y:st.y+st.ch[1]*0.12+py*o,z:st.z,vx:st.ch[0]*v,vy:st.ch[1]*v,vz:st.ch[2]*v,ax:0,ay:0,az:1,roll:0});
         reefPiecesDirty();}}}
-  // deep climb: the climber out, the hook on one of the alliance's own cages for 0.1 s latches; then the robot hangs
-  const K=pr.climb;
+  // deep climb: the climber out, the hook on one of the alliance's own cages for 0.1 s latches; then the robot hangs. The cages
+  // swing (cage.js): the hook meets a cage where its axis is at the hook's height (CG9)
+  const K=pr.climb,cg=!!(REEFP.cages&&REEFP.cages.length);
   if(K&&ss.sp==='climb'&&en&&ss.j.cl>=(pr.climberSp.climb-1)*REEF_IN){const hx=-b.hx+K.hook[0],hy=K.hook[1],wx=b.x+hx*c-hy*s,wy=b.y+hx*s+hy*c;let hit=-1;
-    const V=REEF.vol&&REEF.vol.cage;if(V)for(let i=0;i<V.length;i++){const g=V[i];if(g.al!==al)continue;if(Math.abs(wx-g.x)<K.hookR[0]&&Math.abs(wy-g.y)<K.hookR[1]){hit=i;break;}}
+    const V=REEF.vol&&REEF.vol.cage;if(V)for(let i=0;i<V.length;i++){const g=V[i];if(g.al!==al)continue;if(cg&&reefCageS(i,K.hook[2])>RCG.sBot)continue;const q=cg?reefCageAt(i,K.hook[2]):g;if(Math.abs(wx-q.x)<K.hookR[0]&&Math.abs(wy-q.y)<K.hookR[1]){hit=i;break;}}
     if(hit>=0){C.T+=dt;if(C.T>=K.latch){ss.sp='climbed';C.ph='climbed';C.cage=hit;C.extT=0;C.T=0;reefResolve(b,ss,pr);}}else C.T=0;}
   if(K&&C.ph==='climbed'&&en){C.extT+=dt;
-    if(C.cage>=0&&REEF.vol){const g=REEF.vol.cage[C.cage],hx=-b.hx+K.hook[0],hy=K.hook[1],tx=g.x-(hx*c-hy*s),ty=g.y-(hx*s+hy*c);
-      const rem=K.liftT*(1-C.lift/K.lift),q=rem>dt?dt/rem:1;b.x+=(tx-b.x)*q;b.y+=(ty-b.y)*q;C.lift=Math.min(K.lift,C.lift+K.lift*dt/K.liftT);}
+    if(C.cage>=0&&REEF.vol){const zh=K.hook[2]+C.lift,g=cg?reefCageAt(C.cage,zh):REEF.vol.cage[C.cage],hx=-b.hx+K.hook[0],hy=K.hook[1],tx=g.x-(hx*c-hy*s),ty=g.y-(hx*s+hy*c);
+      const rem=K.liftT*(1-C.lift/K.lift),q=rem>dt?dt/rem:1,ex=(tx-b.x)*q,ey=(ty-b.y)*q;
+      // while it lifts itself (wheels still on the carpet) the hook and the cage close the gap by their masses (the cage pulled
+      // to the hook); once it hangs, the robot goes where the cage swings (its weight is on the cage: cage.js, reefCageStep)
+      let w=1;if(cg&&C.lift<K.lift){const sh=reefCageS(C.cage,zh),mc=reefCageMass(REEFP.cages[C.cage],sh);w=mc/(mc+b.m);reefCageMove(C.cage,sh,-ex*(1-w),-ey*(1-w));}
+      b.x+=ex*w;b.y+=ey*w;C.lift=Math.min(K.lift,C.lift+K.lift*dt/K.liftT);}
     b.vx=b.vy=b.w=0;}}
 let REEF_NO_RUMBLE=false;
 // RA39: the drop is done once the carriage is within 2 mm and the arm within 1 deg of the drop pose (not ss.u: a joint that

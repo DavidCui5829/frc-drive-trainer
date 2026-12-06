@@ -52,6 +52,15 @@ const REBUILT={
 // Polycarbonate per the drawing package's material notes.
 const REEF_PIECES=/^GE-2550[01]$/;
 const REEF_TAPE=/^tape_|Tape$/;                                    // tape_*, HP Tape, Game Piece Tape, Processor (Trip) Tape
+// a part of one of the six cage assemblies (cage, chain, carabiners, eyebolt, washers: children of the barge GE-25200),
+// from its world bounding box: below the truss's eye nuts, on the centre line, between the barge's end posts
+const REEF_CAGE_PART=b=>{const cx=(b.mn[0]+b.mx[0])/2,cy=(b.mn[1]+b.mx[1])/2;return b.mx[2]<1.53&&Math.abs(cx)<0.2&&Math.abs(cy)>0.5&&Math.abs(cy)<3.9;};
+// CG1-CG3 (docs/REEFSCAPE_DECISIONS.md): the cages are not part of the static field. One reference assembly, the red cage
+// nearest the field centre (an outer cage, staged DEEP in the CAD: bottom 8.25 cm), goes to its own model (cage_reef.glb)
+// in coordinates about its pivot, and the sim draws it six times where its cage physics puts each cage. Pivot: where the
+// top carabiner hangs in the barge's eye nut, `pivotDrop` below the carabiner's top (about half its wire).
+export const REEF_CAGE={el:/^GE-25200$/,part:REEF_CAGE_PART,ref:b=>{const cy=(b.mn[1]+b.mx[1])/2;return cy>0.5&&cy<1.6;},
+  frame:/^GE-2520([12])-0[123]$/,frameAl:{'1':'red','2':'blue'},carabiner:/Carabiner/,pivotDrop:0.004};
 const REEFSCAPE={
   // 2 cm cells over 17.8 x 8.4 m (field inside the walls is 17.548 x 8.052 m), field centre at the middle
   grid:{res:0.02,x0:-8.90,y0:-4.20,nx:890,ny:420},
@@ -80,13 +89,13 @@ const REEFSCAPE={
       :col&&col.slice(0,3).map(v=>Math.round(v*100)).join('_')==='24_26_26'?[54/255,54/255,54/255,1]:null,
     perimFile:false,perimEl:()=>false,
     eAbs:el=>/^GE-252/.test(el)?0.008:/^GE-250|^FE-2025-0[23]/.test(el)?0.008:0.005,
+    cage:REEF_CAGE,
   },
   raster:{
-    // cages (and their chains, carabiners and eyebolts) hang from the barge truss at a team-selected height (deep: bottom 79 mm,
-    // shallow: 77 cm) and swing; they are left out of the fieldmap and listed in field_reef.json (barge.cages) instead.
+    // cages (and their chains, carabiners and eyebolts) hang from the barge truss and swing (all deep here, CG1): they are left
+    // out of the fieldmap and listed in field_reef.json (barge.cages, barge.cage) for the sim's cage physics instead.
     partKind:(n,k,ctx)=>{if(/^Hook_4_/.test(n))return null;
-      if(ctx&&ctx.el==='GE-25200'){const b=ctx.bbox();const cx=(b.mn[0]+b.mx[0])/2,cy=(b.mn[1]+b.mx[1])/2;
-        if(b.mx[2]<1.53&&Math.abs(cx)<0.2&&Math.abs(cy)>0.5&&Math.abs(cy)<3.9)return null;}
+      if(ctx&&ctx.el==='GE-25200'&&REEF_CAGE_PART(ctx.bbox()))return null;
       return k;},
     field:n=>/^FE-2024-01$|^Scoring Table$/.test(n)||REEF_PIECES.test(n)||REEF_TAPE.test(n)?null:'solid',
     perim:n=>'solid',

@@ -30,7 +30,7 @@ function reefStartPose(red,b){const al=red?'red':'blue',lx=REEF.lineX(al),c=reef
 // the saved REEFSCAPE start: { y: metres along the line in the driver's frame or null (the station's spot), th: degrees }
 function reefStartCfg(){const s=S.reefStart&&typeof S.reefStart==='object'?S.reefStart:{},y=s.y==null||!isFinite(+s.y)?null:+s.y,th=s.th==null||!isFinite(+s.th)?180:((+s.th%360)+360)%360;return {y,th,custom:y!=null||th!==180};}
 
-function reefInit(){REEF.ready=true;reefVolInit();reefSpawnPieces();}
+function reefInit(){REEF.ready=true;reefVolInit();reefCageInit();reefSpawnPieces();}
 
 /* scoring volumes in field coordinates (scoring.js reads them; superstructure.js the cages): 72 branch triggers, 12 troughs,
    the NETs, the PROCESSOR openings, the 6 cages, the BARGE ZONEs (parking) and the ROBOT STARTING LINEs */
@@ -53,7 +53,8 @@ function reefVolInit(){const D=REEF.D,L0=REEF.L,W0=REEF.W,fx=c=>L0/2-c[0],fy=c=>
     const P=D.processor[al];V.proc[al]={x:fx(P.opening),y:fy(P.opening),zc:P.opening[2],w:P.width,h:P.height,nx:-P.normal[0],ny:-P.normal[1]};
     const E=D.startLineEdges&&D.startLineEdges[al];const lx=REEF.lineX(al);
     V.line[al]=E?{x0:L0/2-Math.max(E[0],E[1]),x1:L0/2-Math.min(E[0],E[1]),mid:L0/2-(E[0]+E[1])/2,half:Math.abs(E[1]-E[0])/2}:{x0:lx-0.0254,x1:lx+0.0254,mid:lx,half:0.0254};}
-  for(const c of D.barge.cages)V.cage.push({al:c.alliance,x:L0/2-c.pos[0],y:W0/2-c.pos[1],deep:true});   // all scored as deep cages (no shallow climb)
+  // all six cages hang deep (CG1, field_reef.json): x, y their centre at rest, px, py, pz the pivot they swing about (cage.js)
+  for(const c of D.barge.cages){const pv=c.pivot||[c.pos[0],c.pos[1],(D.barge.cage&&D.barge.cage.pivotZ)||1.5138];V.cage.push({al:c.alliance,x:L0/2-c.pos[0],y:W0/2-c.pos[1],deep:true,px:L0/2-pv[0],py:W0/2-pv[1],pz:pv[2]});}
   // the BARGE's faces for a flying ALGAE (scoring.js, AS4): the NETs' top edges (x edges of the CAD net boxes, z 2.2386 m)
   // and the face under them down to the truss bottom, along both nets
   {const n=[V.net.blue,V.net.red];V.bargeF={x0:Math.min(n[0].x0,n[1].x0),x1:Math.max(n[0].x1,n[1].x1),y0:Math.min(n[0].y0,n[1].y0),y1:Math.max(n[0].y1,n[1].y1),

@@ -46,7 +46,7 @@ FILES = {
 }
 
 # REEFSCAPE field (FIRST's official 2025 CAD, pipeline/REEFSCAPE_FIELD.md): only fetched on a REEFSCAPE page
-for _k, _f, _mt in [('field_reef', 'field_reef.glb', 'model/gltf-binary'), ('fieldmap_reef', 'fieldmap_reef.png', 'image/png'), ('fieldtop_reef', 'fieldtop_reef.png', 'image/png'),
+for _k, _f, _mt in [('field_reef', 'field_reef.glb', 'model/gltf-binary'), ('cage_reef', 'cage_reef.glb', 'model/gltf-binary'), ('fieldmap_reef', 'fieldmap_reef.png', 'image/png'), ('fieldtop_reef', 'fieldtop_reef.png', 'image/png'),
                     # the 2025 robots' own CAD (pipeline/build_reef_robot.mjs): fetched only when a REEFSCAPE page draws them
                     ('r2910_25', 'r2910_25.glb', 'model/gltf-binary'), ('r9128_25', 'r9128_25.glb', 'model/gltf-binary'),
                     # 9128's SRPP plate texture (luq's image, 30 in a tile): fetched only when 9128's model is drawn
@@ -94,7 +94,7 @@ src = open(SRC, encoding='utf-8').read()
 src = src.replace('/*__NET_ROLLBACK_ROOM__*/', open(os.path.join(ROOT, 'src', 'net_rollback_room.js'), encoding='utf-8').read())
 # FRC 2025 REEFSCAPE (src/games/reefscape/, in this order): spliced inside the main script right after FM is fixed, so it
 # sees the sim's globals. It shifts the main script's later line numbers by REEF_LINES in a syntax error message.
-REEF_FILES = ['field.js', 'pieces.js', 'robots.js', 'controls.js', 'superstructure.js', 'scoring.js', 'match.js', 'hud.js', 'model.js', 'mechcollide.js', 'autoalign.js']
+REEF_FILES = ['field.js', 'pieces.js', 'cage.js', 'robots.js', 'controls.js', 'superstructure.js', 'scoring.js', 'match.js', 'hud.js', 'model.js', 'mechcollide.js', 'autoalign.js']
 reef_js = '\n'.join(open(os.path.join(ROOT, 'src', 'games', 'reefscape', f), encoding='utf-8').read() for f in REEF_FILES)
 assert src.count('/*__GAME_REEFSCAPE__*/') == 1
 REEF_LINES = reef_js.count('\n')
@@ -237,7 +237,7 @@ LAZY_JS = ('(function(A,K){K.forEach(function(k){var own=function(v){Object.defi
 # (Splitting the models into a second batch after the page was measured on a 10 Mbit/s line: no gain, P60.)
 PRE_COMMON = ['menu_font', 'menu_font_medium', 'menu_font_semibold', 'menu_font_bold', 'setup_font', 'logo', 'itkan_logo', 'mk5n_mods', 'mk5n_base', 'faces']
 PRE_GAME = {'rebuilt': ['field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n', 'r5829', 'r5829_x', 'r9995', 'r9995_x', 'menu_field'],
-            'reefscape': ['field_reef', 'fieldmap_reef', 'fieldtop_reef', 'carpet', 'carpet_n', 'r2910_25', 'r9128_25', 'srpp_30in', 'menu_field_reef']}
+            'reefscape': ['field_reef', 'cage_reef', 'fieldmap_reef', 'fieldtop_reef', 'carpet', 'carpet_n', 'r2910_25', 'r9128_25', 'srpp_30in', 'menu_field_reef']}
 PRE_FIELD = {'field', 'fieldmap', 'fieldtop', 'carpet', 'carpet_n'}   # not on the REBUILT practice field (no CAD field)
 def pre_attrs(k):
     f, mt = FILES[k]

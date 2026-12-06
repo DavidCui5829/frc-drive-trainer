@@ -9,7 +9,7 @@ const g=vm.createContext({Math,console,JSON,FM:'reefscape',window:{FIELDDATA_REE
   GAME:{score:{blue:0,red:0}},match:{on:false,over:false,phase:'teleop',t:135},toast:()=>{},matchSnd:()=>{},finishMatchEffects:()=>{},fmtClock:t=>String(t),ownAl:()=>'blue',
   extX:(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY:(th,b)=>Math.abs(b.hx*Math.sin(th))+Math.abs(b.hy*Math.cos(th)),clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),
   RS:{ss:null},RP:{},player:{x:0,y:0,th:0,hx:0.43,hy:0.43},tick:1});
-vm.runInContext(['field.js','pieces.js','robots.js','controls.js','superstructure.js','scoring.js','match.js'].map(rd).join('\n')+`
+vm.runInContext(['field.js','pieces.js','cage.js','robots.js','controls.js','superstructure.js','scoring.js','match.js'].map(rd).join('\n')+`
   var L=REEF.L,W=REEF.W;REEF.ready=true;reefVolInit();reefSpawnPieces();
   this.api={REEF,REEFP,REEF_GAME,match,S,reefBlocked,reefScoreFree,reefCoralBranch,reefTally,reefPoints,reefRP,reefSegD2,CORAL_LEN,CORAL_R,ALGAE_R,PIECE_G,CORAL_RI,REEF_PIPE_R,REEF_BR_C,REEF_BR_STOP};`,g);
 const A=g.api,V=A.REEF.vol,P=A.REEFP.pieces;

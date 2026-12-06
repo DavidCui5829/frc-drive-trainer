@@ -10,7 +10,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import draco3d from 'draco3dgltf';
 import fs from 'fs';
-import { parseArgs, game, gridFrom } from './field_games.mjs';
+import { parseArgs, game, gridFrom, REEF_CAGE } from './field_games.mjs';
 
 const {pos,opt}=parseArgs(process.argv.slice(2));
 const [glbPath,buildJson,outPath]=pos;
@@ -132,15 +132,36 @@ const barge={nets:{},cages:[]};
 for(const nt of nets){const b=bbox(nt.v);const half=b.c[1]<0?-1:1;const al=half<0?'blue':'red';
   let zr=-1e9,xmin=1e9,xmax=-1e9;for(const tb of tubes){const tbb=bbox(tb.v);if(Math.sign(tbb.c[1])!==half)continue;zr=Math.max(zr,tbb.mx[2]);xmin=Math.min(xmin,tbb.mn[0]);xmax=Math.max(xmax,tbb.mx[0]);}
   barge.nets[al]={min:R([xmin,b.mn[1],b.mn[2]]),max:R([xmax,b.mx[1],zr])};}
-for(const [al,re] of [['red',/^GE-25201-0[12]$/],['blue',/^GE-25202-0[12]$/]]){
-  const bots=find(new RegExp(re.source.replace('0[12]','01')),/^GE-25200$/),tops=find(new RegExp(re.source.replace('0[12]','02')),/^GE-25200$/);
-  for(const bp of bots){const bb=bbox(bp.v);const tp=tops.map(x=>bbox(x.v)).reduce((a,x)=>Math.hypot(x.c[0]-bb.c[0],x.c[1]-bb.c[1])<Math.hypot(a.c[0]-bb.c[0],a.c[1]-bb.c[1])?x:a);
-    barge.cages.push({alliance:al,pos:R([bb.c[0],bb.c[1],tp.mx[2]]),bottom:R(bb.mn[2])});}}
+/* CG1 (docs/REEFSCAPE_DECISIONS.md): every cage hangs DEEP, as the CAD's outer cages (manual 5.4.1: deep cages hang on 19
+   links of 1/4 in chain, bottom 3 1/8 in above the carpet; the CAD's middle cages are staged shallow, bottom ~77 cm). The
+   reference assembly is the outer red cage nearest the centre (field_games.mjs REEF_CAGE, the same one build_field writes to
+   cage_reef.glb); each cage keeps its CAD x/y and takes the reference's heights. barge.cage: the reference's shape and mass
+   for the sim's cage physics (pivot, plates, pipes; mass and moment of inertia about the pivot from the parts' sizes,
+   steel 7850 kg/m^3, 1 in Schedule 40 pipe per the manual). */
+const cageP=parts.filter(p=>p.el==='GE-25200'&&REEF_CAGE.part(bbox(p.v))).map(p=>({name:p.name,b:bbox(p.v)}));
+const refP=cageP.filter(p=>REEF_CAGE.ref(p.b)),isFr=re=>p=>re.test(p.name);
+{const plates=refP.filter(isFr(/^GE-2520[12]-0[12]$/)).sort((a,b)=>a.b.mn[2]-b.b.mn[2]),pipes=refP.filter(isFr(/^GE-2520[12]-03$/)),cab=refP.filter(isFr(REEF_CAGE.carabiner)).sort((a,b)=>a.b.mn[2]-b.b.mn[2]);
+  if(plates.length!==2||pipes.length!==4||cab.length!==2)throw new Error('cage reference: plates '+plates.length+' pipes '+pipes.length+' carabiners '+cab.length);
+  const cx=plates[0].b.c[0],cy=plates[0].b.c[1],pz=cab[1].b.mx[2]-REEF_CAGE.pivotDrop,top=plates[1].b.mx[2],bot=plates[0].b.mn[2];
+  const RHO=7850,IN=0.0254,OD=1.315*IN,ID=OD-2*0.133*IN;let m=0,mz=0,I=0;   // I: about a level axis through the pivot
+  const add=(mass,zc,Ic)=>{m+=mass;mz+=mass*(pz-zc);I+=Ic+mass*(pz-zc)*(pz-zc);};
+  for(const p of plates){const e=[0,1,2].map(k=>p.b.mx[k]-p.b.mn[k]),ms=RHO*e[0]*e[1]*e[2];add(ms,p.b.c[2],ms*(e[0]*e[0]+e[2]*e[2])/12);}
+  const pipeOff=pipes.reduce((s,p)=>s+Math.abs(p.b.c[0]-cx),0)/4,pipeR=pipes.reduce((s,p)=>s+(p.b.mx[0]-p.b.mn[0])/2,0)/4;
+  for(const p of pipes){const Lp=p.b.mx[2]-p.b.mn[2],ms=RHO*Math.PI/4*(OD*OD-ID*ID)*Lp;add(ms,p.b.c[2],ms*(Lp*Lp/12+pipeOff*pipeOff));}
+  // chain (19 links of 1/4 in Grade 43, about 1.1 lb/ft) from the top carabiner to the bottom one; carabiners and the eyebolt, about 0.1 / 0.15 kg
+  const cz0=cab[0].b.mx[2],cz1=cab[1].b.mn[2],cl=cz1-cz0,cm=1.1*0.4536/0.3048*cl;add(cm,(cz0+cz1)/2,cm*cl*cl/12);
+  for(const c of cab)add(0.1,c.b.c[2],0);const eb=refP.find(isFr(/eyebolt/));if(eb)add(0.15,eb.b.c[2],0);
+  barge.cage={pivotZ:R(pz),top:R(top),bottom:R(bot),plateHalf:R((plates[0].b.mx[0]-plates[0].b.mn[0])/2),plateT:R(plates[0].b.mx[2]-plates[0].b.mn[2]),
+    pipeOff:R(pipeOff),pipeR:R(pipeR),mass:+m.toFixed(2),com:R(mz/m),inertia:+I.toFixed(3)};
+  // every cage: its own frame's x/y (bottom plate centre), the reference's heights
+  for(const [al,re] of [['red',/^GE-25201-01$/],['blue',/^GE-25202-01$/]])for(const bp of cageP.filter(isFr(re))){const c=bp.b.c;
+    barge.cages.push({alliance:al,pos:R([c[0],c[1],top]),bottom:R(bot),pivot:R([c[0],c[1],pz]),deep:true,cadBottom:R(bp.b.mn[2])});}
+  void cy;}
 barge.cages.sort((a,b)=>a.alliance.localeCompare(b.alliance)||Math.abs(a.pos[1])-Math.abs(b.pos[1]));
 const truss=bbox(Float64Array.from(parts.filter(p=>p.el==='GE-25200'&&bbox(p.v).mn[2]>1.45&&bbox(p.v).mn[2]<1.6).flatMap(p=>[...p.v])));
 barge.trussBottom=R(truss.mn[2]);
 notes.push('barge.nets: box above each NET (GE-25228): x between the net tubes, y along the net, z from the lowest point of the net to the top of the net tubes. Alliance assignment (blue net on the -y half, over the blue cages and ribs GE-25213; red on +y with ribs GE-25214) is inferred from the CAD colours, not stated in the manual: verify.');
-notes.push('barge.cages: pos = centre of the top of the cage top plate, bottom = underside of the cage bottom plate, as staged in the CAD (outer cages deep: bottom ~8 cm; middle cages shallow: bottom ~77 cm; manual 5.4.1: teams choose deep or shallow per cage). Cages are left out of fieldmap_reef.png (they swing and their height is a team choice).');
+notes.push('barge.cages: every cage DEEP (CG1): pos = centre of the top of the cage top plate, bottom = underside of the cage bottom plate, pivot = where the top carabiner hangs in the barge eye nut, all at the heights of the outer (deep) cages in the CAD; x/y from the frame of each cage; cadBottom = the bottom as staged in the CAD (middle cages shallow there, ~77 cm). barge.cage: the reference cage (plates, pipes; mass in kg, com = centre of mass below the pivot, inertia in kg m^2 about a level axis through the pivot, estimated from the part sizes: steel plates and 1 in Schedule 40 pipe, 1/4 in chain). Cages are left out of fieldmap_reef.png and field_reef.glb (they swing: the sim simulates them and draws cage_reef.glb).');
 
 // ---- staged marks, starting lines
 const marks=parts.filter(p=>p.el==='Game Piece Tape').map(p=>{const b=bbox(p.v);return {alliance:b.c[0]>0?'blue':'red',pos:R([b.c[0],b.c[1],0])};}).sort((a,b)=>a.alliance.localeCompare(b.alliance)||a.pos[1]-b.pos[1]);
@@ -151,6 +172,8 @@ notes.push('marks: centres of the 6 CORAL MARK tapes ("Game Piece Tape"); each h
 
 // ---- AprilTag cross-check against WPILib's 2025 welded layout
 let tagCheck=null;
+// without --wpilib, the tag check already in <out json> is kept (it depends only on the tags, which this script does not change)
+if(!opt.wpilib&&fs.existsSync(outPath)){try{const o=JSON.parse(fs.readFileSync(outPath,'utf8'));tagCheck=o.tagCheck||null;const tn=tagCheck&&(o.notes||[]).find(n=>/^tags: /.test(n));if(tn)notes.push(tn);}catch{}}
 if(opt.wpilib){const W=JSON.parse(fs.readFileSync(opt.wpilib,'utf8'));let mx=0,worst=null;const per={};
   for(const t of W.tags||W['field-tags']){if(!tagPos.has(t.ID)){per[t.ID]=null;continue;}const c=tagC(t.ID);const p=t.pose.translation;const e=Math.hypot(c[0]-p.x,c[1]-p.y,c[2]-p.z);per[t.ID]=R(e);if(e>mx){mx=e;worst=t.ID;}}
   tagCheck={source:opt.wpilib.split(/[\\/]/).pop(),maxError:R(mx),worstId:worst,perTag:per};

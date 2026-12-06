@@ -20,13 +20,13 @@ const CORAL_SLIDE=4.0,CORAL_ROLL=0.6;    // m/s^2: sliding along the tube vs rol
 const ALGAE_ROLL=0.5;                    // m/s^2 rolling resistance of the foam ball on carpet
 const STATION_DT=3.0,STATION_MAX=3,STATION_V=3.2;   // a CORAL every 3 s while fewer than 3 wait at the chute
 const STATION_BOX={out:0.80,depth:1.60,width:2.03}; // MoSim's station trigger: 2.03 x 1.60 m on the carpet, centred 0.80 m out from the chute exit (MoSim measures 1.09 m from its spawn point, 0.29 m behind the exit)
-const REEFP={pieces:[],stations:[],pool:{blue:0,red:0},seed:12345,t:0};
+const REEFP={pieces:[],stations:[],pool:{blue:0,red:0},seed:12345,t:0,cages:[]};   // cages: cage.js
 // deterministic pseudo-random (rollback-friendly later): [0,1)
 function reefRand(){REEFP.seed=(REEFP.seed*1103515245+12345)>>>0;return ((REEFP.seed>>>8)&0xffff)/65536;}
 
 /* ---------------- layout ---------------- */
 function reefSpawnPieces(){
-  const D=REEF.D,P=REEFP.pieces;P.length=0;REEFP.seed=12345;REEFP.t=0;
+  const D=REEF.D,P=REEFP.pieces;P.length=0;REEFP.seed=12345;REEFP.t=0;reefCageReset();   // the cages hang still again
   if(!piecesOn){REEFP.stations=[];reefScoreReset();reefPiecesDirty();return;}
   const c=([x,y,z])=>[REEF.fx([x,y]),REEF.fy([x,y]),z];
   // CORAL MARKS: an upright CORAL with an ALGAE on top (manual 6.3.4)
@@ -287,6 +287,7 @@ function reefJam(b,p,bots){if(bots.length<2)return;let S3=null;
 const REEF_DK={dt:0,c:1,a:1};
 function reefStep(dt){
   reefSSPhysAll(dt);   // robots' superstructures first: they run with no pieces on the field too
+  reefCageStep(dt);    // then the cages swing (cage.js; with pieces off too)
   const P=REEFP.pieces;if(!P.length&&!REEFP.stations.length)return;
   if(!FMAP.ready)return;   // pieces and station timers wait for the collision map (it loads after the pieces spawn)
   REEFP.t+=dt;
@@ -326,6 +327,7 @@ function reefStep(dt){
     if(mouth)continue;
     if(sdf&&p.z-half<0.5)pieceWalls(p,e,sdf);
     else if(p.st==='air'&&fieldSolid(p.x,p.y,p.z-half,p.z+half)){p.x=ox;p.y=oy;p.vx*=-e;p.vy*=-e;}
+    if(REEFP.cages.length)reefCagePiece(p,isA?ALGAE_M:CORAL_M,e);   // the swinging cages (cage.js, CG8)
     // keep it on the field
     const lim=0.02+r;if(p.x<lim){p.x=lim;p.vx=Math.abs(p.vx)*e;}if(p.x>L-lim){p.x=L-lim;p.vx=-Math.abs(p.vx)*e;}if(p.y<lim){p.y=lim;p.vy=Math.abs(p.vy)*e;}if(p.y>W-lim){p.y=W-lim;p.vy=-Math.abs(p.vy)*e;}
   }
@@ -349,6 +351,7 @@ function reefStep(dt){
         if(a.st!=='stand'){a.x-=nx*pen*wa;a.y-=ny*pen*wa;if(a.st==='air')a.z-=nz*pen*wa;}if(b.st!=='stand'){b.x+=nx*pen*wb;b.y+=ny*pen*wb;if(b.st==='air')b.z+=nz*pen*wb;}
         const rel=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny+(b.vz-a.vz)*nz;if(rel<0){const e=0.5*(a.t==='algae'&&b.t==='algae'?ALGAE_E:CORAL_E),k=-(1+e)*rel,ka=k*wa,kb=k*wb;a.vx-=ka*nx;a.vy-=ka*ny;b.vx+=kb*nx;b.vy+=kb*ny;if(a.st==='air')a.vz-=ka*nz;if(b.st==='air')b.vz+=kb*nz;}
         if(a.st==='stand'&&Math.hypot(b.vx,b.vy)>0.8){a.st='air';a.ax=nx;a.ay=ny;a.az=0.3;}if(b.st==='stand'&&Math.hypot(a.vx,a.vy)>0.8){b.st='air';b.ax=-nx;b.ay=-ny;b.az=0.3;}}}}
+  if(REEFP.cages.length)reefCageSqueeze(P,bots);   // a row of pieces jammed between a robot and a cage holds the robot off (cage.js, CG8)
   // CORAL STATIONS: the human player drops a CORAL down the chute every 3 s while fewer than 3 wait near its exit
   if(piecesOn)for(const s of REEFP.stations){s.tm+=dt;if(s.tm<STATION_DT||REEFP.pool[s.al]<=0)continue;
     if(reefStationCount(s)>=STATION_MAX)continue;s.tm=0;REEFP.pool[s.al]--;

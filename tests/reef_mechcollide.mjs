@@ -54,8 +54,10 @@ const H2 = () => { const H = window.__R;
     { H.stow(); player.x = L / 2 - 1.6; player.y = y; player.th = 0; H.still(); reefGive('coral'); H.press(B.L4); H.waitU(3); const s = simSave();
       const run = () => { H.drive(-1, 0.3, 2.5); return JSON.stringify([player.x, player.y, player.th, player.vx, RS.ss.j, RS.ss.mc && RS.ss.mc.al.filter(a => a > 0)]); };
       const a = run(); simLoad(s); const b = run(); out.replay = a === b; H.stash('hc'); }
-    // raising the arm under the truss: the robot under the BARGE (between the cages), L4 pressed; then it drives out
-    { player.x = 3; player.y = 2; H.still(); H.stow(); H.run(1.5); player.x = L / 2 + 0.30; player.y = y; player.th = 0; H.still(); H.run(0.2); reefGive('coral'); H.press(B.L4); H.run(2.5);
+    // raising the arm under the truss: the robot under the BARGE (between the cages), L4 pressed; then it drives out. Between
+    // the two blue cages nearest the centre: the cages swing and are solid now (CG6), and y (0.11 m from one) is under a cage
+    { const cy = REEF.vol.cage.filter(c => c.al === 'blue').map(c => c.y).sort((a, b) => a - b), yu = (cy[0] + cy[1]) / 2;
+      player.x = 3; player.y = 2; H.still(); H.stow(); H.run(1.5); player.x = L / 2 + 0.30; player.y = yu; player.th = 0; H.still(); H.run(0.2); reefGive('coral'); H.press(B.L4); H.run(2.5);
       out.under = { pose: RS.ss.pose, u: +RS.ss.u.toFixed(3), j: { arm: +RS.ss.j.arm.toFixed(2), ext: +(RS.ss.j.e1 + RS.ss.j.e2).toFixed(4) }, stop: RS.ss.mcStop, barge: H.depth('barge'), view: reefMCView(0) };
       out.costBlocked = H.blockedCost();
       H.drive(1, 0, 2.5); H.run(1.5); out.underOut = { u: +RS.ss.u.toFixed(3), x: +player.x.toFixed(3), barge: H.depth('barge') }; H.stash('hc'); }
