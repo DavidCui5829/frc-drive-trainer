@@ -18,6 +18,12 @@ const CAGE_E=0.1;           // restitution of a bumper on the steel cage (the fi
 const CAGE_MINCOS=0.31;     // the swing stops at about 72 deg off vertical (the centre of mass at least 0.31 D below the pivot)
 const CAGE_SS_TOP=1.0;      // m: a scoring robot (2910, 9128) is solid to a cage up to here (its superstructure: 9128's stage 1 reaches 1.06 m), so a cage cannot ride over it (CG6)
 const REEF_CAGE_DK={dt:0,k:1};
+/* CG11: the robots and their superstructures for the cage passes, without a new array or object per call (250 / 1000 Hz):
+   the same robots as reefBots() and the same answer as reefBotSS(), in reused holders */
+const _cgBots=[],_cgSS={ss:null,pr:null,slot:0};
+function reefCageBotList(){_cgBots.length=0;if(SPLIT){for(const c of SPLIT.c)if(!c.ghost)_cgBots.push(c.player);}else{_cgBots.push(player);if(defOn)_cgBots.push(defender);}return _cgBots;}
+function reefCageSS(b){if(SPLIT){for(const c of SPLIT.c)if(c.player===b&&!c.ghost){if(!(c.RS&&c.RS.ss&&c.RP&&c.RP.ss))return null;_cgSS.ss=c.RS.ss;_cgSS.pr=c.RP.ss;_cgSS.slot=c.i|0;return _cgSS;}return null;}
+  if(b!==player||!RS.ss||!RP.ss)return null;_cgSS.ss=RS.ss;_cgSS.pr=RP.ss;_cgSS.slot=0;return _cgSS;}
 // the reference cage: distances along the cage's axis from the pivot (top plate top, bottom plate bottom, contact stations),
 // its mass and inertia; filled by reefCageInit from field_reef.json
 const RCG={ok:false,D:1,M:16,I:20,sTop:0.8,sBot:1.4,sLow:1.4,half:0.0857,pOff:0.0762,pR:0.0167,R:0.09};
@@ -51,12 +57,29 @@ function reefCageKick(i,s,jx,jy,jz){const c=REEFP.cages[i],k=s*RCG.D/(RCG.I+c.hm
 function reefCageStep(dt){const P=REEFP.cages;if(!P||!P.length||!RCG.ok)return;
   if(REEF_CAGE_DK.dt!==dt){REEF_CAGE_DK.dt=dt;REEF_CAGE_DK.k=Math.exp(-dt/CAGE_TAU);}
   for(let i=0;i<P.length;i++){P[i].hm=0;P[i].hs=0;}
-  for(const b of reefBots()){if(!b||b.x<-20)continue;const bc=reefBotSS(b),C=bc&&bc.ss.climb,K=bc&&bc.pr.climb;
+  for(const b of reefCageBotList()){if(!b||b.x<-20)continue;const bc=reefCageSS(b),C=bc&&bc.ss.climb,K=bc&&bc.pr.climb;
     if(!C||!K||C.ph!=='climbed'||C.cage<0||C.cage>=P.length||!(C.lift>0))continue;
-    const c=P[C.cage],f=C.lift/K.lift<1?C.lift/K.lift:1;c.hm+=b.m*f;c.hs=reefCageS(C.cage,K.hook[2]+C.lift);}   // its weight goes onto the cage as it lifts itself
+    const c=P[C.cage],f=C.lift/K.lift<1?C.lift/K.lift:1;c.hm+=b.m*f;const sh=reefCageS(C.cage,K.hook[2]+C.lift);c.hs=sh<RCG.sBot?sh:RCG.sBot;}   // its weight goes onto the cage as it lifts itself
   const D=RCG.D,dk=REEF_CAGE_DK.k;
   for(let i=0;i<P.length;i++){const c=P[i],ge=PIECE_G*D*(RCG.M*D+c.hm*c.hs)/(RCG.I+c.hm*c.hs*c.hs);
-    c.vz-=ge*dt;c.vx*=dk;c.vy*=dk;c.vz*=dk;c.qx+=c.vx*dt;c.qy+=c.vy*dt;c.qz+=c.vz*dt;reefCageProject(c);}}
+    c.vz-=ge*dt;c.vx*=dk;c.vy*=dk;c.vz*=dk;c.qx+=c.vx*dt;c.qy+=c.vy*dt;c.qz+=c.vz*dt;reefCageProject(c);}
+  reefCageLimits();}
+/* CG10: cages are solid to each other and to the side guardrails. All six hang in one row along y (same x), so at the bottom
+   plate (the widest a swing reaches) each neighbouring pair keeps 2 R apart and the outer two keep R inside the guardrail
+   (field y runs 0 to W). An overlap is split by the two cages' resistance at the plate, and their closing speed along y ends with
+   restitution CAGE_E between them (into the guardrail: reflected by CAGE_E). Two passes, as the length projection moves y a
+   little. */
+const _cgOrd=[];
+function reefCageLimits(){const P=REEFP.cages,V=REEF.vol.cage,n=P.length,sB=RCG.sBot,k=sB/RCG.D,R=RCG.R,Wf=REEF.D.field.W;
+  if(_cgOrd.length!==n){_cgOrd.length=0;for(let i=0;i<n;i++)_cgOrd.push(i);_cgOrd.sort((a,b)=>V[a].py-V[b].py);}
+  for(let pass=0;pass<2;pass++){
+    for(let j=0;j+1<n;j++){const a=_cgOrd[j],b=_cgOrd[j+1],ca=P[a],cb=P[b],gap=(V[b].py+cb.qy*k)-(V[a].py+ca.qy*k)-2*R;if(gap>=0)continue;
+      const ma=reefCageMass(ca,sB),mb=reefCageMass(cb,sB),wa=mb/(ma+mb),wb=ma/(ma+mb);ca.qy+=gap*wa/k;cb.qy-=gap*wb/k;
+      const vr=(cb.vy-ca.vy)*k;if(vr<0){const j2=-(1+CAGE_E)*vr/(1/ma+1/mb);ca.vy-=j2/ma/k;cb.vy+=j2/mb/k;}
+      reefCageProject(ca);reefCageProject(cb);}
+    for(let e=0;e<2;e++){const i=e?_cgOrd[n-1]:_cgOrd[0],c=P[i],y=V[i].py+c.qy*k;
+      if(y<R){c.qy+=(R-y)/k;if(c.vy<0)c.vy=-c.vy*CAGE_E;reefCageProject(c);}
+      else if(y>Wf-R){c.qy-=(y-(Wf-R))/k;if(c.vy>0)c.vy=-c.vy*CAGE_E;reefCageProject(c);}}}}
 
 /* robot b against the cages, 1000 Hz from collideBot (CG6). A cage meets the robot's frame box (up to its body height) where
    it reaches below that height: at its bottom plate and where it crosses the body top (a swung cage leans in above). Its
@@ -68,7 +91,7 @@ const _cgq={x:0,y:0,z:0};
 function reefCageBots(b){const P=REEFP.cages;if(!P||!P.length||!RCG.ok)return;const V=REEF.vol.cage,reach=(b.contactReach||Math.sqrt(b.hx*b.hx+b.hy*b.hy))+RCG.pOff*1.4143+RCG.pR+0.01,lean=(RCG.sBot-RCG.sTop)/RCG.D;
   let bc=null,looked=false,top=0;
   for(let i=0;i<P.length;i++){const g=V[i],c=P[i],k=RCG.sBot/RCG.D,bx=g.px+c.qx*k-b.x,by=g.py+c.qy*k-b.y,lim=reach+lean*Math.sqrt(c.qx*c.qx+c.qy*c.qy);if(bx*bx+by*by>lim*lim)continue;   // the robot's reach, a corner pipe's outside and how far the cage's upper contact can lean out from its bottom plate
-    if(!looked){looked=true;bc=reefBotSS(b);top=reefBotTop(b);if(bc&&top<CAGE_SS_TOP)top=CAGE_SS_TOP;}   // a robot with a superstructure stands taller than its frame
+    if(!looked){looked=true;bc=reefCageSS(b);top=reefBotTop(b);if(bc&&top<CAGE_SS_TOP)top=CAGE_SS_TOP;}   // a robot with a superstructure stands taller than its frame
     if(bc){const C=bc.ss.climb,K=bc.pr.climb;if(C&&K){if(C.ph==='climbed'&&C.cage===i)continue;
       if(bc.ss.sp==='climb'){const co=Math.cos(b.th),si=Math.sin(b.th),lx=bx*co+by*si,ly=-bx*si+by*co;if(lx<0&&Math.abs(ly)<K.hookR[1]+RCG.half)continue;}}}
     const zb=g.pz+c.qz*RCG.sBot/RCG.D;if(zb>=top)continue;   // the cage swung up over the robot
@@ -111,7 +134,7 @@ function reefCagePiece(p,m,e){const P=REEFP.cages,V=REEF.vol.cage;if(Math.abs(p.
    way instead (moved by the overlap, and brought up to the robot's speed toward it, the robot taking the equal and opposite
    push), as a rigid spacer between them */
 function reefCageJam(p,i,s){const S3=pieceSamplesBot(p,_qs);
-  for(const b of reefBots()){if(!b||b.x<-20)continue;const dx=p.x-b.x,dy=p.y-b.y,R=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+0.25;if(dx*dx+dy*dy>R*R)continue;
+  for(const b of reefCageBotList()){if(!b||b.x<-20)continue;const dx=p.x-b.x,dy=p.y-b.y,R=Math.sqrt(b.hx*b.hx+b.hy*b.hy)+0.25;if(dx*dx+dy*dy>R*R)continue;
     const top=reefBotTop(b);let h=null;for(let k=0;k<S3.length;k+=4){if(S3[k+2]-S3[k+3]>=top)continue;const r=circleVsBot(b,S3[k],S3[k+1],S3[k+3]);if(r&&(!h||r.pen>h.pen))h=r;}
     if(!h)continue;const ux=-h.nx,uy=-h.ny;p.x+=ux*h.pen;p.y+=uy*h.pen;reefCageMove(i,s,ux*h.pen,uy*h.pen);
     // and the robot is held off it in its contact passes until the next piece step, as for a piece against a wall (REEF_PINNED)

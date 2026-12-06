@@ -665,3 +665,13 @@ mesh and come back as 2 instanced draws. Triangles 364424 -> 376027 (high), 3124
 broadphase was tightened to the robot's reach plus the cage's lean it was 1.26 / 0.81. Pieces 0.293 -> 0.256 and
 0.288 -> 0.304 (noise level). Frame work 11.97 -> 9.97 (high) and 9.79 -> 9.29 (low); runs on unchanged code differ by
 1-2 ms here, so the totals show no measurable change either way.
+
+Review fixes (2026-12-06, after an adversarial review of the cage change):
+
+| # | Decision | Why |
+|---|---|---|
+| CG10 | Cages are solid to each other and to the side guardrails: at the bottom plate each neighbouring pair keeps 2 R apart and the outer cages keep R inside W/2; overlap split by their resistance at the plate, closing speed ends with restitution CAGE_E (cage.js reefCageLimits, after each 250 Hz swing). | Pivots are 1.09 m apart and the outer cages 0.80 m from the guardrail, so a shoved cage passed through its neighbour at about 19 deg and into the guardrail at about 29 deg. |
+| CG11 | The cage passes use reused holders for the robot list and the superstructure lookup (reefCageBotList, reefCageSS) instead of reefBots() / reefBotSS(). | Those built a new array / object 250-1000 times a second. |
+| CG12 | A robot still lifting itself lets go of its cage when the hook is further from the cage than its catch window plus 5 cm (back to the climb pose, lift 0). A hanging robot (and the cage's hanging mass) uses the hook station clamped to the bottom plate. | Before, a cage knocked 1 m away dragged the lifting robot 1 m across the carpet; a cage swung past about 42 deg had the robot following a point below the cage. |
+
+Known simplification (drawing): the drawn cage tilts as a whole, while the simulated plate and pipes stay level and field-aligned; at 40 deg of swing the drawn pipes sit about 1.8 cm from the simulated ones.

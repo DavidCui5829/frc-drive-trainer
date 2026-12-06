@@ -64,6 +64,29 @@ for (const which of [0, 1, 2]) out.climbs.push(await page.evaluate(which => {
     o.swing = { robotMoved: +dMax.toFixed(3), hookGap: +gap.toFixed(4), hm: +REEFP.cages[i].hm.toFixed(1), x0: +(player.x - x0).toFixed(3) }; }
   step(12); o.over = match.over; o.deep = REEF_GAME.deep[0]; o.pts = reefRobotPts('blue').deep;
   H.press(B.CLIMB); H.press(B.CLIMB); return o; }, which));
+// ---------------- CG10: cages never pass through each other or the guardrail ----------------
+out.limits = await page.evaluate(() => {
+  const H = window.__R, V = REEF.vol.cage, ord = V.map((c, i) => i).sort((a, b) => V[a].py - V[b].py), Wf = REEF.D.field.W, o = { minGap: 9, minWall: 9 };
+  player.x = V[0].x - 3; H.still();
+  const meas = () => { const y = ord.map(i => reefCagePt(i, RCG.sBot, {}).y);
+    for (let j = 0; j + 1 < y.length; j++) o.minGap = Math.min(o.minGap, y[j + 1] - y[j] - 2 * RCG.R);
+    o.minWall = Math.min(o.minWall, y[0] - RCG.R, Wf - RCG.R - y[y.length - 1]); };
+  // the outer blue cage hard into the guardrail and the next one hard into its neighbour (each about 2 m/s at the plate)
+  reefCageReset(); reefCageKick(ord[0], RCG.sLow, 0, -60, 0); reefCageKick(ord[1], RCG.sLow, 0, 60, 0); reefCageKick(ord[4], RCG.sLow, 0, -60, 0);
+  for (let k = 0; k < 600; k++) { H.run(0.0025); meas(); }
+  o.minGap = +o.minGap.toFixed(4); o.minWall = +o.minWall.toFixed(4); reefCageReset(); return o; });
+// ---------------- CG12: a robot still lifting itself lets go of a cage knocked away ----------------
+out.knock = await page.evaluate(() => {
+  const H = window.__R, B = H.B, V = REEF.vol.cage, own = V.map((c, i) => [c, i]).filter(([c]) => c.al === 'blue').sort((a, b) => a[0].y - b[0].y), [g, i] = own[0], o = {};
+  clearTimeout(resultsTimer); hideResults(); if (match.on) $('b-match').click(); $('b-match').click(); CDOWN.t = 0; reefCageReset();
+  const step = s => { for (let k = 0, n = Math.round(4000 * s); k < n && !match.over; k++)__sim.step(); };
+  match.t = 0.01; step(0.05); match.t = 0.01; step(0.05); match.t = 6; step(0.05);
+  player.x = g.x - (player.hx + 0.05); player.y = g.y; player.th = Math.PI; H.still(); H.press(B.CLIMB);
+  const C = RS.ss.climb, K = RP.ss.climb; for (let k = 0; k < 400 && C.ph !== 'climbed'; k++) step(0.005);
+  o.latched = C.ph === 'climbed' && C.lift < K.lift; const x0 = player.x, y0 = player.y;
+  reefCageMove(i, RCG.sLow, 0, 0.9); step(0.1);
+  o.after = { ph: C.ph, cage: C.cage, lift: C.lift, moved: +Math.hypot(player.x - x0, player.y - y0).toFixed(3) };
+  H.press(B.CLIMB); reefCageReset(); if (match.on) $('b-match').click(); return o; });
 // ---------------- the drawn cages ----------------
 out.draw = await page.evaluate(async () => {
   reefCageReset(); reefCageKick(0, RCG.sLow, 30, 0, 0); window.__R.run(0.3); reefCageDraw();
@@ -90,6 +113,8 @@ ok(out.ram.algae.maxX < 0 && out.ram.algae.endVx < 0.5 && out.ram.algae.cageV > 
 for (const c of out.climbs) ok(c.climb.sp === 'climbed' && c.climb.cage === c.cage && c.climb.lift >= 0.108 && c.deep === 1 && c.pts === 12, 'DEEP CAGE on own cage ' + c.which + ' ' + JSON.stringify(c));
 const sw = out.climbs[1].swing;
 ok(sw && sw.robotMoved > 0.02 && sw.hookGap < 0.02 && sw.hm > 30, 'the hanging robot swings with its cage ' + JSON.stringify(sw));
-ok(out.draw.ready && out.draw.calls === 2 && out.draw.inst === 12 && out.draw.bottomErr < 0.005, 'cages drawn: 2 instanced meshes x 6, posed from the physics ' + JSON.stringify(out.draw));
+ok(out.limits.minGap > -0.005 && out.limits.minWall > -0.005, 'cages never pass through each other or the guardrail (CG10) ' + JSON.stringify(out.limits));
+ok(out.knock.latched && out.knock.after.ph === 'climb' && out.knock.after.cage === -1 && out.knock.after.moved < 0.1, 'a lifting robot lets go of a cage knocked away, not dragged after it (CG12) ' + JSON.stringify(out.knock));
+ok(out.draw.ready &&out.draw.calls === 2 && out.draw.inst === 12 && out.draw.bottomErr < 0.005, 'cages drawn: 2 instanced meshes x 6, posed from the physics ' + JSON.stringify(out.draw));
 report(out, fails, errs);
 await browser.close(); process.exit(fails.length || errs.length ? 1 : 0);

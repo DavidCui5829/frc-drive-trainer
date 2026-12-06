@@ -436,10 +436,12 @@ function reefSSPhys(b,ss,pr,dt,al,slot){const P=REEFP.pieces,en=robotsEnabled()&
     const V=REEF.vol&&REEF.vol.cage;if(V)for(let i=0;i<V.length;i++){const g=V[i];if(g.al!==al)continue;if(cg&&reefCageS(i,K.hook[2])>RCG.sBot)continue;const q=cg?reefCageAt(i,K.hook[2]):g;if(Math.abs(wx-q.x)<K.hookR[0]&&Math.abs(wy-q.y)<K.hookR[1]){hit=i;break;}}
     if(hit>=0){C.T+=dt;if(C.T>=K.latch){ss.sp='climbed';C.ph='climbed';C.cage=hit;C.extT=0;C.T=0;reefResolve(b,ss,pr);}}else C.T=0;}
   if(K&&C.ph==='climbed'&&en){C.extT+=dt;
-    if(C.cage>=0&&REEF.vol){const zh=K.hook[2]+C.lift,g=cg?reefCageAt(C.cage,zh):REEF.vol.cage[C.cage],hx=-b.hx+K.hook[0],hy=K.hook[1],tx=g.x-(hx*c-hy*s),ty=g.y-(hx*s+hy*c);
+    if(C.cage>=0&&REEF.vol){const zh=K.hook[2]+C.lift,szh=cg?reefCageS(C.cage,zh):0,g=cg?reefCagePt(C.cage,szh<RCG.sBot?szh:RCG.sBot,_cgp):REEF.vol.cage[C.cage],hx=-b.hx+K.hook[0],hy=K.hook[1],tx=g.x-(hx*c-hy*s),ty=g.y-(hx*s+hy*c);
       const rem=K.liftT*(1-C.lift/K.lift),q=rem>dt?dt/rem:1,ex=(tx-b.x)*q,ey=(ty-b.y)*q;
       // while it lifts itself (wheels still on the carpet) the hook and the cage close the gap by their masses (the cage pulled
       // to the hook); once it hangs, the robot goes where the cage swings (its weight is on the cage: cage.js, reefCageStep)
+      // CG12: knocked away while it lifts itself (the hook further from the cage than its catch window plus 5 cm): it lets go
+      if(cg&&C.lift<K.lift){const ox=tx-b.x,oy=ty-b.y,lim=Math.abs(K.hookR[0])+Math.abs(K.hookR[1])+0.05;if(ox*ox+oy*oy>lim*lim){ss.sp='climb';C.ph='climb';C.cage=-1;C.lift=0;C.T=0;C.extT=0;reefResolve(b,ss,pr);b.vx=b.vy=b.w=0;return;}}
       let w=1;if(cg&&C.lift<K.lift){const sh=reefCageS(C.cage,zh),mc=reefCageMass(REEFP.cages[C.cage],sh);w=mc/(mc+b.m);reefCageMove(C.cage,sh,-ex*(1-w),-ey*(1-w));}
       b.x+=ex*w;b.y+=ey*w;C.lift=Math.min(K.lift,C.lift+K.lift*dt/K.liftT);}
     b.vx=b.vy=b.w=0;}}
