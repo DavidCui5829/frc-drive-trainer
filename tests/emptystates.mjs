@@ -46,11 +46,11 @@ async function open(w,h,touch){const ctx=await b.newContext({viewport:{width:w,h
   // 3. the robot picker
   await page.evaluate(()=>{closeMenu&&closeMenu();openMenu();nav('robots');});await page.waitForTimeout(800);
   const rb=await page.evaluate(()=>{const g=$('rGrid'),tiles=[...g.querySelectorAll('.rtile')],add=g.querySelector('.radd');if(!add)return {add:false};const a=add.getBoundingClientRect(),last=tiles.at(-1).getBoundingClientRect(),cs=getComputedStyle(add);
-    return {add:true,last:g.lastElementChild===add,tiles:tiles.length,besideLast:Math.abs(a.top-last.top)<2&&a.left>last.right,w:Math.round(a.width),lastW:Math.round(last.width),border:cs.borderTopStyle,text:add.textContent};});
+    return {add:true,last:g.lastElementChild===add,tiles:tiles.length,besideLast:Math.abs(a.top-last.top)<2&&a.left>last.right,newRow:a.top>last.bottom-2&&Math.abs(a.left-tiles[0].getBoundingClientRect().left)<2,roster:ROSTER.length,w:Math.round(a.width),lastW:Math.round(last.width),border:cs.borderTopStyle,text:add.textContent};});
   await page.click('#rGrid .radd');const where=await page.evaluate(()=>mScreen);
   console.log('robots',JSON.stringify({...rb,where}));
-  ok(rb.add&&rb.last&&rb.tiles===3,'the robot picker ends with an Add your robot tile');
-  ok(rb.besideLast&&Math.abs(rb.w-rb.lastW)<2,'laptop: it fills the empty slot beside the third robot, the same width');
+  ok(rb.add&&rb.last&&rb.tiles===rb.roster,'the robot picker ends with an Add your robot tile');
+  ok((rb.besideLast||rb.newRow)&&Math.abs(rb.w-rb.lastW)<2,'laptop: it fills the slot after the last robot (beside it, or the next row when that row is full), the same width');
   ok(rb.border==='dashed'&&/Add your robot/.test(rb.text||''),'it is drawn as a dashed "Add your robot" slot');
   ok(where==='rimport','it opens the robot import screen (went to '+where+')');
   await ctx.close();}

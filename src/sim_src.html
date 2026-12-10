@@ -665,14 +665,12 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2 small" id="spSt"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
         </div></div><div class="elastic-widget"><h3 class="widget-title">Match configuration</h3><div class="widget-body"><div class="mlab">Mode</div>
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
-        <div class="mlab">Game</div>
-        <div class="mseg2" id="spGame"><button data-g="rebuilt">2026 REBUILT</button><button data-g="cu23">2023 CHARGED UP</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button><button data-cam="onboard">Onboard</button><button data-cam="broadcast">Broadcast</button><button data-cam="free">Free</button></div>
         <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only.</div>
         </div></div>
       </div>
-      <div id="spStartSlot"><div class="elastic-widget" id="startPicker"><h3 class="widget-title">Field <span>2026 REBUILT</span></h3><div class="widget-body">
+      <div id="spStartSlot"><div class="elastic-widget" id="startPicker"><h3 class="widget-title">Field <span class="gname">2026 REBUILT</span><span class="gamesw" id="spGame" role="group" aria-label="Game"><button type="button" data-g="rebuilt">2026 REBUILT</button><button type="button" data-g="cu23">2023 CHARGED UP</button></span></h3><div class="widget-body">
         <div class="mlabrow"><span class="mlab">Starting spot</span><button class="mlink" id="spReset">&#8634; Reset spot</button></div>
         <canvas id="startMap" aria-label="The field from above. Drag your robot to place it; hold J or L to turn it."></canvas>
         <div class="mhint">Drag to place it, hold <kbd>J</kbd> or <kbd>L</kbd> to turn it. <span id="startRule"></span></div>
@@ -7044,7 +7042,10 @@ document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b
    saves the choice and reloads */
 document.querySelectorAll('#spGame [data-g]').forEach(b=>{const cur=FM==='cu23'?'cu23':'rebuilt';b.setAttribute('aria-pressed',String(b.dataset.g===cur));
   b.onclick=()=>{const g=b.dataset.g;if(g===cur)return;S.field=g;if(g==='cu23'){S.robot26=S.robot;S.robot='cuElev';}else S.robot=S.robot26||'5829';saveS();location.reload();};});
-if(FM==='cu23'){const sp=$('spStartSlot'),aw=document.querySelector('#scr-single .auto-widget');if(sp)sp.hidden=true;if(aw)aw.hidden=true;
+if(FM==='cu23'){const sb=document.querySelector('#startPicker .widget-body'),aw=document.querySelector('#scr-single .auto-widget');if(aw)aw.hidden=true;
+  /* 2023 starts at the grid: the Field card keeps its Game switch and says so in place of the start map */
+  document.body.classList.add('cu23');document.querySelectorAll('#scr-single .mhint').forEach(e=>{if(/Leaderboard runs/.test(e.textContent))e.hidden=true;});   /* no leaderboard in 2023 */
+  if(sb){const n=document.createElement('div');n.className='mhint cu-start';n.innerHTML='<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.';sb.appendChild(n);}
   const mb=document.querySelector('#spMode [data-m="match"]');if(mb)mb.textContent='Practice match · 2:30';
   document.querySelectorAll('#menu .mbar span').forEach(e=>e.textContent='2023 Charged Up');
   const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);

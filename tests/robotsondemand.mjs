@@ -33,8 +33,11 @@ const others=a=>a.filter(f=>/^(r9995|r9995_x|mk5n_base)\.glb$/.test(f));
   // the robot picker
   const waiting=await page.evaluate(async()=>{window.__noDraw=false;if(match.on)$('b-match').click();openMenu();nav('robots');await new Promise(r=>setTimeout(r,60));
     return [...document.querySelectorAll('#rGrid .rtile canvas')].filter(c=>c.dataset.wait==='1').length;});
-  await page.waitForFunction(()=>['9995','mk5n'].every(k=>{const t=document.querySelector('#rGrid .rtile[data-k="'+k+'"] canvas');return t&&t.dataset.wait==='0';}),null,{timeout:60000}).catch(()=>{});
-  const tiles=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#rGrid .rtile')].map(t=>[t.dataset.k,t.querySelector('canvas').dataset.wait])));
+  /* with the generic robots the roster is longer than the screen; previews load only for tiles in view (2026-12-10), so scroll to the last */
+  const shown=k=>page.waitForFunction(k=>{const t=document.querySelector('#rGrid .rtile[data-k="'+k+'"] canvas');return t&&t.dataset.wait==='0';},k,{timeout:60000}).then(()=>'0',()=>'1');
+  const seen={'9995':await shown('9995')};
+  await page.evaluate(()=>document.querySelector('#rGrid .rtile[data-k="mk5n"]').scrollIntoView({block:'center'}));seen.mk5n=await shown('mk5n');
+  const tiles=Object.assign(await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#rGrid .rtile')].map(t=>[t.dataset.k,t.querySelector('canvas').dataset.wait]))),seen);
   console.log('robot picker: tiles waiting at first',waiting,'then',JSON.stringify(tiles),'asked',JSON.stringify(others(asked)));
   ok(others(asked).includes('r9995.glb')&&others(asked).includes('mk5n_base.glb'),'the robot picker loads the other robots');
   ok(tiles['9995']==='0'&&tiles.mk5n==='0','their previews show once loaded ('+JSON.stringify(tiles)+')');

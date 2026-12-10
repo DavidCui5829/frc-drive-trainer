@@ -67,6 +67,9 @@
  #menu #scr-multi.multiplayer-tabless .mpgrid .pcard{padding:0 8px 8px}
  #menu #scr-multi.multiplayer-tabless .mpgrid :is(.mall,.mseg2){gap:4px;margin-bottom:6px}
  #menu #scr-multi.multiplayer-tabless .mpgrid :is(.mall,.mseg2) button{min-height:44px;font-size:12px;padding:6px 7px}
+ /* phones: each player's robots in one row that scrolls sideways (eight robots no longer fit in three short rows) */
+ #menu #scr-multi.multiplayer-tabless .mpgrid :is(#p1Rob,#p2Rob){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;overscroll-behavior-x:contain}
+ #menu #scr-multi.multiplayer-tabless .mpgrid :is(#p1Rob,#p2Rob) button{flex:0 0 auto}
  #menu #scr-multi.multiplayer-tabless #spInput{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
  #menu #scr-multi.multiplayer-tabless #spInput button{min-height:44px;font-size:11px;line-height:1.25;padding:6px}
  #menu #scr-multi.multiplayer-tabless .mpctl>h3{padding:6px 10px;margin:0 -8px 6px}

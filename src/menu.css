@@ -194,3 +194,13 @@ body.showcase-settings #menu .mscr,body.showcase-settings #pauseMenu{visibility:
 @media(max-width:700px){.home-menu::before{top:320px}#menu :is(#homeList,#homeSubmenu){gap:3px;padding:6px}#menu :is(#homeList,#homeSubmenu) .mitem{font-size:26px;min-height:46px;padding:6px 12px}}
 @media(max-height:650px) and (min-width:701px){.home-menu{bottom:48px;max-height:calc(100dvh - 140px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6b6e76 #242528}#menu :is(#homeList,#homeSubmenu) .mitem{font-size:26px;min-height:44px;padding-top:5px;padding-bottom:5px}}
 @media(forced-colors:active){#menu :is(#homeList,#homeSubmenu) button.mitem:is(:focus-visible,.gpf){outline:2px solid Highlight;outline-offset:-2px}}
+/* the Game switch (2026 REBUILT / 2023 CHARGED UP) in the Singleplayer Field card's title; elsewhere the card shows the game's name */
+#startPicker .gamesw{display:none;gap:4px}
+#menu #scr-single #startPicker>.widget-title>.gamesw{display:flex}   /* above workspace-ui.css, which hides the title's other spans */
+#scr-single #startPicker .gname{display:none}
+#scr-single #startPicker .widget-title{padding-top:7px;padding-bottom:7px}
+#startPicker .gamesw button{font:600 11px var(--f-body);padding:4px 10px;border-radius:6px;border:1px solid rgba(225,227,232,.45);background:transparent;color:#e1e3e8;cursor:pointer;min-height:0}
+#startPicker .gamesw button[aria-pressed=true]{background:#e1e3e8;color:#1c4b8f;border-color:#e1e3e8}
+#startPicker .gamesw button:hover:not([aria-pressed=true]){background:#28578f}
+#startPicker .cu-start{font-size:13px;line-height:1.6;padding:4px 2px;grid-column:1/-1}
+body.cu23 #startPicker .widget-body>:not(.cu-start){display:none!important}   /* 2023 starts at the grid: no start map or placement tools */
