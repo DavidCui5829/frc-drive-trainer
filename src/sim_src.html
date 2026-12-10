@@ -3796,14 +3796,24 @@ function stepBallsRebuilt(dt0,full){
       const o=GL[k];let wallChecked=false;
       for(let i=0;i<bots.length;i++){
         const b=bots[i];if(Math.abs(o.x-b.x)>1.2||Math.abs(o.y-b.y)>1.2)continue;
-        const r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);
-        if(!r||r.pen<=PIN_SQ)continue;
+        const r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(!r||r.pen<=0)continue;
+        /* 2026-12-10: the squeeze counts too. Fuel driven into a row backed by a wall slides into the fuel behind it
+           rather than into the bumper, so its bumper depth alone stayed under PIN_SQ while a fast robot pressed a row
+           of three into one point. Its overlap with the fuel behind it (away from the robot) adds to the depth */
+        let pen=r.pen;
+        for(let cur=o,step=0;pen<=PIN_SQ&&step<4;step++){   // along the row away from the robot, the deepest overlap at each ball
+          const k0=Math.min(GW-2,Math.max(1,((cur.x/GCELL)|0)+1))*GH+Math.min(GH-2,Math.max(1,((cur.y/GCELL)|0)+1));let sq=0,nxt=null;
+          for(let f=0;f<9;f++){const nk=k0+GOFF9[f],b1=GEND[nk];if(!b1)continue;
+            for(let q=GSTART[nk];q<b1;q++){const c=GL[GORD[q]];if(c===cur||c===o||Math.abs(c.z-cur.z)>BALL_R)continue;const ex=c.x-cur.x,ey=c.y-cur.y;
+              if(ex*r.nx+ey*r.ny>=0)continue;const d=2*BALL_R-Math.hypot(ex,ey);if(d>sq){sq=d;nxt=c;}}}
+          if(!nxt)break;pen+=sq;cur=nxt;}
+        if(pen<=PIN_SQ)continue;
         if(!wallChecked){
           if(Math.min(o.x,L-o.x,o.y,W-o.y)>FUEL_PIN_REACH&&(!sd||sdfAt(sd,o.x,o.y)>FUEL_PIN_REACH))break;
           wallChecked=true;
         }
         if(!PINNED.includes(o))PINNED.push(o);
-        impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);
+        impulseStatic(b,r.px,r.py,r.nx,r.ny,pen-PIN_SQ,0.1,PIN_MU);
       }
     }
   }
@@ -8388,6 +8398,15 @@ function netFuelLocal(P,dt){NET_FUEL_F++;if(ONL.fuelDrop){ONL.fuelDrop=false;for
         if(!o.lc&&!(near(o,1.0)&&netFuelClaim(o,P))){A.x+=nx*pen;A.y+=ny*pen;const vn=A.vx*nx+A.vy*ny;if(vn<0){A.vx-=(pass===0?1.4:1)*vn*nx;A.vy-=(pass===0?1.4:1)*vn*ny;}continue;}
         const Bq=o.lc;A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;
         const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}
+      /* a row pressed against a wall (2026-12-10), as on the host's jam test: the squeeze along the row behind the bumper adds
+         to the bumper depth, and past the foam's give the row holds this page's robot off instead of folding into one point */
+      netFuelGrid(reach);
+      for(const ball of C){const A=ball.lc,r=circleVsBot(P,A.x,A.y,BALL_R);if(!r)continue;let pen=r.pen;
+        for(let cur=A,cz=ball.z,step=0;pen<=PIN_SQ&&step<4;step++){const nb=netFuelNear(cur.x,cur.y);let sq=0,nxt=null,nz=0;
+          for(let t=0;t<nb.n;t++){const o=reach[nb.u[t]],B=o.lc||o;if(B===cur||B===A||Math.abs(o.z-cz)>BALL_R)continue;const ex=B.x-cur.x,ey=B.y-cur.y;
+            if(ex*r.nx+ey*r.ny>=0)continue;const d=2*BALL_R-Math.hypot(ex,ey);if(d>sq){sq=d;nxt=B;nz=o.z;}}
+          if(!nxt)break;pen+=sq;cur=nxt;cz=nz;}
+        if(pen>PIN_SQ&&!(Math.min(A.x,L-A.x,A.y,W-A.y)>FUEL_PIN_REACH&&(!sd||sdfAt(sd,A.x,A.y)>FUEL_PIN_REACH)))impulseStatic(P,r.px,r.py,r.nx,r.ny,pen-PIN_SQ,0.1,PIN_MU);}
   }
   /* rollback (netFuelRollback): on each host update the fuel around this page's robot restarts from the host's newest state and is
      re-simulated along this page's driving, so the local pile cannot drift from the host's. Any ball there that the re-run moves

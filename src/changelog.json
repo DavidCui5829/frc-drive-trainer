@@ -13,6 +13,7 @@
    "Imported robots whose intake hands fuel in right at the front of the hopper no longer stall half full with fuel stuck in the intake.",
    "Fixed an error that stopped turret robots with a hopper net from working properly.",
    "Turning follows the stick directly, as the team's robot code does. Half stick now turns 90 degrees in about 0.4 s instead of 0.8 s; full stick is unchanged.",
+   "Driving fast into a row of fuel against a wall or the hub no longer squeezes the fuel into one spot: the row now holds the robot back, online too. Quicker partial-stick driving made this easy to hit.",
    "Every robot's hood, imported robots included, now folds early and fast enough for the trench. Before, 5829 could drive its raised hood into the trench bar while shooting.",
    "Lower graphics levels and robots far from the camera now draw lighter copies of the robots, so the game runs more smoothly. Up close on High nothing changes."
   ]

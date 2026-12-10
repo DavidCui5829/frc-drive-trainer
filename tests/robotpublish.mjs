@@ -84,7 +84,10 @@ try {
   R.approve = (await owner('/api/robots?approve=' + R.sub.id, { method: 'POST' })).status;
   const C = await newCtx(seed), c = await open(C, U + '/', 'fresh');
   await c.evaluate(() => nav('robots'));
-  await c.waitForFunction(id => ROSTER.includes(id) && !!PV.models['comm:' + id], R.sub.id, { timeout: 120000 });
+  /* previews load only for tiles in view, and with the generic robots the roster runs below the screen: scroll to its tile */
+  await c.waitForFunction(id => ROSTER.includes(id) && !!document.querySelector('#rGrid .rtile[data-k="' + id + '"]'), R.sub.id, { timeout: 120000 });
+  await c.evaluate(id => document.querySelector('#rGrid .rtile[data-k="' + id + '"]').scrollIntoView({ block: 'center' }), R.sub.id);
+  await c.waitForFunction(id => !!PV.models['comm:' + id], R.sub.id, { timeout: 120000 });
   R.tile = await c.evaluate(id => { syncMenu(); return { tile: !!document.querySelector('#rGrid .rtile[data-k="' + id + '"]'), info: RINFO[id] }; }, R.sub.id);
   await c.evaluate(id => { robSel = id; $('rGo').click(); }, R.sub.id);
   await c.waitForFunction(id => RP && RP.key === id && (mScreen === 'home' || mScreen === 'single'), R.sub.id, { timeout: 120000 });   // Use robot returns to where the picker was opened from (Home here)
