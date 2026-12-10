@@ -1,0 +1,438 @@
+{
+ "key": "twinturret",
+ "generated": "pipeline/build_archetypes.mjs",
+ "info": {
+  "num": "2T",
+  "name": "Double turret",
+  "loc": "Generic robot · fits under the trench",
+  "tags": [
+   "Generic",
+   "Turret",
+   "Two turrets",
+   "Trench"
+  ],
+  "about": "Two turrets, each with its own hood, so it shoots on the move from either side. Low enough for the trench.",
+  "generic": true
+ },
+ "profile": {
+  "key": "twinturret",
+  "name": "Double turret",
+  "team": null,
+  "model": "robot_twinturret",
+  "finish": "real",
+  "mass": 59,
+  "moi": 7.36,
+  "cgH": 0.135,
+  "height": 0.5450000166893005,
+  "belly": 0.03799999877810478,
+  "bumperBottom": 0.03799999877810478,
+  "modX": 0.2985000014305115,
+  "modY": 0.2985000014305115,
+  "hx": 0.4399999976158142,
+  "hy": 0.4399999976158142,
+  "frameHX": 0.36520000143051146,
+  "frameHY": 0.36520000143051146,
+  "kind": "turret",
+  "cap": 50,
+  "hopper": {
+   "x0": -0.0592,
+   "x1": 0.3552,
+   "y0": -0.29,
+   "y1": 0.29,
+   "z0": 0.1,
+   "z1": 0.5
+  },
+  "hop": {
+   "x0": -0.0592,
+   "x1": 0.3552,
+   "y0": -0.29,
+   "y1": 0.29,
+   "floor": 0.1,
+   "top": 0.5,
+   "ext": {
+    "len": 0.28,
+    "from": 10.959,
+    "floor": 0.1,
+    "map": "deploy"
+   },
+   "entry": {
+    "dx": -0.1,
+    "z": 0.2,
+    "vx": -1.8,
+    "vz": 0.25
+   },
+   "feed": {
+    "x": -0.0092,
+    "y": 0.0193,
+    "r": 0.13
+   },
+   "belt": 6
+  },
+  "netZone": {
+   "x0": -0.059,
+   "x1": 0.296,
+   "y0": -0.355,
+   "y1": 0.355,
+   "rim": 0.5,
+   "slide": 0.28
+  },
+  "intake": {
+   "type": "slide",
+   "reach": 0.28,
+   "zoneX0": 0.011499997615814234,
+   "zoneX1": 0.3314999976158142,
+   "halfW": 0.37,
+   "rate": 40
+  },
+  "turret": {
+   "x": -0.1605,
+   "y": 0.18,
+   "z": 0.215,
+   "muzzle": 0.2036,
+   "rate": 7.5,
+   "slew": 10.000736613927508,
+   "min": -6.161012259539983,
+   "max": 0.9250245035569946,
+   "tolDeg": 2,
+   "shotZ": 0.4083,
+   "node": "comp_0",
+   "hood": "hood",
+   "hoodSign": 1,
+   "feed": {
+    "x": -0.0092,
+    "y": 0.0193,
+    "r": 0.13
+   }
+  },
+  "push": {
+   "ext": 0.28,
+   "ret": 0.1116,
+   "flush": 0.0824,
+   "agitIn": 0.2
+  },
+  "app": {
+   "type": "push",
+   "front0": 0.34949999761581424,
+   "hw": 0.375,
+   "hwW": 0.375
+  },
+  "shot": {
+   "k": 0.04,
+   "lift": 0.15,
+   "x": 0,
+   "z": 0.4083,
+   "hubMin": 1.037,
+   "hubMax": 8,
+   "ferryMin": 1,
+   "ferryMax": 13,
+   "minShot": 0,
+   "tolM": 0.35,
+   "ferryTolM": 1,
+   "idle": 1800,
+   "margin": 100,
+   "floor": 0.65,
+   "hoodMin": 3,
+   "hoodMax": 29,
+   "hoodRate": 40,
+   "hoodTol": 0.5,
+   "fwTau": 0.1,
+   "fwAccel": 8000,
+   "dip": 120,
+   "rate": 12,
+   "trenchHX": 0.6,
+   "trenchY": 1.266,
+   "trenchLook": 0,
+   "hubHood": [
+    [
+     1,
+     20.6
+    ],
+    [
+     1.5,
+     20.6
+    ],
+    [
+     2,
+     20.7
+    ],
+    [
+     2.5,
+     22.9
+    ],
+    [
+     3,
+     24.6
+    ],
+    [
+     3.5,
+     25.8
+    ],
+    [
+     4,
+     26.7
+    ],
+    [
+     4.5,
+     27.5
+    ],
+    [
+     5,
+     28.1
+    ],
+    [
+     5.5,
+     30.4
+    ],
+    [
+     6,
+     34.3
+    ],
+    [
+     6.5,
+     39.7
+    ],
+    [
+     7,
+     46.3
+    ],
+    [
+     7.5,
+     46.5
+    ],
+    [
+     8,
+     46.3
+    ]
+   ],
+   "hubRpm": [
+    [
+     1,
+     2786
+    ],
+    [
+     1.5,
+     3119
+    ],
+    [
+     2,
+     3513
+    ],
+    [
+     2.5,
+     3741
+    ],
+    [
+     3,
+     3969
+    ],
+    [
+     3.5,
+     4206
+    ],
+    [
+     4,
+     4445
+    ],
+    [
+     4.5,
+     4674
+    ],
+    [
+     5,
+     4906
+    ],
+    [
+     5.5,
+     4996
+    ],
+    [
+     6,
+     4998
+    ],
+    [
+     6.5,
+     4998
+    ],
+    [
+     7,
+     5087
+    ],
+    [
+     7.5,
+     5262
+    ],
+    [
+     8,
+     5438
+    ]
+   ],
+   "ferryHood": [
+    [
+     1,
+     46.6
+    ],
+    [
+     9,
+     46.6
+    ],
+    [
+     10,
+     46.5
+    ],
+    [
+     11,
+     46.3
+    ],
+    [
+     12,
+     46.2
+    ],
+    [
+     13,
+     46.1
+    ]
+   ],
+   "ferryRpm": [
+    [
+     1,
+     1290
+    ],
+    [
+     1.5,
+     1704
+    ],
+    [
+     2,
+     2059
+    ],
+    [
+     3,
+     2667
+    ],
+    [
+     4,
+     3194
+    ],
+    [
+     5,
+     3669
+    ],
+    [
+     6,
+     4110
+    ],
+    [
+     7,
+     4525
+    ],
+    [
+     8,
+     4920
+    ],
+    [
+     9,
+     5300
+    ],
+    [
+     10,
+     5500
+    ],
+    [
+     13,
+     5500
+    ]
+   ],
+   "autoTune": true,
+   "tuneTravel": 26,
+   "tuneLift": 0.6,
+   "_tuneError": "",
+   "_tuned": "1.037|8|0.8333999999999999|0.4083|26|0.04|0.6"
+  },
+  "heightCAD": 0.5450000166893005,
+  "nativeBumpers": true,
+  "agitation": {
+   "enabled": true,
+   "delay": 0,
+   "speed": 1,
+   "stroke": 0.34,
+   "pause": 0.05,
+   "repeat": true,
+   "once": false,
+   "hopper": false
+  },
+  "netHeight": 0.15000001668930055,
+  "turrets": [
+   {
+    "x": -0.1605,
+    "y": 0.18,
+    "z": 0.215,
+    "muzzle": 0.2036,
+    "rate": 7.5,
+    "slew": 10.000736613927508,
+    "min": -6.161012259539983,
+    "max": 0.9250245035569946,
+    "tolDeg": 2,
+    "shotZ": 0.4083,
+    "node": "comp_0",
+    "hood": "hood",
+    "hoodSign": 1,
+    "feed": {
+     "x": -0.0092,
+     "y": 0.0193,
+     "r": 0.13
+    }
+   },
+   {
+    "x": -0.1605,
+    "y": -0.18,
+    "z": 0.215,
+    "muzzle": 0.2036,
+    "rate": 7.5,
+    "slew": 10.000736613927508,
+    "min": -6.161012259539983,
+    "max": 0.9250245035569946,
+    "tolDeg": 2,
+    "shotZ": 0.4083,
+    "node": "tur_1",
+    "hood": "tur_1_hood",
+    "hoodSign": 1,
+    "feed": {
+     "x": -0.0092,
+     "y": -0.0193,
+     "r": 0.13
+    }
+   }
+  ],
+  "drive": {
+   "type": "swerve",
+   "mod": "mk5n",
+   "ratio": "R2",
+   "dm": "krakenX60",
+   "sm": "krakenX44",
+   "tread": "grip",
+   "ctl": "auto"
+  },
+  "rules": {
+   "ok": false,
+   "frameFrom": "bumpers",
+   "perimeter": 2.744,
+   "startTop": 0.545,
+   "top": 0.617,
+   "reach": {
+    "front": 0.35,
+    "back": 0.045,
+    "right": 0.064,
+    "left": 0.064
+   },
+   "sides": 4,
+   "fails": [
+    "R105",
+    "R106",
+    "R102"
+   ]
+  }
+ },
+ "model": {
+  "file": "model.glb"
+ }
+}

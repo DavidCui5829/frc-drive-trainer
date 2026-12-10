@@ -665,6 +665,8 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <div class="mseg2 small" id="spSt"><span class="lb">Station</span><button data-st="1">1</button><button data-st="2">2</button><button data-st="3">3</button></div>
         </div></div><div class="elastic-widget"><h3 class="widget-title">Match configuration</h3><div class="widget-body"><div class="mlab">Mode</div>
         <div class="mseg2" id="spMode"><button data-m="match">Practice match · 2:40</button><button data-m="free">Free drive</button></div>
+        <div class="mlab">Game</div>
+        <div class="mseg2" id="spGame"><button data-g="rebuilt">2026 REBUILT</button><button data-g="cu23">2023 CHARGED UP</button></div>
         <div class="mlab">Options</div>
         <div class="mseg2 small" id="spView"><span class="lb">View</span><button data-cam="ds">Driver station</button><button data-cam="top">Overhead</button><button data-cam="chase">Chase</button><button data-cam="onboard">Onboard</button><button data-cam="broadcast">Broadcast</button><button data-cam="free">Free</button></div>
         <div class="mhint">Leaderboard runs count in <b>Driver station</b> view only.</div>
@@ -1128,13 +1130,14 @@ const ROBOTS={
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
       ferryRpm:[[2,1065],[2.5,1240],[3,1400],[4,1680],[5,1930],[6,2160],[7,2375],[8,2575],[9,2770],[10,2955]]}}};
+/*__CU23__*/
 function robotUsesCad(p){return p.kind==='none'&&(!p.model||p.model==='mk5n_base');}
 Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
 let RP=ROBOTS[S.robot]||ROBOTS['5829'];
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
 if(!S._arenaOff){S.arena=false;S._arenaOff=1;saveS();}   // the crowd / staff / big screen are off by default (heavy on slower computers); turned on again in Settings
 if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS['5829'];S.mass=P0.mass;S.moi=P0.moi;S._mv=2;saveS();}
-const FM=S.field==='practice'?'practice':'rebuilt';
+const FM=S.field==='practice'?'practice':CU_ON?'cu23':'rebuilt';   /* cu23: 2023 CHARGED UP (src/cu23.js) */
 
 /* ---------- starting position. REBUILT G303: BUMPERS overlap the ROBOT STARTING LINE, not touching a BUMP, at most 8 FUEL.
    The line is 2 in alliance tape at the edge of the alliance zone (the zone includes it). Poses here are blue-frame. ---------- */
@@ -1443,7 +1446,7 @@ function sdfContact(sd,x,y,limit){
   return gridMix(sd,j*FMAP.NX+i,gx-i,gy-j);
 }
 function sdfGrad(sd,x,y){const h=0.02;return [(sdfAt(sd,x+h,y)-sdfAt(sd,x-h,y))/(2*h),(sdfAt(sd,x,y+h)-sdfAt(sd,x,y-h))/(2*h)];}
-const bumpAt=(x,y)=>FMAP.ready?gridAt(FMAP.bump,x,y,0):0;
+const bumpAt=(x,y)=>FM==='cu23'?cuH(x,y):FMAP.ready?gridAt(FMAP.bump,x,y,0):0;   /* 2023: the charge stations */
 function bumpGrad(x,y){const h=0.02;return [(bumpAt(x+h,y)-bumpAt(x-h,y))/(2*h),(bumpAt(x,y+h)-bumpAt(x,y-h))/(2*h)];}
 
 /* robot vs CAD obstacles: sample the bumper outline every 2.5 cm against the signed distance field */
@@ -1623,10 +1626,10 @@ function terrainTriangle(tp,cache,i,j,k){
 }
 function terrainSolve(b){
   const flat=()=>{b.N=null;b.tz=0;b.pitch=0;b.roll=0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
-  if(FM!=='rebuilt'||!FMAP.ready){flat();return;}
+  if(FM==='cu23'?!cuNearCS(b):FM!=='rebuilt'||!FMAP.ready){flat();return;}   /* 2023: only near a charge station */
   const tp=terrainPoints(b),n=tp.length;let scratch=TERRAIN_SCRATCH.get(b);
   if(!scratch||scratch.n!==n){scratch={n,H:new Float64Array(n),hx:new Float64Array(n),wx:new Float64Array(n),wy:new Float64Array(n),lam:new Float64Array(n),plane:new Float64Array(2),ord:new Array(n)};TERRAIN_SCRATCH.set(b,scratch);}
-  if(terrainFlatRegion(b,tp,scratch)){flat();return;}
+  if(FM!=='cu23'&&terrainFlatRegion(b,tp,scratch)){flat();return;}
   const c=Math.cos(b.th),s=Math.sin(b.th);
   const {H,hx,wx,wy,plane,ord}=scratch;let any=false;
   for(let j=0;j<n;j++){const p=tp[j];wx[j]=b.x+p.u*c-p.v*s;wy[j]=b.y+p.u*s+p.v*c;hx[j]=bumpAt(wx[j],wy[j]);if(hx[j]>0.0015)any=true;H[j]=hx[j]-p.c;}
@@ -1698,7 +1701,7 @@ function terrainSolve(b){
 
 
 /* ---------------- field geometry (field coords: x from blue wall, y to the left of blue drivers) ---------------- */
-const boundary=FM==='rebuilt'?[[0,0],[L,0],[L,W],[0,W]]:[[FIELD.cx,0],[L-FIELD.cx,0],[L,FIELD.cy],[L,W-FIELD.cy],[L-FIELD.cx,W],[FIELD.cx,W],[0,W-FIELD.cy],[0,FIELD.cy]];
+const boundary=FM!=='practice'?[[0,0],[L,0],[L,W],[0,W]]:[[FIELD.cx,0],[L-FIELD.cx,0],[L,FIELD.cy],[L,W-FIELD.cy],[L-FIELD.cx,W],[FIELD.cx,W],[0,W-FIELD.cy],[0,FIELD.cy]];
 const boundaryEdges=boundary.map((p,i)=>{const q=boundary[(i+1)%boundary.length];const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);return {p,q,nx:-dy/l,ny:dx/l,len:l};});
 function hexPts(cx,cy,R){const pts=[];for(let k=0;k<6;k++){const a=TAU/12+k*TAU/6;pts.push([cx+R*Math.cos(a),cy+R*Math.sin(a)]);}return pts;}
 function boxPts(cx,cy,lx,ly,ang){const c=Math.cos(ang),s=Math.sin(ang),hx=lx/2,hy=ly/2;return [[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]].map(([x,y])=>[cx+x*c-y*s,cy+x*s+y*c]);}
@@ -1709,6 +1712,7 @@ const TRENCH={x0:L/2-2.0,x1:L/2+2.0,gap:1.30,t:0.08};
 const staticPolys=[], staticCircles=[];
 function buildStatic(){
   staticPolys.length=0;staticCircles.length=0;
+  if(FM==='cu23'){staticPolys.push(...cuStatics());return;}
   if(FM==='rebuilt'){if(mode==='gates')for(const g of GATES)if(!g.virtual){staticCircles.push({x:g.a[0],y:g.a[1],r:0.09,cone:1});staticCircles.push({x:g.b[0],y:g.b[1],r:0.09,cone:1});}return;}
   for(const h of HUBS)staticPolys.push(hexPts(h.x,h.y,HEX_R));
   staticPolys.push(boxPts(L/2,TRENCH.gap+TRENCH.t/2,TRENCH.x1-TRENCH.x0,TRENCH.t,0));
@@ -1747,6 +1751,7 @@ function spawnPlayer(){
   const red=S.alliance==='red';
   player.x=red?L-(FM==='rebuilt'?2.1:1.3):(FM==='rebuilt'?2.1:1.3);player.y=W/2;player.th=red?Math.PI:0;
   // free drive and practice matches start where the driver set it (matches always on the ROBOT STARTING LINE, G303)
+  if(FM==='cu23'){player.x=cux(S.alliance,CU_G.face+(player.hx||0.44)+0.25);player.y=CU_G.col([7,4,1][(S.station||2)-1]);player.th=red?0:Math.PI;}
   if(FM==='rebuilt'&&mode==='free'){const p=startPose(match.on);player.x=ax(p.x);player.y=ay(p.y);player.th=wrapPi(p.th+(red?Math.PI:0));}
   player.vx=player.vy=player.w=0;player.offset=0;
   for(const md of player.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.measV=md.wr=0;md.vcmd=0;}
@@ -1823,6 +1828,7 @@ function setModule(D,md,angle,speed){
 function tankRequest(b,D){const r=b.req;let x=0,z=0,duty=false;
   const wmax=D.vmax/Math.max(0.2,Math.abs(b.mods[0].my));
   if(r.type==='tank'){x=r.fwd;z=r.turn;duty=true;}
+  else if(r.type==='orbit')z=clamp((r.w||0)/wmax,-1,1);   // turn in place (a chassis-aimed shooter holding its aim): a tank drive ignored it and never turned to the target
   else if(r.type==='field'||r.type==='auto'){let vx=r.vx||0,vy=r.vy||0,w=r.w||0;
     if(r.type==='auto'){const h=b.th-(b.offset||0);vx=r.fx*Math.cos(h)+r.fy*Math.sin(h);vy=-r.fx*Math.sin(h)+r.fy*Math.cos(h);}
     else if(!b.isPlayer||S.fieldCentric){const op=b.isPlayer?(S.alliance==='red'?Math.PI:0):0,fx=vx*Math.cos(op)-vy*Math.sin(op),fy=vx*Math.sin(op)+vy*Math.cos(op),h=b.th-b.offset;vx=fx*Math.cos(h)+fy*Math.sin(h);vy=-fx*Math.sin(h)+fy*Math.cos(h);}
@@ -2492,7 +2498,10 @@ function stepIntake(dt,handoff=true,aw=clamp(((player.w||0)-(RS.pw||0))/dt,-60,6
     // stays under the roller, and fuel that cannot be handed in (hopper full or the spot taken) waits at the end. Both
     // used to leave the channel with the rollers' speed along the climbing path and fly up, over the net (6.5 m/s up
     // measured on a full 5829) or out in front of the intake.
-    {const hh=RobotIntake.height(o,T),roof=R+0.02;if(hh>roof){const d=hh-roof;o.hx-=T.nx*d;o.hz-=T.nz*d;const vn=o.hvx*T.nx+o.hvz*T.nz;if(vn>0){o.hvx-=T.nx*vn;o.hvz-=T.nz*vn;}}
+    /* where the channel ends right at the hopper's front (the generic blocker and short dumper), fuel riding at the roof
+       ended forward of the hopper and was never inside it: 8 waited for ever at 35 of 50. There the roof comes down to the
+       channel over its last 12 cm (at the rollers' speed, no jump); channels ending well inside (5829, 9995) are unchanged */
+    {const endOut=T.bx+Math.abs(T.nx)*(R+0.02)>hopFront()-R,hh=RobotIntake.height(o,T),roof=endOut?R+0.02-(R+0.015)*clamp((RobotIntake.progress(o,T)-(T.length-0.12))/0.12,0,1):R+0.02;if(hh>roof){const d=hh-roof;o.hx-=T.nx*d;o.hz-=T.nz*d;const vn=o.hvx*T.nx+o.hvz*T.nz;if(vn>0){o.hvx-=T.nx*vn;o.hvz-=T.nz*vn;}}
       const pr=RobotIntake.progress(o,T);if(!canIn&&pr>T.length){const d=pr-T.length;o.hx-=T.ux*d;o.hz-=T.uz*d;const vu=o.hvx*T.ux+o.hvz*T.uz;if(vu>0){o.hvx-=T.ux*vu;o.hvz-=T.uz*vu;}}}
     // Ownership can change as soon as the fuel is physically inside the hopper. Waiting for one fixed endpoint
     // stranded balls that the growing pile had already lifted into usable storage space.
@@ -2602,7 +2611,12 @@ function stepHopper(dt){
           ty=clamp(dy/0.06,-1,1)*Math.sqrt(1-tx*tx);
           if(easeFeedPressure)tx=0;
         }else if(o.hx<=H.x0+BALL_R+0.04){tx=-0.25;ty=clamp(dy/0.06,-1,1);const l=Math.hypot(tx,ty);tx/=l;ty/=l;}}
-      else if((RS.feeding||RS.shoot)&&H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}fx+=(tx*bs-o.hvx)*14;fy+=(ty*bs-o.hvy)*14;}
+      else if((RS.feeding||RS.shoot)&&H.feed){const F=hopFeedOf(o);tx=F.x-o.hx;ty=F.y-o.hy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}
+      /* a dumper whose lanes do not span its hopper (the generic kitbot's one lane): fuel more than 12 cm off every lane is
+         carried in toward the nearest one, as a funnel floor does; carried straight back it was never picked (hopPickLane
+         takes fuel within 13 cm of a lane) and 6 of 25 stayed along the walls. Lanes that span the hopper (5829) are unchanged */
+      else if((RS.feeding||RS.shoot)&&RP.kind==='dumper'&&RP.dump){let ln=RP.dump.lanes[0];for(const l of RP.dump.lanes)if(Math.abs(l-o.hy)<Math.abs(ln-o.hy))ln=l;const dy=ln-o.hy;if(Math.abs(dy)>0.12){tx=Math.max(H.x0+(H.feedDepth||0.14),storageRear(ln,o.hz)+0.05)-o.hx;ty=dy;const l=Math.hypot(tx,ty)||1;tx/=l;ty/=l;}}   // toward the lane's mouth, in front of the shooter's side plates (straight in, it was held against them)
+      fx+=(tx*bs-o.hvx)*14;fy+=(ty*bs-o.hvy)*14;}
 
     o._fx=fx;o._fy=fy;o._fz=gz;o.hvx=(o.hvx+fx*dt)*dmp;o.hvy=(o.hvy+fy*dt)*dmp;o.hvz=(o.hvz+gz*dt)*dmp;o.hx+=o.hvx*dt;o.hy+=o.hvy*dt;o.hz+=o.hvz*dt;}
   // foam fuel packed in an imported robot's hopper squeezes by up to 8 mm per contact: rigid spheres settled at about
@@ -2957,6 +2971,7 @@ function onIntake(){if(!(simTime-RS.rumbleT<0.2)){rumble(70,0.3,0.6);RS.rumbleT=
 const SHIFT={first:'red'};
 const HUBDEACT={blue:-99,red:-99},HUBWAS={blue:true,red:true};
 function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;if(match.startSnd){match.startSnd=false;matchSnd(['a_start']);}match.t-=dt;
+  if(FM==='cu23'){cuMatchTick(dt);return;}
   if(FM!=='rebuilt'){if(match.t<=0){match.t=0;match.over=true;match.phase='over';toast('Match over');playBuzzer();}return;}
   if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end','a_resume']);}}
   else if(match.phase==='delay'){if(match.t<=0){const a=GAME.autoFuel;SHIFT.first=a.blue>a.red?'blue':a.red>a.blue?'red':(simRandom()<0.5?'red':'blue');
@@ -2965,7 +2980,7 @@ function matchTick(dt){if(!match.on||match.over||CDOWN.t>0)return;if(match.start
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
   else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);finishMatchEffects();}}
   const ph=hubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(HUBWAS[al]&&!on)HUBDEACT[al]=simTime;HUBWAS[al]=on;}}
-function finishMatchEffects(){if(netRoomEffect(finishMatchEffects,arguments))return;if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}
+function finishMatchEffects(){if(netRoomEffect(finishMatchEffects,arguments))return;if(FM==='cu23')return;   /* 2023: its own results (cuResults), no leaderboard */if(typeof lbMatch==='function')lbMatch(GAME.score[ownAl()]);if(typeof showResults==='function')resultsTimer=setTimeout(showResults,1200);}
 function bells(){blip(1320,0.25,0.07,'sine');setTimeout(()=>blip(1320,0.25,0.07,'sine'),260);setTimeout(()=>blip(1320,0.4,0.07,'sine'),520);}
 // a disabled robot: drivetrain and every mechanism off (the flywheel coasts down, nothing fires or intakes)
 function disableIfOff(){if(robotsEnabled())return;RS.want=RS.shoot=RS.eject=RS.retract=false;player.req={type:'field',vx:0,vy:0,w:0};}
@@ -3002,7 +3017,7 @@ const PUSH_M_PER_ROT=0.305/18.497;
 const importedRobot=()=>S.robot!=='5829'&&S.robot!=='9995',IMPORT_PUSH_X=2,IMPORT_SLAP_T=0.20;
 const slapRateNow=()=>1/(importedRobot()?IMPORT_SLAP_T:0.28),hoodRateOf=SH=>importedRobot()&&(!SH.hoodRate||SH.hoodRate===60)?120:SH.hoodRate;
 Object.assign(RS,{feedQ:[],shotLog:[],lastSol:null,laneT:null,rpm:0,rpmT:0,hoodDeg:0,hoodT:0,shootT:0,slapT:0,slapRate:1/0.28,rollersOn:false,push:0,pushV:0,pushT:0,agit:0,agitWait:0,shot:{mode:'',d:0,ready:false,why:''},firing:false,fireBuzz:-9});
-function resetMech(){if(player.barJam)player.barJam.clear();RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.intakeOut=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
+function resetMech(){if(player.barJam)player.barJam.clear();RS.block=0;RS.armW=RS.slideV=RS.armJam=RS.armTouch=RS.armLoadS=RS.jam=RS.ax=RS.ay=0;RS.armHit=[];RS.motionBlocked=false;RS.pvx=player.vx;RS.pvy=player.vy;RS.pw=player.w||0;RS.chanFull=-9;RS.aimTrack=null;RS.aimHold=false;RS.autoTaken=false;RS.autoBacked=false;RS.autoShooting=false;RS.hopOut=false;RS.zoneM=null;RS.ferryI=-1;RS.deploy=0;RS.slide=0;RS.slapT=0;RS.intakeOut=0;RS.push=0;RS.pushV=0;RS.pushT=0;RS.rpm=0;RS.rpmT=0;RS.shootT=0;RS.firing=false;RS.shotLatch=false;RS.tur=null;if(RP.shot)RS.hoodDeg=RS.hoodT=RP.shot.hoodMin;updateApp();}
 // field zones for the shooter (same lines as the team code: alliance zone / neutral zone / opponent zone)
 // zone for target selection with 15 cm hysteresis so the target does not flicker on a zone line
 // hub or ferry: the switch is the middle of your bump. With the robot's centre short of it (alliance zone, the near half
@@ -3152,6 +3167,9 @@ function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.s
 function stepMech(dt){
   const motionD=RS.deploy||0,motionP=RS.push||0,motionS=RS.slide||0;
   if(!hasMech()){RS.held=0;return;}
+  /* a blocker (a part whose drive is 'block', e.g. the generic Blocker robot): up while Retract is held, down when it is let go,
+     0.6 s end to end. Retract is one of the six controls online play sends, so every driver sees the same wall */
+  if(RP.mechs&&RP.mechs.some(m=>m.drive==='block')){const t=RS.retract?1:0,b=RS.block||0;RS.block=t>b?Math.min(t,b+dt/0.6):Math.max(t,b-dt/0.6);}
   const carried=RS.held+RS.intakeQ.length;player.m=S.mass+carried*BALL_M;player.I=S.moi+carried*BALL_M*0.07; // fuel on the intake and in the hopper is real weight too
   const b=player,c=Math.cos(b.th),s=Math.sin(b.th),AG=RP.agitation||{},agSpeed=clamp(AG.speed??1,0.25,3),agPause=clamp(AG.pause??0.05,0,1);
   RS.shootT=RS.shoot?RS.shootT+dt:0;
@@ -3796,6 +3814,7 @@ function stepBallsRebuilt(dt0,full){
 function spawnBalls(){
   if(FM==='rebuilt'){spawnFuelRebuilt();return;}
   balls=[];
+  if(FM==='cu23'){cuReset();return;}
   if(!piecesOn)return;
   let tries=0;
   while(balls.length<S.ballCount&&tries<4000){
@@ -4346,16 +4365,16 @@ function pollInput(dt,controlsOnly=false){
       else if(pmOpen)pausePad(edge);
       else{
         const pe=a=>edge(padCode(a));
-        if(pe('retract')&&!hasMech())seed();
+        if(pe('retract')&&!hasMech()&&FM!=='cu23')seed();
         if(pe('resetAll'))userResetAll();
         if(pe('hideUI'))toggleUI();
         if(pe('restart'))fullReset();
-        if(pe('seed'))seed();
+        if(FM==='cu23')cuPad(pe);else if(pe('seed'))seed();   /* 2023: the D-pad picks the row (up/down) and cone/cube (left/right) */
         if(pe('pause'))openPause();   // View: pause menu
-        if(pe('view'))cycleCam();   // D-pad up: camera
+        if(FM!=='cu23'&&pe('view'))cycleCam();   // D-pad up: camera
         if(pe('flip'))chaseFlip();
-        if(pe('stationL'))setStation(Math.max(1,S.station-1));
-        if(pe('stationR'))setStation(Math.min(3,S.station+1));
+        if(FM!=='cu23'&&pe('stationL'))setStation(Math.max(1,S.station-1));
+        if(FM!=='cu23'&&pe('stationR'))setStation(Math.min(3,S.station+1));
       }
       prevBtn=gp.buttons.map(x=>x.pressed);
     }
@@ -4950,7 +4969,7 @@ function step(){
   if(SPLIT){stepSplit();return;}
   const enabled=!battery.brown&&robotsEnabled();
   if(tick%40===0){terrainSolve(player);if(defOn)terrainSolve(defender);}
-  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
+  if(tick%80===0){cdownStep(0.02);pollInput(0.02);robotPeriodic();disableIfOff();if(FM==='rebuilt')stepMech(0.02);else if(FM==='cu23')cuStep(0.02);if(defOn)defenderBrain();refStep(0.02);if(mode==='targets')stepTargets(0.02);if(mode==='gates')stepGates(0.02);if(mode==='aim')stepAim(0.02);if(mode==='snaps')stepSnaps(0.02);if(mode==='cycles')stepCycles(0.02);if(mode==='calls')stepCalls(0.02);stepPlanTimer();matchTick(0.02);}
   const reqTicks=S.pro?16:40;
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
@@ -4962,6 +4981,7 @@ function step(){
   if(defOn)physBot(defender,PH,12.4,true);
   histPush(player);if(defOn)histPush(defender);
   if(tick%4===0){collideBot(player);if(defOn){collideBot(defender);collideBots(player,defender);}}
+  if(tick%8===0&&FM==='cu23')cuStepPieces(0.002);
   if(tick%8===0&&balls.length){if(FM==='rebuilt'){const full=tick%16===0;stepBallsRebuilt(0.002,full);if(full)stepHopper(0.004);}else stepBalls(0.002);}
   // battery (roboRIO brownout at 6.75 V)
   I+=K.baseLoad;battery.Isum+=(I-battery.Isum)*0.05;
@@ -5125,7 +5145,7 @@ function wallRun(p,q,height){
   segBox(p,q,0.04,0.05,M.alu,height-0.04);
   for(let i=0;i<=n;i++){const t=i/n,x=p[0]+dx*t,y=p[1]+dy*t;addMesh(new THREE.BoxGeometry(0.05,height,0.05),M.alu,fp(x,y,height/2));}
 }
-if(FM==='practice')for(const ed of boundaryEdges){const isDS=Math.abs(ed.p[0]-ed.q[0])<1e-6&&(Math.abs(ed.p[0])<1e-6||Math.abs(ed.p[0]-L)<1e-6);if(!isDS)wallRun(ed.p,ed.q,0.51);}
+if(FM==='practice'||FM==='cu23')for(const ed of boundaryEdges){const isDS=Math.abs(ed.p[0]-ed.q[0])<1e-6&&(Math.abs(ed.p[0])<1e-6||Math.abs(ed.p[0]-L)<1e-6);if(!isDS)wallRun(ed.p,ed.q,0.51);}
 
 /* driver station walls (both alliances) */
 const dsGroups={};
@@ -5167,7 +5187,8 @@ function buildDS(side){
 }
 // driver station shelf props (buildDSRebuilt): the shelf from the AndyMark CAD, 0.893 m high, 0.03 to 0.334 m behind the wall
 const DSP={dash:{}};const SHELF_Z=0.893,SHELF_X0=0.03,SHELF_X1=0.334;
-if(FM==='practice'){buildDS('blue');buildDS('red');}else buildDSRebuilt();
+if(FM==='practice'||FM==='cu23'){buildDS('blue');buildDS('red');}else buildDSRebuilt();
+if(FM==='cu23')cuBuildField();
 
 /* arena: bleachers on the long sides */
 {const bm=new THREE.MeshStandardMaterial({color:0x4f545b,roughness:0.85}),seatM=new THREE.MeshStandardMaterial({color:0x2346c8,roughness:0.6});
@@ -5226,7 +5247,7 @@ function drawOverlay(){
   const y2=y1+h1,h2=30;g.fillStyle='rgba(16,40,110,0.95)';g.fillRect(xl,y2,NW+SW,h2);g.fillStyle='rgba(120,16,24,0.95)';g.fillRect(cx+hw,y2,NW+SW,h2);
   g.fillStyle='#fff';g.fillRect(cx-hw,y2,CW,h2);g.fillStyle='#111';g.font=F(700,19);
   if(match.on&&FM==='rebuilt'){g.fillText(ph.idx+' / 6',cx-24,y2+15);g.fillStyle='#e6e6e6';g.fillRect(cx+10,y2+4,46,h2-8);g.fillStyle='#111';g.fillText(':'+String(Math.ceil(ph.left)).padStart(2,'0'),cx+33,y2+15);}
-  else g.fillText(FM==='rebuilt'?'REBUILT':'—',cx,y2+15);
+  else g.fillText(FM==='rebuilt'?'REBUILT':FM==='cu23'?(match.on?cuPhaseLabel().toUpperCase():'CHARGED UP'):'—',cx,y2+15);
   g.font=F(700,20);g.fillStyle='#fff';const tw=(NW+SW)/3;
   allianceTeams('blue').forEach((n,i)=>g.fillText(n,xl+tw*(i+0.5),y2+15));allianceTeams('red').forEach((n,i)=>g.fillText(n,cx+hw+tw*(i+0.5),y2+15));
   // corner hub counters; the yellow arrow points at the hub that is live during an alliance shift
@@ -6103,7 +6124,7 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
     if(tur){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=0.15;return U.netKeep={cx,cy,r};}
     const q=shooterSpot(),H=RP.hop;if(!q||!H)return null;const dx=q.x-(H.x0+H.x1)/2,dy=q.y-(H.y0+H.y1)/2,m=0.12;k={x0:-9,x1:9,y0:-9,y1:9};
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=q.x+m;else k.x0=q.x-m;}else{if(dy<0)k.y1=q.y+m;else k.y0=q.y-m;}return U.netKeep=k;}
-  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02;r=Math.min(r,0.25);k={cx,cy,r};}   /* a round opening just around the turret, at most 25 cm: the rest of the open top stays under the net
+  if(tur&&RP.turret){const cx=RP.turret.x||0,cy=RP.turret.y||0,r=Math.min(0.25,Math.max(Math.hypot(T.x0-cx,T.y0-cy),Math.hypot(T.x1-cx,T.y0-cy),Math.hypot(T.x0-cx,T.y1-cy),Math.hypot(T.x1-cx,T.y1-cy))+0.02);k={cx,cy,r};}   /* a round opening just around the turret, at most 25 cm: the rest of the open top stays under the net
     (a square one up to 70 cm wide left most of a hopper open, fuel heaped in plain view) */
   else{const q=shooterSpot();if(!q)return null;const dx=q.x-(T.x0+T.x1)/2,dy=q.y-(T.y0+T.y1)/2;k={x0:-9,x1:9,y0:-9,y1:9};
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x1;else k.x0=T.x0;}else{if(dy<0)k.y1=T.y1;else k.y0=T.y0;}}   // from the hood's near edge: no net over the shooter
@@ -6312,7 +6333,7 @@ function rebuildRobots(){
   sizeBot(player);sizeBot(defender);
   playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||S.team||'5829');scene.add(playerMesh);
   defenderMesh=buildRobotMesh(defender,S.alliance==='red'?M.blue:M.red,'DEF');defenderMesh.visible=defOn;scene.add(defenderMesh);
-  linearize(playerMesh);linearize(defenderMesh);
+  linearize(playerMesh);linearize(defenderMesh);if(FM==='cu23')cuAttach(playerMesh);
   buildSigns();
 }
 /* ghost target */
@@ -6561,7 +6582,7 @@ function updateHud(now){pinHud();
   hudTxt('teamName',(RP&&RP.team)||S.team||'5829');
   hudCss(document.querySelector('#score .side.l'),'background',S.alliance==='red'?'var(--red)':'var(--blue)');
   if(match.on){hudTxt('clock',fmtClock(match.t));}
-  if(mode==='free'){if(!match.on)hudTxt('clock','0:00');{const ph=hubPhase();hudTxt('modeLbl',match.on?(match.over?'Match over':(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive');hudCss($('modeLbl'),'color',match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'');}if(FM==='rebuilt'){hudTxt('scoreL',String(GAME.score[ownAl()]));hudTxt('scoreR',hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']));hudTxt('scoreRLbl',hasMech()?'fuel in robot':'other alliance');}else{hudTxt('scoreL',balls.length?String(countPiecesInZone()):'0');hudTxt('scoreR','—');hudTxt('scoreRLbl',balls.length?'pieces in hubs':'');}}
+  if(mode==='free'){if(!match.on)hudTxt('clock','0:00');{const ph=hubPhase();hudTxt('modeLbl',match.on?(match.over?'Match over':FM==='cu23'?cuPhaseLabel():(FM==='rebuilt'&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive');hudCss($('modeLbl'),'color',match.on&&!match.over&&FM==='rebuilt'?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'');}if(FM==='rebuilt'){hudTxt('scoreL',String(GAME.score[ownAl()]));hudTxt('scoreR',hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']));hudTxt('scoreRLbl',hasMech()?'fuel in robot':'other alliance');}else{hudTxt('scoreL',balls.length?String(countPiecesInZone()):'0');hudTxt('scoreR','—');hudTxt('scoreRLbl',balls.length?'pieces in hubs':'');}}
   else if(mode==='targets'){const T=targetState;if(!match.on)hudTxt('clock',fmtClock(T.t,true));hudTxt('modeLbl','Target drill');hudTxt('scoreL',T.i+'/'+(T.list.length||10));hudTxt('scoreR',BEST.targets!==null?BEST.targets.toFixed(2):'—');hudTxt('scoreRLbl','Best s/tgt');}
   else if(mode==='aim'){const A=aimState;if(!match.on)hudTxt('clock',fmtClock(A.t,true));hudTxt('modeLbl','Aim on the move');hudTxt('scoreL',A.i+'/16');hudTxt('scoreR',A.moveT>0?(100*A.aimT/A.moveT).toFixed(0)+'%':'—');hudTxt('scoreRLbl','aimed');}
   else if(mode==='snaps'){const N=snapState;if(!match.on)hudTxt('clock',fmtClock(N.tt,true));hudTxt('modeLbl','Heading snaps');hudTxt('scoreL',N.i+'/12');hudTxt('scoreR',BEST.snaps!=null?BEST.snaps.toFixed(2):'—');hudTxt('scoreRLbl','Best s/snap');}
@@ -6592,7 +6613,7 @@ function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, ra
 
 function drawDrill(){
   const el=$('drill');let h='';
-  if(mode==='free'){h=FM==='rebuilt'?freeRebuiltHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces into the hubs, thread the trenches, work the stage legs.</p><div class="rows"><span>Top speed</span><span>${vMax(player).toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
+  if(mode==='free'){h=FM==='rebuilt'?freeRebuiltHTML():FM==='cu23'?cuInfoHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces into the hubs, thread the trenches, work the stage legs.</p><div class="rows"><span>Top speed</span><span>${vMax(player).toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
   else if(mode==='targets'){const T=targetState,tg=T.list[T.i],tol=tolerance();
     if(T.done)h=`<h2>Target drill</h2><p>Finished 10 targets.</p><div class="big">${(T.t/10).toFixed(2)} s</div><p>average per target · total ${T.t.toFixed(1)} s</p><div class="btnrow"><button class="btn solid pe" id="again">Run again</button></div>`;
     else h=`<h2>Target ${T.i+1} of 10</h2><p>${tg?tg.label:''}. Park inside the yellow outline, facing the arrow, and hold still.</p><div class="rows"><span>Distance</span><span>${T.dp!==undefined?T.dp.toFixed(2):'—'} m <em class="chip ${T.dp<tol.p?'ok':''}">${(tol.p*100).toFixed(0)} cm</em></span><span>Angle</span><span>${T.da!==undefined?T.da.toFixed(1):'—'}° <em class="chip ${T.da<tol.a?'ok':''}">${tol.a}°</em></span><span>Splits</span><span>${T.splits.slice(-4).map(x=>x.toFixed(1)).join(' · ')||'—'}</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
@@ -6701,7 +6722,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){dashTick(n
   // Hidden/server hosts publish simulation state directly; purely visual transforms are unnecessary there.
   const roomDraw=!bg&&!(ONL.role==='host'&&ONL.server)&&netRoomBeginDraw(now,dt);try{
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
-  if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);
+  if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);if(FM==='cu23')cuDraw();
   defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
   /* fuel moves in steps: its flight every 2 ms, its way from the hopper to the shooter every 20 ms (the robot's loop), while
      the screen draws every 16.7 ms. Where this page runs the physics, fuel is drawn where it is between those steps (8 or 9
@@ -6921,7 +6942,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(FM!=='rebuilt')toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=FM==='rebuilt'?20:135;match.phase=FM==='rebuilt'?'auto':'teleop';if(FM==='cu23'&&match.on)cuMatchStart();HUBDEACT.blue=HUBDEACT.red=-99;HUBWAS.blue=HUBWAS.red=true;stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;SHIFT.first=Math.random()<0.5?'red':'blue';$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(FM==='rebuilt'){const go=()=>{preloadFuel(8);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(FM!=='rebuilt')toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>userResetAll();
@@ -6939,7 +6960,8 @@ const RINFO={'5829':{num:'5829',name:'Goldfire 4',loc:'awtybots · Goldfire4-Roo
   '9995':{num:'9995',name:'Kraken (Offseason)',loc:'awtybots · Offseason-Kraken NTX robot code',tags:['Turret','Adjustable hood','Shoots on the move','Rack-and-pinion intake','Ferries 1–13 m']},
   mk5n:{num:'MK5n',name:'Drive base',loc:'SDS MK5n R2 · Kraken X60 + X44',tags:['Drive base only','TunerConstants','SysId-fitted']}};
 const ROSTER=['5829','9995','mk5n'];
-if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
+if(FM==='cu23'){Object.assign(RINFO,CU_INFO);ROSTER.splice(0,ROSTER.length,...Object.keys(CU_ROBOTS));}   /* 2023: its five robots */
+else if(window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:'5829';
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
@@ -6952,11 +6974,13 @@ function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&
 function dtNote(sp){if(!sp)return 'Drives on the MK5n swerve model.';const D=dtBuild(sp),T=(D.tank?DT_TANK:DT_MOD)[D.spec.mod];
   return D.tank?`Tank drive: ${T.l}, ${D.n} ${D.motor} a side at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`:`${T.l} swerve, ${D.motor} at ${D.driveRatio.toFixed(2)}:1, ${(D.vfree*3.2808).toFixed(1)} ft/s free.`;}
 function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerve drive base on its own, with no mechanisms.';
-  const imported=!!(P._draft||P._community)||!['5829','9995'].includes(k);
+  const imported=!!(P._draft||P._community)||!['5829','9995'].includes(k),I=RINFO[k]||{};
+  if(I.generic)return (I.about?I.about+' ':'')+dtNote(P.drive)+' A generic robot built for the simulator, not a real team\'s.'+(P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);
   return dtNote(P.drive)+' '+(imported?'Its mechanisms use the settings it was imported with.':'Its mechanisms follow the team\'s robot code.')+
     (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
+  if(FM==='cu23'&&['online','multi','multiplayer','drills','autos','replays','rimport'].includes(scr)){toast('2023 CHARGED UP is singleplayer practice. Switch the Game to 2026 REBUILT for this.',false,4000);return;}
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();if(scr==='news')newsUi();
   document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
@@ -6975,7 +6999,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   document.querySelectorAll('#spView [data-cam]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.cam===camMode)));
   // robots
   if(mScreen==='robots'){const g=$('rGrid');if(!g.children.length){g.innerHTML=ROSTER.map(r=>`<button class="rtile" data-k="${r}"><canvas width="520" height="390"></canvas><div class="lab"><b>${RINFO[r].num}</b><div>${RINFO[r].name}</div></div></button>`).join('')+
-      ($('rImport')?'<button class="radd" type="button"><span class="radd-plus" aria-hidden="true">+</span><b>Add your robot</b><span>Import your team\'s CAD and specs, then drive it here.</span></button>':'');
+      ($('rImport')&&FM!=='cu23'?'<button class="radd" type="button"><span class="radd-plus" aria-hidden="true">+</span><b>Add your robot</b><span>Import your team\'s CAD and specs, then drive it here.</span></button>':'');
       const add=g.querySelector('.radd');if(add)add.onclick=()=>nav('rimport');}
     g.querySelectorAll('.rtile').forEach(t=>{t.setAttribute('aria-pressed',String(t.dataset.k===robSel));t.onclick=()=>{robSel=t.dataset.k;syncMenu();};});
     const R=RINFO[robSel];$('rSpec').innerHTML=`<div class="mlabrow"><span class="mlab">Robot</span><span class="mlab" style="color:${al==='red'?'#ef4444':'#3b82f6'}">● ${al==='red'?'Red':'Blue'} alliance</span></div><div class="hd"><b>${R.num}</b><div><div class="rname">${R.name}</div><div class="rloc">${R.loc}</div></div></div><div class="mlab">Spec</div><div class="sgrid">`+
@@ -7016,6 +7040,15 @@ document.querySelectorAll('#menu [data-nav]').forEach(b=>b.addEventListener('cli
 document.querySelectorAll('#homeList .mitem').forEach((b,i)=>b.addEventListener('mouseenter',()=>{const L=[...document.querySelectorAll('#homeList .mitem')].filter(x=>!x.hidden);homeSel(L.indexOf(b));}));
 document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
 document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b.dataset.m;saveS();syncMenu();});
+/* the game: 2026 REBUILT or 2023 CHARGED UP (src/cu23.js, singleplayer). The field is set up as the page loads, so switching
+   saves the choice and reloads */
+document.querySelectorAll('#spGame [data-g]').forEach(b=>{const cur=FM==='cu23'?'cu23':'rebuilt';b.setAttribute('aria-pressed',String(b.dataset.g===cur));
+  b.onclick=()=>{const g=b.dataset.g;if(g===cur)return;S.field=g;if(g==='cu23'){S.robot26=S.robot;S.robot='cuElev';}else S.robot=S.robot26||'5829';saveS();location.reload();};});
+if(FM==='cu23'){const sp=$('spStartSlot'),aw=document.querySelector('#scr-single .auto-widget');if(sp)sp.hidden=true;if(aw)aw.hidden=true;
+  const mb=document.querySelector('#spMode [data-m="match"]');if(mb)mb.textContent='Practice match · 2:30';
+  document.querySelectorAll('#menu .mbar span').forEach(e=>e.textContent='2023 Charged Up');
+  const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);
+  const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';document.head.appendChild(st);}
 document.querySelectorAll('#spSt [data-st]').forEach(b=>b.onclick=()=>{setStation(+b.dataset.st);syncMenu();});
 document.querySelectorAll('#spView [data-cam]').forEach(b=>b.onclick=()=>{setCam(b.dataset.cam);syncMenu();});
 $('spGo').onclick=()=>startFromMenu(S.spMode||'match');

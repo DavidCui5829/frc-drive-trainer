@@ -173,6 +173,14 @@ run tests/intakeobstacles.mjs "$D" 9995
 run tests/intakegeneric.mjs "$D"
 run tests/fuelsupport.mjs "$D"
 run tests/intakeflow.mjs "$D"
+run tests/intakeflow.mjs "$D" tall,bigshort,twinturret,kitbot,blocker
+run tests/archetypes.mjs "$D"
+run tests/cu23.mjs "$D" cuElev
+run tests/cu23.mjs "$D" cuTele
+run tests/cu23.mjs "$D" cuDJ
+run tests/cu23.mjs "$D" cuShoot
+run tests/cu23.mjs "$D" cuKit
+for r in tall bigshort twinturret kitbot blocker; do run tests/full.mjs "$D" $r rebuilt; done
 run tests/intakerelease.mjs "$D"
 run tests/intakecapture.mjs "$D"
 run tests/intakebounce.mjs "$D"

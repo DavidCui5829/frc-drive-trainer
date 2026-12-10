@@ -24,7 +24,7 @@ const MT={
   climber:{l:'Climber',move:'lin',axis:'y',travel:0.4,drive:'static',d:'Extends to climb.',re:/climb/i},
   linear:{l:'Other: slides',move:'lin',axis:'x',travel:0.2,drive:'static',d:'Any other part that slides.'},
   rotary:{l:'Other: turns',move:'rot',axis:'z',travel:90,drive:'static',d:'Any other part that turns on a hinge.'}};
-const MT_ORDER=Object.keys(MT),DRIVES=[['intake','Intake'],['shoot','Shooting'],['static','Nothing']];
+const MT_ORDER=Object.keys(MT),DRIVES=[['intake','Intake'],['shoot','Shooting'],['block','Retract held (a blocker)'],['static','Nothing']];
 const MCOL=[0xffb020,0x38bdf8,0xf472b6,0x4ade80,0xa78bfa,0xfb923c,0x22d3ee,0xfacc15,0xf87171,0x94a3b8];
 const TYPES=[['turret','Turret shooter','aims with a turret and shoots on the move (like 9995)'],['dumper','Chassis-aimed shooter','turns the robot to aim (like 5829)']];   // a drive base only (kind 'none') is always drawn as the sim's MK5n base, so it is not offered
 const BASE={turret:'9995',dumper:'5829'};
@@ -1135,7 +1135,7 @@ buildScreen();
 // RP.mechs: mech_N turns or slides with the intake deploy, the shooting hood, or not at all
 window.riAnimate=function(mesh){const P=RP;if(!P||(!P.mechs&&!P.turrets))return;
   let C=mesh.userData.riN;if(!C){C=mesh.userData.riN={};mesh.traverse(o=>{if(/^(mech_\d+|tur_\d+(_hood)?)$/.test(o.name))C[o.name]={node:o,pos:o.position.clone(),rot:o.rotation.clone()};});}
-  const sh=P.shot||{},u={intake:P.kind==='turret'?clamp(RS.slide||0,0,1):clamp(RS.deploy||0,0,1),shoot:clamp(RS.hood||0,0,1),static:0};
+  const sh=P.shot||{},u={intake:P.kind==='turret'?clamp(RS.slide||0,0,1):clamp(RS.deploy||0,0,1),shoot:clamp(RS.hood||0,0,1),block:clamp(RS.block||0,0,1),static:0};
   if(P.intakeLatch)u.intake=RS.intakeOut=Math.max(RS.intakeOut||0,u.intake);   // kicker bars and the like: out once the intake has been out, until the match is reset (resetMech)
   for(const m of P.mechs||[]){const c=C[m.n];if(!c)continue;const k=(u[m.drive]||0)*m.travel*(m.sign||1);
     if(m.move==='rot'){c.node.rotation.copy(c.rot);c.node.rotation[m.axis]+=k;}else{c.node.position.copy(c.pos);c.node.position[m.axis]+=k;}}

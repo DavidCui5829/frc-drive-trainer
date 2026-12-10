@@ -27,11 +27,11 @@ try{const s=read('drivetrainer5829'),P=s&&X[s.robot];
 window.robotImportMenu=function(RINFO,ROSTER){
   for(const k of Object.keys(X)){const P=X[k],I=P._info||{};
     RINFO[k]={num:clean(I.num||P.team||k,8),name:clean(I.name||P.name||k),loc:clean(I.loc||(P._draft?'Draft · not published':P._community?'Community robot':'Imported robot'),60),
-      tags:(Array.isArray(I.tags)&&I.tags.length?I.tags:['Imported']).slice(0,6).map(t=>clean(t,24))};
+      tags:(Array.isArray(I.tags)&&I.tags.length?I.tags:['Imported']).slice(0,6).map(t=>clean(t,24)),about:I.about?clean(I.about,240):'',generic:!!I.generic};   // a generic robot (pipeline/build_archetypes.mjs): its own description
     if(P._draft||P._community)continue;
     if(!ROSTER.includes(k))ROSTER.splice(Math.max(0,ROSTER.indexOf('mk5n')),0,k);
     for(const id of ['p1Rob','p2Rob','onRob','lbyRobs']){const g=document.getElementById(id);if(!g||g.querySelector('[data-k="'+k+'"]'))continue;
-      const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k].num+'*';b.title=RINFO[k].name+' (imported)';g.insertBefore(b,g.querySelector('[data-k="mk5n"]'));}}};
+      const b=document.createElement('button');b.dataset.k=k;b.textContent=RINFO[k].num+'*';b.title=RINFO[k].name+(RINFO[k].generic?' (generic robot)':' (imported)');g.insertBefore(b,g.querySelector('[data-k="mk5n"]'));}}};
 
 /* models of drafts ('draft:<key>') and community robots ('comm:<id>'), called first by loadGLB(): returns true when it
    takes the key. Draft and community GLBs live in IndexedDB 'drivetrainer5829-robots' (store 'glb'); community models

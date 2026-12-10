@@ -1,0 +1,409 @@
+[
+ {
+  "key": "tall",
+  "tris": 2107,
+  "kb": 208,
+  "measured": {
+   "modX": 0.2985000014305115,
+   "modY": 0.2985000014305115,
+   "hx": 0.4399999976158142,
+   "hy": 0.4399999976158142,
+   "frameHX": 0.36520000143051146,
+   "frameHY": 0.36520000143051146,
+   "heightCAD": 0.7450000047683716,
+   "belly": 0.03799999877810478,
+   "bumperBottom": 0.03799999877810478,
+   "notes": []
+  },
+  "mechs": [
+   {
+    "type": "hood",
+    "pivot": [
+     -0.255,
+     0.26,
+     0
+    ],
+    "travel": 26,
+    "drive": "shoot",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "slap",
+    "pivot": [
+     0.323,
+     0.3,
+     0
+    ],
+    "travel": 145,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   }
+  ],
+  "vals": {
+   "cap": 70,
+   "fireRate": 34,
+   "intakeRate": 45,
+   "hopLength": 0.7104,
+   "hopWidth": 0.7104,
+   "hopFloor": 0.14,
+   "hopTop": 0.74,
+   "hopCX": 0,
+   "hopCY": 0,
+   "shotX": -0.4986,
+   "shotZ": 0.3237,
+   "shotWidth": 0.62,
+   "shotY": 0,
+   "exitMethod": "roller gap",
+   "top": "net",
+   "mass": 61,
+   "moi": 7.61,
+   "drive": "swerve"
+  },
+  "cap": 70,
+  "height": 0.7450000047683716,
+  "kind": "dumper",
+  "turrets": 0
+ },
+ {
+  "key": "bigshort",
+  "tris": 2484,
+  "kb": 240,
+  "measured": {
+   "modX": 0.2985000014305115,
+   "modY": 0.2985000014305115,
+   "hx": 0.4399999976158142,
+   "hy": 0.4399999976158142,
+   "frameHX": 0.36520000143051146,
+   "frameHY": 0.36520000143051146,
+   "heightCAD": 0.5450000166893005,
+   "belly": 0.03799999877810478,
+   "bumperBottom": 0.03799999877810478,
+   "notes": []
+  },
+  "mechs": [
+   {
+    "type": "hopper",
+    "pivot": [
+     0.21,
+     0.3785,
+     0
+    ],
+    "travel": 0.28,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "hood",
+    "pivot": [
+     -0.265,
+     0.3,
+     0
+    ],
+    "travel": 32,
+    "drive": "shoot",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "slide",
+    "pivot": [
+     0.253,
+     0.123,
+     0
+    ],
+    "travel": 0.28,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   }
+  ],
+  "vals": {
+   "cap": 75,
+   "fireRate": 34,
+   "intakeRate": 45,
+   "hopLength": 0.7104,
+   "hopWidth": 0.7104,
+   "hopFloor": 0.11,
+   "hopTop": 0.535,
+   "hopCX": 0,
+   "hopCY": 0,
+   "shotX": -0.5086,
+   "shotZ": 0.3637,
+   "shotWidth": 0.62,
+   "shotY": 0,
+   "exitMethod": "roller gap",
+   "top": "net",
+   "mass": 58,
+   "moi": 7.61,
+   "drive": "swerve"
+  },
+  "cap": 75,
+  "height": 0.5450000166893005,
+  "kind": "dumper",
+  "turrets": 0
+ },
+ {
+  "key": "twinturret",
+  "tris": 3212,
+  "kb": 229,
+  "measured": {
+   "modX": 0.2985000014305115,
+   "modY": 0.2985000014305115,
+   "hx": 0.4399999976158142,
+   "hy": 0.4399999976158142,
+   "frameHX": 0.36520000143051146,
+   "frameHY": 0.36520000143051146,
+   "heightCAD": 0.5450000166893005,
+   "belly": 0.03799999877810478,
+   "bumperBottom": 0.03799999877810478,
+   "notes": []
+  },
+  "mechs": [
+   {
+    "type": "turret",
+    "pivot": [
+     -0.1605,
+     0.215,
+     -0.18
+    ],
+    "travel": 0,
+    "drive": "static",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "hood",
+    "pivot": [
+     -0.2,
+     0.345,
+     -0.18
+    ],
+    "travel": 26,
+    "drive": "shoot",
+    "flip": false,
+    "parent": "m6"
+   },
+   {
+    "type": "turret",
+    "pivot": [
+     -0.1605,
+     0.215,
+     0.18
+    ],
+    "travel": 0,
+    "drive": "static",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "hood",
+    "pivot": [
+     -0.2,
+     0.345,
+     0.18
+    ],
+    "travel": 26,
+    "drive": "shoot",
+    "flip": false,
+    "parent": "m8"
+   },
+   {
+    "type": "slide",
+    "pivot": [
+     0.253,
+     0.2,
+     0
+    ],
+    "travel": 0.28,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   }
+  ],
+  "vals": {
+   "cap": 50,
+   "fireRate": 12,
+   "intakeRate": 40,
+   "hopLength": 0.4144,
+   "hopWidth": 0.58,
+   "hopFloor": 0.1,
+   "hopTop": 0.5,
+   "hopCX": 0.148,
+   "hopCY": 0,
+   "shotX": 0.2036,
+   "shotZ": 0.4083,
+   "shotWidth": 0.3,
+   "shotY": 0.18,
+   "exitMethod": "roller gap",
+   "top": "net",
+   "mass": 59,
+   "moi": 7.36,
+   "drive": "swerve"
+  },
+  "cap": 50,
+  "height": 0.5450000166893005,
+  "kind": "turret",
+  "turrets": 2
+ },
+ {
+  "key": "kitbot",
+  "tris": 2936,
+  "kb": 170,
+  "measured": {
+   "modX": 0.1641553440131247,
+   "modY": 0.2985000014305115,
+   "hx": 0.4422053396701813,
+   "hy": 0.4399999976158142,
+   "frameHX": 0.23085534401312469,
+   "frameHY": 0.36520000143051146,
+   "heightCAD": 0.5400000214576721,
+   "belly": 0.004000000189989805,
+   "bumperBottom": 0.0030636154115200043,
+   "notes": []
+  },
+  "mechs": [
+   {
+    "type": "hood",
+    "pivot": [
+     -0.24,
+     0.25,
+     0
+    ],
+    "travel": 12,
+    "drive": "shoot",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "slap",
+    "pivot": [
+     0.323,
+     0.25,
+     0
+    ],
+    "travel": 140,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   }
+  ],
+  "vals": {
+   "cap": 25,
+   "fireRate": 6,
+   "intakeRate": 25,
+   "hopLength": 0.4417,
+   "hopWidth": 0.6,
+   "hopFloor": 0.13,
+   "hopTop": 0.52,
+   "hopCX": 0,
+   "hopCY": 0,
+   "shotX": -0.4858,
+   "shotZ": 0.3137,
+   "shotWidth": 0.17,
+   "shotY": 0,
+   "exitMethod": "roller gap",
+   "top": "open",
+   "mass": 50,
+   "moi": 7.65,
+   "drive": "tank"
+  },
+  "cap": 25,
+  "height": 0.5400000214576721,
+  "kind": "dumper",
+  "turrets": 0
+ },
+ {
+  "key": "blocker",
+  "tris": 3264,
+  "kb": 242,
+  "measured": {
+   "modX": 0.2985000014305115,
+   "modY": 0.2985000014305115,
+   "hx": 0.4399999976158142,
+   "hy": 0.4399999976158142,
+   "frameHX": 0.36520000143051146,
+   "frameHY": 0.36520000143051146,
+   "heightCAD": 0.550000011920929,
+   "belly": 0.03799999877810478,
+   "bumperBottom": 0.03799999877810478,
+   "notes": []
+  },
+  "mechs": [
+   {
+    "type": "hood",
+    "pivot": [
+     -0.255,
+     0.23,
+     0
+    ],
+    "travel": 26,
+    "drive": "shoot",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "slap",
+    "pivot": [
+     0.323,
+     0.22,
+     0
+    ],
+    "travel": 150,
+    "drive": "intake",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "elevator",
+    "pivot": [
+     -0.3,
+     0.335,
+     0
+    ],
+    "travel": 0.375,
+    "drive": "block",
+    "flip": false,
+    "parent": null
+   },
+   {
+    "type": "elevator",
+    "pivot": [
+     -0.3,
+     0.345,
+     0
+    ],
+    "travel": 0.75,
+    "drive": "block",
+    "flip": false,
+    "parent": null
+   }
+  ],
+  "vals": {
+   "cap": 40,
+   "fireRate": 25,
+   "intakeRate": 40,
+   "hopLength": 0.7104,
+   "hopWidth": 0.6,
+   "hopFloor": 0.12,
+   "hopTop": 0.53,
+   "hopCX": 0,
+   "hopCY": 0,
+   "shotX": -0.4986,
+   "shotZ": 0.2937,
+   "shotWidth": 0.47,
+   "shotY": 0,
+   "exitMethod": "roller gap",
+   "top": "net",
+   "mass": 60,
+   "moi": 7.61,
+   "drive": "swerve"
+  },
+  "cap": 40,
+  "height": 0.550000011920929,
+  "kind": "dumper",
+  "turrets": 0
+ }
+]

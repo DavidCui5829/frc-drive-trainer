@@ -3,7 +3,7 @@ const VENDOR = new URL('./vendor', import.meta.url).pathname; // three.js r128 c
 const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';const cases=JSON.parse(process.argv[4]);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1200, height: 720 } });
-const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
+const errs=[]; page.on("pageerror", e => errs.push("PAGE: "+e.message+" "+(e.stack||"").split("\n").slice(1,4).join(" | ")));
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });
 await page.addInitScript(r=>{try{const s=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');s.robot=r;s._v=3;s.field='rebuilt';localStorage.setItem('drivetrainer5829',JSON.stringify(s));}catch(e){}},robot);
 await page.goto('file://'+dir+'/index.html');

@@ -12,7 +12,7 @@ function fixture(options={}){
  const player={th:0,w:0,tz:0,pitch:0,roll:0,...options.player};
  const RS={intakeQ:[o],hb:[],rollersOn:true,deploy:1,held:0,capTok:0,ax:0,ay:0,pw:0,...options.RS};
  const ctx=vm.createContext({RobotIntake,Math,GRAV:9.81,BALL_R:.075,player,RS,RP:{cap:60},simTime:1,
-  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),intakeThroat:()=>T,intakeWithinHopper:()=>false,
+  clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),intakeThroat:()=>T,intakeWithinHopper:()=>false,hopFront:()=>9,
   intakeSurfaceSpeed:()=>10.6,shooterFuelContact:()=>{},intakeStorageClear:()=>true,
   hopSpot:()=>[-.4,0,.3],heldSync:()=>{RS.held=RS.hb.length;},onIntake:()=>{},
   intakeRelease:()=>{throw Error('unexpected release');}});

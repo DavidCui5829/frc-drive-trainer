@@ -515,6 +515,20 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-10: 2023 Charged Up and five new 2026 robot types
+
+- 2026 generic robots (`pipeline/archetypes/specs.mjs` + `gen.js`, built by `node pipeline/build_archetypes.mjs [--only k]`
+  into `robots/<key>/`): `tall` (tall dumper), `bigshort` (short dumper, big sliding hopper), `twinturret`, `kitbot`
+  (tank drive, one-lane funnel), `blocker` (Retract raises a two-stage polycarbonate wall). Checks: `intakeflow.mjs`
+  (all 7 robots), `archetypes.mjs` (trench clearance, blocker), `full.mjs <key> rebuilt`.
+- 2023 CHARGED UP singleplayer: all game code is `src/cu23.js`, inlined by build.py at `/*__CU23__*/`. `S.field='cu23'`
+  makes `FM==='cu23'` (the Game buttons on the Singleplayer screen set it and reload). Hooks in sim_src.html are all
+  guarded by `FM==='cu23'` (terrain via `cuH`, statics, spawn, match tick, pad, HUD, roster, nav guard). Robots
+  `cuElev cuTele cuDJ cuShoot cuKit` are the MK5n base plus a drawn mechanism (`RP.cu.type`). Online, drills, autos,
+  replays and robot import are blocked in 2023 with a toast. Test: `node tests/cu23.mjs dist <robot>` (in run_all.sh).
+- Not done in 2023: multiplayer/online, a defender, leaderboard, autos. Fixed field meshes are merged (320 draw calls
+  vs 226 in 2026); pieces are separate meshes.
+
 ## Open items
 
 1. `tests/robotedit.mjs` once failed on the draft fixture robot (1 fuel left on top of its folded intake; its hopper is
