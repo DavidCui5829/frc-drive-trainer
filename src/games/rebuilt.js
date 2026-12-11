@@ -490,4 +490,4 @@ registerGame({id:'rebuilt',title:'2026 REBUILT',main:true,robots:RB_ROBOTS,info:
   field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true},buildField:rbBuildField,fieldLoaded:()=>hubLightsFromCAD(),
   mapsReady:()=>{FMAP.sdfTr=buildTrenchSDF();},perimeterFix:flatPerimeter,corral:corralStep,outOfZone:launchOutOfZone,guarded:towerProtected,
   lights:updateHubLights,lightMode:hubLightMode,frame:dashTick,broadcast:true,infoHTML:freeRebuiltHTML,boardLabel:()=>'REBUILT',
-  state:()=>({HP:RB_HP,HUBDEACT:RB_HUBDEACT,HUBWAS:RB_HUBWAS,SHIFT:RB_SHIFT}),netState:()=>RB_SHIFT.first,netApply:v=>{if(v)RB_SHIFT.first=v;}});
+  state:()=>({HP:RB_HP,HUBDEACT:RB_HUBDEACT,HUBWAS:RB_HUBWAS,SHIFT:RB_SHIFT}),netState:()=>RB_SHIFT.first,netWarm:()=>shotTable(.86,0,RB_HP_SH),netApply:v=>{if(v)RB_SHIFT.first=v;}});

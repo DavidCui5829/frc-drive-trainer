@@ -4,7 +4,7 @@ import path from 'node:path';import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor');const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const errors=[];let R;
 try{const page=await b.newPage({viewport:{width:640,height:480}});page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
- await page.addInitScript(()=>{window.__noDraw=true;window.__cdownTest=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'drive',hpThrow:true,matchAudio:true}));});
+ await page.addInitScript(()=>{window.__noDraw=true;window.__cdownTest=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'drive',rbHpThrow:true,matchAudio:true}));});
  await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
  R=await page.evaluate(()=>{window.__msLog=[];startFromMenu('match');paused=false;const t0=simTime,thr=()=>(RB_HP.blue?.throws||0)+(RB_HP.red?.throws||0);
    const during={cdown:CDOWN.t};for(let i=0;i<4000*2.9;i++)__sim.step();Object.assign(during,{left:+CDOWN.t.toFixed(2),sounds:__msLog.map(x=>x[1]),throws:thr(),clock:+match.t.toFixed(2)});

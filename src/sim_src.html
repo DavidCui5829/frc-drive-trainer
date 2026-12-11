@@ -1109,8 +1109,9 @@ const GAMES={},GAME_HOOKS={
      spots on its field {targets(), aimRings(hub), stations(), scorePoses(), callMet(call,hub), far:[say,text], pickText,
      scoreText} (any of them; the rest are the core's generic ones) */
   assist:null,gates:null,drills:false,
-  /* online and rollback: the game's own mutable state {name: object}, the small value hosts send each snapshot, applying it */
-  state:null,netState:null,netApply:null,
+  /* online and rollback: the game's own mutable state {name: object}, the small value hosts send each snapshot, applying it,
+     tables every page in a room builds before it starts (netWarm) */
+  state:null,netState:null,netApply:null,netWarm:null,
   /* its official field CAD: {model, map, top: asset keys (build.py FILES), data: the window name of its field data (tags,
      pieces), perimeter: the model has the walls and driver stations}; once the model is in (root); once both collision maps
      are in; a fix to the map robots collide with (occ) */
@@ -1683,7 +1684,7 @@ const TRENCH={x0:L/2-2.0,x1:L/2+2.0,gap:1.30,t:0.08};
 const staticPolys=[], staticCircles=[];
 function buildStatic(){
   staticPolys.length=0;staticCircles.length=0;
-  if(GM){if(GM.statics)staticPolys.push(...GM.statics());}   /* a game's own obstacles (a CAD field's are in its collision map) */
+  if(GM){if(GM.statics)staticPolys.push(...GM.statics());}   /* a game's own obstacles: the ones its CAD collision map leaves out (moving terrain's sides) */
   else{for(const h of HUBS)staticPolys.push(hexPts(h.x,h.y,HEX_R));   /* the plain practice field's elements */
     staticPolys.push(boxPts(L/2,TRENCH.gap+TRENCH.t/2,TRENCH.x1-TRENCH.x0,TRENCH.t,0));
     staticPolys.push(boxPts(L/2,W-TRENCH.gap-TRENCH.t/2,TRENCH.x1-TRENCH.x0,TRENCH.t,0));
@@ -1987,7 +1988,7 @@ function collideBot(b){
     lx/=n;ly/=n;
     hit(b,impulseStatic(b,b.x+lx*co-ly*si,b.y+lx*si+ly*co,ed.nx,ed.ny,-d,weak?0:.12,weak ? .18 : .35));
   }
-  if(CADF){collideBotSDF(b);collidePinned(b);for(const ci of staticCircles){const r=circleVsBot(b,ci.x,ci.y,ci.r);if(r)hit(b,impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen,0.15,0.3));}return;}
+  if(CADF){collideBotSDF(b);collidePinned(b);}   /* the CAD field's collision map; then a game's own obstacles (statics: none for REBUILT) */
   const c=Math.cos(b.th),s=Math.sin(b.th);
   for(const raw of staticPolys){
     const pts=raw;
@@ -3150,7 +3151,7 @@ const SHOTCALIB={worker:null,jobs:new Map()};
 function shotCalibration(key,params){let job=SHOTCALIB.jobs.get(key);if(job)return job;
   let resolve,reject;const promise=new Promise((ok,no)=>{resolve=ok;reject=no;});promise.catch(()=>{});job={promise,resolve,reject};SHOTCALIB.jobs.set(key,job);
   for(const [k,v]of SHOTCALIB.jobs)if(SHOTCALIB.jobs.size>32&&k!==key&&(v.result||v.error))SHOTCALIB.jobs.delete(k);
-  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='('+SimMath.source+')(self,true);\nconst GRAV='+GRAV+',BALL_R='+BALL_R+',RB='+JSON.stringify({hubHalf:FL.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
+  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='('+SimMath.source+')(self,true);\nconst GRAV='+GRAV+',BALL_R='+BALL_R+',FL='+JSON.stringify({hubHalf:FL.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
       const url=URL.createObjectURL(new Blob([code],{type:'application/javascript'})),w=SHOTCALIB.worker=new Worker(url);URL.revokeObjectURL(url);
       w.onmessage=e=>{const j=SHOTCALIB.jobs.get(e.data.key);if(!j)return;if(e.data.error){j.error=e.data.error;j.reject(new Error(j.error));}else{j.result=e.data.result;j.resolve(j.result);}};
       w.onerror=()=>{for(const j of SHOTCALIB.jobs.values())if(!j.result&&!j.error){j.error='Shooter calibration worker failed';j.reject(new Error(j.error));}w.terminate();SHOTCALIB.worker=null;};}

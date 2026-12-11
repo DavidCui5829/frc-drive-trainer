@@ -9,7 +9,8 @@
 //   <id>_field.json  AprilTags {id, c, ext, thin} and game-piece spots {t, c} (CAD frame, as the 2026 field_m.json)
 //   grid/            minz/bump/maxz/occ grids (2 cm, the same 840 x 420 frame as the 2026 field) for make_fieldmap.py
 //
-// The profile (pipeline/fields/<id>.mjs) says what each part is; see fields/cu23.mjs. Its `toCad` maps a CAD point to
+// The profile (pipeline/fields/<id>.mjs) says what each part is from its name and box (part(name, {lo, hi, c, ext}) in
+// the CAD frame); see fields/cu23.mjs. Its `toCad` maps a CAD point to
 // the CAD frame the sim uses for every field: metres, origin at the field centre, x toward the blue alliance wall,
 // y = 4.035 - (field y), z up. Field x = 8.27 - x, field y = 4.035 - y.
 import { Document, NodeIO } from '@gltf-transform/core';
@@ -76,10 +77,12 @@ function primitiveOf(V, idx, mat, origin) {
   return out.createPrimitive().setMaterial(mat).setAttribute('POSITION', out.createAccessor().setType('VEC3').setArray(pos).setBuffer(buffer))
     .setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(idx)).setBuffer(buffer));
 }
-function simplify(prim, error) {
+const perElement = new Map();   /* triangles drawn per element, for the report */
+function simplify(prim, error, el) {
   weldPrimitive(prim);
   const ix = prim.getIndices(), src = new Uint32Array(ix.getArray());
   if (src.length > 90) { const [dst] = MeshoptSimplifier.simplify(src, prim.getAttribute('POSITION').getArray(), 3, Math.floor(src.length * 0.02 / 3) * 3, error, ['ErrorAbsolute']); if (dst.length >= 3) ix.setArray(dst); }
+  perElement.set(el, (perElement.get(el) || 0) + ix.getCount() / 3);
   return prim;
 }
 
@@ -88,8 +91,7 @@ let parts = 0, skipped = 0, rasterized = 0;
 const point = [0, 0, 0];
 for (const node of doc.getRoot().listNodes()) {
   const mesh = node.getMesh(); if (!mesh) continue;
-  const name = node.getName(), what = P.part(name);
-  const world = node.getWorldMatrix();
+  const name = node.getName(), world = node.getWorldMatrix();
   for (const prim of mesh.listPrimitives()) {
     const pa = prim.getAttribute('POSITION'), V = new Float32Array(pa.getCount() * 3);
     for (let i = 0; i < pa.getCount(); i++) { pa.getElement(i, point); const w = [0, 1, 2].map(k => world[k] * point[0] + world[4 + k] * point[1] + world[8 + k] * point[2] + world[12 + k]); const c = P.toCad(w); V[i * 3] = c[0]; V[i * 3 + 1] = c[1]; V[i * 3 + 2] = c[2]; }
@@ -97,28 +99,27 @@ for (const node of doc.getRoot().listNodes()) {
     const lo = [0, 1, 2].map(k => { let m = Infinity; for (let i = k; i < V.length; i += 3) m = Math.min(m, V[i]); return m; });
     const hi = [0, 1, 2].map(k => { let m = -Infinity; for (let i = k; i < V.length; i += 3) m = Math.max(m, V[i]); return m; });
     const centre = lo.map((v, k) => +((v + hi[k]) / 2).toFixed(4)), ext = lo.map((v, k) => +(hi[k] - v).toFixed(4));
-    if (what.tag) { const thin = ext.indexOf(Math.min(...ext)); tags.push({ id: what.tag, c: centre, ext, thin }); }
+    const what = P.part(name, { lo, hi, c: centre, ext });   /* the profile sees the part's name and its box (CAD frame) */
+    if (what.tag && !tags.some(t => t.id === what.tag)) { const thin = ext.indexOf(Math.min(...ext)); tags.push({ id: what.tag, c: centre, ext, thin }); }   /* a tag drawn on both faces: once */
     if (what.piece) pieces.push({ t: what.piece, c: centre });
     if (what.collide) { rasterPart(V, idx, what.collide); rasterized++; }
     if (!what.visual || Math.hypot(...ext) < (what.minSize ?? 0.02)) { skipped++; continue; }
     const rgb = prim.getMaterial()?.getBaseColorFactor() ?? [0.7, 0.7, 0.7, 1];
     const b = bucket(P.colour ? P.colour(name, rgb) : rgb, !!what.clear);
-    if (what.group) {   /* a moving part: its own node, origin at the group's pivot */
-      if (!groups.has(what.group)) { const g = out.createNode(what.group); const pv = P.pivot(what.group); g.setTranslation(toThree(pv)); scene.addChild(g); groups.set(what.group, { node: g, pivot: pv }); }
-      const G = groups.get(what.group), m = out.createMesh(name).addPrimitive(simplify(primitiveOf(V, idx, b.mat, G.pivot), what.error ?? 0.004));
-      G.node.addChild(out.createNode(name).setMesh(m));
-    } else b.parts.push(simplify(primitiveOf(V, idx, b.mat, [0, 0, 0]), what.error ?? P.error ?? 0.006));
+    if (what.group) {   /* a moving part: in its group's node, origin at the group's pivot, merged by colour there too */
+      if (!groups.has(what.group)) { const g = out.createNode(what.group); const pv = P.pivot(what.group); g.setTranslation(toThree(pv)); scene.addChild(g); groups.set(what.group, { node: g, pivot: pv, buckets: new Map() }); }
+      const G = groups.get(what.group);
+      if (!G.buckets.has(b.mat)) G.buckets.set(b.mat, []);
+      G.buckets.get(b.mat).push(simplify(primitiveOf(V, idx, b.mat, G.pivot), what.error ?? 0.004, name.split(' / ')[0]));
+    } else b.parts.push(simplify(primitiveOf(V, idx, b.mat, [0, 0, 0]), what.error ?? P.error ?? 0.006, name.split(' / ')[0]));
     parts++;
   }
 }
-// fixed parts: one mesh per colour (few draw calls)
-for (const [key, b] of buckets) {
-  if (!b.parts.length) continue;
-  const joined = b.parts.length === 1 ? b.parts[0] : joinPrimitives(b.parts);
-  if (b.parts.length > 1) b.parts.forEach(p => p.dispose());
-  weldPrimitive(joined);
-  scene.addChild(out.createNode(key).setMesh(out.createMesh(key).addPrimitive(joined)));
-}
+// one mesh per colour (few draw calls): the fixed parts, and each moving group's own
+function joined(parts) { const j = parts.length === 1 ? parts[0] : joinPrimitives(parts); if (parts.length > 1) parts.forEach(p => p.dispose()); weldPrimitive(j); return j; }
+for (const [key, b] of buckets) if (b.parts.length) scene.addChild(out.createNode(key).setMesh(out.createMesh(key).addPrimitive(joined(b.parts))));
+for (const [g, G] of groups) for (const [mat, parts] of G.buckets) G.node.addChild(out.createNode(g + '_' + mat.getName()).setMesh(out.createMesh(g + '_' + mat.getName()).addPrimitive(joined(parts))));
+out.getRoot().setDefaultScene(scene);
 await out.transform(join({ keepMeshes: true, keepNamed: true }), weld(), prune(),
   meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizationVolume: 'scene' }));
 const glb = path.join(outDir, P.id + '_field.glb');
@@ -130,3 +131,4 @@ fs.writeFileSync(G + '/occ.bin', occ); fs.writeFileSync(G + '/minz.bin', Buffer.
 const tris = out.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((t, p) => t + p.getIndices().getCount() / 3, 0);
 console.log(`${glb}: ${parts} parts (${skipped} not drawn), ${tris} triangles, ${buckets.size} colours, moving groups [${[...groups.keys()]}], ${fs.statSync(glb).size} bytes`);
 console.log(`tags ${tags.length}, piece spots ${pieces.length}, collision parts ${rasterized}, blocked cells ${occ.reduce((a, b) => a + b, 0)}`);
+console.log('triangles by element:', [...perElement].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([e, t]) => e + ' ' + t).join(', '));

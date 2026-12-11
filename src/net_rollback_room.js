@@ -90,7 +90,8 @@ async function netRoomPrepare(R){
   const q=[],seen=new Set();for(const c of simCtxs()){const sh=c.RP.shot;if(!sh||sh.hoodMin==null)continue;
     for(let e=Math.floor((90-sh.hoodMax)*Math.PI/1.8)-1;e<=Math.ceil((90-sh.hoodMin)*Math.PI/1.8)+1;e++){const k=[e,sh.k,sh.lift].join(':');if(!seen.has(k)){seen.add(k);q.push([e/100,sh]);}}}
   let t=performance.now();for(const [el,sh]of q){if(NETROOM!==R)return;shotTable(el,0,sh);if(performance.now()-t>4){await netRoomYield();t=performance.now();}}
-  if(NETROOM!==R)return;shotTable(.86,0,HP_SH);R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
+  if(NETROOM!==R)return;if(GM&&GM.netWarm)GM.netWarm();   /* the game's tables every page builds the same way (REBUILT: the human players' throws) */
+  R.assetHash=simConfigureReferences();R.signature=netRoomSignature();
 }
 function netRoomStop(){const R=NETROOM;if(!R)return;R.worker?.terminate();for(const state of R.drawStates||[])R.session?.unpin(state);R.drawStates=null;NETROOM=null;paused=false;ONL.snaps=[];ONL.lastK=null;ONL.kfs=null;ONL.kf=null;ONL.ph=null;ONL.mech=null;
   for(const conn of ONL.conns.keys()){conn.needFull=true;conn._rbReady=false;}NET_DOFF.x=NET_DOFF.y=NET_DOFF.th=0;}

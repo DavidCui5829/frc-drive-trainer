@@ -1,7 +1,9 @@
 // 2023 CHARGED UP (src/games/cu23.js), singleplayer: every 2023 robot scores a piece on its row from the grid, takes a piece off
 // the floor and off the double substation shelf; the cube shooter lands a cube on a shelf from its distance; three in a
 // row make a link; a robot drives onto the charge station, docks and balances it; a practice match runs auto (mobility),
-// the pause and teleop, and scores the charge station at the end.
+// the pause and teleop, and scores the charge station at the end. The field is FIRST's official CAD (pipeline/fields/cu23.mjs):
+// its model with the charge stations' moving parts, its tags, its staged pieces and its collision map (a robot driven into
+// the grid stops at the grid's face, the barrier blocks, the charge stations are left to the game's terrain).
 //   node tests/cu23.mjs <dist> [keys]
 import { chromium } from 'playwright';
 import assert from 'node:assert';
@@ -10,6 +12,7 @@ const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../d
 const keys = (process.argv[3] || 'cuElev,cuTele,cuDJ,cuShoot,cuKit').split(',');
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const errs = [], out = {};
+let field = null;   /* the CAD field checks, with the first robot */
 async function open(key) {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
   page.on('pageerror', e => errs.push(key + ': ' + e.message + ' ' + (e.stack || '').split('\n').slice(1, 3).join(' | ')));
@@ -23,6 +26,17 @@ async function open(key) {
 try {
   for (const key of keys) {
     const page = await open(key);
+    if (key === keys[0]) {
+      await page.waitForFunction(() => FMAP.ready && FIELD3D && CU23.state.csMesh, null, { timeout: 150000 });
+      field = await page.evaluate(() => {
+        window.__noDraw = 1; const P = player, C = CU23.state, at = (x, y) => FMAP.minz[Math.floor((8.235 - y) / 0.02) * 840 + Math.floor((16.67 - x) / 0.02)];
+        const f = { cad: CADF, tags: ((window.FIELDDATA_CU23 || {}).tags || []).length, staged: CU23.staged().length, parts: C.csMesh.map(m => !!m.plat && m.ramps.every(Boolean)),
+          barrier: at(2.3, 5.5), csOpen: at(CU23.CS.cx, CU23.CS.cy), guardrail: at(8, 8.05), open: at(8, 8.0) };
+        C.cs[0].th = 0.2; CU23.syncCS(); const m = C.csMesh[0]; f.tilt = [+m.plat.rotation.z.toFixed(3), +m.ramps[0].rotation.z.toFixed(3), +m.ramps[1].rotation.z.toFixed(3)]; C.cs[0].th = 0; CU23.syncCS();
+        let i = 0; P.x = 3.2; P.y = CU23.G.col(4); P.th = Math.PI; P.vx = P.vy = P.w = 0;
+        window.__ap = () => ({ lx: 0, ly: 0.8, rx: 0 }); for (; i < 4000 * 2.5; i++) __sim.step(); window.__ap = null;
+        f.stopAt = +(P.x - (P.hx || 0.44)).toFixed(3); return f; });
+    }
     out[key] = await page.evaluate(() => {
       window.__noDraw = 1; const P = player, C = CU23.state, G = CU23.G, r = { fm: FM, robot: RP.key, pieces: C.pieces.length, held0: C.R.held && C.R.held.t };
       const run = (sec, f) => { for (let i = 0; i < 4000 * sec; i++) { __sim.step(); if (f && i % 200 === 0) f(); } };
@@ -66,6 +80,13 @@ try {
 } finally { await browser.close(); }
 console.log(JSON.stringify(out));
 const fails = [];
+{ const f = field || {}, need = (c, m) => { if (!c) fails.push(m + ' ' + JSON.stringify(f)); };
+  need(f.cad && f.tags === 8 && f.staged === 8 && f.parts && f.parts.every(Boolean), 'the official CAD field: model with the charge stations\' parts, 8 tags, 8 staged pieces');
+  need(f.barrier < 100 && f.guardrail < 100 && f.open === 65535 && f.csOpen === 65535, 'its collision map: barrier and guardrail solid, the charge stations left to the terrain');
+  /* tipped 0.2 rad (its +x side up): each ramp turns about its foot so its top stays on the platform's edge, 0.232 m -/+ 0.124 m:
+     atan2(e, foot - pd) - atan2(0.232, foot - pd), negative for both (the -x ramp's top end goes down, the +x ramp's goes up) */
+  need(f.tilt && f.tilt[0] === 0.2 && Math.abs(f.tilt[1] + 0.295) < 0.01 && Math.abs(f.tilt[2] + 0.210) < 0.01, 'the charge station\'s platform and ramps tilt with it');
+  need(f.stopAt > 1.33 && f.stopAt < 1.40, 'a robot stops at the grid\'s face (1.378 m)'); }
 for (const [k, r] of Object.entries(out)) {
   const need = (ok, what) => { if (!ok) fails.push(k + ': ' + what); };
   need(r.fm === 'cu23' && r.robot === k, 'loads in 2023');
@@ -78,5 +99,5 @@ for (const [k, r] of Object.entries(out)) {
   need(r.phase0 === 'auto' && r.phase1 === 'delay' && r.phase2 === 'teleop' && (r.phase3 === 'post' || r.phase3 === 'over') && r.phase4 === 'over' && r.res, 'match phases and results');
   need(r.mob, 'mobility in auto');
 }
-console.log(fails.length ? 'FAIL ' + fails.join('; ') : 'PASS 2023 CHARGED UP: scoring, intake, substation, links, charge station, match', 'ERRORS', JSON.stringify(errs));
+console.log(fails.length ? 'FAIL ' + fails.join('; ') : 'PASS 2023 CHARGED UP on its official CAD field: scoring, intake, substation, links, charge station, match', 'ERRORS', JSON.stringify(errs));
 process.exit(fails.length || errs.length ? 1 : 0);

@@ -5,7 +5,9 @@
    Names: cu* functions, CU_* constants, CU the live state. Test: tests/cu23.mjs.
    Field coords as everywhere in the sim: x from the blue alliance wall, y to the blue drivers' left, metres. FIRST's
    2023 field is mirrored across x = L/2: a point (x, y) of blue's is (L - x, y) for red.
-   Sizes: 2023 game manual section 5 (grids, charge station, substations, barrier) and the field drawings.
+   The field is FIRST's official 2023 field CAD (pipeline/fields/cu23.mjs, cad/field/cu23/SOURCE.md): the model, the
+   AprilTags and the collision map robots meet come from it; the sizes below are measured from it too. The field's y = 0
+   is the scoring-table wall; FIRST's 2023 field is 8.022 m wide (CU_W), 5 cm less than 2026's (W).
    ========================================================================= */
 const CU_ON=S.field==='cu23';
 // the five generic 2023 robots: an MK5n base (the kitbot: the kit chassis) and a superstructure drawn and moved here
@@ -26,10 +28,11 @@ const CU_INFO={
 // ---- field (blue's; cux(al,x) mirrors for red) ----
 const CU_G={face:1.378,hyb0:0.972,len:5.499,col:i=>0.5128+0.5588*i,   // grid: the hybrid nodes' front edge, their back, its length; node centres across it
   cone:[null,{x:0.800,top:0.864},{x:0.368,top:1.168}],cube:[null,{x:0.800,top:0.521},{x:0.359,top:0.826}]};   // mid and high: pole tops, shelf tops
-const CU_CS={cx:3.90,cy:2.745,hw:1.2325,hd:0.9665,pd:0.6095,top:0.232,max:15*Math.PI/180};   // charge station: centre, half width (y), half depth (x), platform half depth, level height, tilt limit
+const CU_CS={cx:3.8855,cy:2.7495,hw:1.2255,hd:0.9665,pd:0.6095,foot:0.9425,top:0.232,max:15*Math.PI/180};   /* charge station (CAD GE-23300): centre, half width (y), half depth (x), platform half depth, where the ramps meet the floor, level height, tilt limit */
 const CU_COMM=[[0,0],[4.909,0],[4.909,4.03],[3.362,4.03],[3.362,5.486],[0,5.486]];   // blue's community
 const CU_DSUB={y0:5.53,y1:7.97,d:0.356,top:0.949,slots:[6.15,7.35]};   // double substation: on the OTHER alliance's wall
-const CU_SSUB={x:2.4,w:0.58};   // single substation chute in the guardrail (y = W), from the other alliance's wall
+const CU_SSUB={x:2.31,w:0.62,z:0.715};   /* single substation chute in the guardrail (y = CU_W), from the other alliance's wall: centre, width, lip height (CAD GE-23291) */
+const CU_W=8.022;   /* the 2023 field's width: its far guardrail (CAD FE-2023-02) */
 const CU_PTS={auto:[3,4,6],tele:[2,3,5],link:5,mob:3,autoDock:8,autoEng:12,dock:6,eng:10,park:2};
 const cux=(al,x)=>al==='red'?L-x:x;
 const CU={R:{q:[0,0],tq:[0,0],held:null,level:1,req:'cone',pose:'stow',shootHeld:false,spin:0},pieces:[],nodes:{blue:null,red:null},cs:[{al:'blue',th:0,w:0},{al:'red',th:0,w:0}],
@@ -47,10 +50,8 @@ function cuNearCS(b){const r=Math.hypot(b.hx||0.45,b.hy||0.45)+0.05;for(const c 
 function cuInPoly(P,x,y){let in_=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)in_=!in_;}return in_;}
 function cuInComm(al,x,y){return cuInPoly(CU_COMM,al==='red'?L-x:x,y);}
 // solid parts the robots meet (grids, the double substations, the barrier, the charge station's guards)
-function cuStatics(){const out=[];for(const al of ['blue','red']){const bx=(x0,x1,y0,y1)=>{const a=cux(al,x0),b=cux(al,x1);out.push(boxPts((a+b)/2,(y0+y1)/2,Math.abs(b-a),y1-y0,0));};
-    bx(0,CU_G.face,0,CU_G.len);bx(CU_G.face,3.362,5.486-0.015,5.486+0.015);   // grid; barrier
-    bx(L-CU_DSUB.d,L,CU_DSUB.y0,CU_DSUB.y1);   // this alliance's double substation, on the other alliance's wall (blue's at x = L)
-    for(const s of [-1,1])bx(CU_CS.cx-CU_CS.hd,CU_CS.cx+CU_CS.hd,CU_CS.cy+s*CU_CS.hw-0.02,CU_CS.cy+s*CU_CS.hw+0.02);}
+function cuStatics(){const out=[];for(const al of ['blue','red'])for(const s of [-1,1]){const x=cux(al,CU_CS.cx);   /* the charge stations' long sides: a robot meets the platform's edge, it cannot climb on there */
+    out.push(boxPts(x,CU_CS.cy+s*CU_CS.hw,2*CU_CS.hd,0.04,0));}   /* (the CAD collision map has everything else and leaves the stations to cuH) */
   return out;}
 // ---- robot kinematics: effector (where a piece is held) in the robot's frame: u forward from the centre, z up ----
 const CU_K={
@@ -83,7 +84,7 @@ function cuPiece(t,x,y,z){const p={t,x,y,z:z??(t==='cone'?0.165:0.12),vx:0,vy:0,
 const cuHalf=p=>p.t==='cone'?0.165:0.12;
 function cuReset(){CU.pieces.length=0;CU.nodes={blue:[0,1,2].map(()=>Array(9).fill(null)),red:[0,1,2].map(()=>Array(9).fill(null))};
   for(const c of CU.cs){c.th=0;c.w=0;}
-  for(const al of ['blue','red'])[0.914,2.134,3.353,4.572].forEach((y,i)=>cuPiece(i===0||i===3?'cone':'cube',cux(al,7.119),y));   // staging marks
+  for(const s of cuStaged())cuPiece(s.t,s.x,s.y);   /* on the staging marks, as the CAD places them */
   const P=RP.cu||{};CU.R.held=null;CU.R.q=cuK().ik(...cuTarget('stow'));CU.R.tq=CU.R.q.slice();CU.R.pose='stow';CU.R.spin=0;
   CU.R.held=cuPiece(P.cone?'cone':'cube',player.x,player.y,0.4);CU.R.held.st='held';   // preload
   CU.mob=false;CU.autoCS=0;CU.endCS=0;CU.hp={shelfT:[-9,-9],ssubT:-9};CU.shelf=[null,null];CU.res=null;cuScore();cuSyncMeshes();}
@@ -114,7 +115,7 @@ function cuStepPieces(dt){const bots=[player];if(typeof defOn!=='undefined'&&def
     const g=cuH(p.x,p.y)+hh;if(p.z<=g){p.z=g;if(p.vz<-1.2)p.vz*=-0.15;else p.vz=0;const sp=Math.hypot(p.vx,p.vy),dv=4.0*dt;if(sp<=dv){p.vx=p.vy=0;}else{p.vx-=p.vx/sp*dv;p.vy-=p.vy/sp*dv;}
       if(z0>g+0.002||sp>0.05)cuTryNode(p,0.07);}
     // walls
-    if(p.x<r){p.x=r;p.vx=Math.abs(p.vx)*0.3;}if(p.x>L-r){p.x=L-r;p.vx=-Math.abs(p.vx)*0.3;}if(p.y<r){p.y=r;p.vy=Math.abs(p.vy)*0.3;}if(p.y>W-r){p.y=W-r;p.vy=-Math.abs(p.vy)*0.3;}
+    if(p.x<r){p.x=r;p.vx=Math.abs(p.vx)*0.3;}if(p.x>L-r){p.x=L-r;p.vx=-Math.abs(p.vx)*0.3;}if(p.y<r){p.y=r;p.vy=Math.abs(p.vy)*0.3;}if(p.y>CU_W-r){p.y=CU_W-r;p.vy=-Math.abs(p.vy)*0.3;}
     for(const B of ST){if(p.z-hh>B.h)continue;const cx=clamp(p.x,B.x0,B.x1),cy=clamp(p.y,B.y0,B.y1),dx=p.x-cx,dy=p.y-cy,d=Math.hypot(dx,dy);
       if(d<r){if(d>1e-6){p.x=cx+dx/d*r;p.y=cy+dy/d*r;const vn=p.vx*dx/d+p.vy*dy/d;if(vn<0){p.vx-=1.3*vn*dx/d;p.vy-=1.3*vn*dy/d;}}else{const ex=[p.x-B.x0,B.x1-p.x,p.y-B.y0,B.y1-p.y],m=Math.min(...ex),k=ex.indexOf(m);if(k===0)p.x=B.x0-r;else if(k===1)p.x=B.x1+r;else if(k===2)p.y=B.y0-r;else p.y=B.y1+r;}}}
     // robots: bumpers (up to 0.2 m) push pieces out
@@ -126,7 +127,7 @@ function cuStepPieces(dt){const bots=[player];if(typeof defOn!=='undefined'&&def
     if(d<0.22&&d>1e-6&&Math.abs(a.z-q.z)<0.25){const k=(0.22-d)/2/d;a.x+=dx*k;a.y+=dy*k;q.x-=dx*k;q.y-=dy*k;}}}
 // where pieces meet the field (grid structure behind the bottom row, the substations' fronts, the barrier): boxes with a height
 function cuPieceStatics(){const out=[];for(const al of ['blue','red']){const bx=(x0,x1,y0,y1,h)=>{const a=cux(al,x0),b=cux(al,x1);out.push({x0:Math.min(a,b),x1:Math.max(a,b),y0,y1,h});};
-    bx(0,0.25,0,CU_G.len,1.25);bx(0.25,CU_G.hyb0,0,CU_G.len,0.18);bx(CU_G.face,3.362,5.47,5.5,0.311);bx(L-CU_DSUB.d,L,CU_DSUB.y0,CU_DSUB.y1,CU_DSUB.top);   // the grid's back wall (tall), its low base (open above, under the shelves), the barrier, the double substation
+    bx(0,0.25,0,CU_G.len,1.25);bx(0.25,CU_G.hyb0,0,CU_G.len,0.18);bx(CU_G.face,3.359,5.493,5.506,0.313);bx(L-CU_DSUB.d,L,CU_DSUB.y0,CU_DSUB.y1,CU_DSUB.top);   // the grid's back wall (tall), its low base (open above, under the shelves), the barrier, the double substation
     for(let i=0;i<=9;i++){const y=i===0?0:i===9?CU_G.len:(CU_G.col(i-1)+CU_G.col(i))/2;bx(CU_G.hyb0,CU_G.face,y-0.01,y+0.01,0.127);}   // the bottom row's dividers
     for(const s of [-1,1])bx(CU_CS.cx-CU_CS.hd,CU_CS.cx+CU_CS.hd,CU_CS.cy+s*CU_CS.hw-0.02,CU_CS.cy+s*CU_CS.hw+0.02,0.4);}
   return out;}
@@ -156,8 +157,8 @@ function cuHP(){const al=ownAl(),wx=al==='blue'?L-0.2:0.2;CU.shelf=CU.shelf||[nu
     if(p&&p.t!==CU.R.req){CU.pieces.splice(CU.pieces.indexOf(p),1);p=CU.shelf[k]=null;}
     if(!p&&simTime-CU.hp.shelfT[k]>1.5){p=cuPiece(CU.R.req,wx,CU_DSUB.slots[k],CU_DSUB.top+(CU.R.req==='cone'?0.165:0.12));p.st='shelf';p.slot=k;CU.shelf[k]=p;}}
   const sx=cux(al==='blue'?'red':'blue',CU_SSUB.x);
-  if(Math.hypot(player.x-sx,player.y-W)<2.2&&simTime-CU.hp.ssubT>2.5&&!CU.pieces.some(p=>p.st==='free'&&Math.hypot(p.x-sx,p.y-(W-0.5))<0.8)){
-    if(CU.R.req==='cone'&&!(RP.cu||{}).cone)return;const p=cuPiece(CU.R.req,sx,W-0.18,0.75);p.vy=-1.3;CU.hp.ssubT=simTime;}}
+  if(Math.hypot(player.x-sx,player.y-CU_W)<2.2&&simTime-CU.hp.ssubT>2.5&&!CU.pieces.some(p=>p.st==='free'&&Math.hypot(p.x-sx,p.y-(CU_W-0.5))<0.8)){
+    if(CU.R.req==='cone'&&!(RP.cu||{}).cone)return;const p=cuPiece(CU.R.req,sx,CU_W-0.18,CU_SSUB.z+0.035);p.vy=-1.3;CU.hp.ssubT=simTime;}}
 function cuNearShelf(){const al=ownAl(),wx=al==='blue'?L:0;return Math.abs(player.x-wx)<1.6&&player.y>CU_DSUB.y0-0.3;}
 // ---- charge station: a seesaw on a damped hinge. It turns (at up to 26 deg/s) toward the angle the robots' weight sets:
 // level with them centred over the pivot, the full 15 degrees with their centre 20 cm or more off it. Engaging takes a
@@ -204,43 +205,18 @@ function cuHud(){const el=document.getElementById('cuHud');if(!el)return;const R
 function cuInfoHTML(){const B=CU.B||{},R=CU.R;return `<h2>Free drive · CHARGED UP</h2><p>${esc(RP.name||'')}</p><div class="rows"><span>Holding</span><span>${R.held?R.held.t:'nothing'}</span><span>Row</span><span>${(RP.cu||{}).low?'Bottom':CU_ROW[R.level]}</span><span>Score</span><span>${GAME.score[ownAl()]} (links ${B.links||0})</span><span>Charge station</span><span>${['off','docked','engaged'][cuDock()]}</span></div>`;}
 // ---- drawing ----
 function cuMat(c,o){const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.6},o||{}));return m;}
-function cuBuildField(){const g=new THREE.Group();g.name='cu23Field';scene.add(g);const MG=cuMat(0x8a9198,{metalness:0.5,roughness:0.45}),MD=cuMat(0x3a3f44,{metalness:0.4}),MP=cuMat(0x2b2f33),MT=cuMat(0xe8e8e8);
-  const box=(x0,x1,y0,y1,z0,z1,m,par)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(Math.abs(x1-x0),z1-z0,Math.abs(y1-y0)),m);b.position.copy(fp((x0+x1)/2,(y0+y1)/2,(z0+z1)/2));b.castShadow=b.receiveShadow=true;(par||g).add(b);return b;};
-  const tp=(x0,y0,x1,y1,c)=>addMesh(new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),0.05).rotateX(-Math.PI/2),cuMat(c),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),g,false,true);
-  const gm=new THREE.Group();gm.name='cu23Moving';scene.add(gm);   // the charge station platforms and ramps move; the rest is merged below
-  for(const al of ['blue','red']){const X=x=>cux(al,x),AM=al==='blue'?M.blue:M.red,AC=al==='blue'?0x2a5bd7:0xd6323c;
-    // community and loading zone tape
-    for(let i=0;i<CU_COMM.length;i++){const a=CU_COMM[i],b=CU_COMM[(i+1)%CU_COMM.length];if(a[0]===0&&b[0]===0)continue;tp(X(a[0]),a[1]+(a[1]===0?0.03:0),X(b[0]),b[1]+(b[1]===0?0.03:0),AC);}
-    tp(X(L-3.36),W-2.515,X(L-3.36),W-1.283,AC);tp(X(L-3.36),W-1.283,X(L-6.71),W-1.283,AC);tp(X(L-6.71),W-1.283,X(L-6.71),W-0.03,AC);tp(X(L-3.36),W-2.515,X(L),W-2.515,AC);
-    // grid: the bottom row's floor and dividers, the structure, shelves and poles
-    box(X(CU_G.hyb0),X(CU_G.face),0,CU_G.len,0,0.02,MD);
-    for(let i=0;i<=9;i++){const y=i===0?0.01:i===9?CU_G.len-0.01:(CU_G.col(i-1)+CU_G.col(i))/2;box(X(CU_G.hyb0),X(CU_G.face),y-0.01,y+0.01,0,0.127,MG);}
-    box(X(0),X(0.25),0,CU_G.len,0,1.25,MD);box(X(0.25),X(CU_G.hyb0),0,CU_G.len,0,0.18,MD);box(X(CU_G.face-0.02),X(CU_G.face),0,CU_G.len,0.02,0.07,AM);
-    for(let i=0;i<9;i++){const y=CU_G.col(i);
-      if(cuColType(i)==='cube'){for(const row of [1,2]){const n=CU_G.cube[row];box(X(n.x-0.215),X(n.x+0.215),y-0.232,y+0.232,n.top-0.03,n.top,MG);box(X(n.x-0.215),X(n.x+0.215),y-0.232,y-0.22,n.top,n.top+0.076,MG);box(X(n.x-0.215),X(n.x+0.215),y+0.22,y+0.232,n.top,n.top+0.076,MG);
-          box(X(n.x-0.215),X(n.x-0.2),y-0.232,y+0.232,0,n.top,MD);}}
-      else for(const row of [1,2]){const n=CU_G.cone[row],m=new THREE.Mesh(new THREE.CylinderGeometry(0.021,0.021,n.top,12),MG);m.position.copy(fp(X(n.x),y,n.top/2));m.castShadow=true;g.add(m);
-        const k=new THREE.Mesh(new THREE.CylinderGeometry(0.026,0.026,0.05,12),AM);k.position.copy(fp(X(n.x),y,n.top-0.025));g.add(k);}}
-    for(const [k,i] of [[0,1],[1,4],[2,7]]){const id=al==='blue'?6+k:3-k,t=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2),new THREE.MeshBasicMaterial({map:tagTex(id)}));t.position.copy(fp(X(CU_G.face+0.001),CU_G.col(i),0.46));t.rotation.y=al==='blue'?Math.PI/2:-Math.PI/2;g.add(t);}
-    // barrier and cable protector
-    box(X(CU_G.face),X(3.362),5.486-0.006,5.486+0.006,0,0.311,M.poly);box(X(CU_G.face),X(3.362),5.486-0.02,5.486+0.02,0.29,0.311,AM);
-    box(X(CU_CS.cx-0.089),X(CU_CS.cx+0.089),0,CU_CS.cy-CU_CS.hw,0,0.022,MP);
-    // the other alliance's double substation on this wall, and its single substation chute
-    const ox=al==='blue'?'red':'blue',OX=x=>cux(ox,L-x),OM=ox==='blue'?M.blue:M.red;
-    box(OX(0),OX(CU_DSUB.d),CU_DSUB.y0,CU_DSUB.y1,0,CU_DSUB.top,M.diamond);box(OX(CU_DSUB.d-0.03),OX(CU_DSUB.d),CU_DSUB.y0,CU_DSUB.y1,CU_DSUB.top-0.06,CU_DSUB.top,OM);
-    {const id=ox==='blue'?4:5,t=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2),new THREE.MeshBasicMaterial({map:tagTex(id)}));t.position.copy(fp(OX(CU_DSUB.d+0.001),(CU_DSUB.y0+CU_DSUB.y1)/2,0.6));t.rotation.y=ox==='blue'?-Math.PI/2:Math.PI/2;g.add(t);}
-    {const sx=cux(al,CU_SSUB.x);box(sx-CU_SSUB.w/2,sx+CU_SSUB.w/2,W-0.04,W+0.1,0.69,0.75,MG);box(sx-CU_SSUB.w/2,sx+CU_SSUB.w/2,W,W+0.25,0.75,1.15,OM);}}
-  // charge stations: base, the platform and its ramps (they tip with it), the guards on the short sides
-  CU.csMesh=CU.cs.map(c=>{const cx=cuCSx(c),AM=c.al==='blue'?M.blue:M.red;box(cx-CU_CS.hd,cx+CU_CS.hd,CU_CS.cy-CU_CS.hw,CU_CS.cy+CU_CS.hw,0,0.01,MP);
-    for(const s of [-1,1]){box(cx-CU_CS.hd,cx+CU_CS.hd,CU_CS.cy+s*CU_CS.hw-0.02,CU_CS.cy+s*CU_CS.hw+0.02,0,0.18,MG);box(cx-0.08,cx+0.08,CU_CS.cy+s*CU_CS.hw-0.04,CU_CS.cy+s*CU_CS.hw+0.04,0,CU_CS.top+0.15,AM);}
-    const plat=new THREE.Group();plat.position.copy(fp(cx,CU_CS.cy,CU_CS.top));gm.add(plat);
-    const top=new THREE.Mesh(new THREE.BoxGeometry(2*CU_CS.pd,0.03,2*CU_CS.hw-0.06),M.diamond);top.position.y=-0.015;top.castShadow=top.receiveShadow=true;plat.add(top);
-    const edge=new THREE.Mesh(new THREE.BoxGeometry(2*CU_CS.pd,0.02,0.05),AM);for(const s of [-1,1]){const e=edge.clone();e.position.set(0,0.0,s*(CU_CS.hw-0.05));plat.add(e);}
-    const ramps=[-1,1].map(s=>{const r=new THREE.Mesh(new THREE.BoxGeometry(CU_CS.hd-CU_CS.pd+0.02,0.025,2*CU_CS.hw-0.06),MP);r.castShadow=r.receiveShadow=true;gm.add(r);return r;});
-    return {plat,ramps};});
-  mergeStatic(g);cuSyncCS();return g;}   // one draw per material for the fixed field parts
-function cuSyncCS(){if(!CU.csMesh)return;CU.cs.forEach((c,i)=>{const m=CU.csMesh[i],cx=cuCSx(c),t=Math.tan(c.th);m.plat.rotation.z=c.th;
-  m.ramps.forEach((r,k)=>{const s=k?1:-1,e=CU_CS.top+s*CU_CS.pd*t,x0=cx+s*CU_CS.pd,x1=cx+s*CU_CS.hd;r.position.copy(fp((x0+x1)/2,CU_CS.cy,e/2));r.rotation.z=Math.atan2(s>0?-e:e,CU_CS.hd-CU_CS.pd);});});}
+/* the field is the official CAD (registerGame's field): the core loads it, its tags and its collision maps. Here: find the
+   charge stations' moving parts in it (pipeline/fields/cu23.mjs groups them: the platform about its pivot, each ramp
+   about its floor edge) */
+function cuFieldLoaded(root){CU.csMesh=CU.cs.map(c=>({plat:root.getObjectByName('cs_'+c.al+'_plat'),ramps:[0,1].map(k=>root.getObjectByName('cs_'+c.al+'_ramp'+k))}));cuSyncCS();}
+/* tilt them as the seesaw (cuCSStep) is: the platform turns about its pivot, each ramp about its foot so its top end stays
+   on the platform's edge (k = 0 the ramp on the side of smaller x) */
+function cuSyncCS(){if(!CU.csMesh)return;const run=CU_CS.foot-CU_CS.pd,a0=Math.atan2(CU_CS.top,run);
+  CU.cs.forEach((c,i)=>{const m=CU.csMesh[i],t=Math.tan(c.th);if(m.plat)m.plat.rotation.z=c.th;
+    m.ramps.forEach((r,k)=>{if(!r)return;const s=k?1:-1,e=CU_CS.top+s*CU_CS.pd*t;r.rotation.z=-s*(Math.atan2(e,run)-a0);});});}
+/* the staged pieces where the CAD has them (its game-piece spots, CAD frame -> field) */
+function cuStaged(){const P=(window.FIELDDATA_CU23||{}).pieces||[];
+  return P.map(p=>({t:p.t,x:+(8.27-p.c[0]).toFixed(3),y:+(4.035-p.c[1]).toFixed(3)}));}
 // pieces: cones (orange-yellow, 33 cm) and cubes (purple, 24 cm)
 const CU_PG={cone:null,cube:null};
 function cuPieceMesh(t){if(!CU_PG.cone){CU_PG.cone=new THREE.ConeGeometry(0.105,0.33,20);CU_PG.cube=new THREE.BoxGeometry(0.24,0.24,0.24);CU_PG.cm=cuMat(0xf7d21b,{roughness:0.5});CU_PG.bm=cuMat(0x7a3fd6,{roughness:0.85});linearize({traverse:f=>{f({material:CU_PG.cm});f({material:CU_PG.bm});}});}
@@ -271,7 +247,7 @@ function cuDraw(){if(!CU_ON)return;cuSyncCS();cuSyncMeshes();const R=CU.R,K=cuK(
   for(const p of CU.pieces){const m=p.mesh;if(!m)continue;let x=p.x,y=p.y,z=p.z;if(p===R.held){[x,y,z]=cuEff();}m.position.copy(fp(x,y,z));m.rotation.set(0,p.rot,0);}
   cuHud();}
 const CU23={on:CU_ON,h:cuH,nearCS:cuNearCS,statics:cuStatics,reset:cuReset,step:cuStep,stepPieces:cuStepPieces,matchTick:cuMatchTick,matchStart:cuMatchStart,phaseLabel:cuPhaseLabel,
-  buildField:cuBuildField,attach:cuAttach,draw:cuDraw,pad:cuPad,level:cuLevel,req:cuReq,dock:cuDock,score:cuScore,infoHTML:cuInfoHTML,results:cuResults,eff:cuEff,target:cuTarget,
+  fieldLoaded:cuFieldLoaded,staged:cuStaged,syncCS:cuSyncCS,attach:cuAttach,draw:cuDraw,pad:cuPad,level:cuLevel,req:cuReq,dock:cuDock,score:cuScore,infoHTML:cuInfoHTML,results:cuResults,eff:cuEff,target:cuTarget,
   tryNode:cuTryNode,nodeXYZ:cuNodeXYZ,state:CU,K:CU_K,G:CU_G,CS:CU_CS,info:CU_INFO,robots:CU_ROBOTS};
 window.CU23=CU23;
 /* the start pose: in front of the grid at the driver station picked (station 1 by the loading zone), facing it */
@@ -286,7 +262,8 @@ registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:C
   matchLabel:'Practice match · 2:30',
   startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.',
   padTakes:['seed','view','stationL','stationR','retract'],
-  height:cuH,terrainNear:cuNearCS,statics:cuStatics,buildField:cuBuildField,
+  field:{model:'cu23_field',map:'cu23_fieldmap',top:'cu23_fieldtop',data:'FIELDDATA_CU23',perimeter:true},fieldLoaded:cuFieldLoaded,
+  height:cuH,terrainNear:cuNearCS,statics:cuStatics,
   spawn:cuSpawn,reset:cuReset,step:cuStep,stepFast:cuStepPieces,
   matchStart:cuMatchStart,matchTick:cuMatchTick,phaseLabel:cuPhaseLabel,boardLabel:()=>match.on?cuPhaseLabel().toUpperCase():'CHARGED UP',
   infoHTML:cuInfoHTML,pad:cuPad,menuSetup:cuMenuSetup,attach:cuAttach,draw:cuDraw});

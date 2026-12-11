@@ -63,7 +63,7 @@ name it does not know (a typo would otherwise be ignored silently).
 | `matchLabel`, `startNote` | menus | the Practice-match button's text; HTML shown in the Field card instead of the start map |
 | `padTakes` | `pollInput` | controller actions the game uses itself (`seed`, `view`, `stationL`, `stationR`, `retract`) |
 | `height(x,y)`, `terrainNear(bot)` | physics | floor height (charge stations, ramps); where the 4-wheel terrain solve runs (keep it narrow: it is costly) |
-| `statics()` | collision build | static polygons the robots collide with (`[[x,y],...]` lists) |
+| `statics()` | collision build | polygons robots collide with (`[[x,y],...]` lists) that the CAD collision map leaves out, such as the sides of moving terrain (2023: the charge stations) |
 | `buildField()` | once, at boot | meshes the CAD does not have (lights, signs, dashboards), and the game's field data |
 | `spawn(bot, red)` | reset | the start pose |
 | `reset()` | reset | set out the game pieces and clear the game's state |
@@ -80,12 +80,12 @@ name it does not know (a typo would otherwise be ignored silently).
 | `layout` | everywhere | the field's numbers the core reads (`FL`: hubs, zones, stations, `trenchClear` ...) |
 | `start` | spawn, Field card | the starting rule (`GS`): `pose`, `legal`, `canUnder`, `height`, `line`, `presets`, `snap` |
 | `plan(g, w, h)` | start map, autos | the field drawn from above on a 2D canvas |
-| `field`, `fieldLoaded(root)`, `mapsReady()`, `perimeterFix(occ)` | field load | the official CAD (see above); after the model loads; after both maps; a fix to what robots collide with |
+| `field`, `fieldLoaded(root)`, `mapsReady()`, `perimeterFix(occ)` | field load | the official CAD (see above); after the model loads (find moving parts by group name); after both maps; a fix to what robots collide with |
 | `fuel`, `preload` | robots | the core's fuel/ball engine (intakes, hoppers, shooters) is on; pieces each robot starts a match with |
 | `goal(piece, hub)`, `phase()`, `humanFeed(al)`, `fuelStep(dt)` | fuel engine | a piece went in a hub; which hubs are live; the human player's pieces a robot takes; rules inside each fuel step |
 | `corral(piece)`, `outOfZone(bot)`, `guarded()` | rules | a piece off the field the game takes; a shot from outside the allowed zone; an element robots must not touch now |
 | `assist(bot, vx, vy, w)`, `gates()`, `drills` | driving, drills | a driving help; drill gates; drill spots and coach calls on the game's field |
-| `state()`, `netState()`, `netApply(v)` | online, rollback | the game's mutable state objects; the small value each host snapshot carries; applying it |
+| `state()`, `netState()`, `netApply(v)`, `netWarm()` | online, rollback | the game's mutable state objects; the small value each host snapshot carries; applying it; tables every page in a room builds before it starts |
 | `lights(now)`, `lightMode(al)`, `frame(now)`, `broadcast` | arena | hub lights; a hub's light pattern; once per drawn frame; the broadcast scoreboard in free drive |
 
 ## Conventions
