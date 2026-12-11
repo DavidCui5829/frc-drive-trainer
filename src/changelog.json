@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-11",
+  "title": "Turn keys let go at once; every robot in brake mode",
+  "items": [
+   "Letting go of the turn keys (Q and E) now stops the turn right away. They eased off over almost half a second, so with the newer, quicker stick response the robot kept turning about 70 degrees (100 while driving) after you let go. Pressing them still eases in, so a tap turns a little instead of spinning.",
+   "Every robot's drive motors are set to brake mode, the 2026 and 2023 robots and imported robots alike, and a new check makes sure of it: let go or get disabled at full speed and the robot stops in under a second instead of rolling on.",
+   "Changing robot in 2023 CHARGED UP works. Before, picking another 2023 robot never finished loading."
+  ]
+ },
+ {
   "date": "2026-12-10",
   "title": "2023 Charged Up, five new robot types, and quicker turning",
   "items": [
