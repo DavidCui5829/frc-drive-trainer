@@ -31,7 +31,7 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;S.hpThrow=true
   fresh(8,4,0,false);match.on=true;match.over=false;match.phase='teleop';match.t=128;RB_SHIFT.first='blue';RB_HUBDEACT.blue=-99;run(6);
   out.inactive={phase:rbHubPhase().label,blue:RB_HP.blue.throws,red:RB_HP.red.throws};match.on=false;
   // waiting near the outpost, facing away from it, intake off: dumped onto the floor in front of the outpost
-  fresh(1.25,0.75,0,false);const n0=RB_HP.blue.chute.length;const take0=hpChuteTake,lanes=[];hpChuteTake=al=>{const o=take0(al);if(o&&RB_HP[al].dump)lanes.push(+rbHpLoc(al,o.x,o.y)[1].toFixed(3));return o;};run(5);hpChuteTake=take0;
+  fresh(1.25,0.75,0,false);const n0=RB_HP.blue.chute.length;const take0=rbChuteTake,lanes=[];rbChuteTake=al=>{const o=take0(al);if(o&&RB_HP[al].dump)lanes.push(+rbHpLoc(al,o.x,o.y)[1].toFixed(3));return o;};run(5);rbChuteTake=take0;
   const spilled=balls.filter(o=>o.st==='floor'&&o.x>0&&o.x<2.2&&o.y<2.2).length;out.dump={from:n0,left:RB_HP.blue.chute.length,onFloorNear:spilled,throws:RB_HP.blue.throws,held:RS.held,lanes:[...new Set(lanes)].length,spread:lanes.length?+(Math.max(...lanes)-Math.min(...lanes)).toFixed(2):0};
   // robot outtake: fuel leaves through the intake mouth across its width, low, forward of the bumper
   fresh(8,4,0,false);balls=balls.filter(o=>o.st!=='floor'||Math.hypot(o.x-P.x,o.y-P.y)>2.5);rebuildBallMesh();preloadFuel(16);const ej=new Set(RS.hb),pts=[];window.__ap=()=>{RS.want=false;RS.shoot=false;RS.eject=true;return {lx:0,ly:0,rx:0};};

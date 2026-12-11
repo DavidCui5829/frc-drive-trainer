@@ -17,8 +17,8 @@ const pick=async g=>{await Promise.all([page.waitForEvent('load',{timeout:120000
 await page.goto('file://'+dir+'/index.html');await ready();
 // 1
 const sw=await page.evaluate(()=>{nav('single');return {buttons:[...document.querySelectorAll('#spGame [data-g]')].map(b=>[b.dataset.g,b.getAttribute('aria-pressed')]),games:Object.keys(GAMES)};});
-ok(sw.buttons.length===sw.games.length+1&&sw.buttons[0][0]==='rebuilt'&&sw.buttons[0][1]==='true','the switch lists REBUILT (pressed) and every game: '+JSON.stringify(sw));
-ok(sw.games.every(g=>sw.buttons.some(([id,p])=>id===g&&p==='false')),'every registered game has a button');
+ok(sw.buttons.length===sw.games.length&&sw.buttons[0][0]==='rebuilt'&&sw.buttons[0][1]==='true','the switch lists the main game REBUILT first (pressed) and every game once: '+JSON.stringify(sw));
+ok(sw.games.every(g=>sw.buttons.some(([id,p])=>id===g&&p===(g==='rebuilt'?'true':'false'))),'every registered game has a button');
 // 2
 await pick('cu23');
 const cu=await page.evaluate(()=>{nav('single');const r={search:location.search,fm:FM,robot:RP.key,roster:ROSTER.slice(),note:!!document.querySelector('#startPicker .game-start'),
