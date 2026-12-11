@@ -17,11 +17,11 @@ export const TEMPLATE = { turret: '9995', dumper: '5829', none: 'mk5n' };
 export const ROLES = { turret: ['turret', 'intake-slide'], dumper: ['hood', 'intake-slapdown', 'hopper-slide'], none: [] };
 export const ROLE_KIND = { turret: 'turret', 'intake-slide': 'slide', hood: 'hood', 'intake-slapdown': 'slapdown', 'hopper-slide': 'fixed', fixed: 'fixed' };
 
-// the ROBOTS table as the page defines it
-export function simRobots(src = path.join(ROOT, 'src/sim_src.html')) {
-  const s = fs.readFileSync(src, 'utf8'), a = s.indexOf('const ROBOTS='), b = s.indexOf('}}};', a) + 3;  // the table literal ends with the last robot's shot block
-  if (a < 0 || b < 0) throw new Error('ROBOTS not found in ' + src);
-  return new Function('IN', 'TAU', 'return ' + s.slice(a + 'const ROBOTS='.length, b).trim().replace(/;$/, ''))(0.0254, Math.PI * 2);
+// the built-in 2026 robots as the page defines them (src/games/rebuilt.js, the game that takes imported robots)
+export function simRobots(src = path.join(ROOT, 'src/games/rebuilt.js'), name = 'RB_ROBOTS') {
+  const s = fs.readFileSync(src, 'utf8'), at = s.indexOf('const ' + name + '='), a = at + ('const ' + name + '=').length, b = s.indexOf('}}};', a) + 3;  /* the table literal ends with the last robot's shot block */
+  if (at < 0 || b < 3) throw new Error(name + ' not found in ' + src);
+  return new Function('IN', 'TAU', 'return ' + s.slice(a, b).trim().replace(/;$/, ''))(0.0254, Math.PI * 2);
 }
 
 const clone = o => JSON.parse(JSON.stringify(o));
