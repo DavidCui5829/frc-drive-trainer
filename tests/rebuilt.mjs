@@ -18,11 +18,11 @@ await page.goto('file://'+dir+'/index.html');
 await page.waitForFunction(()=>window.__robotLoaded&&LD.done&&FMAP.ready&&FMAP.top&&FIELD3D,null,{timeout:200000});
 // 1
 const f=await page.evaluate(()=>({fm:FM,main:GM===GMAIN&&GM.main,field:S.field,sdfTr:!!FMAP.sdfTr,tags:(window.FIELDDATA&&FIELDDATA.tags||[]).length,
-  balls:balls.length,layout:FUEL_LAYOUT.length,fuel:FUEL,cad:CADF,roster:ROSTER.slice(0,3)}));
+  balls:balls.length,layout:FUEL_LAYOUT.length,fuel:FUEL,cad:CADF,roster:ROSTER.slice()}));
 ok(f.fm==='rebuilt'&&f.main&&f.field==='rebuilt','opens on the main game: '+JSON.stringify(f));
 ok(f.cad&&f.fuel&&f.sdfTr,'official field with both maps and the trench map (mapsReady): '+JSON.stringify(f));
 ok(f.tags>=30&&f.layout>=400&&f.balls===Math.min(456,f.layout),'tags and the CAD fuel layout: '+JSON.stringify(f));
-ok(f.roster.join()==='5829,9995,mk5n','its own robots first: '+f.roster);
+ok(f.roster.slice(0,2).join()==='5829,9995'&&f.roster[f.roster.length-1]==='mk5n'&&f.roster.length>3,'its own robots, the generic and imported ones before the drive base: '+f.roster);
 // 2
 const m=await page.evaluate(()=>{$('b-match').click();const r={on:match.on,phase:match.phase,t:match.t,held:RS.held,live:gmPhase().active};
   CDOWN.t=0;match.startSnd=false;match.t=0.001;matchTick(0.02);r.delay=[match.phase,+match.t.toFixed(2)];
