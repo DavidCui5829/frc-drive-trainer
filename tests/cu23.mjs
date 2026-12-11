@@ -33,7 +33,7 @@ try {
         const f = { cad: CADF, tags: ((window.FIELDDATA_CU23 || {}).tags || []).length, staged: CU23.staged().length, parts: C.csMesh.map(m => !!m.plat && m.ramps.every(Boolean)),
           barrier: at(2.3, 5.5), csOpen: at(CU23.CS.cx, CU23.CS.cy), guardrail: at(8, 8.05), open: at(8, 8.0) };
         C.cs[0].th = 0.2; CU23.syncCS(); const m = C.csMesh[0]; f.tilt = [+m.plat.rotation.z.toFixed(3), +m.ramps[0].rotation.z.toFixed(3), +m.ramps[1].rotation.z.toFixed(3)]; C.cs[0].th = 0; CU23.syncCS();
-        let i = 0; P.x = 3.2; P.y = CU23.G.col(4); P.th = Math.PI; P.vx = P.vy = P.w = 0;
+        let i = 0; P.x = 3.2; P.y = CU23.G.col(4); P.th = 0; P.vx = P.vy = P.w = 0;   /* facing away: stick back drives it into the grid, swerve (field-relative) or tank (reversing) */
         window.__ap = () => ({ lx: 0, ly: 0.8, rx: 0 }); for (; i < 4000 * 2.5; i++) __sim.step(); window.__ap = null;
         f.stopAt = +(P.x - (P.hx || 0.44)).toFixed(3); return f; });
     }
