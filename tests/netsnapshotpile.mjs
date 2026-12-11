@@ -37,7 +37,7 @@ try {
     Object.assign(robot, { x: 6.15, y: 4.07, th: 0, vx: 0, vy: 0, w: 0, tz: 0, pitch: 0, roll: 0 });
     resetMech();
     hopClear();
-    hpReset();
+    rbHpReset();
     CDOWN.t = 0;
     balls = [];
     simSeed = 5829;

@@ -16,7 +16,7 @@ try{
  }
  await page.evaluate(()=>{openSettings();});await page.waitForTimeout(50);assert.doesNotMatch(await page.locator('#drawer').innerText(),/practice[\s-]+match/i,'Settings terminology');await page.evaluate(()=>closeSettings());
  await page.evaluate(()=>{closeMenu();mode='free';match.on=true;match.over=false;GAME.score.blue=154;GAME.score.red=111;GAME.fuel.blue=154;GAME.fuel.red=111;});
- const apply=async(phase,time)=>page.evaluate(({phase,time})=>{match.phase=phase;match.t=time;updateBcast();return {time:match.t,phase:match.phase,score:{...GAME.score},fuel:{...GAME.fuel},phaseIndex:hubPhase().idx};},{phase,time});
+ const apply=async(phase,time)=>page.evaluate(({phase,time})=>{match.phase=phase;match.t=time;updateBcast();return {time:match.t,phase:match.phase,score:{...GAME.score},fuel:{...GAME.fuel},phaseIndex:rbHubPhase().idx};},{phase,time});
  const cases=[['auto',7,''],['teleop',137,'Transition'],['teleop',124,'Shift 2'],['teleop',85,'Shift 3'],['teleop',60,'Shift 4'],['teleop',35,'Shift 5'],['teleop',25,'Endgame']];
  for(const [width,height,label] of [[1920,1080,'desktop'],[1366,768,'laptop'],[390,844,'mobile']]){
   await page.setViewportSize({width,height});

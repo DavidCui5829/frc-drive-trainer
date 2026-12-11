@@ -17,7 +17,7 @@ await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player,out={};const run=(sec,f)=>{for(let i=0;i<4000*sec;i++){__sim.step();if(f&&i%200===0)f();}};
   let barX=null;for(let x=3.9;x<5.4&&barX===null;x+=0.005)if(fieldTop(x,0.66)>0&&fieldLow(x,0.66)>=0.45&&fieldLow(x,0.66)<=0.7)barX=x;out.barX=+barX.toFixed(3);
   // the raised hood's furthest point toward the trench (field x)
-  const hoodFront=()=>{const hp=hoodPts();if(!hp||!hp.length)return -9;const c=Math.cos(P.th),s=Math.sin(P.th);let m=-9;for(const [lx,ly,h] of hp)if(h>TRENCH_CLEAR)m=Math.max(m,P.x+lx*c-ly*s);return m;};
+  const hoodFront=()=>{const hp=hoodPts();if(!hp||!hp.length)return -9;const c=Math.cos(P.th),s=Math.sin(P.th);let m=-9;for(const [lx,ly,h] of hp)if(h>RB_TRENCH_CLEAR)m=Math.max(m,P.x+lx*c-ly*s);return m;};
   // push: how long the stick pushes toward the trench (then it is let go)
   const go=(shoot,push)=>{let ap={lx:0,ly:-0.7,rx:0},t=0;window.__ap=()=>{RS.want=false;RS.shoot=shoot;t+=0.02;return t<push?ap:{lx:0,ly:0,rx:0};};
     spawnBalls();rebuildBallMesh();P.x=3.2;P.y=0.66;P.th=Math.PI;P.vx=P.vy=P.w=0;RS.deploy=0;run(0.2);preloadFuel(16);const s0=GAME.shotsFired;

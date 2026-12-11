@@ -12,7 +12,7 @@ for(const [robot,net] of [['5829',false],['5829',true],['9995',false]]){
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:200000});
   // Home -> Singleplayer hub -> Practice (the setup screen with the start picker)
   await page.evaluate(()=>{document.querySelector('#homeList [data-nav="solo"]').click();document.querySelector('#scr-solo [data-nav="single"]').click();});await page.waitForTimeout(300);
-  const res=await page.evaluate(()=>{const out=[];for(const [id,name] of START_PRESETS){if(!startPreset(id))continue;const p=startPose(true),L=startLegal(p.x,p.y,p.th);out.push([name,+p.x.toFixed(2),+p.y.toFixed(2),L.ok,p.under]);}return out;});
+  const res=await page.evaluate(()=>{const out=[];for(const [id,name] of RB_START_PRESETS){if(!startPreset(id))continue;const p=rbStartPose(true),L=rbStartLegal(p.x,p.y,p.th);out.push([name,+p.x.toFixed(2),+p.y.toFixed(2),L.ok,p.under]);}return out;});
   console.log(robot,'net',net,JSON.stringify(res));
   for(const r of res)if(!r[3])errs.push(`CHECK: ${robot} ${r[0]} not on the line / on a bump`);
   if(robot==='5829'&&!res.some(r=>r[4]))errs.push('CHECK: 5829 should fit under the trench while the net is not bulging');

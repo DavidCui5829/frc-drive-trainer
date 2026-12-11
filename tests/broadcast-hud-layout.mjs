@@ -3,14 +3,14 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const source=fs.readFileSync('src/sim_src.html','utf8');
-const take=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
+const take=(start,end,src=source)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start))),game=fs.readFileSync('src/games/rebuilt.js','utf8');
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined}),page=await browser.newPage();
 fs.mkdirSync('dist/ui-review',{recursive:true});
 try{
   await page.setContent('<style>'+source.match(/<style>([\s\S]*?)<\/style>/)[1]+'</style>'+take('<div id="bcast"','<div id="tools"'));
   await page.addStyleTag({content:'@font-face{font-family:Inter;src:url(data:font/ttf;base64,'+fs.readFileSync('assets/inter.ttf').toString('base64')+');font-weight:100 900}body{background:#626970}'});
   await page.addStyleTag({content:fs.readFileSync('src/broadcast-hud.css','utf8')});
-  await page.addScriptTag({content:`var FM='rebuilt',mode='free',match={on:true,phase:'auto',t:20,over:false},S={team:'5829',alliance:'blue',station:2},RP={team:'5829'},SPLIT=null,SHIFT={first:'blue'},GAME={score:{blue:246,red:132},fuel:{blue:123,red:66}},BCK='';var $=id=>document.getElementById(id),hubLightMode=()=> 'solid',allianceTeams=al=>al==='blue'?['5829','10014','2468']:['9128','1296','2728'];\n`+take('function hubPhase(){','function hubLive(')+'\n'+take('function updateBcast(){','function fmtClock(')+'\n'+take('function fmtClock(','function freeRebuiltHTML(')});
+  await page.addScriptTag({content:`var FM='rebuilt',mode='free',match={on:true,phase:'auto',t:20,over:false},S={team:'5829',alliance:'blue',station:2},RP={team:'5829'},SPLIT=null,RB_SHIFT={first:'blue'},GM={broadcast:true},gmPhase=()=>rbHubPhase(),GAME={score:{blue:246,red:132},fuel:{blue:123,red:66}},BCK='';var $=id=>document.getElementById(id),gmLight=()=> 'solid',allianceTeams=al=>al==='blue'?['5829','10014','2468']:['9128','1296','2728'];\n`+take('function rbHubPhase(){','function rbHubLive(',game)+'\n'+take('function updateBcast(){','function fmtClock(')+'\n'+take('function fmtClock(','function drawDrill(')});
   await page.addScriptTag({content:"var ovC=document.createElement('canvas');ovC.width=1280;ovC.height=720;var ovTex={needsUpdate:false},originalArenaDraws=0;function drawOverlay(){originalArenaDraws++;}"});
   await page.addScriptTag({content:'window.ASSETS='+JSON.stringify({logo:'data:image/png;base64,'+fs.readFileSync('assets/logo.png').toString('base64'),itkan_logo:'data:image/svg+xml;base64,'+fs.readFileSync('assets/itkan.svg').toString('base64')})+';'});
   await page.addScriptTag({content:fs.readFileSync('src/broadcast-hud.js','utf8')});

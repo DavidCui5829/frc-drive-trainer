@@ -14,7 +14,7 @@ R[robot]=(await p.evaluate(()=>{window.__noDraw=1;closeMenu();paused=true;const 
   // Off-field floor fuel is valid human-player corral input. Parking unused balls at (-9,-9) made the
   // HP throw them across this test's robot at ~8 m high, falsely counting an intake-channel launch.
   // Start with only the intended pile and clear the chute's references to the previous scene.
-  hpReset();hopClear();balls=[];simSeed=58299995;
+  rbHpReset();hopClear();balls=[];simSeed=58299995;
   for(let i=0;i<330;i++)balls.push({x:6.6+Math.floor(i/15)*.155,y:4+(i%15)*.155-1.08,z:BALL_R,st:'floor',vx:0,vy:0,vz:0,m:BALL_M,w:0,q:new THREE.Quaternion()});
   rebuildBallMesh();
   P.x=5.9;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;resetMech();window.__ap=()=>{RS.want=true;RS.shoot=false;return {lx:0,ly:-1,rx:0};};

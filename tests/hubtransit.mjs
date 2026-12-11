@@ -9,13 +9,13 @@ await p.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js
 await p.addInitScript(()=>localStorage.setItem('drivetrainer5829',JSON.stringify({robot:'5829',_v:3,field:'rebuilt',alliance:'blue',autoMode:'off',askedName:true,quality:'low'})));
 await p.goto('file://'+dir+'/index.html',{waitUntil:'commit'});await p.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:180000});
 const R=await p.evaluate(()=>{closeMenu();window.__noDraw=1;piecesOn=false;spawnBalls();rebuildBallMesh();window.__ap=()=>({lx:0,ly:0,rx:0});
-  const h=hubOf('blue'),o={x:h.x+0.05,y:h.y-0.04,z:RB.openZ+0.6,vx:0,vy:0,vz:-1,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'air',sl:0,shot:true};balls.push(o);rebuildBallMesh();
+  const h=hubOf('blue'),o={x:h.x+0.05,y:h.y-0.04,z:RB_LAYOUT.openZ+0.6,vx:0,vy:0,vz:-1,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'air',sl:0,shot:true};balls.push(o);rebuildBallMesh();
   const s0=GAME.score.blue,snapZ=()=>{const S=snapBuild();const i=balls.indexOf(o);return S.B?S.B[i*3+2]:null;};
   let tIn=null,tCount=null,tOut=null,maxJump=0,minZ=9,hidden=0,inside=true,prev=[o.x,o.y,o.z],snapSeen=0;
   for(let i=0;i<4000*5&&tOut==null;i++){__sim.step();const t=i/4000;
     if(tIn==null&&o.st==='hub')tIn=t;if(tCount==null&&GAME.score.blue>s0)tCount=t;if(tIn!=null&&o.st!=='hub')tOut=t;
     if(o.st==='hub'){maxJump=Math.max(maxJump,Math.hypot(o.x-prev[0],o.y-prev[1],o.z-prev[2]));minZ=Math.min(minZ,o.z);if(!o.hubP)hidden++;
-      if(Math.abs(o.x-h.x)>RB.hubHalf+0.12||Math.abs(o.y-h.y)>RB.hubHalf+0.12)inside=false;if(i%400===0&&snapZ()!==-32768)snapSeen++;}
+      if(Math.abs(o.x-h.x)>RB_LAYOUT.hubHalf+0.12||Math.abs(o.y-h.y)>RB_LAYOUT.hubHalf+0.12)inside=false;if(i%400===0&&snapZ()!==-32768)snapSeen++;}
     prev=[o.x,o.y,o.z];}
   return {tIn,tCount,tOut,transit:tCount!=null&&tIn!=null?+(tCount-tIn).toFixed(2):null,maxJumpMm:+(maxJump*1000).toFixed(2),minZ:+minZ.toFixed(2),hidden,inside,snapSeen,
     exit:{st:o.st,x:+(o.x-h.x).toFixed(2),z:+o.z.toFixed(2),vx:+o.vx.toFixed(1)},score:GAME.score.blue-s0};});

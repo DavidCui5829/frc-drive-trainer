@@ -1110,29 +1110,24 @@ and the whole pipeline carry over. The field elements, game piece, scoring and r
 
 ### Step by step
 
-1. **Get the new field CAD.** Export the official playing-field assembly from Onshape as GLB into `cad/field/`.
-   Keep the perimeter file. Open the GLB node names (`node pipeline/inspect/tree.mjs <glb>`) to learn how the new
-   game pieces, tags and traversable terrain are named.
-2. **Field visuals** (6.1): update `build_field.mjs`: the game-piece node regex (`GE-26900: Fuel`), the AprilTag
-   regex, the parts to skip, and the per-element simplification budgets. Rebuild `assets/field_m.glb` + `.json`.
-3. **Collision grid** (6.2): update the classifier at the bottom of `raster.mjs` (what is ignored, what is drivable
-   terrain like bumps/ramps/charge stations, what is solid), rebuild `fieldmap.png`. If the new game has terrain that
-   moves (a tilting platform), it needs its own code in `bump terrain`.
-4. **Field constants:** replace `RB` (element positions, zones, stations) with the new layout. Everything else that is
-   REBUILT-specific is grouped and greppable: `REBUILT gameplay`, `hubPhase`/`SHIFT` (match timeline), `START_LINE` /
-   `startLegal` (starting rule; read the new manual's MATCH-start rule and update the chip text), `spawnFuelRebuilt`,
-   outpost/depot handling, `drawOverlay` (arena screen title/score layout), `GATES_RB`, `loadStations` (drill pads),
-   training-plan text and the menu subtitle. Keep the old code on a `2026-rebuilt` branch/tag first.
-5. **Game piece:** `BALL_R`, `BALL_M` and the floor/air/hub states. A ball game reuses almost everything (drag/lift,
-   hopper physics). A non-ball piece (cone, note, coral…) needs its own shape for contacts and its own held/scored states.
-6. **Scoring and match:** new scoring targets, the match timeline (auto/teleop/endgame lengths in `match`), preload count.
-7. **Robots:** export each new robot from AdvantageScope (config.json + model*.glb), run `build_robot.mjs` with the right
-   component kinds, add the files to `FILES` in `build.py`, add a `ROBOTS` profile (mass/MOI/CG from PathPlanner
-   settings, footprint from `pipeline/inspect/foot.mjs`), and write its mechanism code next to `stepMech`/`stepShooter`
-   (copy the structure: read the team's `RobotContainer` bindings, setpoints and lookup tables, and mirror them).
-   Map its moving components in the render code (`C.comp_0…`).
-8. **Controls:** match the new `RobotContainer` bindings in `pollInput` and the controls card / README table.
-9. **Test and release:** `python3 build.py && bash tests/run_all.sh`, extend the tests for the new mechanisms, then deploy only with explicit authorization.
+Every game is a plug-in: one file in `src/games/` (2026 REBUILT is `src/games/rebuilt.js`, 2023 CHARGED UP is
+`src/games/cu23.js`). A new season adds a file and never edits the core. **docs/GAME_MODES.md** is the full guide.
+
+1. **Field from the official CAD.** Download FIRST's field STEP (or the Onshape GLB) and note where it came from in
+   `cad/field/<id>/SOURCE.md`. `pipeline/step_to_glb.mjs` turns a STEP into a GLB; a profile `pipeline/fields/<id>.mjs`
+   says what each part is (drawn, solid, drivable terrain, moving, AprilTag, game-piece spot);
+   `pipeline/build_game_field.mjs` writes the field model, its tags and the collision grids, and `make_fieldmap.py`
+   packs the maps. Nothing on the field is drawn or measured by hand.
+2. **The game file:** copy `src/games/_template.js`, declare the field files (`field:{...}`), the layout, the starting
+   rule, the match timeline, scoring and the human player through the hooks in docs/GAME_MODES.md. A ball game turns on
+   the core's fuel engine with `fuel:true`; another piece (cone, note, coral) gets its own code in the game file.
+3. **Robots:** export each robot from AdvantageScope (config.json + model*.glb), run `build_robot.mjs`, add the files to
+   `FILES` in `build.py` and the profiles to the game's `robots` (mass/MOI/CG from PathPlanner settings, footprint from
+   `pipeline/inspect/foot.mjs`). Read the team's `RobotContainer` bindings, setpoints and lookup tables and mirror them.
+4. **Test and release:** `tests/<id>.mjs` and a `run` line in `tests/run_all.sh`; `python3 build.py && bash
+   tests/run_all.sh`; changelog line; commit, push, deploy (CLAUDE.md).
+
+To make the new game the one the site opens on, move `main:true` to it; the old game stays in the Game switch.
 
 Tips learned this year: measure from CAD instead of guessing (intake reach, hopper sides, slapdown angle, footprint);
 the AdvantageScope export is the easiest source because it already separates moving parts; check hood/angle

@@ -16,7 +16,7 @@ for(const rob of ['9995','5829']){const page=await browser.newPage({ viewport:{ 
     // Isolate the rigid raised-hood collider: the normal shooter controller otherwise retracts it between forced samples.
     const go=(up,turret)=>{const shooter0=stepShooter;if(up)window.stepShooter=()=>{RS.hoodDeg=RS.hoodT=sh.hoodMax;RS.hood=1;RS.turret=turret??0;};spawnBalls();rebuildBallMesh();P.x=3.0;P.y=0.66;P.th=0;P.vx=P.vy=P.w=0;RS.deploy=0;hopClear();run(0.2);
       window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:-0.6,rx:0};};let xmax=0,hmax=0,hf=-9;
-      run(4,()=>{if(up){RS.hoodDeg=sh.hoodMax;RS.hood=1;}if(turret!=null)RS.turret=turret;xmax=Math.max(xmax,P.x);const h=hoodPts();if(h&&h.length){hmax=Math.max(hmax,...h.map(q=>q[2]));const c=Math.cos(P.th),s=Math.sin(P.th);for(const [lx,ly,hh] of h)if(hh>TRENCH_CLEAR)hf=Math.max(hf,P.x+lx*c-ly*s);}});window.__ap=null;window.stepShooter=shooter0;
+      run(4,()=>{if(up){RS.hoodDeg=sh.hoodMax;RS.hood=1;}if(turret!=null)RS.turret=turret;xmax=Math.max(xmax,P.x);const h=hoodPts();if(h&&h.length){hmax=Math.max(hmax,...h.map(q=>q[2]));const c=Math.cos(P.th),s=Math.sin(P.th);for(const [lx,ly,hh] of h)if(hh>RB_TRENCH_CLEAR)hf=Math.max(hf,P.x+lx*c-ly*s);}});window.__ap=null;window.stepShooter=shooter0;
       return {xmax:+xmax.toFixed(3),gap:+(barX-hf).toFixed(3),hoodTop:+hmax.toFixed(3)};};
     if(RP.kind==='turret'){out.up=go(true,null);out.upTurned=go(true,-1.2);out.down=go(false,null);}
     return out;});

@@ -48,7 +48,7 @@ try {
     return cases.map(([name, x, y, th, axis, face, side]) => {
       resetMech();
       hopClear();
-      hpReset();
+      rbHpReset();
       // Keep the hopper physics active so sliding panels participate in the real wall contact too.
       balls = [{ x: 9, y: 3, z: BALL_R, st: 'floor', sl: 1, vx: 0, vy: 0, vz: 0, m: BALL_M, q: new THREE.Quaternion() }];
       Object.assign(bot, { x, y, th, vx: 0, vy: 0, w: 0, tz: 0, pitch: 0, roll: 0 });
@@ -103,7 +103,7 @@ try {
         hopClear();
       });
     }
-    hpReset();
+    rbHpReset();
     balls = [{ x: 9, y: 3, z: BALL_R, st: 'floor', sl: 1, vx: 0, vy: 0, vz: 0, m: BALL_M, q: new THREE.Quaternion() }];
     const step = seconds => { for (let i = 0; i < seconds * 4000; i++) __sim.step(); };
     keys.clear();

@@ -24,8 +24,8 @@ const reference = {
   airVsBots: section('function airVsBots(', 'function extBoxVsBall('),
   fuelPair: section('function fuelPair(', 'const FUEL_PILE_UP='),
   floorWalls: section('function floorWalls(', '// fuel a robot pushed'),
-  fuelPileBumpers: section('function fuelPileBumpers(', 'function stepBallsRebuilt(').split('\nconst FUEL_BUMPERS=')[0],
-  stepBallsRebuilt: section('function stepBallsRebuilt(', 'function spawnBalls('),
+  fuelPileBumpers: section('function fuelPileBumpers(', 'function stepFuel(').split('\nconst FUEL_BUMPERS=')[0],
+  stepFuel: section('function stepFuel(', 'function spawnBalls('),
 };
 if (scope === 'shared') Object.assign(reference, {
   fieldPointDepth: section('function fieldPointDepth(', 'const sdfAt='),

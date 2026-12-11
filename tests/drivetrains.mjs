@@ -8,7 +8,7 @@ const sec=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i,
 const has=src.includes('function dtBuild(');
 const code=`const TAU=2*Math.PI,IN=.0254,GRAV=9.81,clamp=(x,a,b)=>x<a?a:x>b?b:x,sgn=x=>x>0?1:x<0?-1:0,wrapPi=a=>{a=(a+Math.PI)%TAU;if(a<0)a+=TAU;return a-Math.PI;};
  const S={mass:57,moi:7,mu:1.15,slipCurrent:120,supplyLimit:40,speedAt12:5.30,steerKP:80,steerKD:0.25,pro:false,deadband:10,fieldCentric:true,alliance:'blue',rotCap:'drive',maxRot:.75};
- let RP={cgH:.2,modX:.2985,modY:.2985},FM='practice',camMode='',look={},battery={V:12.4};const towerLane=()=>null;
+ let RP={cgH:.2,modX:.2985,modY:.2985},FM='practice',camMode='',look={},battery={V:12.4};const GM=null;
  ${sec('const K=','const FIELD=')}
  ${sec('function maxAngRate(','\n')}
  ${sec('function makeBot(','let player=')}

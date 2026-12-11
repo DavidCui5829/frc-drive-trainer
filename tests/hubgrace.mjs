@@ -12,9 +12,9 @@ try{const page=await browser.newPage({viewport:{width:800,height:500}});page.on(
   const R=await page.evaluate(()=>{startFromMenu('match');closeMenu();player.x=1;player.y=1;
     const run=s=>{for(let i=0;i<Math.round(s*4000);i++)step();};
     // drop one fuel straight into a hub's opening
-    const drop=al=>{const h=RB.hubs.find(q=>q.alliance===al),b={x:h.x,y:h.y,z:2.3,vx:0,vy:0,vz:-0.5,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'air',shot:false};balls.push(b);rebuildBallMesh();return b;};
-    // jump to the end of the transition period: SHIFT.first's hub goes inactive at 2:10 (t 130)
-    match.phase='teleop';match.t=131;match.ph=1;SHIFT.first='blue';HUBWAS.blue=HUBWAS.red=true;run(0.05);
+    const drop=al=>{const h=RB_LAYOUT.hubs.find(q=>q.alliance===al),b={x:h.x,y:h.y,z:2.3,vx:0,vy:0,vz:-0.5,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'air',shot:false};balls.push(b);rebuildBallMesh();return b;};
+    // jump to the end of the transition period: RB_SHIFT.first's hub goes inactive at 2:10 (t 130)
+    match.phase='teleop';match.t=131;match.ph=1;RB_SHIFT.first='blue';RB_HUBWAS.blue=RB_HUBWAS.red=true;run(0.05);
     const out={};const t0=()=>simTime;let deact=null;
     const marks=[];const score=()=>GAME.score.blue;
     // one fuel every 0.5 s from 1.5 s before to 4 s after the deactivation; record when each counted and whether it scored

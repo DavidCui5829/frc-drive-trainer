@@ -21,3 +21,6 @@ server/bench.json
 *.pem
 *.key
 work/
+# official field CAD downloads (see cad/field/<id>/SOURCE.md)
+cad/field/*src/
+*.STEP

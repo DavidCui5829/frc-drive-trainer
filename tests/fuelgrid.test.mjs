@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(process.argv[2]||new URL('../src/sim_src.html',import.meta.url),'utf8');
-const a=source.indexOf('const GCELL='),b=source.indexOf('function stepBallsRebuilt(',a),start=source.indexOf('  if(full){const n=GL.length;',b),end=source.indexOf('  // fuel still more than 2 cm',start);
+const a=source.indexOf('const GCELL='),b=source.indexOf('function stepFuel(',a),start=source.indexOf('  if(full){const n=GL.length;',b),end=source.indexOf('  // fuel still more than 2 cm',start);
 assert.ok(a>=0&&b>a&&start>b&&end>start,'locate the real fuel grid implementation');
 const globals=source.slice(a,b),block=source.slice(start,end),sparse=globals.includes('GACTIVE');
 assert.ok(sparse,'the optimized grid must be active');

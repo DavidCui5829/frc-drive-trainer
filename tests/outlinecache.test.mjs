@@ -5,7 +5,7 @@ import vm from 'node:vm';
 const src=fs.readFileSync(process.argv[2]||new URL('../src/sim_src.html',import.meta.url),'utf8');
 const code=name=>{const a=src.indexOf('function '+name+'('),b=src.indexOf('\nfunction ',a+1);assert.ok(a>=0&&b>a);return src.slice(a,b);};
 const context=vm.createContext({});
-vm.runInContext(`const TRENCH_CLEAR=.5652;const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));let samples=[[.1,.2,.4,.1,.2,.5,.1,.2,.6,.1,.2,.7,.1,.2,.8]];let playerMesh={};let RS={hoodDeg:30,turret:0};let RP={kind:'turret',shot:{hoodMin:10,hoodMax:50},turret:{x:.2,y:-.1}};function hoodProfile(){return samples;}
+vm.runInContext(`const FL={trenchClear:.5652};const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));let samples=[[.1,.2,.4,.1,.2,.5,.1,.2,.6,.1,.2,.7,.1,.2,.8]];let playerMesh={};let RS={hoodDeg:30,turret:0};let RP={kind:'turret',shot:{hoodMin:10,hoodMax:50},turret:{x:.2,y:-.1}};function hoodProfile(){return samples;}
 ${code('hoodPts')}
 ${code('appPoints')}
 globalThis.get=()=>hoodPts();globalThis.change=code=>eval(code);globalThis.app=b=>appPoints(b);`,context);

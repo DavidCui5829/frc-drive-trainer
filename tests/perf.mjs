@@ -20,7 +20,7 @@ const prof=()=>page.evaluate(()=>{const P=player;P.x=6.5;P.y=2.6;P.th=0;window._
 console.log('single',JSON.stringify(await prof()));
 // breakdown: physics only vs balls
 console.log('parts',JSON.stringify(await page.evaluate(()=>{const n=4000;let t=performance.now();for(let i=0;i<n;i++){physBot(player,PH,12,true);}const phys=performance.now()-t;
-  t=performance.now();for(let i=0;i<n/8;i++)stepBallsRebuilt(0.002,i%2===0);const bl=performance.now()-t;t=performance.now();for(let i=0;i<n/4;i++)collideBot(player);const col=performance.now()-t;
+  t=performance.now();for(let i=0;i<n/8;i++)stepFuel(0.002,i%2===0);const bl=performance.now()-t;t=performance.now();for(let i=0;i<n/4;i++)collideBot(player);const col=performance.now()-t;
   t=performance.now();for(let i=0;i<n/16;i++)stepHopper(0.004);const hop=performance.now()-t;return {physBot:+phys.toFixed(0),balls:+bl.toFixed(0),collide:+col.toFixed(0),hopper:+hop.toFixed(0)};})));
 console.log('render',JSON.stringify(await page.evaluate(()=>{renderer.info.autoReset=true;renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);const a={calls:renderer.info.render.calls,tris:renderer.info.render.triangles};renderer.render(scene,camera);const b={calls:renderer.info.render.calls,tris:renderer.info.render.triangles};let meshes=0,inst=0;scene.traverse(o=>{if(o.isMesh&&o.visible){meshes++;if(o.isInstancedMesh)inst++;}});return {withShadow:a,noShadow:b,meshes,inst,geoms:renderer.info.memory.geometries,tex:renderer.info.memory.textures};})));
 await page.evaluate(()=>startSplit('free'));await page.waitForFunction(()=>SPLIT&&SPLIT.c[1].mesh,null,{timeout:120000});

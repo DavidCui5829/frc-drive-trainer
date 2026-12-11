@@ -27,9 +27,9 @@ const A=await page.evaluate((zero)=>{const P=player,out={};window.__noDraw=1;con
   // the same in free drive (no match): no G403, AUTO only
   $('b-match').click();Z();place(P,L/2+P.hx+0.4,2.4,0);run(0.3);out.g403free={by:GAME.foulN.blue};
   // G407: launched with the bumpers completely outside the alliance zone and scored in the own hub: MAJOR (free drive: tallied only)
-  Z();place(P,6.0,2.4,0);const outZone=launchOutOfZone(P);place(P,3.0,2.4,0);const inZone=launchOutOfZone(P);place(P,RB.zoneX+P.hx-0.05,2.4,0);const partly=launchOutOfZone(P);
-  const o={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:true};countHub(o,hubOf('blue'));
-  const o2={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:false};countHub(o2,hubOf('blue'));
+  Z();place(P,6.0,2.4,0);const outZone=launchOutOfZone(P);place(P,3.0,2.4,0);const inZone=launchOutOfZone(P);place(P,RB_LAYOUT.zoneX+P.hx-0.05,2.4,0);const partly=launchOutOfZone(P);
+  const o={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:true};rbCountHub(o,hubOf('blue'));
+  const o2={st:'air',x:4.6,y:4,z:1.5,vx:0,vy:0,vz:0,shot:true,from:P,lAl:'blue',lOut:false};rbCountHub(o2,hubOf('blue'));
   out.g407={outZone,inZone,partly,by:GAME.foulN.blue,pts:GAME.foulAl.red};
   // G408: hub fuel riding on the robot for more than 3 s: one MINOR; landing on the carpet first makes it free
   Z();const f={hubF:true};for(let i=0;i<1400;i++)refHubRide(f,P,0.002);const at28=GAME.foulN.blue;for(let i=0;i<200;i++)refHubRide(f,P,0.002);
@@ -41,8 +41,8 @@ const A=await page.evaluate((zero)=>{const P=player,out={};window.__noDraw=1;con
   const b={st:'hub',t:0,al:'blue',x:0,y:0,z:0,vx:0,vy:0,vz:0};stepHubBall(b,0.01);const fresh=b.hubF;for(let i=0;i<2000&&b.st==='air';i++)stepAir(b,0.002);
   out.g408land={fresh,landed:b.st,hubF:b.hubF};
   // G407: the shooter holds fire at the hub with the bumpers completely outside the alliance zone, and says why
-  Z();window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};preloadFuel(8);const hold=()=>place(P,RB.zoneX+P.hx+0.03,2.4,Math.PI);hold();run(0.4,hold);   // heading held: turning would swing a corner back into the zone (legal)
-  const outWhy=RS.shot.why,outMode=RS.shot.mode,heldOut=RS.held;place(P,RB.zoneX+P.hx-0.15,2.4,Math.PI);run(0.4);
+  Z();window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};preloadFuel(8);const hold=()=>place(P,RB_LAYOUT.zoneX+P.hx+0.03,2.4,Math.PI);hold();run(0.4,hold);   // heading held: turning would swing a corner back into the zone (legal)
+  const outWhy=RS.shot.why,outMode=RS.shot.mode,heldOut=RS.held;place(P,RB_LAYOUT.zoneX+P.hx-0.15,2.4,Math.PI);run(0.4);
   out.g407hold={outWhy,outMode,heldOut,inWhy:RS.shot.why};window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};
   // without the test switch: single player calls nothing (no tally, no pop-up, no pin count on screen)
   window.__refSolo=false;match.on=true;match.over=false;match.phase='auto';match.t=15;Z();place(P,L/2+P.hx+0.4,2.4,0);run(0.3);

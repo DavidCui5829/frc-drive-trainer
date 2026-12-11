@@ -177,6 +177,7 @@ run tests/intakeflow.mjs "$D"
 run tests/intakeflow.mjs "$D" tall,bigshort,twinturret,kitbot,blocker
 run tests/archetypes.mjs "$D"
 run tests/brakemode.mjs "$D"
+run tests/rebuilt.mjs "$D"
 run tests/cu23.mjs "$D" cuElev
 run tests/cu23.mjs "$D" cuTele
 run tests/cu23.mjs "$D" cuDJ

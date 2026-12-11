@@ -15,7 +15,7 @@ const r=await page.evaluate(()=>{const P=player;P.x=8.27;P.y=4.035;P.th=0;P.vx=P
   RS.deploy=1;RS.slide=1;RS.want=true;RS.push=RP.push?RP.push.ext:0;let added=0;
   for(let k=0;k<200;k++){const o={x:0,y:0,z:-5,vx:0,vy:0,vz:0,q:new THREE.Quaternion(),m:BALL_M,w:0,st:'floor'};if(!hopAdd(o,(Math.random()-0.5)*0.4))break;balls.push(o);added++;for(let i=0;i<40;i++)stepHopper(0.004);}
   for(let i=0;i<600;i++)stepHopper(0.004);rebuildBallMesh();
-  const z=netZone();return {cap:RP.cap,base:RP._base&&RP._base.cap,added,held:RS.held,zone:z&&{x0:+z.x0.toFixed(3),x1:+z.x1.toFixed(3),rim:z.rim},fuelTop:+(RS.fuelTop||0).toFixed(3),netUp:!!RS.netUp,body:bodyHeight(),h:robotHeight(),trench:TRENCH_CLEAR};});
+  const z=netZone();return {cap:RP.cap,base:RP._base&&RP._base.cap,added,held:RS.held,zone:z&&{x0:+z.x0.toFixed(3),x1:+z.x1.toFixed(3),rim:z.rim},fuelTop:+(RS.fuelTop||0).toFixed(3),netUp:!!RS.netUp,body:bodyHeight(),h:robotHeight(),trench:RB_TRENCH_CLEAR};});
 console.log(robot,'net',net,JSON.stringify(r));
 await page.keyboard.press('p');await page.addStyleTag({content:'#pausedTag,#toast,#bcast,.hud{display:none!important}'});
 for(const [nm,d] of [['iso',[1.0,0.9,-1.1]],['side',[0,0.12,-1]]]){

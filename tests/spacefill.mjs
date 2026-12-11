@@ -34,7 +34,7 @@ async function open(w,h,touch){const ctx=await b.newContext({viewport:{width:w,h
 const fieldTab=async(page,i)=>{await page.evaluate(i=>{const t=document.querySelector('#scr-single .fit-tabs button[data-fit="'+i+'"]');t&&t.click();},i);await page.waitForTimeout(700);};
 // a drag on the start map from the robot to a point given in field metres; returns the starting spot it set
 const dragTo=(page,fx,fy)=>page.evaluate(async([fx,fy])=>{const cv=document.getElementById('startMap'),r=cv.getBoundingClientRect(),up=cv.dataset.turn==='1',k=(up?r.height:r.width)/16.54;
-  const at=(x,y)=>up?[r.left+(8.07-y)*k,r.bottom-x*k]:[r.left+x*k,r.top+(8.07-y)*k];const p=startPose(false),[x0,y0]=at(p.x,p.y),[x1,y1]=at(fx,fy);
+  const at=(x,y)=>up?[r.left+(8.07-y)*k,r.bottom-x*k]:[r.left+x*k,r.top+(8.07-y)*k];const p=rbStartPose(false),[x0,y0]=at(p.x,p.y),[x1,y1]=at(fx,fy);
   const ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:y,bubbles:true,pointerId:1,pointerType:'touch',isPrimary:true}));
   ev('pointerdown',x0,y0);for(let i=1;i<=6;i++)ev('pointermove',x0+(x1-x0)*i/6,y0+(y1-y0)*i/6);ev('pointerup',x1,y1);await new Promise(r=>setTimeout(r,200));
   return {y:+startCfg().y.toFixed(2),turn:cv.dataset.turn,w:Math.round(r.width),h:Math.round(r.height)};},[fx,fy]);

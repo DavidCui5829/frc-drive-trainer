@@ -16,7 +16,7 @@ await page.keyboard.press('Enter');await page.keyboard.press('p');
 const r=await page.evaluate(()=>{const P=player;piecesOn=false;spawnBalls();rebuildBallMesh();const run=s=>{for(let i=0;i<4000*s;i++)__sim.step();};let ap={lx:0,ly:0,rx:0};window.__ap=()=>{RS.want=false;RS.shoot=false;return ap;};
   const out={};
   // blue driver (field-centric): stick lx + drives toward -y, ly + toward -x. Blue tower lane by the x=0 wall, red by x=L.
-  for(const T of TOWER_LANES)for(const dir of [-1,1]){let ok=0,n=0;const fails=[];const side=T.cx<L/2?1:-1;
+  for(const T of RB_TOWER_LANES)for(const dir of [-1,1]){let ok=0,n=0;const fails=[];const side=T.cx<L/2?1:-1;
     for(const off of [-0.08,-0.04,0,0.04,0.08])for(const deg of [-6,0,6])for(const drift of [-0.04,0.04]){
       P.x=T.cx+side*off;P.y=dir<0?T.y1+1.7:T.y0-1.7;P.th=deg*Math.PI/180;P.vx=P.vy=P.w=0;resetMech();ap={lx:0,ly:0,rx:0};run(0.3);
       ap={lx:-dir*0.4,ly:drift,rx:0};run(4.0);ap={lx:0,ly:0,rx:0};run(0.2);

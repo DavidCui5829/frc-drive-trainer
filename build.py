@@ -48,6 +48,14 @@ FILES = {
     'a_result':  ('audio/match_result.mp3', 'audio/mpeg'),    # right before the results screen
 }
 
+# every other game's official CAD field (pipeline/build_game_field.mjs, docs/GAME_MODES.md): assets/<id>_field.glb, its
+# collision maps <id>_fieldmap.png + <id>_fieldtop.png and <id>_field.json (tags, game-piece spots), found by name, so a new
+# game needs no edit here. The page asks for them by the keys its game declares (field:{model:'<id>_field', ...}).
+GAME_FIELDS = sorted(f[:-len('_field.json')] for f in os.listdir(A) if f.endswith('_field.json'))
+for _g in GAME_FIELDS:
+    FILES[_g + '_field'] = (_g + '_field.glb', 'model/gltf-binary')
+    FILES[_g + '_fieldmap'] = (_g + '_fieldmap.png', 'image/png')
+    if os.path.exists(os.path.join(A, _g + '_fieldtop.png')): FILES[_g + '_fieldtop'] = (_g + '_fieldtop.png', 'image/png')
 # optional: team logo (favicon, loader, menu) when assets/logo.png exists
 if os.path.exists(os.path.join(A, 'logo.png')):
     # Use the authentic green/gold artwork supplied by AwtyBots.
@@ -184,7 +192,8 @@ _day = _dt.datetime.fromtimestamp(_ct, _dt.timezone.utc) if _ct else None
 VERSION = {'v': _day.strftime('%Y.%m.%d') if _day else '', 'date': (_day or _dt.datetime.now(_dt.timezone.utc)).strftime('%Y-%m-%d')}
 # the What's new page: src/changelog.json, newest first (add an entry with every deployed change)
 CHANGELOG = json.load(open(os.path.join(ROOT, 'src', 'changelog.json'), encoding='utf-8'))
-fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';'
+fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + json.dumps(CHANGELOG, separators=(',', ':')) + ';window.FIELDDATA=' + json.dumps({'fuel': fuel, 'tags': tags}, separators=(',', ':')) + ';' + ''.join(
+    ';window.FIELDDATA_' + g.upper() + '=' + json.dumps(json.load(open(os.path.join(A, g + '_field.json'))), separators=(',', ':')) for g in GAME_FIELDS) + ';'
 # first: deterministic Math.sin/Math.cos for the simulation (rollback pages on different Chrome versions compute the same bits)
 fielddata += open(os.path.join(ROOT, 'src', 'sim_math.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()

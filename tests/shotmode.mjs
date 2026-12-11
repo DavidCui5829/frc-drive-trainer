@@ -14,7 +14,7 @@ await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{tim
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player,out=[];window.__noDraw=1;piecesOn=false;spawnBalls();rebuildBallMesh();
   window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};
-  const line=(RB.bumpX[0]+RB.bumpX[1])/2;
+  const line=(RB_LAYOUT.bumpX[0]+RB_LAYOUT.bumpX[1])/2;
   // cx: where the robot's centre sits (alliance-relative x); th: heading
   const at=(al,cx,th,y)=>{S.alliance=al;const xa=cx,x=al==='red'?L-xa:xa;P.x=x;P.y=al==='red'?W-y:y;P.th=th;P.vx=P.vy=P.w=0;
     for(let i=0;i<400;i++){__sim.step();P.x=x;P.vx=P.vy=0;}return RS.shot.mode;};

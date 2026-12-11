@@ -7,7 +7,7 @@ const balls=[{st:'floor',x:3.21,y:2.34,z:.075},{st:'air',x:4.56,y:1.23,z:1.25},{
   {st:'intake',own:RS,hx:.5,hy:.1,hz:.2},{st:'held',own:RS,hx:.2,hy:-.1,hz:.4},
   {st:'feed',own:RS,ft:.5,fd:1,f0:[.1,.2,.3],f1:[.3,.4,.5]}];
 const ctx=vm.createContext({Math,Int16Array,Uint16Array,Map,SPLIT:null,balls,ballMesh:{instanceMatrix:{array:new Float32Array(6*16)}},
-  BALL_R:.075,tick:0,snapCtxs:()=>[c],simTime:2,SHOT_MODES:['none','hub','ferry'],match:{on:false,phase:'free',t:0,ph:0},autoModeNow:()=>'',SHIFT:{first:'blue'},
+  BALL_R:.075,tick:0,snapCtxs:()=>[c],simTime:2,SHOT_MODES:['none','hub','ferry'],match:{on:false,phase:'free',t:0,ph:0},autoModeNow:()=>'',GM:{netState:()=>'blue'},
   GAME:Object.fromEntries(['score','hpPts','fuel','autoFuel','foulAl'].map(k=>[k,{blue:0,red:0}]))});
 // Other protocol constants may share this declaration; extract the real declaration without depending on its first name.
 vm.runInContext(s.match(/const [^;\n]*\bNET_CMD_MARK=[^;]*;/)[0].replace('const ','var ')+s.slice(s.indexOf('function botCmd('),s.indexOf('function botAccel(')),ctx);

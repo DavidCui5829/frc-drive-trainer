@@ -9,7 +9,7 @@ vm.runInContext(`
 const GRAV=9.81,BALL_R=.075,BALL_M=.215,L=16.54,W=8.07;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),sgn=Math.sign;
 let simTime=1,SPLIT=null,defOn=false;
-const FMAP={top:null,sdfB:null},RB={hubs:[]},RS={intakeQ:[]},RP={cap:48};
+const FMAP={top:null,sdfB:null},FL={hubs:[]},RS={intakeQ:[]},RP={cap:48};
 const player={x:8,y:4,th:0,vx:0,vy:0,w:0,m:58,I:7,hx:.4,hy:.4,app:null},defender={x:10,y:4,th:0,vx:0,vy:0,w:0,m:58,I:7,hx:.4,hy:.4,tz:.4};
 let balls=[],height=1.2;
 const bumpAt=()=>0,bodyHeight=()=>height,hasMech=()=>false,refHubRide=()=>{};
@@ -18,10 +18,10 @@ ${section('function impulsePair(','function polyContainsDepth(')}
 ${section('const APP_TOP=','/* OUTPOST lower opening')}
 ${section('function stepAir(','function stepHubBall(')}
 ${section('const FUEL_E=','const FUEL_WALL_GIVE=')}
-${section('function stepBallsRebuilt(','function spawnBalls(')}
+${section('function stepFuel(','function spawnBalls(')}
 globalThis.api={carpet:fuelCarpet,air:stepAir,contact:impulsePair,pair:fuelPair,player,
-  airborne(o,h,tz=0){height=h;player.tz=tz;balls=[o];stepBallsRebuilt(.002,false);},
-  againstDefender(o){defOn=true;try{balls=[o];stepBallsRebuilt(.002,false);}finally{defOn=false;}},
+  airborne(o,h,tz=0){height=h;player.tz=tz;balls=[o];stepFuel(.002,false);},
+  againstDefender(o){defOn=true;try{balls=[o];stepFuel(.002,false);}finally{defOn=false;}},
   overlaps:o=>circleVsBot(player,o.x,o.y,BALL_R)};
 `,context);
 const {api}=context;

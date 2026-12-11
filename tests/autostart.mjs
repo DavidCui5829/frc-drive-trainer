@@ -12,7 +12,7 @@ for(const al of ['blue','red']){
   await page.addInitScript(([r,a])=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_set3:1,robot:r,field:'rebuilt',_v:3,askedName:true,quality:'low',alliance:a,autoMode:'drive',_am:1,matchAudio:false,net:false}));},[rob,al]);
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:240000});
   R[al]=await page.evaluate(()=>{window.__noDraw=1;closeMenu();const out={};
-    for(const [id] of START_PRESETS){if(typeof startPreset==='function'?!startPreset(id):true)continue;
+    for(const [id] of RB_START_PRESETS){if(typeof startPreset==='function'?!startPreset(id):true)continue;
       startFromMenu('match');const P=player,s0=GAME.shotsFired;const initial=[P.x,P.y];let hits=0,maxTravel=0,lastC=P.contact;
       // Simulate through AUTO into teleop; count uncommanded movement and structure impacts.
       for(let i=0;i<4000*25;i++){__sim.step();maxTravel=Math.max(maxTravel,Math.hypot(P.x-initial[0],P.y-initial[1]));if(P.contact!==lastC){lastC=P.contact;hits++;}}

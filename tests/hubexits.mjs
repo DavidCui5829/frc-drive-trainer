@@ -8,7 +8,7 @@ try{const page=await browser.newPage({viewport:{width:800,height:500}});page.on(
   await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js','DRACOLoader.js','draco_wasm_wrapper.js','draco_decoder.wasm','draco_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f)});return r.continue();});
   await page.addInitScript(()=>{localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:'5829',field:'rebuilt',askedName:true,quality:'low'}));});
   await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
-  const R=await page.evaluate(()=>{startFromMenu('free');closeMenu();player.x=1;player.y=1;const h=RB.hubs[0];
+  const R=await page.evaluate(()=>{startFromMenu('free');closeMenu();player.x=1;player.y=1;const h=RB_LAYOUT.hubs[0];
     let st=777;Math.random=()=>((st=Math.imul(st,1664525)+1013904223|0)>>>0)/4294967296;
     // 60 fuel poured in over 3 s (20 a second, as a fast shooter does), each where a shot lands: near the middle of the opening
     const fuel=[];for(let k=0;k<60;k++)fuel.push({at:k*0.05,b:null});const t0=simTime;

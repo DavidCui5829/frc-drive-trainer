@@ -21,7 +21,7 @@ try{
   const result=await page.evaluate(async()=>{
     __ri.go(2);document.querySelector('[data-kind="dumper"]').click();__ri.go(3);
     // Editor ranges now mean bumper-to-hub gap; keep this flight fixture at 1.2–4.8 m centre distances.
-    const gap=RB.hubHalf+RI_EDITOR.M.hx;Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2-gap,hubMax:4.8-gap});
+    const gap=RB_LAYOUT.hubHalf+RI_EDITOR.M.hx;Object.assign(RI_EDITOR.vals,{team:'2910',name:'CAD interior regression',closed:true,cap:55,hubMin:1.2-gap,hubMax:4.8-gap});
     const bounds=['hopLength','hopWidth','hopFloor','hopTop'].map(k=>RI_EDITOR.vals[k]);if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);
     const build={tris:RI_EDITOR.draft.tris,size:RI_EDITOR.draft.size};await __ri.startTest();paused=true;closeMenu();
     const P=player;P.x=8.27;P.y=4;P.th=P.vx=P.vy=P.w=P.tz=P.pitch=P.roll=0;resetMech();hopClear();balls=[];RS.want=true;RS.slapT=RS.deploy=RS.slide=1;RS.hopOut=true;RS.rollersOn=true;updateApp();cadFuelPose();

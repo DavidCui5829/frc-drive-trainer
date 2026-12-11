@@ -5,14 +5,14 @@ function broadcastPhasePresentation(state,phase){
   return {visible:true,label:name+' · '+fmtClock(Math.ceil(Math.max(0,phase.left)))};
 }
 function referenceScoreboardState(){
-  const ph=hubPhase(),phase=broadcastPhasePresentation(match,ph),session=SPLIT?(SPLIT.online?'Online':'Splitscreen'):'Singleplayer';
+  const ph=gmPhase(),phase=broadcastPhasePresentation(match,ph),session=SPLIT?(SPLIT.online?'Online':'Splitscreen'):'Singleplayer';
   const final=match.over||match.phase==='post',seconds=match.on&&!final?Math.max(0,match.t):0;
   const suffix=match.over?' · Final':match.phase==='post'?' · Final scoring':match.phase==='delay'?' · Auto scoring':'';
   const status=!match.on?'Free Drive':match.over?'Final':match.phase==='post'?'Final scoring':match.phase==='delay'?'Auto scoring':'';
   return {clock:fmtClock(Math.ceil(seconds)),session:match.on?session+suffix:'Free Drive',phase,status,
     icon:!match.on?'free':final?'final':match.phase==='auto'||match.phase==='delay'?'auto':'teleop',
-    red:{score:GAME.score.red,fuel:GAME.fuel.red,teams:allianceTeams('red').map(String),active:!!(match.on&&!match.over&&ph.active.red),warn:hubLightMode('red')==='pulse'},
-    blue:{score:GAME.score.blue,fuel:GAME.fuel.blue,teams:allianceTeams('blue').map(String),active:!!(match.on&&!match.over&&ph.active.blue),warn:hubLightMode('blue')==='pulse'}};
+    red:{score:GAME.score.red,fuel:GAME.fuel.red,teams:allianceTeams('red').map(String),active:!!(match.on&&!match.over&&ph.active.red),warn:gmLight('red')==='pulse'},
+    blue:{score:GAME.score.blue,fuel:GAME.fuel.blue,teams:allianceTeams('blue').map(String),active:!!(match.on&&!match.over&&ph.active.blue),warn:gmLight('blue')==='pulse'}};
 }
 // Canvas and DOM use the same genuine data. No fuel target exists in game state, so no target is invented.
 function referenceFuelIcon(g,x,y,r,color){
@@ -79,7 +79,7 @@ function syncReferenceTeams(alliance,teams){
 }
 const originalBroadcastHudUpdate=updateBcast;
 updateBcast=function(...args){
-  const result=originalBroadcastHudUpdate.apply(this,args);if(FM!=='rebuilt'||mode!=='free')return result;
+  const result=originalBroadcastHudUpdate.apply(this,args);if(!(GM&&GM.broadcast)||mode!=='free')return result;
   const state=referenceScoreboardState(),phaseElement=document.getElementById('bcPhase'),caption=state.phase.visible?state.phase.label:state.status,captionVisible=!!caption;
   if(phaseElement.hidden===captionVisible)phaseElement.hidden=!captionVisible;
   if(phaseElement.textContent!==caption)phaseElement.textContent=caption;
@@ -93,7 +93,7 @@ updateBcast=function(...args){
 if(typeof ovC!=='undefined'&&typeof ovTex!=='undefined'){
   const originalReferenceOverlay=drawOverlay;let referenceOverlayKey='';
   drawOverlay=function(){
-    if(FM!=='rebuilt'||mode!=='free')return originalReferenceOverlay.apply(this,arguments);
+    if(!(GM&&GM.broadcast)||mode!=='free')return originalReferenceOverlay.apply(this,arguments);
     const state=referenceScoreboardState(),key=referenceLogoRevision+'|'+JSON.stringify(state);if(key===referenceOverlayKey)return;referenceOverlayKey=key;
     const g=ovC.getContext('2d');g.clearRect(0,0,ovC.width,ovC.height);const barHeight=drawReferenceScoreboard(g,ovC.width,state,team=>referenceLogos[team]);
     if(state.phase.visible||state.status){g.fillStyle='#20252b';g.fillRect(ovC.width/2-95,barHeight,190,24);g.fillStyle='#fff';g.font='600 14px Inter,"Segoe UI",Arial,sans-serif';g.textAlign='center';g.fillText(state.phase.visible?state.phase.label:state.status,ovC.width/2,barHeight+12);}

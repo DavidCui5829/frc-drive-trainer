@@ -1,7 +1,7 @@
 // Exercise the real trajectory tables/tuner against an independent fine-step flight integration.
 import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../src/sim_src.html',import.meta.url),'utf8'),profile={shot:{k:.06,lift:.7,x:-.30,z:.52,hubMin:1.4,hubMax:9,hoodMin:22.53,hoodMax:45.33}};
-const ctx={GRAV:9.81,RB:{openZ:1.829,hubHalf:.597},BALL_R:.075,RP:{...profile,kind:'dumper',_draft:true},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};vm.createContext(ctx);
+const ctx={GRAV:9.81,FL:{openZ:1.829,hubHalf:.597},BALL_R:.075,RP:{...profile,kind:'dumper',_draft:true},clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};vm.createContext(ctx);
 vm.runInContext(source.slice(source.indexOf('const SHOTTAB={}'),source.indexOf('/* intake / outpost / shooting control'))+source.slice(source.indexOf('function importedShooter('),source.indexOf('function stepShooter(dt)'))+'\nthis.table=shotTable;this.solve=solveShot;this.tune=tuneImportedShooter;this.calibrate=calibrateImportedShooter;this.hood=importedHood;',ctx);
 function crossing(v,el,dz,SH){let x=0,z=0,vx=v*Math.cos(el),vz=v*Math.sin(el);const dt=.00025;for(let i=0;i<30000;i++){const speed=Math.hypot(vx,vz),k=SH.k*speed,l=SH.lift*k,px=x,pz=z;const ax=-k*vx-l*vz,az=-9.81-k*vz+l*vx;vx+=ax*dt;vz+=az*dt;x+=vx*dt;z+=vz*dt;if(vz<0&&pz>=dz&&z<dz)return px+(x-px)*(pz-dz)/(pz-z);}return null;}
 const cases=[];

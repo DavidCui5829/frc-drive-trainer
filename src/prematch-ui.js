@@ -34,7 +34,7 @@ startSplit=function(mode){
   if(!second||menuOpen||!SPLIT||SPLIT.online)return;
   const primary=SPLIT.c[0],secondary=SPLIT.c[1];useCtx(secondary);
   try{
-    if(second.under&&!canUnder(second.th*Math.PI/180,second.y)){toast('Player 2 no longer fits under the trench; keeping the standard start.',true);return;}
+    if(second.under&&GS&&!GS.canUnder(second.th*Math.PI/180,second.y)){toast('Player 2 no longer fits under the trench; keeping the standard start.',true);return;}
     setStart(second);spawnPlayer();ctxSave(secondary);
   }finally{useCtx(primary);}
 };
@@ -49,13 +49,13 @@ placementMap.addEventListener('click',()=>{setPlacement(true);placementMap.focus
 placementMap.addEventListener('pointerdown',()=>{
   if(mScreen==='single'){
     const free=S.spMode==='free',c=startCfg();
-    if(c.free!==free)setStart({free,x:free?startPose(false).x:null});
+    if(c.free!==free)setStart({free,x:free&&GS?GS.pose(false).x:null});
   }
 },true);
 function nudgePlacement(dx,dy,turn=0){
   // the upright phone map (drawStart turns the field a quarter turn): the arrow keys move the robot the way the screen shows
   if(document.getElementById('startMap')?.dataset.turn==='1')[dx,dy]=[-dy,dx];
-  const c=startCfg(),flip=S.alliance==='red'?-1:1,pose=startPose(false);
+  if(!GS)return;const c=startCfg(),flip=S.alliance==='red'?-1:1,pose=GS.pose(false);
   const change={y:clamp(c.y-dy*.12*flip,.3,8.07-.3),th:c.th+turn*5};
   if(c.free)change.x=clamp((c.x??pose.x)+dx*.12*flip,.3,8);
   setStart(change);

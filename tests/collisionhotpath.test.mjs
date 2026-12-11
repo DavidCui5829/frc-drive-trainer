@@ -82,7 +82,7 @@ for(let n=0;n<300;n++){
 // Compare full wheel loads, body supports and tilt for a drive from flat carpet onto a ramp and back.
 // The second robot always uses the exact point samples. Include an off-grid edge and replacement geometry.
 {
- const FM='rebuilt',GRAV=9.81;let simTime=0,reads=0;
+ const FM='rebuilt',GM=null,GM_H=null,GRAV=9.81;let simTime=0,reads=0;
  const bumpAt=(x,y)=>{reads++;return gridAt(FMAP.bump,x,y,0);};
  ${section('function bumpGrad(','/* robot vs CAD obstacles')}
  ${section('function terrainPoints(','/* ---------------- field geometry')}
