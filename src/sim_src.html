@@ -4274,13 +4274,14 @@ function refUiReset(){REFUI.pins=[];REFUI.pinKey='';REFUI.flags=[];}
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
 // rebindable keys (Settings → Keyboard), stored as KeyboardEvent.code so they follow the key's position, not the layout
-// Keyboard axes ramp instead of jumping: driving keys reach full in 0.2 s; turn keys in 0.4 s (and let go in 0.44 s), as FRS
-// does, so a quick tap on a turn key turns a little instead of taking the swerve modules' speed for a full-rate spin.
-const KB_RAMP={lx:5,ly:5,rx:2.5},KB_RX_OUT=12.5;
-/* 2026-12-11: a turn key lets go at once (back to zero in 0.08 s, KB_RX_OUT). It eased out over 0.44 s (FRS), which turned
-   little with the old squared stick curve, but with the linear curve (the team's) the robot kept turning some 70 degrees
-   (100 while driving) after the key came up. Pressing still eases in over 0.4 s, so a tap does not spin the robot */
-function kbRamp(kb,tgt,dt){const t=Math.max(0,dt);for(const k of ['lx','ly','rx']){const v=kb[k],g=tgt[k];if(k==='rx'&&v&&Math.sign(g-v)===-Math.sign(v)){const z=g*v>0?g:0,r=KB_RX_OUT*t;kb[k]=v>0?Math.max(z,v-r):Math.min(z,v+r);continue;}const r=KB_RAMP[k]*t;kb[k]+=clamp(g-v,-r,r);}}
+// Keyboard axes: see kbRamp below (driving keys at once; turn keys ease in over 0.15 s and let go at once).
+const KB_RAMP={lx:Infinity,ly:Infinity,rx:1/0.15};
+/* Keys (2026-12-11, owner: stick and keys both responsive starting and stopping). Driving keys are full on press and zero on
+   release, as a keyboard joystick on the Driver Station is (they eased 0.2 s each way, which with the linear stick curve
+   rolled the robot on after the key came up). A turn key lets go at once too (it eased out over 0.44 s, FRS: the robot
+   kept turning some 70 degrees) and eases in over 0.15 s (was 0.4 s), so a quick tap turns a little rather than a full-rate
+   spin that takes the modules' speed, and turning starts within 0.05 s of a stick. Reversing goes through zero at once */
+function kbRamp(kb,tgt,dt){const t=Math.max(0,dt);for(const k of ['lx','ly','rx']){const v=kb[k],g=tgt[k];if(v&&Math.sign(g-v)===-Math.sign(v)){kb[k]=g*v>0?g:0;if(g*v>=0)continue;}const r=KB_RAMP[k]*t;kb[k]+=clamp(g-kb[k],-r,r);}}
 const KEYDEF={fwd:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',rotL:'KeyQ',rotR:'KeyE',intake:'ShiftLeft',shoot:'Space',eject:'KeyO',retract:'KeyG',brake:'KeyX',slow:'KeyZ',seed:'KeyF',reset:'KeyR',view:'KeyC',flip:'KeyV',pause:'KeyP',hideUI:'KeyU'};
 const KEYLAB=[['Driving'],['fwd','Drive forward'],['back','Drive backward'],['left','Drive left'],['right','Drive right'],['rotL','Turn left'],['rotR','Turn right'],['slow','Slow (half speed, hold)'],['brake','X-brake (hold)'],
   ['Mechanisms'],['intake','Intake (hold)'],['shoot','Shoot (hold)'],['eject','Outtake (hold)'],['retract','Retract intake'],['Sim'],['seed','Reset heading'],['reset','Reset (restarts a running match)'],['view','Change view'],['flip','Chase view: turn 180° (driving turns with it)'],['pause','Pause'],['hideUI','Hide the on-screen panels']];
