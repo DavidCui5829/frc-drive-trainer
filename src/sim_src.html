@@ -1156,6 +1156,12 @@ function registerGame(g){for(const k of ['id','title','defaultRobot'])if(!g[k])t
   for(const k in g)if(!(k in GAME_HOOKS))throw new Error('registerGame('+g.id+'): unknown hook '+k);
   GAMES[g.id]=Object.assign({},GAME_HOOKS,g);}
 /*__GAMES__*/
+/* a game switch's reload (?game=&robots=, set by the switch below) wins over storage, then leaves the address */
+{const q=new URLSearchParams(location.search),g=q.get('game');
+  if(g==='rebuilt'||GAMES[g]){let by={};try{by=JSON.parse(q.get('robots')||'{}')||{};}catch(e){}
+    const keep={};for(const k in by)if(typeof by[k]==='string'&&by[k].length<64&&(k==='rebuilt'||GAMES[k]))keep[k]=by[k];
+    S.field=g;S.robotBy=keep;if(keep[g])S.robot=keep[g];saveS();}
+  if(q.has('game')||q.has('robots')){q.delete('game');q.delete('robots');const r=q.toString();history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash);}}
 const GM=GAMES[S.field]||null;   /* the added game being played, or null: 2026 REBUILT or its practice field */
 const GM_H=GM&&GM.height,gmPad=a=>!!GM&&GM.padTakes.includes(a);   /* its floor height; whether it takes a controller button */
 if(GM){Object.assign(ROBOTS,GM.robots);if(!GM.robots[S.robot])S.robot=GM.defaultRobot;}   /* before the driven robot is picked */
@@ -7090,7 +7096,9 @@ document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b
 {const cur=FM==='practice'?'rebuilt':FM,list=[['rebuilt','2026 REBUILT'],...Object.values(GAMES).map(g=>[g.id,g.title])];
   if($('spGame'))$('spGame').innerHTML=list.map(([id,t])=>`<button type="button" data-g="${id}" aria-pressed="${id===cur}">${t}</button>`).join('');
   document.querySelectorAll('#spGame [data-g]').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g===cur)return;
-    const by=S.robotBy||(S.robotBy={rebuilt:S.robot26||'5829'});by[cur]=S.robot;S.field=g;S.robot=by[g]||(GAMES[g]?GAMES[g].defaultRobot:'5829');saveS();location.reload();});}
+    const by=S.robotBy||(S.robotBy={rebuilt:S.robot26||'5829'});by[cur]=S.robot;S.field=g;S.robot=by[g]||(GAMES[g]?GAMES[g].defaultRobot:'5829');saveS();
+    /* the choice also rides in the address: a reload can reach storage before this save does (seen in Chromium) */
+    const u=new URL(location.href);u.searchParams.set('game',g);u.searchParams.set('robots',JSON.stringify(by));location.replace(u.href);});}
 /* an added game's menus: what it leaves out, its start note in place of the start map, its labels, then its own setup */
 if(GM){
   if(!GM.leaderboard)document.querySelectorAll('#scr-single .mhint').forEach(e=>{if(/Leaderboard runs/.test(e.textContent))e.hidden=true;});

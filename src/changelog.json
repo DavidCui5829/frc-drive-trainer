@@ -7,7 +7,9 @@
    "The turn keys (Q and E) stop the turn the moment you let go, and start turning within a few hundredths of a second of a stick (they eased in over 0.4 s, now 0.15 s, so a quick tap still turns only a little). Before, they eased off over almost half a second and the robot kept turning about 70 degrees after you let go.",
    "Every robot's drive motors are set to brake mode, the 2026 and 2023 robots and imported robots alike, and a new check makes sure of it: let go or get disabled at full speed and the robot stops in under a second instead of rolling on.",
    "Changing robot in 2023 CHARGED UP works. Before, picking another 2023 robot never finished loading.",
-   "Old replays are cleaned up again: only your newest 25 are kept (plus leaderboard runs), so replays no longer pile up in your browser's storage. A slip in the code had stopped the clean-up."
+   "Old replays are cleaned up again: only your newest 25 are kept (plus leaderboard runs), so replays no longer pile up in your browser's storage. A slip in the code had stopped the clean-up.",
+   "Picking 2023 Charged Up (or going back to 2026) in the Field card now always opens the game you picked. Sometimes the page reloaded before the browser had saved the choice and came back on the old game.",
+   "For anyone adding another FRC game: each game is now one file in its own folder, with a starter file and a guide, and checks that keep it apart from the core of the sim."
   ]
  },
  {

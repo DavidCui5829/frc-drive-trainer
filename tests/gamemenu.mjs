@@ -1,6 +1,6 @@
 // The Game switch and an added game's menus (docs/GAME_MODES.md), and the replay store's clean-up.
 //   1. 2026 REBUILT lists every registered game in the Field card's switch, its own button pressed
-//   2. picking 2023 reloads into it: its robots only, its start note in place of the start map, its labels, no
+//   2. picking 2023 reloads into it (the choice rides in the address, then is cleared from it): its robots only, its start note in place of the start map, its labels, no
 //      Add-your-robot tile; the screens it leaves out show a message instead
 //   3. a robot changed in 2023 is remembered there, and switching back restores the 2026 robot (S.robotBy)
 //   4. replays: past the newest 25, unkept recordings are deleted; kept ones (leaderboard runs) never are
@@ -21,10 +21,10 @@ ok(sw.buttons.length===sw.games.length+1&&sw.buttons[0][0]==='rebuilt'&&sw.butto
 ok(sw.games.every(g=>sw.buttons.some(([id,p])=>id===g&&p==='false')),'every registered game has a button');
 // 2
 await pick('cu23');
-const cu=await page.evaluate(()=>{nav('single');const r={fm:FM,robot:RP.key,roster:ROSTER.slice(),note:!!document.querySelector('#startPicker .game-start'),
+const cu=await page.evaluate(()=>{nav('single');const r={search:location.search,fm:FM,robot:RP.key,roster:ROSTER.slice(),note:!!document.querySelector('#startPicker .game-start'),
   map:!!document.getElementById('startMap').offsetParent,bar:document.querySelector('#menu .mbar span').textContent,pressed:document.querySelector('#spGame [aria-pressed="true"]').dataset.g};
   nav('robots');r.addTile=!!document.querySelector('#rGrid .radd');nav('single');const blocked={};for(const s of GM.blockedScreens){nav(s);blocked[s]=mScreen;}r.blocked=blocked;return r;});
-ok(cu.fm==='cu23'&&cu.pressed==='cu23','reloaded into 2023: '+cu.fm);ok(cu.roster.length===5&&cu.roster.every(k=>k.startsWith('cu'))&&cu.robot==='cuElev','its own robots, the first one driven: '+cu.roster+' / '+cu.robot);
+ok(cu.fm==='cu23'&&cu.pressed==='cu23','reloaded into 2023: '+cu.fm);ok(cu.search==='','the switch\'s ?game= is cleared from the address: '+cu.search);ok(cu.roster.length===5&&cu.roster.every(k=>k.startsWith('cu'))&&cu.robot==='cuElev','its own robots, the first one driven: '+cu.roster+' / '+cu.robot);
 ok(cu.note&&!cu.map,'its start note in place of the start map');ok(/2023/.test(cu.bar),'its name in the menu bar: '+cu.bar);ok(!cu.addTile,'no Add-your-robot tile');
 ok(Object.entries(cu.blocked).every(([s,m])=>m!==s),'the screens it leaves out stay closed: '+JSON.stringify(cu.blocked));
 // 3
