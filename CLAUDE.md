@@ -30,6 +30,8 @@ Project specifics:
 - The whole sim is one file, `src/sim_src.html`; `python3 build.py` writes `dist/` (`dist/vercel` is what gets
   deployed). Run the headless tests in `tests/` (`bash tests/run_all.sh`, or one script: `node tests/<name>.mjs dist`).
   Run browser tests one at a time: SwiftShader is slow, and parallel runs time out.
+- Other FRC games are game modes: one file each in `src/games/` (registered with `registerGame()`, inlined by build.py),
+  never edits in the core; follow `docs/GAME_MODES.md`. Same-line comments are `/* */`, never trailing `//`.
 - Robot models come from `pipeline/build_robot.mjs`; after a rebuild, check them with `node tests/robotcheck.mjs`.
 - Every deployed change gets a line in `src/changelog.json` (the site's What's new page): plain words for drivers,
   newest entry first; start a new entry (date + title) for a new day.

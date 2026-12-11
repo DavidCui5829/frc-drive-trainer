@@ -93,7 +93,10 @@ src_of = lambda f: SRC_OF.get(f) or os.path.join(A, f)
 
 src = open(SRC, encoding='utf-8').read()
 src = src.replace('/*__NET_ROLLBACK_ROOM__*/', open(os.path.join(ROOT, 'src', 'net_rollback_room.js'), encoding='utf-8').read())
-src = src.replace('/*__CU23__*/', open(os.path.join(ROOT, 'src', 'cu23.js'), encoding='utf-8').read())   # 2023 CHARGED UP (singleplayer)
+# game modes (docs/GAME_MODES.md): every src/games/*.js registers itself with registerGame(); files starting with _ are templates
+GAMES_DIR = os.path.join(ROOT, 'src', 'games')
+game_files = sorted(f for f in os.listdir(GAMES_DIR) if f.endswith('.js') and not f.startswith('_'))
+src = src.replace('/*__GAMES__*/', '\n'.join(open(os.path.join(GAMES_DIR, f), encoding='utf-8').read() for f in game_files))
 menu_styles = ['menu.css', 'panels.css', 'screen-replays.css', 'screen-leaderboard.css', 'screen-autos.css', 'screen-settings.css', 'screen-import.css', 'screen-update.css', 'card-refine.css', 'prematch-fit.css', 'fit-single.css', 'fit-split.css', 'fit-online.css', 'online-sections.css', 'loading.css']
 menu_styles += ['screen-drills.css', 'screen-plan.css', 'itkan-brand.css', 'robot-builder-gate.css', 'workspace-ui.css', 'screen-news.css', 'home-input.css', 'builder-layout.css', 'static-home.css']
 menu_styles += ['multiplayer-menu.css', 'room-browser.css', 'online-card.css', 'lan-card.css']

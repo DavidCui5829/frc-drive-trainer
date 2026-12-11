@@ -1,4 +1,4 @@
-// 2023 CHARGED UP (src/cu23.js), singleplayer: every 2023 robot scores a piece on its row from the grid, takes a piece off
+// 2023 CHARGED UP (src/games/cu23.js), singleplayer: every 2023 robot scores a piece on its row from the grid, takes a piece off
 // the floor and off the double substation shelf; the cube shooter lands a cube on a shelf from its distance; three in a
 // row make a link; a robot drives onto the charge station, docks and balances it; a practice match runs auto (mobility),
 // the pause and teleop, and scores the charge station at the end.

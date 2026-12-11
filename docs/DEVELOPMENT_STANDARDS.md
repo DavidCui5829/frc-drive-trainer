@@ -41,6 +41,16 @@ Do not assume that a feature is missing simply because it is not immediately vis
 - Do not introduce unnecessary frameworks, packages, abstractions, or complexity.
 - Avoid leaving temporary debugging code, dead code, or unfinished implementations in the final result.
 
+In this repository specifically:
+
+- A new game (any FRC season other than 2026 REBUILT) is a game mode: one file in `src/games/`, registered with
+  `registerGame()`, with its own test. The core reaches it only through its hooks. See `docs/GAME_MODES.md`;
+  `tests/gamemodes.test.mjs` enforces it.
+- A comment on the same line as code is a block comment (`/* ... */`). `//` comments go on lines of their own: a
+  trailing `//` comment silently swallows any code later added after it on that line, which happened four times.
+- Each module or game keeps one name prefix (`cu*`, `CU_*`) and exposes a single `window.<NAME>` object for tests.
+- Constants taken from a game manual, a datasheet or the team's robot code say where they come from.
+
 Do not refactor unrelated systems just because they could be rewritten differently.
 
 ## 4. Physics and FRC Game Accuracy

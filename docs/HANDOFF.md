@@ -521,9 +521,10 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   into `robots/<key>/`): `tall` (tall dumper), `bigshort` (short dumper, big sliding hopper), `twinturret`, `kitbot`
   (tank drive, one-lane funnel), `blocker` (Retract raises a two-stage polycarbonate wall). Checks: `intakeflow.mjs`
   (all 7 robots), `archetypes.mjs` (trench clearance, blocker), `full.mjs <key> rebuilt`.
-- 2023 CHARGED UP singleplayer: all game code is `src/cu23.js`, inlined by build.py at `/*__CU23__*/`. `S.field='cu23'`
-  makes `FM==='cu23'` (the Game buttons on the Singleplayer screen set it and reload). Hooks in sim_src.html are all
-  guarded by `FM==='cu23'` (terrain via `cuH`, statics, spawn, match tick, pad, HUD, roster, nav guard). Robots
+- 2023 CHARGED UP singleplayer: a game mode (`docs/GAME_MODES.md`), all in `src/games/cu23.js`, which registers its
+  hooks with `registerGame()`; build.py inlines every `src/games/*.js`. `S.field='cu23'` turns it on (the Game switch on
+  the Field card reloads into it). The core has no 2023 code: `tests/gamemodes.test.mjs` checks that, and
+  `tests/gamemenu.mjs` the switch. Robots
   `cuElev cuTele cuDJ cuShoot cuKit` are the MK5n base plus a drawn mechanism (`RP.cu.type`). Online, drills, autos,
   replays and robot import are blocked in 2023 with a toast. Test: `node tests/cu23.mjs dist <robot>` (in run_all.sh).
 - Not done in 2023: multiplayer/online, a defender, leaderboard, autos. Fixed field meshes are merged (320 draw calls

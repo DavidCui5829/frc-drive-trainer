@@ -201,5 +201,5 @@ body.showcase-settings #menu .mscr,body.showcase-settings #pauseMenu{visibility:
 #startPicker .gamesw button{font:600 11px/1.2 var(--f-body);padding:3px 9px;border-radius:6px;border:1px solid rgba(225,227,232,.45);background:transparent;color:#e1e3e8;cursor:pointer;min-height:0}
 #startPicker .gamesw button[aria-pressed=true]{background:#e1e3e8;color:#1c4b8f;border-color:#e1e3e8}
 #startPicker .gamesw button:hover:not([aria-pressed=true]){background:#28578f}
-#startPicker .cu-start{font-size:13px;line-height:1.6;padding:4px 2px;grid-column:1/-1}
-body.cu23 #startPicker .widget-body>:not(.cu-start){display:none!important}   /* 2023 starts at the grid: no start map or placement tools */
+#startPicker .game-start{font-size:13px;line-height:1.6;padding:4px 2px;grid-column:1/-1}
+body.game-nostart #startPicker .widget-body>:not(.game-start){display:none!important}   /* a game without a start spot to drag (2023 starts at its grid) */

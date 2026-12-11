@@ -6,7 +6,8 @@
    "The driving keys (W, A, S, D) now go full on the moment you press them and stop the moment you let go, like a controller stick. Before, they eased in and out over 0.2 s, so the robot started a little late and rolled on after you let go.",
    "The turn keys (Q and E) stop the turn the moment you let go, and start turning within a few hundredths of a second of a stick (they eased in over 0.4 s, now 0.15 s, so a quick tap still turns only a little). Before, they eased off over almost half a second and the robot kept turning about 70 degrees after you let go.",
    "Every robot's drive motors are set to brake mode, the 2026 and 2023 robots and imported robots alike, and a new check makes sure of it: let go or get disabled at full speed and the robot stops in under a second instead of rolling on.",
-   "Changing robot in 2023 CHARGED UP works. Before, picking another 2023 robot never finished loading."
+   "Changing robot in 2023 CHARGED UP works. Before, picking another 2023 robot never finished loading.",
+   "Old replays are cleaned up again: only your newest 25 are kept (plus leaderboard runs), so replays no longer pile up in your browser's storage. A slip in the code had stopped the clean-up."
   ]
  },
  {

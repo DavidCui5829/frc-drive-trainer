@@ -1,7 +1,8 @@
 /* =========================================================================
-   2023 CHARGED UP: a singleplayer practice game (src/cu23.js, put into the sim by build.py at its CU23 placeholder).
-   On when the saved field is 'cu23' (the Practice screen's Game choice reloads the page). Online rooms, ranked runs,
-   drills and replays stay with 2026 REBUILT.
+   2023 CHARGED UP: a singleplayer practice game. A game mode (docs/GAME_MODES.md): build.py puts this file into the sim
+   and registerGame() at the bottom hands the core its hooks. On when the saved field is 'cu23' (the Practice screen's
+   Game switch reloads the page). Online rooms, ranked runs, drills and replays stay with 2026 REBUILT.
+   Names: cu* functions, CU_* constants, CU the live state. Test: tests/cu23.mjs.
    Field coords as everywhere in the sim: x from the blue alliance wall, y to the blue drivers' left, metres. FIRST's
    2023 field is mirrored across x = L/2: a point (x, y) of blue's is (L - x, y) for red.
    Sizes: 2023 game manual section 5 (grids, charge station, substations, barrier) and the field drawings.
@@ -22,7 +23,6 @@ const CU_INFO={
   cuDJ:{generic:true,num:'2-Jnt',name:'Double-jointed arm',loc:'Generic 2023 robot · shoulder and elbow',tags:['Generic','2023','Arm','Cones + cubes'],about:'A shoulder and an elbow: it reaches every node and the substation shelf, and folds inside the frame.'},
   cuShoot:{generic:true,num:'Shoot',name:'Cube shooter',loc:'Generic 2023 robot · low and quick',tags:['Generic','2023','Cubes only','Shooter'],about:'A low intake that grabs cubes and shoots them onto the shelves: about 2 m back for the middle row, 2.6 m for the top. It cannot carry cones.'},
   cuKit:{generic:true,num:'Kit',name:'Kitbot',loc:'Generic 2023 robot · kit chassis',tags:['Generic','2023','Tank drive','Bottom row'],about:'The kit chassis with a small claw: it scores in the bottom row and balances on the charge station.'}};
-if(CU_ON){Object.assign(ROBOTS,CU_ROBOTS);if(!CU_ROBOTS[S.robot])S.robot='cuElev';}
 // ---- field (blue's; cux(al,x) mirrors for red) ----
 const CU_G={face:1.378,hyb0:0.972,len:5.499,col:i=>0.5128+0.5588*i,   // grid: the hybrid nodes' front edge, their back, its length; node centres across it
   cone:[null,{x:0.800,top:0.864},{x:0.368,top:1.168}],cube:[null,{x:0.800,top:0.521},{x:0.359,top:0.826}]};   // mid and high: pole tops, shelf tops
@@ -274,3 +274,19 @@ const CU23={on:CU_ON,h:cuH,nearCS:cuNearCS,statics:cuStatics,reset:cuReset,step:
   buildField:cuBuildField,attach:cuAttach,draw:cuDraw,pad:cuPad,level:cuLevel,req:cuReq,dock:cuDock,score:cuScore,infoHTML:cuInfoHTML,results:cuResults,eff:cuEff,target:cuTarget,
   tryNode:cuTryNode,nodeXYZ:cuNodeXYZ,state:CU,K:CU_K,G:CU_G,CS:CU_CS,info:CU_INFO,robots:CU_ROBOTS};
 window.CU23=CU23;
+/* the start pose: in front of the grid at the driver station picked (station 1 by the loading zone), facing it */
+function cuSpawn(b,red){b.x=cux(S.alliance,CU_G.face+(b.hx||0.44)+0.25);b.y=CU_G.col([7,4,1][(S.station||2)-1]);b.th=red?0:Math.PI;}
+/* the page pieces this game adds: its HUD panel (cuHud) and the results card (cuResults) */
+function cuMenuSetup(){const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);
+  const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';
+  document.head.appendChild(st);}
+registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:CU_ROBOTS,info:CU_INFO,defaultRobot:'cuElev',
+  blockedScreens:['online','multi','multiplayer','drills','autos','replays','rimport'],
+  blockedMsg:'2023 CHARGED UP is singleplayer practice. Switch the Game to 2026 REBUILT for this.',
+  matchLabel:'Practice match · 2:30',
+  startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.',
+  padTakes:['seed','view','stationL','stationR','retract'],
+  height:cuH,terrainNear:cuNearCS,statics:cuStatics,buildField:cuBuildField,
+  spawn:cuSpawn,reset:cuReset,step:cuStep,stepFast:cuStepPieces,
+  matchStart:cuMatchStart,matchTick:cuMatchTick,phaseLabel:cuPhaseLabel,boardLabel:()=>match.on?cuPhaseLabel().toUpperCase():'CHARGED UP',
+  infoHTML:cuInfoHTML,pad:cuPad,menuSetup:cuMenuSetup,attach:cuAttach,draw:cuDraw});

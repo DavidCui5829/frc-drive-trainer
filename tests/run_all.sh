@@ -12,6 +12,7 @@ unit tests/runner.test.mjs || fail=1
 unit tests/robotsubmit.test.mjs || fail=1
 unit tests/cfedge.test.mjs || fail=1
 unit tests/kbramp.test.mjs || fail=1
+unit tests/gamemodes.test.mjs || fail=1
 unit tests/netroomrecoverheld.test.mjs || fail=1
 unit tests/cadquality.mjs || fail=1
 unit tests/cadimportgeometry.test.mjs || fail=1
@@ -181,6 +182,7 @@ run tests/cu23.mjs "$D" cuTele
 run tests/cu23.mjs "$D" cuDJ
 run tests/cu23.mjs "$D" cuShoot
 run tests/cu23.mjs "$D" cuKit
+run tests/gamemenu.mjs "$D"
 for r in tall bigshort twinturret kitbot blocker; do run tests/full.mjs "$D" $r rebuilt; done
 run tests/intakerelease.mjs "$D"
 run tests/intakecapture.mjs "$D"
