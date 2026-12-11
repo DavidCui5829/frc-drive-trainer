@@ -515,6 +515,25 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-11: every game a plug-in; 2023 on FIRST's field CAD
+
+- 2026 REBUILT is a game mode like 2023: `src/games/rebuilt.js` (`registerGame({id:'rebuilt', main:true, ...})`) holds its
+  layout (`RB_LAYOUT`), robots, rules, timeline, start rule, drills, hub lights, dashboards and online state. The core
+  reaches it only through hooks (`GM.*`; `GM` null is the plain practice field, `GR` the game supplying robots, `FL` its
+  layout, `GS` its start rule, `GD` its drills, `CADF` official CAD field, `FUEL` the fuel engine). The fuel/hopper/shooter
+  engine and the 5829/9995 mechanisms stay in the core as the ball engine any ball game can turn on (`fuel:true`).
+  `tests/gamemodes.test.mjs` fails if the core names a game; `tests/rebuilt.mjs` checks the hooks end to end.
+- Field CAD for every game: `pipeline/step_to_glb.mjs` (STEP, via occt-import-js installed with `--no-save`), a profile
+  `pipeline/fields/<id>.mjs`, `pipeline/build_game_field.mjs`, `make_fieldmap.py`; build.py serves `assets/<id>_field.*`
+  by name. Helpers: `pipeline/inspect/boxes.mjs`, `colours.mjs`. Guide: docs/GAME_MODES.md; source note
+  `cad/field/cu23/SOURCE.md` (the 47 MB STEP is not committed).
+- 2023 uses it: 121k triangles, 395 KB, 8 tags, 8 staged pieces, collision map; the charge stations are left out of the
+  map (their terrain is `cuH`) and their platform/ramps are CAD nodes `cs_<al>_plat|ramp0|ramp1` that `cuSyncCS` turns.
+  Measured from the CAD: charge station centre 3.8855/2.7495, half width 1.2255, ramp foot 0.9425; single substation chute
+  2.31 m, 0.62 wide, lip 0.715; field width 8.022 (`CU_W`). The CAD stages cubes outside, cones inside.
+- Measured (SwiftShader, same probe, quality high): 2023 draw calls 321 -> 265, triangles drawn 118k -> 234k, load 7.6 s
+  -> 15.7 s (now loads the field model and builds the maps, as 2026 does); 2026 unchanged at 228 calls / 419k triangles.
+
 ## Done 2026-12-10: 2023 Charged Up and five new 2026 robot types
 
 - 2026 generic robots (`pipeline/archetypes/specs.mjs` + `gen.js`, built by `node pipeline/build_archetypes.mjs [--only k]`
@@ -527,8 +546,7 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   `tests/gamemenu.mjs` the switch. Robots
   `cuElev cuTele cuDJ cuShoot cuKit` are the MK5n base plus a drawn mechanism (`RP.cu.type`). Online, drills, autos,
   replays and robot import are blocked in 2023 with a toast. Test: `node tests/cu23.mjs dist <robot>` (in run_all.sh).
-- Not done in 2023: multiplayer/online, a defender, leaderboard, autos. Fixed field meshes are merged (320 draw calls
-  vs 226 in 2026); pieces are separate meshes.
+- Not done in 2023: multiplayer/online, a defender, leaderboard, autos. Pieces are separate meshes.
 
 ## Open items
 

@@ -1,6 +1,17 @@
 [
  {
   "date": "2026-12-11",
+  "title": "2023 on the real field; every game built the same way",
+  "items": [
+   "2023 Charged Up now plays on FIRST's own 2023 field, built from the official field CAD instead of shapes we drew by hand: the grids with their real dividers and shelves, the charge stations, the substations, the barrier, the guardrails with clear panels, the alliance walls with windows, and the AprilTags where FIRST put them.",
+   "Robots hit what is really there: driving into a grid stops you at its front edge, the barrier and the substations block you where the real ones would. The charge station's platform and both ramps tip together as you drive on.",
+   "The staged game pieces sit where the official field puts them (cubes on the outer marks, cones on the inner ones), and the single substation's chute is where the CAD has it (about 9 cm from where we had it).",
+   "The 2023 field draws in fewer pieces than the hand-made one did (266 draw calls instead of 320), so it should run at least as smoothly.",
+   "Behind the scenes, 2026 Rebuilt is now a game add-on in its own file, like 2023, so future seasons can be added the same way without touching the rest of the simulator. Nothing about how 2026 plays changes."
+  ]
+ },
+ {
+  "date": "2026-12-11",
   "title": "Keys and sticks respond at once; every robot in brake mode",
   "items": [
    "The driving keys (W, A, S, D) now go full on the moment you press them and stop the moment you let go, like a controller stick. Before, they eased in and out over 0.2 s, so the robot started a little late and rolled on after you let go.",
