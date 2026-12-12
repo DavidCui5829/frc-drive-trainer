@@ -6999,8 +6999,21 @@ const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
 function pvReady(){if(!MODS3D)return false;const P=ROBOTS[S.robot];if(!P)return true;return robotUsesCad(P)?!!(PV.cad||CAD):!!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error');}   // your robot's preview
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
   return [['Loading the field',!CADF||!!FIELD3D,0.32],['Building collision maps',!CADF||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
+/* Warm up every shader the first frame of play needs, behind the loading screen (as G-Sim compiles before its matches start).
+   renderer.compile alone missed eight: the see-through versions of the field's materials (cutSweep gave them out only after
+   loading) and the shadow map's depth shader (nothing is drawn while a menu covers the view, so the shadow map was first drawn
+   in play). Built on the first frame of play they froze it for 410 ms (measured, software GPU; GPUs whose drivers compile
+   slowly freeze longer). One draw, hidden by the loading screen, builds them all now. The dumper's arm contact field
+   (slapField: 120 ms, cached per model, measured with the arm in one fixed pose) is built here too, not by the first
+   physics step; it is the same field either way (rollback rooms already build it ahead, netRoomGeometry). */
+function ldWarmGraphics(){try{slapField();}catch(e){}
+  try{simpleNormals(scene);cutSweep();}catch(e){}
+  try{renderer.compile(scene,camera);}catch(e){}
+  renderer.shadowMap.needsUpdate=true;
+  try{fuelView(camera);const lw=lodSwap(camera);try{if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}finally{lodRestore(lw);}}catch(e){}
+  renderer.shadowMap.needsUpdate=true;}
 function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=true;return;}const st=ldSteps();let p=0;for(const x of st)if(x[1])p+=x[2];
-  if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0){try{renderer.compile(scene,camera);}catch(e){}renderer.shadowMap.needsUpdate=true;}LD.warm++;}
+  if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0)ldWarmGraphics();LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=nx?nx[0]:'Ready';if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;
   const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();if(CRASH_NOTE){const m=CRASH_NOTE;CRASH_NOTE=null;setTimeout(()=>toast(m,true,9000),600);}el.classList.add('out');setTimeout(()=>el.remove(),700);}}

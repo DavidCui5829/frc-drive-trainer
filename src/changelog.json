@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-12-12",
+  "title": "No freeze when you start driving",
+  "items": [
+   "The first moment of play no longer stutters. The game used to finish preparing its graphics (the see-through field pieces and the shadows) and 5829's intake arm only once you started driving, which froze the picture for about a third of a second. That is now done behind the loading screen, so play starts smoothly (measured: the first frame went from about 350–410 ms to about 40 ms in our test browser). Loading takes no longer, and nothing about how the game looks or plays has changed."
+  ]
+ },
+ {
   "date": "2026-12-11",
   "title": "2023 on the real field; every game built the same way",
   "items": [

@@ -515,6 +515,33 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-12: ideas from G-Sim, CadCove-FRC and cad2ascope (owner had permission from G-Sim)
+
+Read: g-simulator.com (unbundled ES modules, three 0.160), github.com/gfleming1992/CadCove-FRC (Rust/Rapier sim, WebGPU
+CAD viewer), cad2ascope.pages.dev / github.com/FRC1076/cad2ascope (Onshape export to AdvantageScope models). What we
+already had: automatic resolution and graphics levels (ours also guards against see-saw and battery-saver caps), the
+hidden-tab worker ticker, instanced fuel, robot LOD, fuel keyframes plus deltas (CadCove's `state_delta`), shadows
+redrawn only every 2nd/4th frame, a high-performance GPU request.
+
+Shipped: `ldWarmGraphics()` (sim_src.html, called by `loaderTick`). It does G-Sim's compile-before-the-match step
+properly. `renderer.compile` missed 8 programs: `cutSweep` gave out the see-through (`'cut'`) material variants only
+after loading, and nothing drew the shadow depth shader while a menu covered the view. It also builds `slapField()`
+(120 ms, pure per model) ahead. Measured on the first frame of play (SwiftShader): 346–369 ms on old main and 410 ms
+before this change, against 40–44 ms now; 0 programs compiled in play (was 6–8). Load time not measurably changed.
+netroomsix hashes are identical to main (rollback sim bit-for-bit unchanged).
+
+Measured and NOT worth doing (do not retry without new evidence):
+- One hidden class for all fuel objects (pre-declared fields): 7 shapes today, but after warm-up one shape was not
+  faster (75–84 vs 78–123 µs per full fuel step), and the state checksum includes keys (old/new pages would disagree).
+- Leaving the static field out of the shadow pass: warm shadow updates cost about 0.3 ms; no difference.
+- Removing repeated triangles (cad2ascope's clean step): about 1% of the scene; many repeats are reversed-winding
+  copies that make faces two-sided, so they cannot simply go.
+- cad2ascope's per-part triangle budget for robots: 5829 (about 320k tris on High) was built at ABS=0.0009 on purpose;
+  reducing it is a visible quality change the owner must ask for.
+- Fuel step: already a counting-sort grid with bitsets and sleep maps; full step about 100 µs at 464 balls, 250 per
+  sim second. Frame JS is under 1% of a frame profile; the rest is GPU.
+- V8: fuelGrid/stepFuel churn between Maglev and TurboFan for a few seconds after start, then settle (not a steady cost).
+
 ## Done 2026-12-11: every game a plug-in; 2023 on FIRST's field CAD
 
 - 2026 REBUILT is a game mode like 2023: `src/games/rebuilt.js` (`registerGame({id:'rebuilt', main:true, ...})`) holds its
