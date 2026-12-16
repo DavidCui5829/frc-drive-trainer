@@ -2770,8 +2770,14 @@ function feedWay(lane){if(RP.kind!=='dumper'||!(RP._interior||RP._partF))return 
     const M=pts[m],N=pts[Math.min(pts.length-1,m+1)],tl=Math.hypot(N[0]-M[0],N[1]-M[1])||1,tx=(N[0]-M[0])/tl,tz=(N[1]-M[1])/tl,h=Math.hypot(SH.x-M[0],SH.z-M[1])/3,
       c1x=M[0]+tx*h,c1z=M[1]+tz*h,c2x=SH.x-ux*h,c2z=SH.z-uz*h,cur=[];let cl=0,px=M[0],pz=M[1];
     for(let i=1;i<=24;i++){const t=i/24,s1=1-t,x=s1*s1*s1*M[0]+3*s1*s1*t*c1x+3*s1*t*t*c2x+t*t*t*SH.x,z=s1*s1*s1*M[1]+3*s1*s1*t*c1z+3*s1*t*t*c2z+t*t*t*SH.z;cl+=Math.hypot(x-px,z-pz);cur.push([x,z,cl]);px=x;pz=z;}
-    w={pts,cum,len,m,cur,curLen:cl};}
-  if(C.size>64)C.clear();C.set(k,w);return w;}
+    w={pts,cum,len,m,cur,curLen:cl,k};}
+  C.set(k,w);return w;}   /* never cleared: at most lanes x 19 hood steps x 2 slide states, and a way must keep its identity (feedWayIntern) */
+/* A feed way is built once and shared (read only) by every fuel fed along it, but a restored state holds copies: fuel fed
+   before a rollback had a copy, fuel fed after it the cached way. The same physics, yet the checkpoint hash counts shared
+   objects, so the re-run frames hashed differently from the first run (tests/lockstep.mjs, 2026-12-16). simLoad hands each
+   restored fuel the cached way again (or caches its copy when this page has none). */
+function feedWayIntern(list,pairs){for(const o of list){const w=o.way;if(!w||w.k===undefined)continue;const P=pairs.get(o.own);if(!P)continue;
+  const C=P._feedWays||(P._feedWays=new Map()),c=C.get(w.k);if(c)o.way=c;else C.set(w.k,w);}}
 // where fuel the feeder takes from above the hopper floor (on top of its rollers, in front of them, in the channel itself)
 // joins the channel: the point within 30 cm whose straight way from A cuts least into the parts, then the nearer, not back
 // down to the channel's hopper end through the rollers. Fuel from the floor goes in at that end, as before (feed start)
@@ -8768,6 +8774,7 @@ function simLoad(s){
   // Restore the identity-only roof cache key without copying an entire immutable CAD/profile into every frame.
   if(SPLIT){for(const c of simCtxs())if(s.roof?.[c.netId??c.i])c.RS._roofP=c.RP;}else if(s.roof?.[0])RS._roofP=RP;
   balls.length=0;for(const o of fuel)balls.push(o);
+  feedWayIntern(balls,new Map(SPLIT?simCtxs().map(c=>[c.RS,c.RP]):[[RS,RP]]));
   for(const k in lists){const t=lists[k],src=listValues[k];t.length=0;for(let i=0;i<src.length;i++)t.push(src[i]);}
   for(const k in typed)typed[k].set(s.t[k]);order.set(s.gord);gridKeys.set(s.gkey);GORD=order;GKEY=gridKeys;
   HUB_COLQ.clear();for(const [q,v]of hub)HUB_COLQ.set(q,v);

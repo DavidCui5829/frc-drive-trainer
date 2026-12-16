@@ -539,6 +539,11 @@ Owner asked for tests and anything possible to keep the base physics accurate in
   the balls behind pushed the front one 6.6-9.1 cm into the HUB face (designed: hard) and 8.9 cm into the perimeter
   (designed: 3 cm give), its centre past the face for a moment. After the passes, fuel they moved in cells near a wall
   (not FUEL_PIN_CLEAR) meets the walls again. Ramming 30-ball piles from 3 headings at 4 walls: worst 9.1 -> 3.0 cm.
+- **Fixed 3 (found by the full suite, tests/lockstep.mjs):** a feed way (feedWay, cached on RP._feedWays and shared
+  read-only by every fuel fed along it) came back from simLoad as a copy, so fuel fed before a rollback held a copy and
+  fuel fed after it the cached way: the same physics, but NetState.checksum counts shared objects, so re-run frames
+  hashed differently (first at frame 268, 33 frames). The wall pass only changed when fuel was fed. simLoad now runs
+  feedWayIntern (each way carries its cache key `k`), and the cache is no longer cleared at 64 entries (bounded anyway).
 - **Found, not changed:** fuelCarpet leaves a ball creeping at ~7e-5 m/s (the 1e-4 guard); the fuel step's sleep stops
   it in play. A robot teleported inside a HUB box (not reachable in play: the start picker rejects it) is not pushed
   straight out (the HUB's map is its faces), it wandered inside for a while.
