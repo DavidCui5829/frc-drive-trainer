@@ -1,5 +1,12 @@
 [
  {
+  "date": "2026-12-16",
+  "title": "Fewer things to draw each frame",
+  "items": [
+   "The stands around the field are now drawn in 4 pieces instead of 40, so every frame asks the graphics card for 36 fewer drawings (226 down to 190 in a match). This helps most on school laptops and older graphics. The stands look exactly the same, and nothing about how the game plays has changed. We also checked our ball, robot and field physics against another REBUILT simulator: the numbers agree, so the physics stays as it is."
+  ]
+ },
+ {
   "date": "2026-12-12",
   "title": "No freeze when you start driving",
   "items": [

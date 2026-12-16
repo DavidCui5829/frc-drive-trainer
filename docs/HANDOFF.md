@@ -515,6 +515,26 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-16: ideas from tylerhandel's REBUILT sim (owner has permission)
+
+Source: a saved copy of tylerhandel.github.io/rebuilt-sim-2026 (three r169 + Rapier, 120 Hz) plus its public js/ modules.
+- **Shipped:** the arena stands (18 rows, 18 seat strips, 4 walls) are built as one mesh per material at load (their
+  js/merge.js idea, done once instead of their per-frame watcher, since nothing there moves). Draw calls in a REBUILT
+  match: 226 -> 190 (303 -> 267 on shadow-update frames), High and Low alike; triangles unchanged at Low. Renders from
+  three cameras: 0 / 2 / 2 pixels differ (edges), max 19 of 255. JS submit time unchanged within noise (SwiftShader).
+- **Physics checked, nothing to change** (theirs vs ours): air drag k = 0.0237 vs 0.023; ball-ball restitution 0.45
+  vs 0.4; HUB 47 in, rim 72 in, trench clearance 22.25 in, all equal; 3 s scoring grace after a HUB deactivates (both);
+  their swerve (Kraken curves, current limits, battery sag, tire friction circle, module flip at 90 deg, cosine scaling)
+  is what ours already does, ours calibrated to logs. Their FUEL wear is drawing-only. Their carpet roll is 0.35 m/s^2;
+  ours is the owner's 2026-11-13 choice (Crr 0.07 + drag), kept.
+- **Not adopted:** spin-ratio Magnus lift (C_L = S/(1+2S)); our per-robot `lift` is fitted to each team's real range,
+  so switching models means refitting every robot for a few cm. Their Rapier trench-arm fix is Rapier-specific
+  (speculative contacts); our SDF contacts have no such problem.
+- **Worth knowing for 2910 (preview):** they reach the team's stated 60 FUEL by modelling foam squeeze (AndyMark test
+  report: about 33 lb/in over the first inch, stiffening) and an intake that crams the load (~180 N). Our rigid packing
+  tops out near 46, which is why robot2910.mjs ("must hold 55") fails.
+- Remaining draw-call groups if ever needed: driver-station details (48 meshes, 25 materials) and signage (38, 25).
+
 ## Done 2026-12-12: ideas from G-Sim, CadCove-FRC and cad2ascope (owner had permission from G-Sim)
 
 Read: g-simulator.com (unbundled ES modules, three 0.160), github.com/gfleming1992/CadCove-FRC (Rust/Rapier sim, WebGPU

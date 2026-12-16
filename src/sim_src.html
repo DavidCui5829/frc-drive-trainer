@@ -5034,11 +5034,15 @@ function buildDS(side){
 }
 if(!(CADF&&GM.field.perimeter)){buildDS('blue');buildDS('red');}
 
-/* arena: bleachers on the long sides */
+/* arena: bleachers on the long sides. Nothing here moves, so each material's boxes are one mesh, one draw call (the
+   field's own idea in tylerhandel's REBUILT sim, js/merge.js): 36 rows and seats and 4 walls were 40 draw calls, now 4. */
 {const bm=new THREE.MeshStandardMaterial({color:0x4f545b,roughness:0.85}),seatM=new THREE.MeshStandardMaterial({color:0x2346c8,roughness:0.6});
- for(const side of [-1,1]){for(let r=0;r<9;r++){const m=new THREE.Mesh(new THREE.BoxGeometry(L+8,0.42,0.8),bm);m.position.set(0,0.21+r*0.42,side*(W/2+3.2+r*0.8));m.receiveShadow=true;scene.add(m);const st=new THREE.Mesh(new THREE.BoxGeometry(L+8,0.07,0.34),seatM);st.position.set(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2));scene.add(st);}
-  const wall=new THREE.Mesh(new THREE.BoxGeometry(L+20,12,0.3),new THREE.MeshStandardMaterial({color:0x2b2e34,roughness:0.95}));wall.position.set(0,6,side*(W/2+11));scene.add(wall);}
- for(const side of [-1,1]){const wall=new THREE.Mesh(new THREE.BoxGeometry(0.3,12,W+24),new THREE.MeshStandardMaterial({color:0x26292e,roughness:0.95}));wall.position.set(side*(L/2+9),6,0);scene.add(wall);}
+ const rows=[],seats=[],sideW=[],endW=[];
+ for(const side of [-1,1]){for(let r=0;r<9;r++){rows.push(new THREE.BoxGeometry(L+8,0.42,0.8).translate(0,0.21+r*0.42,side*(W/2+3.2+r*0.8)));seats.push(new THREE.BoxGeometry(L+8,0.07,0.34).translate(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2)));}
+  sideW.push(new THREE.BoxGeometry(L+20,12,0.3).translate(0,6,side*(W/2+11)));endW.push(new THREE.BoxGeometry(0.3,12,W+24).translate(side*(L/2+9),6,0));}
+ const one=(gs,mat)=>{const m=new THREE.Mesh(mergeGeos(gs),mat);for(const g of gs)g.dispose();m.geometry.computeBoundingSphere();scene.add(m);return m;};
+ one(rows,bm).receiveShadow=true;one(seats,seatM);
+ one(sideW,new THREE.MeshStandardMaterial({color:0x2b2e34,roughness:0.95}));one(endW,new THREE.MeshStandardMaterial({color:0x26292e,roughness:0.95}));
  // the arena roof (photo: a dark ceiling with a grid of bright point lights over the whole hall, the field lit well)
  const roof=new THREE.Mesh(new THREE.PlaneGeometry(L+20,W+24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0x050608}));roof.position.y=12.4;scene.add(roof);
  const pts=[];for(let x=-L/2-7;x<=L/2+7;x+=2.6)for(let z=-W/2-9;z<=W/2+9;z+=2.6)pts.push([x+((Math.round(z/2.6))%2?1.3:0),z]);
