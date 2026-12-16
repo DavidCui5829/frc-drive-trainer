@@ -530,9 +530,10 @@ Source: a saved copy of tylerhandel.github.io/rebuilt-sim-2026 (three r169 + Rap
 - **Not adopted:** spin-ratio Magnus lift (C_L = S/(1+2S)); our per-robot `lift` is fitted to each team's real range,
   so switching models means refitting every robot for a few cm. Their Rapier trench-arm fix is Rapier-specific
   (speculative contacts); our SDF contacts have no such problem.
-- **Worth knowing for 2910 (preview):** they reach the team's stated 60 FUEL by modelling foam squeeze (AndyMark test
-  report: about 33 lb/in over the first inch, stiffening) and an intake that crams the load (~180 N). Our rigid packing
-  tops out near 46, which is why robot2910.mjs ("must hold 55") fails.
+- **Worth knowing for 2910 (preview):** 2910's stated capacity is 55 (owner, 2026-12-16; robot2910.mjs checks 55).
+  tylerhandel's config says 60 (retracted 40): not the team's number, do not copy it. Their sim gets past rigid packing
+  by modelling foam squeeze (AndyMark test report: about 33 lb/in over the first inch, stiffening) and an intake that
+  crams the load (~180 N). Our rigid packing tops out near 46, which is why robot2910.mjs ("must hold 55") fails.
 - Remaining draw-call groups if ever needed: driver-station details (48 meshes, 25 materials) and signage (38, 25).
 
 ## Done 2026-12-12: ideas from G-Sim, CadCove-FRC and cad2ascope (owner had permission from G-Sim)
