@@ -515,6 +515,34 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-16 (later): physics edge cases and a full-sim stress test
+
+Owner asked for tests and anything possible to keep the base physics accurate in all cases.
+- **tests/physicsedge.test.mjs** (unit, ~1 s, real code in a vm): random fuzz with a fixed seed. Ball-ball pairs (4,000,
+  every pass): momentum exact, no energy gain, overlap resolved. Ball-robot impulses (4,000, spinning robots, random
+  e and mu): momentum exact, robot spin change equals the impulse's moment, no energy gain, contact no longer closing.
+  Ball in/on a robot (3,000 incl. dead centre, faces, corners): unit normal, depth that leaves it touching. Flight:
+  landing converges with the step (2 ms within 3 cm of 0.5 ms), terminal speed sqrt(g/k) approached monotonically, no
+  energy gain from drag + Magnus at 1-30 m/s, carpet bounce never faster. Carpet: 1 m/s roll ~1 m, 3.6 m/s roll ~11 m
+  (the "hard knock ~11 m" comment means a rolling ball; a sliding 3.6 m/s knock rolls at ~2.46 m/s and goes 6.2 m),
+  step-size independent, straight line. Robot-robot (RobotContacts.collide, ~1,100 overlapping random pairs): momentum,
+  no energy gain, overlap gone, same result whichever robot is passed first.
+- **tests/physicsfuzz.mjs** (browser, ~3 min): storm of 170 balls up to 22 m/s (some at HUB, TOWER, TRENCH), three
+  coincident pairs and a coincident stack of four, random full-stick driving with intake/shooter toggling; 30 full-speed
+  crashes (every wall, both HUBs, TRENCH; three spins); 8 s settle. Checked every 20 ms: finite, count conserved (456),
+  above the carpet, on the field or in the CORRAL, wall depth <= FUEL_WALL_GIVE + 5 mm, structure depth <= 3 cm, floor
+  ball <= 4 cm in the bumpers, robot on the field / out of the HUBs / under 7 m/s; after the settle nothing rolls.
+  Measured worst: wall 3.0 cm, bumper 3.0 cm, structure 2.6 cm, robot 5.19 m/s.
+- **Fixed 1:** fuelPair skipped two balls closer than 10 um (no direction between them), so coincident balls stayed
+  merged forever. They now part along their relative motion, or along x when both are still (deterministic).
+- **Fixed 2:** a robot ramming a pile against a wall: the ball-ball passes ran after each ball's own wall contact, so
+  the balls behind pushed the front one 6.6-9.1 cm into the HUB face (designed: hard) and 8.9 cm into the perimeter
+  (designed: 3 cm give), its centre past the face for a moment. After the passes, fuel they moved in cells near a wall
+  (not FUEL_PIN_CLEAR) meets the walls again. Ramming 30-ball piles from 3 headings at 4 walls: worst 9.1 -> 3.0 cm.
+- **Found, not changed:** fuelCarpet leaves a ball creeping at ~7e-5 m/s (the 1e-4 guard); the fuel step's sleep stops
+  it in play. A robot teleported inside a HUB box (not reachable in play: the start picker rejects it) is not pushed
+  straight out (the HUB's map is its faces), it wandered inside for a while.
+
 ## Done 2026-12-16: ideas from tylerhandel's REBUILT sim (owner has permission)
 
 Source: a saved copy of tylerhandel.github.io/rebuilt-sim-2026 (three r169 + Rapier, 120 Hz) plus its public js/ modules.

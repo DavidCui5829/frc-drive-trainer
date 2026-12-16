@@ -3451,8 +3451,12 @@ function fuelPair(a,c,pass,R2){const dx=a.x-c.x,dy=a.y-c.y,d2=dx*dx+dy*dy,wake2=
   const dz=a.z-c.z;if(dz>FUEL_STACK_Z||dz<-FUEL_STACK_Z){const U=dz>0?a:c,Lo=dz>0?c:a,moved=d2<R2&&fuelOnFuel(U,Lo,pass);
     if(U.sl>FUEL_SLEEP&&Lo.sl<=FUEL_SLEEP&&Lo.vx*Lo.vx+Lo.vy*Lo.vy>0.0016&&d2<wake2){U.sl=0;FUEL_WOKE=true;}   // the fuel under it moved: wake up
     return moved;}
-  if(d2>=R2||d2<=1e-10||a.sl>FUEL_DEEP&&c.sl>FUEL_DEEP)return false;
-  const d=Math.sqrt(d2),nx=dx/d,ny=dy/d,pen=2*BALL_R-d;
+  const same=d2<=1e-10;if(d2>=R2||!same&&a.sl>FUEL_DEEP&&c.sl>FUEL_DEEP)return false;
+  // Two balls on one spot (a spawn, a drop, a rounded snapshot) have no direction between them: they were skipped and stayed
+  // merged for good (tests/physicsedge.test.mjs). They part along their relative motion, or along x when both are still:
+  // the same on every page, so rollback rooms replay it.
+  let d=Math.sqrt(d2),nx,ny;if(!same){nx=dx/d;ny=dy/d;}else{const rx=a.vx-c.vx,ry=a.vy-c.vy,rv=Math.hypot(rx,ry);d=0;if(rv>1e-6){nx=rx/rv;ny=ry/rv;}else{nx=1;ny=0;}}
+  const pen=2*BALL_R-d;
   if(pen>0.004){a.sl=0;c.sl=0;}
   a.x+=nx*pen/2;a.y+=ny*pen/2;c.x-=nx*pen/2;c.y-=ny*pen/2;
   // Later passes remove inward velocity passed on by neighbours without applying restitution again.
@@ -3623,8 +3627,8 @@ function stepFuel(dt0,full){
     if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
-    let separated=false;
-    for(let pass=0;pass<3;pass++){if(separated)fuelGrid(n,true);GWAKE.fill(0,0,n);GAWK.length=0;separated=false;FUEL_WOKE=false;
+    let separated=false,pileMoved=false;
+    for(let pass=0;pass<3;pass++){if(separated){fuelGrid(n,true);pileMoved=true;}GWAKE.fill(0,0,n);GAWK.length=0;separated=false;FUEL_WOKE=false;
       for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>FUEL_DEEP)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;
@@ -3633,7 +3637,15 @@ function stepFuel(dt0,full){
             if(q<p?fuelPair(c,a,pass,R2):fuelPair(a,c,pass,R2))separated=true;}}}
       if(separated)fuelPileBumpers(bots,sd);else if(!FUEL_WOKE)break;   // nothing moved or woke: the next pass would do the same nothing
     }
-    // Reindex for airborne queries only if the final pass moved fuel. Wake membership still refreshes every pass.
+    /* The walls win over the pile too (2026-12-16, tests/physicsfuzz.mjs). Each ball meets the walls before these passes, so
+       a robot ramming a pile against the HUB had the balls behind push the front one 6-9 cm into the HUB face (designed:
+       hard) or the perimeter (designed: 3 cm of give), its centre past the face for a moment. Fuel the passes moved is put
+       back at the wall, as each ball's own wall contact does; the pin check below then holds the robot off it. Cells far
+       from every wall (FUEL_PIN_CLEAR) are skipped. */
+    if(separated)pileMoved=true;
+    if(pileMoved&&sd){const clear=fuelPinClearCells(sd);for(let k=0;k<n;k++){if(clear?.[GKEY[k]])continue;const o=GL[k];if(o.st!=='floor')continue;
+      const x=o.x,y=o.y,cor=!!(GM.corral&&GM.corral(o));if(floorWalls(o,cor,sd,cor?0:FUEL_WALL_GIVE)&&(o.x!==x||o.y!==y))separated=true;}}
+    // Reindex for airborne queries only if the final pass (or the walls after it) moved fuel. Wake membership still refreshes every pass.
     if(separated)fuelGrid(n,true);}
   // Position projection repairs penetration; it is not another impulse. Converting that repair into velocity
   // after fuelOnFuel already solved the contact pumped energy into crowded stacks (and back out of an intake).
