@@ -727,6 +727,11 @@ PAINT=../cad/robots/5829/painted.glb ABS=0.0009 node --max-old-space-size=12000 
   '{"modSq":0.075,"paintFix":[{"box":[-0.36,0.36,0.10,0.53,0.31,0.375],"from":[0.82,0.82,0.82],"to":[0.0103,0.0103,0.0103]}],"comps":[{"kind":"hood"},{"kind":"slapdown"},{"kind":"fixed"}]}'
 ```
 
+**Checking a build** (`AUDIT=<out.json>`, `pipeline/robot_audit.mjs`): samples every connected CAD piece over 3 cm before
+simplification and reports how much of it is still within 3 mm of the built mesh (`AUDIT_TOL`, `AUDIT_MIN` change those).
+On 2026-12-18: 5829 misses 0.09 % of its surface (largest gap 1.9 cm²), 9995 0.05 % (4.5 cm²); the rebuilt files were
+byte-identical to the shipped ones. `tests/robotlod.mjs` checks the browser's lighter copies of each robot the same way.
+
 `build_robot.mjs` applies the AdvantageScope rotations/position, removes the CAD's own swerve modules (the page draws
 MK5n modules at `modX/modY` instead), keeps one
 node per moving component (`comp_0…`), recolours bumpers, flattens bumper lettering (the page draws its own numbers),

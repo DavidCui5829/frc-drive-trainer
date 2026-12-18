@@ -22,6 +22,8 @@ unit tests/fuelgrid.test.mjs || fail=1
 run tests/simpleshading.mjs "$D"
 run tests/bumpshake.mjs "$D"
 run tests/bumpcross.mjs "$D"
+run tests/robotlod.mjs "$D" 5829
+run tests/robotlod.mjs "$D" 9995
 unit tests/fuelphysics.test.mjs || fail=1
 unit tests/physicsedge.test.mjs || fail=1
 run tests/physicsfuzz.mjs "$D"

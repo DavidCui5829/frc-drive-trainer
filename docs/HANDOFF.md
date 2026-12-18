@@ -515,6 +515,14 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-18 (latest): robot model audit
+
+- `AUDIT=<json>` on build_robot.mjs (pipeline/robot_audit.mjs): coverage of every connected CAD piece over 3 cm after
+  simplification (3 mm). 5829: 531 pieces, 0.09 % of surface missing, largest 1.9 cm2; 9995: 466 pieces, 0.05 %, largest
+  4.5 cm2 (a dark part on the slide intake). Rebuilds were byte-identical to assets/r5829.glb and r9995.glb. No change needed.
+- tests/robotlod.mjs: the browser's 1 cm / 2.5 cm clustered copies (Low, Potato, far robots) lose nothing (0 of 1,500
+  samples per mesh beyond 1.25 cells), 5829 and 9995. In run_all.
+
 ## Done 2026-12-18 (later): bumper clearance, whole field CAD, fewer draw calls
 
 - **Clearance** (`terrainDense`/`terrainDenseH`/`terrainClearZ` in sim_src.html): bumper bottom (outer + inner edge) and frame

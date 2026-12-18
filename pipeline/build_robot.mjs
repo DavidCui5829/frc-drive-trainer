@@ -165,6 +165,7 @@ const groups=new Map();for(const B of buckets.values()){if(!groups.has(B.group))
 for(let c=0;c<comps.length;c++){const node=groups.get('comp_'+c);if(node)node.setTranslation(comps[c].pivot);}
 if(hood&&groups.get('hood')){const hn=groups.get('hood'),parent=groups.get('comp_'+hood.comp),pp=comps[hood.comp].pivot;hn.setTranslation([hood.pivot[0]-pp[0],hood.pivot[1]-pp[1],hood.pivot[2]-pp[2]]).setExtras({sign:hood.sign,hood:true});(parent||scene).addChild(hn);}
 await out.transform(join({keepMeshes:true,keepNamed:false}),prune());
+const AUD=process.env.AUDIT?(await import('./robot_audit.mjs')):null,audSnap=AUD?AUD.auditSnapshot(out):null;   /* AUDIT=<json>: what simplification keeps of each piece (robot_audit.mjs) */
 const t=[0,0,0];let before=0,after=0;
 for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const c0=p.getIndices().getCount()/3;before+=c0;weldPrimitive(p,{tolerance:0.0004});
   const pa=p.getAttribute('POSITION');const l=[1e9,1e9,1e9],h=[-1e9,-1e9,-1e9];for(let i=0;i<pa.getCount();i++){pa.getElement(i,t);for(let k=0;k<3;k++){l[k]=Math.min(l[k],t[k]);h[k]=Math.max(h[k],t[k]);}}
@@ -173,6 +174,7 @@ for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){con
   after+=p.getIndices().getCount()/3;}
 for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const ix=p.getIndices();if(!ix||ix.getCount()<3||!p.getAttribute('POSITION')||p.getAttribute('POSITION').getCount()<3){p.dispose();}}
 for(const m of out.getRoot().listMeshes())if(!m.listPrimitives().length)m.dispose();
+if(AUD){const R=AUD.auditReport(audSnap);fs.writeFileSync(process.env.AUDIT,JSON.stringify(R));const bad=R.rows.filter(r=>r.cover<0.9);console.log('audit',R.pieces,'pieces over',R.minDiag*100,'cm;',bad.length,'under 90 % within',R.tol*1000,'mm');for(const r of bad.slice(0,25))console.log(' ',JSON.stringify(r));}
 // smooth shading with creases: average face normals around each vertex, but only across edges flatter than CREASE degrees
 const CREASE=+(process.env.CREASE||38),cosT=Math.cos(CREASE*Math.PI/180);let vin=0,vout=0;
 for(const m of out.getRoot().listMeshes())for(const p of m.listPrimitives()){const pa=p.getAttribute('POSITION'),ixa=p.getIndices();const P=pa.getArray(),I=ixa.getArray(),nt=I.length/3,nv=pa.getCount();vin+=nv;
