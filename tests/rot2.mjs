@@ -1,6 +1,7 @@
 import { chromium } from 'playwright';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';const rx=+(process.argv[4]||0.5);
+import { fileURLToPath } from 'node:url';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = (await import('node:path')).resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const robot=process.argv[3]||'5829';const rx=+(process.argv[4]||0.5);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 await page.route('**/*', r => { const u=r.request().url(); for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith(f))return r.fulfill({ path: VENDOR+'/'+f, contentType:'application/javascript' }); if (u.startsWith('file://')||u.startsWith('data:')) return r.continue(); return r.abort(); });

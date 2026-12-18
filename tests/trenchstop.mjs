@@ -4,8 +4,9 @@
 // the hood never goes more than 1 cm into the bar (hoodDepth, the hood's own shape against the trench roof) and the robot
 // goes under; without shooting (hood down) the same push drives it under too. The bar is found from the field data.
 import { chromium } from 'playwright';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = (await import('node:path')).resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));

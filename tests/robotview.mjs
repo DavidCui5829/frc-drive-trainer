@@ -1,7 +1,8 @@
 // close-up renders of a robot (side + 3/4) for checking models, materials and mechanism poses
 import { chromium } from 'playwright';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'9995';const tag=process.argv[4]||'';
+import { fileURLToPath } from 'node:url';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = (await import('node:path')).resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const robot=process.argv[3]||'9995';const tag=process.argv[4]||'';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));

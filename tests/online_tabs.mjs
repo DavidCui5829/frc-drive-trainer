@@ -4,9 +4,10 @@
 // and sending snapshots (worker clock, then with the worker gone the joiner's controls as the clock), and the joiner's
 // robot answers its sticks.
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const arg=process.argv[2]||new URL('../dist', import.meta.url).pathname;const URL0=/^https?:/.test(arg)?arg:'file://'+path.resolve(arg)+'/index.html';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const arg=process.argv[2]||fileURLToPath(new URL('../dist', import.meta.url));const URL0=/^https?:/.test(arg)?arg:'file://'+path.resolve(arg)+'/index.html';
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy;
 const browser=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'], ...(proxy?{proxy:{server:proxy}}:{}) });
 const ctx=await browser.newContext({ ignoreHTTPSErrors:true, viewport:{width:420,height:260} });

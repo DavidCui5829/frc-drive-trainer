@@ -1,7 +1,8 @@
 // pick what's under given pixels in the studio iso view (prints node, material, vertex colour)
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
 const dir = path.resolve(process.argv[2]);const robot=process.argv[3];const pts=JSON.parse(process.argv[4]);const view=JSON.parse(process.argv[5]||'[0.9,0.85,-1.1]');
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });

@@ -1,8 +1,9 @@
 // starting spot (G303): every preset puts the bumpers on the ROBOT STARTING LINE off the bumps; under-trench only when it fits
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const al=process.argv[3]||'blue';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const al=process.argv[3]||'blue';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const errs=[];
 for(const [robot,net] of [['5829',false],['5829',true],['9995',false]]){

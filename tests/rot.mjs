@@ -1,7 +1,8 @@
 // rotation while translating: achieved yaw rate and path drift vs what CTRE FieldCentric would command
 import { chromium } from 'playwright';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';
+import { fileURLToPath } from 'node:url';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = (await import('node:path')).resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const robot=process.argv[3]||'5829';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
