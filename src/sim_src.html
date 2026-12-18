@@ -966,11 +966,14 @@ addEventListener('unhandledrejection',e=>diagLog('error',e.reason&&(e.reason.mes
 // closing a tab in the background does not count: the page was hidden first.
 let RUN_KEY=null,CRASHED=null;
 try{let tab=sessionStorage.getItem('drivetrainer5829tab');if(!tab){tab=Math.random().toString(36).slice(2,10);sessionStorage.setItem('drivetrainer5829tab',tab);}RUN_KEY='drivetrainer5829run:'+tab;
-  const r=JSON.parse(localStorage.getItem(RUN_KEY)||'null');if(r&&r.t){CRASHED=r;diagLog('stopped','The page stopped while on screen ('+(r.where||'?')+(r.gfx?', graphics '+r.gfx:'')+')');}
+  const r=JSON.parse(localStorage.getItem(RUN_KEY)||sessionStorage.getItem('drivetrainer5829run')||'null');if(r&&r.t){CRASHED=r;diagLog('stopped','The page stopped while on screen ('+(r.where||'?')+(r.gfx?', graphics '+r.gfx:'')+')');}
   for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('drivetrainer5829run:')&&k!==RUN_KEY){let o={};try{o=JSON.parse(localStorage.getItem(k)||'{}');}catch(e){}if(!(o.t>Date.now()-7*864e5))localStorage.removeItem(k);}}}catch(e){}
 function runWhere(){try{return (match.on?'in a match':'menu '+mScreen)+(SPLIT&&SPLIT.online?', online':'');}catch(e){return 'loading';}}
-function runMark(){if(!RUN_KEY||document.visibilityState!=='visible')return;let g=null;try{g=GFXL;}catch(e){}try{localStorage.setItem(RUN_KEY,JSON.stringify({t:Date.now(),gfx:g,where:runWhere()}));}catch(e){}}
-function runClear(){try{if(RUN_KEY)localStorage.removeItem(RUN_KEY);}catch(e){}}
+function runMark(){if(!RUN_KEY||document.visibilityState!=='visible')return;let g=null;try{g=GFXL;}catch(e){}const rec=JSON.stringify({t:Date.now(),gfx:g,where:runWhere()});try{localStorage.setItem(RUN_KEY,rec);}catch(e){}
+  /* and in this tab's sessionStorage (2026-12-17, tests/crashsafe.mjs): under load a page's localStorage writes sometimes never
+     reached the browser (a second page saw no record for 10 s), so the reloaded tab missed the crash. Both survive a reload. */
+  try{sessionStorage.setItem('drivetrainer5829run',rec);}catch(e){}}
+function runClear(){try{if(RUN_KEY)localStorage.removeItem(RUN_KEY);}catch(e){}try{sessionStorage.removeItem('drivetrainer5829run');}catch(e){}}
 addEventListener('pagehide',runClear);document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?runMark():runClear());
 runMark();setInterval(runMark,5000);
 // no WebGL at all: say so on the loading screen instead of loading forever
@@ -1596,8 +1599,19 @@ function terrainTriangle(tp,cache,i,j,k){
   }
   return cache.valid[index]===1?index:-1;
 }
+/* Leaving the ground (2026-12-17). The support plane alone set the robot's height every step, so it stayed glued to the
+   bump: over the crest at 4 m/s its centre of gravity, still rising at ~1.1 m/s off the 15 degree ramp, turned straight
+   down with the far ramp. Now it keeps its own vertical speed (tvz): the ramp lifts it, and where the ground falls away
+   faster than gravity pulls it down it flies (no wheel load, no traction, its tilt held) until it lands. At 4.4 m/s that
+   is about 0.3 s and 1.3 m. Driven slowly over the crest it stays down (it only lifts a few mm). */
+function terrainAir(b,z0){const dt=clamp(simTime-(b.tzT??simTime),0,0.05),z=b.tz||0,vz=b.tvz||0;b.tzT=simTime;
+  if(!(dt>0)){b.tvz=0;b.air=0;return false;}
+  const zb=z+vz*dt-0.5*GRAV*dt*dt;
+  if(zb>z0+0.002){b.tz=zb;b.tvz=vz-GRAV*dt;b.air=1;b.N=[0,0,0,0];b.bodyN=0;b.bodyPts=null;b.slopeFx=0;b.slopeFy=0;b.tiltT=simTime;return true;}
+  b.tvz=clamp((z0-z)/dt,-3,3);b.air=0;return false;}
 function terrainSolve(b){
-  const flat=()=>{b.N=null;b.tz=0;b.pitch=0;b.roll=0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
+  const flat=()=>{if(terrainAir(b,0))return;const dtT=clamp(simTime-(b.tiltT??simTime),0,0.05),mx=3.5*dtT;b.tiltT=simTime;   // tilt eases back after a landing
+    b.N=null;b.tz=0;b.pitch=b.pitch&&dtT>0?b.pitch-clamp(b.pitch,-mx,mx):0;b.roll=b.roll&&dtT>0?b.roll-clamp(b.roll,-mx,mx):0;b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
   if(GM_H?GM.terrainNear&&!GM.terrainNear(b):!FMAP.ready){flat();return;}   /* a game with its own floor: only where its terrainNear says; else the CAD field map */
   const tp=terrainPoints(b),n=tp.length;let scratch=TERRAIN_SCRATCH.get(b);
   if(!scratch||scratch.n!==n){scratch={n,H:new Float64Array(n),hx:new Float64Array(n),wx:new Float64Array(n),wy:new Float64Array(n),lam:new Float64Array(n),plane:new Float64Array(2),ord:new Array(n)};TERRAIN_SCRATCH.set(b,scratch);}
@@ -1647,7 +1661,7 @@ function terrainSolve(b){
       if(l1>-0.03&&l2>-0.03&&l3>-0.03){const val=l1*H[pi]+l2*H[pj]+l3*H[pk];const pl=planeOf(pi,pj,pk);if(val>best-0.003&&feas(val,pl[0],pl[1]-0)||val>best-0.003&&feas(best,pl[0],pl[1])){bt=[pi,pj,pk,Math.max(0,l1),Math.max(0,l2),Math.max(0,l3)];best=Math.max(best,val);a=pl[0];bb=pl[1];}}}}}
   b.suppT=[bt[0],bt[1],bt[2]];
   const [i,j,k,l1,l2,l3]=bt;
-  const z0=best;const mg=b.m*GRAV;const lam=scratch.lam;lam.fill(0);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
+  const z0=best;if(terrainAir(b,z0))return;const mg=b.m*GRAV;const lam=scratch.lam;lam.fill(0);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
   // every wheel touching the plane (within 3 mm) shares the load when no body point is in contact
   const wheelsIn=[],bodyIn=[i,j,k].filter(q=>tp[q].w<0&&lam[q]>0.02);
   for(let q=0;q<4;q++){const gap=z0+a*tp[q].u+bb*tp[q].v-H[q];if(gap<0.003)wheelsIn.push(q);}
@@ -4621,7 +4635,7 @@ function ppaStart(){const name=PPA.sel||S.ppAuto;let cfg;
     R.cmd.init();}
   catch(e){R.fatal=e.message;R.cmd=null;AM.on=false;log('error',e.message);toast('Auto not run: '+e.message+'. The standard auto runs instead.',true);}
   ppaLines();}
-function placeBot(b,x,y,th){b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;b.offset=0;for(const md of b.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
+function placeBot(b,x,y,th){b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;b.offset=0;b.tz=0;b.tvz=0;b.air=0;b.pitch=0;b.roll=0;for(const md of b.mods){md.az=md.pp=md.tgt=md.meas=0;md.azv=md.pv=md.wr=0;}}
 function ppaPeriodic(){const R=PPA.run;if(!R||R.over)return;AM.shoot=false;AM.aim=false;
   if(R.cmd&&R.finished==null){R.cmd.exec();if(R.cmd.fin()){R.cmd.end(false);R.finished=PPCLK()-R.t0;R.log.push({t:+R.finished.toFixed(2),what:'auto done'});}}
   if(AM.aim&&RP.kind==='dumper'){const sv=[stick.lx,stick.ly,stick.rx];stick.lx=stick.ly=stick.rx=0;const A=autoAlignReq(vMax(player),maxAngRate(player));[stick.lx,stick.ly,stick.rx]=sv;if(A)player.req=A;}
@@ -5054,7 +5068,13 @@ if(!(CADF&&GM.field.perimeter)){buildDS('blue');buildDS('red');}
 
 /* arena: bleachers on the long sides. Nothing here moves, so each material's boxes are one mesh, one draw call (the
    field's own idea in tylerhandel's REBUILT sim, js/merge.js): 36 rows and seats and 4 walls were 40 draw calls, now 4. */
-{const bm=new THREE.MeshStandardMaterial({color:0x4f545b,roughness:0.85}),seatM=new THREE.MeshStandardMaterial({color:0x2346c8,roughness:0.6});
+/* (2026-12-17) the rows and seats were flat colours: empty stands in a match read as dark slabs with glowing blue stripes.
+   One small texture each: aluminium riser panels with seams and tread grooves, and the bench cut into separate seats. */
+{const rowTex=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#50555c';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=4){g.fillStyle=`rgba(255,255,255,${0.025+0.03*((y/4)%2)})`;g.fillRect(0,y,w,2);}
+   g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(0,0,w,2);g.fillRect(w-3,0,3,h);g.fillStyle='rgba(255,255,255,0.10)';g.fillRect(0,h-2,w,2);},[20,1]),
+   seatTex=canvasTex(128,32,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3b5fe0');gr.addColorStop(1,'#1c3aa8');g.fillStyle=gr;g.fillRect(0,0,w,h);
+   g.fillStyle='rgba(0,0,0,0.55)';g.fillRect(w-10,0,10,h);g.fillStyle='rgba(255,255,255,0.12)';g.fillRect(0,0,w-10,3);},[49,1]);
+ const bm=new THREE.MeshStandardMaterial({map:rowTex,roughness:0.8,metalness:0.15}),seatM=new THREE.MeshStandardMaterial({map:seatTex,roughness:0.55});
  const rows=[],seats=[],sideW=[],endW=[];
  for(const side of [-1,1]){for(let r=0;r<9;r++){rows.push(new THREE.BoxGeometry(L+8,0.42,0.8).translate(0,0.21+r*0.42,side*(W/2+3.2+r*0.8)));seats.push(new THREE.BoxGeometry(L+8,0.07,0.34).translate(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2)));}
   sideW.push(new THREE.BoxGeometry(L+20,12,0.3).translate(0,6,side*(W/2+11)));endW.push(new THREE.BoxGeometry(0.3,12,W+24).translate(side*(L/2+9),6,0));}
@@ -5433,7 +5453,10 @@ function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FI
   m.userData.env=m.envMap||fieldEnv();m.envMap=pbrOn()?m.userData.env:null;m.needsUpdate=true;}}
 function prepField(root){
   root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
-    if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
+    /* polycarbonate: front faces only, flat shaded (2026-12-17). Each CAD plate is a thin solid, so both sides of it already
+       face out; drawn double sided every plate was four layers deep, and its smoothed corner normals shaded each face's two
+       triangles differently: grey slabs with light and dark wedges across the stands seen through the driver station */
+    if(m.transparent||m.opacity<1){const glass=new THREE.MeshStandardMaterial({color:0xdce8f2,transparent:true,opacity:0.16,roughness:0.04,metalness:0.3,envMapIntensity:1.8,depthWrite:false,side:THREE.FrontSide,flatShading:true});o.castShadow=false;if(!splitDSPlates(o,glass))o.material=glass;return;}
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});

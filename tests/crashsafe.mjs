@@ -9,7 +9,14 @@
 //                                                                              node tests/crashsafe.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
-const VENDOR=new URL('./vendor',import.meta.url).pathname,URL0='file://'+path.resolve(process.argv[2]||'dist')+'/index.html';
+import http from 'node:http';import fs from 'node:fs';
+// Served over http://127.0.0.1, not file:// (2026-12-17): under load, a file:// page's localStorage writes (its settings and
+// the run record) were sometimes missing from the reloaded page altogether (the start-up defaults then took over).
+const DIST=path.resolve(process.argv[2]||'dist'),TYPES={'.html':'text/html','.js':'application/javascript','.json':'application/json','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2','.glb':'model/gltf-binary','.wasm':'application/wasm','.svg':'image/svg+xml','.css':'text/css'};
+const server=http.createServer((q,r)=>{const f=path.join(DIST,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(DIST)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}
+  r.writeHead(200,{'Content-Type':TYPES[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+await new Promise(res=>server.listen(0,'127.0.0.1',res));
+const VENDOR=new URL('./vendor',import.meta.url).pathname,URL0='http://127.0.0.1:'+server.address().port+'/index.html';
 const PHONE={viewport:{width:400,height:890},deviceScaleFactor:3,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'};
 const errs=[],ck=[],ok=(c,m)=>{if(!c)ck.push(m);};
 async function open(args,noWait){const b=await chromium.launch({args});const ctx=await b.newContext(PHONE);
@@ -38,7 +45,8 @@ const state=page=>page.evaluate(()=>({gfx:GFXL,cap:S._gfxCap||null,events:diagEv
   // (Playwright cannot use a page again after a real renderer crash; Chrome keeps the tab's sessionStorage over one.)
   // The record's removal is blocked before it is written, and it is written while the page is visible (the page clears
   // it, by design, when it goes to the background): in one full-suite run the reloaded page found no record.
-  await page.evaluate(()=>{const k=RUN_KEY,rm=localStorage.removeItem.bind(localStorage);localStorage.removeItem=x=>{if(x!==k)rm(x);};});
+  await page.evaluate(()=>{const k=RUN_KEY,rm=localStorage.removeItem.bind(localStorage);localStorage.removeItem=x=>{if(x!==k)rm(x);};
+    const sk='drivetrainer5829run',srm=sessionStorage.removeItem.bind(sessionStorage);sessionStorage.removeItem=x=>{if(x!==sk)srm(x);};});   // the record is kept in both (runMark)
   await page.waitForFunction(()=>document.visibilityState==='visible',null,{timeout:30000});
   const marked=await page.evaluate(()=>{S.gfx='auto';delete S._gfxCap;gfxApply('high');saveS();runMark();return {vis:document.visibilityState,rec:localStorage.getItem(RUN_KEY)};});
   await page.waitForTimeout(500);ok(!!marked.rec&&/in a match/.test(marked.rec),'the run record is written before the reload ('+marked.vis+', '+String(marked.rec).slice(0,80)+')');

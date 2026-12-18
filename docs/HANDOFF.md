@@ -515,6 +515,24 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-18: bump shape, airborne robots, glass, stands, flaky tests
+
+- **Bump map** (`assets/fieldmap.png`, B channel only): regenerated from `cad/field/rebuilt_2026_field_elements.glb`.
+  Where "GE-26101: Bump Plastic" exists the height is the plastic only; the "Bump Socket Bulkhead" parts under it made
+  a false 6.9->11.2 cm step at x~4.27 that stalled robots. Vertical faces are interpolated, not max-stamped. Profile now
+  2.3 cm edge, ~15 deg ramps, 16.5 cm crest (manual 5.5: 6.513 in tall, 15 deg HDPE ramps). R/G channels unchanged.
+- **Airborne** (`terrainAir` in sim_src.html): terrainSolve keeps a vertical speed `b.tvz`; when the ground support
+  plane drops away faster than gravity the robot is ballistic (`b.air=1`, no wheel/belly loads, so no traction) until it
+  meets the ground again. `flat()` eases pitch/roll back at the tilt rate limit. `placeBot` resets tz/tvz/air/tilt.
+- **tests/bumpcross.mjs**: profile checks, 32 crossings per robot (5829, 9995) at two speeds/lanes/headings, full
+  speed must fly 0.12 s+ and land within 2 m of the crest, 30% stick must not fly.
+- **Glass**: field CAD polycarbonate is FrontSide + flatShading (DoubleSide smoothed normals drew grey/white wedges
+  over the stands). **Stands**: riser and seat canvas textures.
+- **Flaky tests**: crashsafe served over HTTP (file:// localStorage writes were lost under load); the run record is
+  also kept in sessionStorage. netstable, stressroom, rbroom still fail only under CPU load (Playwright per-packet relay
+  backlog; SwiftShader frame time). A batched relay in netstable fixed motion but broke the neutral-controls check, so
+  it was reverted. Run them alone.
+
 ## Done 2026-12-16 (later): physics edge cases and a full-sim stress test
 
 Owner asked for tests and anything possible to keep the base physics accurate in all cases.

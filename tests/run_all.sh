@@ -21,6 +21,7 @@ unit tests/fuelview.test.mjs || fail=1
 unit tests/fuelgrid.test.mjs || fail=1
 run tests/simpleshading.mjs "$D"
 run tests/bumpshake.mjs "$D"
+run tests/bumpcross.mjs "$D"
 unit tests/fuelphysics.test.mjs || fail=1
 unit tests/physicsedge.test.mjs || fail=1
 run tests/physicsfuzz.mjs "$D"

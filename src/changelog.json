@@ -1,5 +1,16 @@
 [
  {
+  "date": "2026-12-18",
+  "title": "Bumps match the real field, clearer glass",
+  "items": [
+   "The BUMPs now have the real shape from FIRST's field CAD: 15° HDPE ramps up to a 16.5 cm crest. Before, a part hidden under the ramp made a false 4 cm step halfway up, where a robot could catch and stall; that step is gone.",
+   "Robots now leave the ground when they go over a BUMP fast. At full speed a robot flies off the crest for about a quarter of a second and lands on the far ramp; driven slowly it rolls over without hopping.",
+   "The polycarbonate panels on the field and driver stations no longer show grey and white wedges. They used to be drawn from both sides with smoothed shading, which looked like a strange striped texture over the stands.",
+   "The empty stands seen from the driver station have real riser panels and separate seats instead of flat slabs with glowing blue stripes.",
+   "Crash recovery is sturdier: the note that a match was running is kept in two places, so an interrupted match is still offered back if one of them is lost."
+  ]
+ },
+ {
   "date": "2026-12-16",
   "title": "Sturdier physics, fewer things to draw",
   "items": [
