@@ -41,4 +41,4 @@ for(const r of R.runs){const tag=ROB+' '+JSON.stringify(r);if(!r.crossed)fails.p
 console.log(ROB,JSON.stringify(R.prof));console.log(ROB,'runs',R.runs.length,'slowest',Math.max(...R.runs.map(r=>r.s)),'s',JSON.stringify(R.runs.slice().sort((a,b)=>b.s-a.s).slice(0,3)),'full-speed flights',JSON.stringify(R.runs.filter(r=>r.k===1&&r.th===0).map(r=>[r.airS,r.maxZcm,r.landX])));
 if(errs.length)fails.push(ROB+' page errors '+errs.join(' | '));await page.close();}
 await browser.close();
-console.log(fails.length?'FAIL '+fails.join('\n'):'PASS bumps: 15 degree ramps from the CAD, every crossing gets over, flies off the crest at full speed only');process.exit(fails.length?1:0);
+console.log(fails.length?'FAIL '+fails.join('\n'):'PASS bumps: 15 degree ramps from the CAD, every crossing gets over, flies off the crest at full speed only ERRORS []');process.exit(fails.length?1:0);
