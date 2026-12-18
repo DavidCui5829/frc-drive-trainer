@@ -1578,16 +1578,18 @@ function terrainDense(b){const tp=terrainPoints(b),C=TERRAIN_POINTS.get(b);if(C.
   edge(b.hx,b.hy,bb);edge(fh,fv,bb);if(Math.abs(be-bb)>1e-4)edge(fh,fv,be);
   const g=8;for(let q=1;q<g;q++)for(let r=1;r<g;r++)d.push(-fh+2*fh*q/g,-fv+2*fv*r/g,be);
   return C.dense=new Float64Array(d);}
+/* tan from the exact sin and cos (src/sim_math.js): the browser's own Math.tan can differ between versions, and room physics must not */
+const tanX=x=>x?Math.sin(x)/Math.cos(x):0;
 /* floor height minus point height under every dense point, for the robot's x, y, heading (into out) */
 function terrainDenseH(b,out){const D=terrainDense(b),m=D.length/3,c=Math.cos(b.th),s=Math.sin(b.th);if(!out||out.length!==m)out=new Float64Array(m);
   for(let i=0;i<m;i++){const u=D[3*i],v=D[3*i+1];out[i]=bumpAt(b.x+u*c-v*s,b.y+u*s+v*c)-D[3*i+2];}return out;}
-function terrainClearZ(b,dh,pitch,roll){const D=terrainDense(b),ta=Math.tan(pitch||0),tr=Math.tan(roll||0);let z=-1e9;
+function terrainClearZ(b,dh,pitch,roll){const D=terrainDense(b),ta=tanX(pitch),tr=tanX(roll);let z=-1e9;
   for(let i=0,m=dh.length;i<m;i++){const h=dh[i]-ta*D[3*i]-tr*D[3*i+1];if(h>z)z=h;}return z;}
 /* any raised floor (bump, game floor) under or near the robot; the map's tile maxima make the usual answer (none) cheap */
 function terrainNearRaised(b){if(GM_H)return !GM.terrainNear||GM.terrainNear(b);if(!FMAP.ready)return false;const tiles=FMAP.bump.maxTiles,r=Math.hypot(b.hx,b.hy)+0.05;
   return !tiles||!fieldTilesClear(tiles,b.x-r,b.x+r,b.y-r,b.y+r,.0015,true);}
 /* on a flat floor the lowest points of a tilted robot are corners or wheels: the support points are enough */
-function terrainFlatZ(b,pitch,roll){if(!pitch&&!roll)return 0;const ta=Math.tan(pitch||0),tr=Math.tan(roll||0);let z=0;for(const p of terrainPoints(b)){const h=-p.c-ta*p.u-tr*p.v;if(h>z)z=h;}return z;}
+function terrainFlatZ(b,pitch,roll){if(!pitch&&!roll)return 0;const ta=tanX(pitch),tr=tanX(roll);let z=0;for(const p of terrainPoints(b)){const h=-p.c-ta*p.u-tr*p.v;if(h>z)z=h;}return z;}
 // Fully overwritten scratch buffers are not physics history. Keep them off the robot/state graph.
 const TERRAIN_POINTS=new WeakMap(),TERRAIN_SCRATCH=new WeakMap();   // terrainPoints' cache (see edgePoints), the solver's scratch
 // The centre can move within this patch, or turn through any heading, while every support point
