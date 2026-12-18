@@ -406,7 +406,8 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       cable([[0.03,0.75,0.25],[0.07,0.6,0.05],[0.12,0.4,0.006],[0.09,0.22,0.006],[0.14,0.18,0.02]],teal,0.0035);
       cable([[0.20,0.31,0.012],[0.25,0.27,0.004],[0.24,0.21,0.004],[0.18,0.18,0.02]],blk,0.0025);
       cable([[0.21,-0.37,0.012],[0.27,-0.30,0.004],[0.25,-0.22,0.004],[0.18,-0.18,0.02]],blk,0.0025);});}
-  linearize(G);{const v=new THREE.Vector3();mergeStatic(G,o=>o.getWorldPosition(v).x<0?'b':'r');}dsGroups.props=G;}
+  linearize(G);{const v=new THREE.Vector3();mergeStatic(G,o=>o.getWorldPosition(v).x<0?'b':'r');}
+  dsGroups.props=G;}
 // Draw calls, not triangles, cost the most on school laptops: the station props are ~200 small static meshes (one draw call each).
 // Meshes whose materials render identically are baked into one geometry per bucket (same look, same see-through cut, which works
 // per pixel from world position). Textured, transparent, instanced, mirrored and multi-material meshes are left as they are.
@@ -415,7 +416,11 @@ function mergeStatic(root,split=()=>''){root.updateMatrixWorld(true);const inv=n
   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh||o.isSkinnedMesh||Array.isArray(o.material)||o.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;
     for(let p=o;p;p=p.parent)if(!p.visible)return;const m=o.material,g=o.geometry;
     if(!m||m.transparent||mapped(m)||m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile||!g.attributes.position||!g.attributes.normal||g.morphAttributes.position||o.matrixWorld.determinant()<=0)return;
-    const key=[split(o),m.type,m.color?.getHex(),m.roughness,m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side,m.flatShading,m.opacity,m.toneMapped,m.vertexColors,m.wireframe,m.depthWrite,m.depthTest,m.fog,
+    /* colour goes into the vertices (2026-12-18, as the MoSim Lite devlog merges a robot's pieces): one draw per side for every plain
+       colour, where it was one per colour (13). Roughness and metalness only matter to a material with the full (PBR) shading:
+       these draw with the simple one (pbrOn: the field's own CAD only) */
+    const bake=!m.vertexColors&&!!m.color&&!m.userData.pbr;
+    const key=[split(o),m.type,bake?'v':m.color?.getHex(),bake?'':m.roughness,bake?'':m.metalness,m.emissive?.getHex(),m.emissiveIntensity,m.side,m.flatShading,m.opacity,m.toneMapped,m.vertexColors,m.wireframe,m.depthWrite,m.depthTest,m.fog,
       o.castShadow,o.receiveShadow,o.renderOrder,o.layers.mask,Object.keys(g.attributes).sort().join(),!!g.index].join('|');
     (buckets.get(key)||buckets.set(key,[]).get(key)).push(o);});
   let merged=0;
@@ -426,7 +431,11 @@ function mergeStatic(root,split=()=>''){root.updateMatrixWorld(true);const inv=n
     if(parts[0].index){const total=parts.reduce((s,p)=>s+p.index.count,0);vtx=parts.reduce((s,p)=>s+p.attributes.position.count,0);const idx=vtx>65535?new Uint32Array(total):new Uint16Array(total);let off=0,base=0;
       for(const p of parts){const ia=p.index;for(let i=0;i<ia.count;i++)idx[off+i]=ia.getX(i)+base;off+=ia.count;base+=p.attributes.position.count;}out.setIndex(new THREE.BufferAttribute(idx,1));}
     out.computeBoundingBox();out.computeBoundingSphere();
-    const first=list[0],mesh=new THREE.Mesh(out,first.material);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.name='merged';
+    const first=list[0];let material=first.material;
+    if(!material.vertexColors&&material.color&&!material.userData.pbr&&list.some(o=>!o.material.color.equals(material.color))){const col=new Float32Array(out.attributes.position.count*3);let off=0;
+      list.forEach((o,k)=>{const c=o.material.color,n=parts[k].attributes.position.count;for(let i=0;i<n;i++){col[off++]=c.r;col[off++]=c.g;col[off++]=c.b;}});
+      out.setAttribute('color',new THREE.BufferAttribute(col,3));material=material.clone();material.vertexColors=true;material.color.setRGB(1,1,1);}
+    const mesh=new THREE.Mesh(out,material);mesh.castShadow=first.castShadow;mesh.receiveShadow=first.receiveShadow;mesh.renderOrder=first.renderOrder;mesh.layers.mask=first.layers.mask;mesh.name='merged';
     root.add(mesh);for(const o of list)o.parent.remove(o);merged+=list.length-1;}
   return merged;}
 /* the field image in Elastic's field widget (the owner's 2026 field image): transparent field, each alliance's hub strip with its

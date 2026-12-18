@@ -515,6 +515,24 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-18 (later): bumper clearance, whole field CAD, fewer draw calls
+
+- **Clearance** (`terrainDense`/`terrainDenseH`/`terrainClearZ` in sim_src.html): bumper bottom (outer + inner edge) and frame
+  bottom sampled every 2 cm; the robot's height is the lowest at which none is below the floor for the tilt it HAS (tilt is
+  rate limited at 3.5 rad/s). `terrainAir(b,z0,zc)`: airborne only while the support plane falls away faster than gravity AND
+  nothing touches at the current tilt; the launch speed comes from the support plane (tz0), not the clearance (that jumps when
+  the tilt catches up and threw slow robots up). syncBotMesh never draws a robot below its clearance for the drawn (eased) tilt
+  (`terrainNearRaised` keeps that cheap off the bumps). bumpcross now checks penetration: physics <= 1.5 cm (floor read every
+  10 ms), drawn <= 0.5 cm. Measured worst before: 12.6 cm bumper, 10.5 cm frame.
+- **Field CAD holes**: build_field.mjs's batch clustering (simplifySloppy to 35 %) had cut 29-55 % out of the four DS shelves,
+  plus window, ramp plate, pipe and extrusion holes. Those parts are in DETAILED_PART now; field 90k -> 101k triangles, still 26
+  draws. `tests/fieldcoverage.test.mjs` checks all 868 parts over 30 cm (90 % of surface within 1 cm). Robot models
+  (build_robot.mjs) also use simplifySloppy (parts > 3000 tris, 50 %): not audited yet.
+- **Outpost face** stays polycarbonate (splitDSPlates skips the layout's outpost span).
+- **Draw calls** (MoSim Lite devlog, Chief Delphi 515773/353: merge pieces that never move relative to each other):
+  mergeNodeMeshes no longer splits by roughness/metalness (robots draw with Lambert: no visible difference, checked by pixel
+  diff); rebuilt.js mergeStatic bakes colour into vertices. Default free view 192 -> 134 draws (269 -> 179 with shadows).
+
 ## Done 2026-12-18: bump shape, airborne robots, glass, stands, flaky tests
 
 - **Bump map** (`assets/fieldmap.png`, B channel only): regenerated from `cad/field/rebuilt_2026_field_elements.glb`.

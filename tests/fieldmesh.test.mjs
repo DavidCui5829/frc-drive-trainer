@@ -135,5 +135,7 @@ const meshes = baked.getRoot().listMeshes();
 const triangles = meshes.flatMap(mesh => mesh.listPrimitives())
   .reduce((sum, p) => sum + p.getIndices().getCount() / 3, 0);
 assert.equal(meshes.length, 26, 'batch field meshes by material');
-assert.ok(triangles < 92000, `field geometry budget: ${triangles} triangles`);
+// 2026-12-18: 92k -> 105k. The shelves, extrusions, windows and ramp plates kept whole (they had holes: fieldcoverage.test.mjs)
+// are 101k, still 26 draw calls; a robot alone is ~300k.
+assert.ok(triangles < 105000, `field geometry budget: ${triangles} triangles`);
 console.log(`PASS REBUILT field profiles match CAD, ${meshes.length} batches, ${triangles} triangles`);

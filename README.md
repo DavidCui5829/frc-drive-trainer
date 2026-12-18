@@ -674,7 +674,9 @@ node build_field.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/a
 The exporter records fuel and AprilTag positions from the source CAD, then skips the carpet, seaming, scoring table and
 original welded perimeter. It classifies transparent panels and simplifies each physical part before batching by material.
 Trench arms and risers use a 1.5 mm error budget. The other protected details, including the bump skins, AprilTag mounts,
-hub side panels, guardrails, tower rungs, depot tubes, and driver-station tread plates, use 3 mm. The remaining parts
+hub side panels, guardrails, tower rungs, depot tubes, driver-station tread plates, the driver-station shelves, the
+perimeter's aluminium extrusions, end-station windows, rail glass, ramp plates and overhead pipes, use 3 mm and stay out of
+the batch clustering (it had cut holes in them; `tests/fieldcoverage.test.mjs` checks every part over 30 cm against the CAD). The remaining parts
 use 20 mm, with up to 48 mm for dense hardware, then get a 1 mm simplification pass in material groups.
 The hub vinyl has a 0.65 mm render offset to separate it from the adjacent metal. Meshopt compresses the field on a shared 16-bit position grid.
 The optional trailing arguments are target triangle ratio, simplification error in metres, and minimum part size in metres

@@ -1,8 +1,13 @@
 [
  {
   "date": "2026-12-18",
-  "title": "Bumps match the real field, clearer glass",
+  "title": "Bumps match the real field, clearer glass, complete driver stations",
   "items": [
+   "Bumpers no longer sink into the BUMP. The robot's height is now worked out for the tilt it actually has, against its whole bumper and frame bottom (every 2 cm), not a few points 15 to 30 cm apart. Before, a bumper could go up to 12 cm into a ramp while the robot was still tipping onto it or landing tail first after a jump; now it is at most about 1 cm, and none as drawn.",
+   "A robot flying off a BUMP now lands when any part of it touches the far ramp (usually its tail, since it leaves the crest nose up), and a slow robot is no longer thrown into the air when it tips over the crest.",
+   "The driver station shelves are whole again. Making the field lighter last month had cut holes in them, so at some stations the laptop, controllers and e-stop stood on air. The window frames, uprights and glass that lost pieces the same way are whole too, and a new check compares every part of the field with FIRST's CAD.",
+   "The outpost's face (the human player's wall with the AprilTags) is clear polycarbonate like the rest of the field barrier, not diamond plate.",
+   "Fewer draw calls: each moving part of a robot is now one mesh instead of one per finish (5829 went from 120 meshes to 55), and the driver station props are one mesh per side. The picture is the same; the default view draws 134 times a frame instead of 192.",
    "The BUMPs now have the real shape from FIRST's field CAD: 15° HDPE ramps up to a 16.5 cm crest. Before, a part hidden under the ramp made a false 4 cm step halfway up, where a robot could catch and stall; that step is gone.",
    "Robots now leave the ground when they go over a BUMP fast. At full speed a robot flies off the crest for about a quarter of a second and lands on the far ramp; driven slowly it rolls over without hopping.",
    "The polycarbonate panels on the field and driver stations no longer show grey and white wedges. They used to be drawn from both sides with smoothed shading, which looked like a strange striped texture over the stands.",
