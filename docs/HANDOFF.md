@@ -515,6 +515,22 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-19: MoSim merge on every robot path; hidden-part removal measured and not shipped
+- Imported robots (draft:/comm:/room:) all load through `prepRobotModel`, so the 2026-12-18 `mergeNodeMeshes` change already
+  covers them and every future import, in each player's browser, with nothing re-imported. Measured on the real 9128 import
+  (tests/robot9128.mjs flow): 89 meshes, 303,108 triangles -> 6 meshes (one per moving part + bumper); the merge takes
+  47-74 ms once at load (SwiftShader). The stored GLB keeps one node per colour on purpose: the editor reads them back
+  (`riColor`, clear-colour choice), so the merge stays at load, not in `robot_processing.mjs`.
+- The MK5n swerve base (`robotUsesCad`: robots built without a CAD model) never merged: `prepCadBase` = `prepCad` +
+  `mergeNodeMeshes` at both `mk5n_base` loads, and `addElectronics` builds + merges the static electronics once per frame
+  size (`ELEC` cache) and clones it (each copy gets its own blinking signal-light lens material; the lens is transparent, so it
+  is never merged). Player robot 162 -> 42 meshes; draw calls 225 -> 153 (350 -> 223 with shadows); main-pass triangles
+  unchanged (256,462); robot pixels identical. `rebuildRobots` median 25.1 -> 7.4 ms. Test: tests/robotmerge.mjs (fails on the
+  old build: chassis 24 meshes).
+- Hidden-detail removal for imports (the other MoSim idea), measured on 9128 and NOT shipped: ray casting (64 directions,
+  own rigid part only) finds 26% of triangles unseen but takes 8 minutes; a safe outside-air voxel flood fill (4 mm) finds
+  only 6% and takes 3.7 s per robot (a load freeze). Neither pays.
+
 ## Done 2026-12-18 (latest): robot model audit
 
 - `AUDIT=<json>` on build_robot.mjs (pipeline/robot_audit.mjs): coverage of every connected CAD piece over 3 cm after

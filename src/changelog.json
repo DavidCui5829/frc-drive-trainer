@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-19",
+  "title": "Lighter robots built without CAD, and every imported robot",
+  "items": [
+   "Robots built in the Robot Builder without their own CAD (the MK5n swerve base) now draw their frame, each swerve module and each wheel as one piece, and the battery, breaker, wiring and other electronics as two: 162 pieces became 42, so a frame needs about a third fewer draw calls (225 to 153). They look exactly the same.",
+   "Imported robots, your own and community ones, already load this way on every computer: the real 9128 import draws as 6 pieces instead of 89. New imports get it automatically, so nothing has to be re-imported.",
+   "Changing robots is quicker too: the electronics are built once and reused (rebuilding the robot went from about 25 to 7 milliseconds in our test)."
+  ]
+ },
+ {
   "date": "2026-12-18",
   "title": "Bumps match the real field, clearer glass, complete driver stations",
   "items": [

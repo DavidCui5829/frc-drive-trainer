@@ -24,6 +24,7 @@ run tests/bumpshake.mjs "$D"
 run tests/bumpcross.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995
+run tests/robotmerge.mjs "$D"
 unit tests/fuelphysics.test.mjs || fail=1
 unit tests/physicsedge.test.mjs || fail=1
 run tests/physicsfuzz.mjs "$D"

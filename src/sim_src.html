@@ -5946,8 +5946,14 @@ function eTex(){if(ETEX)return ETEX;ETEX={
   pigeon:topTex(0.048,0.041,(g,W,H)=>{g.fillStyle='#1a1b1d';g.fillRect(0,0,W,H);g.fillStyle='#eee';g.textAlign='center';g.font=`700 ${W*0.15|0}px Arial`;g.fillText('PIGEON',W/2,H*0.42);g.fillText('2.0',W/2,H*0.6);g.fillStyle='#2ecc71';g.beginPath();g.arc(W*0.82,H*0.16,W*0.06,0,TAU);g.fill();g.fillStyle='#e8c020';g.fillRect(W*0.1,H*0.85,W*0.15,H*0.08);g.fillStyle='#2ea44f';g.fillRect(W*0.3,H*0.85,W*0.15,H*0.08);}),
 };return ETEX;}
 /* electronics on the belly pan: y0 = pan top, yF = frame-tube top, fh = frame half width. (x fwd, left, height above pan) */
-function addElectronics(grp,y0,yF,fh){
-  const T=new THREE.Group();grp.add(T);const tx=eTex();
+/* the parts never move: built and merged once per frame size (one mesh per finish), then copied into each rebuilt robot;
+   each copy gets its own signal-light lens material (it blinks with that robot) */
+const ELEC=new Map();
+function addElectronics(grp,y0,yF,fh){const k=[y0,yF,fh].join('|');let C=ELEC.get(k);
+  if(!C){C=new THREE.Group();buildElectronics(C,y0,yF,fh);window.__mergeE=mergeNodeMeshes(C);ELEC.set(k,C);}
+  const T=C.clone(true);T.traverse(o=>{if(o.isMesh&&o.material===C._rsl)grp.userData.rsl=o.material=o.material.clone();});grp.add(T);return T;}
+function buildElectronics(T,y0,yF,fh){
+  const tx=eTex();
   const V=(x,l,h)=>new THREE.Vector3(x,y0+h,-l);
   const std=(c,r=0.55,m=0.1)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
   const blk=std(0x1b1c1e,0.6),gry=std(0xbfc4c8,0.5,0.2),brass=std(0xc9a24a,0.35,0.7);
@@ -5995,8 +6001,7 @@ function addElectronics(grp,y0,yF,fh){
   const rbody=new THREE.Mesh(new THREE.BoxGeometry(0.045,0.012,0.062),blk);rbody.position.set(xr,yF+0.031,-lr);T.add(rbody);
   const lensM=new THREE.MeshStandardMaterial({color:0xff7a1a,emissive:0xff5a00,emissiveIntensity:1.2,roughness:0.3,transparent:true,opacity:0.92});
   const lens=new THREE.Mesh(new THREE.BoxGeometry(0.04,0.03,0.056),lensM);lens.position.set(xr,yF+0.052,-lr);lens.castShadow=true;T.add(lens);
-  grp.userData.rsl=lensM;
-  return T;
+  T._rsl=lensM;   /* (not userData: a copy would serialise it) */
 }
 let CAD=null;
 function buildRobotMesh(bot,colorMat,label){
@@ -6058,8 +6063,11 @@ function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o
   if(m&&m.name==='plywood'){o.material=new THREE.MeshStandardMaterial({map:plyTex,roughness:0.85});return;}
   if(/^wheel_\d/.test(o.name)){const tread=m&&m.color&&m.color.r>0.9;o.material=new THREE.MeshStandardMaterial({color:tread?0x26282a:0x44474b,roughness:tread?0.9:0.6});return;}
   if(m&&m.color){const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.85?0.45:0.15;m.roughness=lum>0.85?0.42:0.55;}});}
+/* the MK5n swerve base (robots built in the editor without a CAD model): one mesh per part that moves on its own (frame,
+   each module's turret, each wheel), as every other robot (mergeNodeMeshes, 2026-12-19); its 53 pieces were 53 draw calls */
+function prepCadBase(root){prepCad(root);window.__mergeC=mergeNodeMeshes(root);return root;}
 function loadCad(){if(!robotUsesCad(RP))return;   // (the same once-only load as the previews: one parse)
-  pvOnce('cad',()=>!!CAD,(ok,no)=>loadGLB('mk5n_base',g=>{CAD=g.scene;prepCad(CAD);rebuildRobots();window.__cadLoaded=true;ok();},no));}
+  pvOnce('cad',()=>!!CAD,(ok,no)=>loadGLB('mk5n_base',g=>{CAD=prepCadBase(g.scene);rebuildRobots();window.__cadLoaded=true;ok();},no));}
 function rebuildRobots(){
   if(playerMesh)scene.remove(playerMesh);if(defenderMesh)scene.remove(defenderMesh);
   sizeBot(player);sizeBot(defender);
@@ -6845,7 +6853,7 @@ function pvMods(){return pvOnce('mods',()=>!!MODS3D,(ok,no)=>loadGLB('mk5n_mods'
 function pvLoad(k){const P=ROBOTS[k];if(ROBOT3D&&!PV.models[RP.model])PV.models[RP.model]=ROBOT3D;if(CAD&&!PV.cad)PV.cad=CAD;
   const mods=pvMods();if(!P)return mods;let model;
   if(P._community&&window.commModel)model=commModel(k).then(()=>true,()=>false);
-  else if(robotUsesCad(P))model=pvOnce('cad',()=>!!(PV.cad||CAD),(ok,no)=>loadGLB('mk5n_base',g=>{PV.cad=g.scene;prepCad(PV.cad);ok();},no));
+  else if(robotUsesCad(P))model=pvOnce('cad',()=>!!(PV.cad||CAD),(ok,no)=>loadGLB('mk5n_base',g=>{PV.cad=prepCadBase(g.scene);ok();},no));
   else model=pvOnce(P.model,()=>!!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)),(ok,no)=>loadRobotGLB(P.model,g=>{PV.models[P.model]=prepRobotModel(g.scene,P.model);ok();},no));
   return Promise.all([mods,model]).then(([a,b])=>a&&b);}
 function pvLoadAll(){for(const k of ROSTER)pvLoad(k);}
