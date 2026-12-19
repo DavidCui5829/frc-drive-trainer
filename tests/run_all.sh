@@ -22,6 +22,8 @@ unit tests/fuelgrid.test.mjs || fail=1
 run tests/simpleshading.mjs "$D"
 run tests/bumpshake.mjs "$D"
 run tests/bumpcross.mjs "$D"
+run tests/edgefuzz.mjs "$D"
+run tests/commparts.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995
 run tests/robotmerge.mjs "$D"

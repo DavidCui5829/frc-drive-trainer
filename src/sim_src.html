@@ -1331,7 +1331,12 @@ function loadFieldMap(src,done){
   const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
     let peak=0;
-    for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;peak=Math.max(peak,FMAP.bump[p]);}
+    for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;
+      /* a cell whose obstacle starts within 4 cm of its floor is a wall, not floor (2026-12-19): the map baked wall tops and edges
+         there (up to 16.5 cm at the hub, 13 cm along the trench), and a bumper touching the wall read them as a step and was lifted.
+         The wall itself is the collision map's job; under it there is no floor to stand on */
+      if(FMAP.bump[p]>0&&FMAP.minz[p]<FMAP.bump[p]*1000+40)FMAP.bump[p]=0;
+      peak=Math.max(peak,FMAP.bump[p]);}
     FMAP.bumpPeak=peak;FMAP.bump.maxTiles=fieldTiles(FMAP.bump,true);
     FMAP.ready=true;rebuildSDFs();if(done)done();};
   // a stalled download is given up after 20 s and tried again (up to 4 times), so a slow link can never leave the
@@ -1494,6 +1499,7 @@ function fieldWallSpan(map,x,y,z0,z1,d){
   const edge=Math.max(0,d),nx=gx/length,ny=gy/length,half=FMAP.RES*.5;
   return overlaps(x-nx*(edge+half),y-ny*(edge+half))||overlaps(x-nx*(edge+2*half),y-ny*(edge+2*half));
 }
+const SDF_DEEP=0.015;   /* continuous collision: a contact this far past its give is deeper than a step can go (collideBotSDF) */
 function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(FMAP.sdfP.h-bodyHeight())>1e-4)FMAP.sdfP=buildSDF(bodyHeight());   // an import's body height measured from its CAD after its map was built
   const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
@@ -1524,6 +1530,26 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(
   if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd,0]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH,0]);}}
   if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[5]!=null?'wall':'edge']);
+  /* Continuous collision (2026-12-19), as Box2D's time of impact and PhysX's CCD: no robot goes deeper into a wall than one step can
+     take it. The push-out below moves each point to the nearest free cell of the map, which for a thin block (the 28 cm trench arch
+     over the bump's end: 5829 fits under its middle, not its ends) is often sideways: the robot crept in along its path while being
+     shoved left and right 2-11 cm a step (jitter, and the 9128 flight). A robot whose contacts are suddenly deeper than a step's
+     travel plus the bumper's give (1.5 cm past it; a step moves at most ~2 mm) goes back to where it last touched lightly (at most
+     5 cm away; a driver pushing on keeps it there) and loses its speed into the wall. A contact that is deep without any motion (its
+     map changed: a hood raised, an import's height measured) keeps the push-out. */
+  let deep=0;for(let i=0;i<pen.length;i++)if(pen[i][3]!==FMAP.sdfTr&&pen[i][0]<deep)deep=pen[i][0];
+  /* and the test both ways, as a convex-shape collision is: the outline alone misses a block narrower than the robot that is
+     inside its footprint (the arch's end with the robot's middle under it); its outline points, on both sides, then slid it
+     2.5 mm a step back and forth across the block. A wall cell under the footprint (inside the frame, an 8 cm grid at the
+     body's height, as the outline is) is a contact deeper than any step: the robot keeps its last clear place */
+  if(deep>=-SDF_DEEP){const fx=(b.frameHX||b.hx-0.08)-0.02,fy=(b.frameHY||b.hy-0.08)-0.02,nu=Math.max(1,Math.round(2*fx/0.08)),nv=Math.max(1,Math.round(2*fy/0.08));
+    for(let i=0;i<=nu&&deep>=-SDF_DEEP;i++){const u=-fx+2*fx*i/nu;for(let j=0;j<=nv;j++){const v=-fy+2*fy*j/nv;if(sdfAt(sd,b.x+u*c-v*s,b.y+u*s+v*c)<0){deep=-1;break;}}}}
+  const sf=b.sdfSafe;
+  if(deep<-SDF_DEEP&&sf&&Math.hypot(b.x-sf[0],b.y-sf[1])<0.05&&(b.x!==sf[0]||b.y!==sf[1]||b.th!==sf[2])){
+    const dx=b.x-sf[0],dy=b.y-sf[1],dl=Math.hypot(dx,dy);b.x=sf[0];b.y=sf[1];if(b.th!==sf[2]){b.th=sf[2];b.w=0;}
+    if(dl>1e-9){const ux=dx/dl,uy=dy/dl,vn=b.vx*ux+b.vy*uy;if(vn>0){b.vx-=vn*ux;b.vy-=vn*uy;}}
+    b.fieldT=simTime;return;}
+  if(deep>=-SDF_DEEP){if(sf){sf[0]=b.x;sf[1]=b.y;sf[2]=b.th;sf[3]=simTime;}else b.sdfSafe=[b.x,b.y,b.th,simTime];}
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);if(pen[0][0]>=0)return;b.fieldT=simTime;
   // A face shares one impulse instead of independently kicking each corner. Apply that impulse at the
   // centre of contact, but measure clearance at the deepest real sample after earlier corrections.
@@ -1629,14 +1655,26 @@ function terrainTriangle(tp,cache,i,j,k){
    down with the far ramp. Now it keeps its own vertical speed (tvz): the ramp lifts it, and where the ground falls away
    faster than gravity pulls it down it flies (no wheel load, no traction, its tilt held) until it lands. At 4.4 m/s that
    is about 0.3 s and 1.3 m. Driven slowly over the crest it stays down (it only lifts a few mm). */
-function terrainAir(b,z0,zc){const dt=clamp(simTime-(b.tzT??simTime),0,0.05),z=b.tz||0,vz=b.tvz||0;b.tzT=simTime;
+/* Steps give height, not speed (2026-12-19). The speed it left with was how fast the support height rose between two solves
+   (10 ms): the depot's 2.9 cm rim, crossed at speed, rose 2.9 cm in one solve and threw the robot up at 2.9 m/s (40 cm high);
+   floor heights read inside walls did the same at the trench and hub. A rigid-body engine (PhysX's depenetration, Bullet's split
+   impulse) moves a body out of a step without giving it that speed. vs (terrainSupportRate) is the support's vertical speed from
+   each support point's own path: the floor's rise under it over the last solve, where that is a surface it can drive on (up to 20
+   degrees; the bump's ramps are 15), weighted by the load it carries; a point that crossed a step adds height, not speed. On the
+   bump this is the same speed as before (the ramp lifts it, and it flies off the crest at full speed). */
+const STEP_SLOPE=0.364;
+function terrainSupportRate(b,pts,wx,wy,dt){if(!(dt>0))return 0;let r=0;
+  for(const [q,l] of pts){const x=wx[q],y=wy[q],vx=b.vx-(b.w||0)*(y-b.y),vy=b.vy+(b.w||0)*(x-b.x),rise=bumpAt(x,y)-bumpAt(x-vx*dt,y-vy*dt);
+    if(Math.abs(rise)<=STEP_SLOPE*Math.hypot(vx,vy)*dt+0.0005)r+=l*rise/dt;}
+  return r;}
+function terrainAir(b,z0,zc,vs=0){const dt=clamp(simTime-(b.tzT??simTime),0,0.05),z=b.tz||0,vz=b.tvz||0;b.tzT=simTime;
   if(!(dt>0)){b.tvz=0;b.air=0;b.tz0=z0;return false;}
   const zb=z+vz*dt-0.5*GRAV*dt*dt;
   /* in the air while the support plane falls away faster than gravity and no part of the robot touches the floor at the tilt it has
      (zc, terrainClearZ). The speed it leaves with is the support plane's, not the clearance's: that one jumps when the tilt catches
      up with a new support and would throw a slow robot into the air (2026-12-18) */
   if(zb>z0+0.002&&zb>zc+0.002){b.tz=zb;b.tvz=vz-GRAV*dt;b.air=1;b.N=[0,0,0,0];b.bodyN=0;b.bodyPts=null;b.slopeFx=0;b.slopeFy=0;b.tiltT=simTime;return true;}
-  b.tvz=b.air||b.tz0==null?0:clamp((z0-b.tz0)/dt,-3,3);b.tz0=z0;b.air=0;return false;}
+  b.tvz=b.air?0:clamp(vs,-3,3);b.tz0=z0;b.air=0;return false;}
 function terrainSolve(b){
   const flat=()=>{if(terrainAir(b,0,terrainFlatZ(b,b.pitch,b.roll)))return;const dtT=clamp(simTime-(b.tiltT??simTime),0,0.05),mx=3.5*dtT;b.tiltT=simTime;   /* tilt eases back after a landing */
     b.N=null;b.pitch=b.pitch&&dtT>0?b.pitch-clamp(b.pitch,-mx,mx):0;b.roll=b.roll&&dtT>0?b.roll-clamp(b.roll,-mx,mx):0;b.tz=terrainFlatZ(b,b.pitch,b.roll);b.slopeFx=0;b.slopeFy=0;b.bodyN=0;b.bodyPts=null;};
@@ -1689,7 +1727,7 @@ function terrainSolve(b){
       if(l1>-0.03&&l2>-0.03&&l3>-0.03){const val=l1*H[pi]+l2*H[pj]+l3*H[pk];const pl=planeOf(pi,pj,pk);if(val>best-0.003&&feas(val,pl[0],pl[1]-0)||val>best-0.003&&feas(best,pl[0],pl[1])){bt=[pi,pj,pk,Math.max(0,l1),Math.max(0,l2),Math.max(0,l3)];best=Math.max(best,val);a=pl[0];bb=pl[1];}}}}}
   b.suppT=[bt[0],bt[1],bt[2]];
   const [i,j,k,l1,l2,l3]=bt;
-  const z0=best,dh=scratch.dh=terrainDenseH(b,scratch.dh);if(terrainAir(b,z0,terrainClearZ(b,dh,b.pitch,b.roll)))return;const mg=b.m*GRAV;const lam=scratch.lam;lam.fill(0);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
+  const z0=best,dh=scratch.dh=terrainDenseH(b,scratch.dh),vs=terrainSupportRate(b,[[i,l1],[j,l2],[k,l3]],wx,wy,clamp(simTime-(b.tzT??simTime),0,0.05));if(terrainAir(b,z0,terrainClearZ(b,dh,b.pitch,b.roll),vs))return;const mg=b.m*GRAV;const lam=scratch.lam;lam.fill(0);lam[i]+=l1;lam[j]+=l2;lam[k]+=l3;
   // every wheel touching the plane (within 3 mm) shares the load when no body point is in contact
   const wheelsIn=[],bodyIn=[i,j,k].filter(q=>tp[q].w<0&&lam[q]>0.02);
   for(let q=0;q<4;q++){const gap=z0+a*tp[q].u+bb*tp[q].v-H[q];if(gap<0.003)wheelsIn.push(q);}
@@ -2450,14 +2488,20 @@ function hopAdd(o,ly){const H=RP.hop;if(!H||RS.hb.length>=RP.cap)return false;o.
   const spot=hopSpot(ly);if(!spot)return false;
   o.st='held';o.own=RS;o.hx=spot[0];o.hy=spot[1];o.hz=spot[2];o.hvx=E.vx*0.6;o.hvy=(simRandom()-0.5)*0.4;o.hvz=spot[2]>E.z?0:E.vz;RS.hb.push(o);heldSync();return true;}
 // where a fuel handed in by the intake goes: the entry spot, or over the pile toward the back; null when the hopper is full
+/* Fuel is never born deep inside a robot part (2026-12-19): every spot a new ball is placed at, the intake's hand-off included,
+   is checked against the import's part fields. 2910's hand-off spot sat on its chassis plate, so new fuel started centred on it
+   with no clear side to leave by. The hand-off may touch a part (its centre at least 0.6 of a radius out, where the contact
+   still knows which side it is on and pushes it out): 9128's spots next to its cage are real room (requiring full clearance
+   there cut its fill from 85 to 76). The deeper search keeps full clearance. Robots without CAD have no part fields and pass. */
+function cadFuelClear(x,y,z,m=BALL_R+0.004){if(!cadWalls())return true;for(const c of RS.cadHopper)if(shooterFuelDistance(c,x,y,z)<m)return false;return true;}
 function hopSpot(ly){const H=RP.hop,E=H.entry,R=BALL_R;
   const y0=clamp(ly||0,H.y0+R+0.01,H.y1-R-0.01),zt=H.top-R-0.01,f=hopFront();let spot=null;
   // the rollers hand the fuel in at the front; if that spot is taken it gets thrown over the pile toward the back
   const zs=[E.z,zt];if(tentGeo())zs.push(zt+0.02,zt+0.04,zt+0.06);else if(netZone()||RP.openTop)zs.push(zt+0.08,zt+0.16,zt+0.24);   // under a flopper's nets: up to the flopper itself   // an open top heaps too (and the heap can spill)
-  outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)){spot=[x,y,z];break outer;}}
+  outer:for(const z of zs)for(let x=f+E.dx;x>=H.x0+R;x-=0.05)for(const dy of [0,0.1,-0.1,0.2,-0.2]){const y=clamp(y0+dy,H.y0+R+0.01,H.y1-R-0.01);if(x>=storageRear(y,z)&&shooterFuelClear(x,y,z)&&z<=hopCeil(x,y)+1e-6&&hopFree(x,y,z)&&cadFuelClear(x,y,z,BALL_R*0.6)){spot=[x,y,z];break outer;}}
   /* an import full along the intake's row from the top: the fuel settles into the free space further in and down (the hopper
      around and under a turret, 6995: it held 66 of the ~120 its CAD has room for). Checked against its CAD and the pile */
-  if(!spot&&cadWalls())deep:for(let z=zt-0.075;z>=H.floor-0.1;z-=0.05)for(let x=f-R;x>=H.x0+R;x-=0.05)for(let y=H.y0+R+0.01;y<=H.y1-R-0.01;y+=0.05){if(z<hopFloor(x)+R||x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!hopFree(x,y,z)||RS.cadHopper.some(c=>shooterFuelDistance(c,x,y,z)<R+0.004))continue;spot=[x,y,z];break deep;}
+  if(!spot&&cadWalls())deep:for(let z=zt-0.075;z>=H.floor-0.1;z-=0.05)for(let x=f-R;x>=H.x0+R;x-=0.05)for(let y=H.y0+R+0.01;y<=H.y1-R-0.01;y+=0.05){if(z<hopFloor(x)+R||x<storageRear(y,z)||!shooterFuelClear(x,y,z)||!hopFree(x,y,z)||!cadFuelClear(x,y,z))continue;spot=[x,y,z];break deep;}
   return spot;}
 // fuel carried: in the hopper and staged in the shooter tower
 function heldSync(){let n=RS.hb.length;if(RS.feedQ)for(const o of RS.feedQ)if(o.staged)n++;RS.held=n;}
@@ -2642,7 +2686,12 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   if(H.blocks)for(const B of H.blocks)hopBox(o,B);
   // pressed against the net (or roof): it grips the fuel too. The clamp only stopped the upward part, so the pile
   // under a domed net kept sliding its top layer sideways (1706: 5 cm/s with nothing happening)
-  {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(o.hvz>0)o.hvz=0;o.hvx*=0.9;o.hvy*=0.9;o._nc=(o._nc||0)+1;}}}
+  /* An import's roof is its measured top, a box; its parts are the real shape. The roof does not push a fuel more than 0.6 of
+     a radius into a part (2026-12-19): under 6995's turret and top truss it held a fuel down into the part, the part pushed it
+     back up, every step, so it stayed 3-7 cm in. It still stops the fuel rising. */
+  {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){const z0=o.hz;o.hz=cz;if(cadWalls()&&cadPartDepth(o)>BALL_R*0.4){o.hz=z0;if(cadPartDepth(o)>BALL_R*0.4)o.hz=cz;}   /* deep at the roof, not where it was: it stays */if(o.hvz>0)o.hvz=0;o.hvx*=0.9;o.hvy*=0.9;o._nc=(o._nc||0)+1;}}}
+/* how far a stored fuel is into the nearest of the robot's parts (0 when clear): its radius less its distance */
+function cadPartDepth(o){let d=1;for(const c of RS.cadHopper)d=Math.min(d,shooterFuelDistance(c,o.hx,o.hy,o.hz));if(RS.cadShooters)for(const c of RS.cadShooters)d=Math.min(d,shooterFuelDistance(c,o.hx,o.hy,o.hz));return Math.max(0,BALL_R-d);}
 // Imported mechanism bounds follow the rendered CAD for compound robot collisions and the deployed intake outline.
 // Fields are shared; transforms belong to each driver and use the same rest -> current pose as rendering.
 // surface points of a CAD field (its zero-distance cells), at most ~4000, cached on the field
@@ -2705,8 +2754,31 @@ function cadFuelPose(){const imp=RP._interior||(!RP._partF&&ROBOT3D&&ROBOT3D._ri
 // This boundary is sampled once from the CAD; feed selection uses its hopper-facing entrance too.
 function shooterFuelDistance(c,x,y,z){const e=c.q.elements;return RobotInterior.distance(c.F,e[0]*x+e[4]*z-e[8]*y+e[12],e[1]*x+e[5]*z-e[9]*y+e[13],e[2]*x+e[6]*z-e[10]*y+e[14]);}
 function shooterFuelClear(x,y,z){if(!RP._interior||!RS.cadShooters?.length)return true;for(const c of RS.cadShooters)if(shooterFuelDistance(c,x,y,z)<BALL_R-.003)return false;return true;}
-function shooterFuelContact(o){if(!RP._interior||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;const h=.01;
-  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;const pen=R-d;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const v=cadIntakeVelocity(c,o.hx,o.hy,o.hz,RS,RP,CAD_VELOCITY),vn=(o.hvx-v.x)*nx+(o.hvy-v.y)*ny+(o.hvz-v.z)*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
+/* How a fuel leaves a robot part it overlaps (stored fuel, fuel in a shooter's path): along the part's field gradient by its
+   overlap, returned as [nx, ny, nz, depth] in the robot frame, or null.
+   Persistent contact normals (2026-12-19). The field is the distance to the nearest surface, not which side of it the fuel is
+   on, so a fuel the pile pushed past the middle of a thin part (a truss member, a plate, a top bar) was pushed on out through
+   it, and one centred on a surface had no direction and stayed in it (6995's stored fuel 3-4.6 cm into its truss while it
+   turned; 9128: three fuel 7 cm into its frame for good). As Box2D's and PhysX's contact manifolds do, each fuel keeps the
+   normal of each part it touches (o._cn[part]: robot frame, refreshed every step it touches the part while its centre is
+   more than 0.6 of a radius out). Deeper than that, the kept normal says which side it belongs on: where the gradient points
+   the other way it crossed, and goes back (its distance plus its radius); with no gradient it goes along the kept normal. The
+   normal is per part, so a part that moves (a slide pulling back, a turret turning) keeps it; it stays current while the fuel
+   touches the part, and one older than 0.05 s is not used. A crossing also needs the fuel to have gone against the kept normal past the surface (from where it was kept, by more
+   than its distance then): a part has several faces, and a fuel that touched one (Mirage's slide, its rear edge) and was then
+   pressed into another (its front plate) has not crossed anything; flipping that push threw 9 of Mirage's fuel out the front. */
+const CAD_PUSH=[0,0,0,0],CN_AGE=0.05;
+function cadFuelPush(c,o,d,R){const h=.01,key=c.F.name;
+  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz),pen=R-d;
+  const K=o._cn||(o._cn={});let k=K[key];
+  if(d>=R*0.6){if(n<1e-8)return null;nx/=n;ny/=n;nz/=n;if(!k)k=K[key]=[0,0,0,0,0,0,0,0];k[0]=nx;k[1]=ny;k[2]=nz;k[3]=simTime;k[4]=o.hx;k[5]=o.hy;k[6]=o.hz;k[7]=d;}
+  else{if(k&&(simTime-k[3]>CN_AGE||(k[4]-o.hx)*k[0]+(k[5]-o.hy)*k[1]+(k[6]-o.hz)*k[2]<k[7]))k=null;   /* stale, or not gone past the surface it was kept at */
+    if(n<1e-8){if(!k)return null;nx=k[0];ny=k[1];nz=k[2];}
+    else{nx/=n;ny/=n;nz/=n;if(k&&nx*k[0]+ny*k[1]+nz*k[2]<0){nx=-nx;ny=-ny;nz=-nz;pen=R+d;}}
+    if(K[key]&&simTime-K[key][3]<=CN_AGE)K[key][3]=simTime;}   /* still touching: the kept contact stays current */
+  CAD_PUSH[0]=nx;CAD_PUSH[1]=ny;CAD_PUSH[2]=nz;CAD_PUSH[3]=pen;return CAD_PUSH;}
+function shooterFuelContact(o){if(!RP._interior||!RS.cadShooters?.length||o.bag)return;for(const c of RS.cadShooters){const d=shooterFuelDistance(c,o.hx,o.hy,o.hz),R=BALL_R-.002;if(d>=R)continue;
+  const N=cadFuelPush(c,o,d,R);if(!N)continue;const [nx,ny,nz,pen]=N;o.hx+=nx*pen;o.hy+=ny*pen;o.hz+=nz*pen;const v=cadIntakeVelocity(c,o.hx,o.hy,o.hz,RS,RP,CAD_VELOCITY),vn=(o.hvx-v.x)*nx+(o.hvy-v.y)*ny+(o.hvz-v.z)*nz;if(vn<0){o.hvx-=1.1*vn*nx;o.hvy-=1.1*vn*ny;o.hvz-=1.1*vn*nz;}}}
 /* every import: the inner faces of the hopper's solid side plates, mapped from its CAD (every 2 cm along the hopper and up it),
    from 12 cm inside the measured sides outward. Fuel is held inside them, so a plate that stands in from the measured
    hopper (9128's, 6-7 cm in at the front) never shows fuel through it; a cut-out or a cage opening has no face there and
@@ -2742,8 +2814,8 @@ function partHopper(){return !RP._interior&&!!RP._partF;}
 function hopperCADContact(o){const C=RS.cadHopper,imp=!!RP._interior;if(!(imp||RP._partF)||!C||!C.length||o.bag)return;   // imports, and built-in robots' parts (above)
   // in the shooter's ball path the CAD still collides (rollers, ramps, plates are solid) but fuel squeezes 2 cm, so it
   // fits through the gaps the feeder's rollers leave for it, as foam fuel does; it used to pass through them freely
-  const R=!imp?BALL_R-PART_SQUEEZE:inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.01:BALL_R+0.004;/* fuel keeps 4 mm off the CAD (it overlapped 2 mm and showed through 9128's cage), squeezes 1 cm in the shooter's rollers (2 cm before) */for(const c of C){if(!imp&&c.F.name==='comp_1')continue;const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;const h=.01;
-  let nx=shooterFuelDistance(c,o.hx+h,o.hy,o.hz)-shooterFuelDistance(c,o.hx-h,o.hy,o.hz),ny=shooterFuelDistance(c,o.hx,o.hy+h,o.hz)-shooterFuelDistance(c,o.hx,o.hy-h,o.hz),nz=shooterFuelDistance(c,o.hx,o.hy,o.hz+h)-shooterFuelDistance(c,o.hx,o.hy,o.hz-h),n=Math.hypot(nx,ny,nz);if(n<1e-8)continue;nx/=n;ny/=n;nz/=n;let pen=R-d;
+  const R=!imp?BALL_R-PART_SQUEEZE:inShooterPath(o.hy,o.hz)&&o.hx<storageRearCAD(o.hy,o.hz)+BALL_R?BALL_R-0.01:BALL_R+0.004;/* fuel keeps 4 mm off the CAD (it overlapped 2 mm and showed through 9128's cage), squeezes 1 cm in the shooter's rollers (2 cm before) */for(const c of C){if(!imp&&c.F.name==='comp_1')continue;const d=shooterFuelDistance(c,o.hx,o.hy,o.hz);if(d>=R)continue;
+  const N=cadFuelPush(c,o,d,R);if(!N)continue;let [nx,ny,nz,pen]=N;
     /* a side plate is a few mm thick: a fuel the pile has pushed past its middle was pushed on out through it (the distance
        to the nearest face points outward). Next to the hopper's sides, a contact pointing out of the hopper sends the fuel
        back in to the inner face instead (fuel showed through 9128's side plates) */

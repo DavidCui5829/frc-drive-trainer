@@ -515,6 +515,28 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-19 (later): robot launches at walls and the depot; fuel inside imported robots' parts
+
+- Launches (owner: 9128 "jumped 5 meters" at the trench; robots fly over the depot). Three causes, each fixed at the root:
+  the floor map had bump height inside walls (1,472 cells, up to 16.5 cm at the hub): `loadFieldMap` now clears floor under
+  any obstacle. `terrainSolve` took the launch speed from the support height's change, so a step (the depot rim, 2.9 cm) became
+  speed: `terrainSupportRate` takes each support point's own climb rate and a step gives height, not speed (STEP_SLOPE).
+  `collideBotSDF` had no continuous collision: it now keeps the last pose clear of every wall (`b.sdfSafe`, SDF_DEEP) and goes
+  back to it instead of pushing a robot that went deep out the far side (time of impact, as Box2D/PhysX CCD).
+- Fuel in parts (owner: 6995's fuel in its truss, polycarbonate, top bar). `cadFuelPush` is the one push-out for stored and
+  shooter-path fuel. It keeps a contact normal per fuel per part (`o._cn[part]`, as a contact manifold); a fuel deeper than
+  0.6 of a radius whose gradient points against the kept normal, and that really travelled past that surface, crossed and goes
+  back. The travel check matters: Mirage's slide is one part with several faces and flipping without it threw 9 fuel out of
+  its hopper (robotmirage caught it). `cadFuelClear` keeps `hopSpot` from placing new fuel centred in a part (2910's hand-off
+  spot was on its chassis plate; touching is allowed, or 9128's fill dropped from 85 to 76). The box roof (`hopCeil` clamp in
+  `hopWalls`) no longer holds a fuel down into a part (`cadPartDepth`): under 6995's turret and truss the two fought every step.
+- Tests: `tests/edgefuzz.mjs` (legal starts near every feature, wall slides, depot crossings, a shove) and
+  `tests/commparts.mjs` (6995, 9128, 2910 from the live site's public /api/robots, cached in the OS temp dir; SKIP offline).
+- Known: 6995 can keep one fuel 3.0 cm into its turret's underside while it spins with a full pile (0-433 of 220,000 samples
+  over 3 cm, run to run; at most 2 over 5 cm). A turret that stalls on fuel it cannot push would remove it; not done. Sliding
+  the CAD push along the roof instead was tried and made it worse (2,500 samples), so it was reverted. commparts results vary
+  between runs (import fields load asynchronously); its bounds have margin for that.
+
 ## Done 2026-12-19: MoSim merge on every robot path; hidden-part removal measured and not shipped
 - Imported robots (draft:/comm:/room:) all load through `prepRobotModel`, so the 2026-12-18 `mergeNodeMeshes` change already
   covers them and every future import, in each player's browser, with nothing re-imported. Measured on the real 9128 import

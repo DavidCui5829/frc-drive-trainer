@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-19",
+  "title": "No more robots thrown into the air, and fuel stays out of robot parts",
+  "items": [
+   "Driving fast along a wall or the trench no longer throws your robot up in the air. The floor map had raised floor hidden inside the walls; it is gone, and touching a wall gives the robot height only, never upward speed.",
+   "Crossing the depot at full speed no longer launches the robot: its rim is a small step, so the robot steps up onto it the way a real robot does, instead of being launched (it flew up to 13 cm for 0.3 s before; now under 3 cm and back down at once).",
+   "A robot shoved hard into a wall can no longer end up inside it: if one move would put it in, it stays where it was last clear and stops moving into the wall, the way big physics engines catch fast objects.",
+   "Fuel in imported robots stays out of their parts. Fuel pushed past the middle of a thin bar or plate (6995's truss, polycarbonate and top bar) used to come out on the far side; now each fuel remembers which side of each part it was touching and goes back there. New fuel is never placed inside a part (2910's intake put it on its chassis plate), and the top of the hopper no longer holds fuel down into a turret or bar."
+  ]
+ },
+ {
+  "date": "2026-12-19",
   "title": "Lighter robots built without CAD, and every imported robot",
   "items": [
    "Robots built in the Robot Builder without their own CAD (the MK5n swerve base) now draw their frame, each swerve module and each wheel as one piece, and the battery, breaker, wiring and other electronics as two: 162 pieces became 42, so a frame needs about a third fewer draw calls (225 to 153). They look exactly the same.",
