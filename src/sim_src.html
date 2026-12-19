@@ -2686,10 +2686,13 @@ function hopWalls(o,front){const H=RP.hop,R=BALL_R,e=0.25;if(o.bag)return;
   if(H.blocks)for(const B of H.blocks)hopBox(o,B);
   // pressed against the net (or roof): it grips the fuel too. The clamp only stopped the upward part, so the pile
   // under a domed net kept sliding its top layer sideways (1706: 5 cm/s with nothing happening)
-  /* An import's roof is its measured top, a box; its parts are the real shape. The roof does not push a fuel more than 0.6 of
-     a radius into a part (2026-12-19): under 6995's turret and top truss it held a fuel down into the part, the part pushed it
-     back up, every step, so it stayed 3-7 cm in. It still stops the fuel rising. */
-  {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){const z0=o.hz;o.hz=cz;if(cadWalls()&&cadPartDepth(o)>BALL_R*0.4){o.hz=z0;if(cadPartDepth(o)>BALL_R*0.4)o.hz=cz;}   /* deep at the roof, not where it was: it stays */if(o.hvz>0)o.hvz=0;o.hvx*=0.9;o.hvy*=0.9;o._nc=(o._nc||0)+1;}}}
+  /* An import's roof is its measured top, a box; its parts are the real shape. Where the roof would hold a fuel more than 0.6
+     of a radius into a part (under 6995's turret and top truss) the fuel goes down to the nearest clear spot under that part
+     (2026-12-19): the roof held it down into the part and the part pushed it back up every step, so it stayed 3-7 cm in. The
+     roof still always holds: letting it give way instead left fuel the pile pushed up sitting on top of 6995's rear rail,
+     outside its net (the owner's picture). */
+  {const cz=hopCeil(o.hx,o.hy);if(o.hz>cz){o.hz=cz;if(cadWalls()&&cadPartDepth(o)>BALL_R*0.4){let k=1;for(;k<=15;k++){o.hz=cz-k*0.01;if(cadPartDepth(o)<=BALL_R*0.4)break;}if(k>15)o.hz=cz;}
+    if(o.hvz>0)o.hvz=0;o.hvx*=0.9;o.hvy*=0.9;o._nc=(o._nc||0)+1;}}}
 /* how far a stored fuel is into the nearest of the robot's parts (0 when clear): its radius less its distance */
 function cadPartDepth(o){let d=1;for(const c of RS.cadHopper)d=Math.min(d,shooterFuelDistance(c,o.hx,o.hy,o.hz));if(RS.cadShooters)for(const c of RS.cadShooters)d=Math.min(d,shooterFuelDistance(c,o.hx,o.hy,o.hz));return Math.max(0,BALL_R-d);}
 // Imported mechanism bounds follow the rendered CAD for compound robot collisions and the deployed intake outline.

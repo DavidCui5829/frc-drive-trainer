@@ -529,7 +529,10 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   back. The travel check matters: Mirage's slide is one part with several faces and flipping without it threw 9 fuel out of
   its hopper (robotmirage caught it). `cadFuelClear` keeps `hopSpot` from placing new fuel centred in a part (2910's hand-off
   spot was on its chassis plate; touching is allowed, or 9128's fill dropped from 85 to 76). The box roof (`hopCeil` clamp in
-  `hopWalls`) no longer holds a fuel down into a part (`cadPartDepth`): under 6995's turret and truss the two fought every step.
+  `hopWalls`) always holds; where it would hold a fuel more than 0.6 R into a part (`cadPartDepth`, 6995's turret and truss,
+  which fought it every step) the fuel goes to the nearest clear spot up to 15 cm under it. A first version let the roof give
+  way instead: fuel the pile pushed up then sat on 6995's rear rail outside its net (owner's picture, deployed as 221a09e6229c,
+  fixed the same day). commparts now checks stored fuel stays under the roof/net (`overRoof`).
 - Tests: `tests/edgefuzz.mjs` (legal starts near every feature, wall slides, depot crossings, a shove) and
   `tests/commparts.mjs` (6995, 9128, 2910 from the live site's public /api/robots, cached in the OS temp dir; SKIP offline).
 - Known: 6995 can keep one fuel 3.0 cm into its turret's underside while it spins with a full pile (0-433 of 220,000 samples

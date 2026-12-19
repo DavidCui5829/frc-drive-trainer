@@ -6,7 +6,8 @@
    "Driving fast along a wall or the trench no longer throws your robot up in the air. The floor map had raised floor hidden inside the walls; it is gone, and touching a wall gives the robot height only, never upward speed.",
    "Crossing the depot at full speed no longer launches the robot: its rim is a small step, so the robot steps up onto it the way a real robot does, instead of being launched (it flew up to 13 cm for 0.3 s before; now under 3 cm and back down at once).",
    "A robot shoved hard into a wall can no longer end up inside it: if one move would put it in, it stays where it was last clear and stops moving into the wall, the way big physics engines catch fast objects.",
-   "Fuel in imported robots stays out of their parts. Fuel pushed past the middle of a thin bar or plate (6995's truss, polycarbonate and top bar) used to come out on the far side; now each fuel remembers which side of each part it was touching and goes back there. New fuel is never placed inside a part (2910's intake put it on its chassis plate), and the top of the hopper no longer holds fuel down into a turret or bar."
+   "Fuel in imported robots stays out of their parts. Fuel pushed past the middle of a thin bar or plate (6995's truss, polycarbonate and top bar) used to come out on the far side; now each fuel remembers which side of each part it was touching and goes back there. New fuel is never placed inside a part (2910's intake put it on its chassis plate).",
+   "Fixed a mistake in the first version of this update: on a full 6995, fuel could sit on top of the robot's back rail outside its net. The top of the hopper holds the pile again; a fuel it would press into a turret or bar now settles just under it instead."
   ]
  },
  {

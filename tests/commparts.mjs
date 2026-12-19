@@ -88,7 +88,8 @@ for (const robot of IDS) {
     const depth = __ref(true), held = RS.held;
     const sd = RS.hb.map(o => { const [pen, part] = depth(o.hx, o.hy, o.hz); return { pen: +pen.toFixed(3), part, at: [o.hx, o.hy, o.hz].map(x => +x.toFixed(3)) }; }).sort((a, b) => b.pen - a.pen);
     const stored = { n: sd.length, over3cm: sd.filter(q => q.pen > 0.03).length, max: sd.length ? sd[0].pen : 0, worst: sd[0] || null };
-    return { held, stored };
+    const overRoof = RS.hb.filter(o => o.hz > hopCeil(o.hx, o.hy) + 0.02).length;
+    return { held, stored, overRoof };
   });
   console.log(robot, 'hopper', JSON.stringify(H));
   const DY = await page.evaluate(() => {
@@ -97,9 +98,9 @@ for (const robot of IDS) {
     window.__ap = () => { RS.want = true; return { lx: 0, ly: 0, rx: 0 }; }; for (let i = 0; i < 4000; i++) __sim.step();
     let k = 0; const want = Math.round(RP.cap * 0.7); for (let tries = 0; tries < 600 && k < want; tries++) { const o = { x: 0, y: 0, z: -5, vx: 0, vy: 0, vz: 0, rvx: 0, rvy: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'held' }; if (hopAdd(o, (Math.random() - 0.5) * 0.4)) { balls.push(o); k++; } for (let i = 0; i < 100; i++) __sim.step(); }
     rebuildBallMesh(); const depth = __ref(false), res = {};
-    const sample = (tag, steps, ctl) => { const pens = []; let worst = null, n = 0; for (let i = 0; i < steps; i++) { window.__ap = () => ctl(i); __sim.step(); if (i % 8) continue; syncBotMesh(player, playerMesh); playerMesh.updateMatrixWorld(true);
-        for (const [kind, L] of [['stored', RS.hb], ['intake', RS.intakeQ]]) for (const o of L) { if (o.hx == null) continue; const [pen, part] = depth(o.hx, o.hy, o.hz); n++; pens.push(pen); if (!worst || pen > worst.pen) worst = { kind, pen: +pen.toFixed(3), part, at: [o.hx, o.hy, o.hz].map(x => +x.toFixed(3)), t: i }; } }
-      pens.sort((a, b) => a - b); res[tag] = { samples: n, over3cm: pens.filter(x => x > 0.03).length, over5cm: pens.filter(x => x > 0.05).length, p99: n ? +pens[Math.floor(n * 0.99)].toFixed(3) : 0, worst }; };
+    const sample = (tag, steps, ctl) => { const pens = []; let worst = null, n = 0, roof = 0; for (let i = 0; i < steps; i++) { window.__ap = () => ctl(i); __sim.step(); if (i % 8) continue; syncBotMesh(player, playerMesh); playerMesh.updateMatrixWorld(true);
+        for (const [kind, L] of [['stored', RS.hb], ['intake', RS.intakeQ]]) for (const o of L) { if (o.hx == null) continue; const [pen, part] = depth(o.hx, o.hy, o.hz); n++; pens.push(pen); if (kind === 'stored' && o.hz > hopCeil(o.hx, o.hy) + 0.02) roof++; if (!worst || pen > worst.pen) worst = { kind, pen: +pen.toFixed(3), part, at: [o.hx, o.hy, o.hz].map(x => +x.toFixed(3)), t: i }; } }
+      pens.sort((a, b) => a - b); res[tag] = { samples: n, over3cm: pens.filter(x => x > 0.03).length, over5cm: pens.filter(x => x > 0.05).length, p99: n ? +pens[Math.floor(n * 0.99)].toFixed(3) : 0, overRoof: roof, worst }; };
     sample('spin+drive', 4000 * 5, i => { RS.want = true; const a = Math.floor(i / 2000) % 4; return [{ lx: 0, ly: 1, rx: 0 }, { lx: 0, ly: 0, rx: 1 }, { lx: 1, ly: -1, rx: -1 }, { lx: 0, ly: -1, rx: 0.6 }][a]; });
     // intake: a row of fuel on the floor ahead, driven through with the intake down
     Object.assign(P, { x: 2.5, y: 6.0, th: 0, vx: 0, vy: 0, w: 0 }); const row = []; for (let j = 0; j < 14; j++) for (const dy of [-0.2, 0, 0.2]) row.push({ x: 3.4 + j * 0.2, y: 6.0 + dy, z: BALL_R, vx: 0, vy: 0, vz: 0, rvx: 0, rvy: 0, rvz: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'floor' });
@@ -109,6 +110,9 @@ for (const robot of IDS) {
   });
   console.log(robot, 'moving', JSON.stringify(DY));
   ok(H.held >= 20, robot + ': the hopper fills (' + H.held + ')');
+  // the top of the hopper (or its net) holds the pile: no stored fuel sits on the robot's top rails outside the net (the
+  // owner's picture of 6995 after a roof that gave way to its parts, 2026-12-19)
+  ok(H.overRoof === 0 && DY['spin+drive'].overRoof <= DY['spin+drive'].samples * 0.001 && DY.intake.overRoof <= DY.intake.samples * 0.001, robot + ': stored fuel stays under the hopper top or net (' + JSON.stringify([H.overRoof, DY['spin+drive'].overRoof, DY.intake.overRoof]) + ')');
   ok(H.stored.over3cm === 0, robot + ': stored fuel is no more than 3 cm into a part (' + JSON.stringify(H.stored) + ')');
   // moving: a fuel squeezed between two parts can sit up to 3 cm in, and a fuel the turret sweeps can be briefly deeper (6995:
   // 0-433 of 220,000 samples over 3 cm, at most 2 over 5 cm), so: almost none more than 5 cm in (0.05%), and 99% within 3.5 cm
