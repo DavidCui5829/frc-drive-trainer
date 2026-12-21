@@ -1,5 +1,13 @@
 [
  {
+  "date": "2026-12-21",
+  "title": "Release check",
+  "items": [
+   "The browser tab has an icon now, and a link to the game shared in a chat shows a title, a description and a picture.",
+   "Hosting your own room server: a security fix in the part that carries the connections. If you run one, run npm install in the server folder again and restart it."
+  ]
+ },
+ {
   "date": "2026-12-19",
   "title": "No more robots thrown into the air, and fuel stays out of robot parts",
   "items": [

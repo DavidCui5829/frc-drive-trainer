@@ -1,25 +1,33 @@
 // Two isolated pages run the real room protocol, binary snapshot codec and physics over a deterministic transport.
 // Inject loss, jitter and reordering without external signalling/relay dependencies. This does not validate STUN/TURN.
 import assert from 'node:assert/strict';
-import path from 'node:path';import {chromium} from 'playwright';
+import fs from 'node:fs';import http from 'node:http';import path from 'node:path';import {chromium} from 'playwright';
 const dir=path.resolve(process.argv[2]||'dist'),vendor=path.resolve('tests/vendor'),pages=[],errors=[];
-let closing=false;const queues=[Promise.resolve(),Promise.resolve()];
 const browser=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
+// one origin and one context, so the two pages share a BroadcastChannel (file:// pages do not)
+const server=http.createServer((q,r)=>{const f=path.join(dir,decodeURIComponent(q.url.split('?')[0]));if(!f.startsWith(dir)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return;}r.writeHead(200,{'Content-Type':f.endsWith('.html')?'text/html':'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+await new Promise(ok=>server.listen(0,'127.0.0.1',ok));const origin='http://127.0.0.1:'+server.address().port;
 try{
+ const context=await browser.newContext({viewport:{width:600,height:400}});
  for(let side=0;side<2;side++){
-  const context=await browser.newContext({viewport:{width:600,height:400}}),page=await context.newPage();pages.push(page);page.on('pageerror',e=>errors.push(side+': '+e.message));
-  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});if(/\/api\/(rooms|turn)/.test(u))return r.fulfill({contentType:'application/json',body:'{"rooms":[],"iceServers":[]}'});return /^(file|data|blob):/.test(u)?r.continue():r.abort();});
+  const page=await context.newPage();pages.push(page);page.on('pageerror',e=>errors.push(side+': '+e.message));
+  await page.route('**/*',r=>{const u=r.request().url();for(const f of ['three.min.js','GLTFLoader.js','meshopt_decoder.js'])if(u.endsWith('/'+f))return r.fulfill({path:path.join(vendor,f),contentType:'application/javascript'});if(/\/api\/(rooms|turn)/.test(u))return r.fulfill({contentType:'application/json',body:'{"rooms":[],"iceServers":[]}'});return /^(data|blob):/.test(u)||u.startsWith(origin)?r.continue():r.abort();});
   await page.addInitScript(side=>{window.__noDraw=true;localStorage.setItem('drivetrainer5829',JSON.stringify({_v:3,robot:side?'9995':'5829',field:'rebuilt',askedName:true,quality:'low',autoMode:'off',driverName:side?'RTC joiner':'RTC host',alliance:side?'red':'blue',station:2}));},side);
-  await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
-  await page.exposeFunction('sendPacket',packet=>{if(closing)return;const deliver=()=>pages[1-side].evaluate(packet=>{if(!window.__conn?.open)return;if(packet.fast){const data=packet.binary?Uint8Array.from(packet.body).buffer:packet.body;__conn.fast.onmessage({data});}else{const d=JSON.parse(packet.body,(k,v)=>v&&typeof v==='object'&&v.$ab?Uint8Array.from(v.$ab).buffer:v);window.__side?netClientData(d):netHostData(__conn,d);}},packet);
-    if(packet.fast)return deliver().catch(e=>{if(!closing)errors.push(e.message);});queues[side]=queues[side].then(deliver).catch(e=>{if(!closing)errors.push(e.message);});return queues[side];});
-  await page.exposeFunction('closePeer',()=>pages[1-side].evaluate(()=>{__conn.open=false;if(__side){if(ONL.host===__conn)netHostLost();}else netHostDrop(__conn);}));
+  await page.goto(origin+'/index.html');await page.waitForFunction(()=>window.__robotLoaded&&FMAP.ready&&LD.done,null,{timeout:180000});
+  // Packets go straight from page to page inside the browser (BroadcastChannel). They used to go through Playwright, one call
+  // per packet: at 60 snapshots a second that fell seconds behind, so the joiner got its snapshots in clumps the loss and
+  // jitter below never asked for, and the remote robot froze and jumped 0.6 m in the test only (2026-12-21).
+  await page.evaluate(side=>{const bus=window.__bus=new BroadcastChannel('netstable');
+   window.sendPacket=packet=>bus.postMessage({to:1-side,packet});window.closePeer=()=>bus.postMessage({to:1-side,close:true});
+   bus.onmessage=({data:m})=>{if(m.to!==side||!window.__conn)return;if(m.close){__conn.open=false;if(side){if(ONL.host===__conn)netHostLost();}else netHostDrop(__conn);return;}
+    if(!__conn.open)return;const packet=m.packet;if(packet.fast)__conn.fast.onmessage({data:packet.body});else{const d=JSON.parse(packet.body,(k,v)=>v&&typeof v==='object'&&v.$ab?Uint8Array.from(v.$ab).buffer:v);side?netClientData(d):netHostData(__conn,d);}};
+  },side);
   await page.evaluate(side=>{
    paused=true;window.__side=side;const stats=window.__wire={sent:0,dropped:0,fast:0,reliable:0},fast={readyState:'open',bufferedAmount:0};
    const pc=window.__rtc={connectionState:'emulated',createDataChannel:label=>label==='fast'?fast:{readyState:'open',bufferedAmount:0,send(){throw new Error('Stock robots must not transfer models');}},getStats:async()=>new Map(),close(){__conn.open=false;side?netHostLost():netHostDrop(__conn);closePeer();}};
    const conn=window.__conn={open:true,peerConnection:pc,dataChannel:{bufferedAmount:0}},encode=(k,v)=>v instanceof ArrayBuffer?{$ab:Array.from(new Uint8Array(v))}:v;let next=0;
    conn.send=m=>{const body=JSON.stringify(m,encode),now=performance.now();next=Math.max(next+1,now+90);setTimeout(()=>{if(conn.open){sendPacket({fast:false,body});stats.reliable++;}},next-now);};conn.close=()=>pc.close();
-   fast.send=data=>{const n=++stats.sent;if(n%7===0){stats.dropped++;return;}const delay=30+(n*17%50)+(n%31===0?100:0);const packet={fast:true,binary:data instanceof ArrayBuffer,body:data instanceof ArrayBuffer?Array.from(new Uint8Array(data)):data};setTimeout(()=>{if(conn.open){sendPacket(packet);stats.fast++;}},delay);};
+   fast.send=data=>{const n=++stats.sent;if(n%7===0){stats.dropped++;return;}const delay=30+(n*17%50)+(n%31===0?100:0);const packet={fast:true,body:data instanceof ArrayBuffer?data.slice(0):ArrayBuffer.isView(data)?data.slice():data};setTimeout(()=>{if(conn.open){sendPacket(packet);stats.fast++;}},delay);};
    netFast(conn,d=>side?netClientData(d):netHostData(conn,d));
    if(!side){netBegin('host');ONL.peer={destroy(){}};ONL.code='TEST';netBgClock(true);}
    else{ONL.pend='join';ONL.host=conn;ONL.peer={destroy(){}};}
@@ -51,4 +59,4 @@ try{
  assert.ok(fuel.same>100&&fuel.different===0,'every accepted fuel snapshot must exactly match the host');assert.ok(movement.ks<=180,'debug-disabled packet statistics stay bounded');
  assert.equal(controls.lx,0);assert.equal(controls.ly,0);assert.equal(controls.w,0);assert.equal(controls.s,0);assert.deepEqual(reconnect,{code:'TEST',re:true,deadline:true});assert.deepEqual(errors,[]);
  console.log('PASS room protocol: loss, jitter, reorder, authoritative fuel, neutral controls and reconnect cleanup ERRORS []');
-}finally{closing=true;for(const p of pages)await p.evaluate(()=>{ONL.host=null;ONL.role=null;__conn.open=false;netBgClock(false);}).catch(()=>{});await browser.close();}
+}finally{for(const p of pages)await p.evaluate(()=>{ONL.host=null;ONL.role=null;__conn.open=false;netBgClock(false);}).catch(()=>{});await browser.close();server.close();}

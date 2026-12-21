@@ -515,6 +515,18 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-21: release check and optimization research
+
+- Full suite on the deployed build 8a62e1798c88: 289 checks, 1 failed (netstable). netstable then failed 6 of 6 alone, on that
+  build and an older one, so the note below that it fails "only under CPU load" was wrong: its packets went through Playwright one
+  call at a time and arrived seconds late in clumps. They now go page to page (BroadcastChannel) with the same loss, jitter and
+  reordering: 3 of 3 pass, no freezes, largest remote step 2 cm (it was 0.6 m).
+- `server/`: ws 8.18.3 -> 8.23.2 (three advisories, one high). Running servers need `npm install` and a restart.
+- `build.py` `META`: tab icon, description, link preview. `tests/releasecheck.mjs`: all fuel moving, long tasks, long session.
+- `docs/OPTIMIZATION_RESEARCH.md`: what published engine methods we use, which we do not and why, with measurements.
+- Open: physicsfuzz failed once on 2026-12-19 and has passed since; cause unknown. Owner: privacy policy and terms before sign-in
+  is switched on; permissions in `docs/MONETIZATION_READINESS.md` before charging.
+
 ## Done 2026-12-19 (later): robot launches at walls and the depot; fuel inside imported robots' parts
 
 - Launches (owner: 9128 "jumped 5 meters" at the trench; robots fly over the depot). Three causes, each fixed at the root:

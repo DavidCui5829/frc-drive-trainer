@@ -12,7 +12,7 @@ commercial/production use.
 
 ## 0. Do now, whatever the plan: the repository is public
 
-`github.com/DavidCui5829/frc-drive-trainer` is public (checked 2026-11-22). Anyone can download everything in it, including:
+**Update 2026-12-21: the repository is private now.** When this was written: `github.com/DavidCui5829/frc-drive-trainer` is public (checked 2026-11-22). Anyone can download everything in it, including:
 
 - **Teammates' portrait photos**: `assets/IMG_4280.jpg`, `assets/IMG_9002.JPG`, `assets/dd18fac6-…JPG`,
   `assets/cachedMedia.jpg` (the source photos for the in-game faces; the build only uses the combined `faces.jpg`).
