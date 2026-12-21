@@ -213,10 +213,24 @@ import hashlib
 SIMCODE = hashlib.sha1((src + fielddata.replace(json.dumps(VERSION), '')).encode('utf-8')).hexdigest()[:12]
 fielddata = 'window.SIMCODE=' + json.dumps(SIMCODE) + ';' + fielddata
 
+# what a search result, a shared link (Discord, Messages) and the browser tab show. The icon is inline (1.7 KB): browsers ask
+# for /favicon.ico otherwise, which was a 404 on both sites. Link previews need a full address, so the picture's is the
+# main site's.
+SITE = 'https://drive-trainer-5829.vercel.app'
+ABOUT = ('Practice driving an FRC robot in your browser: the 2026 REBUILT field, swerve driving, shooting, drills, '
+         'splitscreen and online rooms. Free, nothing to install. Unofficial: not affiliated with or endorsed by FIRST.')
+ICON = base64.b64encode(open(os.path.join(A, 'favicon.png'), 'rb').read()).decode()
+META = ('<meta name="description" content="' + ABOUT + '">\n<meta name="theme-color" content="#060b08">\n'
+        '<link rel="icon" type="image/png" href="data:image/png;base64,' + ICON + '">\n'
+        '<meta property="og:type" content="website"><meta property="og:title" content="5829 Drive Trainer">'
+        '<meta property="og:description" content="' + ABOUT + '"><meta property="og:url" content="' + SITE + '/">'
+        '<meta property="og:image" content="' + SITE + '/assets/menu-field.png"><meta property="og:image:width" content="1920">'
+        '<meta property="og:image:height" content="1080"><meta name="twitter:card" content="summary_large_image">\n')
+
 def wrap(page):
     i = page.index('</style>') + len('</style>')
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + META
             + page[:i] + '\n</head><body>\n' + page[i:] + '\n</body></html>\n')
 
 os.makedirs(DIST, exist_ok=True)
