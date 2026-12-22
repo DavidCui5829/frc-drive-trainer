@@ -1,12 +1,12 @@
 // The WebAssembly fuel contacts against the JavaScript they stand in for (2026-12-21). Rollback rooms and replays need every
 // computer to get the same bits, and a browser without SIMD runs the JavaScript, so "close" is not enough: from one saved
 // state each scene runs with both and the whole simulation state must be identical at every checkpoint. Also measures both.
-import { chromium } from 'playwright';
+import * as playwright from 'playwright';   // ENGINE=webkit or firefox: the same comparison there (Safari's and Firefox's WebAssembly)
 import path from 'node:path';
 const V = new URL('./vendor', import.meta.url).pathname, dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname), errs = [];
-const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), page = await b.newPage({ viewport: { width: 600, height: 400 } }); page.on('pageerror', e => errs.push(e.message));
+const engine = process.env.ENGINE || 'chromium', b = await playwright[engine].launch(engine === 'chromium' ? { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] } : {}), page = await b.newPage({ viewport: { width: 600, height: 400 } }); page.on('pageerror', e => errs.push(e.message));
 await page.route('**/*', r => { const u = r.request().url(); for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith(f)) return r.fulfill({ path: V + '/' + f, contentType: 'application/javascript' }); return /^(file|data|blob):/.test(u) ? r.continue() : r.abort(); });
-await page.addInitScript(() => { window.__noDraw = true; localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, quality: 'low', askedName: true })); });
+await page.addInitScript(() => { window.__noDraw = true; localStorage.setItem('drivetrainer5829', JSON.stringify({ robot: '5829', field: 'rebuilt', _v: 3, _set3: 1, net: true, quality: 'low', askedName: true })); });
 await page.goto('file://' + dir + '/index.html'); await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 120000 });
 await page.evaluate(() => { startFromMenu('free'); closeMenu(); CDOWN.t = 0; paused = true; }); await page.waitForTimeout(2500);
 const R = await page.evaluate(() => {
@@ -22,9 +22,9 @@ const R = await page.evaluate(() => {
     'same spot': () => { place(6.2, 3.4, 0); rows(7, 2.4, 14, .16, 1); const f = floor(); for (let i = 0; i + 1 < f.length; i += 2) { f[i].x = f[i + 1].x; f[i].y = f[i + 1].y; if (i % 4) push(.5); } },
     'field edge': () => { place(8, 1.2, -Math.PI / 2); rows(6.6, .08, 20, .151, 1); }, 'intake on': () => { place(6.4, 4, 0); rows(7.2, 3.2, 12, .16, 1); RS.want = true; },
     // the robot full, under the trench bar and shooting on the move: stored, fed and flying fuel meet the same grid
-    'full under trench': () => { place(2.6, .66, Math.PI); fill(); act = () => ({ lx: 0, ly: -1, rx: 0 }); },
+    'full under trench': () => { place(2.6, .66, Math.PI); fill(); act = () => { RS.want = false; return { lx: 0, ly: -1, rx: 0 }; }; },
     'shooting': () => { place(3.3, 1.3, 0); fill(); act = () => { RS.want = false; RS.shoot = true; return { lx: -.3, ly: 0, rx: 0 }; }; } };
-  let act = null; const fill = () => { RS.want = true; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); for (let i = 0; i < 3000; i++) __sim.step(); for (let k = 0; k < 400 && RS.held < RP.cap; k++) { const o = { x: 0, y: 0, z: -5, vx: 0, vy: 0, vz: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'floor' }; balls.push(o); if (!hopAdd(o, (rnd() - .5) * .5)) balls.pop(); for (let i = 0; i < 60; i++) __sim.step(); } };   // preloadFuel stops at the 8 a match allows
+  let act = null; const fill = () => { spawnBalls(); hopClear(); resetMech(); window.__ap = () => { RS.want = true; RS.shoot = false; return { lx: 0, ly: 0, rx: 0 }; }; for (let i = 0; i < 4000; i++) __sim.step(); for (let k = 0; k < 400 && RS.held < RP.cap; k++) { const o = { x: 0, y: 0, z: -5, vx: 0, vy: 0, vz: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'floor' }; balls.push(o); if (!hopAdd(o, (rnd() - .5) * .5)) balls.pop(); for (let i = 0; i < 120; i++) __sim.step(); } };   // preloadFuel stops at the 8 a match allows
   // the first part of two saved states that differs ('' when every number, list, map and object is the same, bit for bit)
   let seen = 0;
   const diff = (a, b, at, done) => { if (Object.is(a, b)) { seen++; return ''; } if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return at + ': ' + a + ' / ' + b;

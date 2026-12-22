@@ -521,6 +521,11 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
   "Fuel contacts in WebAssembly" in `docs/OPTIMIZATION_RESEARCH.md` before touching `fuelGrid`, `fuelPair`, `fuelOnFuel` or the
   passes in `stepFuel`. Any change there goes into `pipeline/fuel_contacts/contacts.c` too, then `bash pipeline/fuel_contacts/build.sh`
   and `node tests/fuelwasm.mjs dist`.
+- Full suite on this build: 291 checks, 4 failed, all four then compared with the live build 195cc8711d8e. netbumperwire: the slow
+  Playwright courier again (now `tests/pagelink.mjs`; 4 of 4 pass on both). netbar, trench9995, stressroom fail at the same rate
+  on both builds (5 of 17 seeds, 1 of 4, 1 of 2).
+- **Open bug, older than this change** (netbar): with a full net, in about 3 of 10 fills one fuel of 5829's goes 8 cm into the
+  trench bar (2.5 cm allowed). With the solver on or off the same seed gives the same result, so it can be replayed.
 - `docs/legal/`: draft privacy policy and terms, not published. Its README lists the owner's gaps and three storage fixes.
 
 ## Done 2026-12-21: release check and optimization research

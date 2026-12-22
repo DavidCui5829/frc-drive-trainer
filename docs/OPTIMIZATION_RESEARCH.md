@@ -31,12 +31,14 @@ The bare neighbour loop, with no contact solving, already took 190 us: each posi
 objects. `pipeline/fuel_contacts/contacts.c` does the same grid and passes on flat arrays in grid order (5 KB, checked in
 as `src/fuel_contacts.js`, so no compiler is needed to build the site).
 
-- **Same bits.** Same order, same doubles, no fused multiply-add. `tests/fuelwasm.mjs` runs both from one saved state in seven
-  scenes and requires every value of the state to match. Changing one constant by 1e-13 fails all seven.
+- **Same bits.** Same order, same doubles, no fused multiply-add. `tests/fuelwasm.mjs` runs both from one saved state in nine
+  scenes (a full 61-fuel hopper and shooting included) and requires every value of the state to match, in Chrome's and Safari's
+  engines; `netxengine` covers Firefox. Changing one constant by 1e-13 failed all seven scenes it had then.
 - **Fallback.** Without SIMD (Safari before 16.4) or with WebAssembly blocked, the JavaScript runs and gives the same result, so
   the two can share a room. Change contacts.c and the JavaScript together.
 - **Measured** (CPU ms per 80 ms of game, JavaScript then WebAssembly): driving 17.7 / 11.4, all fuel moving 13.2 / 7.0, packed stacks
-  24.1 / 18.8, driven pile 10.6 / 9.7. Over the seven scenes physics takes 25% less time.
+  24.1 / 18.8, driven pile 10.6 / 9.7 (one run). Over all scenes physics takes 18-25% less time in Chrome (six runs, noisy machine) and
+  37% less in WebKit (one run).
 - **Why not graph colouring.** A pass is now about 20 us with every ball awake. All passes together are about 8% of the
   physics that is left, so solving two contacts at once could save 4% at most, less the cost of colouring. It also
   changes the order contacts are solved in, and so how piles move.

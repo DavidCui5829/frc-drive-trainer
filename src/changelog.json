@@ -3,7 +3,7 @@
   "date": "2026-12-22",
   "title": "Lighter fuel physics",
   "items": [
-   "Fuel touching other fuel takes much less work for your computer. In our test the game's physics needed about a quarter less processor time overall, and nearly half less when every fuel on the field was moving. Fuel behaves exactly the same as before, and online rooms still match."
+   "Fuel touching other fuel takes much less work for your computer. In our test the game's physics needed about a fifth less processor time in Chrome, and over a third less in Safari's engine. Fuel behaves exactly the same as before, and online rooms still match."
   ]
  },
  {
