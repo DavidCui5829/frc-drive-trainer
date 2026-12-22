@@ -3127,7 +3127,9 @@ function intakeSweepGroups(points){let groups=INTAKE_SWEEP_GROUPS.get(points);if
 // injects a separating impulse into it. The existing fuel solver supplies motor load and moves contacted fuel.
 const FUEL_CREEP=.006;   // m an actuator moves per 50 Hz tick against fuel it would otherwise have to cross (0.3 m/s)
 function limitIntakeMotion(d0,p0,s0,dt){const d1=RS.deploy,p1=RS.push||0,s1=RS.slide||0;
-  if(d0===d1&&p0===p1&&s0===s1)return 1;const b=player,H=RP.hop,F=RP.intake.type==='slide'||d0===d1?null:slapField(),samples=F?intakeMotionPoints(F):null,angle=window.__slapA||RP.intake.angle||1.92;
+  if(d0===d1&&p0===p1&&s0===s1)return 1;
+  if(RS.cadContacts&&RS.cadMesh!==playerMesh)cadFuelPose();   /* a new model was built (mass, team number, alliance): the contact list still points into the old one */
+  const b=player,H=RP.hop,F=RP.intake.type==='slide'||d0===d1?null:slapField(),samples=F?intakeMotionPoints(F):null,angle=window.__slapA||RP.intake.angle||1.92;
   const co=Math.cos(b.th),si=Math.sin(b.th),cp=Math.cos(b.pitch||0),sp=Math.sin(b.pitch||0),cr=Math.cos(b.roll||0),sr=Math.sin(b.roll||0),reach=Math.max(b.contactReach||0,F?(F._motionRadius||.8)+Math.hypot(F.px,F.pz):0,1.3);
   const m00=cp*co,m10=cp*si,m20=sp,m01=-sr*sp*co-cr*si,m11=-sr*sp*si+cr*co,m21=sr*cp,m02=-cr*sp*co+sr*si,m12=-cr*sp*si-sr*co,m22=cr*cp;
   const sd=FMAP.sdfT||FMAP.sdfP,nearField=!!sd&&sdfAt(sd,b.x,b.y)<reach;
@@ -5024,7 +5026,6 @@ function robotPeriodic(){
     RS.aligning=false;if(FUEL&&RS.shoot&&S.autoAlign!==false&&RP.kind==='dumper'&&!stick.a){const A=autoAlignReq(MaxSpeed,MaxAng);if(A){player.req=A;RS.aligning=true;}}
     return;}
   if(stick.a)player.req={type:'brake'};
-  else if(stick.b)player.req={type:'point',angle:Math.atan2(-stick.lx,-stick.ly)+(S.alliance==='red'?Math.PI:0)-(player.th-player.offset)+((S.alliance==='red')?0:0)};
   else player.req={type:'field',vx:-stick.ly*MaxSpeed,vy:-stick.lx*MaxSpeed,w:-stick.rx*MaxAng};
   RS.aligning=false;if(FUEL&&RS.shoot&&S.autoAlign!==false&&RP.kind==='dumper'&&!stick.a&&!stick.b){const A=autoAlignReq(MaxSpeed,MaxAng);if(A){player.req=A;RS.aligning=true;}}
   if(FUEL&&RS.shoot&&RP.kind==='turret'&&player.req.type==='field'){if(Math.hypot(stick.lx,stick.ly)<1e-6&&Math.abs(stick.rx)<1e-6)player.req={type:'brake'};else{player.req.vx*=0.8;player.req.vy*=0.8;player.req.w*=0.5;}}
@@ -6879,7 +6880,7 @@ function pmSel(i){const L=pmItems();if(!L.length)return;i=(i+L.length)%L.length;
 function pmCur(){const L=pmItems();return Math.max(0,L.findIndex(b=>b.classList.contains('sel')));}
 function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=true;const online=typeof netLive==='function'&&netLive(),client=ONL.role==='client';
   if(!online)paused=true;$('pausedTag').hidden=true;
-  $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':'Free drive';
+  $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':mode==='free'?'Free drive':$('modeLbl').textContent;
   const live=online&&match.on&&!match.over;$('pmRestart').hidden=netRoomOn();$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
   $('pmRoom').hidden=!online;$('pmRoom').title='The room screen: robots, seats and players. The match keeps going; Back to the match returns you to it';$('pmEnd').hidden=!(live&&(ONL.role==='host'||netAmLead()));$('pmEnd').title='Ends the match for everyone and brings the room back';
   $('pauseMenu').hidden=false;document.body.classList.add('pm-on');pmSel(0);}
@@ -7199,7 +7200,7 @@ const SCHEMA=[
   {k:'volume',l:'Volume',t:'range',min:0,max:100,step:5,u:'%',off:true,rebuild:14},
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
-  {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot.'},
+  {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot. Turning has its own limit (Robot tab).'},
   {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
@@ -7216,7 +7217,7 @@ const SCHEMA=[
   {k:'mass',l:'Robot mass',t:'range',min:25,max:70,step:0.5,u:'kg',hint:'Include battery and bumpers.',rebuild:1},
   {g:'Drivetrain',tab:'robot'},
   {k:'speedAt12',l:'kSpeedAt12Volts',t:'range',min:4,max:6.5,step:0.01,u:'m/s',hint:'Also MaxSpeed in RobotContainer: full stick = 12 V. For 5829, 9995 and the MK5n base; a robot made in the Robot Builder uses its own drivetrain\'s speed.'},
-  {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum.'},
+  {k:'rotCap',l:'Max rotation rate',t:'select',o:[['drive','Full MK5n (~2 rot/s, like your YAGSL robot code)'],['code','MK5n RobotContainer default (0.75 rot/s)'],['custom','Custom (slider below)']],hint:'The MK5n template code caps rotation at 0.75 rot/s. Goldfire4 and Offseason-Kraken spin at the drivetrain maximum. A tank-drive robot has no cap: the practice speed limit slows its turns too.'},
   {k:'maxRot',l:'MaxAngularRate (custom)',t:'range',min:0.25,max:2.5,step:0.05,u:'rot/s'},
   {g:'Keyboard',tab:'keyboard'},
   {k:'_keys',t:'keys'},
@@ -7525,7 +7526,8 @@ const NET_ROUTE="Found the room but couldn't open a link to the host's computer,
 function netLoad(cb,i){i=i||0;if(window.Peer)return cb();const sc=document.createElement('script');sc.src=PEERJS_URLS[i];sc.onload=cb;
   sc.onerror=()=>{sc.remove();if(i+1<PEERJS_URLS.length)netLoad(cb,i+1);else if(ONL.pend)netFail('Could not load the connection library. Check the internet connection.');};document.head.appendChild(sc);}
 function netSay(t){const el=$('netStatus');if(el)el.textContent=t;}
-function netCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ';let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c;}
+function netCode(){const A='BCDFGHJKLMNPQRSTVWXYZ';   /* no vowels: a code is read out loud and shown in a public list, and must not spell a word */
+  let c='';for(let i=0;i<4;i++)c+=A[Math.floor(Math.random()*A.length)];return c;}
 function netCid(){try{let c=localStorage.getItem('drivetrainer5829cid');if(!c){c=Math.random().toString(36).slice(2,14);localStorage.setItem('drivetrainer5829cid',c);}return c;}catch(e){return netCid.s||(netCid.s=Math.random().toString(36).slice(2,14));}}   // this browser, so a host can keep a removed driver out
 /* a driver's own driving settings travel with them. The host ran every joiner's robot on the HOST's settings (speed limit, turn
    rate, field- or robot-centric, auto-align), while each joiner's page predicted its robot with its own: with a host set
@@ -8598,17 +8600,19 @@ function netLeave(quiet){netRoomStop();netOwnRestore();ONL.rbSlow=false;ONL.rbNo
    with a full copy every 5 s), the clock and the score. The last 25 are kept in this browser (IndexedDB). FILE saves one
    as a .dtreplay file (gzip), OPEN REPLAY FILE loads one, VIDEO plays it once and saves a video (.webm; on a Mac an .mp4 where the browser can record one). Watching one plays the
    snapshots through the joiner's drawing code (netDraw) with no robot of your own. */
-const REC={on:false},REP={on:false},REP_KEEP=25,RB_N=31;
+/* a robot's recorded row is the start of its snapshot row (snapBuild): 31 numbers at first; since 2026-12-22 also its intake's push (33) and
+   every turret after the first (from 34, two numbers each), which stood still in replays. rbn on the replay is the row's length */
+const REC={on:false},REP={on:false},REP_KEEP=25,RB_N=31,recTurrets=c=>((c.RP||RP).turrets?.length||1)-1;
 function recTick(){
   if(ONL.role==='client'||REP.on||!FUEL){if(REC.on)recFinish();return;}
   const live=match.on&&!match.over;
   if(REC.on&&(REC.t0!==match.t0||!live)){if(match.over&&REC.t0===match.t0)recFrame();recFinish();}   // a match stopped early has already reset the score: keep its last frame
   if(!REC.on&&live&&simTime-match.t0<0.5)recStart();   // only from the start of a match
   if(REC.on&&simTime-REC.last>=0.05)recFrame();}
-function recStart(){Object.assign(REC,{on:true,cfg:lbCfg(),t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
+function recStart(){Object.assign(REC,{on:true,rbn:34+2*Math.max(0,...snapCtxs().map(recTurrets)),cfg:lbCfg(),t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
 function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   for(const c of cs){const id=snapId(c);if(!REC.meta.has(id))REC.meta.set(id,{id,name:String(c.name||(SPLIT&&!SPLIT.online?'Player '+(id+1):'Driver')).slice(0,20),robot:c.S.robot,alliance:c.S.alliance});}
-  const k=base.rb.length,r=new Float32Array(k*RB_N);base.rb.forEach((v,i)=>{for(let j=0;j<RB_N;j++)r[i*RB_N+j]=j===1||j===2?0:+v[j]||0;});   // robot and alliance are in meta
+  const k=base.rb.length,N=REC.rbn,r=new Float32Array(k*N);base.rb.forEach((v,i)=>{const end=Math.min(N,34+2*recTurrets(cs[i]));for(let j=0;j<end;j++)r[i*N+j]=j===1||j===2||j===31||j===32?0:+v[j]||0;});   // robot and alliance are in meta; 31-32 are the link's
   const f={st:base.st,r,m:base.m,sh:base.sh,sc:base.sc,fu:base.fu,af:base.af,n:base.n},prev=REC.prevB,prevH=REC.prevH;
   if(!prev||prev.length!==B.length||REC.frames.length%100===0){f.B=B;f.H=H;}
   else{const ix=[];for(let i=0;i<base.n;i++)if(B[i*3]!==prev[i*3]||B[i*3+1]!==prev[i*3+1]||B[i*3+2]!==prev[i*3+2]||H[i]!==prevH[i])ix.push(i);
@@ -8616,7 +8620,7 @@ function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   REC.prevB=B;REC.prevH=H;REC.frames.push(f);}
 function recFinish(){REC.on=false;const F=REC.frames||[];REC.frames=[];if(F.length<40)return;   // under 2 s: nothing worth keeping
   const last=F[F.length-1];
-  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,t0:REC.t0,mode:REC.mode,cfg:Object.assign(REC.cfg||{},{stock:!!(REC.cfg&&REC.cfg.stock)&&!(LBX.at>=REC.t0)}),dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
+  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,rbn:REC.rbn,t0:REC.t0,mode:REC.mode,cfg:Object.assign(REC.cfg||{},{stock:!!(REC.cfg&&REC.cfg.stock)&&!(LBX.at>=REC.t0)}),dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
   REC.lastRep=rep;repSave(rep);}
 // storage: 'rep' holds whole replays, 'idx' only what the list shows (so the list does not load every replay)
 let repDbP=null;
@@ -8664,12 +8668,14 @@ const repName=(rep,ext)=>'drivetrainer-'+new Date(rep.at-new Date().getTimezoneO
 function repDownload(rep){repPack(rep).then(b=>repSaveAs(b,repName(rep,'dtreplay'))).catch(e=>toast('Could not save the file: '+(e.message||e),true));}
 $('rpOpen').onclick=()=>$('rpFile').click();
 $('rpFile').onchange=async()=>{const f=$('rpFile').files[0];$('rpFile').value='';if(!f)return;
-  try{const rep=await repUnpack(await f.arrayBuffer());await repSave(rep);repWatch(rep,false);}catch(e){toast('Could not open that file: '+(e.message||e),true);}};
+  try{const rep=await repUnpack(await f.arrayBuffer());delete rep.keep;await repSave(rep);repWatch(rep,false);}catch(e){toast('Could not open that file: '+(e.message||e),true);}};
 // playback
-function repDecode(rep){const out=[],meta=new Map(rep.robots.map(r=>[r.id,r]));let B=null,H=null;
+function repDecode(rep){const N=rep.rbn>RB_N?rep.rbn|0:RB_N,out=[],meta=new Map(rep.robots.map(r=>[r.id,r]));let B=null,H=null,last=-Infinity;
   for(const f of rep.frames){if(f.B){B=f.B;H=f.H;}else if(B&&f.bi&&f.bi.length){B=B.slice();H=H.slice();for(let j=0;j<f.bi.length;j++){const i=f.bi[j];B[i*3]=f.bp[j*3];B[i*3+1]=f.bp[j*3+1];B[i*3+2]=f.bp[j*3+2];H[i]=f.bh[j];}}
-    if(!B||!f.r)continue;const rb=[];for(let i=0;i<f.r.length/RB_N;i++){const v=Array.from(f.r.subarray(i*RB_N,(i+1)*RB_N)),m=meta.get(v[0])||{robot:'mk5n',alliance:'blue'};v[1]=m.robot;v[2]=m.alliance;rb.push(v);}
-    out.push({st:f.st,s:{rb,m:f.m,sh:f.sh,sc:f.sc,fu:f.fu,af:f.af,n:f.n},B,H});}
+    /* a replay can come from a file or another driver's run: a frame that is not one is left out, not drawn */
+    if(!B||!H||!f.r||B.length%3||B.length>6000||H.length!==B.length/3||!Number.isFinite(f.st)||f.st<last||![f.m,f.sc,f.fu,f.af].every(Array.isArray))continue;last=f.st;
+    const rb=[];for(let i=0;i<Math.min(12,Math.floor(f.r.length/N));i++){const v=Array.from(f.r.subarray(i*N,(i+1)*N),q=>Number.isFinite(q)?q:0),m=meta.get(v[0])||{robot:'mk5n',alliance:'blue'};v[1]=m.robot;v[2]=m.alliance;rb.push(v);}
+    out.push({st:f.st,s:{rb,m:f.m,sh:f.sh,sc:f.sc,fu:f.fu,af:f.af,n:B.length/3},B,H});}
   return out;}
 function repWatch(rep,video,back){if(netLive()){toast('Leave the room first to watch a replay',true);return;}
   let F;try{F=repDecode(rep);}catch(e){F=[];}if(F.length<2){toast('That replay has nothing in it',true);return;}
@@ -8809,7 +8815,7 @@ addEventListener('pagehide',()=>{if(ONL.reloading)return;if(ONL.role==='host')ne
       if(rh&&!code){ONL.rehostUntil=rh.until;netHost(rh.code);}else{const c=code||rj.code;if(!code){ONL.retryUntil=rj.until;ONL.retryCode=c;}netJoin(c,!code);}};setTimeout(go,0);}}
 function updateSplitHud(){const el=$('splitHud');let h='';
   SPLIT.c.forEach(c=>{const P=c.player,sp=Math.hypot(P.vx,P.vy),cap=c.RP.kind==='none'?'':` · fuel <b>${c.RS.held}</b>/${c.RP.cap}`;
-    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${c.RP.team||'MK5n'}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
+    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${esc(c.RP.team||'MK5n')}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;}}
 
 /* ---------------- post-match results screen ----------------
@@ -8824,7 +8830,7 @@ function showResults(){if(!match.over)return;rsButtons();const a=GAME.autoFuel,s
   const trophy='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v3H8v-3h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   for(const al of ['blue','red']){const el=$(al==='blue'?'rsBanB':'rsBanR');el.className='rs-ban'+(win===al?' win':win==='tie'?' tie':'');el.innerHTML=win===al?trophy+'Winner':win==='tie'?'Tie':'';
     $(al==='blue'?'rsScB':'rsScR').textContent=T[al].total;
-    const D=drivers().filter(d=>d.al===al);$(al==='blue'?'rsTeamsB':'rsTeamsR').innerHTML=D.map(d=>`<div class="rs-card"><i>${d.team==='5829'&&assetURL('logo')?`<img src="${assetURL('logo')}" alt="" style="width:100%;height:100%;object-fit:contain">`:d.team==='5829'?'AB':d.team.slice(0,2)}</i>${d.team}</div>`).join('');
+    const D=drivers().filter(d=>d.al===al);$(al==='blue'?'rsTeamsB':'rsTeamsR').innerHTML=D.map(d=>`<div class="rs-card"><i>${d.team==='5829'&&assetURL('logo')?`<img src="${assetURL('logo')}" alt="" style="width:100%;height:100%;object-fit:contain">`:d.team==='5829'?'AB':esc(d.team.slice(0,2))}</i>${esc(d.team)}</div>`).join('');
     $(al==='blue'?'rsProgB':'rsProgR').innerHTML=(win==='tie'?'Tie':win===al?'Winner':'Loser')+`<small>${T[al].total} points · ${T[al].auto+T[al].tele} fuel scored</small>`;}
   $('rsMatch').textContent='Practice Match '+RESULT.n+' · Final';
   const row=(l,k)=>`<tr><td>${T.blue[k]}</td><td>${l}</td><td>${T.red[k]}</td></tr>`;

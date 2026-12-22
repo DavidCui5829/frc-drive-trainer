@@ -1,0 +1,27 @@
+// Replays show every moving part (2026-12-22): the twin turret's second turret and 9995's intake push are in the recording, come back
+// when it is played, and a replay recorded before (31 numbers a robot) still opens.
+//   node tests/replayparts.mjs <dist>
+import { chromium } from 'playwright';
+import path from 'node:path';
+const VENDOR = new URL('./vendor/', import.meta.url).pathname, errs = [], ck = [], ok = (c, m) => { if (!c) ck.push(m); };
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+await Promise.all(['twinturret', '9995'].map(async robot => {
+  const page = await b.newPage({ viewport: { width: 640, height: 400 } }); page.on('pageerror', e => errs.push(robot + ': ' + e.message));
+  await page.route('**/*', r => { const u = r.request().url(); for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith('/' + f)) return r.fulfill({ path: VENDOR + f }); return /^(file|data|blob):/.test(u) ? r.continue() : r.abort(); });
+  await page.addInitScript(robot => { window.__noDraw = true; localStorage.setItem('drivetrainer5829', JSON.stringify({ _set3: 1, _v: 3, robot, field: 'rebuilt', alliance: 'blue', autoMode: 'off', quality: 'low', askedName: true })); }, robot);
+  await page.goto('file://' + path.resolve(process.argv[2] || 'dist') + '/index.html', { waitUntil: 'load', timeout: 120000 });
+  await page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 150000 });
+  const r = await page.evaluate(() => { startFromMenu('match'); closeMenu(); paused = true; CDOWN.t = 0; match.phase = 'teleop'; match.t = 120; Object.assign(player, { x: 2.4, y: 2.2, th: 0.6, vx: 0, vy: 0, w: 0 });
+    window.__ap = () => { RS.want = (simTime % 1.2) < 0.7; RS.shoot = false; return { lx: Math.sin(simTime * 2) * 0.5, ly: 0, rx: Math.cos(simTime * 3) * 0.5 }; }; const log = [];
+    for (let k = 0; k < 90; k++) { for (let i = 0; i < 220; i++) __sim.step(); recTick(); log.push([+simTime.toFixed(4), RS.tur && RS.tur[0] ? RS.tur[0].turret : null, RS.push || 0]); }
+    recFinish(); const rep = REC.lastRep, F = repDecode(rep); let dt = 0, dp = 0, n = 0; const span = [9, -9, 9, -9]; for (const f of F) { const q = log.find(l => Math.abs(l[0] - f.st) < 1e-3); if (!q) continue; n++; const v = f.s.rb[0]; if (q[1] != null) { dt = Math.max(dt, Math.abs(wrapPi(v[34] - q[1]))); span[0] = Math.min(span[0], v[34]); span[1] = Math.max(span[1], v[34]); } dp = Math.max(dp, Math.abs(v[33] - q[2])); span[2] = Math.min(span[2], v[33]); span[3] = Math.max(span[3], v[33]); }
+    // played back: the drawn robot's second turret and push follow the recording
+    if (match.on) document.getElementById('b-match').click(); repWatch(rep, false); REP.paused = true; let pt = 0, pp = 0; for (const f of F.slice(5, -5).filter((_, i) => i % 7 === 0)) { REP.t = f.st; for (let i = 0; i < 3; i++) repTick(performance.now(), 0); const c = SPLIT.c[1], v = f.s.rb[0]; if (!c) { pt = 99; break; } if (v[34] && c.RP.turrets) pt = Math.max(pt, Math.abs(wrapPi((c.RS.tur ? c.RS.tur[0].turret : 99) - v[34]))); pp = Math.max(pp, Math.abs((c.RS.push || 0) - v[33])); }
+    repStop(false); const old = { ...rep, frames: rep.frames.map(f => { const N = rep.rbn, k = f.r.length / N, r = new Float32Array(k * 31); for (let i = 0; i < k; i++) r.set(f.r.subarray(i * N, i * N + 31), i * 31); return { ...f, r }; }) }; delete old.rbn; const O = repDecode(old); let od = 0; O.forEach((f, i) => { for (let j = 0; j < 31; j++) if (j !== 1 && j !== 2) od = Math.max(od, Math.abs(f.s.rb[0][j] - F[i].s.rb[0][j])); });
+    // damaged or doctored frames are left out: no fuel table, one of a million fuel, no clock, going back in time, not a number
+    const f0 = rep.frames[0], junk = { ...rep, frames: [...rep.frames, { ...f0, st: rep.frames.at(-1).st + 1, B: new Int16Array(3e6), H: new Uint16Array(1e6) }, { ...f0, st: rep.frames.at(-1).st + 2, m: undefined }, { ...f0, st: 0 }, { ...f0, st: NaN }, { ...f0, st: rep.frames.at(-1).st + 3, r: f0.r.map(() => NaN) }] }, J = repDecode(junk), jl = J.at(-1);
+    const junkOk = J.length === F.length + 1 && jl.s.rb.every(v => v.every(q => typeof q !== 'number' || Number.isFinite(q)));
+    return { rbn: rep.rbn, frames: F.length, junkOk, matched: n, turretErr: +dt.toFixed(5), pushErr: +dp.toFixed(5), turretMoves: +(span[1] - span[0]).toFixed(2), pushMoves: +(span[3] - span[2]).toFixed(3), playTurret: +pt.toFixed(4), playPush: +pp.toFixed(4), oldRows: O[0].s.rb[0].length, oldDiff: od }; });
+  console.log(robot, JSON.stringify(r)); ok(r.matched > 20, robot + ': too few frames recorded'); ok(r.turretErr < 0.001 && r.pushErr < 0.001, robot + ': the recording differs from the robot'); ok(r.playTurret < 0.01 && r.playPush < 0.01, robot + ': the replay does not show it (turret ' + r.playTurret + ', push ' + r.playPush + ')');
+  ok(robot !== 'twinturret' || r.turretMoves > 0.2, 'the second turret never moved in this test'); ok(robot !== '9995' || r.pushMoves > 0.05, 'the push never moved in this test'); ok(r.oldRows === 31 && r.oldDiff < 1e-6, robot + ': an older replay no longer opens'); ok(r.junkOk, robot + ': a damaged replay gets through'); await page.close(); }));
+await b.close(); console.log('ERRORS', JSON.stringify(errs)); console.log(ck.length || errs.length ? 'FAIL ' + ck.join(' | ') : 'PASS replays show every turret and the intake push'); process.exit(ck.length || errs.length ? 1 : 0);

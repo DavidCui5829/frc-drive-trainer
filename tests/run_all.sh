@@ -31,6 +31,8 @@ run tests/splitkeys.mjs "$D"
 run tests/shortwindow.mjs "$D"
 run tests/camviews.mjs "$D"
 run tests/drillspots.mjs "$D"
+run tests/replayparts.mjs "$D"
+run tests/settingslimits.mjs "$D"
 run tests/releasecheck.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995
