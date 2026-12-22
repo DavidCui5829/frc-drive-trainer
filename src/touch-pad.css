@@ -20,5 +20,7 @@
 @media(max-width:560px){#touchPad .tp-btns{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(144px + env(safe-area-inset-bottom,0px));grid-auto-flow:row;grid-template:none/repeat(2,72px);grid-auto-rows:64px}#touchPad .tp-zone{width:50%;height:46%}}
 /* what else sits in the lower corners makes room */
 body.touch-on #hint{display:none}
-body.touch-on #tele,body.touch-on #cuHud{bottom:auto;top:calc(var(--bch,88px) + 20px + env(safe-area-inset-top,0px))}
+body.touch-on #tele,body.touch-on #cuHud{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+body.touch-on #drill,body.touch-on #tools{z-index:8}   /* the full panels' buttons stay above the sticks' zones */
 body.touch-on:not(.no-tools) #touchPad .tp-top{display:none}
+body.touch-on #cuHud small{display:none}   /* the keys */
