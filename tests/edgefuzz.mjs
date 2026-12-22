@@ -22,7 +22,7 @@ await page.addInitScript(r=>{window.__noDraw=1;localStorage.setItem('drivetraine
 await page.goto('file://'+dir+'/index.html');await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready&&LD.done,null,{timeout:240000});
 const R=await page.evaluate(N=>{startFromMenu('free');closeMenu();window.__noDraw=1;piecesOn=false;balls.length=0;rebuildBallMesh();const P=player;
   let seed=20261219;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
-  const map=()=>{if(!FMAP.sdfP||Math.abs(FMAP.sdfP.h-bodyHeight())>1e-4)FMAP.sdfP=buildSDF(bodyHeight());return FMAP.sdfP;};
+  const map=()=>{if(!FMAP.sdfP||FMAP.sdfP.lim!==Math.round(bodyHeight()*1000))FMAP.sdfP=buildSDF(bodyHeight());return FMAP.sdfP;};
   /* a legal place: the bumper outline clear of every wall by 3 cm and no wall under the footprint */
   const free=()=>{const M=map(),c=Math.cos(P.th),s=Math.sin(P.th);for(const [u,v] of edgePoints(P))if(sdfAt(M,P.x+u*c-v*s,P.y+u*s+v*c)<0.03)return false;
     for(let u=-P.hx;u<=P.hx;u+=0.05)for(let v=-P.hy;v<=P.hy;v+=0.05)if(sdfAt(M,P.x+u*c-v*s,P.y+u*s+v*c)<0)return false;return true;};

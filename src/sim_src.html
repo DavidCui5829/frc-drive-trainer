@@ -1174,17 +1174,13 @@ const extX=(th,b)=>Math.abs(b.hx*Math.cos(th))+Math.abs(b.hy*Math.sin(th)),extY=
 /* ---------- hopper net: a taller net on top of the hopper holds more fuel, but the robot no longer fits under
    the trench (22.25 in) or under the tower supports (28.4 in) ---------- */
 const NET={h:0.24};
-// how far the net's dome rises above the hopper rim at rest. An imported robot's net never stands above the robot's own tallest
-// part (its CAD height): a hopper whose rim is the top of the robot gets a flat net. The team's robots and floppers keep theirs.
 // the team's own hand-set nets only: an imported robot copied the flag from the robot it was based on (6995's net then covered a
 // 13 cm strip of its hopper's open top)
 const netPlain=()=>!!RP.netPlain&&!(RP._draft||RP._community||RP._room);
 /* how far fuel stuffed into the hopper can push the net up above the rim. At rest the net lies flat on the rim (it is drawn over
    the fuel), never above the robot; stuffed, it bulges like a real cargo net: that is what lets a robot hold 100+ (6995 held 66
    with the net held flat at the rim of a robot whose rim is its top) */
-function netHeight(){const h=clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);return h;
-  if(netPlain()||!RP.hop||RP.flopper)return h;   // a flopper's nets run from the flopper (a part of the robot, above its folded height) down to the plates
-  const top=RP._base?RP._base.height:RP.height;return Number.isFinite(top)?clamp(Math.min(h,top-netRim()),0.005,0.6):h;}
+function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);}
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
@@ -1343,8 +1339,17 @@ function fieldTilesClear(tiles,x0,x1,y0,y1,level,upper){
   }
   return true;
 }
-function loadFieldMap(src,done){
-  const finish=(bmp)=>{const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data;
+/* a collision map from its picture (got: its pixels). A stalled or failed download is given up after 20 s and tried again (up to 4
+   times), so a slow link can never leave the field without its maps; a browser that cannot decode it through createImageBitmap
+   uses an <img>. (Until 2026-12-22 only the first map did this: with the other one lost, fuel had no tops to land on all session) */
+function loadMapPixels(src,got){let tries=0,done=false;
+  const finish=bmp=>{if(done)return;done=true;const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);got(g.getImageData(0,0,FMAP.NX,FMAP.NY).data);};
+  const go=()=>{if(done)return;tries++;const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),20000);
+    fetch(src,ctl?{signal:ctl.signal}:undefined).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(b=>{clearTimeout(tm);finish(b);})
+      .catch(e=>{clearTimeout(tm);if(done)return;if(e&&e.name==='AbortError'&&tries<4){console.warn('field map download stalled, retrying');go();return;}
+        const img=new Image();img.onload=()=>finish(img);img.onerror=()=>{if(tries<4)setTimeout(go,1000);};img.src=src;});};
+  go();}
+function loadFieldMap(src,done){loadMapPixels(src,d=>{
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
     let peak=0;
     for(let p=0;p<N;p++){FMAP.minz[p]=(d[4*p]<<8)|d[4*p+1];FMAP.bump[p]=d[4*p+2]/1000;
@@ -1354,18 +1359,9 @@ function loadFieldMap(src,done){
       if(FMAP.bump[p]>0&&FMAP.minz[p]<FMAP.bump[p]*1000+40)FMAP.bump[p]=0;
       peak=Math.max(peak,FMAP.bump[p]);}
     FMAP.bumpPeak=peak;FMAP.bump.maxTiles=fieldTiles(FMAP.bump,true);
-    FMAP.ready=true;rebuildSDFs();if(done)done();};
-  // a stalled download is given up after 20 s and tried again (up to 4 times), so a slow link can never leave the
-  // field without its collision maps; a browser that cannot decode it through createImageBitmap uses an <img>
-  let tries=0;const go=()=>{if(FMAP.ready)return;tries++;const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),20000);
-    fetch(src,ctl?{signal:ctl.signal}:undefined).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(b=>{clearTimeout(tm);finish(b);})
-      .catch(e=>{clearTimeout(tm);if(FMAP.ready)return;if(e&&e.name==='AbortError'&&tries<4){console.warn('field map download stalled, retrying');go();return;}
-        const img=new Image();img.onload=()=>{if(!FMAP.ready)finish(img);};img.onerror=()=>{if(tries<4)setTimeout(go,1000);};img.src=src;});};
-  go();
-}
-function loadFieldTop(src){if(!src)return;fetch(src).then(r=>r.blob()).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(bmp=>{
-  const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);const d=g.getImageData(0,0,FMAP.NX,FMAP.NY).data,N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
-  for(let p=0;p<N;p++)t[p]=d[4*p];FMAP.top=t;if(FMAP.ready&&GM&&GM.mapsReady)GM.mapsReady();}).catch(e=>console.warn('fieldtop',e));}   // the hood's trench bar needs both maps
+    SDFS.clear();FMAP.ready=true;rebuildSDFs();if(FMAP.top&&GM&&GM.mapsReady)GM.mapsReady();if(done)done();});}
+function loadFieldTop(src){if(!src)return;loadMapPixels(src,d=>{const N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
+  for(let p=0;p<N;p++)t[p]=d[4*p];FMAP.top=t;if(FMAP.ready&&GM&&GM.mapsReady)GM.mapsReady();});}   // the hood's trench bar needs both maps
 // squared Euclidean distance transform (Felzenszwalb) of a binary mask; returns distance (cells) to nearest target cell
 function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for(let i=0;i<N;i++)f[i]=mask[i]===target?0:INF;
   const n=Math.max(NX,NY),v=new Int32Array(n),z=new Float64Array(n+1),g=new Float64Array(n),dd=new Float64Array(n);
@@ -1375,8 +1371,12 @@ function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for
   for(let y=0;y<NY;y++)pass(q=>f[y*NX+q],(q,val)=>{f[y*NX+q]=val;},NX);
   for(let x=0;x<NX;x++)pass(q=>f[q*NX+x],(q,val)=>{f[q*NX+x]=val;},NY);
   return f;}
-function buildSDF(H,fuel){const sdf=buildSDF0(H,fuel);sdf.h=H;return sdf;}
-function buildSDF0(H,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N),lim=Math.round(H*1000);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel&&GM&&GM.perimeterFix)GM.perimeterFix(occ);
+/* the distance to what stands lower than H (m), for a robot that tall. It depends only on the height (to the millimetre), so it is kept:
+   switching robots, or a room where several are as tall, builds none twice (each took two passes over 353,000 cells) */
+const SDFS=new Map();
+function buildSDF(H,fuel){const lim=Math.round(H*1000),key=lim+(fuel?'f':'');let sdf=SDFS.get(key);if(sdf)SDFS.delete(key);else{sdf=buildSDF0(lim,fuel);sdf.lim=lim;}
+  SDFS.set(key,sdf);if(SDFS.size>16)SDFS.delete(SDFS.keys().next().value);return sdf;}
+function buildSDF0(lim,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel&&GM&&GM.perimeterFix)GM.perimeterFix(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;
   sdf.minTiles=fieldTiles(sdf,false);return sdf;}
@@ -1416,7 +1416,7 @@ function netTop(){return netOn()&&RP._base&&RP.kind!=='none'?netRim()+netHeight(
 function maxAngRate(b){if(S.rotCap==='code')return 0.75*TAU;if(S.rotCap==='custom')return S.maxRot*TAU;const D=dtOf(b);let r=0;for(const m of b.mods)r=Math.max(r,D.tank?Math.abs(m.py):Math.hypot(m.px,m.py));return D.vmax/Math.max(0.2,r);}
 // the top speed a robot's code asks for (kSpeedAt12Volts, or its drivetrain's)
 const vMax=b=>dtOf(b||player).vmax;
-function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);if(GM&&GM.mapsReady)GM.mapsReady();FMAP.sdfT=buildSDF(0.80);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16,true);}
+function rebuildSDFs(){if(!FMAP.ready)return;FMAP.sdfH=buildSDF(0.62);FMAP.sdfT=buildSDF(0.80);FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;FMAP.sdfD=buildSDF(0.50);FMAP.sdfB=buildSDF(0.16,true);}
 // grid sampling in field coords (grid i grows with CAD x = 8.27 - x, j with CAD y = 4.035 - y)
 function gridAt(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
   if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
@@ -1516,7 +1516,7 @@ function fieldWallSpan(map,x,y,z0,z1,d){
   return overlaps(x-nx*(edge+half),y-ny*(edge+half))||overlaps(x-nx*(edge+2*half),y-ny*(edge+2*half));
 }
 const SDF_DEEP=0.015;   /* continuous collision: a contact this far past its give is deeper than a step can go (collideBotSDF) */
-function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.h!=null&&Math.abs(FMAP.sdfP.h-bodyHeight())>1e-4)FMAP.sdfP=buildSDF(bodyHeight());   // an import's body height measured from its CAD after its map was built
+function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.lim!=null&&FMAP.sdfP.lim!==Math.round(bodyHeight()*1000))FMAP.sdfP=buildSDF(bodyHeight());   // an import's body height measured from its CAD after its map was built
   const sd=b.isPlayer?(RP.flopper&&bodyHeight()>0.565&&FMAP.sdfH?FMAP.sdfH:FMAP.sdfP):FMAP.sdfD;if(!sd)return;   // a flopper over a full pile: taller than the trench opening, so the trench bar is a wall
   // nothing within reach of the robot's outline: skip the per-point checks
   const reach=(b.contactReach||Math.hypot(Math.max(b.hx,b.app?b.app.x1:0),Math.max(b.hy,b.app?b.app.hw:0)))+0.03,wallPts=flopperClip(b,RobotContacts.wallPoints(b)),bz=b.tz||0;let wallTop=0;
@@ -7414,9 +7414,12 @@ function ctxSave(c){if(NETROOM?.inDraw)return;c.player=player;c.RS=RS;c.RP=RP;c.
 function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
-function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
+/* while player 2's robot is still loading the start waits on this screen: going back or starting something else drops it (it used to
+   start on its own later), and after a minute it says so instead of trying forever (2026-12-22) */
+function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==startSplit.id)return;const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
   pvLoad(k);const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
-  if((CADF&&!FMAP.ready)||!MODS3D||!model){toast('Loading player 2 robot…');setTimeout(()=>startSplit(m),400);return;}
+  if((CADF&&!FMAP.ready)||!MODS3D||!model){if(tries>150){toast('Player 2\'s robot did not load. Check the connection and try again.',true,6000);return;}if(tries%6===0)toast('Loading player 2 robot…');
+    const at=menuOpen&&mScreen;setTimeout(()=>{if((menuOpen&&mScreen)===at)startSplit(m,tries+1,id);},400);return;}
   endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
   const A={i:0,kb:{lx:0,ly:0,rx:0},prev:[]},B={i:1,kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A,B],m};CUR=A;ctxSave(A);
   // player 2 starts on its own spot: on the same alliance, the lane farthest from player 1
@@ -7431,7 +7434,7 @@ function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=RO
   document.body.classList.add('split');closeMenu();
   if(m==='match')$('b-match').click();else{splitReset();}
   toast('P1: WASD + Q/E, L-Shift intake, Space shoot · P2: arrows + , / ., R-Shift intake, Enter shoot · H: all keys');}
-function endSplit(){if(!SPLIT)return;const A=SPLIT.c[0];useCtx(A);for(const B of SPLIT.c.slice(1)){scene.remove(B.mesh);balls=balls.filter(o=>o.own!==B.RS);}rebuildBallMesh();
+function endSplit(){startSplit.id=(startSplit.id||0)+1;if(!SPLIT)return;const A=SPLIT.c[0];useCtx(A);for(const B of SPLIT.c.slice(1)){scene.remove(B.mesh);balls=balls.filter(o=>o.own!==B.RS);}rebuildBallMesh();
   SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();}
 // splitscreen inputs. Two controllers: one each. One controller: P1 keyboard, P2 controller. None: both on the keyboard.
 function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){}

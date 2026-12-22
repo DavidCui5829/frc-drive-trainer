@@ -346,7 +346,8 @@ function hubLightMode(al){if(!match.on)return 'solid';if(match.over)return 'gree
   const ph=gmPhase();if(match.phase!=='teleop')return 'solid';
   if(ph.idx===1)return al===RB_SHIFT.first?(ph.left<=3?'pulse':'chase'):'solid';
   if(!ph.active[al])return 'off';
-  if(ph.idx>=2&&ph.idx<=5&&ph.left<=3)return 'pulse';if(ph.idx===6&&match.t<=3)return 'pulse';return 'solid';}
+  if(ph.idx>=2&&ph.idx<=4&&ph.left<=3)return 'pulse';   /* about to go off (Table 5-3); the hub on in shift 4 stays on into the end game */
+  if(ph.idx===6&&match.t<=3)return 'pulse';return 'solid';}
 function updateHubLights(now){for(const L of HUBLIGHTS){const m=hubLightMode(L.al);
   let mat=L.on;if(m==='off')mat=L.off;else if(m==='chase'){mat=L.chase;L.ct.offset.x=-(now/1000)*0.9;}
   else{const c=m==='white'?new THREE.Color(1,1,1):m==='green'?new THREE.Color(0.1,0.95,0.25):L.col;const k=m==='pulse'?0.2+0.8*(0.5+0.5*Math.sin(now/1000*TAU*2.5)):1;L.on.color.copy(c).multiplyScalar(k);}
