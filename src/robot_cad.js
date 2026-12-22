@@ -288,6 +288,22 @@ function hopperRegion(meshes, M, options = {}) {
 
 }
 
+/* The bumper's inner faces lie on or inside the frame line, where a triangle's middle says "frame": they stayed among the robot's parts in
+   the model's own colour, red patches inside a blue robot's bumpers. And a plate in the bumper's colour that reaches over the frame line
+   got blue patches. So each connected piece of the bumper's colour below the bumper's top goes one way as a whole, by most of its area:
+   per triangle 1 = bumper, 2 = robot, 0 = by its middle. */
+function bumperPieces(m, isBump, top) {
+  const V = m.V, n = triCount(m), out = new Uint8Array(n), low = [];
+  for (let t = 0; t < n; t++) if (V[corner(m, t, 0) + 1] < top && V[corner(m, t, 1) + 1] < top && V[corner(m, t, 2) + 1] < top) low.push(t);
+  if (!low.length) return out;
+  const ix = new Uint32Array(low.length * 3); low.forEach((t, i) => { for (let j = 0; j < 3; j++) ix[i * 3 + j] = corner(m, t, j) / 3; });
+  const P = pieces(V, ix, 1e-3), all = new Float64Array(P.count), bump = new Float64Array(P.count);
+  low.forEach((t, i) => { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2), A = area(V, a, b, c); all[P.id[i]] += A;
+    if (isBump((V[a] + V[b] + V[c]) / 3, (V[a + 1] + V[b + 1] + V[c + 1]) / 3, (V[a + 2] + V[b + 2] + V[c + 2]) / 3)) bump[P.id[i]] += A; });
+  low.forEach((t, i) => { const k = P.id[i]; out[t] = bump[k] > 0.4 * all[k] ? 1 : 2; });
+  return out;
+}
+
 /* Sort the fixed model's triangles the way build_robot.mjs does: the CAD's own swerve modules are cut out (the sim
    draws MK5n modules at the measured positions), everything low and outside the frame is bumper, the rest is kept.
    Returns per mesh {keep, bumper} index arrays, and the bumper colour (the colour with the most area in that band). */
@@ -309,10 +325,10 @@ function sortChassis(meshes, M, opts) {
   const byCol = new Map(), out = [];
   let cut = 0;
   for (const m of meshes) { const V = m.V, n = triCount(m), keep = new Uint32Array(n * 3), bump = new Uint32Array(n * 3), col = m.color || [0.5, 0.5, 0.5, 1];
-    const ck = col.slice(0, 3).map(v => v.toFixed(3)).join(','); let nk = 0, nb = 0, ba = 0;
+    const ck = col.slice(0, 3).map(v => v.toFixed(3)).join(','), cloth = ck === bumperMain ? bumperPieces(m, isBump, top) : null; let nk = 0, nb = 0, ba = 0;
     for (let t = 0; t < n; t++) { const a = corner(m, t, 0), b = corner(m, t, 1), c = corner(m, t, 2);
       const x = (V[a] + V[b] + V[c]) / 3, y = (V[a + 1] + V[b + 1] + V[c + 1]) / 3, z = (V[a + 2] + V[b + 2] + V[c + 2]) / 3;
-      const bumper = isBump(x, y, z);
+      const bumper = cloth && cloth[t] ? cloth[t] === 1 : isBump(x, y, z);
       if (inMod(x, y, z) && !(bumper && ck === bumperMain)) { cut++; continue; }
       if (bumper) { bump[nb++] = a / 3; bump[nb++] = b / 3; bump[nb++] = c / 3; ba += area(V, a, b, c); }
       else { keep[nk++] = a / 3; keep[nk++] = b / 3; keep[nk++] = c / 3; } }

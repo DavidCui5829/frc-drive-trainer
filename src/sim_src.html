@@ -1100,6 +1100,12 @@ const GAMES={},GAME_HOOKS={
   padTakes:[],
   /* the field: floor height (x,y), whether a robot may be on raised ground (bot), static polygons, the meshes (once) */
   height:null,terrainNear:null,statics:null,buildField:null,
+  /* where the three driver stations of each wall are (y of their middles, station 1 first: the drivers' left), where the field's numbers
+     (layout) do not say: {blue:[y,y,y],red:[y,y,y]}. The driver station view and the team signs use it */
+  stations:null,
+  /* the chase and free cameras: cut() -> the structures left out of the picture when they hide the robot, as boxes
+     [x0,x1,y0,y1,z0,z1,name] (cutBoxes); wallClear: over this height nothing stands against the alliance walls (0: 1.4 m) */
+  cut:null,wallClear:0,
   /* play: start pose (bot,red), set out the pieces, 50 Hz step with the robot code, 500 Hz step for pieces */
   spawn:null,reset:null,step:null,stepFast:null,
   /* the match: start, each 50 Hz tick, the HUD's phase text, the scoreboard's word */
@@ -1148,7 +1154,7 @@ const GR=GM||GMAIN;   /* the game whose robots are driven (the practice field us
 const FL=GR.layout||GMAIN.layout;   /* the game's field numbers (hubs, zones ...); a game without them reads the main game's */
 const GS=GM&&GM.start;   /* the game's starting rule (a start spot on its field), or none */
 const GD=GM&&GM.drills;
-const CADF=!!(GM&&GM.field),FUEL=!!(GM&&GM.fuel),STN=GM&&GM.layout&&GM.layout.stations;   /* the game has an official CAD field; it plays with the core's fuel engine; its driver stations */
+const CADF=!!(GM&&GM.field),FUEL=!!(GM&&GM.fuel),STN=GM&&(GM.stations||GM.layout&&GM.layout.stations);   /* the game has an official CAD field; it plays with the core's fuel engine; its driver stations */
 const gmLight=al=>GM&&GM.lightMode?GM.lightMode(al):'solid';   /* a hub's light pattern */   /* the game's own drill spots and calls, or none (the core's generic ones) */
 const gmPhase=()=>GM&&GM.phase?GM.phase():{idx:0,left:0,active:{blue:true,red:true},label:'',code:''};   /* which hubs are live */
 const fieldMirror=(x,y)=>[L-x,W-y];   /* a point seen from the other end (FRC fields are point-symmetric) */
@@ -1217,10 +1223,15 @@ function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netM
 /* where an import's net is fixed: along each edge of its cover, the top of the solid part there (a side plate, the frame, the
    intake's plates where they are now), or the rim where nothing is; inside, the net rises to the rim over 12 cm. The drawn net
    and the fuel under it both follow it, so the net hangs from the robot and fuel cannot get out between a low wall and the net */
+const NET_SLOPE=0.7;
 function netEdges(c){const C=RS.cadContacts;if(!C||!C.length||!RP._interior)return null;const key=c.x0+','+c.x1+','+c.y0+','+c.y1+'|'+RS.cadKey,E=RS._netE;if(E&&E.key===key&&E.P===RP)return E;
-  const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=rim-0.15;z-=0.01){   /* a part near the top (15 cm): nothing there, the net stays at the rim (it ran down to the bottom of 6995's slid-out intake) */for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
+  const rim=c.rim,use=C.filter(k=>!(RS.cadShooters||[]).includes(k)),top=(x,y)=>{for(let z=rim+0.03;z>=rim-0.1;z-=0.01){   /* a part near the top (10 cm, too little for a fuel to get out over it): nothing there, the net stays at the rim (it ran down to the bottom of 6995's slid-out intake, and from the twin turret's four posts to the intake roller 12 cm under them) */for(const k of use)if(shooterFuelDistance(k,x,y,z)<0.012)return Math.min(rim,z);}return rim;},S=0.04,
     side=(ax,ay,bx,by,ox,oy)=>{const n=Math.max(2,Math.round(Math.hypot(bx-ax,by-ay)/S)+1),h=new Float32Array(n);for(let i=0;i<n;i++){const x=ax+(bx-ax)*i/(n-1),y=ay+(by-ay)*i/(n-1);h[i]=Math.max(top(x,y),top(x+ox,y+oy));}return h;};
   const o=0.02,R2={key,P:RP,c:{...c},b:side(c.x0,c.y0,c.x0,c.y1,-o,0),f:side(c.x1,c.y0,c.x1,c.y1,o,0),l:side(c.x0,c.y0,c.x1,c.y0,0,-o),r:side(c.x0,c.y1,c.x1,c.y1,0,o)};
+  /* between two ties the net's edge hangs, at most NET_SLOPE steep, all the way round: beside a low part it went back up to the rim within
+     4 cm, in spikes (2026-12-22) */
+  {const loop=[];for(const [a,rev] of [[R2.l,0],[R2.f,0],[R2.r,1],[R2.b,1]])for(let i=0;i<a.length;i++)loop.push([a,rev?a.length-1-i:i]);const N=loop.length;
+    for(const dir of [1,-1])for(let i=0,h=9;i<2*N;i++){const [a,j]=loop[((dir*i)%N+N)%N];h=Math.min(a[j],h+NET_SLOPE*S);a[j]=h;}}
   R2.min=Math.min(rim,...R2.b,...R2.f,...R2.l,...R2.r);RS._netE=R2;return R2;}   // min: the lowest point the net reaches (fuel below it never touches it)
 function netBase(E,x,y){if(!E)return null;const c=E.c,at=(h,t)=>{const f=clamp(t,0,1)*(h.length-1),i=Math.min(h.length-2,Math.floor(f));return h[i]+(h[i+1]-h[i])*(f-i);},u=(x-c.x0)/(c.x1-c.x0),v=(y-c.y0)/(c.y1-c.y0);
   const d=[[x-c.x0,at(E.b,v)],[c.x1-x,at(E.f,v)],[y-c.y0,at(E.l,u)],[c.y1-y,at(E.r,u)]];let b=c.rim;
@@ -5424,7 +5435,7 @@ function buildSigns(){
       const back=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.34,0.86),M.black);back.position.copy(fp(x,y,2.24));signGroup.add(back);
       const face=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));face.position.copy(fp(x-out*0.027,y,2.24));face.rotation.y=side==='blue'?Math.PI/2:-Math.PI/2;signGroup.add(face);
       // stack light hanging from the top rail on the drivers' side (photo: clear top section, amber lit below)
-      if(STN){const sx=x+out*0.07,sy=y+(side==='blue'?-0.36:0.36);   // right of the driver, clear of the line to the hub
+      if(STN&&!GM.stations){const sx=x+out*0.07,sy=y+(side==='blue'?-0.36:0.36);   // right of the driver, clear of the line to the hub
         const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.036,0.036,0.03,16),M.black);cap.position.copy(fp(sx,sy,1.915));signGroup.add(cap);
         const frost=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.034,0.07,18),new THREE.MeshStandardMaterial({color:0xe9eef3,transparent:true,opacity:0.55,roughness:0.25}));frost.position.copy(fp(sx,sy,1.865));signGroup.add(frost);
         const amb=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.034,0.1,18),new THREE.MeshBasicMaterial({color:0xd9650a,toneMapped:false}));amb.position.copy(fp(sx,sy,1.764));signGroup.add(amb);
@@ -5562,34 +5573,40 @@ function splitDSPlates(o,glass){const g=o.geometry,pa=g.attributes.position,ix=g
    robot stays in view while the camera keeps its fixed place (it used to slide in toward the robot and
    back out, which was the camera "moving by itself"). The field is merged by colour into a few meshes that each span
    the whole field, so whole meshes cannot be faded; this works per pixel instead. */
-const CUT_MAX=8,CUT={on:{value:0},n:{value:0},a:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},b:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},r:{value:0.9}};
-// the structures the chase camera can lose the robot behind: [x0,x1,y0,y1,top of what blocks,top of what is left out]
-function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const e=0.05,B=[],mir=b=>[L-b[1],L-b[0],W-b[3],W-b[2],b[4],b[5]];
-  for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,xa=h.x-n*(FL.hubHalf+e),xb=h.x+n*0.92;B.push([Math.min(xa,xb),Math.max(xa,xb),h.y-FL.hubHalf-e,h.y+FL.hubHalf+e,1.9,3.2]);}   // with the backstop net and its posts (to 0.87 m out on the neutral side, 3.06 m up)
-  const blue=[[FL.tower.x0-e,FL.tower.x1+e,FL.tower.y0-e,FL.tower.y1+e,2.4,2.8],   // tower
-    // the alliance wall with its driver stations, shelves and screens: full depth between the structures built against it, and
-    // only behind them where they stand (the wall's box sliced the back off the tower)
-    [-1.8,-0.03,-0.4,W+0.4,3,3.2,'W'],[-1.8,0.08,FL.outpost.y1+e,FL.tower.y0-e,3,3.2,'w'],[-1.8,0.08,FL.tower.y1+e,FL.depot.y0-e,3,3.2,'w'],[-1.8,0.08,FL.depot.y1+e,W+0.4,3,3.2,'w'],
-    [FL.trenchX[0]-e,FL.trenchX[1]+e,-0.1,FL.lane+e,1.2,1.4],[FL.trenchX[0]-e,FL.trenchX[1]+e,W-FL.lane-e,W+0.1,1.2,1.4],   // the trenches
-    [FL.outpost.x0-0.02,FL.outpost.x1+e,FL.outpost.y0-0.3,FL.outpost.y1+e,2.2,2.4],[FL.depot.x0-0.02,FL.depot.x1+e,FL.depot.y0-e,FL.depot.y1+e,1.2,1.4]];   // outpost, depot
-  for(const b of blue){const m=mir(b);if(b[6]){m[6]=b[6]+'r';b[6]+='b';}B.push(b,m);}return cutBoxes.v=B;}
-// camera c to robot p (field x, y, height): the first structure the sight line passes through is left out of the picture
+const CUT_MAX=8,CUT={names:new Set(),wallB:{value:-1e9},wallR:{value:1e9},on:{value:0},n:{value:0},a:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},b:{value:Array.from({length:CUT_MAX},()=>new THREE.Vector3())},r:{value:0.9}};
+/* the structures a camera can lose the robot behind, as boxes [x0,x1,y0,y1,z0,z1,name]: boxes with the same name go together, so no
+   part of a structure stays behind. The game lists its own (its cut hook, docs/GAME_MODES.md); until 2026-12-22 every field was cut where
+   2026's hubs and trenches stand, and a corner of 2023's charge station went with it. The alliance walls ('W') are the same everywhere: just
+   past the glass (what stands against a wall keeps all but its last 5 cm), and over wallClear, where nothing stands against it, with
+   its screens and team signs */
+function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const B=GM?GM.cut?GM.cut().slice():[]:practiceCut(),clear=GM&&GM.wallClear||1.4;
+  for(const [x,z] of [[0.045,0.006],[0.14,clear]])B.push([-1.8,x,-0.4,W+0.4,z,3.2,'W-blue'],[L-x,L+1.8,-0.4,W+0.4,z,3.2,'W-red']);return cutBoxes.v=B;}
+/* the plain practice field's own: the two hexagonal goals, the truss in the middle, the tunnels along the sides */
+function practiceCut(){const lo=0.006,r=HEX_R*1.25,B=HUBS.map(h=>[h.x-r,h.x+r,h.y-r,h.y+r,lo,1.85,'goal-'+h.alliance]);
+  B.push([L/2-0.9,L/2+1.55,W/2-1.4,W/2+1.4,lo,2.05,'truss'],[TRENCH.x0-0.05,TRENCH.x1+0.05,0.06,TRENCH.gap+TRENCH.t+0.05,lo,0.66,'tunnelR'],[TRENCH.x0-0.05,TRENCH.x1+0.05,W-TRENCH.gap-TRENCH.t-0.05,W-0.06,lo,0.66,'tunnelL']);return B;}
+/* fuel behind an alliance wall that is left out of the picture (in the outpost) goes with it, and its shadow */
+function fuelDepth(){if(!fuelDepth.m){const m=fuelDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
+  m.onBeforeCompile=sh=>{sh.uniforms.uWallB=CUT.wallB;sh.uniforms.uWallR=CUT.wallR;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vFuelX;').replace('#include <project_vertex>','#include <project_vertex>\nvFuelX=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).x;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFuelX;uniform float uWallB;uniform float uWallR;').replace(/void main\(\)\s*\{/,'void main() {\n if(vFuelX<uWallB||vFuelX>uWallR)discard;');};}return fuelDepth.m;}
+// camera c to robot p (field x, y, height): the structures the sight line passes through are left out of the picture
 // everything on and around the field can be left out for the chase camera (cutMaterial), except the robots and the fuel
 function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,fuelNear,fuelFar,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
   for(const ch of scene.children){if(skip.has(ch)||ch.isCamera||ch.isLight)continue;ch.traverse(o=>{if(!o.isMesh||!o.material)return;cutMaterial(o.material);
     // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
     const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
 function cutDepth(){if(!cutDepth.m){cutDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});cutMaterial(cutDepth.m);}return cutDepth.m;}
-function chaseCut(c,p,noWalls){const hits=[];if(S.seeThru==='off'){CUT.n.value=0;CUT.on.value=0;return;}for(const b of cutBoxes()){if(noWalls&&b[6])continue;if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])continue;   // the robot is at it (climbing the tower, under the trench): leave it in
-    let t0=0,t1=1,ok=true;const lo=[b[0],b[2],0.006],hi=[b[1],b[3],b[5]];
+function cutNone(){CUT.names.clear();CUT.n.value=0;CUT.on.value=0;CUT.wallB.value=-1e9;CUT.wallR.value=1e9;}
+function chaseCut(c,p,noWalls){cutNone();if(S.seeThru==='off')return;const names=CUT.names;
+  const boxes=cutBoxes(),wall=b=>b[6][0]==='W',at=new Set();for(const b of boxes)if(p[0]>b[0]&&p[0]<b[1]&&p[1]>b[2]&&p[1]<b[3])at.add(b[6]);   // the robot is at it (climbing the tower, under the trench): leave it in
+  for(const b of boxes){if(names.has(b[6])||at.has(b[6])||noWalls&&wall(b))continue;
+    let t0=0,t1=1,ok=true;const lo=[b[0],b[2],b[4]],hi=[b[1],b[3],b[5]];
     for(let k=0;k<3&&ok;k++){const d=p[k]-c[k];if(Math.abs(d)<1e-9){if(c[k]<lo[k]||c[k]>hi[k])ok=false;continue;}let u=(lo[k]-c[k])/d,v=(hi[k]-c[k])/d;if(u>v){const w=u;u=v;v=w;}t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)ok=false;}
-    if(ok)hits.push(b);}
-  // a wall taken out takes what is built against it too (whole), or the box cut a slice off the tower's back
-  for(const b of [...hits])if(b[6]&&b[6][0]==='W')for(const o of cutBoxes())if(o[6]==='w'+b[6][1]&&!hits.includes(o)&&!(p[0]>o[0]&&p[0]<o[1]&&p[1]>o[2]&&p[1]<o[3]))hits.push(o);
-  // every structure on the sight line (up to four) is left out of the picture, whole
-  const n=Math.min(CUT_MAX,hits.length);for(let i=0;i<n;i++){const h=hits[i],a=fp(h[0],h[3],0.006),z=fp(h[1],h[2],h[5]);   // world corners (field y is world -z)
-    CUT.a.value[i].set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value[i].set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));}
-  CUT.n.value=n;CUT.on.value=n?1:0;}
+    if(ok)names.add(b[6]);}
+  // every structure on the sight line is left out of the picture, whole
+  let n=0;for(const h of boxes){if(!names.has(h[6])||n>=CUT_MAX)continue;const a=fp(h[0],h[3],h[4]),z=fp(h[1],h[2],h[5]);   // world corners (field y is world -z)
+    CUT.a.value[n].set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value[n].set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));n++;}
+  CUT.n.value=n;CUT.on.value=n?1:0;if(names.has('W-blue'))CUT.wallB.value=-L/2;if(names.has('W-red'))CUT.wallR.value=L/2;}
 const CUT_DONE=new WeakSet();
 function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
   m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutN=CUT.n;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
@@ -5713,20 +5730,48 @@ function loadRobotModels(){if(robotUsesCad(RP))return;let n=0;const done=()=>{if
   pvMods().then(r=>{if(r)done();});}
 // split off the triangles of a mesh whose centre (robot frame) passes test() into their own mesh; returns that mesh, or
 // the mesh itself when every triangle passes, or null when none does
-function splitMesh(root,o,test){const g=o.geometry,ix=g.index,pa=g.attributes.position;if(!ix)return test(0,0,0)?o:null;
+function splitMesh(root,o,test,pick){const g=o.geometry,ix=g.index,pa=g.attributes.position;if(!ix)return test(0,0,0)?o:null;
   const dq=pa.normalized?(pa.array instanceof Int16Array?32767:pa.array instanceof Uint16Array?65535:pa.array instanceof Int8Array?127:255):1;
   root.updateMatrixWorld(true);const m=new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(o.matrixWorld),v=new THREE.Vector3(),A=[],B=[];
   const cx=q=>{v.set(pa.getX(q)/dq,pa.getY(q)/dq,pa.getZ(q)/dq).applyMatrix4(m);return [v.x,v.y,v.z];};
-  for(let f=0;f+2<ix.count;f+=3){const a=ix.getX(f),b=ix.getX(f+1),c=ix.getX(f+2),p=cx(a),q=cx(b),r=cx(c);(test((p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3,(p[2]+q[2]+r[2])/3)?B:A).push(a,b,c);}
+  for(let f=0;f+2<ix.count;f+=3){const a=ix.getX(f),b=ix.getX(f+1),c=ix.getX(f+2);if(pick){(pick(f)?B:A).push(a,b,c);continue;}const p=cx(a),q=cx(b),r=cx(c);(test((p[0]+q[0]+r[0])/3,(p[1]+q[1]+r[1])/3,(p[2]+q[2]+r[2])/3)?B:A).push(a,b,c);}
   if(!B.length)return null;if(!A.length)return o;g.setIndex(A);
   const g2=new THREE.BufferGeometry();for(const k in g.attributes)g2.setAttribute(k,g.attributes[k]);g2.setIndex(B);
   const o2=new THREE.Mesh(g2,o.material);o2.position.copy(o.position);o2.quaternion.copy(o.quaternion);o2.scale.copy(o.scale);o2.name=o.name+'_r';o.parent.add(o2);return o2;}
+/* Bumper cloth and robot parts an import mixed up (2026-12-22): it told them apart by each triangle's middle against the frame line, so the
+   inner faces of a bumper stayed in the model's own red on a blue robot (all five generic robots; black corners on 6995) and bits of a
+   plate in the bumper's colour turned blue (6995). Here a face goes with what it is joined to: faces in the bumper's own colour, at its
+   height and joined to it along an edge, are bumper; a small loose piece above it is not. New imports are sorted that way from the start
+   (RobotCAD.sortChassis). Returns the number of faces moved. */
+function bumperStrays(root){const cloth=[],rest=[];root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material)||!o.geometry.index)return;if(o.material.name==='bumper')cloth.push(o);else if(!o.material.map&&!o.material.transparent)rest.push(o);});
+  const same=(a,b)=>Math.abs(a.r-b.r)<0.012&&Math.abs(a.g-b.g)<0.012&&Math.abs(a.b-b.b)<0.012;let moved=0;root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();
+  for(const c of cloth){const twins=rest.filter(o=>same(c.material.color,o.material.color));if(!twins.length)continue;
+    /* corners less than 1 mm apart are one corner (each mesh is stored on its own grid) */
+    const pts=[],cells=new Map(),v=new THREE.Vector3(),m=new THREE.Matrix4(),H=250,key=(X,Y,Z)=>((X+4096)*8192+(Y+4096))*8192+Z+4096,F=Math.floor;let y0=-9,y1=9;
+    const id=(x,y,z)=>{for(let X=F((x-0.001)*H);X<=F((x+0.001)*H);X++)for(let Y=F((y-0.001)*H);Y<=F((y+0.001)*H);Y++)for(let Z=F((z-0.001)*H);Z<=F((z+0.001)*H);Z++){const L=cells.get(key(X,Y,Z));
+        if(L)for(const n of L){const p=pts[n];if(Math.abs(p[0]-x)<0.001&&Math.abs(p[1]-y)<0.001&&Math.abs(p[2]-z)<0.001)return n;}}
+      const k=key(F(x*H),F(y*H),F(z*H)),L=cells.get(k);pts.push([x,y,z]);if(L)L.push(pts.length-1);else cells.set(k,[pts.length-1]);return pts.length-1;};
+    const faces=q=>{const A=q.geometry.attributes.position,d=deqOf(A),ix=q.geometry.index,at=new Int32Array(A.count).fill(-1),out=[];m.multiplyMatrices(inv,q.matrixWorld);
+      const g=i=>{if(at[i]===-1){v.set(A.getX(i)/d,A.getY(i)/d,A.getZ(i)/d).applyMatrix4(m);at[i]=v.y<y0-0.004||v.y>y1+0.004?-2:id(v.x,v.y,v.z);}return at[i];};
+      for(let f=0;f+2<ix.count;f+=3){const a=g(ix.getX(f)),b=g(ix.getX(f+1)),e=g(ix.getX(f+2));if(a>=0&&b>=0&&e>=0)out.push([f,a,b,e]);}return out;};
+    const ek=(a,b)=>a<b?a*1048576+b:b*1048576+a,own=faces(c);
+    /* the bumper itself: the connected pieces at least a tenth the size of the largest */
+    const par=pts.map((_,i)=>i),top=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x;};for(const [,a,b,e] of own){par[top(a)]=top(b);par[top(e)]=top(b);}
+    const area=new Map();for(const [,a,b,e] of own){const p=pts[a],q=pts[b],r=pts[e],ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2],wx=r[0]-p[0],wy=r[1]-p[1],wz=r[2]-p[2];area.set(top(a),(area.get(top(a))||0)+Math.hypot(uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx));}
+    const big=Math.max(0,...area.values())*0.1,main=t=>area.get(top(t[1]))>=big;let lo=9,hi=-9;for(const t of own)if(main(t))for(let k=1;k<4;k++){lo=Math.min(lo,pts[t[k]][1]);hi=Math.max(hi,pts[t[k]][1]);}
+    const back=new Set(own.filter(t=>!main(t)&&pts[t[1]][1]>hi+0.004&&pts[t[2]][1]>hi+0.004&&pts[t[3]][1]>hi+0.004).map(t=>t[0])),E=new Set();
+    for(const t of own)if(main(t)){E.add(ek(t[1],t[2]));E.add(ek(t[2],t[3]));E.add(ek(t[1],t[3]));}
+    y0=lo;y1=hi;
+    for(const o of twins){let left=faces(o);const hit=new Set();for(let n=-1;n!==hit.size;){n=hit.size;left=left.filter(t=>{const e=[ek(t[1],t[2]),ek(t[2],t[3]),ek(t[1],t[3])];if(!e.some(k=>E.has(k)))return true;hit.add(t[0]);for(const k of e)E.add(k);return false;});}
+      if(hit.size){moved+=hit.size;const t=splitMesh(root,o,null,f=>hit.has(f));if(t)t.material=c.material;}}
+    if(back.size&&back.size<own.length){moved+=back.size;const t=splitMesh(root,c,null,f=>back.has(f));if(t)t.material=twins[0].material;}}
+  return moved;}
 function applyRecolor(root,P){if(!P||!P.recolor)return;const list=[];root.traverse(o=>{if(o.isMesh&&o.material&&!Array.isArray(o.material)&&o.material.name!=='bumper')list.push(o);});
   for(const o of list)for(const [f,t,opt] of P.recolor){const c=o.material.color;if(Math.abs(c.r-f[0])>0.03||Math.abs(c.g-f[1])>0.03||Math.abs(c.b-f[2])>0.03)continue;
     if(opt&&opt.node){let n=o,ok=false;while(n){if(n.name===opt.node){ok=true;break;}n=n.parent;}if(!ok)continue;}
     const tg=opt&&opt.xMax!=null?splitMesh(root,o,x=>x<opt.xMax):o;if(!tg)continue;
     const mt=tg.material.clone();if(t==='clear'){mt.color.setRGB(0.8,0.82,0.84);mt.transparent=true;mt.opacity=0.3;}else mt.color.setRGB(t[0],t[1],t[2]);tg.material=mt;if(tg===o)break;}}
-function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';applyRecolor(root,P);
+function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.model===model);const real=P&&P.finish==='real';window.__strays=bumperStrays(root);applyRecolor(root,P);
   if(P&&root._riFields)P._interior=root._riFields;else if(P&&root._partF&&!P._interior&&!P._partF)P._partF=root._partF;   // a built-in robot's part contacts (its fuel collides with its parts)
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
       if(real&&m.name!=='bumper'){realFinish(o);return;}
@@ -6307,7 +6352,7 @@ const BALL_GEO=new THREE.SphereGeometry(BALL_R,12,8),BALL_MAT=()=>{if(!BALL_MAT.
 const BALL_GEO_LO=new THREE.SphereGeometry(BALL_R,7,5),FUEL_NEAR2=6*6,FUEL_FRUSTUM=new THREE.Frustum(),FUEL_PV=new THREE.Matrix4(),FUEL_SPH=new THREE.Sphere(new THREE.Vector3(),BALL_R*1.2);
 let fuelNear=null,fuelFar=null;
 function rebuildBallMesh(){for(const m of [ballMesh,fuelNear,fuelFar])if(m)scene.remove(m);ballMesh=fuelNear=fuelFar=null;if(!balls.length)return;
-  ballMesh=new THREE.InstancedMesh(BALL_GEO_LO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=false;ballMesh.layers.set(FUEL_SHADOW_LAYER);
+  ballMesh=new THREE.InstancedMesh(BALL_GEO_LO,BALL_MAT(),balls.length);ballMesh.castShadow=true;ballMesh.receiveShadow=false;ballMesh.layers.set(FUEL_SHADOW_LAYER);ballMesh.customDepthMaterial=fuelDepth();
   {const c=new THREE.Color();for(let i=0;i<balls.length;i++){const v=0.92+Math.random()*0.08;c.setRGB(v,v*(0.97+Math.random()*0.03),v*(0.94+Math.random()*0.06));ballMesh.setColorAt(i,c);}}
   scene.add(ballMesh);linearize(ballMesh);
   const c0=new THREE.Color(1,1,1);
@@ -6316,7 +6361,8 @@ function rebuildBallMesh(){for(const m of [ballMesh,fuelNear,fuelFar])if(m)scene
 function fuelView(cam){if(!ballMesh||!fuelNear)return;cam.updateMatrixWorld();FUEL_PV.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FUEL_FRUSTUM.setFromProjectionMatrix(FUEL_PV);
   const src=ballMesh.instanceMatrix.array,col=ballMesh.instanceColor.array,n=ballMesh.count,cx=cam.matrixWorld.elements[12],cy=cam.matrixWorld.elements[13],cz=cam.matrixWorld.elements[14],
     A=fuelNear.instanceMatrix.array,B=fuelFar.instanceMatrix.array,AC=fuelNear.instanceColor.array,BC=fuelFar.instanceColor.array;let na=0,nb=0;
-  for(let i=0;i<n;i++){const o=i*16;if(src[o]===0&&src[o+5]===0&&src[o+10]===0)continue;const x=src[o+12],y=src[o+13],z=src[o+14];
+  const xB=CUT.wallB.value,xR=CUT.wallR.value;   /* fuel behind a wall that is left out of the picture goes with it (fuelDepth: its shadow) */
+  for(let i=0;i<n;i++){const o=i*16;if(src[o]===0&&src[o+5]===0&&src[o+10]===0)continue;const x=src[o+12],y=src[o+13],z=src[o+14];if(x<xB||x>xR)continue;
     FUEL_SPH.center.set(x,y,z);if(!FUEL_FRUSTUM.intersectsSphere(FUEL_SPH))continue;
     const near=(x-cx)*(x-cx)+(y-cy)*(y-cy)+(z-cz)*(z-cz)<FUEL_NEAR2,M=near?A:B,C=near?AC:BC,k=near?na++:nb++;
     for(let j=0;j<16;j++)M[k*16+j]=src[o+j];C[k*3]=col[i*3];C[k*3+1]=col[i*3+1];C[k*3+2]=col[i*3+2];}
@@ -6364,7 +6410,7 @@ function updateCamera(dt){const wc=netWatched();if(ONL.watch){const keep=player,
   const dO=netDrawnOn()?NET_DOFF:null,P0=player;if(dO){P0.x+=dO.x;P0.y+=dO.y;P0.th+=dO.th;}try{updateCameraInner(dt);}finally{if(dO){P0.x-=dO.x;P0.y-=dO.y;P0.th-=dO.th;}}}
 function updateCameraInner(dt){topHide(camMode==='top');
   if(window.__camHold)return;
-  const P=NETROOM?.draw?.ctx.get(SPLIT?.c[0]?.netId)?.player||player;CUT.on.value=0;
+  const P=NETROOM?.draw?.ctx.get(SPLIT?.c[0]?.netId)?.player||player;cutNone();
   if(camMode==='ds'){
     const e=dsEye();camera.position.copy(fp(e.x,e.y,S.eye));
     let yaw=0,pitch=-0.2;
@@ -6377,7 +6423,12 @@ function updateCameraInner(dt){topHide(camMode==='top');
     // standing between your eyes and your robot is left out of the picture (never your own driver station wall)
     if(S.seeThru==='all')chaseCut([e.x,e.y,S.eye],[P.x,P.y,0.35],true);
   }else if(camMode==='top'){
-    const red=S.alliance==='red';camera.position.set(0,17.5,0.001);camera.up.set(red?-1:1,0,0);camera.lookAt(0,0,0);
+    /* straight down on the whole field, wall to wall, in the part of the window under the scoreboard, whatever the window's shape: its own
+       view angle, not the driver station's (2026-12-22: the far alliance zone lay under the scoreboard, and a narrow driver
+       station view cut both ends of the field off) */
+    const up=S.alliance==='red'?-1:1,h=17.5,bar=clamp((document.body.classList.contains('bc-on')?updateBcast.h||104:64)/innerHeight,0,0.35),
+      tall=Math.max((L+1)/(1-bar),(W+0.8)/camera.aspect),f=2*Math.atan(tall/2/h)*180/Math.PI,x=up*tall*bar/2;
+    camera.position.set(x,h,0.001);camera.up.set(up,0,0);camera.lookAt(x,0,0);if(Math.abs(camera.fov-f)>1e-6){camera.fov=f;camera.updateProjectionMatrix();}return;
   }else if(camMode==='onboard'){
     // first person: over the middle of the robot, a little above its top, looking where it faces (flipped: behind it)
     const top=robotTop(),back=!!look.chaseFront,yaw=P.th+(back?Math.PI:0),c=Math.cos(yaw),s2=Math.sin(yaw),z=(P.tz||0)+top+0.12;

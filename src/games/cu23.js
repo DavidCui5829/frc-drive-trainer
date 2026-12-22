@@ -251,7 +251,7 @@ const CU23={on:CU_ON,h:cuH,nearCS:cuNearCS,statics:cuStatics,reset:cuReset,step:
   tryNode:cuTryNode,nodeXYZ:cuNodeXYZ,state:CU,K:CU_K,G:CU_G,CS:CU_CS,info:CU_INFO,robots:CU_ROBOTS};
 window.CU23=CU23;
 /* the start pose: in front of the grid at the driver station picked (station 1 by the loading zone), facing it */
-function cuSpawn(b,red){b.x=cux(S.alliance,CU_G.face+(b.hx||0.44)+0.25);b.y=CU_G.col([7,4,1][(S.station||2)-1]);b.th=red?0:Math.PI;}
+function cuSpawn(b,red){b.x=cux(S.alliance,CU_G.face+(b.hx||0.44)+0.25);b.y=CU_G.col((red?[1,4,7]:[7,4,1])[(S.station||2)-1]);b.th=red?0:Math.PI;}
 /* the page pieces this game adds: its HUD panel (cuHud) and the results card (cuResults) */
 function cuMenuSetup(){const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);
   const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';
@@ -263,6 +263,7 @@ registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:C
   startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.',
   padTakes:['seed','view','stationL','stationR','retract'],
   field:{model:'cu23_field',map:'cu23_fieldmap',top:'cu23_fieldtop',data:'FIELDDATA_CU23',perimeter:true},fieldLoaded:cuFieldLoaded,
+  stations:{blue:[4.625,2.795,0.965],red:[0.965,2.795,4.625]},   /* behind the grids (their shelves in the CAD); station 1 is the drivers' left */
   height:cuH,terrainNear:cuNearCS,statics:cuStatics,
   spawn:cuSpawn,reset:cuReset,step:cuStep,stepFast:cuStepPieces,
   matchStart:cuMatchStart,matchTick:cuMatchTick,phaseLabel:cuPhaseLabel,boardLabel:()=>match.on?cuPhaseLabel().toUpperCase():'CHARGED UP',

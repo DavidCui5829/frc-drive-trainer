@@ -63,6 +63,8 @@ name it does not know (a typo would otherwise be ignored silently).
 | `matchLabel`, `startNote` | menus | the Practice-match button's text; HTML shown in the Field card instead of the start map |
 | `padTakes` | `pollInput` | controller actions the game uses itself (`seed`, `view`, `stationL`, `stationR`, `retract`) |
 | `height(x,y)`, `terrainNear(bot)` | physics | floor height (charge stations, ramps); where the 4-wheel terrain solve runs (keep it narrow: it is costly) |
+| `stations` | driver station view, team signs | where a wall's three driver stations are, `{blue:[y,y,y],red:[y,y,y]}`, station 1 (the drivers' left) first; only for a game whose `layout` has none (2023, from its CAD) |
+| `cut()`, `wallClear` | chase and free cameras | the structures left out of the picture when they hide the robot: boxes `[x0,x1,y0,y1,z0,z1,name]` in field metres, both alliances', boxes of one name together (2026: `rbCut`); and the height above which nothing stands against the alliance walls (1.4 m if not given), over which the wall goes with its screens and signs. The walls themselves are the core's. A game without `cut` (2023) loses only the walls |
 | `statics()` | collision build | polygons robots collide with (`[[x,y],...]` lists) that the CAD collision map leaves out, such as the sides of moving terrain (2023: the charge stations) |
 | `buildField()` | once, at boot | meshes the CAD does not have (lights, signs, dashboards), and the game's field data |
 | `spawn(bot, red)` | reset | the start pose |

@@ -491,12 +491,21 @@ function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, ra
    from the CAD (build.py: window.FIELDDATA) and the alliance colour spill on the carpet */
 function rbBuildField(){buildHubLights();buildHubGraphics();buildDSRebuilt();FUEL_LAYOUT=(window.FIELDDATA&&FIELDDATA.fuel)||[];addSpill();}
 
+/* what a camera may leave out of the picture when it hides the robot (the core's chaseCut; the alliance walls are the core's): each structure
+   whole, as boxes of one name */
+function rbCut(){const e=0.05,lo=0.006,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpost,dp=FL.depot;
+  for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,box=(a,b,w,z0,z1)=>{const p=h.x+n*a,q=h.x+n*b;B.push([Math.min(p,q),Math.max(p,q),h.y-w,h.y+w,z0,z1,'hub-'+h.alliance]);};
+    box(-FL.hubHalf-e,0.92,FL.hubHalf+e,lo,3.2);box(-e,0.92,0.79,1.2,3.2);}   /* the hub; its net and the posts beside it (0.87 m out on the neutral side, 0.745 m to the sides, 3.06 m up) */
+  for(const b of [[tw.x0-e,tw.x1+e,tw.y0-e,tw.y1+e,lo,2.8,'tower'],[T[0]-e,T[1]+e,-0.25,FL.lane+0.32,lo,1.4,'trenchR'],[T[0]-e,T[1]+e,W-FL.lane-0.32,W+0.25,lo,1.4,'trenchL'],   /* the trenches with their feet beside the bumps */
+    [op.x0-0.02,op.x1+e,op.y0-0.3,op.y1+e,lo,2.4,'outpost'],[dp.x0-0.02,dp.x1+e,dp.y0-e,dp.y1+e,lo,1.4,'depot']])
+    B.push([...b.slice(0,6),b[6]+'-blue'],[L-b[1],L-b[0],W-b[3],W-b[2],b[4],b[5],b[6]+'-red']);
+  return B;}
 registerGame({id:'rebuilt',title:'2026 REBUILT',main:true,robots:RB_ROBOTS,info:RB_INFO,defaultRobot:'5829',
   leaderboard:true,imports:true,startMap:true,layout:RB_LAYOUT,
   start:{pose:rbStartPose,legal:rbStartLegal,canUnder:rbCanUnder,height:rbStartHeight,line:RB_START_LINE,presets:RB_START_PRESETS,snap:rbStartSnap},plan:rbFieldPlan,
   fuel:true,preload:8,goal:rbCountHub,phase:rbHubPhase,humanFeed:rbHumanFeed,fuelStep:rbStepHP,assist:rbTowerLane,gates:rbGates,drills:RB_DRILLS,
   spawn:rbSpawn,reset:rbSpawnFuel,matchStart:rbMatchStart,matchTick:rbMatchTick,
   field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true},buildField:rbBuildField,fieldLoaded:()=>hubLightsFromCAD(),
-  mapsReady:()=>{FMAP.sdfTr=buildTrenchSDF();},perimeterFix:flatPerimeter,corral:corralStep,outOfZone:launchOutOfZone,guarded:towerProtected,
+  cut:rbCut,wallClear:1.12,mapsReady:()=>{FMAP.sdfTr=buildTrenchSDF();},perimeterFix:flatPerimeter,corral:corralStep,outOfZone:launchOutOfZone,guarded:towerProtected,
   lights:updateHubLights,lightMode:hubLightMode,frame:dashTick,broadcast:true,infoHTML:freeRebuiltHTML,boardLabel:()=>'REBUILT',
   state:()=>({HP:RB_HP,HUBDEACT:RB_HUBDEACT,HUBWAS:RB_HUBWAS,SHIFT:RB_SHIFT}),netState:()=>RB_SHIFT.first,netWarm:()=>shotTable(.86,0,RB_HP_SH),netApply:v=>{if(v)RB_SHIFT.first=v;}});
