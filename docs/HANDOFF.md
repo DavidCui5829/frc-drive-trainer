@@ -587,7 +587,7 @@ trench bar in their CAD; 5829 inside 1.75 m and 9995 inside 1.35 m hit the hub's
 - Full suite on this build: 291 checks, 4 failed, all four then compared with the live build 195cc8711d8e. netbumperwire: the slow
   Playwright courier again (now `tests/pagelink.mjs`; 4 of 4 pass on both). netbar, trench9995, stressroom fail at the same rate
   on both builds (5 of 17 seeds, 1 of 4, 1 of 2).
-- **Open bug, older than this change** (netbar): with a full net, in about 3 of 10 fills one fuel of 5829's goes 8 cm into the
+- **Fixed later the same day** (see "full review" above; an open bug when this was written) (netbar): with a full net, in about 3 of 10 fills one fuel of 5829's goes 8 cm into the
   trench bar (2.5 cm allowed). With the solver on or off the same seed gives the same result, so it can be replayed.
 - `docs/legal/`: draft privacy policy and terms, not published. Its README lists the owner's gaps and three storage fixes.
 
