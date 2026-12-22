@@ -48,9 +48,19 @@ await page.evaluate(()=>{document.getElementById('results').classList.remove('on
 await page.evaluate(()=>{match.phase='post';match.post=0.05;});await page.waitForFunction(()=>match.over,null,{timeout:20000});await page.waitForTimeout(2000);
 R.cleanMsg=await page.evaluate(()=>document.getElementById('rsLb').textContent);R.cleanPosts=posts;R.sentCfg=lastBody&&lastBody.cfg;
 R.repCfg=await page.evaluate(()=>REC.lastRep&&REC.lastRep.cfg);
+// a setting changed and put back in the menu (where the clock stands still) just before a match: it counts (it was "not counted ... during the match")
+const over=async()=>{await page.evaluate(()=>{match.phase='post';match.post=0.05;});await page.waitForFunction(()=>match.over,null,{timeout:20000});await page.waitForTimeout(900);return page.evaluate(()=>{document.getElementById('results').classList.remove('on');return document.getElementById('rsLb').textContent;});};
+await page.evaluate(()=>{openMenu();setVal(SCHEMA.find(f=>f.k==='speedLimit'),60);});await page.waitForTimeout(500);await page.evaluate(()=>{document.getElementById('lbFix').click();});await page.waitForTimeout(400);
+await page.evaluate(()=>startFromMenu('match'));await page.waitForTimeout(1200);R.fixedMsg=await over();R.fixedPosts=posts;
+// Reset robot puts the robot back at its start and refills the field with the points kept, and another robot would take the score to its own board: played on, not counted, and the driver is told at once
+R.spoil={};for(const [k,f] of [['reset',()=>userResetAll()],['drill',()=>setMode('gates')],['side',()=>setVal(SCHEMA.find(f=>f.k==='alliance'),'red')],['robot',()=>swapRobot('9995')]]){
+  await page.evaluate(()=>{openMenu();startFromMenu('match');});await page.waitForTimeout(900);const said=await page.evaluate(f=>{const t0=toast,said=[];window.toast=(m,...a)=>{said.push(m);return t0(m,...a);};window.__said=said;eval('('+f+')()');return new Promise(ok=>setTimeout(()=>{window.toast=t0;ok(said);},k9995()));function k9995(){return /swap/.test(f)?2500:300;}},String(f));
+  R.spoil[k]=[await over(),said.some(m=>/no longer counts for the leaderboard/.test(m))];}
+R.spoilPosts=posts;R.robotNow=await page.evaluate(()=>RP.key);
 console.log(JSON.stringify(R,null,1));await browser.close();
 const lockedOk=Object.values(R.locked).every(w=>/Settings changed/.test(w)),freeOk=Object.values(R.free).every(w=>w==='');
 const ok=R.stock===''&&R.auto==='drive'&&R.am===1&&R.tallGone&&R.autoDefault==='drive'&&R.sentCfg&&R.sentCfg.auto==='drive'&&R.sentCfg.stock===true&&R.sentCfg.mass===58.97&&R.repCfg&&R.repCfg.stock===true&&R.repCfg.auto==='drive'&&lockedOk&&freeOk&&R.r9995own===''&&/mass/.test(R.r9995with5829)&&/mass/.test(R.beforeFix)&&R.fixEnabled&&R.afterFix.why===''&&R.afterFix.mass===ROBOT_MASS_5829()&&
-  R.midNow===''&&/during the match/.test(R.midMsg)&&/mass/.test(R.midMsg)&&R.midPosts===0&&R.cleanPosts===1&&!/not counted/.test(R.cleanMsg)&&!errs.length;
+  R.midNow===''&&/during the match/.test(R.midMsg)&&/mass/.test(R.midMsg)&&R.midPosts===0&&R.cleanPosts===1&&!/not counted/.test(R.cleanMsg)&&
+  !/not counted/.test(R.fixedMsg)&&R.fixedPosts===2&&R.spoilPosts===2&&R.robotNow==='9995'&&['reset','drill','side'].every(k=>/not counted. The robot was put back at its start during the match/.test(R.spoil[k][0]))&&/not counted. The robot was changed during the match/.test(R.spoil.robot[0])&&R.spoil.reset[1]&&R.spoil.robot[1]&&!errs.length;
 function ROBOT_MASS_5829(){return 58.97;}
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));process.exit(ok?0:1);

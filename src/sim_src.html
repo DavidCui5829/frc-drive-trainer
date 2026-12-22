@@ -1836,6 +1836,7 @@ function spawnPlayer(){
   player.x=red?L-1.3:1.3;player.y=W/2-(SPLIT&&CUR&&CUR.i&&S.alliance===SPLIT.c[0].S.alliance?1.5*CUR.i:0);player.th=red?Math.PI:0;
   if(GM&&GM.spawn)GM.spawn(player,red);
   placeBot(player,player.x,player.y,player.th);
+  if(!SPLIT)lbSpoil('The robot was put back at its start');   /* Reset robot, a drill, the side changed */
 }
 /* put a robot somewhere, at rest on the floor: every way of doing that (reset, the defender, an auto's start) comes through here. Height, tilt,
    the vertical speed and the wheel loads go too: a reset on a bump or in the air began with the robot tilted or dropping from there */
@@ -6941,7 +6942,7 @@ const PRACTICE_BLOCKED=['online','online-menu','rooms','lan','replays','autos'];
 function gmBlocked(scr){if(!(GM?GM.blockedScreens:PRACTICE_BLOCKED).includes(scr==='plan'?'drills':scr))return false;
   toast(GM?GM.blockedMsg||GM.title+' does not offer this. Switch the Game to '+GMAIN.title+' for it.':'The practice field does not have this. Switch the Field to '+GMAIN.title+' for it.',false,4000);return true;}
 function setMode(m,fromPlan){if(m!=='free'&&(gmBlocked('drills')||inRoom()))return;   /* every drill starts here: a field without them has no stations or gates for one (2023's training plan crashed in the cycles drill) */
-  mode=m;setPressed('m',m);if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
+  mode=m;setPressed('m',m);if(!match.on)lbFresh();if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
   if(m==='targets')startTargets();else targetState.running=false;
   aimState=m==='aim'?(startAim(),aimState):null;snapState=m==='snaps'?(startSnaps(),snapState):null;callState=m==='calls'?(startCalls(),callState):null;
   cycleState=null;
@@ -7001,7 +7002,7 @@ function fullReset(){if(netRoomOn()){if(document.body.classList.contains('result
   each(()=>{player.vx=player.vy=player.w=0;});toast(match.on?'Match restarted':'Reset');}
 function resetPlayerKeep(){spawnPlayer();battery.Isum=0;}
 function userResetAll(){if(netRoomOn()){toast('No reset in online rooms');return;}resetAll();}
-function resetAll(){if(SPLIT){splitReset();toast('Robots reset');return;}spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset');}
+function resetAll(starting){if(SPLIT){splitReset();toast('Robots reset');return;}if(!match.on)lbFresh();spawnPlayer();if(typeof resetMech==='function'&&hasMech())resetMech();if(defOn)spawnDefender();prevPos=null;if(mode==='targets')startTargets();if(mode==='aim')startAim();if(mode==='snaps'){startSnaps();const z=snapZone();player.x=z.x;player.y=z.y;}if(mode==='cycles')startCycles(match.on);if(mode==='calls')startCalls();if(mode==='gates')gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};spawnBalls();rebuildBallMesh();toast('Robot reset'+(starting?'':lbSpoilNote()));}
 function toggleUI(force){const off=force!==undefined?force:!document.body.classList.contains('ui-off');document.body.classList.toggle('ui-off',off);S.uiOff=off;saveS();}
 $('b-ui').onclick=()=>toggleUI(true);$('uiShow').onclick=()=>toggleUI(false);if(S.uiOff)document.body.classList.add('ui-off');
 function togglePause(){if(pmOpen){closePause();return;}paused=!paused;$('pausedTag').hidden=!paused;}
@@ -7059,7 +7060,7 @@ function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
   if(defOn!==wd){defOn=wd;if(defOn)spawnDefender();}$('b-def').setAttribute('aria-pressed',String(defOn));
   if(ws){initAudio();if(AC&&AC.state==='suspended')AC.resume();}soundOn=ws;$('b-sound').setAttribute('aria-pressed',String(soundOn));applyVolume();}
-$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=135;match.phase='teleop';if(GM&&GM.matchStart&&match.on)GM.matchStart();stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll();freshBatteries();if(GM&&GM.preload){const go=()=>{preloadFuel(GM.preload);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(!GM)toast('Teleop · 2:15');}};
+$('b-match').onclick=()=>{match.on=!match.on;match.t0=simTime;match.t=135;match.phase='teleop';if(GM&&GM.matchStart&&match.on)GM.matchStart();stopMatchAudio();if(typeof hideResults==='function')hideResults();GAME.autoFuel={blue:0,red:0};GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.hpPts={blue:0,red:0};GAME.scoredByMe=0;GAME.inactiveHits=0;GAME.foulAl={blue:0,red:0};GAME.foulN={blue:0,red:0};resetReferee();match.over=false;match.ph=0;$('b-match').setAttribute('aria-pressed',String(match.on));if(match.on){S.matchNo=(S.matchNo||0)+1;saveS();resetAll(true);lbFresh();freshBatteries();if(GM&&GM.preload){const go=()=>{preloadFuel(GM.preload);};if(SPLIT)splitEach(go);else go();}match.startSnd=true;if(!GM)toast('Teleop · 2:15');}};
 // every match starts on a freshly charged battery, for every robot on the field
 function freshBatteries(){const f=()=>{battery.ah=0;battery.Isum=0;battery.V=K.Voc;battery.brown=false;battery.brownT=0;};if(SPLIT)splitEach(f);else f();}
 $('b-reset').onclick=()=>userResetAll();
@@ -7194,14 +7195,14 @@ function swapRobot(k,cb,w){const P=ROBOTS[k];if(!P||w&&w!==swapWait)return;
   if((CADF&&!FMAP.ready)||!MODS3D||(robotUsesCad(P)?!cad:!model)){
     if(w.failed>=3){swapWait=null;toast('Could not load '+(RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'that robot')+'. Check the internet connection and try again',true);syncMenu();return;}
     setTimeout(()=>swapRobot(k,cb,w),250);return;}   // only REBUILT loads the field map: the 2023 and practice fields never wait for it (2026-12-11: changing robot in 2023 waited forever)
-  swapWait=null;if(SPLIT)endSplit();
+  swapWait=null;if(SPLIT)endSplit();lbSpoil('The robot was changed');
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
   S.robot=k;robotMass(P);saveS();
   RP=P;ROBOT3D=model;CAD=cad;RS=JSON.parse(RS_TPL);applyNet();
   player=makeBot(true);rebuildRobots();rebuildSDFs();buildGhost();resetMech();
   spawnPlayer();
   rebuildBallMesh();pvClear();window.__robotKey=k;if(typeof keyHints==='function')keyHints();
-  if(settingsOpen())buildSettings();syncMenu();toast(RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed');if(importedShooter())return prepareImportedShooter().then(()=>{if(cb&&RP===P)cb();}).catch(e=>{toast(e.message,true);if(cb&&RP===P)cb();});if(cb)cb();}
+  if(settingsOpen())buildSettings();syncMenu();toast((RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed')+lbSpoilNote());if(importedShooter())return prepareImportedShooter().then(()=>{if(cb&&RP===P)cb();}).catch(e=>{toast(e.message,true);if(cb&&RP===P)cb();});if(cb)cb();}
 document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{endSplit();const g=b.dataset.go;if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
 document.querySelectorAll('#spInput button').forEach(b=>b.onclick=()=>{S.splitInput=b.dataset.v;saveS();syncMenu();});
 document.querySelectorAll('#p1All button').forEach(b=>b.onclick=()=>{if(b.dataset.al!==(S.alliance==='red'?'red':'blue')){const t=document.querySelector('#spAll [data-al="'+b.dataset.al+'"]');if(t)t.click();}syncMenu();});
@@ -7594,7 +7595,8 @@ function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==sta
   if(m==='match')$('b-match').click();else{splitReset();}
   toast('P1: '+p1Name('fwd','left','back','right')+' + '+p1Name('rotL')+'/'+p1Name('rotR')+', '+p1Name('intake')+' intake, '+p1Name('shoot')+' shoot · P2: arrows + , / ., R-Shift intake, Enter shoot · H: all keys');}
 function endSplit(){startSplit.id=(startSplit.id||0)+1;if(!SPLIT)return;const A=SPLIT.c[0];useCtx(A);for(const B of SPLIT.c.slice(1)){gfxDrop(B.mesh);balls=balls.filter(o=>o.own!==B.RS);}rebuildBallMesh();
-  SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();}
+  const replay=SPLIT.replay;SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();
+  if(match.on&&!replay)$('b-match').click();}   /* a match of several drivers ends with their session: a host who left the room played on alone with everybody's score, and it was ranked */
 // splitscreen inputs. Two controllers: one each. One controller: P1 keyboard, P2 controller. None: both on the keyboard.
 function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){}
   // input layout (multiplayer screen): auto, P1 keyboard + P2 controller, two controllers, or both on the keyboard
@@ -8485,8 +8487,8 @@ function netFuelRollback(P){
           checkPairs=true;
           if(Bq.solid){A.x+=nx*pen;A.y+=ny*pen;const vn=A.vx*nx+A.vy*ny;if(vn<0){A.vx-=(pass===0?1.4:1)*vn*nx;A.vy-=(pass===0?1.4:1)*vn*ny;}continue;}
           A.x+=nx*pen/2;A.y+=ny*pen/2;Bq.x-=nx*pen/2;Bq.y-=ny*pen/2;Bq.mv=true;const vn=(A.vx-Bq.vx)*nx+(A.vy-Bq.vy)*ny;if(vn<0){const j2=-(pass===0?1.4:1)*vn/2;A.vx+=j2*nx;A.vy+=j2*ny;Bq.vx-=j2*nx;Bq.vy-=j2*ny;}}}}}}
-  }
     for(const q of all)if(!q.solid)q.awake=q.mv;   // awake next step: moved (or was pushed) this step
+  }
   for(const q of all)if(!q.solid)out.set(q.i,q);
   if(window.__rbDbg){window.__rbDbg.n++;window.__rbDbg.live+=live;window.__rbDbg.steps+=steps;}
   return out;}
@@ -8781,8 +8783,8 @@ function recTick(){
   const live=match.on&&!match.over;
   if(REC.on&&(REC.t0!==match.t0||!live)){if(match.over&&REC.t0===match.t0)recFrame();recFinish();}   // a match stopped early has already reset the score: keep its last frame
   if(!REC.on&&live&&simTime-match.t0<0.5)recStart();   // only from the start of a match
-  if(REC.on&&simTime-REC.last>=0.05)recFrame();}
-function recStart(){Object.assign(REC,{on:true,rbn:34+Math.max(0,...snapCtxs().map(c=>rowPartsN(c.RP||RP))),cfg:lbCfg(),t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
+  if(REC.on){if(LBX.at>=REC.t0)REC.off=true;if(simTime-REC.last>=0.05)recFrame();}}
+function recStart(){Object.assign(REC,{on:true,off:false,rbn:34+Math.max(0,...snapCtxs().map(c=>rowPartsN(c.RP||RP))),cfg:lbCfg(),t0:match.t0,last:-9,frames:[],meta:new Map(),prevB:null,prevH:null,at:Date.now(),mode:SPLIT?(SPLIT.online?'multi':'split'):'single'});}
 function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   for(const c of cs){const id=snapId(c);if(!REC.meta.has(id))REC.meta.set(id,{id,name:String(c.name||(SPLIT&&!SPLIT.online?'Player '+(id+1):'Driver')).slice(0,20),robot:c.S.robot,alliance:c.S.alliance});}
   const k=base.rb.length,N=REC.rbn,r=new Float32Array(k*N);base.rb.forEach((v,i)=>{const end=Math.min(N,34+rowPartsN(cs[i].RP||RP));for(let j=0;j<end;j++)r[i*N+j]=j===1||j===2||j===31||j===32?0:+v[j]||0;});   // robot and alliance are in meta; 31-32 are the link's
@@ -8793,7 +8795,7 @@ function recFrame(){const {B,H,base}=snapBuild(),cs=snapCtxs();REC.last=simTime;
   REC.prevB=B;REC.prevH=H;REC.frames.push(f);}
 function recFinish(){REC.on=false;const F=REC.frames||[];REC.frames=[];if(F.length<40)return;   // under 2 s: nothing worth keeping
   const last=F[F.length-1];
-  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,rbn:REC.rbn,t0:REC.t0,mode:REC.mode,cfg:Object.assign(REC.cfg||{},{stock:!!(REC.cfg&&REC.cfg.stock)&&!(LBX.at>=REC.t0)}),dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
+  const rep={id:'m'+REC.at+'-'+Math.random().toString(36).slice(2,6),at:REC.at,rbn:REC.rbn,t0:REC.t0,mode:REC.mode,cfg:Object.assign(REC.cfg||{},{stock:!!(REC.cfg&&REC.cfg.stock)&&!REC.off}),dur:+(last.st-F[0].st).toFixed(1),robots:[...REC.meta.values()],score:{blue:last.sc[0],red:last.sc[1]},frames:F};
   REC.lastRep=rep;repSave(rep);}
 // storage: 'rep' holds whole replays, 'idx' only what the list shows (so the list does not load every replay)
 let repDbP=null;
@@ -9060,7 +9062,7 @@ function lbMatch(pts){const el=$('rsLb'),say=t=>{el.textContent='Leaderboard · 
   if(!S.driverName)return say('set a driver name to save your score');
   if(!rankedViewSince(match.t0??Infinity))return say('not counted: part of the match was in '+(VIEWNAME[VIEW.name]||'another')+' view. Only Driver station view is ranked');
   const why=lbWhyNot();if(why)return say('not counted. '+why);
-  if(LBX.at>=(match.t0??Infinity))return say('not counted. '+LBX.why.replace('Settings changed','Settings were changed')+' during the match');
+  const during=LBX.at>=(match.t0??Infinity)?LBX.why.replace('Settings changed','Settings were changed'):LBX.spoil;if(during)return say('not counted. '+during+' during the match');
   UPD.saving++;let held=true;const done=()=>{if(held){held=false;UPD.saving--;}};setTimeout(done,30000);   // a newer build's reload screen waits for this (30 s at most)
   say('saving…');lbSubmit('match',pts).then(r=>{if(!r||!r.ok||!(r.improved&&r.repKey))done();if(!r||!r.ok)return say(!r?'not saved':r.status===409?'not saved: a newer version of the trainer is out. Reload the page to save scores':r.status===0?'not saved: no connection to the leaderboard':r.status>=500?'not saved: the leaderboard server had an error, try again':'not saved: '+(r.error||'refused'));
     say(r.improved?`new best for ${robot}: ${Math.round(pts)} pts`+(r.rank?` · #${r.rank}`:''):`your best for ${robot} is ${r.best} pts (this run ${Math.round(pts)})`);
@@ -9117,7 +9119,15 @@ function lbLegal(){return !lbWhyNot();}
 // ends still keeps that run off the leaderboard (LBX.at = the last moment anything was off, LBX.why = what)
 // the settings a run used (sent with each score and kept in its replay, so the owner page can show them)
 function lbCfg(t0){const c={auto:autoModeNow()};for(const [k] of LB_LOCK)c[k]=k==='pieces'?piecesOn:S[k];c.stock=!lbWhyNot()&&!(t0!=null&&LBX.at>=t0);return c;}
-const LBX={at:-1e9,why:'',last:null,on:false,t0w:null,atW:-1e9};function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.atW=performance.now();LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}
+const LBX={at:-1e9,why:'',spoil:'',last:null,on:false,t0w:null,atW:-1e9};
+/* A match or a drill starts: what was off before it does not count against it. (A setting put back in the menu, where the clock stands still, was off
+   at the very moment the match started: the whole match was "not counted", also after the Leaderboard settings button.) */
+function lbFresh(){LBX.at=-1e9;LBX.spoil='';}
+/* something no match has happened in the running one: it is played on, but it does not count. Reset robot, and starting a drill, put the robot back
+   at its start and refilled the field with the points kept; another robot took the score of the first one to its own board */
+function lbSpoil(why){if(match.on&&!match.over&&!LBX.spoil)LBX.spoil=why;}
+const lbSpoilNote=()=>match.on&&!match.over&&LBX.spoil&&GM&&GM.leaderboard?'. This match no longer counts for the leaderboard':'';
+function lbWatch(){const w=lbWhyNot();if(w){LBX.at=simTime;LBX.atW=performance.now();LBX.why=w;}if(w!==LBX.last){LBX.last=w;if(typeof lbFixState==='function')lbFixState();}
   const on=!!(match.on&&!match.over);if(on&&!LBX.on)LBX.t0w=performance.now();LBX.on=on;}
 // online, a page's checks use its wall clock (…W): a joiner's game time is the room's and can go back when a new match boots   // keeps the Leaderboard settings button current
 // why a run would not count ('' = it counts): shown on the results screen
@@ -9134,7 +9144,7 @@ function lbWhyNot(){if(RP&&RP._draft)return 'A draft robot is not ranked';const 
   if(window.__ap)bad.push('autopilot');
   if(S.autoMode==='pp')bad.push('your own PathPlanner auto in AUTO');   // an imported auto is not the driver's score
   return bad.length?'Settings changed from the real robot: '+bad.join(', '):'';}
-function lbSubmit(board,value){if(!S.driverName||!lbLegal()||!rankedView(camMode)||(board==='match'&&!rankedViewSince(match.t0??Infinity))||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
+function lbSubmit(board,value){if(!S.driverName||!lbLegal()||!rankedView(camMode)||(board==='match'&&(LBX.spoil||!rankedViewSince(match.t0??Infinity)))||navigator.webdriver&&!window.__lbTest)return Promise.resolve(null);
   return fetch(LB_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({board,value,name:S.driverName,robot:RP.key||'mk5n',view:'ds',rv:3,cfg:lbCfg(board==='match'?match.t0:null)})}).then(r=>r.ok?r.json():r.json().catch(()=>({})).then(d=>({ok:false,status:r.status,error:d&&d.error||''}))).catch(()=>({ok:false,status:0}));}   // status 0: no connection
 let LB_SENT={};try{LB_SENT=JSON.parse(localStorage.getItem('drivetrainer5829lb')||'{}');}catch(e){}
 // drill results for the leaderboard: the attempt (its last dur seconds) all in driver-station view, single player, stock

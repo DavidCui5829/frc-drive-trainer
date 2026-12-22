@@ -290,7 +290,10 @@ expire after 150 s), a score post lists once, and the owner page loads only when
 robot or field plays is at its default for the whole run: mass and rotational inertia (the chosen robot's own values),
 bumper size, grip, battery resistance, top speed, turn rate, current limits, steer kP / kD, Pro steering, the practice
 speed limit, fuel on the field, game pieces, the hopper net and drill target tolerance (`LB_LOCK`). It is
-checked every frame, so changing one mid-match and putting it back still keeps that run off the board. Preferences that
+checked every frame, so changing one mid-match and putting it back still keeps that run off the board (one put back before
+the run starts does not). A match also stops counting when the robot is put back at its start (Reset robot, which refills the
+field too, a drill, the other alliance) or changed for another one; it can be played on, and the results screen says why. When
+a host leaves a room, its running match ends with the room. Preferences that
 give no edge stay free (views, graphics, sound, controls, deadzone, field-centric, auto-align, aim aids, the defender).
 Settings → **Leaderboard settings** puts every locked one back. Each score post and replay carries the settings it was
 played with (`cfg`: those values, the AUTO mode and whether all stayed stock); the owner page shows them on each score.
