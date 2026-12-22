@@ -24,7 +24,7 @@ const RB_ROBOTS={
       // the turret base over the back of that corner (its CAD bounds): fuel on the plate cannot sit under it
       blocks:[{x0:-1,x1:0.035,y0:0.03,y1:1,z0:0.36,z1:2}]},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
-    netZone:{x0:0.31,x1:0.31,slide:0.305},netPlain:true,
+    netZone:{x0:0.31,x1:0.31,slide:0.305,rest:0.548},netPlain:true,
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824,agitIn:0.20},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
