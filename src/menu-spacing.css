@@ -3,6 +3,7 @@
 #menu #scr-online-menu .inline-room-directory .room-browser-row{gap:16px;padding:8px 0}
 #menu #scr-online-menu .multiplayer-host-actions{flex-direction:row;gap:8px}
 #menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action{flex:1;min-width:0;width:auto;padding:8px;font-size:24px;white-space:nowrap}
+@media(min-width:720px){#menu #scr-online-menu.mscr[data-connection-input] .multiplayer-host-actions>button.connection-main-action:first-child{padding-left:16px}}
 #menu #scr-online-menu .inline-room-directory .room-browser-row small{margin-top:8px}
 #menu #scr-online-menu .inline-room-directory .room-empty{margin:8px 0 16px}
 

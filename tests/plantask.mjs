@@ -4,10 +4,13 @@
 // and ends, also right after a finished match (its phase was left at 'over', so its clock ran on for ever), and R restarts it.
 //   node tests/plantask.mjs <dist>
 import { chromium } from 'playwright';
-import path from 'node:path';
-const VENDOR = new URL('./vendor/', import.meta.url).pathname, URL0 = 'file://' + path.resolve(process.argv[2] || 'dist') + '/index.html', errs = [], ck = [], ok = (c, m) => { if (!c) ck.push(m); };
+import path from 'node:path'; import http from 'node:http'; import fs from 'node:fs';
+// served, not opened as a file: after a reload the test browser sometimes hands a file:// page an empty storage
+const DIR = path.resolve(process.argv[2] || 'dist'), srv = http.createServer((q, r) => { const f = path.join(DIR, q.url.split('?')[0].replace(/\/$/, '/index.html')); if (!f.startsWith(DIR) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json' }[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+await new Promise(k => srv.listen(0, '127.0.0.1', k)); const ORIGIN = 'http://127.0.0.1:' + srv.address().port;
+const VENDOR = new URL('./vendor/', import.meta.url).pathname, URL0 = ORIGIN + '/index.html', errs = [], ck = [], ok = (c, m) => { if (!c) ck.push(m); };
 const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), page = await b.newPage({ viewport: { width: 640, height: 400 } }); page.on('pageerror', e => errs.push(e.message));
-await page.route('**/*', r => { const u = r.request().url(); for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith('/' + f)) return r.fulfill({ path: VENDOR + f }); return /^(file|data|blob):/.test(u) ? r.continue() : r.abort(); });
+await page.route('**/*', r => { const u = r.request().url(); for (const f of ['three.min.js', 'GLTFLoader.js', 'meshopt_decoder.js']) if (u.endsWith('/' + f)) return r.fulfill({ path: VENDOR + f }); return /^(data|blob):/.test(u) || u.startsWith(ORIGIN) ? r.continue() : r.abort(); });
 await page.addInitScript(() => { window.__noDraw = true; if (!localStorage.getItem('once')) { localStorage.setItem('once', '1'); localStorage.setItem('drivetrainer5829', JSON.stringify({ _set3: 1, robot: '5829', _v: 3, field: 'rebuilt', alliance: 'blue', autoMode: 'off', quality: 'low', askedName: true, speedLimit: 90, tol: 'hard', aimAssist: false })); } });
 const ready = () => page.waitForFunction(() => window.__robotLoaded === true && FMAP.ready && LD.done, null, { timeout: 150000 });
 await page.goto(URL0, { waitUntil: 'load', timeout: 120000 }); await ready();

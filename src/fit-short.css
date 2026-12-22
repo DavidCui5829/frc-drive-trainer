@@ -1,0 +1,40 @@
+/* Short windows: a phone held sideways, 844 x 390 and smaller (2026-12-22). Everything can be read and pressed. */
+@media(max-height:480px){
+  /* home: the team credits lay across the Leaderboard button */
+  #menu .broadcast-home .home-footer{display:none}
+  /* online: the room list was squeezed to nothing and the code boxes cut off; the card scrolls instead */
+  #menu #scr-online-menu.online-home-card{display:block;top:56px;bottom:auto;max-height:calc(100dvh - 68px);overflow-y:auto}
+  #menu #scr-online-menu .multiplayer-entry-body{display:block;overflow:visible}
+  #menu #scr-online-menu .inline-room-directory .room-card-list{max-height:none}
+  /* the buttons at the bottom take one row, not two or three */
+  #menu .mscr>.mfoot2{padding-top:6px;padding-bottom:6px}
+  #menu .scene-panel>.mh,#menu #scr-autos>.mh{padding-top:8px;padding-bottom:8px;margin-top:0;margin-bottom:8px;font-size:22px!important}
+  #menu #scr-autos>.panel-body{display:block;overflow:auto}
+  #menu #scr-autos>.panel-body>.msingle{height:auto;min-height:0;max-height:none;grid-template-rows:auto;align-items:start}
+  #menu #scr-autos>.panel-body>.msingle>div{display:block;height:auto;min-height:0;max-height:none}
+  #menu #scr-autos #ppMap{width:100%;height:auto;max-height:none}
+  /* results: the buttons stood behind the bar at the bottom */
+  #results .rs-foot,#results .rs-bot .rs-prog{display:none}
+  #results .rs-head{height:36px}
+  #results .rs-ban{min-height:72px}
+  #results .rs-n{font-size:44px}
+  #results .rs-bot{grid-template-columns:1fr;justify-items:center;padding-bottom:8px}
+  #results .rs-tab{font-size:14px}
+}
+@media(max-height:480px) and (max-width:760px){   /* the wide results layout: the narrow one stacks five rows */
+  #results .rs-body{grid-template-columns:1fr minmax(110px,22%) minmax(110px,22%) 1fr;grid-template-rows:auto 1fr auto}
+  #results .rs-ban#rsBanB{grid-column:1;grid-row:1;font-size:26px}#results .rs-ban#rsBanR{grid-column:4;grid-row:1;font-size:26px}
+  #results .rs-sc{grid-row:1}#results .rs-sc.b{grid-column:2}#results .rs-sc.r{grid-column:3}
+  #results .rs-tab{grid-column:2/4;grid-row:2;font-size:12px}
+  #results .rs-teams{grid-row:2;grid-template-columns:minmax(0,1fr);padding:8px}#results .rs-teams.r{grid-column:4}
+  #results .rs-bot{grid-column:1/5;grid-row:3}#results .rs-actions{grid-column:1;grid-row:1}
+}
+@media(max-height:480px) and (min-width:600px){
+  #menu .mscr>.mfoot2,#menu #scr-single>.mfoot2,#menu #scr-multi>.mfoot2,#menu #scr-autos>.mfoot2{display:flex;flex-wrap:nowrap;gap:8px}
+  #menu .mscr>.mfoot2>.mbig2,#menu #scr-single>.mfoot2>.mbig2{flex:1 1 0!important;min-width:0;height:auto;min-height:40px;padding:6px 8px;font-size:14px;white-space:nowrap}
+}
+/* phones: a message stood over the clock (the scoreboard is taller there), and "Reset to TunerConstants" ran out of its button */
+@media(max-width:560px){
+  #toast{top:calc(104px + env(safe-area-inset-top,0px));font-size:16px}
+  .settings-window .sx-bar .sx-big{overflow-wrap:anywhere;padding-left:6px;padding-right:6px}
+}

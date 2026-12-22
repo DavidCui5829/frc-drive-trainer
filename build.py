@@ -112,15 +112,16 @@ menu_styles += ['connection-controls.css', 'panel-motion.css', 'menu-spacing.css
 menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
 menu_styles += ['broadcast-home.css']
-menu_styles += ['space-fill.css']   # last: one part of each screen takes the room the others leave
+menu_styles += ['space-fill.css']   # one part of each screen takes the room the others leave
+menu_styles += ['fit-short.css']   # last: a phone held sideways
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
 menu_js = open(os.path.join(ROOT, 'src', 'menu-ui.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-carpet.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-field.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-net-holders.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'menu-tag-caps.js'), encoding='utf-8').read()
-menu_js += '\n' + open(os.path.join(ROOT, 'src', 'showcase-camera.js'), encoding='utf-8').read()
+# the moving 3D home scene is only for the screenshot build that makes the home page's still pictures (MENU_FIELD_CAPTURE=1); players
+# get the stills (static-home.js), so its parts are not sent to them
+if os.environ.get('MENU_FIELD_CAPTURE') == '1':
+    for name in ['menu-carpet.js', 'menu-field.js', 'menu-net-holders.js', 'menu-tag-caps.js', 'showcase-camera.js']:
+        menu_js += '\n' + open(os.path.join(ROOT, 'src', name), encoding='utf-8').read()
 home_module = 'home-showcase.js' if os.environ.get('MENU_FIELD_CAPTURE') == '1' else 'static-home.js'
 menu_js += '\n' + open(os.path.join(ROOT, 'src', home_module), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'prematch-ui.js'), encoding='utf-8').read()

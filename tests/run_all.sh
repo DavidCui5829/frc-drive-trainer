@@ -27,6 +27,8 @@ run tests/edgefuzz.mjs "$D"
 run tests/commparts.mjs "$D"
 run tests/hopsteady.mjs "$D"
 run tests/plantask.mjs "$D"
+run tests/splitkeys.mjs "$D"
+run tests/shortwindow.mjs "$D"
 run tests/releasecheck.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995

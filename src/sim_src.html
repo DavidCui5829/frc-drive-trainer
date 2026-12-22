@@ -144,11 +144,14 @@ body.menu-on #cdown,body.pm-on #cdown,body.help-on #cdown{visibility:hidden}
 #help .sub{color:var(--fg-2);margin:var(--sp-1) 0 var(--sp-5);max-width:72ch;line-height:1.5;font-size:15px}
 #help .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--sp-5)}
 #help h4{margin:0 0 var(--sp-2);font:var(--t-label);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-2)}
+#help .h4b{margin-top:var(--sp-4)}
 #help dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:14px;line-height:1.35}
 #help dt{font-family:var(--f-mono);font-size:13px;color:var(--gold-2);white-space:nowrap}
 #help dd{margin:0}
 #help .model{margin-top:var(--sp-5);font-size:13px;color:var(--fg-2);line-height:1.55;border-top:1px solid var(--stroke);padding-top:var(--sp-4)}
-#help .go{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap}
+/* always in view: on a 1366 x 768 laptop Close was below the end of the card */
+#help .card{padding-bottom:0}
+#help .go{display:flex;gap:10px;align-items:center;margin-top:16px;flex-wrap:wrap;position:sticky;bottom:0;background:inherit;border-top:1px solid var(--stroke);padding:12px 0 16px}
 #help .go .note{color:var(--fg-2);font-size:13px}
 body.menu-on .hud,body.menu-on #uiShow{visibility:hidden}
 /* ---- menu (FRS-style: big condensed type, dark cards, yellow accent) ---- */
@@ -873,9 +876,11 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
       <div><h4>Xbox controller (matches RobotContainer)</h4>
         <dl id="helpPad"></dl></div>
       <div><h4>Keyboard</h4>
-        <dl><dt>W A S D</dt><dd>Drive</dd><dt>J L · Q E · ← →</dt><dd>Turn left / right</dd><dt>Left Shift</dt><dd>Intake (hold)</dd><dt>Space</dt><dd>Shoot, aims itself (hold)</dd><dt>O · G</dt><dd>Outtake · retract intake</dd><dt>X</dt><dd>X-brake</dd><dt>Z / R-Shift</dt><dd>Half speed</dd><dt>F</dt><dd>Reset heading</dd><dt>R</dt><dd>Reset robot</dd><dt>C · 1 2 3</dt><dd>Camera (driver station, overhead, chase, onboard, broadcast, free) · station</dd><dt>Free camera</dt><dd>Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset</dd><dt>Esc</dt><dd>Pause menu (resume, restart, settings, main menu)</dd><dt>P · H · U</dt><dd>Pause · this card · hide UI</dd></dl></div>
+        <dl id="helpKeys"></dl></div>
       <div><h4>Drills</h4>
-        <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through 9 gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl></div>
+        <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through the gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl>
+        <h4 class="h4b">Splitscreen on one keyboard</h4>
+        <dl><dt>Player 1</dt><dd>W A S D, Q E turn, L-Shift intake, Space shoot, O outtake, G retract, X brake</dd><dt>Player 2</dt><dd>↑ ← ↓ →, comma and period turn, R-Shift intake, Enter shoot, ; outtake, ' retract, / brake</dd></dl></div>
     </div>
     <div class="model" id="modelTxt"></div>
     <div class="go"><button class="btn solid pe" id="startBtn">Close</button><span class="note" id="gpNote">Plug in a controller and press any button so the browser can see it.</span></div>
@@ -4340,6 +4345,12 @@ function padBind(a,i){const K=Object.assign({},PADDEF,S.padKeys||{}),prev=K[a];f
 // the controls card's controller list, from the current buttons
 function padHelp(){const el=document.getElementById('helpPad');if(!el)return;
   el.innerHTML='<dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>';}
+// ...and its keyboard list, from the driver's own keys (it named the default keys whatever they were changed to)
+function kbHelp(){const el=document.getElementById('helpKeys');if(!el)return;const n=(...a)=>a.map(x=>keyName(kbCode(x))),free=c=>!kbBound(c),mv=n('fwd','left','back','right');
+  el.innerHTML=[[mv.join(' '),'Drive'],[n('rotL','rotR').join(' ')+(free('KeyJ')&&free('KeyL')?' · J L':'')+(free('ArrowLeft')&&free('ArrowRight')?' · ← →':''),'Turn left / right'],[n('intake'),'Intake (hold)'],[n('shoot'),'Shoot, aims itself (hold)'],
+    [n('eject','retract').join(' · '),'Outtake · retract intake'],[n('brake'),'X-brake (hold)'],[n('slow')+(free('ShiftRight')?' / R-Shift':''),'Half speed (hold)'],[n('seed'),'Reset heading'],[n('reset'),'Reset robot, or restart the match'],
+    [n('view')+' · 1 2 3','Next camera · driver station'],[n('flip'),'Chase view: look from the front / back'],['Free camera','Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset'],['Esc','Pause menu'],[n('pause')+' · H · '+n('hideUI'),'Pause · this card · hide UI'],
+    ['Settings','Keyboard: change these keys']].map(([k,d])=>`<dt>${esc(String(k))}</dt><dd>${esc(d)}</dd>`).join('');}
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
 // Macs (and iPads with a keyboard): the keys are named as printed there (Option, Cmd, Return, Delete)
@@ -7225,7 +7236,7 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
 function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
   $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
-  $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;}
+  $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;kbHelp();}
 function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
 function settingsOpen(){return $('drawer').classList.contains('open');}
 function openSettings(tab){if(tab)setTab=tab;rebindA=null;padRebind=null;buildSettings();$('drawer').classList.add('open');}
@@ -7358,7 +7369,7 @@ function startSplit(m){const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=RO
   spawnPlayer();ctxSave(B);useCtx(A);buildSigns();
   document.body.classList.add('split');closeMenu();
   if(m==='match')$('b-match').click();else{splitReset();}
-  toast('P1: WASD + Q/E, L-Shift intake, Space shoot · P2: arrows + , / ., R-Shift intake, Enter shoot');}
+  toast('P1: WASD + Q/E, L-Shift intake, Space shoot · P2: arrows + , / ., R-Shift intake, Enter shoot · H: all keys');}
 function endSplit(){if(!SPLIT)return;const A=SPLIT.c[0];useCtx(A);for(const B of SPLIT.c.slice(1)){scene.remove(B.mesh);balls=balls.filter(o=>o.own!==B.RS);}rebuildBallMesh();
   SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();}
 // splitscreen inputs. Two controllers: one each. One controller: P1 keyboard, P2 controller. None: both on the keyboard.
@@ -7368,12 +7379,14 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   if(lay==='kbpad'){gp=c.i===1?(pads[0]||null):null;useKb=c.i===0;}else if(lay==='padpad'){gp=pads[c.i]||null;useKb=false;}else if(lay==='kb'){gp=null;}
   else gp=pads.length>=2?pads[c.i]:(pads.length===1&&c.i===1?pads[0]:null);
   c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';c.gp=gp;if(c.i===0)pad.gp=gp;
-  const p1=c.i===0,kd=k=>useKb&&keys.has(k),slow=p1&&kd('z')?0.5:1;
-  const tgt=p1?{lx:(kd('d')?1:0)-(kd('a')?1:0),ly:(kd('s')?1:0)-(kd('w')?1:0),rx:(kd('e')||kd('l')?1:0)-(kd('q')||kd('j')?1:0)}
-              :{lx:(kd('arrowright')?1:0)-(kd('arrowleft')?1:0),ly:(kd('arrowdown')?1:0)-(kd('arrowup')?1:0),rx:(kd('.')||kd('>')?1:0)-(kd(',')||kd('<')?1:0)};
+  /* by the key's place (codes), as in single player: by its letter, a comma let go while Shift was down (player 2's intake) came up as
+     "<" and stayed pressed, and the robot span on by itself (2026-12-22) */
+  const p1=c.i===0,kd=k=>useKb&&codes.has(k),slow=p1&&kd('KeyZ')?0.5:1;
+  const tgt=p1?{lx:(kd('KeyD')?1:0)-(kd('KeyA')?1:0),ly:(kd('KeyS')?1:0)-(kd('KeyW')?1:0),rx:(kd('KeyE')||kd('KeyL')?1:0)-(kd('KeyQ')||kd('KeyJ')?1:0)}
+              :{lx:(kd('ArrowRight')?1:0)-(kd('ArrowLeft')?1:0),ly:(kd('ArrowDown')?1:0)-(kd('ArrowUp')?1:0),rx:(kd('Period')?1:0)-(kd('Comma')?1:0)};
   kbRamp(c.kb,tgt,dt);
-  let lx=c.kb.lx,ly=c.kb.ly,rx=c.kb.rx,a=p1?kd('x'):kd('/'),b=false;
-  const kIn=useKb&&(p1?codes.has('ShiftLeft'):codes.has('ShiftRight')),kSh=useKb&&(p1?kd(' '):(codes.has('Enter')||codes.has('NumpadEnter'))),kEj=p1&&kd('o'),kRt=p1&&kd('g');
+  let lx=c.kb.lx,ly=c.kb.ly,rx=c.kb.rx,a=kd(p1?'KeyX':'Slash'),b=false;
+  const kIn=kd(p1?'ShiftLeft':'ShiftRight'),kSh=p1?kd('Space'):kd('Enter')||kd('NumpadEnter'),kEj=kd(p1?'KeyO':'Semicolon'),kRt=kd(p1?'KeyG':'Quote');
   RS.want=kIn;RS.shoot=kSh;RS.eject=kEj;RS.retract=kRt;
   if(gp){const ax=gp.axes,glx=ax[0]||0,gly=ax[1]||0,grx=ax[S.rotAxis]||0;if(Math.abs(glx)>0.02||Math.abs(gly)>0.02||Math.abs(grx)>0.02){lx=glx;ly=gly;rx=grx;}
     const mb=i=>S.padFlip&&i<4?[1,0,3,2][i]:i,bt=i=>!!(gp.buttons[mb(i)]&&gp.buttons[mb(i)].pressed),av=i=>{const q=gp.buttons[mb(i)];return q?q.value||(q.pressed?1:0):0;};
