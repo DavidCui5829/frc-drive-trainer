@@ -7136,7 +7136,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   drawStart();}
 function openMenu(){planLeave();if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
-function startFromMenu(m){if(inRoom())return;if(ONL.pend)netLeave(true);   /* a connection still being made would take the game over later */
+function startFromMenu(m){if(inRoom()||swapFirst(()=>startFromMenu(m)))return;if(ONL.pend)netLeave(true);   /* a connection still being made would take the game over later */
   if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
@@ -7189,7 +7189,7 @@ $('rGo').onclick=()=>{const next=()=>nav(netRoomOn()?'online':'single');if(robSe
 let swapWait=null;   /* the change waiting for its model. A newer choice takes its place (2026-12-22: a slow robot picked first swapped itself in later, over the one picked after it) */
 function swapRobot(k,cb,w){const P=ROBOTS[k];if(!P||w&&w!==swapWait)return;
   if(SPLIT&&SPLIT.online){netChangeRobot(k);if(cb)cb();return;}
-  if(!w)w=swapWait={failed:0,next:0};
+  if(!w)w=swapWait={k,failed:0,next:0};
   if(!w.asked&&performance.now()>=w.next){w.asked=true;pvLoad(k).then(ok=>{w.asked=false;if(!ok){w.failed++;w.next=performance.now()+2000;}});}
   const model=robotUsesCad(P)?null:PV.models[P.model]||(P.model===RP.model&&ROBOT3D),cad=CAD||PV.cad;
   if((CADF&&!FMAP.ready)||!MODS3D||(robotUsesCad(P)?!cad:!model)){
@@ -7202,8 +7202,13 @@ function swapRobot(k,cb,w){const P=ROBOTS[k];if(!P||w&&w!==swapWait)return;
   player=makeBot(true);rebuildRobots();rebuildSDFs();buildGhost();resetMech();
   spawnPlayer();
   rebuildBallMesh();pvClear();window.__robotKey=k;if(typeof keyHints==='function')keyHints();
-  if(settingsOpen())buildSettings();syncMenu();toast((RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed')+lbSpoilNote());if(importedShooter())return prepareImportedShooter().then(()=>{if(cb&&RP===P)cb();}).catch(e=>{toast(e.message,true);if(cb&&RP===P)cb();});if(cb)cb();}
-document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{endSplit();const g=b.dataset.go;if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
+  if(settingsOpen())buildSettings();syncMenu();toast((RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed')+lbSpoilNote());const done=()=>{if(RP!==P)return;if(cb)cb();if(w.start&&(menuOpen&&mScreen)===w.at)w.start();};
+  if(importedShooter())return prepareImportedShooter().then(done).catch(e=>{toast(e.message,true);done();});done();}
+/* a game started while the robot picked last is still loading begins when that robot is there: true while it waits. (It began with the old robot, and the
+   new one took its place a moment later: in splitscreen that ended the session.) Dropped when the driver goes to another screen, picks another robot,
+   or the robot cannot be loaded */
+function swapFirst(go){const w=swapWait;if(!w)return false;w.start=go;w.at=menuOpen&&mScreen;toast('Loading '+(RINFO[w.k]?RINFO[w.k].num+' · '+RINFO[w.k].name:'the robot')+'…');return true;}
+document.querySelectorAll('#scr-drills [data-go]').forEach(b=>b.onclick=()=>{const g=b.dataset.go;if(g!=='plan'&&swapFirst(()=>b.click()))return;endSplit();if(g==='plan'){closeMenu();openPlan();return;}if(match.on)$('b-match').click();setMode(g);closeMenu();});
 document.querySelectorAll('#spInput button').forEach(b=>b.onclick=()=>{S.splitInput=b.dataset.v;saveS();syncMenu();});
 document.querySelectorAll('#p1All button').forEach(b=>b.onclick=()=>{if(b.dataset.al!==(S.alliance==='red'?'red':'blue')){const t=document.querySelector('#spAll [data-al="'+b.dataset.al+'"]');if(t)t.click();}syncMenu();});
 document.querySelectorAll('#p1St [data-st]').forEach(b=>b.onclick=()=>{setStation(+b.dataset.st);syncMenu();});
@@ -7579,7 +7584,7 @@ function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
 /* while player 2's robot is still loading the start waits on this screen: going back or starting something else drops it (it used to
    start on its own later), and after a minute it says so instead of trying forever (2026-12-22) */
-function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==startSplit.id||inRoom())return;if(ONL.pend)netLeave(true);const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
+function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==startSplit.id||inRoom()||swapFirst(()=>startSplit(m)))return;if(ONL.pend)netLeave(true);const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
   pvLoad(k);const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
   if((CADF&&!FMAP.ready)||!MODS3D||!model){if(tries>150){toast('Player 2\'s robot did not load. Check the connection and try again.',true,6000);return;}if(tries%6===0)toast('Loading player 2 robot…');
     const at=menuOpen&&mScreen;setTimeout(()=>{if((menuOpen&&mScreen)===at)startSplit(m,tries+1,id);},400);return;}
