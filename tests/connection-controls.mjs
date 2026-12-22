@@ -43,12 +43,13 @@ try{
  });
  await page.addScriptTag({content:fs.readFileSync('src/home-input.js','utf8')+'\n'+implementation});
  await page.evaluate(()=>document.fonts.ready);
+ const settled=()=>page.waitForFunction(()=>document.getAnimations().every(a=>a.playState==='finished'||a.effect?.getTiming().iterations===Infinity));   // the colours fade: read half way, the test failed two times out of three
  assert.equal(await page.locator('.connection-code-widget').count(),2);
  assert.equal(await page.locator('.connection-code-slots[aria-hidden=true] .connection-code-cell').count(),8);
  assert.equal(await page.locator('.connection-code-widget input').count(),2,'Only one original input is accessible per widget');
  await page.evaluate(()=>{focusControl(document.getElementById('netHost'));document.getElementById('homeReference').classList.add('home-input-active');});
  const style=selector=>page.locator(selector).evaluate(button=>{const s=getComputedStyle(button),bar=getComputedStyle(button,'::before');return {background:s.backgroundColor,color:s.color,family:s.fontFamily,weight:s.fontWeight,radius:s.borderRadius,outline:s.outlineStyle,shadow:s.boxShadow,bar:{width:bar.width,top:bar.top,height:bar.height,left:bar.left,color:bar.backgroundColor}};});
- const reference=await style('#homeReference'),connected=await style('#netHost');
+ await settled();const reference=await style('#homeReference'),connected=await style('#netHost');
  for(const property of ['background','color','family','weight','radius','outline','shadow'])assert.equal(connected[property],reference[property],property+' matches the actual home menu');
  for(const property of ['width','left','color'])assert.equal(connected.bar[property],reference.bar[property],'Marker '+property+' matches home');
  await page.locator('#onlineHostPrivate').hover();

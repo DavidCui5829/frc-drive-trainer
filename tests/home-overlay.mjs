@@ -17,12 +17,12 @@ assert.ok(originalCodeAction.startsWith('function codeAction(ec)')&&originalCode
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,headless:true});
 try{
   const page=await browser.newPage(),pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));   // a handler that throws (a missing function) shows here, not as a silent no-op
-  await page.setContent('<style>[hidden]{display:none!important}</style><div id="menu"><section id="scr-home"><nav class="home-menu"><button class="mitem" data-nav="solo">Singleplayer</button><button class="mitem" data-nav="multiplayer">Multiplayer</button><button class="mitem" data-nav="robot">Robot</button></nav></section></div><div id="nameDlg" hidden></div><div id="plan" hidden></div><div id="help" hidden><button id="manualClose">Close</button></div><button id="settingsControls">Controls reference</button><input id="name">');
+  await page.setContent('<style>[hidden]{display:none!important}</style><div id="menu"><section id="scr-home"><nav class="home-menu"><button class="mitem" data-nav="solo">Singleplayer</button><button class="mitem" data-nav="multiplayer">Multiplayer</button><button class="mitem" data-nav="robot">Robot</button></nav></section></div><div id="nameDlg" hidden></div><div id="plan" hidden></div><div id="help" hidden><div id="helpDrills"></div><button id="manualClose">Close</button></div><button id="settingsControls">Controls reference</button><input id="name">');
   await page.evaluate(()=>{
     Object.assign(window,{menuOpen:true,menuStarted:false,mScreen:'home',helpOpen:false,planOpen:false,pmOpen:false,settings:false,lastT:0,pad:{gp:null},prevBtn:[],keys:new Set(),codes:new Set(),homeIdx:0,activated:[],rawLaunches:0});
     window.home=document.getElementById('scr-home');window.$=id=>document.getElementById(id);
     window.activeMenuSurface=()=>document.getElementById('scr-'+mScreen);
-    window.settingsOpen=()=>settings;window.kbCode=()=>'';window.renderer={domElement:{focus(){}}};
+    window.settingsOpen=()=>settings;window.kbCode=()=>'';window.ownKeys=()=>({});window.keyOwned=()=>false;window.GM=null;window.GMAIN={};window.padHelp=window.kbHelp=window.helpAbout=()=>{};window.gmPad=()=>false;window.netDigitalEdge=()=>{};window.renderer={domElement:{focus(){}}};
     window.focusControl=el=>el?.focus({preventScroll:true});window.mMove=()=>{};window.mActivate=()=>{};
     window.closeMenu=()=>{rawLaunches++;menuOpen=false;};window.cycleSection=()=>{};window.openSettings=()=>{settings=true;};window.closeSettings=()=>{settings=false;};
     window.visibleControls=root=>[...root.querySelectorAll('button')].filter(b=>b.offsetParent!==null);

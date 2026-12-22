@@ -934,7 +934,6 @@ For the current local UI work, build with `node tools/local-build.mjs` and keep 
 Run browser suites **one at a time** because software WebGL runs are expensive. Relevant focused checks are:
 
 ```bash
-node tests/multiplayer-scope.mjs       # original simulation/editor files equal pulled 6bd83c9
 node tests/api/rooms-private.test.cjs  # Vercel room metadata and authorization, memory fixtures
 node tests/rooms-private-api.mjs      # actual Worker with SQLite, including schema migration
 node tests/local-rooms.mjs            # ephemeral local room-directory adapter
@@ -948,10 +947,12 @@ node tests/broadcast-review.mjs        # built scoreboard and terminology, simul
 node tests/field-only-home.mjs         # isolated capture scene without venue or robots
 ```
 
-[UI-MAIN-INTEGRATION.md](UI-MAIN-INTEGRATION.md) records combined release verification. Use
-`node tests/multiplayer-scope.mjs` for the exact current-main preservation gate; `ui-scope.mjs` and the original
-`redesign.mjs` contain historical branch/layout assumptions. The server selection/join fixtures now include main's
-remembered PeerJS-route helper. Physical controllers and live remote peers remain outside fixture certification.
+[UI-MAIN-INTEGRATION.md](UI-MAIN-INTEGRATION.md) records combined release verification. Physical controllers and live
+remote peers remain outside fixture certification.
+
+`tests/run_all.sh` runs every test file; `tests/support/outside-suite.txt` lists the ones it leaves out (shared code,
+measurements, pictures to look at, one-time comparisons) with the reason, and `tests/runner.test.mjs` fails when a file is on
+neither list.
 
 The broader gameplay/API suite remains available:
 

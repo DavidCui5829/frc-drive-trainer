@@ -160,6 +160,9 @@ run tests/shots.mjs "$D"
 run tests/trenchstop.mjs "$D"
 run tests/stopshoot.mjs "$D"
 run tests/straightcoast.mjs "$D"
+run tests/hubexits.mjs "$D"
+run tests/hubgrace.mjs "$D"
+run tests/hubtransit.mjs "$D"
 run tests/hubwall.mjs "$D" 5829
 run tests/hubwall.mjs "$D" 9995
 run tests/hood.mjs "$D"
@@ -233,6 +236,7 @@ run tests/robotmulti.mjs "$D"
 run tests/robotshootkey.mjs "$D"
 run tests/robotoptimized.mjs "$D"
 run tests/robot2910.mjs "$D"
+run tests/robot9128.mjs "$D"
 run tests/fuelhit.mjs "$D" 5829
 run tests/trenchrt.mjs "$D"
 run tests/lbview.mjs "$D"
@@ -295,9 +299,38 @@ unit tests/menu-polish.mjs "$D"
 unit tests/builder-integrated.mjs "$D"
 unit tests/broadcast-review.mjs "$D"
 unit tests/workspace-review.mjs "$D"
+# Written with the menus, sign-in and room list of November and left out of this list until 2026-12-22
+unit tests/menu-cleanup-review.mjs "$D"
+unit tests/team-theme.mjs "$D"
+unit tests/broadcast-home.mjs "$D"
+unit tests/match-presentation.mjs "$D"
+unit tests/robot-builder-gate.mjs "$D"
+unit tests/leaderboard-team-colors.mjs "$D/vercel"
+unit tests/account-ui.mjs
+unit tests/auth-server.mjs
+unit tests/broadcast-hud.mjs
+unit tests/broadcast-hud-layout.mjs
+unit tests/cf-lb-camera.mjs
+unit tests/connection-controls.mjs
+unit tests/home-overlay.mjs
+unit tests/intakestow.test.mjs
+unit tests/local-auth.mjs
+unit tests/local-rooms.mjs
+unit tests/match-controls.mjs
+unit tests/match-crowd.mjs
+unit tests/menu-collapse.mjs
+unit tests/motion-controls.mjs
+unit tests/panel-motion.mjs
+unit tests/room-publication.test.mjs
+unit tests/rooms-private-api.mjs
+unit tests/secrets.mjs
+unit tests/singleplayer-labels.mjs
+unit tests/ui-main-network.test.mjs
+unit tests/update-defer.mjs
 run tests/netrejoin.mjs "$D"
 unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1
+unit tests/api/rooms-private.test.cjs || fail=1
 unit tests/api/turn.test.cjs || fail=1
 unit tests/cf.test.mjs || fail=1
 unit tests/cfretention.test.mjs || fail=1

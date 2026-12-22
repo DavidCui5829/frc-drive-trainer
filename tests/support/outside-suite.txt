@@ -1,0 +1,38 @@
+# Files in tests/ and tests/api/ that run_all.sh does not run, and why. tests/runner.test.mjs fails when a test file is neither in the suite
+# nor here: some 40 had been left out unnoticed, and two of them had gone out of date (2026-12-22). A new test belongs in run_all.sh.
+#
+# shared code of other tests
+pagelink.mjs               the link between two pages (netstable, netbumperwire)
+rbtrace.mjs                compares two rollback pages step by step
+rbvariants.mjs             builds the page variants of rbmixed, rbversion and rbmath
+seeded.mjs                 seeded random numbers
+# measurements: they report times, they do not pass or fail
+perf.mjs                   processor time of the simulation and of a frame
+fuelstep-bench.mjs         two versions of the fuel step in one browser
+rollbackhotpath-bench.mjs  rollback queries against an earlier commit
+simmath-bench.mjs          the page's own math functions against the browser's
+snapshotclone-bench.mjs    the copy of the saved match states
+# pictures to look at
+hopvis.mjs                 a hopper before and after shooting
+hubview.mjs                the hub from the corners
+realistic.mjs              Ultra graphics on and off
+robotcheck.mjs             a rebuilt robot beside the old one
+robotview.mjs              a robot from close up
+studio.mjs                 a robot on white, as in the CAD
+towerview.mjs              the tower against the wall
+uxshots.mjs                every screen at several sizes
+pick.mjs                   what lies under a pixel of the studio picture
+rot.mjs                    turning while driving: yaw rate and drift
+rot2.mjs                   turning while driving: a table over time
+rot3.mjs                   turning while driving: the module angles
+# the home page's still picture (only built with MENU_FIELD_CAPTURE=1): written for November's field model, look at them before taking a new picture
+menu-field.mjs             the field cleaned up for the picture
+field-only-home.mjs        the scene of the picture
+showcase-camera.mjs        its camera
+showcase-route.mjs         a robot's route through it (that function is gone)
+# one-time comparisons with a commit of the November redesign: any later change fails them
+ui-scope.mjs               the redesign left the simulation alone
+multiplayer-scope.mjs      so did the network work of that week
+redesign.mjs               the redesign's screens on a preview server at port 5829; menu.mjs, menu-polish.mjs and workspace-review.mjs took over
+# needs a file only the owner has
+fuelstorage.mjs            a saved real CAD robot

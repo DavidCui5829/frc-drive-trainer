@@ -60,7 +60,7 @@ name it does not know (a typo would otherwise be ignored silently).
 | `robots`, `info`, `defaultRobot` | at load | robot profiles (merged into `ROBOTS`), their menu cards (into `RINFO`), the robot driven first. The roster shows only these |
 | `blockedScreens`, `blockedMsg` | `nav()` | menu screens the game does not offer (`online`, `multi`, `drills`, `autos`, `replays`, `rimport`...) and the toast shown instead. A game without `drills` blocks the drills and the training plan by itself |
 | `leaderboard`, `imports`, `startMap` | menus | ranked runs, the Add-your-robot import, the draggable start spot (all off by default) |
-| `matchLabel`, `startNote` | menus | the Practice-match button's text; HTML shown in the Field card instead of the start map |
+| `matchLabel`, `startNote` | menus | the Practice-match button's text; HTML shown in the Field card instead of the start map (`<kbd data-key="shoot">` there names the driver's own key for that action) |
 | `padTakes` | `pollInput` | controller actions the game uses itself (`seed`, `view`, `stationL`, `stationR`, `retract`); `stationL` also takes the keys 1 2 3 from the driver stations |
 | `controls` | help card, touch buttons | what its controls do where they are not REBUILT's: `say` {action: text}, `pad` {button it takes: text}, `keys` [[key, text]] of its own, `touch` {action: short name}, `touchExtra` [[name, function]] |
 | `height(x,y)`, `terrainNear(bot)` | physics | floor height (charge stations, ramps); where the 4-wheel terrain solve runs (keep it narrow: it is costly) |

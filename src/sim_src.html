@@ -570,7 +570,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
 <div id="pinTag" class="hud panel" hidden role="status"></div>
 <div id="ppRep" class="panel" hidden><div class="pprh"><b>Auto report</b><button class="mbtn" id="ppRepX">Close</button></div><div id="ppRepBody"></div></div>
 <div id="watchTag" class="hud panel" hidden></div>
-<div id="pausedTag" class="hud panel" hidden>Paused<small><kbd>P</kbd> resume · <kbd>Esc</kbd> pause menu</small></div>
+<div id="pausedTag" class="hud panel" hidden>Paused<small><kbd data-key="pause">P</kbd> resume · <kbd>Esc</kbd> pause menu</small></div>
 <div id="pauseMenu" role="dialog" aria-modal="true" aria-labelledby="pmTitle" hidden><div class="pm-card">
   <h2 id="pmTitle">Paused</h2><p class="pm-note" id="pmNote"></p>
   <div class="pm-list" id="pmList">
@@ -4395,6 +4395,7 @@ function refUiReset(){REFUI.pins=[];REFUI.pinKey='';REFUI.flags=[];}
 
 /* ---------------- input ---------------- */
 const keys=new Set(),codes=new Set();
+let SPLIT=null,CUR=null;   /* the session of several drivers (splitscreen, a room, a replay) and the driver whose turn it is; null alone. Here because the keys depend on it */
 // rebindable keys (Settings → Keyboard), stored as KeyboardEvent.code so they follow the key's position, not the layout
 // Keyboard axes: see kbRamp below (driving keys at once; turn keys ease in over 0.15 s and let go at once).
 const KB_RAMP={lx:Infinity,ly:Infinity,rx:1/0.15};
@@ -4424,15 +4425,24 @@ function padHelp(){const el=document.getElementById('helpPad');if(!el)return;
 // ...and its keyboard list, from the driver's own keys (it named the default keys whatever they were changed to)
 function kbHelp(){const el=document.getElementById('helpKeys');if(!el)return;const n=(...a)=>a.map(x=>keyName(kbCode(x))),free=c=>!kbBound(c),mv=n('fwd','left','back','right'),C=GM&&GM.controls,say=(a,l)=>C&&C.say[a]||l;
   el.innerHTML=[[mv.join(' '),'Drive'],[n('rotL','rotR').join(' ')+(free('KeyJ')&&free('KeyL')?' · J L':'')+(free('ArrowLeft')&&free('ArrowRight')?' · ← →':''),'Turn left / right'],[n('intake'),say('intake','Intake (hold)')],[n('shoot'),say('shoot','Shoot, aims itself (hold)')],
-    ...(C?[[n('eject'),say('eject','Outtake (hold)')],[n('retract'),say('retract','Retract intake')],...C.keys]:[[n('eject','retract').join(' · '),'Outtake · retract intake']]),[n('brake'),'X-brake (hold)'],[n('slow')+(free('ShiftRight')?' / R-Shift':''),'Half speed (hold)'],[n('seed'),'Reset heading'],[n('reset'),'Reset robot, or restart the match'],
-    gmPad('stationL')?[n('view'),'Next camera']:[n('view')+' · 1 2 3','Next camera · driver station'],[n('flip'),'Chase view: look from the front / back'],['Free camera','Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset'],['Esc','Pause menu'],[n('pause')+' · H · '+n('hideUI'),'Pause · this card · hide UI'],
+    ...(C?[[n('eject'),say('eject','Outtake (hold)')],[n('retract'),say('retract','Retract intake')],...C.keys.filter(([k])=>!k.split(' ').some(x=>Object.keys(KEYDEF).some(a=>keyName(kbCode(a))===x)))]:[[n('eject','retract').join(' · '),'Outtake · retract intake']]),[n('brake'),'X-brake (hold)'],[n('slow')+(free('ShiftRight')?' / R-Shift':''),'Half speed (hold)'],[n('seed'),'Reset heading'],[n('reset'),'Reset robot, or restart the match'],
+    gmPad('stationL')||['Digit1','Digit2','Digit3'].some(kbBound)?[n('view'),'Next camera']:[n('view')+' · 1 2 3','Next camera · driver station'],[n('flip'),'Chase view: look from the front / back'],['Free camera','Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset'],['Esc','Pause menu'],free('KeyH')?[n('pause')+' · H · '+n('hideUI'),'Pause · this card · hide UI']:[n('pause')+' · '+n('hideUI'),'Pause · hide UI'],
     ['Settings','Keyboard: change these keys']].map(([k,d])=>`<dt>${esc(String(k))}</dt><dd>${esc(d)}</dd>`).join('');splitKeyTexts();}
-/* splitscreen: player 1 drives with the driver's own keys (Settings, Keyboard), as everywhere else; until 2026-12-22 it had a fixed set of its own. A key
-   player 2 uses on a shared keyboard stays player 2's: there player 1 keeps the default */
+/* splitscreen: every key has one owner. Player 1 drives with the driver's own keys (Settings, Keyboard), as everywhere else; until 2026-12-22 it had a
+   fixed set of its own. While both share the keyboard, player 2's keys stay player 2's and player 1 has the default in place of such a key; where
+   that default is another of the driver's keys (arrows to drive, W to shoot), player 1 has all the defaults. With player 2 on a controller all of
+   the driver's keys count, the arrows too, and player 2 has what they leave of the keyboard */
 const P2_KEYS=['ArrowUp','ArrowLeft','ArrowDown','ArrowRight','Comma','Period','ShiftRight','Enter','NumpadEnter','Semicolon','Quote','Slash','Backslash'];
-const p1Code=(a,shared=true)=>{const c=kbCode(a);return shared&&P2_KEYS.includes(c)?KEYDEF[a]:c;},p1Name=(...l)=>{const n=l.map(a=>keyName(p1Code(a)));return n.join(n.every(x=>x.length===1)?'':' ');};
-function splitKeyTexts(){document.querySelectorAll('[data-k1]').forEach(e=>{e.innerHTML=e.dataset.k1.split(' ').map(a=>`<kbd>${esc(p1Name(a))}</kbd>`).join('');});
-  const h=$('helpP1');if(h)h.textContent=p1Name('fwd','left','back','right')+' drive, '+p1Name('rotL')+' '+p1Name('rotR')+' turn, '+p1Name('intake')+' intake, '+p1Name('shoot')+' shoot, '+p1Name('eject')+' outtake, '+p1Name('retract')+' retract, '+p1Name('brake')+' brake';}
+const padsOn=()=>{try{return [...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){return [];}};
+const splitS=()=>SPLIT&&!SPLIT.online?SPLIT.c[0].S:S,splitShared=(pads=padsOn().length)=>{const l=splitS().splitInput||'auto';return l==='kb'||l==='auto'&&!pads;};
+function p1Keys(shared=splitShared()){const own=splitS().keys||{},K={};let moved=false;
+  for(const a in KEYDEF){K[a]=own[a]||KEYDEF[a];if(shared&&P2_KEYS.includes(K[a])){K[a]=KEYDEF[a];moved=true;}}
+  return moved&&new Set(Object.values(K)).size<Object.keys(K).length?KEYDEF:K;}
+const ownKeys=()=>SPLIT&&!SPLIT.online?p1Keys():p1Keys(false);   /* action -> key, as it is now */
+function keyNames(K,...l){const n=l.map(a=>keyName(K[a]));return n.join(n.every(x=>x.length===1)?'':' ');}
+function splitKeyTexts(){const K=p1Keys(),B=p1Keys(true),n=(...l)=>keyNames(B,...l);   /* the card: the keys of the inputs picked there. The help card: both on one keyboard */
+  document.querySelectorAll('[data-k1]').forEach(e=>{e.innerHTML=e.dataset.k1.split(' ').map(a=>`<kbd>${esc(keyName(K[a]))}</kbd>`).join('');});
+  const h=$('helpP1');if(h)h.textContent=n('fwd','left','back','right')+' drive, '+n('rotL')+' '+n('rotR')+' turn, '+n('intake')+' intake, '+n('shoot')+' shoot, '+n('eject')+' outtake, '+n('retract')+' retract, '+n('brake')+' brake';}
 // fixed extras (arrows, J/L turn) unless the driver bound that key to something else
 const kAlt=c=>codes.has(c)&&!Object.keys(KEYDEF).some(a=>kbCode(a)===c);
 // Macs (and iPads with a keyboard): the keys are named as printed there (Option, Cmd, Return, Delete)
@@ -4442,7 +4452,7 @@ function keyName(c){if(!c)return '—';if(/^Mouse\d$/.test(c))return MOUSE_NAMES
   return m[c]||c.replace(/^Key/,'').replace(/^Digit/,'').replace(/^Numpad/,'Num ');}
 const MOUSE_NAMES=['Left click','Middle click','Right click','Mouse back','Mouse forward'];
 // mouse buttons bind like keys: code 'Mouse0'..'Mouse4' (left, middle, right, back, forward) in the same held-codes set
-const kbBound=c=>Object.keys(KEYDEF).some(a=>kbCode(a)===c);
+const kbBound=c=>Object.keys(KEYDEF).some(a=>kbCode(a)===c),keyOwned=c=>Object.values(ownKeys()).includes(c);   /* bound to an action, by the driver or by default (keyOwned: as it counts now, splitscreen's shared keyboard too) */
 const kb={lx:0,ly:0,rx:0};
 let pad={on:false,blocked:false,id:''}, prevBtn=[], helpOpen=false, paused=false, menuOpen=true, menuStarted=false;
 addEventListener('keydown',e=>{
@@ -4453,17 +4463,18 @@ addEventListener('keydown',e=>{
   const k=e.key.toLowerCase();keys.add(k);codes.add(e.code);
   if([' ','arrowleft','arrowright','arrowup','arrowdown'].includes(k))e.preventDefault();
   if(e.repeat)return;
-  if(helpOpen&&k!=='h'){closeHelp();return;}
+  if(helpOpen){closeHelp();return;}
   if(menuOpen){menuKey(e,k);return;}
   if(settingsOpen()){if(k==='escape')closeSettings();return;}
   if(pmOpen){pauseKey(e,k);return;}
   if(document.body.classList.contains('results-on')){if(k==='enter'||k===' ')fullReset();else if(k==='escape'){hideResults();openMenu();}return;}
   const ec=e.code;
   if(codeAction(ec)){}
+  else if(k==='escape'){if(planOpen)closePlan();else openPause();}
+  else if(keyOwned(ec)){}   /* held (pollInput reads it), and not one of the fixed keys below as well: H bound to the intake opened the help card */
   else if(k==='\\'&&SPLIT&&!SPLIT.online&&SPLIT.c[1]){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
-  else if(k==='h')helpOpen?closeHelp():openHelp();
+  else if(k==='h')openHelp();
   else if((k==='1'||k==='2'||k==='3')&&!gmPad('stationL'))setStation(+k);   /* 2023 picks the grid row with them, as with the controller's D-pad: it moved the driver to another station too */
-  else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
   netDigitalEdge(ec);
 });
 document.addEventListener('click',e=>{const bt=e.target&&e.target.closest&&e.target.closest('button');if(bt)bt.blur();},true);
@@ -4477,8 +4488,8 @@ function cmdUp(e){const still=c=>/^Mouse/.test(c)||e.shiftKey&&/^Shift/.test(c)|
   for(const k of [...keys])if(!(e.shiftKey&&k==='shift'||e.altKey&&k==='alt'||e.ctrlKey&&k==='control'))keys.delete(k);}
 
 // one-press actions, from a key or a bound mouse button
-function codeAction(ec){if(SPLIT&&!SPLIT.online&&P2_KEYS.includes(ec))return false;if(ec===kbCode('seed'))seed();else if(ec===kbCode('reset'))fullReset();else if(ec===kbCode('view'))cycleCam();else if(ec===kbCode('pause'))togglePause();
-  else if(ec===kbCode('hideUI'))toggleUI();else if(ec===kbCode('flip'))chaseFlip();else return false;return true;}
+function codeAction(ec){const K=ownKeys();if(ec===K.seed)seed();else if(ec===K.reset)fullReset();else if(ec===K.view)cycleCam();else if(ec===K.pause)togglePause();
+  else if(ec===K.hideUI)toggleUI();else if(ec===K.flip)chaseFlip();else return false;return true;}
 // a bound mouse button while driving: held like a key (drive, intake, shoot...) and fires one-press actions. Not over the
 // menus, settings, pause menu or buttons, so the mouse still works the interface.
 function mouseIdle(e){return menuOpen||settingsOpen()||pmOpen||helpOpen||document.body.classList.contains('results-on')||!!(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,label,#drawer,.menu'));}
@@ -7137,7 +7148,7 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
     document.querySelectorAll('#p2St [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===(p2.station||3))));
     document.querySelectorAll('#p1All button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.al===al)));document.querySelectorAll('#p1St [data-st]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.st===S.station)));
     $('mpP1').classList.toggle('r',al==='red');$('mpP2').classList.toggle('r',a2==='red');
-    splitInputs().forEach((x,i)=>{const e=$('p'+(i+1)+'In');e.textContent=x.t;e.classList.toggle('warn',x.miss);});}
+    splitInputs().forEach((x,i)=>{const e=$('p'+(i+1)+'In');e.textContent=x.t;e.classList.toggle('warn',x.miss);});splitKeyTexts();}
   drawStart();}
 function openMenu(){planLeave();if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
@@ -7180,7 +7191,7 @@ if(GM){
   if(!GM.leaderboard)document.querySelectorAll('#scr-single .mhint').forEach(e=>{if(/Leaderboard runs/.test(e.textContent))e.hidden=true;});
   if(GM.blockedScreens.includes('autos')){const aw=document.querySelector('#scr-single .auto-widget');if(aw)aw.hidden=true;}
   if(!GM.startMap){document.body.classList.add('game-nostart');const sb=document.querySelector('#startPicker .widget-body');
-    if(sb&&GM.startNote){const n=document.createElement('div');n.className='mhint game-start';n.innerHTML=GM.startNote;sb.appendChild(n);}}
+    if(sb&&GM.startNote){const n=document.createElement('div');n.className='mhint game-start';n.innerHTML=GM.startNote;keyTexts(n);sb.appendChild(n);}}
   if(GM.matchLabel){const mb=document.querySelector('#spMode [data-m="match"]');if(mb)mb.textContent=GM.matchLabel;}
   if(GM.short)document.querySelectorAll('#menu .mbar span').forEach(e=>e.textContent=GM.short);
   if(GM.menuSetup)GM.menuSetup();}
@@ -7218,8 +7229,7 @@ document.querySelectorAll('#spInput button').forEach(b=>b.onclick=()=>{S.splitIn
 document.querySelectorAll('#p1All button').forEach(b=>b.onclick=()=>{if(b.dataset.al!==(S.alliance==='red'?'red':'blue')){const t=document.querySelector('#spAll [data-al="'+b.dataset.al+'"]');if(t)t.click();}syncMenu();});
 document.querySelectorAll('#p1St [data-st]').forEach(b=>b.onclick=()=>{setStation(+b.dataset.st);syncMenu();});
 // who drives with what in splitscreen (mirrors pollSplit), with a warning when a controller it needs is not plugged in
-function splitInputs(){let n=0;try{n=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected).length;}catch(e){}
-  const l=S.splitInput||'auto',K1='Keyboard · '+p1Name('fwd','left','back','right'),K2='Keyboard · arrows';let r;
+function splitInputs(){const n=padsOn().length,l=splitS().splitInput||'auto',K1='Keyboard · '+keyNames(p1Keys(),'fwd','left','back','right'),K2='Keyboard · arrows';let r;
   if(l==='kbpad')r=[[K1,0],['Controller 1',n<1]];else if(l==='padpad')r=[['Controller 1',n<1],['Controller 2',n<2]];else if(l==='kb')r=[[K1,0],[K2,0]];
   else r=n>=2?[['Controller 1',0],['Controller 2',0]]:n===1?[[K1,0],['Controller 1',0]]:[[K1,0],[K2,0]];
   return r.map(([t,miss])=>({t:t+(miss?' · not connected':''),miss:!!miss}));}
@@ -7362,7 +7372,7 @@ const SCHEMA=[
   {g:'Driving',tab:'general'},
   {k:'fieldCentric',l:'Field-centric',t:'check'},
   {k:'speedLimit',l:'Practice speed limit',t:'range',min:30,max:100,step:5,u:'%',hint:'Start slow, then work up. 100% is the real robot. Turning has its own limit (Robot tab).'},
-  {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: Space / RT turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
+  {k:'autoAlign',l:'Auto-align when shooting',t:'check',hint:'5829: the shoot button turns the back of the robot to the target (team AimAtTarget) and wheel-locks once aimed. Your stick still drives.'},
   {k:'tol',l:'Target tolerance',t:'select',o:[['easy','Easy · 15 cm / 8°'],['normal','Normal · 8 cm / 4°'],['hard','Hard · 4 cm / 2°']]},
   {k:'defLevel',l:'Defender skill',t:'select',o:[['easy','Easy · slow to react, chases you'],['normal','Normal · reads your path, guards the hub'],['hard','Hard · quick, predicts, pushes harder']],hint:'All levels follow the 2026 manual: pins under 3 s then 72 in away (G418), hands off your tower in the last 30 s (G420), own side of the center line in AUTO (G403).'},
   {g:'Help',tab:'general'},
@@ -7456,10 +7466,13 @@ function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState
   body.querySelectorAll('.sx-key:not(.sx-pad)').forEach(b=>b.onclick=()=>{rebindA=rebindA===b.dataset.act?null:b.dataset.act;padRebind=null;buildSettings();});
   body.querySelectorAll('.sx-pad').forEach(b=>b.onclick=()=>{padRebind=padRebind===b.dataset.pad?null:b.dataset.pad;rebindA=null;buildSettings();});
 }
-function keyHints(){const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
+/* texts that name a key name the driver's own: <kbd data-key="shoot"> anywhere in the page, holdName('shoot') in a text written while playing */
+function keyTexts(el=document){el.querySelectorAll('[data-key]').forEach(e=>{e.textContent=keyName(kbCode(e.dataset.key));});}
+function holdName(a){return window.TouchPad&&TouchPad.on?{shoot:'Shoot',intake:'Intake'}[a]:keyName(ownKeys()[a])+' / '+padName(padCode(a));}
+function keyHints(){keyTexts();const n=a=>esc(keyName(kbCode(a))),mv=['fwd','left','back','right'].map(a=>keyName(kbCode(a))),mvs=mv.every(x=>x.length===1)?mv.join(''):mv.join(' ');
   const base=`<b>${esc(mvs)}</b> drive · <b>${n('rotL')}/${n('rotR')}</b> turn · <b>${n('intake')}</b> intake · <b>${n('shoot')}</b> shoot`;
   $('hintKeys').innerHTML=`Keys: ${base} · <b>${n('eject')}</b> outtake · <b>${n('retract')}</b> retract · <b>${n('brake')}</b> brake · <b>${n('slow')}</b> slow · <b>${n('seed')}</b> heading · <b>${n('reset')}</b> reset · <b>${n('view')}</b> view · <b>${n('pause')}</b> pause · <b>Esc</b> pause menu`;
-  $('hintMin').innerHTML=`${base} · <b>Esc</b> pause · <b>H</b> all controls`;kbHelp();}
+  $('hintMin').innerHTML=`${base} · <b>Esc</b> pause${kbBound('KeyH')?'':' · <b>H</b> all controls'}`;kbHelp();}
 function applyHud(){const b=document.body.classList;b.toggle('no-tools',!S.hudTools);b.toggle('no-info',!S.hudInfo);b.toggle('no-tele',!S.hudTele);}
 function settingsOpen(){return $('drawer').classList.contains('open');}
 function openSettings(tab){if(tab)setTab=tab;rebindA=null;padRebind=null;buildSettings();$('drawer').classList.add('open');}
@@ -7582,7 +7595,7 @@ function renderMain(){if(drawSkip())return;fuelView(camera);const lw=lodSwap(cam
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
    collision maps for that robot's height, and a camera. The sim points the shared globals at a context before running
    that driver's code; fuel, hubs, score and the match clock are shared. */
-let SPLIT=null,CUR=null;const RS_TPL=JSON.stringify(RS);
+const RS_TPL=JSON.stringify(RS);
 function ctxSave(c){if(NETROOM?.inDraw)return;c.player=player;c.RS=RS;c.RP=RP;c.battery=battery;c.stick=stick;c.mesh=playerMesh;c.S=S;c.sdfP=FMAP.sdfP;c.sdfN=FMAP.sdfN;c.camera=camera;c.look=look;c.camMode=camMode;c.ROBOT3D=ROBOT3D;c.CAD=CAD;}
 function useCtx(c){if(NETROOM?.inDraw){netRoomDrawContext(c);return;}if(!SPLIT||!c||CUR===c)return;if(CUR)ctxSave(CUR);({player,RS,RP,battery,stick,S,camera,look,camMode,ROBOT3D,CAD}=c);playerMesh=c.mesh;FMAP.sdfP=c.sdfP;FMAP.sdfN=c.sdfN;CUR=c;}
 function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0]);}
@@ -7606,12 +7619,13 @@ function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==sta
   spawnPlayer();ctxSave(B);useCtx(A);buildSigns();
   document.body.classList.add('split');closeMenu();
   if(m==='match')$('b-match').click();else{splitReset();}
-  toast('P1: '+p1Name('fwd','left','back','right')+' + '+p1Name('rotL')+'/'+p1Name('rotR')+', '+p1Name('intake')+' intake, '+p1Name('shoot')+' shoot · P2: arrows + , / ., R-Shift intake, Enter shoot · H: all keys');}
+  {const K=p1Keys(),n=(...l)=>keyNames(K,...l),how=(x,kb)=>/^Keyboard/.test(x.t)?kb:x.t,[i1,i2]=splitInputs();   /* what each driver has in hand: it named player 2's arrows with a controller too */
+    toast('P1: '+how(i1,n('fwd','left','back','right')+' + '+n('rotL')+'/'+n('rotR')+', '+n('intake')+' intake, '+n('shoot')+' shoot')+' · P2: '+how(i2,'arrows + , / ., R-Shift intake, Enter shoot')+' · '+(keyOwned('KeyH')?'Esc, Controls':'H')+': all keys');}}
 function endSplit(){startSplit.id=(startSplit.id||0)+1;if(!SPLIT)return;const A=SPLIT.c[0];useCtx(A);for(const B of SPLIT.c.slice(1)){gfxDrop(B.mesh);balls=balls.filter(o=>o.own!==B.RS);}rebuildBallMesh();
   const replay=SPLIT.replay;SPLIT=null;CUR=null;buildSigns();document.body.classList.remove('split');renderer.setScissorTest(false);resize();
   if(match.on&&!replay)$('b-match').click();}   /* a match of several drivers ends with their session: a host who left the room played on alone with everybody's score, and it was ranked */
 // splitscreen inputs. Two controllers: one each. One controller: P1 keyboard, P2 controller. None: both on the keyboard.
-function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(p=>p&&p.connected);}catch(e){}
+function pollSplit(c,dt){const pads=padsOn();
   // input layout (multiplayer screen): auto, P1 keyboard + P2 controller, two controllers, or both on the keyboard
   const lay=(SPLIT.c[0].S.splitInput)||'auto';let gp=null,useKb=true;
   if(lay==='kbpad'){gp=c.i===1?(pads[0]||null):null;useKb=c.i===0;}else if(lay==='padpad'){gp=pads[c.i]||null;useKb=false;}else if(lay==='kb'){gp=null;}
@@ -7619,8 +7633,8 @@ function pollSplit(c,dt){let pads=[];try{pads=[...(navigator.getGamepads?navigat
   c.input=gp?'controller '+(pads.indexOf(gp)+1):useKb?'keyboard':'no controller';c.gp=gp;if(c.i===0)pad.gp=gp;
   /* by the key's place (codes), as in single player: by its letter, a comma let go while Shift was down (player 2's intake) came up as
      "<" and stayed pressed, and the robot span on by itself (2026-12-22) */
-  const p1=c.i===0,kd=k=>useKb&&codes.has(k),shared=lay==='kb'||lay==='auto'&&!pads.length,k1=a=>kd(p1Code(a,shared)),alt=k=>kd(k)&&!kbBound(k),slow=p1&&k1('slow')?0.5:1;
-  const tgt=p1?{lx:(k1('right')?1:0)-(k1('left')?1:0),ly:(k1('back')?1:0)-(k1('fwd')?1:0),rx:(k1('rotR')||alt('KeyL')?1:0)-(k1('rotL')||alt('KeyJ')?1:0)}
+  const p1=c.i===0,K=p1Keys(splitShared(pads.length)),his=Object.values(K),k1=a=>useKb&&codes.has(K[a]),kd=k=>useKb&&codes.has(k)&&!his.includes(k),slow=p1&&k1('slow')?0.5:1;   /* k1: a key of player 1's; kd: one that is not */
+  const tgt=p1?{lx:(k1('right')?1:0)-(k1('left')?1:0),ly:(k1('back')?1:0)-(k1('fwd')?1:0),rx:(k1('rotR')||kd('KeyL')?1:0)-(k1('rotL')||kd('KeyJ')?1:0)}
               :{lx:(kd('ArrowRight')?1:0)-(kd('ArrowLeft')?1:0),ly:(kd('ArrowDown')?1:0)-(kd('ArrowUp')?1:0),rx:(kd('Period')?1:0)-(kd('Comma')?1:0)};
   kbRamp(c.kb,tgt,dt);
   let lx=c.kb.lx,ly=c.kb.ly,rx=c.kb.rx,a=p1?k1('brake'):kd('Slash'),b=false;

@@ -14,7 +14,7 @@ for(const [visibility,mode,available,blocked] of [['public','online',true,false]
  const listing={checked:true,dispatchEvent(){}};const calls={auto:0,browser:0,ws:[],peer:[],setup:0};
  const context={ONL:{},ROOMS:{list:available?[server]:[],at:100000},ROOMS_URL:'/api/rooms',Date:{now:()=>100000},Event:class{},document:{getElementById:()=>listing},
  netLive:()=>false,roomsPubOn:()=>listing.checked,srvP2PRecent:()=>blocked,chooseMultiplayerVisibility:v=>assert.equal(v,visibility),openMultiplayerSetup:()=>calls.setup++,
- netHost:()=>calls.browser++,netJoinWs:(...args)=>calls.ws.push(args),netJoin:(...args)=>calls.peer.push(args),netSay(){},netStage(){},netUi(){},roomsUi(){},setTimeout(){},
+ netWatchSet(){},performance,clearTimeout(){},netHost:()=>calls.browser++,netJoinWs:(...args)=>calls.ws.push(args),netJoin:(...args)=>calls.peer.push(args),netSay(){},netStage(){},netUi(){},roomsUi(){},setTimeout(){},
  fetch:async()=>({ok:true,json:async()=>({rooms:[]})})};
  vm.createContext(context);vm.runInContext(section(main,'function netHostAuto(){','// ---- joining a server room'),context);
  const original=context.netHostAuto;context.netHostAuto=()=>{calls.auto++;return original();};
@@ -27,7 +27,7 @@ for(const [visibility,mode,available,blocked] of [['public','online',true,false]
 // A refreshed UI directory must keep the ws field for main's netServerFor and
 // its exact refresh time, so clicking Join and Host reuse the same current list.
 {
- const context={ROOMS:{seq:0},ROOMS_URL:'/api/rooms',Date:{now:()=>150000},document:{activeElement:null,getElementById:()=>({}),body:{}},roomBrowserLoading:false,mScreen:'online-menu',
+ const context={ROOMS:{seq:0},ROOMS_URL:'/api/rooms',Date:{now:()=>150000},document:{activeElement:null,getElementById:()=>({}),body:{}},roomBrowserLoading:false,mScreen:'online-menu',AbortController,setTimeout,clearTimeout,
  publicDirectoryRooms:rooms=>rooms.filter(room=>room.privacy!=='private'),renderRoomBrowser(){},fetch:async()=>({ok:true,json:async()=>({rooms:[server,{code:'HIDE',privacy:'private'}]})})};
  vm.createContext(context);vm.runInContext(section(directory,'async function refreshRoomBrowser(){',"document.getElementById('roomBrowserRefresh').onclick"),context);
  await context.refreshRoomBrowser();assert.equal(context.ROOMS.at,150000);assert.equal(context.ROOMS.list.length,1);assert.equal(context.ROOMS.list[0].ws,server.ws);assert.equal(context.ROOMS.list[0].drivers,0);

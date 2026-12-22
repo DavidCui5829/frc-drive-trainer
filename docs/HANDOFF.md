@@ -556,7 +556,11 @@ session should know, by area:
 - **Ranked matches**: `lbFresh()` at the start of a match or drill, `lbSpoil(why)` for what no real match has (called by `spawnPlayer` and `swapRobot`) [lbsettings].
 - **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
   (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links
-  open 2026 from any field [practicefield]. Player 1's own keys in splitscreen: `p1Code` [splitkeys].
+  open 2026 from any field [practicefield].
+- **Keys** have one owner. `ownKeys()` is action -> key as it counts now, `keyOwned(code)` whether a key is anybody's action: the fixed keys (H, 1 2 3, 2023's T)
+  do nothing else when a driver bound them. In splitscreen `p1Keys(shared)`: on a shared keyboard player 2's keys (`P2_KEYS`) are taken out of player 1's;
+  with player 2 on a controller all of the driver's own count [splitkeys]. Texts never name a key themselves: `<kbd data-key="shoot">` in the page,
+  `holdName('shoot')` in a text written while playing.
 - **Touch screens** (`src/touch-pad.js`): until this week a phone could start a game but not drive it or get back to the menu. The sticks go into `pollInput`, the buttons hold the driver's keys
   in `codes`. The pause menu and the name dialog had their last buttons below the edge of a phone held sideways [touchpad, shortwindow].
 - **Random testers**: `tests/uifuzz.mjs` (one page) and `tests/roomfuzz.mjs` (three pages in a room, also `--server`) press anything and check that what is shown is what the game does.

@@ -23,5 +23,10 @@ try {
   assert.equal(run([fixtures[1], fixtures[0]]).status, 1, 'a passing test must not clear an earlier failure');
   assert.equal(run([fixtures[6]],'unit').status,0,'numeric tests use their exit code');
   assert.equal(run([fixtures[1],fixtures[0]],'unit').status,1,'numeric failures stay failed');
-  console.log('PASS runner: 10 checks ERRORS []');
+  /* every test file is in the suite, or on the list with the reason why not */
+  const tests = fileURLToPath(new URL('.', import.meta.url)), suite = fs.readFileSync(tests + 'run_all.sh', 'utf8'), outside = fs.readFileSync(tests + 'support/outside-suite.txt', 'utf8').split('\n').filter(l => l.trim() && l[0] !== '#').map(l => l.split(/\s+/)[0]);
+  const files = ['', 'api/'].flatMap(d => fs.readdirSync(tests + d).filter(f => /\.[mc]?js$/.test(f)).map(f => d + f)), runs = f => new RegExp('tests/' + f.replaceAll('.', '\\.') + '(\\s|$)', 'm').test(suite);
+  assert.deepEqual(files.filter(f => !runs(f) && !outside.includes(f)), [], 'test files that nothing runs: add them to tests/run_all.sh, or to tests/support/outside-suite.txt with the reason');
+  assert.deepEqual(outside.filter(f => !files.includes(f) || runs(f)), [], 'on the outside list, but gone or in the suite');
+  console.log(`PASS runner: 10 checks, ${files.length} test files accounted for ERRORS []`);
 } finally { fs.rmSync(dir, { recursive: true, force: true }); }

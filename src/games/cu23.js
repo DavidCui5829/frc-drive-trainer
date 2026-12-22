@@ -201,13 +201,19 @@ if(CU_ON)addEventListener('keydown',e=>{const el=document.getElementById('cuRes'
 // ---- controls: 1 / 2 / 3 pick the row, T asks the human player for a cone or a cube; D-pad up/down, left (cone), right (cube) ----
 function cuLevel(d,abs){const P=RP.cu||{};if(P.low){CU.R.level=0;return;}CU.R.level=clamp(abs!=null?abs:CU.R.level+d,P.type==='shoot'?1:0,2);cuHud();}
 function cuReq(t){if(t==='cone'&&!(RP.cu||{}).cone){toast('This robot takes cubes only');t='cube';}CU.R.req=t;cuHud();}
-if(CU_ON)addEventListener('keydown',e=>{if(typeof menuOpen!=='undefined'&&menuOpen||e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+/* a key the driver bound to an action does that action only, as with the core's fixed keys */
+if(CU_ON)addEventListener('keydown',e=>{if(typeof menuOpen!=='undefined'&&menuOpen||e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||kbBound(e.code))return;
   if(e.code==='Digit1')cuLevel(0,0);else if(e.code==='Digit2')cuLevel(0,1);else if(e.code==='Digit3')cuLevel(0,2);else if(e.code==='KeyT')cuReq(CU.R.req==='cone'?'cube':'cone');});
 function cuPad(pe){if(pe('view'))cuLevel(1);if(pe('seed'))cuLevel(-1);if(pe('stationL'))cuReq('cone');if(pe('stationR'))cuReq('cube');}
 const CU_ROW=['Bottom','Middle','Top'];
+/* the keys named under the panel are the driver's own (S.keys is a new object after every change) */
+let cuKeysOf,cuKeysTxt='';
+function cuKeys(){if(cuKeysOf!==S.keys||!cuKeysTxt){cuKeysOf=S.keys;const n=a=>keyName(kbCode(a));
+  cuKeysTxt=[...(['Digit1','Digit2','Digit3'].some(kbBound)?[]:['1 2 3 row']),...(kbBound('KeyT')?[]:['T cone/cube']),n('shoot')+' place',n('intake')+' intake'].map(esc).join(' · ');}
+  return cuKeysTxt;}
 function cuHud(){const el=document.getElementById('cuHud');if(!el)return;const R=CU.R,P=RP.cu||{};
-  const k=`${R.level}|${R.req}|${R.held?R.held.t:''}|${R.pose}|${(R.spin*10)|0}`;if(el.dataset.k===k)return;el.dataset.k=k;
-  el.innerHTML=`<b>${P.low?'Bottom row only':CU_ROW[R.level]+' row'}</b><span>${R.held?'Holding a '+R.held.t:'Empty'}${P.type==='shoot'&&R.held?' · '+(R.spin>0.95?'ready':'spinning up'):''}</span><span>Human player: ${R.req}</span><small>1 2 3 row · T cone/cube · Space place · Shift intake</small>`;}
+  const k=`${R.level}|${R.req}|${R.held?R.held.t:''}|${R.pose}|${(R.spin*10)|0}|${cuKeys()}`;if(el.dataset.k===k)return;el.dataset.k=k;
+  el.innerHTML=`<b>${P.low?'Bottom row only':CU_ROW[R.level]+' row'}</b><span>${R.held?'Holding a '+R.held.t:'Empty'}${P.type==='shoot'&&R.held?' · '+(R.spin>0.95?'ready':'spinning up'):''}</span><span>Human player: ${R.req}</span><small>${cuKeys()}</small>`;}
 function cuInfoHTML(){const B=CU.B||{},R=CU.R;return `<h2>Free drive · CHARGED UP</h2><p>${esc(RP.name||'')}</p><div class="rows"><span>Holding</span><span>${R.held?R.held.t:'nothing'}</span><span>Row</span><span>${(RP.cu||{}).low?'Bottom':CU_ROW[R.level]}</span><span>Score</span><span>${GAME.score[ownAl()]} (links ${B.links||0})</span><span>Charge station</span><span>${['off','docked','engaged'][cuDock()]}</span></div>`;}
 // ---- drawing ----
 function cuMat(c,o){const m=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.6},o||{}));return m;}
@@ -274,7 +280,7 @@ registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:C
   blockedScreens:['online','multi','multiplayer','drills','autos','replays','rimport'],
   blockedMsg:'2023 CHARGED UP is singleplayer practice. Switch the Game to 2026 REBUILT for this.',
   matchLabel:'Practice match · 2:30',
-  startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.',
+  startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, <kbd data-key="shoot">Space</kbd> places, <kbd data-key="intake">L-Shift</kbd> takes a piece in.',
   padTakes:['seed','view','stationL','stationR','retract'],
   controls:{say:{intake:'Take a piece (hold)',shoot:'Hold to reach over the row, let go to place (a shooter spins up, then shoots)',eject:'Drop the piece',retract:'Pull the arm in (hold)'},
     pad:{view:'Grid row up',seed:'Grid row down',stationL:'Ask the human player for a cone',stationR:'Ask the human player for a cube'},keys:[['1 2 3','Grid row: low, middle, high'],['T','Ask the human player for a cone or a cube']],

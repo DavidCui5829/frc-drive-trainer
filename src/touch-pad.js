@@ -35,13 +35,15 @@ function touchButton(name, { key, toggle, tap }, into) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, up);
   if (tap) b.addEventListener('click', () => tap()); b._toggle = toggle && code; into.appendChild(b); touchButtons.set(name, b); }
 function touchLights() { for (const b of touchButtons.values()) if (b._toggle) b.setAttribute('aria-pressed', String(codes.has(b._toggle()))); }
-function touchLetGo() { for (const end of touchStickEnds) end(); for (const k of ['intake', 'shoot', 'eject', 'retract']) touchHold(kbCode(k), false); touchLights(); }
+function touchKeysUp() { for (const k of ['intake', 'shoot', 'eject', 'retract']) touchHold(kbCode(k), false); touchLights(); }
+function touchLetGo() { for (const end of touchStickEnds) end(); touchKeysUp(); }
 
 /* which buttons: a splitscreen game has two drivers and no room for four sticks, a spectator has no robot: they get the way out and the views */
 let touchList = '';
 function touchLayout() {
   const pair = !!(SPLIT && !SPLIT.online), watch = !!ONL.watch, C = GM && GM.controls, names = { intake: 'Intake', shoot: 'Shoot', eject: 'Outtake', retract: 'Retract', ...(C && C.touch || {}) }, mech = !pair && !watch && (hasMech() || !!C), list = [pair, watch, mech, GM && GM.id, RP.key].join();
-  if (list === touchList) return; touchList = list; touchButtons.clear(); const [top, main] = [touchPad.children[2], touchPad.children[3]]; top.replaceChildren(); main.replaceChildren();
+  if (list === touchList) return; touchList = list; touchKeysUp(); touchButtons.clear();   /* a button taken away under a finger gets no pointerup */
+  const [top, main] = [touchPad.children[2], touchPad.children[3]]; top.replaceChildren(); main.replaceChildren();
   touchButton('Menu', { tap: openPause }, top); if (!pair) touchButton('View', { tap: cycleCam }, top); if (watch) touchButton('Next driver', { tap: netWatchNext }, top);
   for (const zone of [touchPad.children[0], touchPad.children[1]]) zone.hidden = pair || watch;
   if (mech) { touchButton(names.shoot, { key: 'shoot' }, main); touchButton(names.intake, { key: 'intake', toggle: true }, main); touchButton(names.eject, { key: 'eject' }, main); touchButton(names.retract, { key: 'retract' }, main);
