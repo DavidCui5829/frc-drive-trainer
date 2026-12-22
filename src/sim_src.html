@@ -1214,10 +1214,10 @@ function netMask(){if(netPlain()||!RP._interior||!RP.hop)return null;if(RP._netM
      when it slides out (6995: the net ran out over the stowed intake to the frame's front); measured stowed only */
   const rest=!(RS.deploy>0)&&!(RS.push>0)&&!(RS.slide>0),drv=new Set(intakeDrivenContacts().map(d=>d.c)),use=C.filter(c=>rest||!drv.has(c)&&c.F.name!=='comp_1'&&c.F.name!=='comp_2');
   const H=RP.hop,u=topOpening(player),rim=netRim0(),G=0.02,x0=Math.min(H.x0,u?u.x0:H.x0)-G,x1=Math.max(hopFront(),H.x1+(H.ext?H.ext.len:0),u?u.x1:0)+G,
-    y0=Math.min(H.y0,u?u.y0:H.y0)-G,y1=Math.max(H.y1,u?u.y1:H.y1)+G,nx=Math.ceil((x1-x0)/G),ny=Math.ceil((y1-y0)/G),b=new Uint8Array(nx*ny);let n=0;
+    ya=Math.min(H.y0,u?u.y0:H.y0)-G,yb=Math.max(H.y1,u?u.y1:H.y1)+G,nx=Math.ceil((x1-x0)/G),ny=Math.ceil((yb-ya)/G),y0=(ya+yb-ny*G)/2,b=new Uint8Array(nx*ny),s={x0:9,x1:-9,y0:9,y1:-9};let n=0;   // (centred: a robot alike on both sides gets a net alike on both sides)
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const x=x0+(i+0.5)*G,y=y0+(j+0.5)*G;
-    outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;break outer;}}
-  const m=n?{x0,y0,G,nx,ny,b}:null;rpCache('_netMask',m);return m;}
+    outer:for(const c of use)for(const z of [rim-0.03,rim-0.08,rim-0.14])if(shooterFuelDistance(c,x,y,z)<0.012){b[j*nx+i]=1;n++;s.x0=Math.min(s.x0,x);s.x1=Math.max(s.x1,x);s.y0=Math.min(s.y0,y);s.y1=Math.max(s.y1,y);break outer;}}
+  const m=n?{x0,y0,G,nx,ny,b,s}:null;rpCache('_netMask',m);return m;}
 /* where an import's net is fixed: along each edge of its cover, the top of the solid part there (a side plate, the frame, the
    intake's plates where they are now), or the rim where nothing is; inside, the net rises to the rim over 12 cm. The drawn net
    and the fuel under it both follow it, so the net hangs from the robot and fuel cannot get out between a low wall and the net */
@@ -1250,7 +1250,10 @@ function netCover(slide){const z=netZone(slide);if(!z)return null;if(netPlain())
   // the shooter's opening stays open: on the side of the hopper where the shooter is, the net ends at the hopper's own edge
   // (a turret over the hopper is inside the footprint: its round hole comes from netKeep, the rest of the top stays covered)
   if(q&&!(q.x>=H.x0&&q.x<=hf&&q.y>=H.y0&&q.y<=H.y1)){if(q.x<z.x0)c.x0=z.x0;else if(q.x>z.x1)c.x1=z.x1;else if(q.y<z.y0)c.y0=z.y0;else if(q.y>z.y1)c.y1=z.y1;}
-  const m=netMask(),r=m?maskTrim(c,m):c;
+  /* and no further out than the robot has a part near the rim to tie it to: the frame reaches past the walls on some robots, and the net hung out there in
+     the air (the Blocker's 4 cm past its walls, 2026-12-22) */
+  const m=netMask();if(m){const s=m.s,o=m.G/2;c.x0=Math.max(c.x0,Math.min(s.x0-o,H.x0));c.y0=Math.max(c.y0,Math.min(s.y0-o,H.y0));c.y1=Math.min(c.y1,Math.max(s.y1+o,H.y1));if(!netSlides())c.x1=Math.min(c.x1,Math.max(s.x1+o,hf));}
+  const r=m?maskTrim(c,m):c;
   /* a sliding intake carries the net's front edge with it: fixed to the intake (its inner edge when stowed, measured above),
      out and back in with it (6995: 0.30 m stowed, 0.61 m out) */
   const I=RP.intake;if(RP._interior&&!netSlides()&&I&&I.type==='slide'&&I.reach>0){const sl=clamp(slide!=null?slide:(RS.slide||0),0,1),fx=Math.min(r.x1,RP._intakeBack!=null?RP._intakeBack:r.x1)+sl*I.reach;
@@ -5356,8 +5359,10 @@ const ovC=document.createElement('canvas');ovC.width=1280;ovC.height=720;const o
 const ovScene=new THREE.Scene(),ovCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 ovScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:ovTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false})));
 // who is driving at each station: you, player 2 in splitscreen (later: online players). Empty stations stay empty.
+/* what a robot is called where a team number goes (bumpers, signs, scoreboard): its team, or a generic robot's short name (every one of them said MK5n) */
+const botNum=P=>String(P.team||(RINFO[P.key]||{}).num||'MK5n');
 function drivers(){const rp=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.replay,out=rp?[]:[{al:ownAl(),st:S.station,team:String((RP&&RP.team)||S.team||'MK5n'),me:true}];   // a replay has no robot of yours
-  if(typeof SPLIT!=='undefined'&&SPLIT)for(const B of SPLIT.c.slice(1))out.push({al:B.S.alliance==='red'?'red':'blue',st:B.S.station,team:String(B.RP.team||'MK5n'),p2:true,name:B.name});return out;}
+  if(typeof SPLIT!=='undefined'&&SPLIT)for(const B of SPLIT.c.slice(1))out.push({al:B.S.alliance==='red'?'red':'blue',st:B.S.station,team:botNum(B.RP),p2:true,name:B.name});return out;}
 const allianceTeams=al=>{const D=drivers(),out=[];for(let n=1;n<=3;n++){const d=D.find(x=>x.al===al&&x.st===n);out.push(d?d.team:'');}return out;};
 function rrect(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function fuelIcon(g,x,y,r,col){g.fillStyle=col;for(const [dx,dy] of [[0,-0.55],[-0.5,0.3],[0.5,0.3]]){g.beginPath();g.arc(x+dx*r,y+dy*r,r*0.42,0,TAU);g.fill();}}
@@ -6116,14 +6121,27 @@ function buildNet(grp){const g=new THREE.Group(),NX=24,NY=20,geo=new THREE.Plane
   const t=netTex().clone();t.needsUpdate=true;t.repeat.set(2,2);
   // soft alpha (no hard alpha test): far away the cords blend into a dark veil instead of vanishing
   const mat=new THREE.MeshStandardMaterial({map:t,transparent:true,alphaTest:0.02,depthWrite:false,side:THREE.DoubleSide,roughness:0.9,metalness:0,color:0x15171a});
-  const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:''};}
+  const m=new THREE.Mesh(geo,mat);m.castShadow=false;m.frustumCulled=false;g.add(m);
+  /* the edge cord (2026-12-22): the diamonds were cut off wherever the net ended, in loose zigzag ends */
+  const hem=new THREE.Mesh(new THREE.BufferGeometry(),new THREE.MeshStandardMaterial({color:0x15171a,roughness:0.9,metalness:0,side:THREE.DoubleSide}));hem.castShadow=false;hem.frustumCulled=false;hem.visible=false;g.add(hem);
+  grp.add(g);linearize(g);return {g,m,geo,NX,NY,key:'',hem,edge:[]};}
+/* the sides of the drawn cells with no drawn cell beyond them, each as [corner, corner, and the corner across the cell from each]; netHem lays a 1.2 cm
+   cord along them on the net's own points, so it rises and falls with the net */
+const NET_HEM=0.012;
+function netHemEdges(N,on){const W=N.NX+1,E=N.edge=[];for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(!on(i,j))continue;const a=j*W+i,b=a+1,c=a+W,d=c+1;
+    if(!on(i,j-1))E.push([a,b,c,d]);if(!on(i,j+1))E.push([c,d,a,b]);if(!on(i-1,j))E.push([a,c,b,d]);if(!on(i+1,j))E.push([b,d,a,c]);}
+  const n=E.length,g=N.hem.geometry,ix=new Uint16Array(n*6),nm=new Float32Array(n*12);for(let k=0;k<n;k++){ix.set([0,1,2,2,1,3].map(v=>k*4+v),k*6);for(let q=0;q<4;q++)nm[k*12+q*3+1]=1;}
+  g.dispose();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*12),3));g.setAttribute('normal',new THREE.BufferAttribute(nm,3));g.setIndex(new THREE.BufferAttribute(ix,1));N.hem.visible=n>0;netHem(N);}
+function netHem(N){const P=N.geo.attributes.position.array,A=N.hem.geometry.attributes.position;if(!A||!N.edge.length)return;const Q=A.array;let q=0;
+  const put=(o,i)=>{const x=P[o*3],y=P[o*3+1],z=P[o*3+2],dx=P[i*3]-x,dy=P[i*3+1]-y,dz=P[i*3+2]-z,k=NET_HEM/(Math.hypot(dx,dy,dz)||1);Q[q++]=x;Q[q++]=y+0.001;Q[q++]=z;Q[q++]=x+dx*k;Q[q++]=y+dy*k+0.001;Q[q++]=z+dz*k;};
+  for(const [a,b,c,d] of N.edge){put(a,c);put(b,d);}A.needsUpdate=true;}
 function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[],NE=netPlain()?null:netEdges(z);for(const o of RS.hb)if(o.hz+R>(NE?(o.hz+R>NE.min-0.01?netBase(NE,o.hx,o.hy):9):z.rim)-0.01)up.push(o);   // fuel up against the net where it is (the rim inside, lower at a low edge)
   {const t=N.m.material.map;t.repeat.set(Math.max(0.5,(z.x1-z.x0)/0.24),Math.max(0.5,(z.y1-z.y0)/0.24));}  // ~6 cm diamonds
   const key=z.x0.toFixed(3)+z.x1.toFixed(3)+(NE?NE.key:'')+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
   for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
     const base=NE?netBase(NE,x,y):z.rim;let h=base;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
     const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,base+Math.max(0,h-base)*e*e*(3-2*e),-y);}
-  P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();}
+  P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();netHem(N);}
 // the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
 // the keep-out is everything past that edge on the shooter's side (a turret: the square its head sweeps about its axis).
@@ -6149,11 +6167,17 @@ function netKeep(mesh){const U=mesh.userData;if(U.netKeep!==undefined)return U.n
     if(Math.abs(dx)>=Math.abs(dy)){if(dx<0)k.x1=T.x1;else k.x0=T.x0;}else{if(dy<0)k.y1=T.y1;else k.y0=T.y0;}}   // from the hood's near edge: no net over the shooter
   return U.netKeep=k;}
 function netHole(N,z,mesh){const k=netKeep(mesh),m=netMask(),key=k||m?z.x0.toFixed(3)+z.x1.toFixed(3)+z.y0.toFixed(3)+z.y1.toFixed(3)+(m?'m':''):'-';if(key===N.hole)return;N.hole=key;
-  const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY;
+  const ix=[],W=N.NX+1,X=i=>z.x0+(z.x1-z.x0)*i/N.NX,Y=j=>z.y1-(z.y1-z.y0)*j/N.NY,on=new Uint8Array(N.NX*N.NY);
   for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++){if(k){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2;if(k.r!=null?Math.hypot(x-k.cx,y-k.cy)<k.r:x>k.x0&&x<k.x1&&y>k.y0&&y<k.y1)continue;}
     if(m){const x=(X(i)+X(i+1))/2,y=(Y(j)+Y(j+1))/2,dx=(X(i+1)-X(i))/4,dy=(Y(j)-Y(j+1))/4;let n=0;for(const [a,c] of [[0,0],[-dx,-dy],[dx,-dy],[-dx,dy],[dx,dy]])if(maskAt(m,x+a,y+c))n++;if(n>=3)continue;}   // over a part of the robot: no net there
-    const a=j*W+i,b=a+W,c=b+1,d=a+1;ix.push(a,b,d,b,c,d);}
-  N.geo.setIndex(ix);}
+    on[j*N.NX+i]=1;}
+  const has=(i,j)=>i>=0&&j>=0&&i<N.NX&&j<N.NY&&on[j*N.NX+i]===1;
+  /* one tidy piece of net: nothing narrower than three cells (the ears round a post), no scraps beside the main piece (behind a shooter's drum) */
+  {const wide=new Uint8Array(on.length);for(let j=0;j+2<N.NY;j++)for(let i=0;i+2<N.NX;i++){let all=true;for(let q=0;q<9&&all;q++)all=has(i+q%3,j+(q/3|0));if(all)for(let q=0;q<9;q++)wide[(j+(q/3|0))*N.NX+i+q%3]=1;}on.set(wide);}
+  {const part=new Int16Array(on.length),size=[0];for(let c=0;c<on.length;c++){if(!on[c]||part[c])continue;const id=size.length,todo=[c];part[c]=id;let n=0;while(todo.length){const q=todo.pop(),i=q%N.NX,j=(q-i)/N.NX;n++;for(const [a,b] of [[i-1,j],[i+1,j],[i,j-1],[i,j+1]])if(has(a,b)&&!part[b*N.NX+a]){part[b*N.NX+a]=id;todo.push(b*N.NX+a);}}size.push(n);}
+    const most=Math.max(...size);for(let c=0;c<on.length;c++)if(on[c]&&size[part[c]]<0.3*most)on[c]=0;}
+  for(let j=0;j<N.NY;j++)for(let i=0;i<N.NX;i++)if(has(i,j)){const a=j*W+i,b=a+W,c=b+1,d=a+1;ix.push(a,b,d,b,c,d);}
+  N.geo.setIndex(ix);netHemEdges(N,has);}
 function updateNetStatic(mesh,b){const N=mesh.userData.net;if(!N)return;if(N.tent){const hb=RS.hb,sl=RS.slide;RS.hb=[];RS.slide=0;N.key='';tentShape(N);RS.hb=hb;RS.slide=sl;return;}const z=netRest(netCover(0));N.g.visible=!!z;if(z){N.key='';const hb=RS.hb;RS.hb=[];netShape(N,z);netHole(N,z,mesh);RS.hb=hb;}}
 /* where the drawn net rests: 9995's walls end at 0.548 m, its fuel is held up to 0.60 m by them and the net, and the empty net was drawn at
    0.60 m: 5 cm over the robot and 3.5 cm into the trench bar */
@@ -6866,7 +6890,10 @@ addEventListener('resize',resize);
 
 /* ---------------- UI wiring ---------------- */
 function setPressed(prefix,val){document.querySelectorAll(`[id^="${prefix}-"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.id===prefix+'-'+val)));}
-function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
+/* a menu screen the game being played does not offer (its blockedScreens): says so, true when it is blocked. The training plan is made of drills */
+function gmBlocked(scr){if(!GM||!GM.blockedScreens.includes(scr==='plan'?'drills':scr))return false;toast(GM.blockedMsg||GM.title+' does not offer this. Switch the Game to 2026 REBUILT for it.',false,4000);return true;}
+function setMode(m,fromPlan){if(m!=='free'&&gmBlocked('drills'))return;   /* every drill starts here: a field without them has no stations or gates for one (2023's training plan crashed in the cycles drill) */
+  mode=m;setPressed('m',m);if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
   if(m==='targets')startTargets();else targetState.running=false;
   aimState=m==='aim'?(startAim(),aimState):null;snapState=m==='snaps'?(startSnaps(),snapState):null;callState=m==='calls'?(startCalls(),callState):null;
   cycleState=null;
@@ -7015,7 +7042,7 @@ function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerv
     (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
-  if(GM&&GM.blockedScreens.includes(scr)){toast(GM.blockedMsg||GM.title+' does not offer this. Switch the Game to 2026 REBUILT for it.',false,4000);return;}
+  if(gmBlocked(scr))return;
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();if(scr==='news')newsUi();
   document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
@@ -7167,7 +7194,7 @@ function pvLoad(k){const P=ROBOTS[k];if(ROBOT3D&&!PV.models[RP.model])PV.models[
 function pvLoadAll(){for(const k of ROSTER)pvLoad(k);}
 function pvClear(){for(const o of Object.values(PV.objs))gfxDrop(o);PV.objs={};}
 function pvObj(k){if(PV.objs[k])return PV.objs[k];const P=ROBOTS[k];if(!MODS3D||(robotUsesCad(P)?!PV.cad:!PV.models[P.model]))return null;pvInit();
-  const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,P.team||'MK5n');
+  const sRP=RP,sR3=ROBOT3D,sCAD=CAD;let g=null;try{RP=P;ROBOT3D=PV.models[P.model]||null;CAD=PV.cad;applyNet();const b=makeBot(true);sizeBot(b);g=buildRobotMesh(b,S.alliance==='red'?M.red:M.blue,botNum(P));
     if(g.userData.net)updateNetStatic(g,b);linearize(g);const hh=(P.height||0.55)+0.02;g.userData.pvR=Math.max(0.45,Math.hypot(b.hx+0.04,b.hy+0.04,hh/2));g.userData.pvY=hh/2;}finally{RP=sRP;ROBOT3D=sR3;CAD=sCAD;applyNet();}
   PV.scene.add(g);PV.objs[k]=g;return g;}
 // a menu preview's picture is the shape of its box (the box grows and shrinks with the room the screen has; a fixed 3:1 picture
@@ -7499,7 +7526,7 @@ function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==sta
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:A.sdfN});
   useCtx(B);player=makeBot(true);sizeBot(player);applyNet();
   if(P!==A.RP){FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;}
-  resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||'MK5n');linearize(playerMesh);scene.add(playerMesh);
+  resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,botNum(RP));linearize(playerMesh);scene.add(playerMesh);
   spawnPlayer();ctxSave(B);useCtx(A);buildSigns();
   document.body.classList.add('split');closeMenu();
   if(m==='match')$('b-match').click();else{splitReset();}
@@ -7763,7 +7790,7 @@ function netAddCtx(info,id,watch){const A=SPLIT.c[0],k=ROBOTS[info.robot]?info.r
     RS:JSON.parse(RS_TPL),battery:{V:12.6,Isum:0,ah:0,brown:false,brownT:0},stick:{lx:0,ly:0,rx:0,a:false,b:false},
     camera:new THREE.PerspectiveCamera(camera.fov,1,camera.near,camera.far),look:{yaw:0,pitch:0,dragYaw:0,dragPitch:0},camMode,player:A.player,mesh:A.mesh,sdfP:A.sdfP,sdfN:null};
   SPLIT.c.push(B);useCtx(B);player=makeBot(true);sizeBot(player);applyNet();if(!SPLIT.client&&P!==A.RP)FMAP.sdfP=buildSDF(bodyHeight());resetMech();
-  playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||'MK5n');linearize(playerMesh);scene.add(playerMesh);spawnPlayer();ctxSave(B);useCtx(A);buildSigns();return B;}
+  playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,botNum(RP));linearize(playerMesh);scene.add(playerMesh);spawnPlayer();ctxSave(B);useCtx(A);buildSigns();return B;}
 function netDropCtx(c){netRoomBeforeRosterChange();const A=SPLIT.c[0];useCtx(A);gfxDrop(c.mesh);if(!SPLIT.client){const retired={retired:true};
   // In-flight/outtaken fuel still carries its former owner pointer. Keep it on the field when a seat leaves;
   // only fuel still stored in that robot is removed with it. Preserve the short post-launch immunity window.
@@ -7778,7 +7805,7 @@ function ctxSetRobot(c,k){const P=ROBOTS[k];if(!SPLIT||!c||!P||!SPLIT.c.includes
     S.robot=k;S.mass=P.mass;S.moi=P.moi;RP=P;ROBOT3D=robotUsesCad(P)?null:model;CAD=CAD||PV.cad;RS=JSON.parse(RS_TPL);applyNet();
     gfxDrop(playerMesh);player=makeBot(true);sizeBot(player);
     if(c===A)rebuildSDFs();else if(P===A.RP){FMAP.sdfP=A.sdfP;FMAP.sdfN=A.sdfN;}else{FMAP.sdfP=SPLIT.client?A.sdfP:buildSDF(bodyHeight());FMAP.sdfN=null;}
-    resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,RP.team||'MK5n');linearize(playerMesh);scene.add(playerMesh);
+    resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,botNum(RP));linearize(playerMesh);scene.add(playerMesh);
     player.x=x;player.y=y;player.th=th;});
   rebuildBallMesh();buildSigns();if(c===A){buildGhost();window.__robotKey=k;if(typeof keyHints==='function')keyHints();if(settingsOpen())buildSettings();}
   if(importedShooter(P))prepareImportedShooter(P).catch(()=>{});return true;}
@@ -8715,7 +8742,7 @@ async function repSave(rep){const others=async()=>(await repList()).filter(m=>!m
     if(menuOpen&&mScreen==='replays')repListUi();}
   catch(e){console.warn('replay not saved',e);if(e&&e.name==='QuotaExceededError')toast('This match\'s replay was not saved: this browser\'s storage is full.',true);}}
 // the list (FRS layout)
-const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.team||(r.robot==='mk5n'?'MK5n':String(r.robot));
+const RP_MODE={single:'Single player',split:'Splitscreen',multi:'Multiplayer'},repTeam=r=>r.team||(RINFO[r.robot]||{}).num||String(r.robot);
 async function repListUi(){const box=$('rpList');let L;try{L=await repList();}catch(e){box.innerHTML='<div class="rp-empty">Replays need this browser\'s storage, which is turned off here.</div>';return;}
   if(!L.length){box.innerHTML='<div class="rp-empty"><svg class="rp-empty-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="10" width="38" height="28" rx="5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M21 18.5v11l9-5.5z" fill="currentColor"/></svg>'+
       '<b>No replays yet</b><p>Every match you play is recorded here: Singleplayer, Splitscreen and the online rooms you host. Watch one again, save it as a video or download the file for your team.</p>'+
@@ -8895,7 +8922,7 @@ addEventListener('pagehide',()=>{if(ONL.reloading)return;if(ONL.role==='host')ne
       if(rh&&!code){ONL.rehostUntil=rh.until;netHost(rh.code);}else{const c=code||rj.code;if(!code){ONL.retryUntil=rj.until;ONL.retryCode=c;}netJoin(c,!code);}};setTimeout(go,0);}}
 function updateSplitHud(){const el=$('splitHud');let h='';
   SPLIT.c.forEach(c=>{const P=c.player,sp=Math.hypot(P.vx,P.vy),cap=c.RP.kind==='none'?'':` · fuel <b>${c.RS.held}</b>/${c.RP.cap}`;
-    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${esc(c.RP.team||'MK5n')}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
+    h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${esc(botNum(c.RP))}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;}}
 
 /* ---------------- post-match results screen ----------------
@@ -9052,7 +9079,7 @@ function lbFmt(b,v){return LB_BOARDS[b].hi?String(Math.round(v)):(+v).toFixed(2)
 /* published community robots have leaderboards too (by their id): a button for each, from this browser's list and the
    robots API (asked once per page, so a robot approved since shows up) */
 const LBC={asked:false,names:{}};
-const lbRobotName=k=>k==='mk5n'?'MK5n':LBC.names[k]||(RINFO[k]&&ROBOTS[k]&&ROBOTS[k]._community?RINFO[k].num:k);
+const lbRobotName=k=>k==='mk5n'?'MK5n':LBC.names[k]||(RINFO[k]?RINFO[k].num:k);
 function lbRobotsSync(){const g=$('lbRobots');if(!g)return;
   const add=(k,team,name)=>{LBC.names[k]=String(team||k);if(g.querySelector('[data-r="'+k+'"]'))return;const b=document.createElement('button');b.dataset.r=k;b.textContent=String(team||k);b.title=(name||'')+' (community robot)';
     b.onclick=()=>{LB.robot=k;lbLoad();};g.appendChild(b);};

@@ -231,25 +231,31 @@ function cuSyncMeshes(){for(const p of CU.pieces)if(!p.mesh)p.mesh=cuPieceMesh(p
   for(const o of CU.dead||[])scene.remove(o);CU.dead=[];
   const live=new Set(CU.pieces.map(p=>p.mesh));for(const m of CU.allMeshes||[])if(!live.has(m))scene.remove(m);CU.allMeshes=CU.pieces.map(p=>p.mesh);}
 // the robot's mechanism: built on the robot's mesh (x forward, y up, z right), posed every frame
+const CU_BACK=0.157;   /* how far behind the piece's middle the claw's back plate is */
 function cuAttach(mesh){const P=RP.cu;if(!P||!mesh)return;const g=new THREE.Group();g.name='cu23Mech';mesh.add(g);const MA=cuMat(0xb9c0c6,{metalness:0.7,roughness:0.35}),MK=cuMat(0x24272a),MO=cuMat(0xff7a1a);
   const bx=(par,sx,sy,sz,x,y,z,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),m||MA);b.position.set(x,y,z);b.castShadow=true;par.add(b);return b;};
-  const claw=new THREE.Group();g.add(claw);bx(claw,0.16,0.03,0.26,0,-0.13,0,MK);bx(claw,0.16,0.03,0.26,0,0.13,0,MK);bx(claw,0.03,0.29,0.26,-0.08,0,0,MO);
-  const U={g,claw,type:P.type};
+  const roll=(r,x,y,m)=>{const c=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.29,18),m||MO);c.rotation.x=Math.PI/2;c.position.set(x,y,0);c.castShadow=true;g.add(c);};
+  /* the claw: two pads that close on the piece's sides (cuDraw) and a back plate behind it, where every arm ends. (Its plates used to be above, below and
+     through the piece, and the arms ended in the middle of it, 2026-12-22) */
+  const claw=new THREE.Group();g.add(claw);const U={g,claw,type:P.type};
+  if(P.type!=='shoot'){bx(claw,0.025,0.12,0.34,-CU_BACK+0.012,0,0,MO);U.pads=[-1,1].map(q=>bx(claw,0.22,0.1,0.02,-0.03,0,0.155*q,MK));}
   if(P.type==='elev'){const K=CU_K.elev,rail=new THREE.Group();rail.position.set(K.u0,K.z0,0);rail.rotation.z=K.a;g.add(rail);for(const z of [-0.17,0.17])bx(rail,0.95,0.05,0.04,0.475,0,z);   // two stages: the inner one rides half the carriage's travel
     U.stage=new THREE.Group();rail.add(U.stage);for(const z of [-0.13,0.13])bx(U.stage,0.95,0.04,0.035,0.475,0.03,z);
     U.car=new THREE.Group();rail.add(U.car);bx(U.car,0.18,0.08,0.3,0.09,0.06,0,MO);U.ext=bx(g,0.6,0.04,0.06,0,0,0,MA);}
-  else if(P.type==='tele'){const K=CU_K.tele;bx(g,0.08,K.z0,0.3,K.u0,K.z0/2,0);U.arm=new THREE.Group();U.arm.position.set(K.u0,K.z0,0);g.add(U.arm);U.outer=bx(U.arm,0.7,0.08,0.08,0.35,0,0,MA);U.mid=bx(U.arm,0.7,0.065,0.065,0.35,0,0,MA);U.inner=bx(U.arm,0.7,0.05,0.05,0.35,0,0,MO);}   // three nested tubes
+  else if(P.type==='tele'){const K=CU_K.tele;bx(g,0.08,K.z0,0.3,K.u0,K.z0/2,0);U.arm=new THREE.Group();U.arm.position.set(K.u0,K.z0,0);g.add(U.arm);U.outer=bx(U.arm,0.58,0.08,0.08,0.17,0,0,MA);U.mid=bx(U.arm,0.58,0.065,0.065,0.17,0,0,MA);U.inner=bx(U.arm,0.58,0.05,0.05,0.17,0,0,MO);}   // three nested tubes
   else if(P.type==='dj'){const K=CU_K.dj;bx(g,0.1,K.z0,0.34,K.u0,K.z0/2,0);U.a1=new THREE.Group();U.a1.position.set(K.u0,K.z0,0);g.add(U.a1);bx(U.a1,K.l1,0.07,0.07,K.l1/2,0,0.1,MA);bx(U.a1,K.l1,0.07,0.07,K.l1/2,0,-0.1,MA);
     U.a2=new THREE.Group();U.a1.add(U.a2);U.a2.position.set(K.l1,0,0);bx(U.a2,K.l2,0.07,0.07,K.l2/2,0,0,MO);}
-  else if(P.type==='shoot'){bx(g,0.32,0.3,0.5,0.05,0.27,0,MK);for(const y of [0.12,0.26]){const r=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.6,16),MO);r.rotation.x=Math.PI/2;r.position.set(0.42,y,0);g.add(r);}}
-  else if(P.type==='kit'){const K=CU_K.kit;bx(g,0.06,K.z0,0.06,K.u0,K.z0/2,0);U.arm=new THREE.Group();U.arm.position.set(K.u0,K.z0,0);g.add(U.arm);bx(U.arm,K.l,0.05,0.05,K.l/2,0,0,MO);}
+  else if(P.type==='shoot'){const clear=cuMat(0xdfe8ee,{transparent:true,opacity:0.3,roughness:0.15,depthWrite:false});for(const z of [-0.155,0.155]){bx(g,0.6,0.38,0.008,0.14,0.31,z,clear).castShadow=false;for(const y of [0.125,0.5])bx(g,0.6,0.028,0.022,0.14,y,z);for(const x of [-0.15,0.43])bx(g,0.028,0.4,0.022,x,0.31,z);}bx(g,0.3,0.1,0.29,-0.02,0.2,0,MK);   /* two side plates; the cube rides between the drum behind it and the rollers under and over it */
+    roll(0.06,0.225,0.38,MK);roll(0.028,0.33,0.228);roll(0.028,0.4,0.53);roll(0.032,0.385,0.1);}
+  else if(P.type==='kit'){const K=CU_K.kit;bx(g,0.06,K.z0,0.06,K.u0,K.z0/2,0);g.children[g.children.length-1].position.x-=CU_BACK;U.bars=[0.05,-0.05].map(y=>{const a=new THREE.Group();a.position.set(K.u0-CU_BACK,K.z0+y,0);g.add(a);bx(a,K.l,0.035,0.05,K.l/2,0,0,MO);return a;});}   // two bars side by side keep the claw level
   linearize(g);mesh.userData.cu=U;}
 function cuDraw(){if(!CU_ON)return;cuSyncCS();cuSyncMeshes();const R=CU.R,K=cuK(),U=playerMesh&&playerMesh.userData.cu,q=R.q;
-  if(U){const [u,z]=K.fk(q);U.claw.position.set(u,z,0);
-    if(U.type==='elev'){U.stage.position.x=q[0]/2;U.car.position.x=q[0];const cz=K.z0+q[0]*Math.sin(K.a),cu=K.u0+q[0]*Math.cos(K.a);U.ext.position.set((cu+u)/2,cz,0);U.ext.scale.x=Math.max(0.1,(u-cu)/0.6);}
-    else if(U.type==='tele'){U.arm.rotation.z=q[0];U.inner.position.x=q[1]-0.35;U.mid.position.x=Math.max(0.35,(q[1]-0.35+0.35)/2);}
-    else if(U.type==='dj'){U.a1.rotation.z=q[0];U.a2.rotation.z=q[1];}
-    else if(U.type==='kit')U.arm.rotation.z=q[0];}
+  if(U){const [u,z]=K.fk(q),ue=u-CU_BACK;U.claw.position.set(u,z,0);   /* ue, z: the back plate, where the arm ends */
+    if(U.pads){const h=R.held,w=h?h.t==='cone'?0.07:0.132:0.165;U.pads.forEach((m,i)=>{m.position.z+=((i?w:-w)-m.position.z)*0.25;});}
+    if(U.type==='elev'){U.stage.position.x=q[0]/2;U.car.position.x=q[0];const cz=K.z0+q[0]*Math.sin(K.a),cu=K.u0+q[0]*Math.cos(K.a),l=Math.max(0.04,ue-cu);U.ext.position.set(ue-l/2,cz,0);U.ext.scale.x=l/0.6;}
+    else if(U.type==='tele'){const du=ue-K.u0,dz=z-K.z0,l=Math.hypot(du,dz);U.arm.rotation.z=Math.atan2(dz,du);U.inner.position.x=l-0.29;U.mid.position.x=(0.17+l-0.29)/2;}
+    else if(U.type==='dj'){const e=K.ik(ue,z);U.a1.rotation.z=e[0];U.a2.rotation.z=e[1];}
+    else if(U.type==='kit')for(const a of U.bars)a.rotation.z=q[0];}
   for(const p of CU.pieces){const m=p.mesh;if(!m)continue;let x=p.x,y=p.y,z=p.z;
     if(p===R.held){if(U){U.claw.updateWorldMatrix(true,false);m.position.setFromMatrixPosition(U.claw.matrixWorld);U.claw.getWorldQuaternion(m.quaternion);continue;}[x,y,z]=cuEff();}   /* in the claw, turning and tilting with the robot */
     m.position.copy(fp(x,y,z));m.rotation.set(0,p.rot,0);}

@@ -68,7 +68,7 @@ await page.evaluate(() => $('riTest').click());
 await page.waitForFunction(k => RP && RP.key === k && RI_EDITOR.testing && !menuOpen, out.saved.key, { timeout: 120000 });
 out.drive = await page.evaluate(() => { const P = player, run = s => { for (let i = 0; i < 4000 * s; i++) __sim.step(); }, shots = [];
   const orig = launchFuel; launchFuel = function (o, lane, sol, turret, px, py) { shots.push([+px.toFixed(2), +py.toFixed(2)]); return orig.apply(this, arguments); };
-  P.x = 2.6; P.y = 4.0; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); preloadFuel(16); const loaded=RS.held; const s0 = GAME.score[ownAl()], f0 = GAME.fuel[ownAl()];
+  P.x = 2.6; P.y = 4.0; P.th = Math.PI / 2; P.vx = P.vy = P.w = 0; resetMech(); hopClear(); simSeed = 5829; /* the same pile every time: 7 of the 9 fuel can happen to lie by one turret */ preloadFuel(16); const loaded=RS.held; const s0 = GAME.score[ownAl()], f0 = GAME.fuel[ownAl()];
   window.__ap = () => { RS.want = false; RS.shoot = true; return { lx: 0, ly: 0, rx: 0 }; }; run(1.5);
   const aim = { t0: +RS.turret.toFixed(2), t1: RS.tur ? +RS.tur[0].turret.toFixed(2) : null, err0: +(RS.dumpAng || 0).toFixed(1), err1: RS.tur ? +(RS.tur[0].dumpAng || 0).toFixed(1) : null };
   run(6); window.__ap = null; RS.shoot = false; launchFuel = orig;
