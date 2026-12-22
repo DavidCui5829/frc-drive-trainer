@@ -213,7 +213,7 @@ function netRoomDeadlines(R,now){if(ONL.role!=='host')return;
   // A frozen tab can retain an open socket. Bound its authority by the shared frame clock, rather than waiting
   // for the much longer room disconnect timeout. Never overwrite input that arrived before its deadline.
   const S=R.session,stopped=S.head>=S.confirmed+1+S.predict,behind=Math.floor((now-(R.startAt||0))/NET_ROOM_MS)-S.head,patience=R.patience||(R.patience=new Map());
-  for(const [conn,c]of ONL.conns){if(!conn.open||c.watch||!conn._rbReady)continue;const id=c.netId,m=R.session.inputs.get(id);if(!m)continue;
+  for(const [conn,c]of ONL.conns){if(c.watch||!c.away&&(!conn.open||!conn._rbReady))continue;const id=c.netId,m=R.session.inputs.get(id);if(!m)continue;   // away: the link is closed and the robot waits (netHostClosed): neutral controls, or the room would wait for them for ever
     const alive=now-(conn._heard||0)<NET_ROOM_ALIVE_MS;
     const grace=clamp((c.ping||0)*2+100,300,1000),most=clamp(grace*2,600,1500)-grace,pending=(R.missing||(R.missing=new Map()));if(!pending.has(id))pending.set(id,new Map());const missing=pending.get(id),rows=[];
     const suspended=R.suspended||(R.suspended=new Set()),until=R.neutralUntil||(R.neutralUntil=new Map());

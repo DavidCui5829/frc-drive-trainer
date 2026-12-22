@@ -553,6 +553,10 @@ session should know, by area:
 - **Watching** (`ONL.wantWatch`, `netWatchSet`): the menu redesign had dropped the button, so nobody could. The switch lives in `multiplayer-menu.js` (`watchSwitchSync`), the
   host ignores a spectator's seat and robot messages, `netWatchToDrive` joins again as a driver, and `netFull(hello)` is the one count of a full room [watchroom].
   The menu modules are one scope of their own: what the core calls must be put on `window`.
+- **A link that drops during a match**: the robot waits for its driver (`c.away`, `netHostClosed`), who gets it back with a hello from the same browser (`netSeatOf`, `netTakeBack`).
+  A link is ended on purpose only through `netHostEnd`. The joiner's page notices a silent link itself (`netLinkWatch`) and goes back in after a reload (`netSeatKeep`). "WebSockets are blocked here" is remembered only
+  once PeerJS has let the page into a server room: a moment without internet used to send a browser over PeerJS for 7 days [netreturn, netrejoin, serverlink].
+  `tests/support/fakepeer.mjs` is a PeerJS stand-in for tests that need rooms without the internet; `__net.offline` is a dead network, `__net.cut()` a closed link.
 - **Ranked matches**: `lbFresh()` at the start of a match or drill, `lbSpoil(why)` for what no real match has (called by `spawnPlayer` and `swapRobot`) [lbsettings].
 - **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
   (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links

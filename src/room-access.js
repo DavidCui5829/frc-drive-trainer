@@ -88,6 +88,7 @@ netHello=function(connection,hello){
  if(ONL.role!=='host'||!SPLIT)return;
  if(!hello||typeof hello!=='object'||Array.isArray(hello)){roomRejectConnection(connection,'Invalid join request.');return;}
  if(ONL.server||ONL.conns.has(connection)||roomAdmitted.has(connection)||roomPrivacy!=='private')return roomOriginalHello(connection,roomApprovals.get(connection)?.hello||hello);
+ if(netSeatOf(connection,hello)||netLostLately(connection)){roomAdmitted.add(connection);return roomOriginalHello(connection,hello);}   // let in before, and the link dropped: no need to ask again, and the robot still waits in the match
  if(hello.v!==NET_V||netFull(hello))return roomOriginalHello(connection,hello);   // refused there, with the reason (people watching do not count as drivers: counted here, a sixth person came in without being asked about)
  if(match.on&&!match.over){roomRejectConnection(connection,'A match is in progress. Ask to join after it ends.');return;}
  if(roomPending.has(connection)){roomSafeSend(connection,{t:'approval-wait',why:'Waiting for the host to approve your join request.'});return;}

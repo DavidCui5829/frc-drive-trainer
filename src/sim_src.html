@@ -6871,7 +6871,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){if(GM&&GM.
       if(!(paused||helpOpen||menuOpen))ballSpin(o,dt);
       if(st==='air'&&flyE)tmpV.copy(fp(o.x+(o.vx||0)*flyE,o.y+(o.vy||0)*flyE,o.z+(o.vz||0)*flyE));else tmpV.copy(fp(o.x,o.y,st==='air'||st==='hub'?o.z:(o.z||BALL_R)));tmpM.compose(tmpV,o.q,one);ballMesh.setMatrixAt(i,tmpM);});ballMesh.instanceMatrix.needsUpdate=true;}
   }}finally{if(roomDraw)netRoomEndDraw();}
-  if(ONL.role==='host')netHostTick(now);
+  if(ONL.role==='host')netHostTick(now);else if(ONL.role==='client')netLinkWatch(now);
   recTick();lbWatch();
   if(bg)return;  // background tick while hosting: simulate and send, no drawing
   // ghost
@@ -7064,6 +7064,7 @@ function netEndMatch(){if(ONL.role==='host')netRoomStop();if(ONL.role!=='host'){
    station (the one asked for if it is free) and a driver's welcome on the same link: that page becomes a driver's, in the room
    screen. With no free station left they keep watching until one is. */
 function netPromoteLate(){if(ONL.role!=='host'||!SPLIT)return false;let any=false;
+  for(const [conn,c] of [...ONL.conns])if(c.away&&(!match.on||match.over))netHostEnd(conn);   // drivers whose link dropped and who did not come back before the end: their stations are free now
   for(const [conn,c] of ONL.conns){if(!c.late)continue;if(!conn.open){c.late=false;continue;}const d=c.lateInfo||{},seat=netSeat(d);if(!seat)continue;
     const moved=seat[0]!==c.S.alliance||seat[1]!==c.S.station;c.late=false;c.lateInfo=null;c.watch=false;c.ghost=false;c.S.alliance=seat[0];c.S.station=seat[1];
     if(moved)c.S.start={y:[W-0.66,W/2,0.66][seat[1]-1],th:0,x:null,free:false,under:false};c.activeAt=performance.now();
@@ -7689,7 +7690,7 @@ function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=r
    score); joiners draw the field ~40 ms in the past (more on a jittery link), interpolating between snapshots. Fuel travels as 16-bit positions
    in cm, only the pieces that moved, with a full refresh every 2 s. */
 const ONL={rtt:120,lastPing:0,rate:1,role:null,pend:null,peer:null,code:'',conns:new Map(),snaps:[],seq:0,lastSnap:0,lastIn:0,kf:null,kfs:null,lastK:null,inQ:0,me:0,nextId:1,host:null,roster:[],
-  stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',rehostUntil:0,lastRost:0,bgW:null,lastRaf:0,lastBg:0,reloading:false};
+  stage:'',stageT:0,stageMsg:'',t0:0,try:null,retryUntil:0,retryCode:'',lastRost:0,bgW:null,lastRaf:0,lastBg:0};
 const SHOT_MODES=['none','hub','ferry'];   // shot mode codes in snapshots
 // Browser engine family, reported in hello for diagnostics (every iOS browser is WebKit). Rollback no longer depends on it:
 // see SIM_MATH below.
@@ -7877,7 +7878,7 @@ setInterval(netWatch,500);
 function netFail(msg){const code=ONL.retryCode,re=ONL.pend==='join'&&code&&Date.now()<ONL.retryUntil;
   if(ONL.autoHost&&ONL.pend==='join'&&!re){ONL.autoHost=false;srvP2PSet(false);netHost();return;}   // Host: the server room didn't answer on any route, so host here
   if(re){netLeave(true);ONL.pend='join';netStage('retry','Reconnecting to '+code+'…');netUi();setTimeout(()=>{if(ONL.pend==='join'&&ONL.stage==='retry')netJoin(code,true);},2000);return;}
-  const host=ONL.pend==='host';ONL.retryUntil=0;ONL.rehostUntil=0;netLeave(true);ONL.t0=0;netSay(msg);$('netRetryRow').hidden=!ONL.try;$('netRetry').textContent=host?'Try hosting again':'Try again';netUi();}
+  const host=ONL.pend==='host';ONL.retryUntil=0;ONL.srvP2P=null;/* Try again starts with every route */netLeave(true);ONL.t0=0;netSay(msg);$('netRetryRow').hidden=!ONL.try;$('netRetry').textContent=host?'Try hosting again':'Try again';netUi();}
 // the online session is a splitscreen-style set of driver contexts drawn from one camera (driver 0 = this page)
 function netBegin(role){endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(defOn)$('b-def').click();
   const A={i:0,netId:0,name:S.driverName||'Driver',kb:{lx:0,ly:0,rx:0},prev:[]};SPLIT={c:[A],m:'free',online:true,client:role==='client'};CUR=A;ctxSave(A);ONL.role=role;netAliveClock(role==='client');
@@ -7931,22 +7932,21 @@ function netFull(d){if(d.watch)return [...ONL.conns.values()].filter(c=>c.watch&
 function netSeat(d){const taken=new Set(SPLIT.c.filter(c=>!c.ghost).map(c=>c.S.alliance+c.S.station)),al=d.alliance==='red'?'red':'blue',want=clamp(d.station|0||2,1,3);if(!taken.has(al+want))return [al,want];
   for(const a of [al,al==='red'?'blue':'red'])for(const st of [1,2,3])if(!taken.has(a+st))return [a,st];return null;}
 // ---- host ----
-function netHost(code0){const re=!!code0;if(!re)ONL.rehostUntil=0;netLeave(true);ONL.pend='host';ONL.try=()=>netHost();if(!re||!ONL.t0)ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
-  netLoad(()=>netIce(ice=>{if(ONL.pend!=='host')return;pvLoadAll();const code=code0||netCode();let peer;
-    try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open',re?'Reopening room '+code+'…':'Opening a room…');
-    peer.on('open',()=>{if(ONL.peer!==peer)return;ONL.rehostUntil=0;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netRoomRestore();netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
+function netHost(){netLeave(true);ONL.pend='host';ONL.try=()=>netHost();ONL.t0=performance.now();ONL.slow=0;netSay('');$('netRetryRow').hidden=true;netStage('lib','Getting ready…');netUi();
+  netLoad(()=>netIce(ice=>{if(ONL.pend!=='host')return;pvLoadAll();const code=netCode();let peer;
+    try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open','Opening a room…');
+    peer.on('open',()=>{if(ONL.peer!==peer)return;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netRoomRestore();netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
     peer.on('error',e=>{if(ONL.peer!==peer)return;
-      if(e.type==='unavailable-id'){try{peer.destroy();}catch(x){}ONL.peer=null;   // code in use: the old room is still closing (reload) or another room has it
-        if(re&&Date.now()<ONL.rehostUntil)setTimeout(()=>{if(ONL.pend==='host')netHost(code);},1500);else setTimeout(()=>{if(ONL.pend==='host'){if(re)toast('Room '+code+' was still taken, so a new room was opened. Share the new code.',true);ONL.rehostUntil=0;netHost();}},200);return;}
+      if(e.type==='unavailable-id'){try{peer.destroy();}catch(x){}ONL.peer=null;setTimeout(()=>{if(ONL.pend==='host')netHost();},200);return;}   // another room has that code: a new one
       if(ONL.pend==='host'){netFail(netErr(e,code));return;}
       if(netLive()&&/network|server-error|socket/.test(e.type||''))toast("Lost the connection server. Drivers in the room keep playing; new drivers can't join until it reconnects.",true);});
-    peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
+    peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostClosed(conn));conn.on('error',()=>netHostClosed(conn));});
     peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
-function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;
+function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;{const old=netSeatOf(conn,d);if(old){netTakeBack(conn,old);return;}}
   /* the same browser joining again (a reload, a dropped link) takes the place of its old seat. Through a tunnel the old link can
      die without a word, and its driver stayed seated for good: a room filled up with copies of one person (and, never empty,
      a server room never reloaded onto the current version of the site) */
-  if(conn._cid)for(const [old,c] of [...ONL.conns]){if(old===conn||old._cid!==conn._cid)continue;try{old.send({t:'bye',why:'You joined this room again from another tab or a reload.'});}catch(e){}try{old.close();}catch(e){}netHostDrop(old);}
+  if(conn._cid)for(const [old,c] of [...ONL.conns]){if(old===conn||old._cid!==conn._cid)continue;netHostEnd(old,NET_AGAIN);}
   const no=why=>{try{conn.send({t:'bye',why});}catch(e){}setTimeout(()=>{try{conn.close();}catch(e){}},500);};
   if(d.v!==NET_V){no("Your page and the host's page are different versions of the sim. Both reload the page, then join again.");return;}
   const watch=!!d.watch,full=netFull(d);if(full){no(full);return;}
@@ -7973,8 +7973,28 @@ function netHostData(conn,d){if(!d||ONL.role!=='host'||!SPLIT)return;conn._heard
   if(d.t==='in'){{const q=v=>Math.round((+v||0)*20),sig=[q(d.lx),q(d.ly),q(d.rx),d.a,d.b,d.w,d.s,d.e,d.r].join(',');if(sig!==c.inSig){c.inSig=sig;c.activeAt=performance.now();}}netInQueue(c,d,!!conn.ws);netBgKick();return;}   // activeAt: the controls moved (beyond stick drift)
   if(d.t==='pref'){netPref(c,d);return;}
   if(d.t==='lead'){if(ONL.server&&c===netLeader())netLeadDo(d.a,d);return;}   // a server room's leader: start / restart / end the match
-  if(d.t==='bye'){try{conn.close();}catch(e){}netHostDrop(conn);}}
+  if(d.t==='gone'){netHostClosed(conn);return;}   // its page went away in the middle of a match (a reload): the robot waits, as for a dropped link
+  if(d.t==='bye')netHostEnd(conn);}
 function netHostDrop(conn){const c=ONL.conns.get(conn);ONL.conns.delete(conn);if(c&&SPLIT&&SPLIT.c.includes(c)){netDropCtx(c);toast(c.name+' left');netRoster();}}
+/* the host ends a link, or the driver said goodbye: the seat is free at once */
+function netHostEnd(conn,why){conn._left=true;if(why)try{conn.send({t:'bye',why});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}
+/* A link that closes by itself in the middle of a match (the Wi-Fi gone for a moment, a page reloaded): the driver's robot stays on the field, stopped, like one that
+   lost its radio, and waits for the same browser with the same robot (netHello: netSeatOf, netTakeBack). It was taken off at once, and the driver, back two seconds later,
+   watched until the end of the match, or stood outside a private room (2026-12-22) */
+const NET_AWAY_MS=30000,NET_AGAIN='You joined this room again from another tab or a reload.';   // as long as a joiner's page tries to get back in (netHostLost)
+function netHostClosed(conn){const c=ONL.conns.get(conn);if(!c)return;if(conn.open&&!conn._left)try{conn.close();}catch(e){}
+  if(conn._cid&&!conn._left)(ONL.lost||(ONL.lost=new Map())).set(conn._cid,performance.now());
+  if(conn._left||!conn._cid||c.watch||!match.on||match.over){netHostDrop(conn);return;}
+  if(c.away)return;c.away=performance.now();toast(c.name+' lost the connection. The robot waits for its driver',true,3000);netRoster();if(NETROOM)netRoomMaybeGo(NETROOM);}
+/* the old link of the driver who comes back: a hello from the browser that drives that robot in the match under way. In a rollback room only a page that can go on with it */
+function netSeatOf(conn,d){if(!conn._cid||!match.on||match.over||!d||d.watch||d.v!==NET_V||NETROOM&&(!conn._rb||conn._code!==(window.SIMCODE||'')||conn._mth!==(window.SIM_MATH||'')))return null;
+  for(const [old,c] of ONL.conns)if(old!==conn&&old._cid===conn._cid&&!c.watch&&(ROBOTS[d.robot]?d.robot:'5829')===c.S.robot)return old;return null;}
+/* somebody let into this room before whose link dropped in the last two minutes (room-access.js: no need to ask the host again) */
+function netLostLately(conn){const t=conn._cid&&ONL.lost?ONL.lost.get(conn._cid):null;return t!=null&&performance.now()-t<120000;}
+function netTakeBack(conn,old){const c=ONL.conns.get(old);ONL.conns.set(conn,c);ONL.conns.delete(old);old._left=true;try{old.send({t:'bye',why:NET_AGAIN});}catch(e){}try{old.close();}catch(e){}
+  c.conn=conn;c.away=0;c.netIn={};c.inAt=0;c.ping=0;c.joinedAt=c.activeAt=performance.now();for(const k of ['inQ','inQAt','inBuf','inD','inDAt','inSig','latH','route','why','theirWhy'])delete c[k];   // the old link's packet numbers and delays
+  conn.needFull=true;try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:c.S.alliance,st:c.S.station,v:NET_V,m:1,watch:0,late:0,back:1});}catch(e){}
+  netRoster();toast(c.name+' is back');if(NETROOM)netRoomStart({resetMatch:false});}   // rollback: every page goes on from the last state all of them agreed on, the returning one too
 // lobby changes from a joiner: name, starting spot, seat
 function netPref(c,d){if(typeof d.name==='string'){const v=d.name.replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,20);if(v)c.name=v;}
   if(c.watch&&!c.late){netRoster();return;}   /* someone watching has no robot or seat to change: a click on an open station put a robot there that nobody drove */
@@ -7993,8 +8013,10 @@ function netReseat(c,al,st){if(match.on){if(c===SPLIT.c[0])toast('Change seats b
     const n=netAddCtx({name:c.name,robot:c.S.robot,alliance:al,askedAl:al,station:st,start:c.S.start,drv:netDrvOf(c.S)},c.netId);if(!n)return false;
     Object.assign(n,keep);n.conn=conn;ONL.conns.set(conn,n);try{conn.send({t:'seat',al,st});}catch(e){}}
   netRoster();return true;}
+/* a driver whose link is closed (the robot waits) or who has not been heard from for 7 s of a match (a page in a hidden tab still says "alive" every 5 s) */
+function netGone(c){return !!c.away||!!c.conn&&match.on&&!match.over&&performance.now()-(c.conn._heard||c.joinedAt||performance.now())>7000;}
 function netRosterNow(){if(!SPLIT)return [];
-  if(ONL.role==='host'){const lead=netLeader();return SPLIT.c.filter(c=>!c.ghost).map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),route:c===SPLIT.c[0]?'':c.route||'',host:c===SPLIT.c[0],lead:c===lead,me:c===SPLIT.c[0]}));}
+  if(ONL.role==='host'){const lead=netLeader();return SPLIT.c.filter(c=>!c.ghost).map(c=>({id:c.netId,name:c.name,robot:c.S.robot,al:c.S.alliance,st:c.S.station,auto:autoShared(c.S.autoMode),ping:c===SPLIT.c[0]?0:Math.round(c.ping||0),route:c===SPLIT.c[0]?'':c.route||'',away:netGone(c)?1:undefined,host:c===SPLIT.c[0],lead:c===lead,me:c===SPLIT.c[0]}));}
   return ONL.roster.map(r=>Object.assign({},r,{me:r.id===ONL.me,ping:r.id===ONL.me?Math.round(ONL.rtt):r.ping,route:r.id===ONL.me?ONL.route||r.route:r.route}));}
 function netWaiting(){return ONL.role==='host'?[...ONL.conns.values()].filter(c=>c.late).map(c=>c.name||'Driver'):(ONL.rosterWait||[]);}
 function netLookers(){return ONL.role==='host'?[...ONL.conns.values()].filter(c=>c.watch&&!c.late).map(c=>c.name||'Watcher'):(ONL.rosterLook||[]);}
@@ -8049,10 +8071,10 @@ function snapBuild(){if(SPLIT)ctxSave(CUR);const cs=snapCtxs();
    once a minute is not expected to drive): seated forever, a dead link kept the room from ever emptying */
 const NET_SILENT_MS=45000,NET_IDLE_MS=10*60000;   // idle: connected but not touching the controls for 10 minutes outside a match (a tab left open)
 function netDropSilent(now){if(now-(ONL.silentAt||0)<2000)return;ONL.silentAt=now;
-  for(const [conn,c] of [...ONL.conns]){const t=conn._heard||c.joinedAt||now;if(!c.joinedAt)c.joinedAt=now;if(now-t<NET_SILENT_MS)continue;
-    try{conn.send({t:'bye',why:'The host stopped hearing from this page, so your seat was freed. Join again.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}
+  for(const [conn,c] of [...ONL.conns]){if(c.away){if(!match.on||match.over||now-c.away>(ONL.awayMs||NET_AWAY_MS))netHostEnd(conn);continue;}const t=conn._heard||c.joinedAt||now;if(!c.joinedAt)c.joinedAt=now;if(now-t<NET_SILENT_MS)continue;
+    netHostEnd(conn,'The host stopped hearing from this page, so your seat was freed. Join again.');}
   if(!match.on)for(const [conn,c] of [...ONL.conns]){if(c.watch)continue;const a=c.activeAt||c.joinedAt||now;if(now-a<NET_IDLE_MS)continue;
-    try{conn.send({t:'bye',why:'You did not drive for 10 minutes, so your seat was freed for someone else. Join again any time.'});}catch(e){}try{conn.close();}catch(e){}netHostDrop(conn);}}
+    netHostEnd(conn,'You did not drive for 10 minutes, so your seat was freed for someone else. Join again any time.');}}
 function netHostTick(now){netDropSilent(now);
   if(match.on&&match.over){if(!ONL.overAt)ONL.overAt=now;else if(now-ONL.overAt>=NET_ROOM_BACK_MS){netEndMatch();return;}}else ONL.overAt=0;
   if(now-ONL.lastRost>1000||match.on!==ONL.lastOn){ONL.lastOn=match.on;netRoster();}const peers=[...ONL.conns].filter(([conn,c])=>conn.open&&(!NETROOM||c.watch)).map(([conn])=>conn);if(now-ONL.lastSnap<15||!peers.length)return;ONL.lastSnap=now;const {B,H,V,base}=snapBuild();const n=base.n;   // every frame, up to 60 a second (30 until build 1.414: joiners drew fuel and the other robots a third further behind)
@@ -8100,18 +8122,18 @@ function wsConn(sendRaw){const L={},c={open:false,ws:true,closed:false,
     on(ev,fn){(L[ev]||(L[ev]=[])).push(fn);return c;},emit(ev,a){for(const f of L[ev]||[])try{f(a);}catch(e){console.error(e);}},
     send(m,drop){if(!c.open)return;const b=wsPack(m);sendRaw(b,!!drop);NETSTAT.outM++;NETSTAT.outB+=b.byteLength||b.length||0;},close(){if(c.closed)return;c.closed=true;c.open=false;if(c.shut)c.shut();c.emit('close');}};return c;}
 // the room's leader (server rooms): the driver who has been in it longest
-function netLeader(){if(!ONL.server||!SPLIT)return null;let b=null;for(const c of SPLIT.c)if(!c.ghost&&(!b||c.netId<b.netId))b=c;return b;}
+function netLeader(){if(!ONL.server||!SPLIT)return null;let b=null;for(const c of SPLIT.c)if(!c.ghost&&(!b||!c.away>!b.away||!c.away===!b.away&&c.netId<b.netId))b=c;return b;}   // the first driver in, while connected
 function netAmLead(){if(ONL.role!=='client')return false;const me=netRosterNow().find(r=>r.me);return !!(me&&me.lead);}
 function netLeadDo(a,d){if(ONL.role!=='host')return;if(a==='start'){netStartRoomMatch();}else if(a==='end'&&match.on)netEndMatch();
   else if(a==='rollback'&&(!match.on||match.over))SPLIT.c[0].S.netRoomRollback=!!d.v;
   else if(a==='fouls')netSetFouls(!!(d&&d.v));else if(a==='kick'&&d){const L=netLeader();if(!L||L.netId!==d.id)netKick(+d.id);}netRoster();}
 /* the room's rules, run by the host (a server room's leader asks it): fouls on or off (between matches), and removing a
-   driver, who can't rejoin this room from that browser. Kept across the host's page reloading the room (robot change). */
+   driver, who can't rejoin this room from that browser. Kept in the tab: a room server's page reloads itself and opens the same code again. */
 function netRoomSave(){try{sessionStorage.setItem('drivetrainer5829rules',JSON.stringify({code:ONL.code,fouls:ONL.fouls!==false,kicked:[...(ONL.kicked||[])]}));}catch(e){}}
 function netRoomRestore(){ONL.fouls=true;ONL.kicked=new Set();try{const r=JSON.parse(sessionStorage.getItem('drivetrainer5829rules')||'null');if(r&&r.code===ONL.code){ONL.fouls=r.fouls!==false;ONL.kicked=new Set(r.kicked||[]);}}catch(e){}}
 function netSetFouls(on){if(ONL.role!=='host'||match.on&&!match.over)return;ONL.fouls=!!on;if(!on)resetReferee();netRoomSave();netRoster();toast('Fouls '+(on?'on':'off')+' for this room');}
 function netKick(id){if(ONL.role!=='host')return;for(const [conn,c] of ONL.conns){if(c.netId!==id||c===SPLIT.c[0]||c.ghost)continue;if(conn._cid){ONL.kicked.add(conn._cid);netRoomSave();}
-    try{conn.send({t:'bye',why:'The host removed you from the room.'});}catch(e){}const name=c.name;setTimeout(()=>{try{conn.close();}catch(e){}netHostDrop(conn);},300);toast(name+' was removed from the room');return;}}
+    try{conn.send({t:'bye',why:'The host removed you from the room.'});}catch(e){}const name=c.name;conn._left=true;setTimeout(()=>netHostEnd(conn),300);toast(name+' was removed from the room');return;}}
 // ---- the server's page for one room ----
 function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server={code,ws};let sock;pvLoadAll();   // a server room admits any robot at once: it loads the roster up front (robots otherwise load when needed)
   try{sock=new WebSocket(relay);}catch(e){console.error('server relay',e);return;}sock.binaryType='arraybuffer';const conns=new Map();ONL.serverSock=sock;
@@ -8123,7 +8145,7 @@ function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server=
   sock.onmessage=e=>{if(typeof e.data==='string'){let m;try{m=JSON.parse(e.data);}catch(x){return;}
       if(m.t==='open'){const id=m.id,conn=wsConn((b,drop)=>{if(sock.readyState!==1)return;const u=new Uint8Array(5+b.byteLength);new DataView(u.buffer).setUint32(0,id);u[4]=drop?1:0;u.set(new Uint8Array(b),5);sock.send(u.buffer);});   // [u32 driver][u8 droppable][message]
         conn.id=id;conn.shut=()=>{try{if(sock.readyState===1)sock.send(JSON.stringify({t:'kick',id}));}catch(x){}};conns.set(id,conn);
-        conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>{conns.delete(id);netHostDrop(conn);});conn.open=true;conn.emit('open');}
+        conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>{conns.delete(id);netHostClosed(conn);});conn.open=true;conn.emit('open');}
       else if(m.t==='close'){const conn=conns.get(m.id);if(conn){conn.shut=null;conn.close();}}
       return;}
     const id=new DataView(e.data).getUint32(0),conn=conns.get(id);if(!conn)return;let d;try{d=wsUnpack(e.data.slice(4));}catch(x){return;}conn.emit('data',d);};}
@@ -8132,7 +8154,7 @@ function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server=
    rooms through the TURN relay: they join a server room the same way (netJoinWs falls back to it). Best effort: a code
    already taken on PeerJS, or no PeerJS, only leaves the WebSocket routes. */
 function netServerPeer(code){netLoad(()=>netIce(ice=>{if(!ONL.server||ONL.code!==code)return;let peer;try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){console.error('server peer',e);return;}ONL.peer=peer;
-  peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostDrop(conn));conn.on('error',()=>netHostDrop(conn));});
+  peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostClosed(conn));conn.on('error',()=>netHostClosed(conn));});
   peer.on('error',e=>{if(ONL.peer!==peer)return;if(e.type==='unavailable-id'){console.error('server peer: code taken');try{peer.destroy();}catch(x){}ONL.peer=null;}});
   peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 // this browser's network blocked every WebSocket route to a server room lately: go straight to the PeerJS route
@@ -8164,7 +8186,9 @@ function netJoinWs(code,url,re){(ONL.srvMap||(ONL.srvMap={}))[code]=url;const au
   const connect=i=>{if(ONL.host!==conn||conn.closed)return;let opened=false;netStage('route',(i?'Trying another server connection for ':re?'Reconnecting to ':'Connecting to server room ')+code+'…');
     const failed=()=>{if(ONL.host!==conn||conn.closed)return;clearTimeout(timer);const old=ws;ws=null;try{if(old)old.close();}catch(e){}
       if(i+1<links.length){connect(i+1);return;}
-      srvP2PSet(true);(ONL.srvP2P||(ONL.srvP2P={}))[code]=true;netJoin(code,re,true);};   // every WebSocket route blocked: the PeerJS route
+      /* on the way back into a room this page was in over a WebSocket a moment ago: the routes are not blocked, the network is down or the server restarts. Keep trying */
+      if(re){netFail("Can't reach the server room. Check the internet connection, then try again.");return;}
+      (ONL.srvP2P||(ONL.srvP2P={}))[code]=true;netJoin(code,re,true);};   // every WebSocket route blocked: the PeerJS route (remembered once it has let this page in: see the welcome)
     try{ws=new WebSocket(links[i]);}catch(e){failed();return;}const socket=ws;ws.binaryType='arraybuffer';
     timer=setTimeout(()=>{if(ws===socket&&!opened)failed();},6000);
     ws.onopen=()=>{if(ONL.host!==conn||ws!==socket)return;clearTimeout(timer);opened=true;conn.open=true;netStage('hello','Found the room. Joining…');try{conn.send(Object.assign({t:'hello',v:NET_V},netInfo()));}catch(e){}};
@@ -8200,6 +8224,18 @@ function netJoin(code,re,lookedUp){code=String(code||'').toUpperCase().replace(/
 function netHostLost(){if(ONL.pend==='join'){netFail(ONL.stage==='hello'?'The host closed the link before letting you in. Try again in a moment.':NET_ROUTE);return;}
   if(ONL.role!=='client')return;const code=ONL.code;if(!ONL.retryUntil)ONL.retryUntil=Date.now()+30000;ONL.retryCode=code;
   if(!menuOpen)openMenu();nav('online');netJoin(code,true);}
+/* A link can die without a word (the Wi-Fi changed, a cable pulled), and the browser goes on calling it open: 45 s after the other computer had stopped answering, Chrome's
+   data channel still said "open" (measured 2026-12-22), so the picture stood still with nothing said, for as long as the driver kept looking at it. The host sends something
+   many times a second. This page counts how long it has heard nothing, in time it was itself running (not asleep, not in a hidden tab): it says so after 3 s, and after 8 s it
+   gets a new link, unless the browser still reaches the other computer: then only the host's page is busy, and it waits. A room server's WebSocket cannot tell the two apart: 16 s */
+const NET_QUIET_MS=3000,NET_DEAD_MS=8000;
+function netLinkWatch(now){const h=ONL.host;if(ONL.role!=='client'||!h||!h.open){ONL.mute=0;ONL.muteAt=0;return;}
+  if(now-(ONL.seatAt||0)>5000){ONL.seatAt=now;netSeatKeep(netInMatch());}   // for a page that never gets to say that it is going (a crash)
+  const was=ONL.mute||0;if(ONL.heard){ONL.heard=false;if(was>=NET_QUIET_MS)toast('The host is back');ONL.mute=0;ONL.muteAt=now;return;}
+  const t=ONL.mute=was+clamp(now-(ONL.muteAt||now),0,250);ONL.muteAt=now;const pc=h.peerConnection,ice=pc&&pc.iceConnectionState,busy=!!pc&&pc.connectionState!=='failed'&&(ice==='connected'||ice==='completed');
+  if(was<NET_QUIET_MS&&t>=NET_QUIET_MS)toast('No answer from the host. Waiting for the connection…',true,NET_DEAD_MS-NET_QUIET_MS);   // the browser takes 5-8 s itself to notice that a link is dead: which of the two it is comes later
+  if(t<(pc?1:2)*NET_DEAD_MS)return;if(busy){if(Math.floor(t/NET_DEAD_MS)!==Math.floor(was/NET_DEAD_MS))toast("Still no answer: the host's page is busy or its computer asleep. Waiting for it…",true,NET_DEAD_MS-2000);return;}
+  ONL.mute=0;h._lost=true;netHostLost();}
 function netSend(m){if(ONL.role==='client'&&ONL.host&&ONL.host.open)try{ONL.host.send(m);}catch(e){}}
 let prefT=0,prefTm=0;
 function netPrefStart(){clearTimeout(prefTm);const go=()=>{prefT=performance.now();netSend({t:'pref',start:Object.assign({},S.start)});};if(performance.now()-prefT>120)go();else prefTm=setTimeout(go,130);}
@@ -8222,14 +8258,14 @@ function netChangeRobot(k,tries=0){if(!ROBOTS[k]||k===rkey())return;
   ONL.robotWas=was;saveS();
   if(ONL.role==='client')netSend({t:'pref',robot:netWireRobot(k),drv:netDrvOf(S)});else netRoster();
   if(typeof syncMenu==='function')syncMenu();netUi();toast(RINFO[k]?RINFO[k].num+' · '+RINFO[k].name:'Robot changed');}
-function netClientData(d,receivedAt){if(!d)return;if(netRoomClientData(d))return;
+function netClientData(d,receivedAt){if(!d)return;ONL.heard=true;if(netRoomClientData(d))return;
   if(d.t==='robotNo'){toast(String(d.why||'The host kept your robot').slice(0,80),true);const k=ROBOTS[d.robot]?d.robot:ROBOTS[ONL.robotWas]?ONL.robotWas:null;if(k&&SPLIT&&SPLIT.online&&k!==SPLIT.c[0].S.robot&&ctxSetRobot(SPLIT.c[0],k)){saveS();if(typeof syncMenu==='function')syncMenu();netUi();}return;}
   if(d.t==='wait'){if(ONL.pend){if(d.keep&&ONL.stage==='hello')ONL.stageT=performance.now();else netStage('hello',d.why||'Joining…');}return;}
-  if(d.t==='welcome'){try{netBegin('client');ONL.inputs=new NetInputs.Journal();ONL.predRem=0;ONL.retryUntil=0;ONL.watch=!!d.watch;ONL.late=!!d.late;ONL.view=null;document.body.classList.toggle('net-watch',ONL.watch);if(!ONL.watch){const w=$('watchTag');if(w)w.hidden=true;if(playerMesh)playerMesh.visible=true;}/* promoted from watching (a late joiner): its own robot shows again */ONL.me=d.id;ONL.code=d.code;ONL.hostName=d.host||'Host';const A=SPLIT.c[0];A.netId=d.id;A.name=S.driverName||'Driver';
+  if(d.t==='welcome'){if(ONL.srvP2P&&ONL.srvP2P[d.code]&&!ONL.host.ws)srvP2PSet(true);   /* no WebSocket got through to this server room, PeerJS did: straight to it next time. (Remembered for 7 days as soon as the WebSockets failed, a moment without internet did it too) */
+    try{netBegin('client');ONL.inputs=new NetInputs.Journal();ONL.predRem=0;ONL.retryUntil=0;ONL.watch=!!d.watch;ONL.late=!!d.late;ONL.view=null;document.body.classList.toggle('net-watch',ONL.watch);if(!ONL.watch){const w=$('watchTag');if(w)w.hidden=true;if(playerMesh)playerMesh.visible=true;}/* promoted from watching (a late joiner): its own robot shows again */ONL.me=d.id;ONL.code=d.code;ONL.hostName=d.host||'Host';const A=SPLIT.c[0];A.netId=d.id;A.name=S.driverName||'Driver';
       if(S.alliance!==d.al||S.station!==d.st){const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;saveS();if(ch)rebuildRobots();ctxSave(A);}netSay('');netUi();syncMenu();
-      if(d.m||ONL.watch){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}if(ONL.late)toast('A match is under way: you watch it, and you drive from the next match.');}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
+      if(d.m||ONL.watch){closeMenu();}else{if(!menuOpen)openMenu();nav('online',false);}if(ONL.late)toast('A match is under way: you watch it, and you drive from the next match.');if(d.back)toast('You are back in the match, with your robot');}catch(e){console.error(e);netFail('Joined, but this page hit an error setting up ('+(e.message||e)+'). Reload the page and try again.');}return;}
   if(d.t==='bye'){const m=d.why||'The host refused the connection.';ONL.retryUntil=0;const live=netLive();netLeave(true);netSay(m);if(live){toast(m,true);if(!menuOpen)openMenu();nav('online');}return;}
-  if(d.t==='brb'){ONL.retryUntil=Date.now()+120000;ONL.retryCode=ONL.code;toast((ONL.hostName||'The host')+' is changing robots. Reconnecting…');return;}
   if(d.t==='roster'){ONL.roster=d.r||[];{const names=(a,n)=>Array.isArray(a)?a.slice(0,n).map(x=>String(x).slice(0,40)):[];ONL.rosterWait=names(d.wait,NET_MAX);ONL.rosterLook=names(d.look,NET_WATCH_MAX);}ONL.fouls=d.fouls!==false;ONL.rbRoom=!!d.rbMode;if(SPLIT)for(const c of SPLIT.c.slice(1)){const r=ONL.roster.find(x=>x.id===c.netId);if(r)c.name=r.name;}netUi();return;}
   if(d.t==='seat'&&SPLIT){const A=SPLIT.c[0];netInCtx(A,()=>{const ch=S.alliance!==d.al;S.alliance=d.al;S.station=d.st;if(ch)rebuildRobots();if(!match.on){spawnPlayer();if(hasMech())resetMech();}});saveS();buildSigns();netUi();drawStart();return;}
   if(d.t==='go'){if(menuOpen&&mScreen==='online'&&!settingsOpen())closeMenu();else toast('The match started');return;}
@@ -8807,10 +8843,10 @@ function netDraw(a,b,u,ext,me,now,dt,Q,crowded=false){const Lr=(x,y)=>x+(y-x)*u,
 function netLeave(quiet){netRoomStop();netOwnRestore();ONL.rbSlow=false;ONL.rbNote=null;ONL.late=false;ONL.overAt=0;const was=ONL.role,peer=ONL.peer,host=ONL.host;if(ONL.watch){ONL.watch=false;document.body.classList.remove('net-watch');const w=$('watchTag');if(w)w.hidden=true;if(SPLIT&&SPLIT.c[0].mesh)SPLIT.c[0].mesh.visible=true;}
   if(ONL.lookup){clearTimeout(ONL.lookup.timer);ONL.lookup=null;}
   if(was==='host'&&typeof ROOMS!=='undefined'&&ROOMS.listed)roomsUnlist(ONL.code);
-  if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open){try{host.send({t:'bye'});}catch(e){}}
+  if(was==='host')netBroadcast({t:'bye',why:'The host closed the room.'});else if(was==='client'&&host&&host.open&&!host._lost){try{host.send({t:'bye'});}catch(e){}}   /* _lost: this page is on its way back in on a new link (netLinkWatch); a goodbye on the old one, heard late, would take its robot off the field */
   ONL.peer=null;ONL.host=null;if(peer)setTimeout(()=>{try{peer.destroy();}catch(e){}},was?300:0);if(host&&host.ws)setTimeout(()=>{try{host.close();}catch(e){}},300);
-  ONL.conns.clear();ONL.snaps=[];ONL.fuelCrowded=false;ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.lateMin=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.clock=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.rosterWait=ONL.rosterLook=null;ONL.code='';netBgClock(false);netAliveClock(false);
-  if(!quiet){ONL.retryUntil=0;ONL.rehostUntil=0;ONL.t0=0;}
+  ONL.conns.clear();ONL.snaps=[];ONL.fuelCrowded=false;ONL.mech=null;ONL.drvSent=null;ONL.voc=0;ONL.tSSnap=null;ONL.tSL=null;ONL.beat=null;ONL.pk=null;ONL.beatS=null;ONL.lateMax=ONL.lateMin=ONL.delay=0;ONL.lateH=null;ONL.ph=null;ONL.inputs=null;ONL.predRem=0;ONL.inRep=0;ONL.inT=null;ONL.off=ONL.rw=ONL.lastRx=null;ONL.clock=null;ONL.kf=ONL.lastK=null;ONL.kfs=null;ONL.snapWait=null;ONL.route='';ONL.why='';ONL.routeAt=0;ONL.inKey='';ONL.inSent=0;ONL.fouls=undefined;ONL.kicked=null;ONL.role=null;ONL.pend=null;ONL.stage='';ONL.assetUiAt=0;ONL.roster=[];ONL.rosterWait=ONL.rosterLook=ONL.lost=null;ONL.code='';netBgClock(false);netAliveClock(false);
+  if(!quiet){ONL.retryUntil=0;ONL.t0=0;netSeatKeep(false);}
   if(SPLIT&&SPLIT.online){endSplit();if(was==='client'){match.on=false;match.over=false;spawnBalls();rebuildBallMesh();}spawnPlayer();if(hasMech())resetMech();}
   if(!quiet)netSay('');netUi();}
 /* ---------------- replays ----------------
@@ -8993,7 +9029,7 @@ function netUi(){if(!$('netIdle'))return;autoPickSync();const live=netLive(),hos
   $('netLobbyStat').innerHTML=host?`You're hosting · <b>${n}</b> of ${NET_MAX} drivers · keep this page open, it runs the match`:`In <b>${esc(ONL.hostName||'the host')}</b>'s room · <b>${Math.round(ONL.rtt)}</b> ms to the host`;
   let h='';for(const al of ['blue','red']){h+=`<div class="lby-al ${al}"><div class="lby-alh">${al==='red'?'Red':'Blue'} alliance</div>`;
     for(const st of [1,2,3]){const r=R.find(x=>x.al===al&&x.st===st);
-      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.lead?'<span class="tag">Leader</span>':''}${r.me?'<span class="tag you">You</span>':''}${run&&!r.me&&!r.host?`<button class="lby-kick" data-kick="${r.id}" title="Remove ${esc(r.name)} from the room">Remove</button>`:''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||!r.route?'':' · '+r.route}</small></div>`;
+      if(r)h+=`<div class="lby-slot${r.me?' me':''}"><span class="n">${st}</span><b>${esc(r.name)}</b><span class="tags">${r.host?'<span class="tag">Host</span>':''}${r.lead?'<span class="tag">Leader</span>':''}${r.me?'<span class="tag you">You</span>':''}${run&&!r.me&&!r.host?`<button class="lby-kick" data-kick="${r.id}" title="Remove ${esc(r.name)} from the room">Remove</button>`:''}</span><small>${esc(RINFO[r.robot]?RINFO[r.robot].num+' · '+RINFO[r.robot].name:r.robot)} · AUTO: ${esc(AUTO_NAME[autoShared(r.me?S.autoMode:r.auto)])}${r.away?' · lost the connection, the robot waits':r.host?'':r.ping?' · '+r.ping+' ms':''}${r.host||r.away||!r.route?'':' · '+r.route}</small></div>`;
       else h+=`<button class="lby-slot open" data-al="${al}" data-st="${st}"${lock?' disabled':''}><span class="n">${st}</span><b>Open</b><span class="tags"></span><small>${lock?'Match running':look?'Drive here':'Move here'}</small></button>`;}
     h+='</div>';}
   {const wt=netWaiting();if(wt.length)h+=`<div class="lby-wait">Watching this match, driving from the next one: <b>${wt.map(esc).join(', ')}</b></div>`;const lk=netLookers();if(lk.length)h+=`<div class="lby-wait">Watching: <b>${lk.map(esc).join(', ')}</b></div>`;}
@@ -9027,16 +9063,23 @@ $('netRename').onclick=()=>openNameDlg();$('netRename2').onclick=()=>openNameDlg
 $('netCopyCode').onclick=()=>netCopy(ONL.code,'Room code');$('netCopyLink').onclick=()=>netCopy(netLink(),'Invite link');
 $('netMatch').onclick=netStartRoomMatch;
 $('netFree').onclick=()=>{if(ONL.role!=='host')return;if(match.on)$('b-match').click();splitReset();netUi();};
-addEventListener('pagehide',()=>{if(ONL.reloading)return;if(ONL.role==='host')netBroadcast({t:'bye',why:'The host left the room.'});else if(ONL.role==='client')netSend({t:'bye'});});
-// invite links (?room=CODE) join straight away; a robot change reload rejoins (joiner) or reopens the same code (host)
+/* This tab's place in a match under way, kept for as long as the robot waits (NET_AWAY_MS). A page that was reloaded by accident, crashed, or was thrown out by a phone short
+   of memory goes back into the room when it loads again and has its robot back; it used to open on the home screen, with the robot gone (2026-12-22) */
+const SEAT_KEY='drivetrainer5829seat';
+function netInMatch(){return ONL.role==='client'&&!ONL.watch&&match.on&&!match.over;}
+function netSeatKeep(on){try{if(on)sessionStorage.setItem(SEAT_KEY,JSON.stringify({code:ONL.code,ws:ONL.host&&ONL.host.ws?netServerFor(ONL.code):'',until:Date.now()+NET_AWAY_MS}));else sessionStorage.removeItem(SEAT_KEY);}catch(e){}}
+function netSeatKept(){try{const k=JSON.parse(sessionStorage.getItem(SEAT_KEY)||'null');sessionStorage.removeItem(SEAT_KEY);return k&&/^[A-Z]{4}$/.test(k.code)&&k.until>Date.now()?k:null;}catch(e){return null;}}
+addEventListener('pagehide',()=>{if(ONL.role==='host')netBroadcast({t:'bye',why:'The host left the room.'});else if(ONL.role==='client'){const on=netInMatch();netSeatKeep(on);netSend({t:on?'gone':'bye'});}});
+// the room lives in its host's page: the browser asks before a reload or a closed tab ends it for everyone in it
+addEventListener('beforeunload',e=>{if(ONL.role==='host'&&!ONL.server&&[...ONL.conns.keys()].some(c=>c.open)){e.preventDefault();e.returnValue='';}});
+// invite links (?room=CODE) join straight away; a tab that went away in the middle of a match goes back into its room
 {let rp='';try{rp=new URLSearchParams(location.search).get('replay')||'';}catch(e){}const m=/^(\w+)\/([\w-]{1,120})$/.exec(rp);
   if(m){try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}const go=()=>{if(!(window.__robotLoaded&&FMAP.ready&&LD.done)){setTimeout(go,300);return;}lbOpenReplay(m[1],m[2],'leader');};setTimeout(go,0);}}
 {let code='';try{code=(new URLSearchParams(location.search).get('room')||'').toUpperCase().replace(/[^A-Z]/g,'');}catch(e){}
-  const rj=S._rejoin&&S._rejoin.until>Date.now()?S._rejoin:null,rh=S._rehost&&S._rehost.until>Date.now()?S._rehost:null;
-  if(S._rejoin||S._rehost){delete S._rejoin;delete S._rehost;saveS();}
   if(code.length===4){try{history.replaceState(null,'',location.pathname+location.hash);}catch(e){}}else code='';
-  if(code||rj||rh){const go=()=>{if(!(window.__robotLoaded&&FMAP.ready)){setTimeout(go,300);return;}if(!menuOpen)openMenu();nav('online');
-      if(rh&&!code){ONL.rehostUntil=rh.until;netHost(rh.code);}else{const c=code||rj.code;if(!code){ONL.retryUntil=rj.until;ONL.retryCode=c;}netJoin(c,!code);}};setTimeout(go,0);}}
+  const seat=netSeatKept();
+  if(code||seat){const go=()=>{if(!(window.__robotLoaded&&FMAP.ready)){setTimeout(go,300);return;}if(!menuOpen)openMenu();nav('online');
+      if(!code){if(seat.ws)(ONL.srvMap||(ONL.srvMap={}))[seat.code]=seat.ws;ONL.retryUntil=seat.until;ONL.retryCode=seat.code;}netJoin(code||seat.code,!code);};setTimeout(go,0);}}
 function updateSplitHud(){const el=$('splitHud');let h='';
   SPLIT.c.forEach(c=>{const P=c.player,sp=Math.hypot(P.vx,P.vy),cap=c.RP.kind==='none'?'':` · fuel <b>${c.RS.held}</b>/${c.RP.cap}`;
     h+=`<div class="sp-p ${c.S.alliance}"><span class="sp-n">P${c.i+1}</span><b>${esc(botNum(c.RP))}</b> · ${c.S.alliance} ${c.S.station}${cap} · ${c.input||''} · <b>${sp.toFixed(1)}</b> m/s · ${c.battery.V.toFixed(1)} V${c.battery.brown?' · <em>BROWNOUT</em>':''}</div>`;});

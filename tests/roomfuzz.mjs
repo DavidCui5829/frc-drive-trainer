@@ -67,9 +67,10 @@ const ACT = {
   orders: [1, guests, async x => { const s = await state(x); if (s.role !== 'client' || s.lead) return 'no'; await x.p.evaluate(() => { for (const a of ['start', 'end', 'kick']) netSend({ t: 'lead', a, id: 1 }); }); return 'from someone who does not lead'; }],
   drive: [5, P, async x => { const k = pick(['w', 'a', 's', 'd', 'e', 'q']); await x.p.evaluate(() => { if (menuOpen) closeMenu(); if (pmOpen) closePause(); }); await x.p.keyboard.down(k); await sleep(500); await x.p.keyboard.up(k); return k; }],
   key: [3, P, async x => { const k = pick(['Escape', 'Enter', 'c', 'Tab', 'h', 'p', 'r', '2', '3']); await x.p.keyboard.press(k); return k; }],
-  setting: [3, P, x => inRoomScreen(x, r => { const F = [['speedLimit', 60], ['speedLimit', 100], ['fieldCentric', false], ['fieldCentric', true], ['autoAlign', false], ['mass', 50], ['fov', 80], ['brownout', true], ['maxRot', 1], ['alliance', 'red'], ['fuelCount', 96], ['tol', 'easy']], [k, v] = F[Math.floor(r * F.length)]; setVal(SCHEMA.find(f => f.k === k), v); return k + ' ' + v; })],
+  setting: [3, P, x => inRoomScreen(x, r => { const F = [['speedLimit', 60], ['speedLimit', 100], ['fieldCentric', false], ['fieldCentric', true], ['autoAlign', false], ['mass', 50], ['fov', 80], ['deadband', 8], ['maxRot', 1], ['alliance', 'red'], ['fuelCount', 96], ['tol', 'easy']], [k, v] = F[Math.floor(r * F.length)]; setVal(SCHEMA.find(f => f.k === k), v); return k + ' ' + v; })],
   name: [1, P, x => inRoomScreen(x, r => { S.driverName = S.driverName.replace(/\d*$/, '') + Math.floor(r * 90); netNameChanged(); return S.driverName; })],
   reload: [1, guests, async x => { await x.load(); return ''; }],
+  drop: [2, guests, x => x.p.evaluate(() => { if (ONL.role !== 'client') return 'no'; const h = ONL.host; if (h.shut) h.shut(); else h.close(); return match.on ? 'the link, in a match' : 'the link'; })],   /* the page gets back in by itself */
   ...(H ? { 'another room': [0.5, [H], async () => { await H.p.evaluate(() => netLeave()); await hostRoom(); return code; }] } : {}), };
 const total = Object.values(ACT).reduce((a, [w]) => a + w, 0);
 

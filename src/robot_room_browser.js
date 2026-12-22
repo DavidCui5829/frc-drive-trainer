@@ -59,7 +59,7 @@ function loading(role,k,go){const serial=++begin;if(custom(ROBOTS[k])){S._riMult
 G.netHost=code=>loading('host',rkey(),()=>host0(code));G.netJoin=(code,...rest)=>String(code||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,4).length===4?loading('join',rkey(),()=>join0(code,...rest)):join0(code,...rest);   // every argument: netJoin's third (lookedUp) stops the room lookup repeating
 const info0=G.netInfo;G.netInfo=function(){const r=info0();r.robot=netWireRobot(r.robot);return r;};
 const hello0=G.netHello;G.netHello=async function(conn,d){if(ONL.conns.has(conn)||conn._roomAdding)return;
-  if(d.v!==NET_V||SPLIT.c.length>=NET_MAX)return hello0(conn,d);conn._roomAdding=true;conn._roomAuthorized=true;const peer=ONL.peer;
+  if(d.v!==NET_V||SPLIT.c.length>=NET_MAX&&!netSeatOf(conn,d))return hello0(conn,d);conn._roomAdding=true;conn._roomAuthorized=true;const peer=ONL.peer;
   // Preparing models for the other drivers can outlast the page's join watchdog, even after this joiner's own
   // upload finished. Keep the handshake alive while the bounded model transfers are still running.
   const pulse=setInterval(()=>{if(ONL.role!=='host'||ONL.peer!==peer||!conn.open){clearInterval(pulse);return;}try{conn.send({t:'wait',keep:true});}catch(e){}},5000);

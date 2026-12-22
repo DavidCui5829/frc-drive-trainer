@@ -102,6 +102,17 @@ host authoritative; see `NETCODE_REWRITE.md` for the remaining input-only rollba
   driver's in the room screen without reconnecting. Watching seats are not part of a rollback room (`simCtxs`): before, every
   watcher who joined during a rollback match restarted the room for everyone and rewound it to its last confirmed frame.
   `tests/netlatejoin.mjs`.
+- **A link that drops during a match (2026-12-22):** the robot stays on the field, stopped, and waits 30 s (`NET_AWAY_MS`) for its driver, as a real robot that
+  lost its radio; the roster row says so (`away`). It used to be taken off, and the driver, back two seconds later, came in as somebody who joins during a match
+  (above), or stood outside a private room. On the host a link that closes by itself goes through `netHostClosed`, one that is ended (goodbye, kick, silence) through
+  `netHostEnd`. A hello from the same browser (`cid`) with the same robot takes the seat back (`netSeatOf`, `netTakeBack`), also while the old link still looks open;
+  a private room lets a driver back in for two minutes without asking (`netLostLately`). In a rollback room the waiting robot has neutral controls, and the return
+  starts the room again from the last state all pages agree on (the others' match stands still for about half a second).
+  The joiner's page finds a dead link itself (`netLinkWatch`): a browser can call it open for minutes. After 3 s without a word from the host it says so; after 8 s
+  (16 s over a room server's WebSocket) it gets a new link, but not while the browser still reaches the other computer, whose page is then only busy.
+  It gives up after 30 s and offers *Try again*. A page that goes away in the middle of a match (a reload, a crash) counts as a dropped link: it says `gone` instead of `bye`,
+  and the tab keeps the room's code (`netSeatKeep`, sessionStorage, 30 s) and joins again when it loads. A host with people in the room is asked by the browser before the page
+  closes (`beforeunload`), since the room ends with it. `tests/netreturn.mjs`, `tests/netrejoin.mjs` (room server).
 - **New netcode (rollback):** plan and progress in `docs/NETCODE_REWRITE.md`.
 - **Known gap:** fuel the joiner knocks follows the host's copy, where the joiner's controls arrive about a trip late:
   measured, the knocked ball's path runs ~35 cm off the host's and comes to rest ~30 cm away, then glides back. Fixing it

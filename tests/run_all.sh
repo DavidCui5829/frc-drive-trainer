@@ -186,6 +186,7 @@ run tests/netstable.mjs "$D"
 run tests/netcollisions.mjs "$D"
 run tests/netwatch.mjs "$D"
 run tests/watchroom.mjs "$D"
+run tests/netreturn.mjs "$D"
 run tests/roomfuzz.mjs "$D"
 run tests/roomfuzz.mjs "$D" 2 45 --server
 run tests/determinism.mjs "$D"
