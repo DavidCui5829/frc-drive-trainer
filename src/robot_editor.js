@@ -1116,7 +1116,7 @@ setInterval(()=>{const el=$('riBarShot');if(!el||!E.testing||typeof RS==='undefi
   const t=!RS.shoot?`Fuel ${RS.held}/${RP.cap||0}`:empty?'Hopper empty: Load fuel, or intake some':why?'Not shooting: '+why:'Shooting';
   if(el.textContent!==t){el.textContent=t;el.className=RS.shoot&&t!=='Shooting'?'warn':'';}},200);
 // boot: a draft (or uncached community robot) is never the boot robot; robot_import.js swapped it, put the mass back
-if(S._riReset){delete S._riReset;S.mass=RP.mass;S.moi=RP.moi;saveS();sizeBot(player);}
+if(S._riReset){delete S._riReset;robotMass(RP);saveS();sizeBot(player);}
 // the editor screen and the Robots screen's Import button exist from the start (the sim's first nav ran before this script)
 buildScreen();
 // the owner's review link: ?robotReview=<id>&t=<token> loads that robot (even pending) straight into a test drive

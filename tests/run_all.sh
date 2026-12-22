@@ -212,6 +212,7 @@ run tests/cu23.mjs "$D" cuDJ
 run tests/cu23.mjs "$D" cuShoot
 run tests/cu23.mjs "$D" cuKit
 run tests/gamemenu.mjs "$D"
+run tests/gameswitch.mjs "$D"
 for r in tall bigshort twinturret kitbot blocker; do run tests/full.mjs "$D" $r rebuilt; done
 run tests/intakerelease.mjs "$D"
 run tests/intakecapture.mjs "$D"

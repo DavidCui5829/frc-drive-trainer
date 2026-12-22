@@ -1143,9 +1143,9 @@ function registerGame(g){for(const k of ['id','title','defaultRobot'])if(!g[k])t
 /*__GAMES__*/
 /* a game switch's reload (?game=&robots=, set by the switch below) wins over storage, then leaves the address */
 {const q=new URLSearchParams(location.search),g=q.get('game');
-  if(GAMES[g]){let by={};try{by=JSON.parse(q.get('robots')||'{}')||{};}catch(e){}
+  if(GAMES[g]||g==='practice'){let by={};try{by=JSON.parse(q.get('robots')||'{}')||{};}catch(e){}
     const keep={};for(const k in by)if(typeof by[k]==='string'&&by[k].length<64&&GAMES[k])keep[k]=by[k];
-    S.field=g;S.robotBy=keep;if(keep[g])S.robot=keep[g];saveS();}
+    const h=GAMES[g]?g:Object.values(GAMES).find(x=>x.main).id;S.field=g;S.robotBy=keep;if(keep[h]&&keep[h]!==S.robot){S.robot=keep[h];S.massOf='';}saveS();}   /* the practice field drives the main game's robots */
   if(q.has('game')||q.has('robots')){q.delete('game');q.delete('robots');const r=q.toString();history.replaceState(history.state,'',location.pathname+(r?'?'+r:'')+location.hash);}}
 const GMAIN=Object.values(GAMES).find(g=>g.main);   /* the game the site opens on */
 const GM=S.field==='practice'?null:GAMES[S.field]||GMAIN;   /* the game being played, or null on the plain practice field */
@@ -1161,13 +1161,20 @@ const gmLight=al=>GM&&GM.lightMode?GM.lightMode(al):'solid';   /* a hub's light 
 const gmPhase=()=>GM&&GM.phase?GM.phase():{idx:0,left:0,active:{blue:true,red:true},label:'',code:''};   /* which hubs are live */
 const fieldMirror=(x,y)=>[L-x,W-y];   /* a point seen from the other end (FRC fields are point-symmetric) */
 const GM_H=GM&&GM.height,gmPad=a=>!!GM&&GM.padTakes.includes(a);   /* its floor height; whether it takes a controller button */
-Object.assign(ROBOTS,GR.robots);if(!GR.imports&&!GR.robots[S.robot])S.robot=GR.defaultRobot;   /* before the driven robot is picked */
+Object.assign(ROBOTS,GR.robots);
+/* before the driven robot is picked: one of another game's robots cannot be driven here (a field switched in Settings kept it, and the page then
+   drove 5829 under the other robot's name and mass, 2026-12-22) */
+if(!GR.robots[S.robot]&&(!GR.imports||Object.values(GAMES).some(g=>g.robots&&g.robots[S.robot]))){S.robot=(S.robotBy||{})[GR.id]||GR.defaultRobot;S.massOf='';}
 function robotUsesCad(p){return p.kind==='none'&&(!p.model||p.model==='mk5n_base');}
 Object.assign(ROBOTS,window.ROBOTS_EXTRA||{});  // imported robots (pipeline/import_robot.mjs, see README 6.6)
 let RP=ROBOTS[S.robot]||ROBOTS[GR.defaultRobot];
+/* the mass and inertia in the settings are one robot's (massOf): a robot that comes in another way than swapRobot, a game switch for one, starts with
+   its own. Until 2026-12-22 5829 came back from the 2023 game with that game's robot's mass, and its runs were not ranked */
+const robotMass=(P,s=S)=>{s.mass=P.mass;s.moi=P.moi;s.massOf=P.key;};
+if(S.massOf===undefined&&S.robot===RP.key)S.massOf=RP.key;if(S.massOf!==RP.key)robotMass(RP);
 // one-time move to the team-code masses (PathPlanner robotMass / robotMOI)
 if(!S._arenaOff){S.arena=false;S._arenaOff=1;saveS();}   // the crowd / staff / big screen are off by default (heavy on slower computers); turned on again in Settings
-if(S._mv!==2){const P0=ROBOTS[S.robot]||ROBOTS[GR.defaultRobot];S.mass=P0.mass;S.moi=P0.moi;S._mv=2;saveS();}
+if(S._mv!==2){robotMass(RP);S._mv=2;saveS();}
 const FM=GM?GM.id:'practice';
 
 function startCfg(){return Object.assign({y:W/2,th:0,x:null,free:false,under:false},S.start||{});}   /* the driver's start spot (blue frame) */
@@ -6965,10 +6972,10 @@ const netRoomOn=()=>!!(SPLIT&&SPLIT.online);
 /* The seat, the side, the field and the fuel are the room's, and a room and another game mode cannot run at once: says why, true while in a room.
    Until 2026-12-22 the station keys put two drivers in one seat, the Singleplayer screen changed the side on this page only (its sticks then
    drove the other way round for the host), and starting another mode left the room half alive for everybody else */
-function inRoom(why){if(!netRoomOn())return false;toast(why||'You are in room '+ONL.code+'. Leave it first to play another mode',true,3500);return true;}
+function inRoom(why){if(!netRoomOn()||SPLIT.replay)return false;toast(why||'You are in room '+ONL.code+'. Leave it first to play another mode',true,3500);return true;}
 const ROOM_SEAT='Change seats on the room screen, between matches';
 /* why a setting cannot be changed now ('' when it can) */
-function setBlocked(k){if(k==='defender'&&SPLIT)return 'The defender robot plays in single player only';if(!netRoomOn())return '';
+function setBlocked(k){if(k==='defender'&&SPLIT)return 'The defender robot plays in single player only';if(!netRoomOn()||SPLIT.replay)return '';
   if(k==='alliance')return ROOM_SEAT;if(k==='field')return 'Leave the room first to change the field';if(k==='autoMode')return 'Everyone drives during AUTO in a room';
   if(k==='fuelCount'||k==='pieces')return ONL.role!=='host'?'The host sets this for the room':match.on&&!match.over?'Change this between matches':'';return '';}
 function fullReset(){if(netRoomOn()){if(document.body.classList.contains('results-on'))hideResults();else toast('No reset in online rooms');return;}
@@ -7141,14 +7148,14 @@ document.querySelectorAll('#menu [data-nav]').forEach(b=>b.addEventListener('cli
 document.querySelectorAll('#homeList .mitem').forEach((b,i)=>b.addEventListener('mouseenter',()=>{const L=[...document.querySelectorAll('#homeList .mitem')].filter(x=>!x.hidden);homeSel(L.indexOf(b));}));
 document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{if(inRoom(ROOM_SEAT))return;const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
 document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b.dataset.m;saveS();syncMenu();});
-/* the game switch (the Practice screen's Field card): 2026 REBUILT and every registered game. The field is set up as the
-   page loads, so switching saves the choice and reloads; each game remembers the robot last driven in it (S.robotBy) */
-{const cur=GR.id,list=Object.values(GAMES).sort((a,b)=>b.main-a.main).map(g=>[g.id,g.title]);
-  if($('spGame'))$('spGame').innerHTML=list.map(([id,t])=>`<button type="button" data-g="${id}" aria-pressed="${id===cur}">${t}</button>`).join('');
-  document.querySelectorAll('#spGame [data-g]').forEach(b=>b.onclick=()=>{const g=b.dataset.g;if(g===cur)return;
-    const by=S.robotBy||(S.robotBy={[GMAIN.id]:S.robot26||GMAIN.defaultRobot});by[cur]=S.robot;S.field=g;S.robot=by[g]||GAMES[g].defaultRobot;saveS();
-    /* the choice also rides in the address: a reload can reach storage before this save does (seen in Chromium) */
-    const u=new URL(location.href);u.searchParams.set('game',g);u.searchParams.set('robots',JSON.stringify(by));location.replace(u.href);});}
+/* the game switch (the Practice screen's Field card, and Field in Settings, which adds the plain practice field): 2026 REBUILT and every registered
+   game. The field is set up as the page loads, so switching saves the choice and reloads; each game remembers the robot last driven in it (S.robotBy) */
+function switchField(f){const cur=GR.id,g=GAMES[f]?f:GMAIN.id,by=S.robotBy||(S.robotBy={[GMAIN.id]:S.robot26||GMAIN.defaultRobot});by[cur]=S.robot;S.field=f;if(g!==cur)S.robot=by[g]||GAMES[g].defaultRobot;saveS();
+  /* the choice also rides in the address: a reload can reach storage before this save does (seen in Chromium) */
+  const u=new URL(location.href);u.searchParams.set('game',f);u.searchParams.set('robots',JSON.stringify(by));location.replace(u.href);}
+{const list=Object.values(GAMES).sort((a,b)=>b.main-a.main).map(g=>[g.id,g.title]);
+  if($('spGame'))$('spGame').innerHTML=list.map(([id,t])=>`<button type="button" data-g="${id}" aria-pressed="${id===S.field}">${t}</button>`).join('');
+  document.querySelectorAll('#spGame [data-g]').forEach(b=>b.onclick=()=>{if(b.dataset.g!==S.field)switchField(b.dataset.g);});}
 /* an added game's menus: what it leaves out, its start note in place of the start map, its labels, then its own setup */
 if(GM){
   if(!GM.leaderboard)document.querySelectorAll('#scr-single .mhint').forEach(e=>{if(/Leaderboard runs/.test(e.textContent))e.hidden=true;});
@@ -7176,7 +7183,7 @@ function swapRobot(k,cb,w){const P=ROBOTS[k];if(!P||w&&w!==swapWait)return;
     setTimeout(()=>swapRobot(k,cb,w),250);return;}   // only REBUILT loads the field map: the 2023 and practice fields never wait for it (2026-12-11: changing robot in 2023 waited forever)
   swapWait=null;if(SPLIT)endSplit();
   hopClear();balls=balls.filter(o=>o.own!==RS);                  // fuel in the old hopper leaves with the old robot
-  S.robot=k;S.mass=P.mass;S.moi=P.moi;saveS();
+  S.robot=k;robotMass(P);saveS();
   RP=P;ROBOT3D=model;CAD=cad;RS=JSON.parse(RS_TPL);applyNet();
   player=makeBot(true);rebuildRobots();rebuildSDFs();buildGhost();resetMech();
   spawnPlayer();
@@ -7316,7 +7323,7 @@ $('lbFix').onclick=()=>{const why=lbWhyNot();if(!why){toast('Your settings alrea
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
   {k:'robot',l:'Robot',t:'select',get o(){return ROSTER.map(k=>[k,RINFO[k].num+' · '+RINFO[k].name]);},hint:'The Robots screen shows what each one can do.'},
-  {k:'field',l:'Field',t:'select',o:[...Object.values(GAMES).sort((a,b)=>b.main-a.main).map(g=>[g.id,g.title+(g.field?' (official CAD)':'')]),['practice','Generic practice field']],rebuild:9},
+  {k:'field',l:'Field',t:'select',o:[...Object.values(GAMES).sort((a,b)=>b.main-a.main).map(g=>[g.id,g.title+(g.field?' (official CAD)':'')]),['practice','Generic practice field']]},
   {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
   {k:'team',l:'Team number',t:'text',rebuild:1},
   {k:'alliance',l:'Alliance',t:'select',o:[['blue','Blue'],['red','Red']],rebuild:2},
@@ -7366,7 +7373,7 @@ const TAB_NOTE={general:'Robot, field and match options. Changing the field relo
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
-function setVal(f,v){const why=setBlocked(f.k);if(why){toast(why,true,3000);setTimeout(buildSettings,0);return;}if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
+function setVal(f,v){const why=setBlocked(f.k);if(why){toast(why,true,3000);setTimeout(buildSettings,0);return;}if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}if(f.k==='field'){if(v!==S.field)switchField(v);return;}if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
   if(f.k==='rotAxis')v=parseInt(v,10);if(f.k==='fpsCap')v=+v||0;S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
@@ -7379,8 +7386,7 @@ function setVal(f,v){const why=setBlocked(f.k);if(why){toast(why,true,3000);setT
   if(f.rebuild===14)applyVolume();
   if(f.rebuild===15)refreshRobotShadows();
   if(f.rebuild===17)applyHud();
-  if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}
-  if(f.rebuild===9){saveS();setTimeout(()=>location.reload(),60);}}
+  if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState,0);
@@ -7844,7 +7850,7 @@ function netDropCtx(c){netRoomBeforeRosterChange();const A=SPLIT.c[0];useCtx(A);
 function ctxSetRobot(c,k){const P=ROBOTS[k];if(!SPLIT||!c||!P||!SPLIT.c.includes(c))return false;const A=SPLIT.c[0];pvLoad(k);
   const model=robotUsesCad(P)?(CAD||PV.cad):PV.models[P.model]||(P.model===c.RP.model&&c.ROBOT3D)||(P.model===A.RP.model&&A.ROBOT3D);if(!model||!MODS3D||!FMAP.ready)return false;
   netRoomBeforeRosterChange();netInCtx(c,()=>{hopClear();balls=balls.filter(o=>o.own!==RS);const x=player.x,y=player.y,th=player.th;
-    S.robot=k;S.mass=P.mass;S.moi=P.moi;RP=P;ROBOT3D=robotUsesCad(P)?null:model;CAD=CAD||PV.cad;RS=JSON.parse(RS_TPL);applyNet();
+    S.robot=k;robotMass(P);RP=P;ROBOT3D=robotUsesCad(P)?null:model;CAD=CAD||PV.cad;RS=JSON.parse(RS_TPL);applyNet();
     gfxDrop(playerMesh);player=makeBot(true);sizeBot(player);
     if(c===A)rebuildSDFs();else if(P===A.RP){FMAP.sdfP=A.sdfP;FMAP.sdfN=A.sdfN;}else{FMAP.sdfP=SPLIT.client?A.sdfP:buildSDF(bodyHeight());FMAP.sdfN=null;}
     resetMech();playerMesh=buildRobotMesh(player,S.alliance==='red'?M.red:M.blue,botNum(RP));linearize(playerMesh);scene.add(playerMesh);
@@ -8854,7 +8860,7 @@ function repToggle(){if(REP.t>=REP.t1-0.01){REP.t=REP.t0;REP.i=0;}REP.paused=!RE
 function repSeek(t){REP.t=clamp(t,REP.t0,REP.t1);repUi();}
 function repCamNext(){const L=['top','ds','chase'];REP.cam=L[(L.indexOf(REP.cam)+1)%L.length];repUi();}
 function repBotNext(){const ids=SPLIT?SPLIT.c.slice(1).map(c=>c.netId):[];if(!ids.length)return;REP.view=ids[(ids.indexOf(REP.view)+1)%ids.length];repUi();}
-$('rbPlay').onclick=repToggle;$('rbSeek').oninput=()=>repSeek(REP.t0+(REP.t1-REP.t0)*$('rbSeek').value/1000);
+$('rbPlay').onclick=repToggle;$('rbSeek').oninput=()=>repSeek(REP.t0+(REP.t1-REP.t0)*$('rbSeek').value/1000);$('rbSeek').onchange=()=>$('rbSeek').blur();   /* let go: it follows the replay again (it stayed where it was dropped) */
 $('rbSpeed').onclick=()=>{const L=[0.5,1,2,4];REP.speed=L[(L.indexOf(REP.speed)+1)%L.length];repUi();};
 $('rbCam').onclick=e=>{const b=e.target.closest('[data-cam]');if(b){REP.cam=b.dataset.cam;repUi();}};$('rbBot').onclick=repBotNext;$('rbExit').onclick=()=>repStop(true);
 // keys while watching: Space play/pause, arrows 5 s back/forward, C camera, V robot, Esc back to the list; the rest do nothing
