@@ -24,7 +24,7 @@ const R = await page.evaluate(() => {
     // the robot full, under the trench bar and shooting on the move: stored, fed and flying fuel meet the same grid
     'full under trench': () => { place(2.6, .66, Math.PI); fill(); act = () => ({ lx: 0, ly: -1, rx: 0 }); },
     'shooting': () => { place(3.3, 1.3, 0); fill(); act = () => { RS.want = false; RS.shoot = true; return { lx: -.3, ly: 0, rx: 0 }; }; } };
-  let act = null; const fill = () => { RS.want = true; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); for (let i = 0; i < 3000; i++) __sim.step(); preloadFuel(RP.cap); for (let i = 0; i < 2000; i++) __sim.step(); };
+  let act = null; const fill = () => { RS.want = true; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); for (let i = 0; i < 3000; i++) __sim.step(); for (let k = 0; k < 400 && RS.held < RP.cap; k++) { const o = { x: 0, y: 0, z: -5, vx: 0, vy: 0, vz: 0, q: new THREE.Quaternion(), m: BALL_M, w: 0, st: 'floor' }; balls.push(o); if (!hopAdd(o, (rnd() - .5) * .5)) balls.pop(); for (let i = 0; i < 60; i++) __sim.step(); } };   // preloadFuel stops at the 8 a match allows
   // the first part of two saved states that differs ('' when every number, list, map and object is the same, bit for bit)
   let seen = 0;
   const diff = (a, b, at, done) => { if (Object.is(a, b)) { seen++; return ''; } if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return at + ': ' + a + ' / ' + b;
@@ -46,5 +46,6 @@ const R = await page.evaluate(() => {
   FC.on = true; return { seen, scenes: out, faster: +(1 - sum.wasm / sum.js).toFixed(3) };
 });
 for (const [k, v] of Object.entries(R.scenes || {})) console.log(k.padEnd(14), JSON.stringify(v)); console.log('all physics, share of time saved', R.faster, '(ms are CPU time per 80 ms of game)');
+const full = R.scenes?.['full under trench']; if (full && full.held < 40) errs.push('the full hopper holds only ' + full.held);
 const bad = R.missing ? ['the WebAssembly contacts did not start'] : Object.entries(R.scenes).filter(([, v]) => !v.same).map(([k, v]) => k + ' differs at ' + v.bad);
 await b.close(); console.log('ERRORS', JSON.stringify(errs)); console.log(bad.length || errs.length ? 'FAIL ' + bad.join('; ') : 'PASS fuel contacts: WebAssembly and JavaScript give the same bits in ' + Object.keys(R.scenes).length + ' scenes (' + R.seen + ' values compared)'); process.exit(bad.length || errs.length ? 1 : 0);
