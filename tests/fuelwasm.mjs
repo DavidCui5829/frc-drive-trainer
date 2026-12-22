@@ -20,7 +20,11 @@ const R = await page.evaluate(() => {
     calm: () => place(6.5, 2.6, 0), storm: () => { place(6.5, 2.6, 0); push(4); },
     'driven pile': () => { place(6.2, 3.4, 0); rows(7.2, 2, 16, .152, 1); }, 'packed stacks': () => { place(6.2, 3.4, 0); rows(7, 2.4, 14, .149, 3); },
     'same spot': () => { place(6.2, 3.4, 0); rows(7, 2.4, 14, .16, 1); const f = floor(); for (let i = 0; i + 1 < f.length; i += 2) { f[i].x = f[i + 1].x; f[i].y = f[i + 1].y; if (i % 4) push(.5); } },
-    'field edge': () => { place(8, 1.2, -Math.PI / 2); rows(6.6, .08, 20, .151, 1); }, 'intake on': () => { place(6.4, 4, 0); rows(7.2, 3.2, 12, .16, 1); RS.want = true; } };
+    'field edge': () => { place(8, 1.2, -Math.PI / 2); rows(6.6, .08, 20, .151, 1); }, 'intake on': () => { place(6.4, 4, 0); rows(7.2, 3.2, 12, .16, 1); RS.want = true; },
+    // the robot full, under the trench bar and shooting on the move: stored, fed and flying fuel meet the same grid
+    'full under trench': () => { place(2.6, .66, Math.PI); fill(); act = () => ({ lx: 0, ly: -1, rx: 0 }); },
+    'shooting': () => { place(3.3, 1.3, 0); fill(); act = () => { RS.want = false; RS.shoot = true; return { lx: -.3, ly: 0, rx: 0 }; }; } };
+  let act = null; const fill = () => { RS.want = true; window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); for (let i = 0; i < 3000; i++) __sim.step(); preloadFuel(RP.cap); for (let i = 0; i < 2000; i++) __sim.step(); };
   // the first part of two saved states that differs ('' when every number, list, map and object is the same, bit for bit)
   let seen = 0;
   const diff = (a, b, at, done) => { if (Object.is(a, b)) { seen++; return ''; } if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return at + ': ' + a + ' / ' + b;
@@ -29,15 +33,15 @@ const R = await page.evaluate(() => {
     for (const k of ka) { if (!(k in b)) return at + '.' + k + ' missing'; const d = diff(a[k], b[k], at + '.' + k, done); if (d) return d; } return ''; };
   const out = {}, steps = 6000, sum = { js: 0, wasm: 0 };
   for (const [name, make] of Object.entries(scenes)) {
-    simLoad(start); RS.want = false; make(); const from = simSave(), states = {}, time = { js: 0, wasm: 0 };
+    simLoad(start); act = null; RS.want = RS.shoot = false; make(); const fired0 = GAME.shotsFired, held0 = RS.held; const from = simSave(), states = {}, time = { js: 0, wasm: 0 };
     for (const kind of ['js', 'wasm', 'wasm', 'js']) {
-      FC.on = kind === 'wasm'; simLoad(from); const got = []; let i = 0; window.__ap = () => drive(i);
+      FC.on = kind === 'wasm'; simLoad(from); const got = []; let i = 0; window.__ap = () => act ? act() : drive(i);
       const t = performance.now(); let pause = 0;
       for (; i < steps; i++) { if (name === 'storm' && i % 2000 === 1999) { s = 7 + i; push(4); } __sim.step(); if (i % 500 === 499) { const p = performance.now(); got.push(simSave()); pause += performance.now() - p; } }
       time[kind] += performance.now() - t - pause; if (!states[kind]) states[kind] = got;
     }
     let bad = ''; for (let k = 0; k < states.js.length && !bad; k++) { const d = diff(states.js[k], states.wasm[k], 's', new Map()); if (d) bad = 'step ' + (k + 1) * 500 + ' ' + d; }
-    sum.js += time.js; sum.wasm += time.wasm; out[name] = { same: !bad, bad, jsMs: +(time.js / 2 / steps * 320).toFixed(2), wasmMs: +(time.wasm / 2 / steps * 320).toFixed(2) };
+    sum.js += time.js; sum.wasm += time.wasm; out[name] = { same: !bad, bad, ...(act ? { held: held0, shots: GAME.shotsFired - fired0 } : {}), jsMs: +(time.js / 2 / steps * 320).toFixed(2), wasmMs: +(time.wasm / 2 / steps * 320).toFixed(2) };
   }
   FC.on = true; return { seen, scenes: out, faster: +(1 - sum.wasm / sum.js).toFixed(3) };
 });
