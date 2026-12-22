@@ -12,7 +12,7 @@ try{
     homeSubmenu.id='homeSubmenu';document.querySelector('.home-menu').appendChild(homeSubmenu);homeSubmenu.hidden=true;
     var homeInputCard=document.querySelector('.home-menu'),homeFieldScreens=[],reducedMotion={matches:true},mScreen='home',menuOpen=true,ONL={pend:null},S={driverName:'Fixture'},calls=[];
     var netLive=()=>false,syncHomeField=()=>{},saveS=()=>{},netNameChanged=()=>{},netCheckRun=()=>calls.push('check'),netLanAllow=done=>{calls.push('permission');done();};
-    var netHost=()=>calls.push('host'),netJoin=code=>calls.push('join:'+code),setFitSection=()=>calls.push('fit'),revealFitControl=()=>{},cycleSection=()=>calls.push('cycle'),settingsOpen=()=>false;
+    var netWatchSet=on=>{ONL.wantWatch=!!on;watchSwitchSync();},netHost=()=>calls.push('host'),netJoin=code=>calls.push('join:'+code),setFitSection=()=>calls.push('fit'),revealFitControl=()=>{},cycleSection=()=>calls.push('cycle'),settingsOpen=()=>false;
     window.RoomAccess={setVisibility:value=>calls.push('visibility:'+value)};
     var focusControl=el=>el?.focus(),visibleControls=root=>[...root.querySelectorAll('button,input')].filter(el=>el.offsetParent&&!el.disabled);
     const slot=document.createElement('div');slot.id='mpStartSlot';document.querySelector('#scr-multi .mfoot2').before(slot);
@@ -44,6 +44,10 @@ try{
   assert.ok(await page.locator('.lan-permission-panel').isVisible());
   await page.locator('#lanPermissionContinue').evaluate(el=>el.click());
   assert.equal(await page.evaluate(()=>calls.filter(x=>x==='permission').length),1,'Only Continue after the explanation requests microphone');
+  /* Just watch is on both cards, is one choice for both, and hosting turns it off */
+  assert.equal(await page.locator('#scr-lan #lanWatch').count(),1,'LAN has the Just watch switch');
+  await page.locator('#lanWatch').evaluate(el=>el.click());assert.deepEqual(await page.evaluate(()=>[ONL.wantWatch,lanWatch.getAttribute('aria-pressed'),onlineWatch.getAttribute('aria-pressed')]),[true,'true','true']);
+  await page.locator('#lanHost').evaluate(el=>el.click());assert.deepEqual(await page.evaluate(()=>[ONL.wantWatch,lanWatch.getAttribute('aria-pressed'),lanEntryStatus.textContent]),[false,'false','']);await page.evaluate(()=>nav('lan'));
   await page.locator('#lanCode').fill('ABCD');await page.locator('#lanJoin').evaluate(el=>el.click());
   assert.equal(await page.evaluate(()=>calls.at(-1)),'join:ABCD');
   for(const [width,height] of [[1440,900],[1366,768],[390,844]]){

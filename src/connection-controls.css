@@ -38,14 +38,27 @@
 }
 #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret:empty::after{left:50%}
 #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret.caret-after::after{left:calc(50% + .4em)}
+/* Just watch: a tick box beside the driver name */
+#menu .connection-name-line{display:flex;align-items:center;flex:none;min-width:0}
+#menu :is(#scr-online-menu,#scr-lan) .connection-name-line>label{flex:1 1 auto;min-width:0}
+#menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.watch-switch{
+  display:flex;flex:none;align-items:center;gap:8px;min-height:40px;margin:0 16px 0 0;padding:8px;font-size:13px;font-weight:500;white-space:nowrap;
+}
+#menu .watch-switch>i{position:relative;flex:none;box-sizing:border-box;width:18px;height:18px;border:1px solid #52718b;border-radius:4px;background:#1b3246}
+#menu .watch-switch[aria-pressed=true]>i{border-color:var(--itkan-blue);background:var(--itkan-blue)}
+#menu .watch-switch[aria-pressed=true]>i::after{content:"";position:absolute;left:5px;top:1px;width:4px;height:9px;border:solid #06131f;border-width:0 2px 2px 0;transform:rotate(45deg)}
 @media(max-width:719px),(max-height:799px){
   #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button{min-height:44px}
+  #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.watch-switch{min-height:44px}
+  #menu #scr-lan.mscr[data-connection-input] button.watch-switch{margin-right:8px}
   #menu #scr-online-menu[data-connection-input] #roomBrowserRefresh{width:44px;min-width:44px}
   #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input] button.connection-main-action{font-size:24px}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{gap:4px}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-cell.is-caret::after{top:12px;bottom:12px}
 }
+@media(max-width:700px){#menu #scr-online-menu.mscr[data-connection-input] button.watch-switch{margin-right:8px}}
 @media(forced-colors:active){
+  #menu .watch-switch[aria-pressed=true]>i{background:Highlight}
   #menu :is(#scr-online-menu,#scr-lan).mscr[data-connection-input=navigation] button.connection-input-active{outline:2px solid Highlight;outline-offset:-2px}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-slots{visibility:hidden}
   #menu :is(#scr-online-menu,#scr-lan) .connection-code-widget>input.connection-code-native{opacity:1;border:1px solid FieldText;background:Field;color:FieldText;caret-color:FieldText;padding:8px;font-size:24px;letter-spacing:.4em}

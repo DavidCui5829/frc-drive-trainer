@@ -31,7 +31,7 @@ lanDiagnostics.querySelector('.netrooms-h').remove();
 lanReadPanel.append(lanPermissionPanel,lanDiagnostics);
 // Readable content and the original code/join row precede one bottom action group.
 // Moving the actual nodes preserves their network, permission and controller handlers.
-lanCardBody.replaceChildren(lanDriverRow,lanCardDescription,lanCardStatus,lanReadPanel,lanCardJoin);
+lanCardBody.replaceChildren(connectionNameLine(lanDriverRow,lanWatch),lanCardDescription,lanCardStatus,lanReadPanel,lanCardJoin);
 const lanCardActions=lanCard.querySelector('.multiplayer-entry-footer');
 lanCardActions.classList.add('connection-action-group');
 lanCardActions.setAttribute('role','group');lanCardActions.setAttribute('aria-label','LAN actions');

@@ -45,7 +45,7 @@ function renderRoomRequests(){
  for(const [connection,request] of requests.slice(roomRequestPage*2,roomRequestPage*2+2)){
    const row=document.createElement('div');row.className='room-browser-row';row.dataset.requestId=String(request.id);row.setAttribute('role','listitem');
    const text=document.createElement('div'),name=document.createElement('b'),hint=document.createElement('small');name.textContent=request.name;
-   hint.textContent=match.on&&!match.over?'Waiting for the current match to end.':'Wants to join room '+request.code;
+   hint.textContent=match.on&&!match.over?'Waiting for the current match to end.':'Wants to '+(request.watch?'watch':'join')+' room '+request.code;
    text.append(name,hint);const actions=document.createElement('div');actions.className='room-request-actions';
    for(const [label,accept] of [['Approve',true],['Deny',false]]){const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.requestAction=label;button.disabled=accept&&match.on&&!match.over;button.onclick=()=>roomResolveRequest(connection,accept);actions.appendChild(button);}
    row.append(text,actions);list.appendChild(row);
@@ -88,17 +88,17 @@ netHello=function(connection,hello){
  if(ONL.role!=='host'||!SPLIT)return;
  if(!hello||typeof hello!=='object'||Array.isArray(hello)){roomRejectConnection(connection,'Invalid join request.');return;}
  if(ONL.server||ONL.conns.has(connection)||roomAdmitted.has(connection)||roomPrivacy!=='private')return roomOriginalHello(connection,roomApprovals.get(connection)?.hello||hello);
- if(hello.v!==NET_V||SPLIT.c.length>=NET_MAX)return roomOriginalHello(connection,hello);
+ if(hello.v!==NET_V||netFull(hello))return roomOriginalHello(connection,hello);   // refused there, with the reason (people watching do not count as drivers: counted here, a sixth person came in without being asked about)
  if(match.on&&!match.over){roomRejectConnection(connection,'A match is in progress. Ask to join after it ends.');return;}
  if(roomPending.has(connection)){roomSafeSend(connection,{t:'approval-wait',why:'Waiting for the host to approve your join request.'});return;}
  if(roomPending.size>=roomRequestLimit){roomRejectConnection(connection,'The host already has several join requests. Try again shortly.');return;}
  const name=String(hello.name||'Driver').replace(/[^A-Za-z0-9 _.\-]/g,'').replace(/\s+/g,' ').trim().slice(0,20)||'Driver';
- const request={id:++roomRequestSerial,hello:{...hello,name},name,peer:ONL.peer,code:ONL.code,timer:null};roomPending.set(connection,request);
+ const request={id:++roomRequestSerial,hello:{...hello,name},name,watch:!!hello.watch,peer:ONL.peer,code:ONL.code,timer:null};roomPending.set(connection,request);
  request.timer=setTimeout(()=>{if(roomPending.get(connection)!==request)return;roomRemoveRequest(connection);roomRejectConnection(connection,'Your join request expired. Ask the host, then try again.');},roomRequestLifetime);
  const removeClosed=()=>{roomForgetApproval(connection);roomAdmitted.delete(connection);roomRemoveRequest(connection);};
  connection.on?.('close',removeClosed);connection.on?.('error',removeClosed);
  roomSafeSend(connection,{t:'approval-wait',why:'Waiting for the host to approve your join request.'});renderRoomRequests();
- if(typeof toast==='function')toast(name+' asked to join your room.');
+ if(typeof toast==='function')toast(name+' asked to '+(request.watch?'watch':'join')+' your room.');
 };window.netHello=netHello;
 // Pending links have neither a driver context nor robot-transfer authorization.
 const roomOriginalHostData=netHostData;

@@ -25,13 +25,13 @@ function renderRoomBrowser(){
    const current=group.slice(roomBrowserPage*roomBrowserGroupSize,(roomBrowserPage+1)*roomBrowserGroupSize);
    for(const room of current){
     const code=String(room.code||'');if(!/^[A-Z]{4}$/.test(code))continue;
-    const full=Number(room.drivers)>=Number(room.max||6),running=!!room.match;
+    const full=Number(room.drivers)>=Number(room.max||6),running=!!room.match,watch=!!ONL.wantWatch;   // someone watching needs no driver station
     const row=document.createElement('div');row.className='room-browser-row';row.setAttribute('role','listitem');
     const information=document.createElement('div'),name=document.createElement('b'),description=document.createElement('small');
     name.textContent=String(room.host||'Host').slice(0,40);
     description.textContent=code+' · '+Number(room.drivers??1)+'/'+Number(room.max||6)+' drivers'+(room.ws?' · Server room':'')+(running?' · Match running':'');
     information.append(name,description);const join=document.createElement('button');join.type='button';join.dataset.roomCode=code;
-    join.textContent=full?'Full':'Join';join.disabled=full;
+    join.textContent=watch?'Watch':full?'Full':'Join';join.disabled=full&&!watch;
     join.onclick=()=>roomBrowserJoin(code);row.append(information,join);rows.appendChild(row);
    }
    if(!current.length){const empty=document.createElement('p');empty.className='room-empty';empty.textContent=group.length?'No more rooms on this page.':'No public rooms right now.';rows.appendChild(empty);}
@@ -61,5 +61,5 @@ nav=function(screen,push){if(screen==='rooms'){screen='online-menu';push=false;}
 // The modern core polls its original Online screen; this card is a separate route.
 // Keep its directory live at the same cadence, with no polling during gameplay.
 setInterval(()=>{if(menuOpen&&mScreen==='online-menu'&&!netLive()&&!ONL.pend&&!roomBrowserLoading&&Date.now()-roomBrowserRefreshAt>=15000)refreshRoomBrowser();},5000);
-window.RoomBrowser={refresh:refreshRoomBrowser,mount(target){target.prepend(roomBrowser);},get element(){return roomBrowser;}};
+window.RoomBrowser={refresh:refreshRoomBrowser,render:renderRoomBrowser,mount(target){target.prepend(roomBrowser);},get element(){return roomBrowser;}};
 renderRoomBrowser();

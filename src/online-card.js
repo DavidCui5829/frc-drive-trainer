@@ -10,12 +10,13 @@ const compactOnlineNameLabel=document.createElement('span');compactOnlineNameLab
 const compactOnlineName=document.createElement('input');compactOnlineName.id='onlineDriverName';compactOnlineName.type='text';compactOnlineName.maxLength=20;compactOnlineName.autocomplete='nickname';compactOnlineName.spellcheck=false;compactOnlineName.placeholder='Driver name';
 compactOnlineName.setAttribute('aria-label','Driver name');
 compactOnlineNameRow.append(compactOnlineNameLabel,compactOnlineName);
-document.getElementById('netIdle').before(compactOnlineNameRow);
+const compactOnlineNameLine=connectionNameLine(compactOnlineNameRow,onlineWatch);
+document.getElementById('netIdle').before(compactOnlineNameLine);
 window.RoomBrowser.mount(compactOnlineBody);
 // Connection details precede the action stack, as in the primary home menu.
 // Move the original controls so their existing host/join handlers remain intact.
 const compactOnlineCode=compactOnline.querySelector('.multiplayer-code-row');
-compactOnlineNameRow.after(compactOnlineCode);
+compactOnlineNameLine.after(compactOnlineCode);
 const compactOnlineFooter=compactOnline.querySelector('.multiplayer-entry-footer');
 const compactOnlineHosts=compactOnline.querySelector('.multiplayer-host-actions');
 compactOnlineFooter.prepend(compactOnlineHosts);

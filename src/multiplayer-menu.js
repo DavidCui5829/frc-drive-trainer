@@ -34,6 +34,19 @@ const onlineIdentity=document.getElementById('netName').closest('.netrow');onlin
 document.getElementById('nameForm').addEventListener('submit',()=>{document.getElementById('netName').textContent=S.driverName||'No driver name';});
 const onlineBrowse=document.createElement('button');onlineBrowse.type='button';onlineBrowse.id='onlineBrowse';onlineBrowse.className='multiplayer-menu-action';onlineBrowse.textContent='Browse rooms';onlineBrowse.onclick=()=>nav('rooms');onlineEntry.body.appendChild(onlineBrowse);
 const onlineIdle=document.getElementById('netIdle');onlineEntry.body.appendChild(onlineIdle);
+// Just watch: join a room without a robot. One choice for the code boxes, the room list and the LAN card (the core's hello reads
+// ONL.wantWatch). It is taken out here before the row below replaces the old controls, which is how it once got lost.
+const onlineWatch=document.getElementById('netWatch'),lanWatch=onlineWatch.cloneNode(true);lanWatch.id='lanWatch';
+const watchNote='You will watch the drivers: no robot, no driver station.';
+function watchSwitchSync(){
+  const on=!!ONL.wantWatch;
+  for(const button of [onlineWatch,lanWatch])button.setAttribute('aria-pressed',String(on));
+  for(const note of [onlineEntryStatus,lanEntryStatus])if(on||note.textContent===watchNote)note.textContent=on?watchNote:'';
+  window.RoomBrowser?.render();
+}window.watchSwitchSync=watchSwitchSync;   // the core's netWatchSet calls it
+for(const button of [onlineWatch,lanWatch])button.onclick=()=>netWatchSet(!ONL.wantWatch);
+// The switch shares the driver name's line, so neither card grows.
+function connectionNameLine(label,button){const line=document.createElement('div');line.className='connection-name-line';line.append(label,button);return line;}
 const onlineHostRow=document.createElement('div');onlineHostRow.className='multiplayer-host-actions';
 const onlineHost=document.getElementById('netHost');onlineHost.textContent='Host public';
 const onlineHostPrivate=document.createElement('button');onlineHostPrivate.type='button';onlineHostPrivate.id='onlineHostPrivate';onlineHostPrivate.textContent='Host private';
@@ -47,7 +60,7 @@ function chooseMultiplayerVisibility(value){
   else{const checkbox=document.getElementById('netPub');checkbox.checked=value==='public';checkbox.dispatchEvent(new Event('change',{bubbles:true}));}
 }
 function hostFromMultiplayerMenu(visibility,mode='online'){
-  multiplayerConnectionMode=mode;chooseMultiplayerVisibility(visibility);
+  multiplayerConnectionMode=mode;netWatchSet(false);chooseMultiplayerVisibility(visibility);   // whoever hosts a room drives in it
   const listing=document.getElementById('netPub');listing.checked=visibility==='public'&&mode!=='lan';listing.dispatchEvent(new Event('change',{bubbles:true}));
   openMultiplayerSetup();
   // Main selects a free dedicated room for public play, with browser fallback.
