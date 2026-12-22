@@ -7533,6 +7533,9 @@ function buildPP(){// render targets with a 24-bit depth buffer (depth+stencil);
   const fx=new THREE.ShaderPass(THREE.FXAAShader);c.addPass(fx);
   const vig=new THREE.ShaderPass(THREE.VignetteShader);vig.uniforms.offset.value=0.92;vig.uniforms.darkness.value=0.85;c.addPass(vig);
   PP={c,sao,bloom,fx,vig};ppResize();}
+/* the effects draw into a dozen screen-sized pictures (about 100 MB of graphics memory at 1080p): handed back when the graphics go down again */
+function dropPP(){if(!PP)return;const {c,sao,bloom}=PP;PP=null;bloom.dispose();
+  for(const t of [c.renderTarget1,c.renderTarget2,sao.saoRenderTarget,sao.blurIntermediateRenderTarget,sao.beautyRenderTarget,sao.normalRenderTarget])t.dispose();}
 function ppResize(){if(!PP)return;const w=innerWidth,h=innerHeight,pr=renderer.getPixelRatio();PP.c.setPixelRatio(pr);PP.c.setSize(w,h);PP.fx.uniforms.resolution.value.set(1/(w*pr),1/(h*pr));}
 function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   /* Shadows off (Settings -> Shadows): the sun stops casting, so no shadow map is drawn or sampled (three.js rebuilds the
@@ -7542,7 +7545,7 @@ function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   sun.shadow.bias=on?-0.0002:-0.0006;sun.shadow.normalBias=on?0.02:0;  // finer shadow map: normal offset instead of a big depth bias (no acne stripes)
   renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
   for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
-  document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});}
+  document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});else dropPP();}
 /* Frames with nothing new to show are not drawn. The menu's opaque screens (Practice, Splitscreen, a room's setup) cover the whole
    3D view; the offline pause menu covers a paused scene with a blur, and drawing the same picture again also makes the browser blur
    the whole screen again. Covered: not drawn. Paused: drawn when something it shows changes (a camera, the size, a setting, 3D
