@@ -91,7 +91,10 @@ host authoritative; see `NETCODE_REWRITE.md` for the remaining input-only rollba
   room's own slot: not simulated, not in snapshots or the roster, no driver station, not counted toward the six drivers; at
   most `NET_WATCH_MAX` = 6). The watcher's page draws every robot from snapshots (`netDraw` with me = -1), sends pings but no
   controls, keeps its own robot off the field and hidden, and its camera follows a driver (`netWatched`, Tab for the next).
-  `tests/netwatch.mjs`.
+  `tests/netwatch.mjs`. On the Online and LAN cards the **Just watch** switch (`ONL.wantWatch`) applies to the code boxes and
+  the room list, full rooms too. The roster's `look` list names who is watching on every room screen. A spectator who picks an open
+  station joins again as a driver asking for it (`netWatchToDrive`); the host ignores seat, robot and start messages from a watching
+  seat, which used to put a robot there that nobody drove. `tests/watchroom.mjs` (2026-12-22).
 - **Joining during a match (2026-11-24):** a driver's hello while a match runs or shows its results (`match.on`) gets a watching
   seat like the above, marked `late`. It counts toward the six drivers, and the roster's `wait` list names it on every room
   screen. When the match ends (the automatic end, *End match*) or the next one starts, `netPromoteLate` gives each waiting

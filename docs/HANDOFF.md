@@ -547,6 +547,16 @@ session should know, by area:
 - **Autos** (Autos screen): `ppaSettings` plans with the robot's own numbers, and a named command of a robot whose code is not in the sim goes by its name
   (`ppByName`). The builder deletes an auto's paths by its own list (names overlap: "My auto" and "My auto 2") [autobuilder].
 - **Ranked drills**: `newBest(key, value, dur)` checks settings and view over the whole attempt [lbview].
+- **What an online room holds** (seat, side, field, fuel, match): `inRoom(why)` and `setBlocked(k)` are the two tests; every way of starting another mode
+  or changing one of these goes through them (replays also run with `SPLIT.online` and are let through) [roomguard]. `endSplit()` ends the running match with its
+  session, for every way out of a room or a splitscreen [roomguard].
+- **Watching** (`ONL.wantWatch`, `netWatchSet`): the menu redesign had dropped the button, so nobody could. The switch lives in `multiplayer-menu.js` (`watchSwitchSync`), the
+  host ignores a spectator's seat and robot messages, `netWatchToDrive` joins again as a driver, and `netFull(hello)` is the one count of a full room [watchroom].
+  The menu modules are one scope of their own: what the core calls must be put on `window`.
+- **Ranked matches**: `lbFresh()` at the start of a match or drill, `lbSpoil(why)` for what no real match has (called by `spawnPlayer` and `swapRobot`) [lbsettings].
+- **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
+  (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links
+  open 2026 from any field [practicefield]. Player 1's own keys in splitscreen: `p1Code` [splitkeys].
 - **Room server**: a request for "//" threw outside any handler and stopped the process; links per room are capped at 40 [serverroom].
 - **Leaderboard server** (`cf/worker.js`): showing a board read every driver's row each time. Indexes in the board's order (`scores_hi`, `scores_lo`,
   `scores_all`, made on first use) and `LIMIT 50` read only what is shown [cfedge].
