@@ -16,13 +16,16 @@
 // 23-62 ms; a clock moved 150 ms back stays smooth, only late: 190-211 ms). STRESS_JITTER=ms delays every snapshot to every
 // joiner by up to that much, in order, as a real link does. STRESS_FAULT=nobuffer|ahead|behind puts one of those faults
 // on J1, to check that the test still fails.
+// A joiner that got no snapshot for a while cannot know where a robot went meanwhile: up to its top speed times the wait. Near this page's own
+// robot 43 % of such an error is taken up in the first frame (netContactPose: 30 ms), so that much is allowed for the longest wait seen: 16 cm
+// for the usual 70 ms, 27 cm for the 120 ms this machine makes when it is busy (2026-12-22).
 //                                     [STRESS_JITTER=30] [STRESS_FAULT=...] node tests/stressroom.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
 const VENDOR=new URL('./vendor',import.meta.url).pathname,URL0='file://'+path.resolve(process.argv[2]||'dist')+'/index.html',SECS=+(process.argv[3]||40);
 const JIT=+(process.env.STRESS_JITTER||0),FAULT=process.env.STRESS_FAULT||'',BUFMAX=120+2*JIT,STARVE_MAX=0.1;
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy,errs=[],ck=[];
-const STALL=0.034,BEFORE=0.1,AFTER=1.0,MAXOUT=0.1;   // a host stall: game seconds in one frame; the window around it (game s); share of joiner frames
+const EASE=0.43,VMAX=5.3,STALL=0.034,BEFORE=0.1,AFTER=1.0,MAXOUT=0.1;   // a host stall: game seconds in one frame; the window around it (game s); share of joiner frames
 async function mk(cfg){const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'],...(proxy?{proxy:{server:proxy}}:{})});
   const ctx=await b.newContext({ignoreHTTPSErrors:true,viewport:{width:900,height:600}});
   await ctx.route('**/*',r=>{const u=r.request().url();if(/\/api\/turn/.test(u))return r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'{"iceServers":[]}'});
@@ -81,6 +84,6 @@ for(let i=0;i<J.length;i++){const j=joiners[i],n=J[i].name;ok(j.role==='client',
   ok(j.leftOut<=MAXOUT*j.frames,n+' had '+j.leftOut+' of '+j.frames+' frames left out for '+host.stalls+' host stalls (at most '+MAXOUT*100+' %)');
   // against the host's truth for the same robot: a robot really stopped against a wall is stopped on every screen
   for(const r of j.remote){const h=host.hostSteps.find(x=>x.id===r.id)||{frozen:0,maxCm:15};ok(r.frozen<=h.frozen+0.05,n+' sees driver '+r.id+' frozen '+(r.frozen*100).toFixed(1)+'% of frames (host '+(h.frozen*100).toFixed(1)+'%)');
-    ok(r.maxStepCm<=Math.max(15,h.maxCm+5),n+' sees driver '+r.id+' jump '+r.maxStepCm+' cm in one frame (host at most '+h.maxCm+')');}}
+    const most=Math.max(15,h.maxCm+5,EASE*VMAX*100*j.gapMax/1000);ok(r.maxStepCm<=most,n+' sees driver '+r.id+' jump '+r.maxStepCm+' cm in one frame (host at most '+h.maxCm+'; '+most.toFixed(1)+' allowed after its longest wait for a snapshot, '+j.gapMax+' ms)');}}
 await Promise.all(P.map(p=>p.b.close()));
 console.log('ERRORS',JSON.stringify(errs));console.log(ck.length||errs.length?'FAIL '+ck.join('; '):'PASS');process.exit(ck.length||errs.length?1:0);

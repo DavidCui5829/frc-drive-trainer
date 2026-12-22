@@ -39,13 +39,14 @@ function netRoomSession(R){R.assetHash=simConfigureReferences();R.meshes=new Map
   R.nextSample=R.delay;for(const id of R.session.players)for(let f=0;f<R.delay;f++)R.session.submit(id,f,R.initial?.[id]||NetRollback.ZERO);
   R.identities=new Map(simCtxs().map(c=>[c.netId,c.player]));
 }
-function netRoomGeometry(reset){const saved={deploy:RS.deploy,push:RS.push,slide:RS.slide,hoodDeg:RS.hoodDeg,turret:RS.turret},tur=(RS.tur||[]).map(t=>[t,t.hoodDeg,t.turret]);
+function netRoomGeometry(reset){const saved={},tur=(RS.tur||[]).map(t=>[t,t.hoodDeg,t.turret]);
   // A host may already have an extended robot; a joiner starts stowed. Derive immutable geometry from the
   // same canonical pose before binding asset IDs, then put every live actuator back exactly where it was.
-  try{RS.deploy=RS.push=RS.slide=0;RS.hoodDeg=RP.shot?.hoodMin??RS.hoodDeg;RS.turret=0;for(const [t]of tur){t.hoodDeg=RS.hoodDeg;t.turret=0;}
+  const hood=RP.shot?.hoodMin??RS.hoodDeg;for(const k of MECH_POSE){saved[k]=RS[k];RS[k]=0;}
+  try{RS.hoodDeg=hood;for(const [t]of tur){t.hoodDeg=hood;t.turret=0;}
     if(reset){delete RP._hoodProf;if(RP._interior||ROBOT3D?._riFields){delete RP._bodyTop;delete RP._intakeRestTop;delete RP._netMask;}}
     RS.cadKey=null;cadFuelPose();slapField();hoodProfile(playerMesh);if(RP._interior)netMask();
-  }finally{Object.assign(RS,saved);for(const [t,h,r]of tur){t.hoodDeg=h;t.turret=r;}RS.cadKey=null;cadFuelPose();hoodPts();delete RS._roofP;RS._roofK=null;animateMechanisms(playerMesh);}
+  }finally{for(const k of MECH_POSE)if(saved[k]===undefined)delete RS[k];else RS[k]=saved[k];for(const [t,h,r]of tur){t.hoodDeg=h;t.turret=r;}RS.cadKey=null;cadFuelPose();hoodPts();delete RS._roofP;RS._roofK=null;animateMechanisms(playerMesh);}
   FMAP.sdfP=buildSDF(bodyHeight());FMAP.sdfN=null;
 }
 // Before a match the room's frame step has not run on this page: the browser compiles the physics during the first second
@@ -479,7 +480,7 @@ function netRoomBeginDraw(now,dt){const R=NETROOM;if(!R?.session||R.phase!=='run
       netRoomRobotRevisions(R);
       for(const c of SPLIT.c){const id=c.netId,pa=a.r['player:'+id],pb=b.r['player:'+id],ra=a.r['RS:'+id],rb=b.r['RS:'+id];if(!pa||!pb||!ra||!rb)continue;
         const p={...pb};for(const k of ['x','y','tz','pitch','roll','vx','vy','w'])p[k]=lerp(pa[k],pb[k]);p.th=ang(pa.th,pb.th);netRoomRobotOffset(R,id,p,dt);p.mods=pb.mods.map((m,i)=>({...m,az:ang(pa.mods[i].az,m.az),spin:lerp(pa.mods[i].spin,m.spin)}));
-        const rs={...rb,shot:{...rb.shot}};for(const k of ['deploy','slide','push','hoodDeg','rpm','rpmT','aimX','aimY'])rs[k]=lerp(ra[k],rb[k]);rs.turret=ang(ra.turret,rb.turret);
+        const rs={...rb,shot:{...rb.shot}};for(const k of ['deploy','slide','push','hoodDeg','hood','block','rpm','rpmT','aimX','aimY'])rs[k]=lerp(ra[k],rb[k]);rs.turret=ang(ra.turret,rb.turret);
         if(rb.tur)rs.tur=rb.tur.map((t,i)=>({...t,turret:ang(ra.tur?.[i]?.turret,t.turret),hoodDeg:lerp(ra.tur?.[i]?.hoodDeg,t.hoodDeg)}));
         holdersA.set(ra,id);holdersB.set(rb,id);ctx.set(id,{player:p,RS:rs});
         const v=c.mesh?.userData.terrainPose,k=v?._tv===undefined?1:.25;views.set(id,{player:{...p,tz:(v?.vz??p.tz)+(p.tz-(v?.vz??p.tz))*k,pitch:(v?.vp??p.pitch)+(p.pitch-(v?.vp??p.pitch))*k,roll:(v?.vr??p.roll)+(p.roll-(v?.vr??p.roll))*k}});}
