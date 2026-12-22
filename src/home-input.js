@@ -26,7 +26,7 @@ homeInputCard.addEventListener('focusin',event=>{
 // Window capture runs before the menu's document-level Tab focus trap.
 window.addEventListener('keydown',event=>{
   if(!menuOpen||home.hidden||event.altKey||event.ctrlKey||event.metaKey)return;
-  if(!['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Enter',' '].includes(event.key))return;
+  if(!/^(tab|arrow(up|down|left|right)|[wasd]|enter| )$/.test(keyShort(event)))return;
   const pointerEnter=event.key==='Enter'&&homeInputCard.dataset.homeInput==='pointer';
   const pointerRow=pointerEnter?homeInputRows().find(row=>row.classList.contains('home-input-active')):null;
   useHomeNavigation();

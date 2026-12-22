@@ -7,7 +7,7 @@ placementMap.tabIndex=0;placementMap.dataset.placement='true';
 placementMap.setAttribute('role','button');
 placementMap.setAttribute('aria-label','Starting position. Drag to move. J and L turn. Press Enter to position with arrow keys or controller.');
 const placementHint=document.createElement('p');placementHint.className='placement-hint';placementHint.id='placementHint';
-placementHint.innerHTML='Drag to move <span><kbd>J</kbd> <kbd>L</kbd> to turn</span>';
+placementHint.innerHTML='Drag to move <span><kbd data-code="KeyJ">J</kbd> <kbd data-code="KeyL">L</kbd> to turn</span>';
 placementMap.after(placementHint);
 placementMap.setAttribute('aria-describedby','placementHint');
 // Keep detailed legality feedback available without repeating it beneath the field.
@@ -82,7 +82,7 @@ menuPad=function(edge){
 document.addEventListener('keydown',event=>{
   if(!menuOpen||settingsOpen()||helpOpen||!['single','online','multi'].includes(mScreen))return;
   if(event.target.closest('input,select,textarea')||event.ctrlKey||event.metaKey||event.altKey)return;
-  const key=event.key.toLowerCase();
+  const key=keyShort(event);
   if(key==='j'||key==='l'){event.preventDefault();event.stopImmediatePropagation();rotHold=key==='j'?1:-1;return;}
   if(!placingRobot)return;
   const moves={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};

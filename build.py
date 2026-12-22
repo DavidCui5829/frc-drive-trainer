@@ -149,6 +149,7 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-hud.js'), encoding='
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-controls.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-crowd.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'touch-pad.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'keep-awake.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-home.js'), encoding='utf-8').read()

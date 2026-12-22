@@ -1,5 +1,5 @@
 # Files in tests/ and tests/api/ that run_all.sh does not run, and why. tests/runner.test.mjs fails when a test file is neither in the suite
-# nor here: some 40 had been left out unnoticed, and two of them had gone out of date (2026-12-22). A new test belongs in run_all.sh.
+# nor here: 32 had been left out unnoticed, and three of them had gone out of date (2026-12-22). A new test belongs in run_all.sh.
 #
 # shared code of other tests
 pagelink.mjs               the link between two pages (netstable, netbumperwire)

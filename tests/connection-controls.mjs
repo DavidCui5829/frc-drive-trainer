@@ -41,7 +41,8 @@ try{
    if(event.key==='Enter'){event.preventDefault();document.activeElement.click();}
   });
  });
- await page.addScriptTag({content:fs.readFileSync('src/home-input.js','utf8')+'\n'+implementation});
+ const core=fs.readFileSync('src/sim_src.html','utf8'),keyShort=core.slice(core.indexOf('function keyShort(e)'),core.indexOf('\n',core.indexOf('function keyShort(e)')));   // the shortcut reader both modules use
+ await page.addScriptTag({content:keyShort+'\n'+fs.readFileSync('src/home-input.js','utf8')+'\n'+implementation});
  await page.evaluate(()=>document.fonts.ready);
  const settled=()=>page.waitForFunction(()=>document.getAnimations().every(a=>a.playState==='finished'||a.effect?.getTiming().iterations===Infinity));   // the colours fade: read half way, the test failed two times out of three
  assert.equal(await page.locator('.connection-code-widget').count(),2);

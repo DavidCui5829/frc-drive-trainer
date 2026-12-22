@@ -8,6 +8,7 @@ const originalKey=sim.slice(sim.indexOf("addEventListener('keydown',e=>{\n  if(e
 const originalMenu=sim.slice(sim.indexOf('function menuPad(edge)'),sim.indexOf('// wiring',sim.indexOf('function menuPad(edge)')));
 // the rebindable one-press keys (seed, reset, view, pause...): the gameplay key handler asks it first
 const originalCodeAction=sim.slice(sim.indexOf('function codeAction(ec)'),sim.indexOf('\n',sim.indexOf('else return false;return true;}',sim.indexOf('function codeAction(ec)')))+1);
+const originalShort=sim.slice(sim.indexOf('function keyShort(e)'),sim.indexOf('\n',sim.indexOf('function keyShort(e)'))+1);
 const originalHelp=sim.slice(sim.indexOf('function openHelp()'),sim.indexOf("  $('defaults').onclick",sim.indexOf('function openHelp()')));
 const presentedPad=menu.slice(menu.indexOf('const baseMenuPad=menuPad;'),menu.indexOf('const basePausePad=pausePad;'));
 const bridge=fs.readFileSync(new URL('../src/home-overlay-fix.js',import.meta.url),'utf8');
@@ -19,7 +20,7 @@ try{
   const page=await browser.newPage(),pageErrors=[];page.on('pageerror',e=>pageErrors.push(e.message));   // a handler that throws (a missing function) shows here, not as a silent no-op
   await page.setContent('<style>[hidden]{display:none!important}</style><div id="menu"><section id="scr-home"><nav class="home-menu"><button class="mitem" data-nav="solo">Singleplayer</button><button class="mitem" data-nav="multiplayer">Multiplayer</button><button class="mitem" data-nav="robot">Robot</button></nav></section></div><div id="nameDlg" hidden></div><div id="plan" hidden></div><div id="help" hidden><div id="helpDrills"></div><button id="manualClose">Close</button></div><button id="settingsControls">Controls reference</button><input id="name">');
   await page.evaluate(()=>{
-    Object.assign(window,{menuOpen:true,menuStarted:false,mScreen:'home',helpOpen:false,planOpen:false,pmOpen:false,settings:false,lastT:0,pad:{gp:null},prevBtn:[],keys:new Set(),codes:new Set(),homeIdx:0,activated:[],rawLaunches:0});
+    Object.assign(window,{menuOpen:true,menuStarted:false,mScreen:'home',helpOpen:false,planOpen:false,pmOpen:false,settings:false,lastT:0,pad:{gp:null},prevBtn:[],codes:new Set(),P2:{},homeIdx:0,activated:[],rawLaunches:0});
     window.home=document.getElementById('scr-home');window.$=id=>document.getElementById(id);
     window.activeMenuSurface=()=>document.getElementById('scr-'+mScreen);
     window.settingsOpen=()=>settings;window.kbCode=()=>'';window.ownKeys=()=>({});window.keyOwned=()=>false;window.GM=null;window.GMAIN={};window.padHelp=window.kbHelp=window.helpAbout=()=>{};window.gmPad=()=>false;window.netDigitalEdge=()=>{};window.renderer={domElement:{focus(){}}};
@@ -28,7 +29,7 @@ try{
     window.visibleControls=root=>[...root.querySelectorAll('button')].filter(b=>b.offsetParent!==null);
     document.querySelectorAll('.mitem').forEach(button=>button.onclick=()=>activated.push(button.dataset.nav));
   });
-  await page.addScriptTag({content:originalHelp+'\n'+originalCodeAction+'\n'+originalMenu+'\n'+originalKey+'\n'+presentedPad+'\n'+input+'\n'+bridge});
+  await page.addScriptTag({content:originalShort+originalHelp+'\n'+originalCodeAction+'\n'+originalMenu+'\n'+originalKey+'\n'+presentedPad+'\n'+input+'\n'+bridge});
   await page.evaluate(()=>{document.getElementById('settingsControls').onclick=()=>{closeSettings();openHelp();};document.getElementById('manualClose').onclick=()=>closeHelp();});
   for(const screen of ['home','solo','multiplayer','robot','online-menu','rooms','lan']){
     await page.evaluate(screen=>{mScreen=screen;},screen);

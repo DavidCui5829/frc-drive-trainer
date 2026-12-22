@@ -106,13 +106,11 @@ try {
     rbHpReset();
     balls = [{ x: 9, y: 3, z: BALL_R, st: 'floor', sl: 1, vx: 0, vy: 0, vz: 0, m: BALL_M, q: new THREE.Quaternion() }];
     const step = seconds => { for (let i = 0; i < seconds * 4000; i++) __sim.step(); };
-    keys.clear();
     codes.clear();
     codes.add('ShiftLeft');
     step(.85);
     codes.add('KeyW');
     step(2);
-    keys.clear();
     codes.clear();
     const a = driver.player, b = other.player;
     return { travel: a.x - 7.25, gap: b.x - a.x, bumperGap: b.x - a.x - b.hx - a.hx,

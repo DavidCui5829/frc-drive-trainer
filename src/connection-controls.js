@@ -20,7 +20,7 @@ for(const card of connectionCards){
 window.addEventListener('keydown',event=>{
   if(!menuOpen||event.altKey||event.ctrlKey||event.metaKey)return;
   const card=visibleConnectionCard();if(!card)return;
-  if(!['Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d','Enter',' '].includes(event.key))return;
+  if(!/^(tab|arrow(up|down|left|right)|[wasd]|enter| )$/.test(keyShort(event)))return;
   const editable=event.target?.closest?.('input,select,textarea,[contenteditable=true]');
   if(editable&&event.key!=='Tab')return;
   const pointerEnter=event.key==='Enter'&&card.dataset.connectionInput==='pointer';
