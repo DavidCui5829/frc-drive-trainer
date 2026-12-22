@@ -178,6 +178,9 @@ everyone else and your robot just stops. `tests/pause.mjs`.
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
 controllers* or *Both on keyboard*. Each player's inputs only reach their own robot.
 
+Player 1 drives with the keys set in Settings → Keyboard (the defaults are listed). On a shared keyboard a key player 2 uses stays
+player 2's.
+
 | | Player 1 (left) | Player 2 (right) |
 |---|---|---|
 | Drive / turn | W A S D · Q / E (or J / L) | arrow keys · `,` / `.` |
