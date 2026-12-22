@@ -42,7 +42,7 @@ async function open(w,h,touch){const ctx=await b.newContext({viewport:{width:w,h
   const pp1=await page.evaluate(async files=>{await ppaImport(files.map(([n,t])=>new File([t],n)),false);ppaUi();return {sel:PPA.sel,info:!!document.querySelector('#ppInfo .pp-empty'),edit:$('ppEdit').disabled,zip:$('ppZip').disabled,clear:$('ppClear').disabled};},files);
   console.log('pathplanner imported',JSON.stringify(pp1));
   ok(pp1.sel==='Fixture Drive'&&!pp1.info&&!pp1.edit&&!pp1.zip&&!pp1.clear,'PathPlanner: with an auto imported, its details replace the note and Edit, Download and Clear come back');
-  await page.evaluate(()=>{$('ppClear').click();});
+  await page.evaluate(()=>{window.confirm=()=>true;$('ppClear').click();});   // it asks first
   // 3. the robot picker
   await page.evaluate(()=>{closeMenu&&closeMenu();openMenu();nav('robots');});await page.waitForTimeout(800);
   const rb=await page.evaluate(()=>{const g=$('rGrid'),tiles=[...g.querySelectorAll('.rtile')],add=g.querySelector('.radd');if(!add)return {add:false};const a=add.getBoundingClientRect(),last=tiles.at(-1).getBoundingClientRect(),cs=getComputedStyle(add);

@@ -85,7 +85,7 @@ const baseSyncMenu=syncMenu;
 syncMenu=function(){baseSyncMenu();document.getElementById('homeNote').hidden=true;};
 const baseNav=nav;
 nav=function(screen,push){
-  if(screen==='plan'&&menuOpen){if(!gmBlocked('plan'))openPlan();return;}
+  if(screen==='plan'&&menuOpen){openPlan();return;}
   const previous=captureHomeMenu();
   baseNav(screen,push);
   syncHomeSubmenu(previous);

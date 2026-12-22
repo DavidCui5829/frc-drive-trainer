@@ -91,6 +91,11 @@ function init(env) {
 async function setup(env) {
   await env.DB.batch([
     'CREATE TABLE IF NOT EXISTS scores (board TEXT NOT NULL, robot TEXT NOT NULL, name TEXT NOT NULL, lname TEXT NOT NULL, value REAL NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (board, robot, lname))',
+    // the leaderboard's order (per robot, best first: points down, times up; team boards rank all teams together), so showing
+    // a board reads the rows it shows and not every driver's (the free plan counts rows read)
+    'CREATE INDEX IF NOT EXISTS scores_hi ON scores (board, robot, value DESC, ts)',
+    'CREATE INDEX IF NOT EXISTS scores_lo ON scores (board, robot, value, ts)',
+    'CREATE INDEX IF NOT EXISTS scores_all ON scores (board, value DESC, ts)',
     'CREATE TABLE IF NOT EXISTS reps (board TEXT NOT NULL, id TEXT NOT NULL, src TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (board, id))',
     'CREATE TABLE IF NOT EXISTS views (at INTEGER NOT NULL, board TEXT, robot TEXT, name TEXT, ts INTEGER, viewer TEXT)',
     'CREATE TABLE IF NOT EXISTS logs (at INTEGER NOT NULL, ev TEXT NOT NULL)',
@@ -189,20 +194,22 @@ async function ownerOk(req, env, url) {
   return false;
 }
 
-// every robot's top 10 on a board (best per driver is all the table keeps)
-async function ranked(env, board) {
-  const hi = !!BOARDS[board].hi;
-  const { results } = await env.DB.prepare(`SELECT robot, name, value, ts FROM scores WHERE board = ? ORDER BY value ${hi ? 'DESC' : 'ASC'}, ts ASC`).bind(board).all();
+// a board in order (the table keeps each driver's best per robot): one robot's, or every robot's with robot null; the first
+// n rows, or all of them without n. Each row gets its rank among its robot's drivers (a row's betters come before it, so the
+// first n rows are enough to know it); top: the runs in a robot's top 10. Team boards rank every team together.
+async function ranked(env, board, robot, n) {
+  const B = BOARDS[board], one = robot && !B.team;
+  const { results } = await env.DB.prepare(`SELECT robot, name, value, ts FROM scores WHERE board = ?${one ? ' AND robot = ?' : ''} ORDER BY value ${B.hi ? 'DESC' : 'ASC'}, ts ASC${n ? ' LIMIT ' + n : ''}`)
+    .bind(...(one ? [board, robot] : [board])).all();
   const per = {}, top = new Set();
-  const team = !!BOARDS[board].team;   // team boards rank every team together, not per robot
-  for (const r of results) { const k = team ? '*' : r.robot; per[k] = (per[k] || 0) + 1; r.rank = per[k]; if (r.rank <= TOP) top.add(repId(r.robot, r.name, r.ts)); }
+  for (const r of results) { const k = B.team ? '*' : r.robot; per[k] = (per[k] || 0) + 1; r.rank = per[k]; if (r.rank <= TOP) top.add(repId(r.robot, r.name, r.ts)); }
   return { all: results, top };
 }
-// recordings whose run left its robot's top 10 (or was beaten by the same driver) are deleted
-async function pruneReps(env, board, top) {
+// this robot's recordings whose run left its top 10 (or was beaten by the same driver) are deleted
+async function pruneReps(env, board, robot, top) {
   const { results } = await env.DB.prepare('SELECT id, src FROM reps WHERE board = ?').bind(board).all();
   for (const r of results) {
-    if (top.has(r.id)) continue;
+    if (!r.id.startsWith(robot + '_') || top.has(r.id)) continue;
     await env.DB.prepare('DELETE FROM reps WHERE board = ? AND id = ?').bind(board, r.id).run();
     if (r.src === 'kv') await env.REPLAYS.delete(`rep:${board}:${r.id}`).catch(() => {});
   }
@@ -242,9 +249,9 @@ async function leaderboard(req, env, url) {
     // every entry for the owner page (all=1, owner key), so any name the public boards can show can be found and removed
     const every = !!q.get('all');
     if (every && !(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
-    const { all, top } = await ranked(env, board), rb = String(q.get('robot') || 'all');
+    const rb = String(q.get('robot') || 'all'), { all, top } = await ranked(env, board, rb === 'all' ? null : rb, every ? 0 : 50);
     const { results: reps } = await env.DB.prepare('SELECT id FROM reps WHERE board = ?').bind(board).all(), have = new Set(reps.map(r => r.id));
-    const entries = all.filter(e => B.team || rb === 'all' || e.robot === rb).slice(0, every ? Infinity : 50).map(e => {
+    const entries = all.map(e => {
       const id = repId(e.robot, e.name, e.ts), o = { value: e.value, robot: e.robot, name: e.name, ts: e.ts };
       return have.has(id) && top.has(id) ? { ...o, rep: id } : o;
     });
@@ -278,11 +285,11 @@ async function leaderboard(req, env, url) {
     const buf = await readBody(req, REP_MAX);
     if (!buf) return refuse(413, 'too large');
     if (!buf.length || !((buf[0] === 0x1f && buf[1] === 0x8b) || new TextDecoder().decode(buf.slice(0, 4)) === 'DTR1')) return refuse(400, 'not a replay');
-    const id = repId(robot, name, ts), { top } = await ranked(env, board);
+    const id = repId(robot, name, ts), { top } = await ranked(env, board, robot, TOP);
     if (!top.has(id)) return refuse(409, 'not in the top 10');
     await env.REPLAYS.put(`rep:${board}:${id}`, buf);
     await env.DB.prepare("INSERT OR REPLACE INTO reps (board, id, src, at) VALUES (?, ?, 'kv', ?)").bind(board, id, Date.now()).run();
-    await pruneReps(env, board, top);
+    await pruneReps(env, board, robot, top);
     await logEv(env, { k: 'replay posted', board, robot, name, ts, kb: Math.round(buf.length / 1024) });
     return json({ ok: true, rep: id });
   }
@@ -319,8 +326,8 @@ async function leaderboard(req, env, url) {
     ]);
     const mine = before.results[0];
     if (!saved.meta.changes) { await logEv(env, { k: 'score kept', ...ev, value, best: mine.value }); return json({ ok: true, best: mine.value, improved: false }); }
-    const { all, top } = await ranked(env, board), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name && e.value === value), rank = me ? me.rank : 0;
-    if (mine) await pruneReps(env, board, top);
+    const { all, top } = await ranked(env, board, robot), me = all.find(e => e.robot === robot && e.ts === ts && e.name === name && e.value === value), rank = me ? me.rank : 0;
+    if (mine) await pruneReps(env, board, robot, top);
     await logEv(env, { k: 'new best', ...ev, value, ts, rank, was: mine ? mine.value : null });
     return json({ ok: true, best: value, improved: true, rank, ts, ...(rank > 0 && rank <= TOP && !B.team ? { repKey: await repKey(env, board, robot, name, ts) } : {}) });
   }

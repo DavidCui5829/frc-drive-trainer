@@ -58,7 +58,7 @@ name it does not know (a typo would otherwise be ignored silently).
 |---|---|---|
 | `id`, `title`, `short` | | `S.field` value; name on buttons and the scoreboard (`2023 CHARGED UP`); menu bar (`2023 Charged Up`) |
 | `robots`, `info`, `defaultRobot` | at load | robot profiles (merged into `ROBOTS`), their menu cards (into `RINFO`), the robot driven first. The roster shows only these |
-| `blockedScreens`, `blockedMsg` | `nav()` | menu screens the game does not offer (`online`, `multi`, `drills`, `autos`, `replays`, `rimport`...) and the toast shown instead |
+| `blockedScreens`, `blockedMsg` | `nav()` | menu screens the game does not offer (`online`, `multi`, `drills`, `autos`, `replays`, `rimport`...) and the toast shown instead. A game without `drills` blocks the drills and the training plan by itself |
 | `leaderboard`, `imports`, `startMap` | menus | ranked runs, the Add-your-robot import, the draggable start spot (all off by default) |
 | `matchLabel`, `startNote` | menus | the Practice-match button's text; HTML shown in the Field card instead of the start map |
 | `padTakes` | `pollInput` | controller actions the game uses itself (`seed`, `view`, `stationL`, `stationR`, `retract`) |

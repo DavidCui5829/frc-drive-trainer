@@ -1139,7 +1139,7 @@ const GAMES={},GAME_HOOKS={
   infoHTML:null,pad:null,menuSetup:null,attach:null,draw:null};
 function registerGame(g){for(const k of ['id','title','defaultRobot'])if(!g[k])throw new Error('registerGame: '+k+' missing');
   for(const k in g)if(!(k in GAME_HOOKS))throw new Error('registerGame('+g.id+'): unknown hook '+k);
-  GAMES[g.id]=Object.assign({},GAME_HOOKS,g);}
+  const G=GAMES[g.id]=Object.assign({},GAME_HOOKS,g);if(!G.drills&&!G.blockedScreens.includes('drills'))G.blockedScreens=[...G.blockedScreens,'drills'];}   /* no drill spots on its field: no drills, whether the game says so or not */
 /*__GAMES__*/
 /* a game switch's reload (?game=&robots=, set by the switch below) wins over storage, then leaves the address */
 {const q=new URLSearchParams(location.search),g=q.get('game');
@@ -4032,7 +4032,9 @@ let aimState=null,snapState=null,cycleState=null,callState=null,planTask=null;
 let PLAN_DONE={};try{const pd=localStorage.getItem('drivetrainer5829plan');if(pd)PLAN_DONE=JSON.parse(pd)||{};}catch(e){}
 function savePlan(){try{localStorage.setItem('drivetrainer5829plan',JSON.stringify(PLAN_DONE));}catch(e){}}
 const spd=()=>Math.hypot(player.vx,player.vy);
-function newBest(key,v,lowerIsBetter=true){if(typeof lbDrill==='function')lbDrill(key,v,v);const b=BEST[key];if(b===null||b===undefined||(lowerIsBetter?v<b:v>b)){BEST[key]=v;saveBest();return true;}return false;}
+/* a finished attempt that took dur seconds, scored v (lower is better). The leaderboard looks at settings and view over all of dur (snaps, cycles
+   and calls gave their average instead, so only the last second or two of the attempt was checked) */
+function newBest(key,v,dur){lbDrill(key,v,dur);const b=BEST[key];if(b===null||b===undefined||v<b){BEST[key]=v;saveBest();return true;}return false;}
 // Aim on the move: 16 rings around your hub, front of the robot pointed at the hub the whole time
 function startAim(){const h=ownHub(),R=2.35,a0=S.alliance==='red'?0:Math.PI,rings=GD&&GD.aimRings?GD.aimRings(h):[];if(GD&&GD.aimRings){aimState={rings,i:0,t:0,run:false,done:false,aimT:0,moveT:0,err:0};return;}for(let k=0;k<16;k++){const a=a0+k*TAU/8;rings.push({x:h.x+R*Math.cos(a),y:h.y+R*Math.sin(a)});}
   aimState={rings,i:0,t:0,run:false,done:false,aimT:0,moveT:0,err:0};}
@@ -4040,21 +4042,21 @@ function aimErr(){const h=ownHub();return wrapPi(Math.atan2(h.y-player.y,h.x-pla
 function stepAim(dt){const A=aimState;if(!A||A.done)return;A.err=aimErr();
   const r=A.rings[A.i];if(r&&Math.hypot(player.x-r.x,player.y-r.y)<0.45){if(A.i===0){A.run=true;A.t=0;A.aimT=0;A.moveT=0;}A.i++;playDing();
     if(A.i>=A.rings.length){A.run=false;A.done=true;const pct=A.moveT>0?100*A.aimT/A.moveT:0;A.pct=pct;
-      if(pct>=80&&newBest('aim',A.t))toast('New best · '+A.t.toFixed(2)+' s at '+pct.toFixed(0)+'% aimed');else toast('Lap · '+A.t.toFixed(2)+' s · '+pct.toFixed(0)+'% aimed');
+      if(pct>=80&&newBest('aim',A.t,A.t))toast('New best · '+A.t.toFixed(2)+' s at '+pct.toFixed(0)+'% aimed');else toast('Lap · '+A.t.toFixed(2)+' s · '+pct.toFixed(0)+'% aimed');
       recordResult('aim',{time:A.t,pct});}}
   if(A.run){A.t+=dt;if(spd()>0.3){A.moveT+=dt;if(Math.abs(A.err)<10)A.aimT+=dt;}}}
 // Heading snaps: rotate in place to the shown field heading, settle inside 3 degrees
 function snapZone(){return {x:ax(2.55),y:W/2};}
 function startSnaps(){const seq=[];let h=S.alliance==='red'?Math.PI:0;const moves=[Math.PI/2,-Math.PI/2,Math.PI,-Math.PI,Math.PI/2,Math.PI];
   for(let i=0;i<12;i++){const d=moves[(Math.random()*moves.length)|0];h=wrapPi(h+d);seq.push({th:h,big:Math.abs(d)>3});}
-  snapState={seq,i:0,t:0,tt:0,hold:0,times:[],big:[],maxOver:0,over:0,s0:0,armed:false,done:false,out:false};}
+  snapState={seq,i:0,t:0,tt:0,hold:0,times:[],big:[],maxOver:0,over:0,s0:0,armed:false,done:false,out:false,t0:null};}
 function stepSnaps(dt){const N=snapState;if(!N||N.done)return;const z=snapZone();N.out=Math.hypot(player.x-z.x,player.y-z.y)>0.6;
   const tg=N.seq[N.i];if(!tg)return;const err=wrapPi(player.th-tg.th)*180/Math.PI;N.err=err;
-  if(!N.armed){if(!N.out){N.armed=true;N.t=0;N.s0=Math.sign(err)||1;N.over=0;}else return;}
+  if(!N.armed){if(!N.out){N.armed=true;N.t=0;N.t0??=simTime;N.s0=Math.sign(err)||1;N.over=0;}else return;}
   N.t+=dt;N.tt+=dt;if(Math.sign(err)!==N.s0&&Math.abs(err)<90)N.over=Math.max(N.over,Math.abs(err));
   if(Math.abs(err)<3&&Math.abs(player.w)<0.5&&!N.out){N.hold+=dt;if(N.hold>=0.25){N.times.push(N.t);if(tg.big)N.big.push(N.t);N.maxOver=Math.max(N.maxOver,N.over);N.i++;N.hold=0;N.armed=false;playDing();
     if(N.i>=N.seq.length){N.done=true;const avg=N.times.reduce((a,b)=>a+b,0)/N.times.length;N.avg=avg;N.avgBig=N.big.length?N.big.reduce((a,b)=>a+b,0)/N.big.length:0;
-      if(newBest('snaps',avg))toast('New best · '+avg.toFixed(2)+' s per snap');else toast('Done · '+avg.toFixed(2)+' s per snap');recordResult('snaps',{avg,avgBig:N.avgBig,maxOver:N.maxOver});}}}
+      if(newBest('snaps',avg,simTime-N.t0))toast('New best · '+avg.toFixed(2)+' s per snap');else toast('Done · '+avg.toFixed(2)+' s per snap');recordResult('snaps',{avg,avgBig:N.avgBig,maxOver:N.maxOver});}}}
   else N.hold=0;}
 // Cycles: pick up at a far loading station (side called each cycle), score square on a face of your hub
 function loadStations(){if(GD&&GD.stations)return GD.stations();
@@ -4073,13 +4075,13 @@ function stepCycles(dt){const C=cycleState;if(!C||C.done)return;
     if(C.inTol&&spd()<0.3){C.hold+=dt;if(C.hold>=0.3){C.n++;C.cycles.unshift({total:C.ct,pick:C.pickT,score:C.ct-C.pickT});playDing();
       if(C.n>=C.goal)finishCycles();else nextCycle();}}else C.hold=0;}}
 function finishCycles(){const C=cycleState;C.done=true;C.run=false;const avg=C.cycles.length?C.cycles.reduce((a,c)=>a+c.total,0)/C.cycles.length:0;C.avg=avg;
-  if(C.cycles.length){if(!C.matchMode&&newBest('cycles',avg))toast('New best · '+avg.toFixed(2)+' s per cycle');else toast(C.n+' cycles · '+avg.toFixed(2)+' s avg');}
+  if(C.cycles.length){if(!C.matchMode&&newBest('cycles',avg,C.t))toast('New best · '+avg.toFixed(2)+' s per cycle');else toast(C.n+' cycles · '+avg.toFixed(2)+' s avg');}
   recordResult('cycles',{avg:C.cycles.length?avg:99,n:C.n});}
 // Coach calls: a voice calls a short command, you react. Reaction = first stick move, done = command completed.
 const CALLS=[{id:'lt',say:'Left trench',txt:'LEFT TRENCH'},{id:'rt',say:'Right trench',txt:'RIGHT TRENCH'},{id:'hub',say:'Hub',txt:'HUB'},{id:'stop',say:'Stop',txt:'STOP'},{id:'spin',say:'Spin',txt:'SPIN 180'},{id:'home',say:'Home',txt:'HOME'},{id:'far',say:GD&&GD.far?GD.far[0]:'Far side',txt:GD&&GD.far?GD.far[1]:'FAR SIDE'}];
 function coachSay(say,txt){const b=$('callBanner');b.textContent=txt;b.classList.add('show');clearTimeout(coachSay.t);coachSay.t=setTimeout(()=>b.classList.remove('show'),1600);
   if(soundOn){try{if(window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(say);u.rate=1.15;u.pitch=1;speechSynthesis.speak(u);}else blip(660,0.12,0.12,'square');}catch(e){blip(660,0.12,0.12,'square');}}}
-function startCalls(){callState={i:0,n:10,cur:null,wait:2.0,res:[],miss:0,done:false};}
+function startCalls(){callState={i:0,n:10,cur:null,wait:2.0,res:[],miss:0,done:false,t0:simTime};}
 function callMet(c){const hub=ownHub();
   if(GD&&GD.callMet){const r=GD.callMet(c,hub);if(r!==undefined)return r;}
   if(c.id==='lt'||c.id==='rt'){const left=c.id==='lt';const yl=ay(player.y);const inLane=left?yl>W-TRENCH.gap:yl<TRENCH.gap;return inLane&&Math.abs(player.x-L/2)<0.8;}
@@ -4095,7 +4097,7 @@ function stepCalls(dt){const Q=callState;if(!Q||Q.done)return;
   if(callMet(c)){Q.res.push({id:c.id,t:c.t,rt:c.rt===null?c.t:c.rt});Q.cur=null;Q.i++;Q.wait=1.2+Math.random()*1.8;playDing();}
   else if(c.t>9){Q.miss++;Q.res.push({id:c.id,t:9,rt:c.rt===null?9:c.rt,miss:true});Q.cur=null;Q.i++;Q.wait=1.5;blip(180,0.3,0.12,'sawtooth');}
   if(Q.i>=Q.n){Q.done=true;const ok=Q.res.filter(r=>!r.miss);const avg=ok.length?ok.reduce((a,r)=>a+r.t,0)/ok.length:9,rt=Q.res.reduce((a,r)=>a+r.rt,0)/Q.res.length;Q.avg=avg;Q.rt=rt;
-    if(Q.miss===0&&newBest('calls',avg))toast('New best · '+avg.toFixed(2)+' s per call');else toast('Done · '+avg.toFixed(2)+' s avg · '+Q.miss+' missed');recordResult('calls',{avg,rt,miss:Q.miss});}}
+    if(Q.miss===0&&newBest('calls',avg,simTime-Q.t0))toast('New best · '+avg.toFixed(2)+' s per call');else toast('Done · '+avg.toFixed(2)+' s avg · '+Q.miss+' missed');recordResult('calls',{avg,rt,miss:Q.miss});}}
 // training plan
 const PLAN=[
  {lvl:'1 · Feel the robot',why:'Start slow and build muscle memory before speed. Use the crutches (speed limit, laser, easy tolerance).',tasks:[
@@ -4140,7 +4142,7 @@ function startPlanTask(id){const t=planTaskById(id);if(!t)return;const c=t.cfg||
   /* its own 2:15 of teleop. The phase was left as it was: after a finished match ('over') no clock rule applied and it never ended */
   if(c.match){Object.assign(match,{on:true,t0:simTime,t:135,over:false,phase:'teleop',ph:0,post:0});GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};$('b-match').setAttribute('aria-pressed','true');}
   setMode(t.mode,true);planTask=t;planTask.t0=simTime;closePlan();toast(t.name+' · '+t.goal);}
-function openPlan(){buildPlan();planOpen=true;$('plan').hidden=false;}
+function openPlan(){if(gmBlocked('plan'))return;buildPlan();planOpen=true;$('plan').hidden=false;}
 function closePlan(){planOpen=false;$('plan').hidden=true;lastT=performance.now();}
 let planOpen=false;
 function stepPlanTimer(){if(planTask&&planTask.timer&&mode===planTask.mode&&simTime-planTask.t0>=planTask.timer){PLAN_DONE[planTask.id]={at:Date.now()};savePlan();toast('Done: '+planTask.name);planTask=null;}}
@@ -4402,7 +4404,7 @@ let padRebind=null;   // the action waiting for a controller button (Settings �
 function padBind(a,i){const K=Object.assign({},PADDEF,S.padKeys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===i)K[x]=prev;K[a]=i;S.padKeys=K;saveS();padRebind=null;if(typeof buildSettings==='function')buildSettings();padHelp();}
 // the controls card's controller list, from the current buttons
 function padHelp(){const el=document.getElementById('helpPad');if(!el)return;
-  el.innerHTML='<dt>Left stick</dt><dd>Drive, field-centric</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>';}
+  el.innerHTML='<dt>Left stick</dt><dd>'+(dtOf(player).tank?'Drive forward and back':S.fieldCentric===false?'Drive, robot-centric':'Drive, field-centric')+'</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>';}
 // ...and its keyboard list, from the driver's own keys (it named the default keys whatever they were changed to)
 function kbHelp(){const el=document.getElementById('helpKeys');if(!el)return;const n=(...a)=>a.map(x=>keyName(kbCode(x))),free=c=>!kbBound(c),mv=n('fwd','left','back','right');
   el.innerHTML=[[mv.join(' '),'Drive'],[n('rotL','rotR').join(' ')+(free('KeyJ')&&free('KeyL')?' · J L':'')+(free('ArrowLeft')&&free('ArrowRight')?' · ← →':''),'Turn left / right'],[n('intake'),'Intake (hold)'],[n('shoot'),'Shoot, aims itself (hold)'],
@@ -4789,27 +4791,48 @@ const PPA={lib:{autos:{},paths:{},settings:null,navgrid:null},sel:null,run:null,
 const PPA_KEY='drivetrainer5829pp';
 try{const j=JSON.parse(localStorage.getItem(PPA_KEY)||'null');if(j&&j.autos&&j.paths)Object.assign(PPA.lib,j);}catch(e){}
 function ppaSave(){try{localStorage.setItem(PPA_KEY,JSON.stringify(PPA.lib));return true;}catch(e){toast('Could not save the autos in this browser',true);return false;}}
-const ppaRobot=()=>RP.team==='5829'||RP.team==='9995'?RP.team:'mk5n';
-function ppaSettings(){return PPA.lib.settings||PP_SETTINGS[ppaRobot()]||PP_SETTINGS['5829'];}
+const ppaRobot=()=>PP_SETTINGS[RP.team]?RP.team:null;   // the team whose robot code the sim has; null for every other robot
+/* settings.json's values: the imported file, the team's own for 5829 and 9995, or the robot's own numbers (every other robot planned its
+   paths with 5829's mass, speed and wheel positions) */
+function ppaSettings(){if(PPA.lib.settings)return PPA.lib.settings;if(ppaRobot())return PP_SETTINGS[ppaRobot()];
+  const d=dtOf(player),m=RP.drive&&RP.drive.dm||'krakenX60',x=RP.modX||K.modX,y=RP.modY||K.modY;
+  return {robotMass:S.mass,robotMOI:S.moi,driveWheelRadius:d.wheelR,driveGearing:d.driveRatio,maxDriveSpeed:vMax(player),driveMotorType:m==='neo'?'NEO':m,driveCurrentLimit:d.slip,wheelCOF:d.mu,holonomicMode:true,
+    flModuleX:x,flModuleY:y,frModuleX:x,frModuleY:-y,blModuleX:-x,blModuleY:y,brModuleX:-x,brModuleY:-y};}
+/* a robot whose code the sim does not have: the project's named commands run by what their name says, with the finish teams usually give
+   them. An intake command starts the rollers and lets the auto go on (they run until a stop or retract one); a shoot command ends when
+   the hopper is empty, after 5 s at most. In a race or deadline group, and on a marker with an end, both run as long as it does (hold).
+   Returns {cmd,does}, or null for a name that says neither */
+function ppByName(n,hold){const A=AM,w=n.replace(/([a-z0-9])([A-Z])/g,'$1 $2').toLowerCase().split(/[^a-z]+/),any=(...l)=>w.some(x=>l.some(k=>x.startsWith(k))),is=(...l)=>w.some(x=>l.includes(x));
+  if(!hasMech()||any('climb','hang','hook','elev','hood','turret'))return null;   /* parts no auto command moves here */
+  const shot=any('shoot','shot','scor','fire','firing','launch','dump')&&!any('spin','rev','warm','prep'),arm=any('intak','collect','pick','grab','gather','deploy','extend','retract','stow','roller'),off=is('stop','off','end','cancel','disable');if(!shot&&!arm)return null;
+  const out=()=>{A.roll=true;if(RP.push)A.push='ext';else{A.slapT=1;A.slapRate=1/0.28;}},shoot=()=>{A.shoot=true;A.aim=true;if(RS.held)t1=PPCLK();};let t0=0,t1=0;
+  if(shot&&!off)return {does:hold?'shoots':'shoots until the hopper is empty (5 s at most)',cmd:hold?CMD.run(n,['shooter'],shoot):CMD.mk({name:n,req:new Set(['shooter']),init(){t0=t1=PPCLK();},exec:shoot,fin:()=>PPCLK()-t1>=0.4||PPCLK()-t0>=5})};
+  if(shot)return {does:'stops shooting',cmd:CMD.once(n,['shooter'],()=>{})};
+  if(any('retract','stow')||is('up')&&!any('pick'))return {does:'pulls the intake in',cmd:CMD.once(n,['intake'],()=>{A.roll=false;if(RP.push)A.push='ret';else{A.slapT=0;A.slapRate=1/0.28;}})};
+  if(off)return {does:'stops the intake',cmd:CMD.once(n,['intake'],()=>{A.roll=false;})};
+  return {does:hold?'runs the intake':'starts the intake',cmd:hold?CMD.fin(CMD.run(n,['intake'],out),()=>{A.roll=false;}):CMD.once(n,['intake'],out)};}
 // paths named in a command tree, in order
 function ppaPathNames(c,out=[]){if(!c)return out;const d=c.data||{};if(c.type==='path')out.push(d.pathName);else if(d.commands)for(const k of d.commands)ppaPathNames(k,out);return out;}
 /* Build an auto exactly as PathPlannerAuto/CommandUtil does. Returns {cmd, start, paths, problems}; problems that would
    stop the robot code from building the auto at all (it throws) are marked fatal. */
 function ppaBuild(name,cfg,log){const j=PPA.lib.autos[name];if(!j)throw new Error('no auto "'+name+'"');
-  const robot=ppaRobot(),reg=j.folder===PB_FOLDER?ppGeneric():ppNamed(robot,log),cache={},problems=[],paths=[];
+  const robot=ppaRobot(),reg=j.folder===PB_FOLDER?ppGeneric():ppNamed(robot,log),cache={},problems=[],paths=[],note=p=>{if(!problems.some(q=>q.msg===p.msg))problems.push(p);};
+  if(dtOf(player).tank)note({fatal:true,msg:'This robot has a tank drive: these autos are for swerve robots'});
   const getPath=n=>{if(cache[n])return cache[n];const pj=PPA.lib.paths[n];if(!pj){problems.push({fatal:true,msg:'Missing path file "'+n+'.path" (the robot code throws FileNotFoundException and runs nothing)'});return null;}
-    const P=PPL.pathFromJson(pj,n);for(const m of P.ev)m.inst=m.cmd?fromJson(m.cmd,'marker "'+m.name+'" on '+n):null;cache[n]=P;return P;};
-  const named=(n,where)=>{const c=reg[n];if(!c){problems.push({msg:'Named command "'+n+'" is not registered in '+robot+"'s RobotContainer: PathPlanner warns and runs nothing"});return CMD.none();}
+    const P=PPL.pathFromJson(pj,n);for(const m of P.ev)m.inst=m.cmd?fromJson(m.cmd,'marker "'+m.name+'" on '+n,m.end>=0):null;cache[n]=P;return P;};
+  const named=(n,where,hold)=>{const by=!reg[n]&&!robot&&ppByName(String(n),hold),c=reg[n]||by&&by.cmd;
+    if(by)note({info:true,msg:'"'+n+'" '+by.does+(where.startsWith('marker')?' (marker)':'')+': the simulator does not have this robot\'s code, so it goes by the name'});
+    if(!c){note({msg:robot?'Named command "'+n+'" is not registered in '+robot+"'s RobotContainer: PathPlanner warns and runs nothing":'"'+n+'" does nothing here: the simulator does not have this robot\'s code'+(hasMech()?', and the name says neither intake nor shoot':'')});return CMD.none();}
     return CMD.mk({name:n,req:c.req,init(){c.init();log('start',n,where);},exec:()=>c.exec(),fin:()=>c.fin(),end(i){c.end(i);log(i?'interrupted':'finished',n,where);}});};
-  function fromJson(c,where){const d=c&&c.data||{};
+  function fromJson(c,where,hold){const d=c&&c.data||{};
     switch(c&&c.type){
       case 'wait':{const s=typeof d.waitTime==='object'?+d.waitTime.val:+d.waitTime;return CMD.wait(s);}
-      case 'named':return named(d.name,where);
+      case 'named':return named(d.name,where,hold);
       case 'path':{const P=getPath(d.pathName);return P?ppaFollow(P,cfg,log):CMD.none();}
       case 'sequential':return CMD.seq(...(d.commands||[]).map(k=>fromJson(k,where)));
       case 'parallel':return CMD.par(...(d.commands||[]).map(k=>fromJson(k,where)));
-      case 'race':return CMD.race(...(d.commands||[]).map(k=>fromJson(k,where)));
-      case 'deadline':{const k=(d.commands||[]).map(x=>fromJson(x,where));return k.length?CMD.deadline(k[0],...k.slice(1)):CMD.none();}
+      case 'race':return CMD.race(...(d.commands||[]).map(k=>fromJson(k,where,true)));
+      case 'deadline':{const k=(d.commands||[]).map((x,i)=>fromJson(x,where,i>0));return k.length?CMD.deadline(k[0],...k.slice(1)):CMD.none();}
       default:return CMD.none();}}
   if(j.choreoAuto)problems.push({fatal:true,msg:'Choreo autos are not supported here'});
   let cmd=fromJson(j.command,'in the auto');
@@ -4868,19 +4891,19 @@ function ppaCheck(name){const out=[],cfg=(()=>{try{return PPL.config(ppaSettings
     for(const m of P.ev)if(!m.cmd)out.push({info:true,msg:'Marker "'+m.name+'" on '+n+' has no command (it only fires an EventTrigger, and the robot code binds none)'});
     if(prev){const a=prev.pts[prev.pts.length-1].p,b=P.pts[0].p,g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(g>0.25)out.push({msg:n+' starts '+g.toFixed(2)+' m from where '+prev.name+' ends: the robot will chase the new path'});}
     prev=P;}
-  const waits=JSON.stringify(j.command).match(/"waitTime":\s*([0-9.]+)/g)||[];for(const w of waits)tPlan+=+w.split(':')[1];
+  (function walk(c){const d=c&&c.data||{};if(c&&c.type==='wait')tPlan+=+(d.waitTime&&typeof d.waitTime==='object'?d.waitTime.val:d.waitTime)||0;for(const k of d.commands||[])walk(k);})(j.command);
   if(tPlan>20)out.push({msg:'Planned path and wait time is '+tPlan.toFixed(1)+' s, over the 20 s AUTO period'});
   return {problems:out,planned:tPlan,start:B.start,paths:B.paths,robot,cfg};}
 /* running it in a practice match (S.autoMode 'pp'): placed at the start pose when AUTO starts, cancelled when AUTO ends */
 function ppaStart(){const name=PPA.sel||S.ppAuto;let cfg;
-  const R=PPA.run={name,t0:PPCLK(),log:[],paths:[],cmd:null,over:false,finished:null,al:ownAl(),robot:ppaRobot(),fatal:null,hits:0,hitAt:[],target:null,trail:[],matchT0:match.t0,
-    fuel0:RS.held,shots0:GAME.shotsFired,auto0:GAME.autoFuel[ownAl()]};
+  const R=PPA.run={name,t0:PPCLK(),log:[],paths:[],cmd:null,over:false,finished:null,al:ownAl(),robot:botNum(RP),fatal:null,hits:0,hitAt:[],target:null,trail:[],matchT0:match.t0,
+    fuel0:RS.held,shots0:GAME.shotsFired,mine0:GAME.scoredByMe,auto0:GAME.autoFuel[ownAl()]};
   const log=(what,n,where)=>R.log.push({t:+(PPCLK()-R.t0).toFixed(2),what,name:n||'',where:where||''});
   Object.assign(AM,{on:true,slapT:null,slapRate:1/0.28,push:null,roll:false,shoot:false,aim:false,agit:false});
   try{cfg=PPL.config(ppaSettings());const B=ppaBuild(name,cfg,log);const f=B.problems.find(p=>p.fatal);if(f)throw new Error(f.msg);R.cmd=B.cmd;R.problems=B.problems;
     if(B.start){const s=R.al==='red'?{x:PPL.FX-B.start.x,y:PPL.FY-B.start.y,rot:PPL.flipR(B.start.rot)}:B.start;placeBot(player,s.x,s.y,s.rot);}
     R.cmd.init();}
-  catch(e){R.fatal=e.message;R.cmd=null;AM.on=false;log('error',e.message);toast('Auto not run: '+e.message+'. The standard auto runs instead.',true);}
+  catch(e){R.fatal=e.message;R.cmd=null;AM.on=false;log('error',e.message);toast('Auto not run: '+e.message+'. You drive this AUTO.',true);}
   ppaLines();}
 function ppaPeriodic(){const R=PPA.run;if(!R||R.over)return;AM.shoot=false;AM.aim=false;
   if(R.cmd&&R.finished==null){R.cmd.exec();if(R.cmd.fin()){R.cmd.end(false);R.finished=PPCLK()-R.t0;R.log.push({t:+R.finished.toFixed(2),what:'auto done'});}}
@@ -4890,8 +4913,11 @@ function ppaPeriodic(){const R=PPA.run;if(!R||R.over)return;AM.shoot=false;AM.ai
 function ppaStop(){const R=PPA.run;if(!R||R.over)return;R.over=true;const tEnd=+(PPCLK()-R.t0).toFixed(2);
   if(R.cmd&&R.finished==null){R.log.push({t:tEnd,what:'AUTO over: the auto command is cancelled'});R.cmd.end(true);}
   AM.on=false;AM.roll=AM.shoot=AM.aim=AM.agit=false;
-  R.fuel={preload:R.fuel0,shot:GAME.shotsFired-R.shots0,scoredAuto:GAME.autoFuel[R.al]-R.auto0,left:RS.held};R.tEnd=tEnd;
+  R.left=RS.held;R.shots1=GAME.shotsFired;R.tEnd=tEnd;ppaCount(R);
   PPA.last=R;PPA.run=null;ppaLines();ppaShowReport(R);}
+/* the robot's own fuel, apart from the human player's (they were one number), counted again once the 3 s after AUTO are over: the last shots are still
+   in the air when it ends */
+function ppaCount(R){const mine=GAME.scoredByMe-R.mine0;R.fuel={preload:R.fuel0,shot:R.shots1-R.shots0,scoredAuto:mine,human:Math.max(0,GAME.autoFuel[R.al]-R.auto0-mine),left:R.left};}
 
 /* ---- the Autos screen: import, checks, a field preview, the last run's report ---- */
 async function ppaImport(files,replace){const L={autos:{},paths:{},settings:null,navgrid:null},bad=[];let n=0;
@@ -4904,10 +4930,10 @@ async function ppaImport(files,replace){const L={autos:{},paths:{},settings:null
   ppaSave();toast('Imported '+Object.keys(L.autos).length+' autos, '+Object.keys(L.paths).length+' paths'+(L.settings?', settings.json':'')+(L.navgrid?', navgrid':'')+(bad.length?' · could not read '+bad.join(', '):''),!!bad.length);ppaUi();}
 function ppaUi(){const L=PPA.lib,names=Object.keys(L.autos).sort((a,b)=>a.localeCompare(b));if(!PPA.sel&&S.ppAuto)PPA.sel=S.ppAuto;
   if(PPA.sel&&!L.autos[PPA.sel])PPA.sel=null;if(!PPA.sel&&names.length)PPA.sel=names[0];
-  $('ppLib').textContent=names.length?names.length+' autos · '+Object.keys(L.paths).length+' paths · '+(L.settings?'settings.json imported':"no settings.json: using "+ppaRobot()+"'s"):'Nothing imported yet';
+  $('ppLib').textContent=names.length?names.length+' autos · '+Object.keys(L.paths).length+' paths · '+(L.settings?'settings.json imported':'no settings.json: using '+(ppaRobot()?ppaRobot()+"'s":'this robot\'s own numbers')):'Nothing imported yet';
   $('ppList').innerHTML=names.map(n=>`<button class="pprow" data-a="${esc(n)}" aria-pressed="${n===PPA.sel}"><b>${esc(n)}</b><span>${esc(L.autos[n].folder||'')}</span></button>`).join('')||
     '<div class="mhint">Import your robot project\'s <b>src/main/deploy/pathplanner</b> folder, or its .auto and .path files.</div>';
-  const R=ppaRobot();$('ppRobot').innerHTML=R==='mk5n'?'MK5n drive base: no named commands (pick 5829 or 9995 in Singleplayer)':'<b>'+R+'</b> robot code · named commands: '+Object.keys(ppNamed(R,()=>{})).map(esc).join(', ');
+  const R=ppaRobot();$('ppRobot').innerHTML=R?'<b>'+R+'</b> robot code · named commands: '+Object.keys(ppNamed(R,()=>{})).map(esc).join(', '):'<b>'+esc(botNum(RP))+'</b>'+(dtOf(player).tank?' has a tank drive: these autos are for swerve robots':hasMech()?': the simulator does not have this robot\'s code, so named commands go by their name (intake, retract, stop, shoot)':': no intake or shooter, so an auto only drives');
   $('ppAl').textContent=(S.alliance==='red'?'Red':'Blue')+' alliance';ppaDetail();ppaReport(PPA.last,$('ppLast'));
   if(!PPA.last)$('ppLast').textContent='Run an auto in a match to see how it went: its time against the plan, how far the robot strayed from each path, field hits and the fuel it scored.';
   $('ppClear').disabled=!names.length&&!Object.keys(L.paths).length&&!L.settings;}
@@ -4936,7 +4962,7 @@ function ppaReport(R,el){if(!el)return;if(!R){el.innerHTML='';return;}const f2=v
   const log=R.log.filter(e=>e.what!=='start'||!/^path /.test(e.name)).map(e=>`<li><span>${f2(e.t)} s</span> ${esc(e.what)} ${e.name?'<b>'+esc(e.name)+'</b>':''} ${e.where?'<i>'+esc(e.where)+'</i>':''}</li>`).join('');
   el.innerHTML=`<div class="pph"><b>${esc(R.name)}</b><span>${R.al} alliance · ${esc(R.robot)}</span></div><p class="ppres">${res}</p>`+
     (paths?`<table class="pptab"><tr><th>Path</th><th>Plan s</th><th>Took s</th><th>Avg cm</th><th>Max cm</th><th>Heading</th><th>Field hits</th></tr>${paths}</table>`:'')+
-    (R.fuel?`<p class="ppres">Fuel: ${R.fuel.preload} preloaded · ${R.fuel.shot} shot · ${R.fuel.scoredAuto} scored in AUTO · ${R.fuel.left} left in the robot</p>`:'')+
+    (R.fuel?`<p class="ppres">Fuel: ${R.fuel.preload} preloaded · ${R.fuel.shot} shot · ${R.fuel.scoredAuto} scored in AUTO · ${R.fuel.left} left in the robot${R.fuel.human?' · '+R.fuel.human+' more scored by the human player':''}</p>`:'')+
     `<ul class="pplog">${log}</ul>`;}
 function ppaShowReport(R){const P=$('ppRep');if(!P)return;ppaReport(R,$('ppRepBody'));P.hidden=false;}
 // the paths and the robot's target pose on the 3D field while an auto runs
@@ -4978,8 +5004,9 @@ function pbAuto(name){const cmds=[];PB.legs.forEach((L,i)=>{const pn=name+' '+(i
     else if(L.after==='wait')cmds.push({type:'wait',data:{waitTime:+L.t}});});
   return {version:'2025.0',command:{type:'sequential',data:{commands:cmds}},resetOdom:true,folder:PB_FOLDER,choreoAuto:false,trainer:{legs:PB.legs}};}
 function pbSave(){const name=($('pbName').value||'').trim().replace(/[\\/:*?"<>|]/g,'')||'My auto';if(PB.legs.some(L=>L.pts.length<2)){toast('Every leg needs at least two points',true);return;}
-  const old=PPA.lib.autos[PB.name];if(old&&old.trainer)for(const k of Object.keys(PPA.lib.paths))if(k.startsWith(PB.name+' ')&&PPA.lib.paths[k].folder===PB_FOLDER)delete PPA.lib.paths[k];
-  if(name!==PB.name&&PPA.lib.autos[name]&&!confirm('Replace the auto "'+name+'"?'))return;if(name!==PB.name&&old&&old.trainer)delete PPA.lib.autos[PB.name];
+  if(name!==PB.name&&PPA.lib.autos[name]&&!confirm('Replace the auto "'+name+'"?'))return;
+  /* the auto being edited and the one it replaces give up their own paths (by their list: "My auto" used to take the paths of "My auto 2" along) */
+  for(const n of new Set([PB.name,name])){const a=PPA.lib.autos[n];if(!a||!a.trainer)continue;for(const k of ppaPathNames(a.command))if((PPA.lib.paths[k]||{}).folder===PB_FOLDER)delete PPA.lib.paths[k];delete PPA.lib.autos[n];}
   PB.legs.forEach((L,i)=>{PPA.lib.paths[name+' '+(i+1)]=pbPath(L);});PPA.lib.autos[name]=pbAuto(name);PPA.sel=name;S.ppAuto=name;saveS();ppaSave();PB.on=false;pbUi();toast('Saved "'+name+'"');}
 function pbUi(){$('ppBuild').hidden=!PB.on;$('ppPick').hidden=PB.on;$('ppMap').classList.toggle('build',PB.on);
   if(!PB.on){ppaUi();return;}$('pbName').value=PB.name;
@@ -5036,24 +5063,21 @@ $('ppZip').onclick=ppZip;
 $('ppFolder').onclick=()=>$('ppFolderIn').click();$('ppFiles').onclick=()=>$('ppFilesIn').click();
 $('ppFolderIn').onchange=e=>{ppaImport([...e.target.files],true);e.target.value='';};
 $('ppFilesIn').onchange=e=>{ppaImport([...e.target.files],false);e.target.value='';};
-$('ppClear').onclick=()=>{PPA.lib={autos:{},paths:{},settings:null,navgrid:null};PPA.sel=null;if(S.autoMode==='pp'){S.autoMode=DEFAULTS.autoMode;saveS();}ppaSave();ppaUi();};
+$('ppClear').onclick=()=>{if(!confirm('Remove all autos and paths from this browser?'))return;PPA.lib={autos:{},paths:{},settings:null,navgrid:null};PPA.sel=null;if(S.autoMode==='pp'){S.autoMode=DEFAULTS.autoMode;saveS();}ppaSave();ppaUi();};
 $('ppList').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;PPA.sel=b.dataset.a;S.ppAuto=PPA.sel;saveS();ppaUi();};
 $('ppAl').onclick=()=>{const t=document.querySelector('#spAll [data-al="'+(S.alliance==='red'?'blue':'red')+'"]');if(t)t.click();ppaUi();};   // same as the Singleplayer alliance buttons
 $('ppRun').onclick=()=>{if(!PPA.sel)return;S.autoMode='pp';S.ppAuto=PPA.sel;saveS();$('ppRep').hidden=true;startFromMenu('match');};
 $('ppRepX').onclick=()=>{$('ppRep').hidden=true;};
 /* ==== PPAUTO END ==== */
-/* the AUTO mode in effect. A PathPlanner auto is single player only (one PathPlanner run drives one robot), and it needs
-   an imported auto; otherwise the standard auto runs. In splitscreen and online the host's mode is the room's mode for
-   every robot: joiners predict their own robot with the mode the host sends, so both sides run the same AUTO. */
-// AUTO for the robot whose code is running (S = that robot's settings). Single player: any mode. Splitscreen and rooms:
-// each driver picks for their own robot (I drive / Robot auto / Hold still); the match is shared, so no Skip, and
-// PathPlanner autos are single player. Anything not set, or a PathPlanner auto that cannot run: the default, I drive.
+/* the AUTO mode of the robot whose code is running (S = that robot's settings): I drive, or in single player a PathPlanner auto (one run
+   drives one robot; it needs an auto in the list, otherwise it is I drive). Everybody drives in splitscreen and online */
 const AUTO_SHARED=['drive'],autoShared=m=>AUTO_SHARED.includes(m)?m:DEFAULTS.autoMode,AUTO_NAME={drive:'I drive',pp:'PathPlanner'};
 function autoModeNow(){const m=S.autoMode;if(SPLIT)return autoShared(m);
   if(m==='pp'&&!PPA.lib.autos[PPA.sel||S.ppAuto])return DEFAULTS.autoMode;return m||DEFAULTS.autoMode;}   // anything not set (or a PathPlanner auto that cannot run): the default, I drive
 function robotPeriodic(){
   // a PathPlanner auto (Autos screen) runs the robot during AUTO; it is cancelled when AUTO ends or the match restarts
   if(PPA.run&&(!(match.on&&match.phase==='auto')||PPA.run.matchT0!==match.t0))ppaStop();
+  {const R=PPA.last;if(R&&!R.counted&&match.on&&R.matchT0===match.t0&&match.phase==='teleop'){R.counted=true;ppaCount(R);if(!$('ppRep').hidden)ppaShowReport(R);}}
   const am=autoModeNow();
   if(match.on&&match.phase==='auto'&&FUEL&&am==='pp'){if(!PPA.run&&!(PPA.last&&PPA.last.matchT0===match.t0))ppaStart();if(PPA.run&&!PPA.run.fatal){ppaPeriodic();return;}}
   if(match.on&&match.phase==='auto'&&(stick.lx||stick.ly||stick.rx||stick.a||stick.b||RS.want||RS.shoot||RS.eject||RS.retract))RS.autoTaken=true;
@@ -6470,7 +6494,7 @@ const ONBOARD_FOV=80;
 // the free camera, kept in each driver's view state: around the robot, at first behind it as seen from your driver station
 function freeCam(){return look.free||(look.free={yaw:S.alliance==='red'?Math.PI:0,pitch:0.55,dist:4.5,px:0,py:0});}
 // the top of this robot's model (m), measured once per model
-function robotTop(){const m=playerMesh;if(!m)return 0.6;const k=m.userData;if(k.topH!=null&&k.topFor===m.children.length)return k.topH;
+function robotTop(m){if(!m)return 0.6;const k=m.userData;if(k.topH!=null&&k.topFor===m.children.length)return k.topH;
   const B=new THREE.Box3(),inv=new THREE.Matrix4();m.updateMatrixWorld(true);inv.copy(m.matrixWorld).invert();let top=0.3;
   m.traverse(o=>{if(!o.isMesh||!o.visible||!o.geometry)return;o.geometry.computeBoundingBox?.();if(!o.geometry.boundingBox)return;B.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld));if(B.max.y<1.6)top=Math.max(top,B.max.y);});
   k.topH=top;k.topFor=m.children.length;return top;}
@@ -6516,7 +6540,7 @@ function updateCameraInner(dt){topHide(camMode==='top');
     camera.position.set(x,h,0.001);camera.up.set(up,0,0);camera.lookAt(x,0,0);if(Math.abs(camera.fov-f)>1e-6){camera.fov=f;camera.updateProjectionMatrix();}return;
   }else if(camMode==='onboard'){
     // first person: over the middle of the robot, a little above its top, looking where it faces (flipped: behind it)
-    const top=robotTop(),back=!!look.chaseFront,yaw=P.th+(back?Math.PI:0),c=Math.cos(yaw),s2=Math.sin(yaw),z=(P.tz||0)+top+0.12;
+    const wc=netWatched(),top=robotTop(wc?wc.mesh:playerMesh),back=!!look.chaseFront,yaw=P.th+(back?Math.PI:0),c=Math.cos(yaw),s2=Math.sin(yaw),z=(P.tz||0)+top+0.12;
     camera.position.copy(fp(P.x+c*0.05,P.y+s2*0.05,z));camera.up.set(0,1,0);camera.lookAt(fp(P.x+c*6,P.y+s2*6,z-0.9));
     if(camera.fov!==ONBOARD_FOV){camera.fov=ONBOARD_FOV;camera.updateProjectionMatrix();}return;
   }else if(camMode==='broadcast'){
@@ -6552,7 +6576,7 @@ renderer.domElement.addEventListener('pointermove',e=>{if(!dragging)return;const
   if(dragging.free){const F=freeCam();if(dragging.pan){const k=F.dist*0.0015,c=Math.cos(F.yaw),s=Math.sin(F.yaw);F.px=clamp(dragging.px-(-s*-dx+c*dy)*k,-L,L);F.py=clamp(dragging.py-(c*-dx+s*dy)*k,-W,W);}
     else{F.yaw=dragging.yaw-dx*0.006;F.pitch=clamp(dragging.pitch+dy*0.005,0.08,1.45);}return;}
   look.dragYaw=clamp(dragging.yaw-dx*0.004,-1.2,1.2);look.dragPitch=clamp(dragging.pitch-dy*0.004,-0.2,0.2);});
-renderer.domElement.addEventListener('pointerup',()=>{dragging=null;});
+for(const ev of ['pointerup','pointercancel'])renderer.domElement.addEventListener(ev,()=>{dragging=null;});   /* a touch the browser takes over ends in pointercancel: the mouse then went on turning the view */
 renderer.domElement.addEventListener('dblclick',()=>{if(camMode==='free'){look.free=null;return;}look.dragYaw=0;look.dragPitch=0;});
 renderer.domElement.addEventListener('contextmenu',e=>{if(camMode==='free')e.preventDefault();});   // right drag moves the free camera
 renderer.domElement.addEventListener('wheel',e=>{if(camMode!=='free'||menuOpen)return;e.preventDefault();const F=freeCam(),d=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?800:1);
@@ -6680,7 +6704,7 @@ function drawDrill(){
     else h=`<h2>Cycle ${C.n+1}${C.goal<99?' of '+C.goal:''}</h2><p>${C.phase==='toPick'?`Drive onto the <b>${C.pick.left?'left':'right'}</b> ${GD&&GD.pickText||'loading station pad'} and pause there.`:(GD&&GD.scoreText||'Score: park square on the hub face in the yellow outline.')}</p><div class="rows"><span>This cycle</span><span>${C.ct.toFixed(1)} s</span><span>Last</span><span>${C.cycles.slice(0,4).map(c=>c.total.toFixed(1)).join(' · ')||'—'}</span><span>Split</span><span>${C.cycles[0]?'out '+C.cycles[0].pick.toFixed(1)+' · back '+C.cycles[0].score.toFixed(1):'—'}</span>${C.phase==='toScore'&&C.dp!==undefined?`<span>Distance</span><span>${C.dp.toFixed(2)} m · ${C.da.toFixed(1)}°</span>`:''}</div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
   else if(mode==='calls'){const Q=callState;
     if(Q.done)h=`<h2>Coach calls</h2><div class="big">${Q.avg.toFixed(2)} s</div><p>average to complete · reaction ${Q.rt.toFixed(2)} s · ${Q.miss} missed</p><div class="btnrow"><button class="btn solid pe" id="again">Run again</button></div>`;
-    else h=`<h2>Call ${Math.min(Q.i+1,10)} of 10</h2><p>Your coach calls a command. React right away. Left and right are your left and right. ${soundOn?'':'<em class="chip warn">Turn on Sound for the voice</em>'}</p><div class="rows"><span>Now</span><span>${Q.cur?Q.cur.txt:'…'}</span><span>Reaction</span><span>${Q.cur&&Q.cur.rt!==null?Q.cur.rt.toFixed(2)+' s':'—'}</span><span>Last</span><span>${Q.res.slice(-4).map(r=>r.miss?'miss':r.t.toFixed(1)).join(' · ')||'—'}</span><span>Calls</span><span>left/right trench · hub · stop · spin · home · far side</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
+    else h=`<h2>Call ${Math.min(Q.i+1,10)} of 10</h2><p>Your coach calls a command. React right away. Left and right are your left and right. ${soundOn?'':'<em class="chip warn">Turn on Sound for the voice</em>'}</p><div class="rows"><span>Now</span><span>${Q.cur?Q.cur.txt:'…'}</span><span>Reaction</span><span>${Q.cur&&Q.cur.rt!==null?Q.cur.rt.toFixed(2)+' s':'—'}</span><span>Last</span><span>${Q.res.slice(-4).map(r=>r.miss?'miss':r.t.toFixed(1)).join(' · ')||'—'}</span><span>Calls</span><span>${(GD&&GD.calls?GD.calls(CALLS):CALLS).map(c=>c.txt.toLowerCase()).join(' · ')}</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
   else{const G=gateState;h=`<h2>Gate laps</h2><p>Drive through the gates in order, the way the arrows point. Gate 1 starts the clock. Each hit adds 0.5 s.</p><div class="rows"><span>Next gate</span><span>${G.i+1}</span><span>Penalty</span><span>${G.penalty.toFixed(1)} s</span><span>Last laps</span><span>${G.laps.map(x=>x.toFixed(2)).join(' · ')||'—'}</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart lap</button></div>`;}
   if(planTask)h=h.replace('</h2>',`</h2><p><em class="chip">Plan</em> ${planTask.goal}</p>`);
   if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h;const ag=$('again');if(ag)ag.onclick=()=>{if(['aim','snaps','cycles','calls'].includes(mode)){resetAll();}else if(mode==='targets'){resetPlayerKeep();startTargets();}else{gateState={i:0,t:0,running:false,penalty:0,laps:gateState.laps};resetPlayerKeep();}};}
@@ -6743,7 +6767,12 @@ function ballSpin(o,dt){let rvx=o.vx,rvy=o.vy;const rb=o.rideOn;if(rb&&simTime-o
    video records every frame. */
 function fpsCapSkip(now,bg){const cap=+S.fpsCap||0;if(!cap||bg||REP.vg)return false;const iv=1000/cap;if(now<(QUAL.nextDraw||0)-1)return true;
   QUAL.nextDraw=((QUAL.nextDraw||0)<now-iv?now:QUAL.nextDraw)+iv;return false;}
-function frame(now,bg){const fw0=performance.now();PERF.sim=PERF.ren=0;try{frameInner(now,bg);}finally{const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);if(!QUAL.capSkip)perfTick(now);}}}
+/* The next frame is asked for whatever happens in this one: an error in a single frame used to end the loop, and with it the picture and the
+   controls, for good. The error still goes to the console and the problem report, and the driver is told (once a minute at most) */
+function frameFault(){try{if(SPLIT&&!NETROOM&&CUR&&CUR!==SPLIT.c[0])useCtx(SPLIT.c[0]);}catch(e){}
+  const now=performance.now();if(now-(frameFault.at??-1e9)<60000)return;frameFault.at=now;toast('The game hit an error and carried on. If something looks wrong, press Reset or reload the page.',true,6000);}
+function frame(now,bg){const fw0=performance.now();PERF.sim=PERF.ren=0;let ok=false;try{frameInner(now,bg);ok=true;}finally{if(!bg)requestAnimationFrame(frame);if(!ok)frameFault();
+  const w=performance.now()-fw0;if(!bg){NETSTAT.work+=w;NETSTAT.workMax=Math.max(NETSTAT.workMax,w);netStatTick(now);if(!QUAL.capSkip)perfTick(now);}}}
 /* Performance stats panel (Settings -> Performance stats; laid out like FRS's): per second, the frame rate, the average and worst
    frame interval, simulation and drawing time per frame (average and worst), and this frame's draw calls and triangles (all
    views and the shadow pass). Off: one flag test per frame. */
@@ -6772,7 +6801,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){if(GM&&GM.
   else{SIM_REM=0;pollInput(dt);}
   // The CAD editor has its own preview. Keep the existing field image behind it instead of redrawing the field and
   // 1,000 fuel every frame. Online hosts/clients and replays keep their normal simulation and snapshot paths.
-  if(menuOpen&&mScreen==='rimport'&&!ONL.role&&!REP.on){loaderTick(dt);if(LD.done)menuFrame(now,dt);requestAnimationFrame(frame);return;}
+  if(menuOpen&&mScreen==='rimport'&&!ONL.role&&!REP.on){loaderTick(dt);if(LD.done)menuFrame(now,dt);return;}
   // Hidden/server hosts publish simulation state directly; purely visual transforms are unnecessary there.
   const roomDraw=!bg&&!(ONL.role==='host'&&ONL.server)&&netRoomBeginDraw(now,dt);try{
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
@@ -6828,7 +6857,6 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){if(GM&&GM.
     }
   }
   updateHud(now);if(SPLIT&&!SPLIT.online)updateSplitHud();
-  requestAnimationFrame(frame);
 }
 const _frus=new THREE.Frustum(),_pm=new THREE.Matrix4();let frameN=0;
 /* the simple shading lights each vertex from its stored normal: CAD meshes stored without normals (the per-pixel shader worked flat
@@ -6957,7 +6985,7 @@ function pmSel(i){const L=pmItems();if(!L.length)return;i=(i+L.length)%L.length;
 function pmCur(){const L=pmItems();return Math.max(0,L.findIndex(b=>b.classList.contains('sel')));}
 function openPause(){if(pmOpen||menuOpen)return;if(planOpen)closePlan();pmOpen=true;const online=typeof netLive==='function'&&netLive();
   if(!online)paused=true;$('pausedTag').hidden=true;
-  $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+$('clock').textContent+' left':mode==='free'?'Free drive':$('modeLbl').textContent;
+  $('pmNote').textContent=online?'Online: the match keeps going for everyone else.':match.on&&!match.over?(match.phase==='auto'?'Auto':match.phase==='teleop'?'Teleop':'Match')+' · '+fmtClock(Math.ceil(match.t))+' left':mode==='free'?'Free drive':$('modeLbl').textContent;
   const live=online&&match.on&&!match.over;$('pmRestart').hidden=netRoomOn();$('pmRestart').textContent=match.on?'Restart match':'Reset robot';$('pmMenu').textContent=online?'Main menu (stay in the room)':'Quit to main menu';
   $('pmRoom').hidden=!online;$('pmRoom').title='The room screen: robots, seats and players. The match keeps going; Back to the match returns you to it';$('pmEnd').hidden=!(live&&(ONL.role==='host'||netAmLead()));$('pmEnd').title='Ends the match for everyone and brings the room back';
   $('pauseMenu').hidden=false;document.body.classList.add('pm-on');pmSel(0);}
@@ -7416,7 +7444,7 @@ function fmtV(f,v){const d=f.step<0.1?2:f.step<1?1:0;return Number(v).toFixed(d)
 /* what the help card says about the robot and where you stand: written when it opens. It was written once, at start, and told everyone they stood behind
    the blue glass with an MK5n swerve */
 function helpAbout(){const own=RP.drive,D=dtOf(player),who=RP.team==='9995'?'Team 9995 turret shooter':RP.team==='5829'?'Team 5829 wide dumper':RP.kind!=='none'?esc(RP.name||'Imported robot'):'Your bare drive base',
-    sticks='Sticks go through the usual FRC teleop drive: a round deadzone rescaled from its edge, then the stick response curve (Settings), into '+(D.ven==='rev'?'a':'a CTRE')+' field-centric request (discretized, desaturated, module flip and cosine scaling).';
+    sticks='Sticks go through the usual FRC teleop drive: a round deadzone rescaled from its edge, then the stick response curve (Settings), into '+(D.ven==='rev'?'a ':'a CTRE ')+(S.fieldCentric===false?'robot':'field')+'-centric request (discretized, desaturated, module flip and cosine scaling).';
   $('helpSub').innerHTML=(own?who+'. '+esc(dtNote(own))+' On ':who+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on ')+(CADF?'the official '+GM.title+' field':'a generic practice field')+
     '. You stand behind the '+(S.alliance==='red'?'red':'blue')+' driver station glass, just like at an event. Change robot or field under Settings.';
   $('modelTxt').innerHTML=!own?'Model: Kraken X60 drive at 6.027:1 on 4" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, and battery sag. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus. '+sticks

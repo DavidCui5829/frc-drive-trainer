@@ -23,6 +23,15 @@ try{
  R.badDrill=await page.evaluate(()=>{setCam('ds');const n=Object.keys(LBEST).length;lbDrill('gates',5,1);return Object.keys(LBEST).length-n;});assert.equal(R.badDrill,0,'Drill overlapping Chase cannot become a cached ranked best');
  await page.evaluate(()=>{for(let i=0;i<8000;i++)__sim.step();lbDrill('gates',12.3,1.5);});await page.waitForTimeout(400);
  const drill=posts.find(p=>p.board==='gates');assert.ok(drill);assert.equal(drill.view,'ds');assert.equal(drill.value,12.3);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(LBEST_KEY))['gates|5829']),12.3);
+ 
+ // a setting changed early in an attempt and put back still keeps it off the board: snaps and cycles gave the check their average, so only
+ // the last second or two of the attempt counted
+ R.early=await page.evaluate(()=>{paused=true;const out={},hold=s=>{const {x,y,th}=player;for(let i=0;i<s*4000;i++){Object.assign(player,{x,y,th,vx:0,vy:0,w:0});__sim.step();}},at=(p,th)=>Object.assign(player,{x:p.x,y:p.y,th,vx:0,vy:0,w:0}),limit=v=>{S.speedLimit=v;lbWatch();};
+  const run=(m,early)=>{setMode(m);codes.add('KeyW');for(let k=0;k<40&&!(m==='snaps'?snapState:cycleState).done;k++){if(k<2)limit(early?50:100);else limit(100);
+    if(m==='snaps'){at(snapZone(),snapState.seq[snapState.i].th);hold(0.4);}else{const C=cycleState;if(C.phase==='toPick'){at(C.pick,C.pick.th||0);hold(0.6);}else{at(C.score,C.score.th);hold(0.5);}}}
+    codes.delete('KeyW');const done=(m==='snaps'?snapState:cycleState).done,got=LBEST[m+'|5829'];delete LBEST[m+'|5829'];return [done,got!==undefined];};
+  for(const m of ['snaps','cycles'])out[m]={changed:run(m,true),stock:run(m,false)};setMode('free');return out;});
+ for(const m of ['snaps','cycles']){assert.deepEqual(R.early[m].changed,[true,false],m+': an attempt that began at half speed is ranked');assert.deepEqual(R.early[m].stock,[true,true],m+': a stock attempt is not ranked');}
  await page.evaluate(()=>{match.t0=simTime;for(let i=0;i<4000;i++)__sim.step();lbMatch(403);});await page.waitForTimeout(400);assert.ok(posts.some(p=>p.board==='match'&&p.value===403),'A new uninterrupted DS match remains eligible');assert.ok(posts.every(p=>p.view==='ds'));
  await page.evaluate(()=>{openMenu();nav('leader');});await page.waitForTimeout(600);R.board=await page.evaluate(()=>({all:!!document.querySelector('#lbRobots [data-r="all"]'),robot:LB.robot,rows:[...document.querySelectorAll('#lbTab tr')].slice(1).map(t=>t.className)}));assert.equal(R.board.all,false);assert.equal(R.board.robot,'5829');for(let i=0;i<3;i++)assert.match(R.board.rows[i],new RegExp('p'+(i+1)));assert.doesNotMatch(R.board.rows[3],/p\d/);
  R.policyCpuMs=await page.evaluate(()=>{const t=performance.now();for(let i=0;i<100000;i++)rankedViewSince(simTime-2);return performance.now()-t;});assert.deepEqual(errs,[]);console.log(JSON.stringify({R,posts,errors:errs}));console.log('PASS DS matches/drills, sticky non-DS rejection, submission guards, cache provenance, robot tabs and podium ERRORS []');

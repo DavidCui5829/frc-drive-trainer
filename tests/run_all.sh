@@ -39,6 +39,7 @@ run tests/fuelbump.mjs "$D"
 run tests/loadretry.mjs "$D"
 run tests/storagefull.mjs "$D"
 run tests/gfxmemory.mjs "$D"
+run tests/frameerror.mjs "$D"
 run tests/releasecheck.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995
@@ -301,6 +302,7 @@ unit tests/cfturn.test.mjs || fail=1
 unit tests/api/lb.test.cjs || fail=1
 unit tests/api/admin.test.cjs || fail=1
 run tests/ppauto.mjs "$D"
+run tests/autobuilder.mjs "$D"
 run tests/shotmode.mjs "$D" 5829
 run tests/shotmode.mjs "$D" 9995
 # imported robots (pipeline/import_robot.mjs): re-import 5829 and 9995 from their code + CAD (reusing their models), build

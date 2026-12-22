@@ -46,6 +46,7 @@ Optional account sign-in is available from the home header and Settings. Google,
 9. [**Next year: porting to a new game**](#9-next-year-porting-to-a-new-game)
 10. [Drivetrain calibration from SysId logs](#10-drivetrain-calibration-from-sysid-logs)
 11. [Troubleshooting and known limits](#11-troubleshooting-and-known-limits)
+12. [History of the interface](#12-history-of-the-interface)
 
 ---
 
@@ -190,10 +191,7 @@ room requests require the host's approval even when joining with a code. Up to s
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
-AUTO in a room is each driver's own pick in the lobby (**I drive**, **Robot auto** or **Hold still**; locked during a
-match): it travels with the joiner's info and `pref` messages, the host runs it for that robot, the lobby list shows it,
-and the joiner predicts its own robot with the same pick. Room matches always have AUTO (no Skip), and PathPlanner autos
-are single player (a PathPlanner pick falls back to I drive). The host sends 30 snapshots a second on a "fast lane": a
+Every driver drives during AUTO in a room; PathPlanner autos are single player (a PathPlanner pick falls back to I drive). The host sends 30 snapshots a second on a "fast lane": a
 second WebRTC data channel on the same link that is unordered and never resends (`maxRetransmits: 0`), so a lost
 snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
 lossy link; controls and pings use it too. Fuel goes as a keyframe (every fuel, on the reliable channel) once a second
@@ -294,8 +292,7 @@ give no edge stay free (views, graphics, sound, controls, deadzone, field-centri
 Settings → **Leaderboard settings** puts every locked one back. Each score post and replay carries the settings it was
 played with (`cfg`: those values, the AUTO mode and whether all stayed stock); the owner page shows them on each score.
 AUTO defaults to **I drive during AUTO** (an old saved robot-AUTO default switches over once). AUTO is picked on the
-Single player screen (I drive, Robot auto, Hold still, Skip AUTO, or your PathPlanner auto once one is imported), per
-player on the Splitscreen screen (P1 and P2 each: I drive, Robot auto, Hold still) and per driver in an online room.
+Single player screen: I drive, or your PathPlanner auto once there is one. In splitscreen and online every driver drives.
 
 **Updates are required.** The deployed page carries a build id (`window.BUILD`, written by `build.py` next to
 `version.json`). An open tab checks `version.json` every minute and when it comes back to the foreground; when a newer
@@ -500,7 +497,7 @@ really is; stowed, both fit under. **Hub:** fuel bounces off the rim, falls down
 the opening. **Fuel in the air** hits field structures using the top-height map (`fieldtop.png`).
 **Match audio** (`assets/audio/`): start, end of auto (End then Resume), every shift change, 30 s warning, end of match,
 Match Result before the results screen. **Results screen:** blue/red scores, winner banner, AUTO/TELEOP fuel and fuel into
-an inactive hub (tower climbs and fouls are not simulated), team cards for the real drivers.
+an inactive hub, foul points in splitscreen and online matches (4.10), team cards for the real drivers. Tower climbs are not simulated.
 
 ### 4.6 Splitscreen (two drivers, one page)
 
@@ -594,7 +591,7 @@ autos can see whether one works before it goes on the robot.
 
 - **Import** the robot project's `src/main/deploy/pathplanner` folder (autos, paths, `settings.json`, `navgrid.json`),
   or single files. They stay in this browser. Without a `settings.json`, the team's own one for the robot picked in
-  Singleplayer is used (5829 goldfire4-rookie, 9995 offseason-kraken).
+  Singleplayer is used (5829 goldfire4-rookie, 9995 offseason-kraken); any other robot uses its own numbers.
 - **Same math as the robot:** the `PPLIB` block in `sim_src.html` is PathPlannerLib 2026.1.2 (the version both robots
   run) ported from its Java source: path points, trajectory generation with the module-force passes, sampling, red
   alliance flipping (the origin stays on blue), and the PPHolonomicDriveController with the gains from both robots'
@@ -606,7 +603,9 @@ autos can see whether one works before it goes on the robot.
   commands are the ones each robot registers in `RobotContainer`, with the same finish behaviour: a `RunCommand` never
   ends, `withTimeout` ends it; 5829: `extend`, `Intake`, `shoot` (AimAtTarget + shooting, slow retract after 3 s, 5 s
   timeout), `test`; 9995: `extend intake`, `retract intake`, `intake`, `Control All Shooting`, `Shoot With Timeout`
-  (4 s), `Shoot and Intake`. They drive the sim's mechanisms (slapdown/pushout, rollers, shooter).
+  (4 s), `Shoot and Intake`. They drive the sim's mechanisms (slapdown/pushout, rollers, shooter). The sim has no code for
+  any other robot, so there a named command goes by its name (`ppByName`: intake, retract, stop, shoot), and the checks
+  below say what each one does.
 - **Checks before running:** missing path files, named commands the robot does not register, a command that never
   finishes with more of the auto after it, an event-marker command that needs the drivetrain (the robot code throws),
   a marker at the very end of a path (cancelled right away), paths that do not join up, more than 20 s of paths and
@@ -1175,30 +1174,7 @@ header comment in `sim_src.html`.
 - The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
   squish except in the hopper squeeze). The defender is one robot (no alliance partners), so G419 (two robots shutting down play) never applies.
 
-## Current UI-branch workflow preview
+## 12. History of the interface
 
-The latest home is a laptop-first cinematic REBUILT presentation over the real static field. Singleplayer/Multiplayer
-carry the primary weight; Robot/Leaderboard/Replays/Settings and conditional Resume remain. Current robot and name
-are real saved/runtime state, with an original chooser shortcut and editable identity. Welcome/name follows loading;
-Skip remains available. Home robot choices return home, and setup choices return setup. Private rooms are unlisted in
-the UI/APIs; known-code approval stays. Ranked attempts require DS view throughout and stock settings. The preview
-remains separate from production and does not merge current main's later dedicated-server/network implementation.
-See BROADCAST-HOME-REVIEW.md, PRIVATE-ROOM-REVIEW.md and UX-FLOW-REVIEW.md for exact evidence and limits.
-
-## Historical local UI work
-
-The November 5 changes are local on `codex/ui-redesign`, after pulling the original repository through `6bd83c9`.
-Earlier authorized pushes, including `f558f00`, are complete; they do not authorize pushing or deploying this update.
-Current instructions, results and unfinished verification are in [CLAUDE.md](CLAUDE.md).
-
-Home uses the field-only still image, opaque Poppins menus and flat utility workspaces. There is no live robot
-carousel, rotation or venue background. Online/LAN use compact home-style cards; Online includes its real room list
-and private host approval. The original simulation/editor source is protected. Broadcast styling and the visible
-Singleplayer name are presentation changes; phase 1/6 labels are Transition/Endgame without timing changes.
-
-Build and preview commands are in Quick start; focused checks are in Testing. The preview room directory is ephemeral
-and uses the actual Worker handler with SQLite. Other local APIs remain unavailable. The field-only structural-frame
-capture and geometry checks passed. Final normal build `dfb55857ce5b` passed the room/admission suite at three sizes,
-Multiplayer/broadcast reviews and protected-source/local-room checks. Approval is revalidated after asynchronous robot
-loading, including match start or host-session changes, before a driver context can be created.
-Physical controllers, remote peers and cross-PC connectivity remain unverified.
+The present interface was designed on `codex/ui-redesign` and merged into `main` in November 2026 (UI-MAIN-INTEGRATION.md). How each part was
+reviewed: BROADCAST-HOME-REVIEW.md, PRIVATE-ROOM-REVIEW.md and UX-FLOW-REVIEW.md. Those files describe the branch builds of that time.

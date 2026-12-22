@@ -32,6 +32,8 @@ try{
    if(phase==='auto'||caption==='Transition'||caption==='Endgame')await page.screenshot({path:path.join(out,'broadcast-'+(phase==='auto'?'auto':caption.toLowerCase())+'-'+label+'.png')});
   }
  }
+ // the pause menu names the time on the scoreboard (it read a hidden panel's clock: "0:00 left" all match)
+ assert.equal(await page.evaluate(()=>{match.phase='teleop';match.t=122.6;updateBcast();openPause();const t=$('pmNote').textContent;closePause();return t+' '+$('bcClock').textContent;}),'Teleop · 2:03 left 2:03');
  await page.evaluate(()=>{match.over=true;updateBcast();});assert.equal(await page.locator('#bcTitle').textContent(),'Singleplayer · Final');
  await page.evaluate(()=>{openPause();});await page.waitForTimeout(0);assert.doesNotMatch(await page.locator('#pauseMenu').innerText(),/practice[\s-]+match/i,'Pause terminology');
  const stats=await page.evaluate(()=>{const start=performance.now();for(let i=0;i<1000;i++)updateBcast();return {hudCallsMs:performance.now()-start,labelStats:SingleplayerLabels.stats};});

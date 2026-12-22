@@ -523,19 +523,33 @@ session should know, by area:
 - **One place for each fact.** `MECH_POSE` lists every value that moves a robot part; the contact shapes (`cadFuelPose`), room set-up
   (`netRoomGeometry`) and a remote robot's drawing (`animateComps`) read it, so a new moving part's value goes there [partpose]. `placeBot` is the only
   way a robot is put somewhere [resetrest]. `rowParts`/`rowPartsN` are the extra parts in a snapshot row (from index 34) and in a replay [replayparts].
-  `glbFetch` is the one download of a model file, with retries [loadretry]. `netSnapAge` says how old a snapshot is [stressroom].
+  `glbFetch` is the one download of a model file, with retries [loadretry]. `netSnapAge` says how old a snapshot is [stressroom]. `gfxDrop`/`gfxEmpty`
+  are the only way anything leaves the scene: they free its graphics memory once nothing else uses it, materials excepted on purpose [gfxmemory].
+  `botNum(P)` is what a robot is called where a team number goes. `gmBlocked(screen)` is the one test for what a game does not offer; a game without
+  `drills` blocks the drills and the training plan by itself [cu23rules].
+- **The frame loop survives an error**: `frame()` asks for the next frame in its `finally`, so one bad frame no longer freezes the game for good. The
+  error still reaches the console and the problem report, and `frameFault` tells the driver [frameerror].
 - **Stored fuel, nets, trench bar**: fuel presses out the nearer way, no jumps in a full hopper [hopsteady, netbar]; 9128's cage bends under the bar; nets tie
-  only to parts within 10 cm of the rim.
+  only to parts within 10 cm of the rim. The drawn net ends where the robot does (`netCover`, `netHole`) and has a cord along its edge (`netHem`).
 - **Loose fuel** leaves a crest and lands against the slope it hits (`stepFuel`, `stepAir`) [fuelbump]. Not in contacts.c: the pair passes are untouched.
 - **Steering** drags on the carpet by the weight on each wheel (from codex/swerve-ground-review) [steeringground]. The rest of that branch is superseded.
 - **Snapshot rooms with a slow host** (also what a room falls back to when a computer cannot keep up): joiners took the host's slowness for time gone by and carried
   other robots up to 0.25 s ahead, through walls. `ONL.lateMin` is subtracted (which also keeps their snapshots "fresh", so their poses keep moving
-  between frames), and predictions stop at the robot's own collision map. Largest step on a joiner's screen 40-70 cm before, 7-12 cm after (the host's own 10-13) [stressroom].
+  between frames). Predictions stop at the walls of `FMAP.sdfD` (a 0.5 m robot: on a joiner's page another driver's own map is this page's robot's), never
+  pushing out a robot the host has there, and a correction moves a drawn robot at most `NET_FIX_V`/`NET_FIX_W` faster than it drives. Largest step on a joiner's
+  screen 40-70 cm before; 9-16 cm in five runs after, two of them with snapshots up to 30 ms late [stressroom].
 - **Views**: `cutBoxes()`/`GM.cut()` name the structures a chase or free camera hides whole; the overhead camera fits the field at any window [camviews, chasecam].
   Low and Potato use normals split at 40 degree edges. Hub nets are drawn as netting.
 - **Drills** go over the bumps for a robot taller than the trench opening (`rbGates`, `calls`) [drillspots].
-- **2023** follows section 6 of FIRST's 2023 manual [cu23rules].
+- **2023** follows section 6 of FIRST's 2023 manual [cu23rules]. The claws and arms are drawn to end at the claw's back plate (`CU_BACK`).
+- **Storage**: a full browser store drops at most the three oldest replays for a new one and says so; closed databases reopen; an import on a full disk
+  ends with a message instead of waiting [storagefull].
+- **Autos** (Autos screen): `ppaSettings` plans with the robot's own numbers, and a named command of a robot whose code is not in the sim goes by its name
+  (`ppByName`). The builder deletes an auto's paths by its own list (names overlap: "My auto" and "My auto 2") [autobuilder].
+- **Ranked drills**: `newBest(key, value, dur)` checks settings and view over the whole attempt [lbview].
 - **Room server**: a request for "//" threw outside any handler and stopped the process; links per room are capped at 40 [serverroom].
+- **Leaderboard server** (`cf/worker.js`): showing a board read every driver's row each time. Indexes in the board's order (`scores_hi`, `scores_lo`,
+  `scores_all`, made on first use) and `LIMIT 50` read only what is shown [cfedge].
 - **Tests that depend on this machine's speed** (stressroom, rbroom, rbsync, crashsafe) must run with nothing else on it. rbroom runs again when its only fault is
   "cannot keep up" (the live build did that one time in three).
 

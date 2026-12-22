@@ -6,10 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 const source = fs.readFileSync(new URL('../cf/worker.js', import.meta.url), 'utf8').replace("import ADMIN_PAGE from './admin.html';", "const ADMIN_PAGE = ''; ").replace("'./auth.mjs'",JSON.stringify(new URL('../cf/auth.mjs',import.meta.url).href));
 const { default: worker } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
-const sqlite = new DatabaseSync(':memory:'), kv = new Map();
+const sqlite = new DatabaseSync(':memory:'), kv = new Map(), asked = [];
 const DB = {
   prepare(sql) {
-    let values = [];
+    let values = [];asked.push(sql);
     const statement = {
       bind(...args) { values = args; return statement; },
       async first() { return sqlite.prepare(sql).get(...values) || null; },
@@ -92,5 +92,22 @@ try {
   assert.ok(body.cancelled && body.read < huge.length, 'stop reading an oversized recording');
   assert.equal(kv.size, 1);
   assert.equal([...kv.values()][0].length, 4e6, 'the accepted recording stays intact');
-  console.log('PASS Worker edges: atomic best scores and bounded streamed bodies ERRORS []');
+
+  // boards with thousands of drivers: right order, and showing one reads the rows it shows through an index, not every
+  // driver's row (the free plan counts the rows read)
+  const add = sqlite.prepare('INSERT INTO scores (board, robot, name, lname, value, ts) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const b of ['match', 'gates', 'match2v0']) for (let i = 0; i < 3000; i++) add.run(b, b === 'match2v0' ? '5829+9995' : i % 2 ? '5829' : '9995', 'Many' + i, 'many' + i, 4 + (i * 7919 % 2500) / 10, 1e12 + i);
+  asked.length = 0;
+  for (const [b, order, who] of [['match', 'DESC', "AND robot = '5829'"], ['gates', 'ASC', "AND robot = '5829'"], ['match2v0', 'DESC', '']]) {
+    const want = sqlite.prepare(`SELECT name, value FROM scores WHERE board = ? ${who} ORDER BY value ${order}, ts LIMIT 50`).all(b).map(r => [r.name, r.value]);
+    assert.deepEqual((await board(b)).map(e => [e.name, e.value]), want, b + ': the best 50 in order');
+  }
+  assert.ok((await board('match')).find(e => e.name === 'Replay').rep, 'the recording of a top 10 run stays linked');
+  const reads = asked.filter(q => /^SELECT/.test(q) && /FROM scores/.test(q));
+  assert.equal(reads.length, 4);
+  for (const q of reads) {
+    const plan = sqlite.prepare('EXPLAIN QUERY PLAN ' + q).all(...q.match(/\?/g).map(() => 'x')).map(r => r.detail).join(' | ');
+    assert.ok(/LIMIT 50$/.test(q) && /INDEX scores_/.test(plan) && !/TEMP B-TREE/.test(plan), q + ' -> ' + plan);
+  }
+  console.log('PASS Worker edges: atomic best scores, bounded streamed bodies, bounded leaderboard reads ERRORS []');
 } finally { sqlite.close(); }
