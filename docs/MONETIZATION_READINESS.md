@@ -55,8 +55,8 @@ copy is deployed by command and is unaffected).
 What the site stores today (from `cf/auth.mjs`, `cf/worker.js`, `cf/migrations/`): sign-in provider and provider user id,
 a display name and a public username, 7-day session hashes, a hashed IP for sign-in rate limiting only; leaderboard names,
 robots and scores; replays; room directory entries (expire); community robot uploads (reviewed: they stay `pending` until
-an admin approves); event logs with leaderboard names and scores, kept 90 days. No email address, avatar or raw IP is
-stored. That is a good, small footprint.
+an admin approves); event logs with leaderboard names and scores, kept 90 days. No email address or avatar is
+stored. (Corrected 2026-12-22: a raw IP address is stored for anyone who enters a wrong owner key; see `docs/legal/README.md`.) That is a good, small footprint.
 
 Missing before money is involved:
 

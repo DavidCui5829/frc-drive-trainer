@@ -515,6 +515,14 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-22: fuel contacts in WebAssembly; privacy draft
+
+- Floor fuel contacts run in WebAssembly with the JavaScript as reference and fallback, bit for bit the same: read
+  "Fuel contacts in WebAssembly" in `docs/OPTIMIZATION_RESEARCH.md` before touching `fuelGrid`, `fuelPair`, `fuelOnFuel` or the
+  passes in `stepFuel`. Any change there goes into `pipeline/fuel_contacts/contacts.c` too, then `bash pipeline/fuel_contacts/build.sh`
+  and `node tests/fuelwasm.mjs dist`.
+- `docs/legal/`: draft privacy policy and terms, not published. Its README lists the owner's gaps and three storage fixes.
+
 ## Done 2026-12-21: release check and optimization research
 
 - Full suite on the deployed build 8a62e1798c88: 289 checks, 1 failed (netstable). netstable then failed 6 of 6 alone, on that
