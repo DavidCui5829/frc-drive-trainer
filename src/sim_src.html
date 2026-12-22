@@ -1100,7 +1100,7 @@ const GAMES={},GAME_HOOKS={
   padTakes:[],
   /* its controls where they are not REBUILT's, for the help card and the touch buttons: {say:{action:text}, pad:{action:text}
      (buttons it takes), keys:[[key,text],...] (keys of its own), touch:{action:short name}, touchExtra:[[name,function],...]} */
-  controls:null,
+  controls:false,
   /* the field: floor height (x,y), whether a robot may be on raised ground (bot), static polygons, the meshes (once) */
   height:null,terrainNear:null,statics:null,buildField:null,
   /* where the three driver stations of each wall are (y of their middles, station 1 first: the drivers' left), where the field's numbers
