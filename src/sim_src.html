@@ -4142,7 +4142,7 @@ function startPlanTask(id){const t=planTaskById(id);if(!t)return;const c=t.cfg||
   /* its own 2:15 of teleop. The phase was left as it was: after a finished match ('over') no clock rule applied and it never ended */
   if(c.match){Object.assign(match,{on:true,t0:simTime,t:135,over:false,phase:'teleop',ph:0,post:0});GAME.score={blue:0,red:0};GAME.fuel={blue:0,red:0};GAME.autoFuel={blue:0,red:0};$('b-match').setAttribute('aria-pressed','true');}
   setMode(t.mode,true);planTask=t;planTask.t0=simTime;closePlan();toast(t.name+' · '+t.goal);}
-function openPlan(){if(gmBlocked('plan'))return;buildPlan();planOpen=true;$('plan').hidden=false;}
+function openPlan(){if(gmBlocked('plan')||inRoom())return;buildPlan();planOpen=true;$('plan').hidden=false;}
 function closePlan(){planOpen=false;$('plan').hidden=true;lastT=performance.now();}
 let planOpen=false;
 function stepPlanTimer(){if(planTask&&planTask.timer&&mode===planTask.mode&&simTime-planTask.t0>=planTask.timer){PLAN_DONE[planTask.id]={at:Date.now()};savePlan();toast('Done: '+planTask.name);planTask=null;}}
@@ -6806,7 +6806,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){if(GM&&GM.
   const roomDraw=!bg&&!(ONL.role==='host'&&ONL.server)&&netRoomBeginDraw(now,dt);try{
   if(!bg&&!(ONL.role==='host'&&ONL.server)){
   if(SPLIT){for(const c of SPLIT.c){useCtx(c);syncBotMesh(player,playerMesh);}useCtx(SPLIT.c[0]);}else syncBotMesh(player,playerMesh);if(GM&&GM.draw)GM.draw();
-  defenderMesh.visible=defOn;if(defOn)syncBotMesh(defender,defenderMesh);
+  defenderMesh.visible=defOn&&!SPLIT;if(defenderMesh.visible)syncBotMesh(defender,defenderMesh);
   /* fuel moves in steps: its flight every 2 ms, its way from the hopper to the shooter every 20 ms (the robot's loop), while
      the screen draws every 16.7 ms. Where this page runs the physics, fuel is drawn where it is between those steps (8 or 9
      flight steps a frame ran it 12 % faster every third frame, and the feed stood still a frame at a time) */
@@ -6920,7 +6920,7 @@ addEventListener('resize',resize);
 function setPressed(prefix,val){document.querySelectorAll(`[id^="${prefix}-"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.id===prefix+'-'+val)));}
 /* a menu screen the game being played does not offer (its blockedScreens): says so, true when it is blocked. The training plan is made of drills */
 function gmBlocked(scr){if(!GM||!GM.blockedScreens.includes(scr==='plan'?'drills':scr))return false;toast(GM.blockedMsg||GM.title+' does not offer this. Switch the Game to 2026 REBUILT for it.',false,4000);return true;}
-function setMode(m,fromPlan){if(m!=='free'&&gmBlocked('drills'))return;   /* every drill starts here: a field without them has no stations or gates for one (2023's training plan crashed in the cycles drill) */
+function setMode(m,fromPlan){if(m!=='free'&&(gmBlocked('drills')||inRoom()))return;   /* every drill starts here: a field without them has no stations or gates for one (2023's training plan crashed in the cycles drill) */
   mode=m;setPressed('m',m);if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
   if(m==='targets')startTargets();else targetState.running=false;
   aimState=m==='aim'?(startAim(),aimState):null;snapState=m==='snaps'?(startSnaps(),snapState):null;callState=m==='calls'?(startCalls(),callState):null;
@@ -6958,10 +6958,19 @@ function camClear(ax,ay,az,bx,by,bz){const V=CAMVOX,g=V.g||camVoxBuild();if(!g)r
 function chaseFlip(){if(camMode!=='chase'&&camMode!=='onboard')return;look.chaseFront=!look.chaseFront;}
 function cycleCam(){const o=CAM_ORDER;setCam(o[(o.indexOf(camMode)+1)%o.length]);}
 function setCam(c){if(rankedView(c)&&!rankedView(camMode)){VIEW.backAt=simTime;VIEW.backAtW=performance.now();}if(!rankedView(c))VIEW.name=c;camMode=c;setPressed('c',c);if(c==='chase'){const P=player,bx=(S.alliance==='red'?1:-1)*(look.chaseFront?-1:1);camera.position.copy(fp(P.x+bx*CHASE.back,P.y,CHASE.h));}}
-function setStation(n){S.station=n;setPressed('s',n);saveS();buildSigns();}
+function setStation(n){if(inRoom(ROOM_SEAT))return;S.station=n;setPressed('s',n);saveS();buildSigns();}
 // Start button: restart everything (robots, fuel, clock, score, mechanism state, sounds, results screen)
 // online there is no robot reset (R / Start / X / pause menu): it moved every robot in the room and put the fuel back
 const netRoomOn=()=>!!(SPLIT&&SPLIT.online);
+/* The seat, the side, the field and the fuel are the room's, and a room and another game mode cannot run at once: says why, true while in a room.
+   Until 2026-12-22 the station keys put two drivers in one seat, the Singleplayer screen changed the side on this page only (its sticks then
+   drove the other way round for the host), and starting another mode left the room half alive for everybody else */
+function inRoom(why){if(!netRoomOn())return false;toast(why||'You are in room '+ONL.code+'. Leave it first to play another mode',true,3500);return true;}
+const ROOM_SEAT='Change seats on the room screen, between matches';
+/* why a setting cannot be changed now ('' when it can) */
+function setBlocked(k){if(k==='defender'&&SPLIT)return 'The defender robot plays in single player only';if(!netRoomOn())return '';
+  if(k==='alliance')return ROOM_SEAT;if(k==='field')return 'Leave the room first to change the field';if(k==='autoMode')return 'Everyone drives during AUTO in a room';
+  if(k==='fuelCount'||k==='pieces')return ONL.role!=='host'?'The host sets this for the room':match.on&&!match.over?'Change this between matches':'';return '';}
 function fullReset(){if(netRoomOn()){if(document.body.classList.contains('results-on'))hideResults();else toast('No reset in online rooms');return;}
   if(ONL.role==='client'){hideResults();return;}  // the host restarts online matches
   stopMatchAudio();if(typeof hideResults==='function')hideResults();
@@ -7022,8 +7031,9 @@ $('b-plan').onclick=()=>openPlan();$('closePlan').onclick=()=>closePlan();
 if(S._plan){delete S._plan.defender;planRestore();}   /* reloaded in the middle of a plan task */
 CAM_ORDER.forEach(c=>$('c-'+c).onclick=()=>setCam(c));
 [1,2,3].forEach(n=>$('s-'+n).onclick=()=>setStation(n));
-$('b-pieces').onclick=()=>{S.pieces=!piecesOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
-$('b-def').onclick=()=>{S.defender=!defOn;saveS();syncToggles();if(settingsOpen())buildSettings();};
+const toolSet=(k,v)=>{const why=setBlocked(k);if(why){toast(why,true,3000);return;}S[k]=v;saveS();syncToggles();if(settingsOpen())buildSettings();};
+$('b-pieces').onclick=()=>toolSet('pieces',!piecesOn);
+$('b-def').onclick=()=>toolSet('defender',!defOn);
 // Settings → Game pieces / Defender robot / Robot sounds drive the runtime switches (and the tool buttons show them)
 function syncToggles(){const wp=S.pieces!==false,wd=!!S.defender,ws=!!S.sound;
   if(piecesOn!==wp){piecesOn=wp;spawnBalls();rebuildBallMesh();}$('b-pieces').setAttribute('aria-pressed',String(piecesOn));
@@ -7070,7 +7080,7 @@ function robotNote(k){const P=ROBOTS[k]||{};if(k==='mk5n')return 'The MK5n swerv
     (P.noNet?'':` Capacity is ${S.net!==false?'with':'without'} the hopper net.`);}
 function bars(v){let h='<div class="seg">';const n=Math.round(clamp(v,0,1)*10);for(let i=0;i<10;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>';}
 function nav(scr,push){if(scr==='back'){const p=mStack.pop();scr=p||'home';push=false;}
-  if(gmBlocked(scr))return;
+  if(gmBlocked(scr)||['single','multi','drills','autos','plan'].includes(scr)&&inRoom())return;
   if(scr==='resume'){closeMenu();return;}if(scr==='settings'){openSettings();return;}if(scr==='controls'){openHelp();return;}if(scr==='plan'){closeMenu();openPlan();return;}
   if(push!==false&&mScreen!==scr)mStack.push(mScreen);mScreen=scr;document.querySelectorAll('#menu .mscr').forEach(e=>e.hidden=e.id!=='scr-'+scr);if(scr==='autos')setTimeout(ppaUi,0);if(scr==='replays')repListUi();if(scr==='news')newsUi();
   document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));$('menu').scrollTop=0;if(scr==='robots'){robSel=rkey();pvLoadAll();}if(scr==='online'||scr==='single'){$(scr==='online'?'onStartSlot':'spStartSlot').appendChild($('startPicker'));if(scr==='online'){pvLoadAll();if(!netLive()){roomsUi();roomsFetch();}if(typeof netUi==='function')setTimeout(netUi,0);}setTimeout(drawStart,0);}if(scr==='multi')pvLoadAll();if(scr==='leader'){LB.robot=S.robot||'all';lbLoad();}if(window.riNav)riNav(scr);syncMenu();}
@@ -7105,7 +7115,8 @@ function syncMenu(){const k=rkey(),I=RINFO[k];
   drawStart();}
 function openMenu(){planLeave();if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;menuOpen=true;$('menu').hidden=false;document.body.classList.add('menu-on');if(planOpen)closePlan();nav('home',false);mStack.length=0;}
 function closeMenu(){if(!menuOpen)return;menuOpen=false;menuStarted=true;rotHold=0;$('menu').hidden=true;document.body.classList.remove('menu-on');closeSettings();document.querySelectorAll('#menu .gpf').forEach(e=>e.classList.remove('gpf'));lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
-function startFromMenu(m){if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
+function startFromMenu(m){if(inRoom())return;if(ONL.pend)netLeave(true);   /* a connection still being made would take the game over later */
+  if(helpOpen)closeHelp();if(pmOpen)closePause();paused=false;$('pausedTag').hidden=true;endSplit();if(match.on)$('b-match').click();if(mode!=='free')setMode('free');if(m==='match')$('b-match').click();else{spawnPlayer();if(hasMech())resetMech();}closeMenu();if(!(navigator.webdriver&&!window.__cdownTest))cdownStart();}   // automated tests skip it unless they test it
 // spatial navigation for controller / arrow keys: move to the nearest visible control in that direction
 function mFocusables(){const sc=$('scr-'+mScreen);return [...sc.querySelectorAll('button,.rtile')].filter(b=>!b.hidden&&b.offsetParent!==null);}
 function mMove(dx,dy){const L=mFocusables();if(!L.length)return;let cur=L.find(b=>b.classList.contains('gpf'))||document.activeElement;
@@ -7128,7 +7139,7 @@ function menuKey(e,k){if(k==='h'){openHelp();return;}
 // wiring
 document.querySelectorAll('#menu [data-nav]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nav)));
 document.querySelectorAll('#homeList .mitem').forEach((b,i)=>b.addEventListener('mouseenter',()=>{const L=[...document.querySelectorAll('#homeList .mitem')].filter(x=>!x.hidden);homeSel(L.indexOf(b));}));
-document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
+document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{if(inRoom(ROOM_SEAT))return;const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
 document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b.dataset.m;saveS();syncMenu();});
 /* the game switch (the Practice screen's Field card): 2026 REBUILT and every registered game. The field is set up as the
    page loads, so switching saves the choice and reloads; each game remembers the robot last driven in it (S.robotBy) */
@@ -7150,7 +7161,7 @@ if(GM){
 document.querySelectorAll('#spSt [data-st]').forEach(b=>b.onclick=()=>{setStation(+b.dataset.st);syncMenu();});
 document.querySelectorAll('#spView [data-cam]').forEach(b=>b.onclick=()=>{setCam(b.dataset.cam);syncMenu();});
 $('spGo').onclick=()=>startFromMenu(S.spMode||'match');
-$('rGo').onclick=()=>{if(robSel===rkey()){nav('single');return;}$('rGo').textContent='Loading…';swapRobot(robSel,()=>nav('single'));};
+$('rGo').onclick=()=>{const next=()=>nav(netRoomOn()?'online':'single');if(robSel===rkey()){next();return;}$('rGo').textContent='Loading…';swapRobot(robSel,next);};
 /* change the player's robot in place (no reload): the menu previews already load every roster model, so this swaps the
    model, footprint, collision map and mechanism state and keeps the field, fuel and match as they are. Online the robot
    is part of your seat in the room, which still goes through the room (rejoin / reopen). */
@@ -7290,8 +7301,11 @@ function openHelp(){helpAbout();helpOpen=true;$('help').hidden=false;document.bo
 function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){S.keys=null;delete S.padKeys;padRebind=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();padHelp();toast('Controls reset');return;}
-  let tab=null;const ks=[];for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab===setTab&&f.k&&f.k[0]!=='_'&&!['robot','field','team','alliance','driverName'].includes(f.k))ks.push(f.k);}  // never your name or seat
-  for(const k of ks)S[k]=DEFAULTS[k];if(setTab==='robot'){const P=ROBOTS[S.robot];if(P){S.mass=P.mass;S.moi=P.moi;}}saveS();applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
+  /* each one through setVal, so the game takes it as it does a change by hand (the panels, the volume, the game pieces and the defender kept their old
+     state behind the new value on the screen). Never your name, seat, robot or field, and nothing the room or splitscreen holds */
+  let tab=null;for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab!==setTab||!f.k||f.k[0]==='_'||['robot','field','team','alliance','driverName'].includes(f.k)||setBlocked(f.k))continue;
+    const v=f.k==='mass'?RP.mass:DEFAULTS[f.k];if(S[f.k]!==v)setVal(f,v);}
+  if(setTab==='robot'){S.moi=RP.moi;saveS();}applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
 addEventListener('gamepadconnected',e=>toast('Controller connected'));
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
 function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
@@ -7301,7 +7315,7 @@ $('lbFix').onclick=()=>{const why=lbWhyNot();if(!why){toast('Your settings alrea
 
 const SCHEMA=[
   {g:'Robot & field',tab:'general'},
-  {k:'robot',l:'Robot',t:'select',o:[['5829','5829 · dumper, slapdown intake'],['9995','9995 · turret shooter, rack intake'],['mk5n','MK5n drive base only']],rebuild:9,hint:'All three drive on your MK5n swerve (TunerConstants).'},
+  {k:'robot',l:'Robot',t:'select',get o(){return ROSTER.map(k=>[k,RINFO[k].num+' · '+RINFO[k].name]);},hint:'The Robots screen shows what each one can do.'},
   {k:'field',l:'Field',t:'select',o:[...Object.values(GAMES).sort((a,b)=>b.main-a.main).map(g=>[g.id,g.title+(g.field?' (official CAD)':'')]),['practice','Generic practice field']],rebuild:9},
   {k:'driverName',l:'Driver name',t:'text',max:20,hint:'Shown on the leaderboard.'},
   {k:'team',l:'Team number',t:'text',rebuild:1},
@@ -7348,11 +7362,11 @@ const SCHEMA=[
   {k:'_padkeys',t:'padkeys'},
 ];
 let setTab='general',rebindA=null;
-const TAB_NOTE={general:'Robot, field and match options. Changing the robot or field reloads the sim.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
+const TAB_NOTE={general:'Robot, field and match options. Changing the field reloads the page.',display:'Graphics quality: Auto picks a level from your frame rate.',robot:'Drivetrain values from TunerConstants.java and the team robot code.',
   keyboard:'Click a key, then press the new key. Esc cancels. Arrows and J / L also turn unless you bind them.',controller:'Plug in a controller, or press a button on one, to use it.'};
 function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGamepads?navigator.getGamepads():[]))if(p&&p.connected&&!o.some(x=>x[0]===p.id))o.push([p.id,p.id.replace(/\s*\(.*$/,'').slice(0,40)||'Controller '+p.index]);}catch(e){}
   if(S.padSel&&S.padSel!=='auto'&&!o.some(x=>x[0]===S.padSel))o.push([S.padSel,S.padSel.replace(/\s*\(.*$/,'').slice(0,40)+' (unplugged)']);return o;}
-function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
+function setVal(f,v){const why=setBlocked(f.k);if(why){toast(why,true,3000);setTimeout(buildSettings,0);return;}if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
   if(f.k==='rotAxis')v=parseInt(v,10);if(f.k==='fpsCap')v=+v||0;S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
   if(f.rebuild===2){rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
@@ -7366,7 +7380,7 @@ function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&O
   if(f.rebuild===15)refreshRobotShadows();
   if(f.rebuild===17)applyHud();
   if(f.rebuild===16){QUAL.lock=false;QUAL.good=QUAL.bad=0;gfxApply(gfxStart());buildSettings();}
-  if(f.rebuild===9){if(f.k==='robot'&&ROBOTS[v]){if(RP!==ROBOTS[v])swapRobot(v);return;}saveS();setTimeout(()=>location.reload(),60);}}
+  if(f.rebuild===9){saveS();setTimeout(()=>location.reload(),60);}}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function rangeTxt(f,v){return f.off&&+v===0?'Off':fmtV(f,v);}
 function buildSettings(){if(typeof lbFixState==='function')setTimeout(lbFixState,0);
@@ -7541,7 +7555,7 @@ function splitEach(fn){for(const c of SPLIT.c){useCtx(c);fn(c);}useCtx(SPLIT.c[0
 function splitReset(){splitEach(()=>{spawnPlayer();if(hasMech())resetMech();hopClear();battery.Isum=0;});spawnBalls();rebuildBallMesh();}
 /* while player 2's robot is still loading the start waits on this screen: going back or starting something else drops it (it used to
    start on its own later), and after a minute it says so instead of trying forever (2026-12-22) */
-function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==startSplit.id)return;const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
+function startSplit(m,tries=0,id=startSplit.id=(startSplit.id||0)+1){if(id!==startSplit.id||inRoom())return;if(ONL.pend)netLeave(true);const p2=S.p2||{},k=ROBOTS[p2.robot]?p2.robot:'9995',P=ROBOTS[k];
   pvLoad(k);const model=robotUsesCad(P)?(CAD||PV.cad):(P.model===RP.model&&ROBOT3D)||PV.models[P.model];
   if((CADF&&!FMAP.ready)||!MODS3D||!model){if(tries>150){toast('Player 2\'s robot did not load. Check the connection and try again.',true,6000);return;}if(tries%6===0)toast('Loading player 2 robot…');
     const at=menuOpen&&mScreen;setTimeout(()=>{if((menuOpen&&mScreen)===at)startSplit(m,tries+1,id);},400);return;}

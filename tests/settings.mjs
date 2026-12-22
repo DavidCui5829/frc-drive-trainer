@@ -34,5 +34,17 @@ await page.keyboard.down('w');await page.evaluate(()=>{for(let k=0;k<40;k++)poll
 await page.evaluate(()=>openSettings('keyboard'));await page.click('#defaults');R.reset=await page.evaluate(()=>kbCode('fwd')==='KeyW'&&S.rumbleStr===50&&!S.padFlip);
 // Esc closes
 await page.keyboard.press('Escape');R.esc=await page.evaluate(()=>!settingsOpen());
+// Reset to defaults reaches the game, not only the list (2026-12-22: the panels, the game pieces and the defender kept their old state behind it)
+await page.evaluate(()=>{startFromMenu('free');const F=k=>SCHEMA.find(f=>f.k===k);setVal(F('hud'),'full');setVal(F('pieces'),false);setVal(F('defender'),true);setVal(F('volume'),20);setVal(F('mass'),40);});
+R.changed=await page.evaluate(()=>!document.body.classList.contains('no-tools')&&!piecesOn&&defOn&&S.mass===40);
+for(const t of ['general','display','robot'])await page.evaluate(t=>{openSettings(t);$('defaults').click();},t);
+R.back=await page.evaluate(()=>document.body.classList.contains('no-tools')&&document.body.classList.contains('no-tele')&&piecesOn&&!defOn&&S.volume===80&&S.hud==='minimal'&&S.mass===RP.mass&&player.m>=RP.mass);
+// the robot list is the game's, with the robot being driven shown (it named 5829 for every robot but three)
+R.robots=await page.evaluate(()=>{const o=SCHEMA.find(f=>f.k==='robot').o;return o.map(x=>x[0]).join()===ROSTER.join()&&o.some(x=>x[0]==='blocker');});
+await page.evaluate(()=>{closeSettings();setVal(SCHEMA.find(f=>f.k==='robot'),'9995');});await page.waitForFunction(()=>RP.key==='9995',null,{timeout:60000});await page.evaluate(()=>openSettings('general'));
+R.shown=await page.evaluate(()=>$('f-robot').querySelector('span').textContent.startsWith('9995 ·'));
+// the defender is a singleplayer robot: in splitscreen it stood on the field, drawn but not there
+await page.evaluate(()=>{closeSettings();startSplit('free');});await page.waitForFunction(()=>SPLIT&&SPLIT.c.length===2,null,{timeout:60000});await page.evaluate(()=>$('b-def').click());await page.waitForTimeout(400);
+R.split=await page.evaluate(()=>!defOn&&!defenderMesh.visible&&/single player/.test($('toast').textContent));
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
 const ok=Object.values(R).every(Boolean)&&!errs.length;console.log(ok?'PASS':'FAIL');await browser.close();process.exit(ok?0:1);
