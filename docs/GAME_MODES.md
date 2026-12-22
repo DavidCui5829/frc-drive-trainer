@@ -86,7 +86,7 @@ name it does not know (a typo would otherwise be ignored silently).
 | `fuel`, `preload` | robots | the core's fuel/ball engine (intakes, hoppers, shooters) is on; pieces each robot starts a match with |
 | `goal(piece, hub)`, `phase()`, `humanFeed(al)`, `fuelStep(dt)` | fuel engine | a piece went in a hub; which hubs are live; the human player's pieces a robot takes; rules inside each fuel step |
 | `corral(piece)`, `outOfZone(bot)`, `guarded()` | rules | a piece off the field the game takes; a shot from outside the allowed zone; an element robots must not touch now |
-| `assist(bot, vx, vy, w)`, `gates()`, `drills` | driving, drills | a driving help; drill gates; drill spots and coach calls on the game's field |
+| `assist(bot, vx, vy, w)`, `gates()`, `drills` | driving, drills | a driving help; drill gates (give the list a `key` that changes when another robot needs another course, e.g. one too tall for a trench); drill spots and coach calls on the game's field (`calls(list)` may swap calls this robot cannot carry out) |
 | `state()`, `netState()`, `netApply(v)`, `netWarm()` | online, rollback | the game's mutable state objects; the small value each host snapshot carries; applying it; tables every page in a room builds before it starts |
 | `lights(now)`, `lightMode(al)`, `frame(now)`, `broadcast` | arena | hub lights; a hub's light pattern; once per drawn frame; the broadcast scoreboard in free drive |
 

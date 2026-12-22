@@ -1102,7 +1102,7 @@ const GAMES={},GAME_HOOKS={
   height:null,terrainNear:null,statics:null,buildField:null,
   /* where the three driver stations of each wall are (y of their middles, station 1 first: the drivers' left), where the field's numbers
      (layout) do not say: {blue:[y,y,y],red:[y,y,y]}. The driver station view and the team signs use it */
-  stations:null,
+  stations:false,
   /* the chase and free cameras: cut() -> the structures left out of the picture when they hide the robot, as boxes
      [x0,x1,y0,y1,z0,z1,name] (cutBoxes); wallClear: over this height nothing stands against the alliance walls (0: 1.4 m) */
   cut:null,wallClear:0,
@@ -1774,7 +1774,7 @@ const boundary=FM!=='practice'?[[0,0],[L,0],[L,W],[0,W]]:[[FIELD.cx,0],[L-FIELD.
 const boundaryEdges=boundary.map((p,i)=>{const q=boundary[(i+1)%boundary.length];const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);return {p,q,nx:-dy/l,ny:dx/l,len:l};});
 function hexPts(cx,cy,R){const pts=[];for(let k=0;k<6;k++){const a=TAU/12+k*TAU/6;pts.push([cx+R*Math.cos(a),cy+R*Math.sin(a)]);}return pts;}
 function boxPts(cx,cy,lx,ly,ang){const c=Math.cos(ang),s=Math.sin(ang),hx=lx/2,hy=ly/2;return [[-hx,-hy],[hx,-hy],[hx,hy],[-hx,hy]].map(([x,y])=>[cx+x*c-y*s,cy+x*s+y*c]);}
-const HEX_R=0.85, HEX_AP=HEX_R*Math.cos(Math.PI/6);
+const HEX_R=0.85, HEX_AP=HEX_R*Math.cos(Math.PI/6),HUB_NEAR=HEX_R+0.45;   /* the practice field's hubs are solid: a piece this close to one's middle counts as brought to it */
 const HUBS=GM&&GM.layout?FL.hubs:[{x:4.5,y:W/2,alliance:'blue'},{x:L-4.5,y:W/2,alliance:'red'}];
 const STAGE_C={x:L/2,y:W/2}, STAGE_LEGS=[0,1,2].map(k=>{const a=k*TAU/3;return {x:STAGE_C.x+1.35*Math.cos(a),y:STAGE_C.y+1.35*Math.sin(a),r:0.11};});
 const TRENCH={x0:L/2-2.0,x1:L/2+2.0,gap:1.30,t:0.08};
@@ -1792,8 +1792,10 @@ function buildStatic(){
 /* gates lap (blue perspective; mirrored for red) */
 function gate(x,y,deg,w,virtual){const a=deg*Math.PI/180,nx=-Math.sin(a),ny=Math.cos(a);return {c:[x,y],dir:[Math.cos(a),Math.sin(a)],a:[x+nx*w/2,y+ny*w/2],b:[x-nx*w/2,y-ny*w/2],virtual:!!virtual,w};}
 const GATES_BLUE=[gate(2.6,2.3,0,1.5),gate(4.5,1.75,0,1.4),gate(L/2,TRENCH.gap/2,0,TRENCH.gap,true),gate(L-4.5,1.75,0,1.4),gate(L-2.0,W/2,90,1.5),gate(L-4.5,W-1.75,180,1.4),gate(L/2,W-TRENCH.gap/2,180,TRENCH.gap,true),gate(4.5,W-1.75,180,1.4),gate(2.2,W/2,270,1.5)];
-if(GM&&GM.gates)GATES_BLUE.splice(0,GATES_BLUE.length,...GM.gates());   /* the game's own drill gates */
 let GATES=GATES_BLUE;
+/* the gate course for this alliance and robot: a game's own gates() may lead a robot that does not fit under its trenches another
+   way (its list carries a key: which course it is) */
+function setGates(){const G=GM&&GM.gates?GM.gates():GATES_BLUE;GATES=S.alliance==='red'?G.map(mirrorGate):G.slice();GATES.key=G.key;}
 function mirrorGate(g){const m=p=>[L-p[0],W-p[1]];return {c:m(g.c),dir:[-g.dir[0],-g.dir[1]],a:m(g.a),b:m(g.b),virtual:g.virtual,w:g.w};}
 
 /* ---------------- physics: robot ---------------- */
@@ -3901,6 +3903,7 @@ function spawnBalls(){
     if(Math.abs(x-player.x)<1.2&&Math.abs(y-player.y)<1.2)continue;
     let ok=true;
     for(const p of staticPolys)if(polyContainsDepth(p,x,y)||nearPoly(p,x,y,0.2)){ok=false;break;}
+    for(const h of HUBS)if(Math.hypot(x-h.x,y-h.y)<HUB_NEAR+0.1)ok=false;   /* none starts where it already counts (countPiecesInZone) */
     for(const c of staticCircles)if(Math.hypot(x-c.x,y-c.y)<c.r+0.25)ok=false;
     if(y<TRENCH.gap+0.15&&x>TRENCH.x0-0.3&&x<TRENCH.x1+0.3&&simRandom()<0.5)ok=false;
     for(const o of balls)if(Math.hypot(x-o.x,y-o.y)<0.2)ok=false;
@@ -3967,6 +3970,8 @@ let prevPos=null;
 function segCross(p1,p2,a,b){const d=(x1,y1,x2,y2,x3,y3)=>(x2-x1)*(y3-y1)-(y2-y1)*(x3-x1);const d1=d(a[0],a[1],b[0],b[1],p1[0],p1[1]),d2=d(a[0],a[1],b[0],b[1],p2[0],p2[1]),d3=d(p1[0],p1[1],p2[0],p2[1],a[0],a[1]),d4=d(p1[0],p1[1],p2[0],p2[1],b[0],b[1]);return d1*d2<0&&d3*d4<0;}
 function stepGates(dt){
   const G=gateState;
+  /* another robot, or an import whose height has only now been measured: the course that fits it (never during a lap) */
+  if(!G.running&&GM&&GM.gates&&(G.chk=(G.chk||0)+dt)>0.5){G.chk=0;if(GM.gates().key!==GATES.key){setGates();buildStatic();buildGateVisuals();G.i=0;}}
   if(G.running)G.t+=dt;
   const cur=[player.x,player.y];
   if(prevPos){const g=GATES[G.i];if(g&&segCross(prevPos,cur,g.a,g.b)){const mvx=cur[0]-prevPos[0],mvy=cur[1]-prevPos[1];if(mvx*g.dir[0]+mvy*g.dir[1]>0){
@@ -4043,7 +4048,7 @@ function callMet(c){const hub=ownHub();
   if(c.id==='far')return ax(player.x)>L-5;return false;}
 function stepCalls(dt){const Q=callState;if(!Q||Q.done)return;
   if(!Q.cur){Q.wait-=dt;if(Q.wait>0)return;
-    const opts=CALLS.filter(c=>{if(c.id==='stop')return spd()>1.2;const tmp={...c,th0:player.th};return !callMet(tmp);});if(!opts.length)return;const c={...opts[(Math.random()*opts.length)|0],th0:player.th,t:0,rt:null,s0:{lx:stick.lx,ly:stick.ly,rx:stick.rx}};Q.cur=c;coachSay(c.say,c.txt);return;}
+    const opts=(GD&&GD.calls?GD.calls(CALLS):CALLS).filter(c=>{if(c.id==='stop')return spd()>1.2;const tmp={...c,th0:player.th};return !callMet(tmp);});if(!opts.length)return;const c={...opts[(Math.random()*opts.length)|0],th0:player.th,t:0,rt:null,s0:{lx:stick.lx,ly:stick.ly,rx:stick.rx}};Q.cur=c;coachSay(c.say,c.txt);return;}
   const c=Q.cur;c.t+=dt;if(c.rt===null&&Math.hypot(stick.lx-c.s0.lx,stick.ly-c.s0.ly,stick.rx-c.s0.rx)>0.35)c.rt=c.t;
   if(callMet(c)){Q.res.push({id:c.id,t:c.t,rt:c.rt===null?c.t:c.rt});Q.cur=null;Q.i++;Q.wait=1.2+Math.random()*1.8;playDing();}
   else if(c.t>9){Q.miss++;Q.res.push({id:c.id,t:9,rt:c.rt===null?9:c.rt,miss:true});Q.cur=null;Q.i++;Q.wait=1.5;blip(180,0.3,0.12,'sawtooth');}
@@ -5620,23 +5625,28 @@ for(const g of [...Object.values(dsGroups),arena])g.traverse(o=>{if(o.isMesh)cut
 // The field model carries no normals, so it was drawn flat-shaded: round tube (tower uprights and rungs, guardrail
 // posts) showed every facet like a square bar, and the many small flat facets glinted as specks of light. Normals are
 // computed once here, smooth across bends under 40 degrees and sharp at real edges (boxes stay crisp).
-function fieldNormals(o){const g=o.geometry,P=g.attributes.position,I=g.index;if(!P||!I||!window.RobotCAD)return false;
-  const A=P.array,q=P.normalized?(A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1):1,V=new Float32Array(P.count*3);
+function splitNormals(g){const P=g.attributes.position,I=g.index;if(!P||!I||!window.RobotCAD)return null;
+  const q=deqOf(P),V=new Float32Array(P.count*3);
   for(let i=0;i<P.count;i++){V[i*3]=P.getX(i)/q;V[i*3+1]=P.getY(i)/q;V[i*3+2]=P.getZ(i)/q;}
-  const r=RobotCAD.creaseNormals(V,I.array,40);
-  // only meshes that are mostly round (tube, poles): flat surfaces (carpet, walls, panels) keep the flat shading they had,
-  // which kept their look exactly (smoothing them washed the whole view out)
-  {let curved=0,tot=0;const ix=I.array;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vy=V[c+1]-V[a+1],vz=V[c+2]-V[a+2];
-    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const ar=Math.hypot(nx,ny,nz);if(ar<1e-12)continue;nx/=ar;ny/=ar;nz/=ar;tot+=ar;
-    for(let k=0;k<3;k++){const j=r.ix[t+k]*3;if(r.N[j]*nx+r.N[j+1]*ny+r.N[j+2]*nz<0.996){curved+=ar;break;}}}
-   if(!tot||curved<tot*0.3)return false;}
-  const n=new THREE.BufferGeometry();n.setAttribute('position',new THREE.BufferAttribute(r.V,3));n.setAttribute('normal',new THREE.BufferAttribute(r.N,3));
+  const r=RobotCAD.creaseNormals(V,I.array,40),n=new THREE.BufferGeometry();n.setAttribute('position',new THREE.BufferAttribute(r.V,3));n.setAttribute('normal',new THREE.BufferAttribute(r.N,3));
   // keep every other attribute (texture coordinates, colours): each new vertex copies the one it was split from. Dropping
   // them left the carpet and textured parts untextured and washed out
   const src=new Uint32Array(r.V.length/3);for(let i=0;i<r.ix.length;i++)src[r.ix[i]]=I.array[i];
   for(const k in g.attributes){if(k==='position'||k==='normal')continue;const a=g.attributes[k],sz=a.itemSize,out=new a.array.constructor(src.length*sz);
     for(let i=0;i<src.length;i++)for(let c=0;c<sz;c++)out[i*sz+c]=a.array[src[i]*sz+c];n.setAttribute(k,new THREE.BufferAttribute(out,sz,a.normalized));}
-  n.setIndex(new THREE.BufferAttribute(r.V.length/3<65536?Uint16Array.from(r.ix):r.ix,1));g.dispose();o.geometry=n;return true;}
+  n.setIndex(new THREE.BufferAttribute(r.V.length/3<65536?Uint16Array.from(r.ix):r.ix,1));for(const G of g.groups)n.addGroup(G.start,G.count,G.materialIndex);
+  // how much of its area is round (its normals lean from the faces')
+  let curved=0,tot=0;const ix=I.array;for(let t=0;t<ix.length;t+=3){const a=ix[t]*3,b=ix[t+1]*3,c=ix[t+2]*3,ux=V[b]-V[a],uy=V[b+1]-V[a+1],uz=V[b+2]-V[a+2],vx=V[c]-V[a],vy=V[c+1]-V[a+1],vz=V[c+2]-V[a+2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const ar=Math.hypot(nx,ny,nz);if(ar<1e-12)continue;nx/=ar;ny/=ar;nz/=ar;tot+=ar;
+    for(let k=0;k<3;k++){const j=r.ix[t+k]*3;if(r.N[j]*nx+r.N[j+1]*ny+r.N[j+2]*nz<0.996){curved+=ar;break;}}}
+  return {geo:n,round:tot>0&&curved>=tot*0.3};}
+/* the simple shading (Low, Potato) lights per corner from stored normals. Averaged over every face that meets there, a thin plate's top and
+   bottom cancelled out and it was black (the floor strip, the hubs' base plates, 2026-12-22): split at sharp edges like the rest */
+function flatNormals(o){const g=o.geometry,r=splitNormals(g);if(!r){if(!g.attributes.normal)g.computeVertexNormals();return;}g.dispose();o.geometry=r.geo;}
+function fieldNormals(o){const r=splitNormals(o.geometry);if(!r)return false;
+  // only meshes that are mostly round (tube, poles): flat surfaces (carpet, walls, panels) keep the flat shading they had,
+  // which kept their look exactly (smoothing them washed the whole view out); the simple shading needs their split normals
+  if(r.round||!pbrOn()){o.geometry.dispose();o.geometry=r.geo;}return r.round;}
 /* the field the owner gave is drawn as it was: its own physically based shader, its CAD faces flat-shaded (sharp edges), the
    arena's light in its Lexan and metal. Only the robots and fuel use the simple shading: lit per vertex, the field's flat
    CAD faces needed smoothed normals that rounded every edge (the trench and towers looked melted). */
@@ -5656,7 +5666,7 @@ function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.mat
 /* Graphics: Low (fastest) draws these with the simple shading too; Auto and High with this one (switched live, pbrSync) */
 const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>PBR_STATE!==false;   // decided once a frame (pbrSync) from the main player's setting, not whichever driver's context is current
 function pbrSync(){const M=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c&&SPLIT.c[0]&&typeof CUR!=='undefined'&&CUR!==SPLIT.c[0]?SPLIT.c[0].S:S,on=(M&&M.quality)!=='low';   /* Low and Potato graphics: simple shading */if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}
-  if(!on)scene.traverse(o=>{const g=o.isMesh&&o.userData.fieldPBR&&o.geometry;if(g&&!g.attributes.normal&&g.attributes.position)g.computeVertexNormals();});}   /* the simple shading lights per vertex from stored normals: the field's flat CAD meshes have none (black without) */   // the simple shader cannot take an environment map
+  if(!on)scene.traverse(o=>{const g=o.isMesh&&o.userData.fieldPBR&&o.geometry;if(g&&!g.attributes.normal&&g.attributes.position)flatNormals(o);});}   /* the simple shading lights per vertex from stored normals: the field's flat CAD meshes have none (black without) */   // the simple shader cannot take an environment map
 function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);PBR_MATS.push(m);
   const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
   const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
@@ -6556,7 +6566,7 @@ function updateHud(now){pinHud();
   hudTxt('teamName',(RP&&RP.team)||S.team||'5829');
   hudCss(document.querySelector('#score .side.l'),'background',S.alliance==='red'?'var(--red)':'var(--blue)');
   if(match.on){hudTxt('clock',fmtClock(match.t));}
-  if(mode==='free'){if(!match.on)hudTxt('clock','0:00');{const ph=gmPhase();hudTxt('modeLbl',match.on?(match.over?'Match over':GM&&GM.phaseLabel?GM.phaseLabel():(GM&&GM.phase&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive');hudCss($('modeLbl'),'color',match.on&&!match.over&&GM&&GM.phase?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'');}if(FUEL){hudTxt('scoreL',String(GAME.score[ownAl()]));hudTxt('scoreR',hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']));hudTxt('scoreRLbl',hasMech()?'fuel in robot':'other alliance');}else{hudTxt('scoreL',balls.length?String(countPiecesInZone()):'0');hudTxt('scoreR','—');hudTxt('scoreRLbl',balls.length?'pieces in hubs':'');}}
+  if(mode==='free'){if(!match.on)hudTxt('clock','0:00');{const ph=gmPhase();hudTxt('modeLbl',match.on?(match.over?'Match over':GM&&GM.phaseLabel?GM.phaseLabel():(GM&&GM.phase&&ph.label?ph.label+' · hub '+(ph.active[ownAl()]?'LIVE':'off')+' '+Math.ceil(ph.left)+'s':'Teleop')):'Free drive');hudCss($('modeLbl'),'color',match.on&&!match.over&&GM&&GM.phase?(ph.active[ownAl()]?'#34d399':'#ff8a8a'):'');}if(FUEL){hudTxt('scoreL',String(GAME.score[ownAl()]));hudTxt('scoreR',hasMech()?String(RS.held):String(GAME.score[ownAl()==='blue'?'red':'blue']));hudTxt('scoreRLbl',hasMech()?'fuel in robot':'other alliance');}else{hudTxt('scoreL',balls.length?String(countPiecesInZone()):'0');hudTxt('scoreR','—');hudTxt('scoreRLbl',balls.length?'pieces at the hubs':'');}}
   else if(mode==='targets'){const T=targetState;if(!match.on)hudTxt('clock',fmtClock(T.t,true));hudTxt('modeLbl','Target drill');hudTxt('scoreL',T.i+'/'+(T.list.length||10));hudTxt('scoreR',BEST.targets!==null?BEST.targets.toFixed(2):'—');hudTxt('scoreRLbl','Best s/tgt');}
   else if(mode==='aim'){const A=aimState;if(!match.on)hudTxt('clock',fmtClock(A.t,true));hudTxt('modeLbl','Aim on the move');hudTxt('scoreL',A.i+'/16');hudTxt('scoreR',A.moveT>0?(100*A.aimT/A.moveT).toFixed(0)+'%':'—');hudTxt('scoreRLbl','aimed');}
   else if(mode==='snaps'){const N=snapState;if(!match.on)hudTxt('clock',fmtClock(N.tt,true));hudTxt('modeLbl','Heading snaps');hudTxt('scoreL',N.i+'/12');hudTxt('scoreR',BEST.snaps!=null?BEST.snaps.toFixed(2):'—');hudTxt('scoreRLbl','Best s/snap');}
@@ -6566,7 +6576,7 @@ function updateHud(now){pinHud();
   }
   if(HUDV.drill)drawDrill();
 }
-function countPiecesInZone(){if(FUEL)return GAME.score[ownAl()];let n=0;for(const o of balls)for(const h of HUBS)if(Math.hypot(o.x-h.x,o.y-h.y)<HEX_R+0.45)n++;return n;}
+function countPiecesInZone(){if(FUEL)return GAME.score[ownAl()];let n=0;for(const o of balls)for(const h of HUBS)if(Math.hypot(o.x-h.x,o.y-h.y)<HUB_NEAR)n++;return n;}
 let BCK='';
 function updateBcast(){const on=!!(GM&&GM.broadcast)&&mode==='free';document.body.classList.toggle('bc-on',on);if(!on)return;{const h=Math.round($('bcast').getBoundingClientRect().height);if(h&&h!==updateBcast.h){updateBcast.h=h;document.body.style.setProperty('--bch',h+'px');}}
   const ph=gmPhase(),t=match.on?(match.phase==='post'||match.over?0:Math.max(0,match.t)):0,me=String((RP&&RP.team)||S.team||'5829');
@@ -6580,7 +6590,7 @@ function fmtClock(t,dec){if(dec)return t<60?t.toFixed(2):Math.floor(t/60)+':'+(t
 
 function drawDrill(){
   const el=$('drill');let h='';
-  if(mode==='free'){h=GM&&GM.infoHTML?GM.infoHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces into the hubs, thread the trenches, work the stage legs.</p><div class="rows"><span>Top speed</span><span>${vMax(player).toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
+  if(mode==='free'){h=GM&&GM.infoHTML?GM.infoHTML():`<h2>Free drive</h2><p>Drive anywhere. Push game pieces up to the hubs, thread the tunnels, work around the truss.</p><div class="rows"><span>Top speed</span><span>${vMax(player).toFixed(2)} m/s</span><span>Max rotation</span><span>${S.maxRot.toFixed(2)} rot/s</span><span>Deadband</span><span>${S.deadband}%</span><span>Steer feedback</span><span>${S.pro?'1 kHz (Pro)':'100 Hz (RemoteCANcoder)'}</span></div>`;}
   else if(mode==='targets'){const T=targetState,tg=T.list[T.i],tol=tolerance();
     if(T.done)h=`<h2>Target drill</h2><p>Finished 10 targets.</p><div class="big">${(T.t/10).toFixed(2)} s</div><p>average per target · total ${T.t.toFixed(1)} s</p><div class="btnrow"><button class="btn solid pe" id="again">Run again</button></div>`;
     else h=`<h2>Target ${T.i+1} of 10</h2><p>${tg?tg.label:''}. Park inside the yellow outline, facing the arrow, and hold still.</p><div class="rows"><span>Distance</span><span>${T.dp!==undefined?T.dp.toFixed(2):'—'} m <em class="chip ${T.dp<tol.p?'ok':''}">${(tol.p*100).toFixed(0)} cm</em></span><span>Angle</span><span>${T.da!==undefined?T.da.toFixed(1):'—'}° <em class="chip ${T.da<tol.a?'ok':''}">${tol.a}°</em></span><span>Splits</span><span>${T.splits.slice(-4).map(x=>x.toFixed(1)).join(' · ')||'—'}</span></div><div class="btnrow"><button class="btn line pe" id="again">Restart</button></div>`;}
@@ -6805,7 +6815,7 @@ addEventListener('resize',resize);
 
 /* ---------------- UI wiring ---------------- */
 function setPressed(prefix,val){document.querySelectorAll(`[id^="${prefix}-"]`).forEach(b=>b.setAttribute('aria-pressed',String(b.id===prefix+'-'+val)));}
-function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planLeave();buildStatic();buildGateVisuals();prevPos=null;
+function setMode(m,fromPlan){mode=m;setPressed('m',m);if(!fromPlan)planLeave();if(m==='gates')setGates();buildStatic();buildGateVisuals();prevPos=null;
   if(m==='targets')startTargets();else targetState.running=false;
   aimState=m==='aim'?(startAim(),aimState):null;snapState=m==='snaps'?(startSnaps(),snapState):null;callState=m==='calls'?(startCalls(),callState):null;
   cycleState=null;
@@ -7006,7 +7016,7 @@ function menuKey(e,k){if(k==='h'){openHelp();return;}
 // wiring
 document.querySelectorAll('#menu [data-nav]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nav)));
 document.querySelectorAll('#homeList .mitem').forEach((b,i)=>b.addEventListener('mouseenter',()=>{const L=[...document.querySelectorAll('#homeList .mitem')].filter(x=>!x.hidden);homeSel(L.indexOf(b));}));
-document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
+document.querySelectorAll('#spAll button').forEach(b=>b.onclick=()=>{const v=b.dataset.al;if((S.alliance==='red'?'red':'blue')!==v){S.alliance=v;saveS();rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();buildSigns();buildSettings();pvClear();}syncMenu();});
 document.querySelectorAll('#spMode button').forEach(b=>b.onclick=()=>{S.spMode=b.dataset.m;saveS();syncMenu();});
 /* the game switch (the Practice screen's Field card): 2026 REBUILT and every registered game. The field is set up as the
    page loads, so switching saves the choice and reloads; each game remembers the robot last driven in it (S.robotBy) */
@@ -7228,7 +7238,7 @@ function padList(){const o=[['auto','Auto']];try{for(const p of (navigator.getGa
 function setVal(f,v){if(netRoomSetting(f,v))return;if(f.k==='netRoomRollback'&&ONL.role==='client'){if(!netAmLead()){toast('The host or server-room leader chooses the room mode',true);return;}if(match.on&&!match.over){toast('Change room mode between matches',true);return;}netSend({t:'lead',a:'rollback',v:!!v});}
   if(f.k==='rotAxis')v=parseInt(v,10);if(f.k==='fpsCap')v=+v||0;S[f.k]=v;if(f.k==='gfx')delete S._gfxCap;if(f.k==='perfStats')S.netStats=!!v;if(f.k==='hud')S.hudTools=S.hudInfo=S.hudTele=v==='full';saveS();if(typeof lbFixState==='function')lbFixState();
   if(f.rebuild===1){rebuildRobots();buildGhost();if(mode==='targets')startTargets();}
-  if(f.rebuild===2){rebuildRobots();GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
+  if(f.rebuild===2){rebuildRobots();setGates();buildStatic();buildGateVisuals();buildDrillVisuals();resetAll();}
   if(f.rebuild===3){spawnBalls();rebuildBallMesh();}
   if(f.rebuild===8){rebuildSDFs();}
   if(f.rebuild===10){applyNet();rebuildRobots();rebuildSDFs();if(typeof drawStart==='function')drawStart();}
@@ -8993,7 +9003,7 @@ $('rsLobby').onclick=()=>{hideResults();openMenu();nav('online');};
 $('rsMenu').onclick=()=>{hideResults();if(typeof netLive==='function'&&netLive())netLeave();openMenu();};
 
 /* ---------------- boot ---------------- */
-GATES=S.alliance==='red'?GATES_BLUE.map(mirrorGate):GATES_BLUE;
+setGates();
 buildStatic();if(GM&&GM.buildField)GM.buildField();rebuildRobots();buildGhost();spawnPlayer();spawnBalls();rebuildBallMesh();buildGateVisuals();buildDrillVisuals();buildSettings();linearize(scene);
 loadCad();
 if(CADF){const D=window[GM.field.data]||{};loadFieldModel();if(D.tags)addTags(D.tags);loadFieldMap(assetURL(GM.field.map),()=>{carpetAOFromMap();});if(GM.field.top)loadFieldTop(assetURL(GM.field.top));}

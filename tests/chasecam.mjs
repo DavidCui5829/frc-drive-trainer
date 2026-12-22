@@ -2,6 +2,7 @@
 // hub or the tower stands between the camera and the robot, that part of the field is left out of the picture whole (CUT, was a soft
 // screen-door window along the camera-robot line) so the robot stays in view: the pixels around the robot must look
 // much more like the robot with no field at all than like the field drawn solid. In the open nothing is cut.
+// (pastHub: only the hub's net is between them; since 2026-12-22 it is netting, not a board, and still goes with the hub.)
 //   node tests/chasecam.mjs <dist>
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -34,5 +35,5 @@ await page.waitForTimeout(1500);await page.evaluate(()=>{player.x=6.2;player.y=W
 console.log(JSON.stringify(R));
 const fixed=['open','behindHub','pastHub'].every(k=>R[k].back===3&&R[k].z===2.7)&&R.offsets.join()==='3,2.7';
 const wall=R.atWall.camX>=-0.61&&R.atWall.z>2.7&&R.atWall.back>0.5;
-const ok=fixed&&wall&&R.behindHub.blocked&&R.pastHub.blocked&&!R.open.blocked&&R.behindHub.cutVsBare<0.6*R.behindHub.solidVsBare&&R.pastHub.cutVsBare<0.6*R.pastHub.solidVsBare&&R.open.cutVsBare===R.open.solidVsBare&&!errs.length;
+const ok=fixed&&wall&&R.behindHub.blocked&&!R.open.blocked&&R.behindHub.cutVsBare<0.6*R.behindHub.solidVsBare&&R.pastHub.cutVsBare<0.6*R.pastHub.solidVsBare&&R.open.cutVsBare===R.open.solidVsBare&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

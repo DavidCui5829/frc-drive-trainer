@@ -84,7 +84,10 @@ function rbStartPose(onLine){const c=startCfg(),th=c.th*Math.PI/180,ex=extX(th,p
   return {x,y,th,under:x>RB_START_LINE[1]};}
 function rbStartLegal(x,y,th){const ex=extX(th,player),ey=extY(th,player),onLine=x+ex>=RB_START_LINE[0]&&x-ex<=RB_START_LINE[1];let bump=false;
   for(const [y0,y1] of [[1.285,3.515],[4.555,6.785]])if(x+ex>4.06&&x-ex<5.19&&y+ey>y0&&y-ey<y1)bump=true;return {ok:onLine&&!bump,onLine,bump};}
-function rbGates(){return [gate(2.7,0.64,0,1.2),gate(4.625,0.64,0,1.28,true),gate(7.3,1.6,0,1.5),gate(9.7,W/2,90,1.6),gate(7.3,W-1.6,180,1.5),gate(4.625,W-0.64,180,1.28,true),gate(2.7,W-1.45,180,1.5),gate(2.25,W/2,270,1.5)];}
+/* this robot drives under the trenches (an intake that stands higher goes under when it is out). One that does not (the tall dumper,
+   74.5 cm; the opening is 56.5) could never finish a gate lap, a trench target or a trench call: it gets the bumps instead (2026-12-22) */
+const rbFits=()=>bodyHeight()<=RB_TRENCH_CLEAR+1e-4;
+function rbGates(){const low=rbFits(),y=low?0.64:2.4,w=low?1.28:2.2;return Object.assign([gate(2.7,0.64,0,1.2),gate(4.625,y,0,w,true),gate(7.3,1.6,0,1.5),gate(9.7,W/2,90,1.6),gate(7.3,W-1.6,180,1.5),gate(4.625,W-y,180,w,true),gate(2.7,W-1.45,180,1.5),gate(2.25,W/2,270,1.5)],{key:low?'trench':'bump'});}
 /* Behind each tower, the lane between its two uprights and the alliance wall is 0.98 m wide (field CAD), only 5 cm a side
    for 5829 (0.88 m): turned more than about 6 degrees, or a few cm off centre, a bumper catches an upright. A driver going
    along that lane (mostly along it, not turning) is squared to the wall and centred in it; turning or heading out
@@ -202,7 +205,7 @@ function rbMatchTick(dt){
     if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
   else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);finishMatchEffects();}}
   const ph=rbHubPhase();for(const al of ['blue','red']){const on=ph.active[al];if(RB_HUBWAS[al]&&!on)RB_HUBDEACT[al]=simTime;RB_HUBWAS[al]=on;}}
-function rbMatchStart(){match.t=20;match.phase='auto';RB_HUBDEACT.blue=RB_HUBDEACT.red=-99;RB_HUBWAS.blue=RB_HUBWAS.red=true;RB_SHIFT.first=Math.random()<0.5?'red':'blue';}
+function rbMatchStart(){match.t=20;match.phase='auto';RB_HUBDEACT.blue=RB_HUBDEACT.red=-99;RB_HUBWAS.blue=RB_HUBWAS.red=true;RB_SHIFT.first=simRandom()<0.5?'red':'blue';}   /* the same on every page of a room */
 /* free drive and practice matches start where the driver set it (matches always on the ROBOT STARTING LINE, G303) */
 function rbSpawn(b,red){b.x=red?L-2.1:2.1;if(mode!=='free')return;const p=rbStartPose(match.on);b.x=ax(p.x);b.y=ay(p.y);b.th=wrapPi(p.th+(red?Math.PI:0));}
 /* a robot lined up at its outpost takes the chute's fuel while the human player is dumping it */
@@ -233,7 +236,7 @@ function rbTargets(){const hx=player.hx+0.03,hy=player.hy+0.03,out=[];
     out.push({...mir(FL.tower.x1+hx,(FL.tower.y0+FL.tower.y1)/2,Math.PI),label:(al==='blue'?'Blue':'Red')+' tower'});
     out.push({...mir(FL.depot.x1+hx+0.02,(FL.depot.y0+FL.depot.y1)/2,Math.PI),label:(al==='blue'?'Blue':'Red')+' depot'});
     out.push({...mir(hx+0.02,0.68,Math.PI),label:(al==='blue'?'Blue':'Red')+' outpost'});
-    out.push({...mir(4.625,FL.lane/2,0),label:'Trench'},{...mir(4.625,W-FL.lane/2,Math.PI),label:'Trench'});}
+    if(rbFits())out.push({...mir(4.625,FL.lane/2,0),label:'Trench'},{...mir(4.625,W-FL.lane/2,Math.PI),label:'Trench'});}
   let n=0,tries=0;while(n<10&&tries<500){tries++;const x=1.5+Math.random()*(L-3),y=1+Math.random()*(W-2);if(!FMAP.sdfP||sdfAt(FMAP.sdfP,x,y)<Math.hypot(hx,hy)+0.15||bumpAt(x,y)>0.001)continue;
     let nearBump=false;for(const by of FL.bumpY)for(const al of ['blue','red']){const bx=al==='blue'?FL.bumpX:[L-FL.bumpX[1],L-FL.bumpX[0]];const yy=al==='blue'?by:[W-by[1],W-by[0]];if(x>bx[0]-0.9&&x<bx[1]+0.9&&y>yy[0]-0.9&&y<yy[1]+0.9)nearBump=true;}if(nearBump)continue;
     out.push({x,y,th:Math.round(Math.random()*24)*TAU/24,label:'Open field'});n++;}
@@ -244,7 +247,9 @@ const RB_DRILLS={targets:()=>rbTargets(),
   aimRings(h){const R=2.4,a0=S.alliance==='red'?0:Math.PI,A=55*Math.PI/180,rings=[];for(let k=0;k<16;k++){const f=k<8?k/7:(15-k)/7;const a=a0+(-A+2*A*f)*(S.alliance==='red'?-1:1);rings.push({x:h.x+R*Math.cos(a),y:h.y+R*Math.sin(a)});}return rings;},
   stations(){const pads=[[7.3,1.5],[7.3,W-1.5],[9.4,2.6],[9.4,W-2.6]];return pads.map(([x,y])=>({x:ax(x),y:ay(y),th:S.alliance==='red'?Math.PI:0,left:y>W/2}));},
   scorePoses(){const hub=ownHub(),out=[];for(const deg of [-40,-15,15,40]){const a=(S.alliance==='red'?0:Math.PI)+deg*Math.PI/180;const x=hub.x+2.4*Math.cos(a),y=hub.y+2.4*Math.sin(a);out.push({x,y,th:Math.atan2(hub.y-y,hub.x-x)});}return out;},
+  calls:list=>rbFits()?list:list.map(c=>c.id==='lt'?{id:'lb',say:'Left bump',txt:'LEFT BUMP'}:c.id==='rt'?{id:'rb',say:'Right bump',txt:'RIGHT BUMP'}:c),
   callMet(c,hub){
+    if(c.id==='lb'||c.id==='rb'){const yl=ay(player.y),[y0,y1]=FL.bumpY[c.id==='lb'?1:0];return yl>y0&&yl<y1&&Math.abs(ax(player.x)-4.625)<0.7;}
     if(c.id==='lt'||c.id==='rt'){const yl=ay(player.y);const inLane=c.id==='lt'?yl>W-FL.lane:yl<FL.lane;return inLane&&Math.abs(ax(player.x)-4.625)<0.7;}
     if(c.id==='hub'){const d=Math.hypot(hub.x-player.x,hub.y-player.y);return inOwnZone(player.x)&&d>1.4&&d<3.6&&Math.abs(wrapPi(Math.atan2(hub.y-player.y,hub.x-player.x)-player.th))<0.21&&spd()<0.4;}
     if(c.id==='far')return ax(player.x)>5.6&&ax(player.x)<L-5.6;},
@@ -310,6 +315,20 @@ function buildHubLights(){if(FM!=='rebuilt')return;const off=new THREE.MeshStand
    copied triangle for triangle into one overlay per hub, so the light covers exactly the panels (they lean in and are
    skewed, which flat bars could not follow). UVs run around the hub for the TRANSITION chase. The flat bars stay as the
    fallback if the CAD has no such panels. */
+/* the hubs' nets (2026-12-22): the CAD has each as a black sheet, a board that hid everything behind it. The field has netting there
+   (FIRST's parts list: HUB Net, AndyMark): the same faces, drawn as black twine in 4.4 cm squares, with its frame and posts as they were */
+function hubNets(){if(!FIELD3D||!FL.hubs)return;FIELD3D.updateMatrixWorld(true);const v=new THREE.Vector3(),pos=[],uv=[],inv=new THREE.Matrix4();let n=0;
+  FIELD3D.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='c_0_0_0'||!o.geometry.index)return;const P=o.geometry.attributes.position,q=deqOf(P),I=o.geometry.index.array,keep=[];
+    const at=i=>{v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(o.matrixWorld);return [v.x+L/2,W/2-v.z,v.y];};
+    for(let t=0;t<I.length;t+=3){const T=[at(I[t]),at(I[t+1]),at(I[t+2])],h=FL.hubs.find(h=>{const s=h.alliance==='blue'?1:-1;return T.every(p=>{const d=(p[0]-h.x)*s;return d>0.18&&d<0.9&&Math.abs(p[1]-h.y)<0.75&&p[2]>1.65&&p[2]<3.05;});});
+      if(!h){keep.push(I[t],I[t+1],I[t+2]);continue;}n++;
+      const back=Math.abs(T[1][1]-T[0][1])+Math.abs(T[2][1]-T[0][1])>0.01||Math.abs(T[1][0]-T[0][0])+Math.abs(T[2][0]-T[0][0])<0.01;   /* the back panel runs across the field, the side panels along it */
+      for(const p of T){const w=fp(p[0],p[1],p[2]);pos.push(w.x,w.y,w.z);uv.push((back?p[1]:p[0])/0.176,p[2]/0.176);}}
+    if(keep.length<I.length)o.geometry.setIndex(keep);});
+  if(!n)return;const tex=canvasTex(128,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.strokeStyle='#000';g.lineWidth=3.2;g.beginPath();for(let i=0;i<4;i++){const k=16+i*32;g.moveTo(k,0);g.lineTo(k,h);g.moveTo(0,k);g.lineTo(w,k);}g.stroke();});
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.needsUpdate=true;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,color:0x101113,transparent:true,depthWrite:false,side:THREE.DoubleSide}));m.name='hubNets';m.castShadow=false;m.receiveShadow=false;m.renderOrder=1;cutMaterial(m.material);FIELD3D.attach(m);window.__hubNetTris=n;}
 function hubLightsFromCAD(){if(FM!=='rebuilt'||!FIELD3D||!HUBLIGHTS.length)return;FIELD3D.updateMatrixWorld(true);const v=new THREE.Vector3(),src=[];
   FIELD3D.traverse(o=>{if(o.isMesh&&o.material&&o.material.name==='c_96_96_96')src.push(o);});
   for(const Lh of HUBLIGHTS){const h=Lh.h,pos=[],uv=[],R=FL.hubHalf+0.15;
@@ -505,7 +524,7 @@ registerGame({id:'rebuilt',title:'2026 REBUILT',main:true,robots:RB_ROBOTS,info:
   start:{pose:rbStartPose,legal:rbStartLegal,canUnder:rbCanUnder,height:rbStartHeight,line:RB_START_LINE,presets:RB_START_PRESETS,snap:rbStartSnap},plan:rbFieldPlan,
   fuel:true,preload:8,goal:rbCountHub,phase:rbHubPhase,humanFeed:rbHumanFeed,fuelStep:rbStepHP,assist:rbTowerLane,gates:rbGates,drills:RB_DRILLS,
   spawn:rbSpawn,reset:rbSpawnFuel,matchStart:rbMatchStart,matchTick:rbMatchTick,
-  field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true},buildField:rbBuildField,fieldLoaded:()=>hubLightsFromCAD(),
+  field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true},buildField:rbBuildField,fieldLoaded:()=>{hubNets();hubLightsFromCAD();},
   cut:rbCut,wallClear:1.12,mapsReady:()=>{FMAP.sdfTr=buildTrenchSDF();},perimeterFix:flatPerimeter,corral:corralStep,outOfZone:launchOutOfZone,guarded:towerProtected,
   lights:updateHubLights,lightMode:hubLightMode,frame:dashTick,broadcast:true,infoHTML:freeRebuiltHTML,boardLabel:()=>'REBUILT',
   state:()=>({HP:RB_HP,HUBDEACT:RB_HUBDEACT,HUBWAS:RB_HUBWAS,SHIFT:RB_SHIFT}),netState:()=>RB_SHIFT.first,netWarm:()=>shotTable(.86,0,RB_HP_SH),netApply:v=>{if(v)RB_SHIFT.first=v;}});
