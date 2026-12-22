@@ -20,7 +20,18 @@
   #results .rs-n{font-size:44px}
   #results .rs-bot{grid-template-columns:1fr;justify-items:center;padding-bottom:8px}
   #results .rs-tab{font-size:14px}
+  /* the pause menu and the name dialog ran off the bottom: "Quit to main menu", "Skip" and "Continue" could not be reached */
+  #pauseMenu,#nameDlg{padding:8px}
+  #pauseMenu .pm-card{width:min(560px,100%);padding:12px 16px}
+  #pauseMenu .pm-card h2{font-size:22px;margin-bottom:2px}
+  #pauseMenu .pm-note{margin-bottom:8px}
+  #pauseMenu .pm-list{display:grid;grid-template-columns:1fr 1fr}
+  #pauseMenu .pm-keys{display:none}
+  #nameDlg form{padding:12px 20px}
+  #nameDlg .welcome-team-logos{display:none}
+  #nameDlg h2{font-size:24px;margin:0 0 4px}
 }
+#pauseMenu .pm-card,#nameDlg form{max-height:calc(100dvh - 16px);overflow-y:auto}   /* and whatever still does not fit can be scrolled to */
 @media(max-height:480px) and (max-width:760px){   /* the wide results layout: the narrow one stacks five rows */
   #results .rs-body{grid-template-columns:1fr minmax(110px,22%) minmax(110px,22%) 1fr;grid-template-rows:auto 1fr auto}
   #results .rs-ban#rsBanB{grid-column:1;grid-row:1;font-size:26px}#results .rs-ban#rsBanR{grid-column:4;grid-row:1;font-size:26px}

@@ -1,0 +1,24 @@
+/* touch controls (src/touch-pad.js): over the field, under the menus. Sizes are for thumbs: 64 px buttons, 112 px sticks. */
+#touchPad{position:fixed;inset:0;z-index:7;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#touchPad[hidden],#touchPad .tp-zone[hidden]{display:none}
+#touchPad .tp-zone{position:absolute;bottom:0;width:38%;height:62%;pointer-events:auto;touch-action:none}
+#touchPad .tp-zone.l{left:0}
+#touchPad .tp-zone.r{right:0}
+#touchPad .tp-ring{position:absolute;box-sizing:border-box;width:112px;height:112px;bottom:calc(16px + env(safe-area-inset-bottom,0px));border:2px solid #ffffff66;border-radius:50%;background:#0a101640}
+#touchPad .l .tp-ring{left:calc(16px + env(safe-area-inset-left,0px))}
+#touchPad .r .tp-ring{right:calc(16px + env(safe-area-inset-right,0px))}
+#touchPad .tp-ring i{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px;border-radius:50%;background:#ffffff80}
+#touchPad .tp-ring.turn::before{content:"";position:absolute;left:12px;right:12px;top:50%;height:2px;margin-top:-1px;background:#ffffff55}
+#touchPad .held .tp-ring{border-color:#fff;background:#0a101670}
+#touchPad .held .tp-ring i{background:#ffffffd0}
+#touchPad button{box-sizing:border-box;min-width:64px;height:64px;padding:4px 6px;border:2px solid #ffffff59;border-radius:14px;background:#0a1016a6;color:#fff;font:600 13px/1.2 Poppins,"Segoe UI",sans-serif;pointer-events:auto;touch-action:none}
+#touchPad button.down,#touchPad button[aria-pressed=true]{border-color:var(--gold,#e0b94b);background:var(--gold,#e0b94b);color:#14181d}
+#touchPad .tp-top{position:absolute;top:calc(var(--bch,88px) + 20px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;gap:8px}
+#touchPad .tp-top button{min-width:56px;height:44px;border-radius:10px}
+#touchPad .tp-btns{position:absolute;right:calc(144px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,64px);gap:8px;direction:rtl}
+#touchPad .tp-btns button{width:72px}
+@media(max-width:560px){#touchPad .tp-btns{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(144px + env(safe-area-inset-bottom,0px));grid-auto-flow:row;grid-template:none/repeat(2,72px);grid-auto-rows:64px}#touchPad .tp-zone{width:50%;height:46%}}
+/* what else sits in the lower corners makes room */
+body.touch-on #hint{display:none}
+body.touch-on #tele,body.touch-on #cuHud{bottom:auto;top:calc(var(--bch,88px) + 20px + env(safe-area-inset-top,0px))}
+body.touch-on:not(.no-tools) #touchPad .tp-top{display:none}

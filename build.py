@@ -113,6 +113,7 @@ menu_styles += ['broadcast-hud.css']
 menu_styles += ['team-theme.css']
 menu_styles += ['broadcast-home.css']
 menu_styles += ['space-fill.css']   # one part of each screen takes the room the others leave
+menu_styles += ['touch-pad.css']
 menu_styles += ['fit-short.css']   # last: a phone held sideways
 src = src.replace('/* __MENU_STYLES__ */', '\n'.join(open(os.path.join(ROOT, 'src', name), encoding='utf-8').read() for name in menu_styles))
 # Bundle the menu-only presentation separately; simulation scripts remain untouched.
@@ -147,6 +148,7 @@ menu_js += '\n' + open(os.path.join(ROOT, 'src', 'account-ui.js'), encoding='utf
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-hud.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-controls.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'match-crowd.js'), encoding='utf-8').read()
+menu_js += '\n' + open(os.path.join(ROOT, 'src', 'touch-pad.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'singleplayer-labels.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'home-overlay-fix.js'), encoding='utf-8').read()
 menu_js += '\n' + open(os.path.join(ROOT, 'src', 'broadcast-home.js'), encoding='utf-8').read()

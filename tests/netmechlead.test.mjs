@@ -10,6 +10,7 @@ const ONL={rtt:42,inQ:10},RS={deploy:0,slide:0,push:0,hoodDeg:10,hood:0,turret:0
 let RP={intake:{type:'slapdown'},kind:'dumper',shot:{hoodMin:10,hoodMax:60}},drawn;
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),importedRobot=()=>false,slapRateNow=()=>1/.28;
 const IMPORT_PUSH_X=2,PUSH_M_PER_ROT=.305/18.497;
+${source.match(/^const MECH_POSE=.*$/m)[0]}
 function updateNet(){}
 function animateMechanisms(){drawn={...RS};}
 ${section('function animateComps(', 'function animateMechanisms(')}

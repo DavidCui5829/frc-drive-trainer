@@ -156,7 +156,7 @@ robot's own motion and turning.
 | B (hold) | Point wheels at left stick | Z / Right Shift | Half speed |
 | Start | **Restart the match** (robots, fuel, clock, score) | F | Reset heading |
 | D-pad ↓ | Reset heading | Enter (results screen) | Next match |
-| X | Reset robot | R | Reset robot |
+| X | Reset robot | R | Reset robot, or restart the match |
 | D-pad ↑ | Change camera | C | Change camera |
 | View | Pause menu (press again to resume) | Esc | Pause menu |
 | D-pad ← → | Change driver station | 1 2 3 | Driver station |
@@ -173,6 +173,12 @@ the front of the robot, looking back toward your driver station, and pressing it
 **Pause menu:** Esc, the controller's View button or the Menu button in a game opens a small pause menu instead of the main menu: Resume, Restart
 match / Reset robot, Settings, Controls, Quit to main menu. The game stops while it is up; online it keeps going for
 everyone else and your robot just stops. `tests/pause.mjs`.
+
+**Touch screens** (phones, tablets; `src/touch-pad.js`): while the last input was a finger, or on a device without a mouse, a
+game shows two thumb sticks (left drives, right turns) and buttons: Intake (tap on, tap off: both thumbs are busy), Shoot,
+Outtake and Retract (hold), View and Menu. A key, a mouse or a controller puts them away. The buttons hold the driver's own keys,
+so every mode and online room takes them; a game names its own (`controls` in `docs/GAME_MODES.md`). Splitscreen shows only Menu.
+`tests/touchpad.mjs`, and `tests/shortwindow.mjs` for a phone held sideways.
 
 **Splitscreen** (Multiplayer → Splitscreen). Pick each player's robot and the input layout: *Auto* (two controllers: one
 each; one controller: P1 keyboard + P2 controller; none: both on the keyboard), *P1 keyboard · P2 controller*, *Two
@@ -1035,6 +1041,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `import.mjs [outDir]` | robot importer, no browser: code parsers (Java / C++ / Python, YAGSL, CTRE, PathPlanner, lookup tables), CAD measurement, and 5829 / 9995 re-imported from their code + CAD match the hand-made profiles |
 | `imported.mjs <dist> [keys]` | a dist built with `ROBOTS_DIR` lists the imported robots on the robot screen and buttons, and loads one with its profile and components (`run_all.sh` also drives, shoots and intakes with them) |
 | `autobuilder.mjs` | the auto builder keeps every auto whole, and built and imported autos pick up and score with robots whose code is not in the sim; a tank drive is refused |
+| `touchpad.mjs` | touch controls with real touches: both thumbs at once, Intake on and off, Shoot held, the way to the menu and back, buttons clear of the scoreboard at six window sizes, 2023's buttons, keys and help card |
 | `frameerror.mjs` | one frame that hits an error does not end the game: it goes on, says so, and the error is still reported |
 | `uifuzz.mjs <dist> [seed] [seconds] [robot] [field] [WxH]` | random clicks, sliders, fields and keys all over the interface: no errors, no impossible numbers or texts, and what is shown is what the game does; prints the actions before a fault. Try new seeds after a change to the interface |
 | `roomfuzz.mjs <dist> [seed] [seconds] [--server]` | three pages use a room at random (join, watch, seats, robots, matches, settings, reloads); every page must agree with the host. `--server`: a room of the room server, no internet needed |

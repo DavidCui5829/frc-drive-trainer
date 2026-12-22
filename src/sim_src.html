@@ -877,7 +877,7 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
         <dl id="helpPad"></dl></div>
       <div><h4>Keyboard</h4>
         <dl id="helpKeys"></dl></div>
-      <div><h4>Drills</h4>
+      <div id="helpDrills"><h4>Drills</h4>
         <dl><dt>Free</dt><dd>Drive, intake fuel, score in your hub. Match = 2:40 (0:20 auto, 2:20 teleop)</dd><dt>Targets</dt><dd>Park in 10 ghost poses, timed</dd><dt>Gates</dt><dd>Timed lap through the gates and both trenches</dd><dt>Aim</dt><dd>Orbit your hub with the front on it</dd><dt>Snaps</dt><dd>Fast, clean 90° and 180° turns</dd><dt>Cycles</dt><dd>Timed pickup-to-score loops</dd><dt>Calls</dt><dd>React to your drive coach's voice</dd><dt>Defender</dt><dd>A bot that blocks you</dd><dt>Training plan</dt><dd>5 levels with goals, top right</dd></dl>
         <h4 class="h4b">Splitscreen on one keyboard</h4>
         <dl><dt>Player 1</dt><dd id="helpP1"></dd><dt>Player 2</dt><dd>↑ ← ↓ →, comma and period turn, R-Shift intake, Enter shoot, ; outtake, ' retract, / brake</dd></dl></div>
@@ -1096,8 +1096,11 @@ const GAMES={},GAME_HOOKS={
   blockedScreens:[],blockedMsg:'',leaderboard:false,imports:false,startMap:false,
   /* menu text: the Practice-match button, the Field card's text in place of the start map */
   matchLabel:'',startNote:'',
-  /* controller buttons it uses for itself, of 'seed', 'view', 'stationL', 'stationR', 'retract' */
+  /* controller buttons it uses for itself, of 'seed', 'view', 'stationL', 'stationR', 'retract' ('stationL': also the keys 1 2 3) */
   padTakes:[],
+  /* its controls where they are not REBUILT's, for the help card and the touch buttons: {say:{action:text}, pad:{action:text}
+     (buttons it takes), keys:[[key,text],...] (keys of its own), touch:{action:short name}, touchExtra:[[name,function],...]} */
+  controls:null,
   /* the field: floor height (x,y), whether a robot may be on raised ground (bot), static polygons, the meshes (once) */
   height:null,terrainNear:null,statics:null,buildField:null,
   /* where the three driver stations of each wall are (y of their middles, station 1 first: the drivers' left), where the field's numbers
@@ -4416,12 +4419,13 @@ let padRebind=null;   // the action waiting for a controller button (Settings �
 function padBind(a,i){const K=Object.assign({},PADDEF,S.padKeys||{}),prev=K[a];for(const x of Object.keys(K))if(x!==a&&K[x]===i)K[x]=prev;K[a]=i;S.padKeys=K;saveS();padRebind=null;if(typeof buildSettings==='function')buildSettings();padHelp();}
 // the controls card's controller list, from the current buttons
 function padHelp(){const el=document.getElementById('helpPad');if(!el)return;
-  el.innerHTML='<dt>Left stick</dt><dd>'+(dtOf(player).tank?'Drive forward and back':S.fieldCentric===false?'Drive, robot-centric':'Drive, field-centric')+'</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>';}
+  el.innerHTML='<dt>Left stick</dt><dd>'+(dtOf(player).tank?'Drive forward and back':S.fieldCentric===false?'Drive, robot-centric':'Drive, field-centric')+'</dd><dt>Right stick X</dt><dd>Rotate</dd>'+PADLAB.filter(x=>x[1]).map(([a,l])=>`<dt>${padName(padCode(a))}</dt><dd>${GM&&GM.controls&&(GM.controls.pad[a]||GM.controls.say[a])||l}</dd>`).join('')+'<dt>Settings</dt><dd>Controller: change these buttons</dd>'+
+    (window.TouchPad&&TouchPad.wanted?'<dt>Touch screen</dt><dd>Left thumb drives, right thumb turns. Tap the intake button on and off, hold the others</dd>':'');}
 // ...and its keyboard list, from the driver's own keys (it named the default keys whatever they were changed to)
-function kbHelp(){const el=document.getElementById('helpKeys');if(!el)return;const n=(...a)=>a.map(x=>keyName(kbCode(x))),free=c=>!kbBound(c),mv=n('fwd','left','back','right');
-  el.innerHTML=[[mv.join(' '),'Drive'],[n('rotL','rotR').join(' ')+(free('KeyJ')&&free('KeyL')?' · J L':'')+(free('ArrowLeft')&&free('ArrowRight')?' · ← →':''),'Turn left / right'],[n('intake'),'Intake (hold)'],[n('shoot'),'Shoot, aims itself (hold)'],
-    [n('eject','retract').join(' · '),'Outtake · retract intake'],[n('brake'),'X-brake (hold)'],[n('slow')+(free('ShiftRight')?' / R-Shift':''),'Half speed (hold)'],[n('seed'),'Reset heading'],[n('reset'),'Reset robot, or restart the match'],
-    [n('view')+' · 1 2 3','Next camera · driver station'],[n('flip'),'Chase view: look from the front / back'],['Free camera','Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset'],['Esc','Pause menu'],[n('pause')+' · H · '+n('hideUI'),'Pause · this card · hide UI'],
+function kbHelp(){const el=document.getElementById('helpKeys');if(!el)return;const n=(...a)=>a.map(x=>keyName(kbCode(x))),free=c=>!kbBound(c),mv=n('fwd','left','back','right'),C=GM&&GM.controls,say=(a,l)=>C&&C.say[a]||l;
+  el.innerHTML=[[mv.join(' '),'Drive'],[n('rotL','rotR').join(' ')+(free('KeyJ')&&free('KeyL')?' · J L':'')+(free('ArrowLeft')&&free('ArrowRight')?' · ← →':''),'Turn left / right'],[n('intake'),say('intake','Intake (hold)')],[n('shoot'),say('shoot','Shoot, aims itself (hold)')],
+    ...(C?[[n('eject'),say('eject','Outtake (hold)')],[n('retract'),say('retract','Retract intake')],...C.keys]:[[n('eject','retract').join(' · '),'Outtake · retract intake']]),[n('brake'),'X-brake (hold)'],[n('slow')+(free('ShiftRight')?' / R-Shift':''),'Half speed (hold)'],[n('seed'),'Reset heading'],[n('reset'),'Reset robot, or restart the match'],
+    gmPad('stationL')?[n('view'),'Next camera']:[n('view')+' · 1 2 3','Next camera · driver station'],[n('flip'),'Chase view: look from the front / back'],['Free camera','Drag to turn · wheel or pinch to zoom · Shift-drag to move · double-click to reset'],['Esc','Pause menu'],[n('pause')+' · H · '+n('hideUI'),'Pause · this card · hide UI'],
     ['Settings','Keyboard: change these keys']].map(([k,d])=>`<dt>${esc(String(k))}</dt><dd>${esc(d)}</dd>`).join('');splitKeyTexts();}
 /* splitscreen: player 1 drives with the driver's own keys (Settings, Keyboard), as everywhere else; until 2026-12-22 it had a fixed set of its own. A key
    player 2 uses on a shared keyboard stays player 2's: there player 1 keeps the default */
@@ -4458,7 +4462,7 @@ addEventListener('keydown',e=>{
   if(codeAction(ec)){}
   else if(k==='\\'&&SPLIT&&!SPLIT.online&&SPLIT.c[1]){useCtx(SPLIT.c[1]);cycleCam();useCtx(SPLIT.c[0]);}
   else if(k==='h')helpOpen?closeHelp():openHelp();
-  else if(k==='1'||k==='2'||k==='3')setStation(+k);
+  else if((k==='1'||k==='2'||k==='3')&&!gmPad('stationL'))setStation(+k);   /* 2023 picks the grid row with them, as with the controller's D-pad: it moved the driver to another station too */
   else if(k==='escape'){if(settingsOpen())closeSettings();else if(planOpen)closePlan();else openPause();}
   netDigitalEdge(ec);
 });
@@ -4526,6 +4530,7 @@ function pollInput(dt,controlsOnly=false){
     }
   }
   if(!gp){RS.want=kIntake();RS.shoot=kShoot();RS.eject=kEject();RS.retract=kRetract();}
+  {const t=window.TouchPad;if(t&&t.on&&(t.lx||t.ly||t.rx)){lx=t.lx;ly=t.ly;rx=t.rx;}}   /* the sticks of a touch screen (src/touch-pad.js) */
   if(window.__ap){const o=window.__ap();lx=o.lx;ly=o.ly;rx=o.rx;a=!!o.a;b=false;}
   if(pmOpen){lx=ly=rx=0;a=b=false;RS.want=RS.shoot=RS.eject=RS.retract=false;}   // pause menu up (online the game goes on): the robot stops
   {const sh=teleopShape(lx,ly,rx,slow);stick.lx=sh.lx;stick.ly=sh.ly;stick.rx=sh.rx;}stick.a=a;stick.b=b;
@@ -7323,7 +7328,7 @@ if(window.ResizeObserver){let w0=0,h0=0,q=0;new ResizeObserver(es=>{const r=es[0
     if(n){const c=startCfg();setStart({th:c.th-5*n});}},{passive:false});
   addEventListener('resize',()=>{if(menuOpen)drawStart();});}
 if(S._mscr){const sc=S._mscr;delete S._mscr;saveS();setTimeout(()=>{if(menuOpen)nav(sc);},0);}
-function openHelp(){helpAbout();helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
+function openHelp(){padHelp();kbHelp();$('helpDrills').hidden=!!GM&&!GM.drills;helpAbout();helpOpen=true;$('help').hidden=false;document.body.classList.add('help-on');}
 function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classList.remove('help-on');lastT=performance.now();renderer.domElement.focus&&renderer.domElement.focus();}
   $('defaults').onclick=()=>{
   if(setTab==='keyboard'||setTab==='controller'){S.keys=null;delete S.padKeys;padRebind=null;for(const k of ['padSel','padFlip','rumbleStr','deadband','rotAxis'])S[k]=DEFAULTS[k];saveS();buildSettings();keyHints();padHelp();toast('Controls reset');return;}

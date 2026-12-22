@@ -276,6 +276,9 @@ registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:C
   matchLabel:'Practice match · 2:30',
   startNote:'<b>2023 CHARGED UP.</b> You start in front of your grid, at the station you pick. Auto is 15 s, then 2:15 of teleop.<br><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> pick the row, <kbd>T</kbd> asks the human player for a cone or a cube, Space places, Shift takes a piece in.',
   padTakes:['seed','view','stationL','stationR','retract'],
+  controls:{say:{intake:'Take a piece (hold)',shoot:'Hold to reach over the row, let go to place (a shooter spins up, then shoots)',eject:'Drop the piece',retract:'Pull the arm in (hold)'},
+    pad:{view:'Grid row up',seed:'Grid row down',stationL:'Ask the human player for a cone',stationR:'Ask the human player for a cube'},keys:[['1 2 3','Grid row: low, middle, high'],['T','Ask the human player for a cone or a cube']],
+    touch:{intake:'Take',shoot:'Place',eject:'Drop',retract:'Arm in'},touchExtra:[['High',()=>cuLevel(0,2)],['Middle',()=>cuLevel(0,1)],['Low',()=>cuLevel(0,0)],['Cone / cube',()=>cuReq(CU.R.req==='cone'?'cube':'cone')]]},
   field:{model:'cu23_field',map:'cu23_fieldmap',top:'cu23_fieldtop',data:'FIELDDATA_CU23',perimeter:true},fieldLoaded:cuFieldLoaded,
   stations:{blue:[4.625,2.795,0.965],red:[0.965,2.795,4.625]},   /* behind the grids (their shelves in the CAD); station 1 is the drivers' left */
   height:cuH,terrainNear:cuNearCS,statics:cuStatics,

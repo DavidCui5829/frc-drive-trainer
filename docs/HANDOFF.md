@@ -557,6 +557,8 @@ session should know, by area:
 - **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
   (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links
   open 2026 from any field [practicefield]. Player 1's own keys in splitscreen: `p1Code` [splitkeys].
+- **Touch screens** (`src/touch-pad.js`): until this week a phone could start a game but not drive it or get back to the menu. The sticks go into `pollInput`, the buttons hold the driver's keys
+  in `codes`. The pause menu and the name dialog had their last buttons below the edge of a phone held sideways [touchpad, shortwindow].
 - **Random testers**: `tests/uifuzz.mjs` (one page) and `tests/roomfuzz.mjs` (three pages in a room, also `--server`) press anything and check that what is shown is what the game does.
   Most faults above were found that way: run a few new seeds after any change to menus, settings or rooms.
 - **Room server**: a request for "//" threw outside any handler and stopped the process; links per room are capped at 40 [serverroom].
