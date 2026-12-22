@@ -56,7 +56,7 @@ What the site stores today (from `cf/auth.mjs`, `cf/worker.js`, `cf/migrations/`
 a display name and a public username, 7-day session hashes, a hashed IP for sign-in rate limiting only; leaderboard names,
 robots and scores; replays; room directory entries (expire); community robot uploads (reviewed: they stay `pending` until
 an admin approves); event logs with leaderboard names and scores, kept 90 days. No email address or avatar is
-stored. (Corrected 2026-12-22: a raw IP address is stored for anyone who enters a wrong owner key; see `docs/legal/README.md`.) That is a good, small footprint.
+stored. (Until 2026-12-22 a raw IP address was stored for anyone who entered a wrong owner key; it is a keyed code now, see `docs/legal/README.md`.) That is a good, small footprint.
 
 Missing before money is involved:
 

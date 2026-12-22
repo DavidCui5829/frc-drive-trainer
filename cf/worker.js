@@ -150,6 +150,26 @@ async function sign(env, msg) {
 }
 const repKey = (env, board, robot, name, ts) => sign(env, [board, robot, name.toLowerCase(), ts].join('|'));
 
+// ---------- what is kept, and for how long ----------
+// Activity-log entries and replay views: LOG_DAYS. Wrong owner keys: an hour (the lock they count toward). Rooms: until
+// they close. Deleted once a day at most, on the first API request after a day in any Worker instance (free, no timer
+// needed); it used to happen only when the owner opened the log, and never for views and wrong keys.
+let swept = 0;
+async function sweep(env, now = Date.now()) {
+  if (now - swept < 3600e3) return;
+  swept = now;
+  const last = await env.DB.prepare("SELECT v FROM meta WHERE k = 'swept'").first();
+  if (last && now - Number(last.v) < 864e5) return;
+  const old = now - LOG_DAYS * 864e5;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(old),
+    env.DB.prepare('DELETE FROM views WHERE at < ?').bind(old),
+    env.DB.prepare('DELETE FROM fails WHERE at < ?').bind(now - 3600e3),
+    env.DB.prepare('DELETE FROM rooms WHERE at < ?').bind(now - ROOM_TTL),
+    env.DB.prepare("INSERT OR REPLACE INTO meta (k, v) VALUES ('swept', ?)").bind(String(now)),
+  ]);
+}
+
 const logEv = (env, ev) => env.DB.prepare('INSERT INTO logs (at, ev) VALUES (?, ?)').bind(Date.now(), JSON.stringify(ev)).run().catch(() => {});
 // owner reads: the ADMIN_KEY secret (6+ characters), only from this site's own pages, and 10 wrong keys from one
 // player (50 from one connection) lock owner reads from it for an hour
@@ -157,9 +177,10 @@ async function ownerOk(req, env, url) {
   if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 6) return false;
   const origin = req.headers.get('Origin');
   if (origin && origin !== url.origin && !ORIGINS.includes(origin)) return false;
+  // counted under a keyed code of the address (as robot submissions are): the address itself is not stored
   const now = Date.now(), ids = [[player(req), 10], ['c:' + conn(req), 50]], rows = [];
-  for (const [id, max] of ids) {
-    const f = await env.DB.prepare('SELECT n, at FROM fails WHERE ip = ?').bind(id).first(), live = f && now - f.at < 3600e3;
+  for (const [who, max] of ids) {
+    const id = await sign(env, 'fail|' + who), f = await env.DB.prepare('SELECT n, at FROM fails WHERE ip = ?').bind(id).first(), live = f && now - f.at < 3600e3;
     if (live && f.n >= max) return false;
     rows.push([id, live ? f.n + 1 : 1]);
   }
@@ -194,7 +215,6 @@ async function leaderboard(req, env, url) {
     if (!(await ownerOk(req, env, url))) return json({ error: 'not found' }, 404);
     if (q.get('relay')) return relayUsage(env);
     if (q.get('logs')) {
-      await env.DB.prepare('DELETE FROM logs WHERE at < ?').bind(Date.now() - LOG_DAYS * 864e5).run();
       const { results } = await env.DB.prepare('SELECT at, ev FROM logs ORDER BY at DESC LIMIT 2000').all();
       const total = (await env.DB.prepare('SELECT COUNT(*) AS n FROM logs').first()).n;
       return json({ logs: results.map(r => ({ at: new Date(r.at).toISOString(), ...JSON.parse(r.ev) })), total });
@@ -692,7 +712,7 @@ async function turn(env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url), p = url.pathname;
     // Authentication is same-origin, credentialed and never uses the public API CORS headers or activity logs.
     if (p === '/api/auth' || p.startsWith('/api/auth/')) return handleAuth(req, env);
@@ -707,6 +727,8 @@ export default {
     if (p === '/api/turn') return turn(env);
     try {
       await init(env);
+      const tidy = sweep(env).catch(e => console.error('sweep', e.message));
+      if (ctx) ctx.waitUntil(tidy);   // after the answer: no player waits for it
       if (p === '/api/lb') return await leaderboard(req, env, url);
       if (p === '/api/rooms') return await rooms(req, env, url);
       if (p === '/api/room-link') return await roomLink(req, env, url);

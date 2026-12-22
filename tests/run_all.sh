@@ -276,6 +276,7 @@ unit tests/pplib.mjs || fail=1
 unit tests/api/rooms.test.cjs || fail=1
 unit tests/api/turn.test.cjs || fail=1
 unit tests/cf.test.mjs || fail=1
+unit tests/cfretention.test.mjs || fail=1
 unit tests/cfrobots.test.mjs || fail=1
 run tests/robotpublish.mjs
 run tests/robotpose.mjs "$D"
