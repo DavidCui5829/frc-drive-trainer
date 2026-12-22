@@ -72,7 +72,7 @@ try {
       if (match.on) $('b-match').click(); $('b-match').click(); CDOWN.t = 0; run(0.02);
       placeAt(G.face + P.hx + 0.3, 7.0, RP.drive && RP.drive.type === 'tank' ? 0 : Math.PI);   // after the start pose is set; a tank drive's stick is the robot's, so it faces the field
       r.phase0 = match.phase; ctl = { ly: -0.8 }; run(4); ctl = {}; run(11.2); r.mob = C.mob; r.phase1 = match.phase;
-      run(2.2); r.phase2 = match.phase; run(136); r.phase3 = match.phase; r.end = cuPhaseLabel(); run(4); r.phase4 = match.phase; r.matchScore = GAME.score.blue; r.res = !!document.getElementById('cuRes');
+      run(3.2); r.phase2 = match.phase; run(136); r.phase3 = match.phase; r.end = cuPhaseLabel(); run(4); r.phase4 = match.phase; r.matchScore = GAME.score.blue; r.res = !!document.getElementById('cuRes');
       window.__ap = null; return r;
     });
     await page.close();

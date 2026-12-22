@@ -2,7 +2,6 @@
 const menuRoot = document.getElementById('menu');
 const home = document.getElementById('scr-home');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const reducedTransparency = matchMedia('(prefers-reduced-transparency: reduce)');
 const navigationMotionTokens=Object.freeze({entryDuration:280,exitDuration:224,peerDuration:240,enterEase:'cubic-bezier(.16,1,.3,1)',exitEase:'cubic-bezier(.7,0,.84,0)',peerEase:'cubic-bezier(.45,0,.55,1)'});
 const homeList=document.getElementById('homeList'),homeSubmenu=document.createElement('nav');
 homeSubmenu.id='homeSubmenu';homeSubmenu.className='mlist';homeSubmenu.hidden=true;homeSubmenu.setAttribute('aria-label','Section options');homeList.after(homeSubmenu);

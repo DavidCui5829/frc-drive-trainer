@@ -68,10 +68,13 @@ async function riBuildInterior(root){root.updateMatrixWorld(true);const groups=n
 }
 window.riDB=function(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open('drivetrainer5829-robots',1);
   r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('glb'))d.createObjectStore('glb');if(!d.objectStoreNames.contains('drafts'))d.createObjectStore('drafts');};
-  r.onsuccess=()=>ok(r.result);r.onerror=()=>{dbp=null;no(r.error);};}));};
+  /* the browser may close the database (site data cleared in another tab): opened again at the next use */
+  r.onsuccess=()=>{const d=r.result;d.onclose=()=>{dbp=null;};d.onversionchange=()=>{d.close();dbp=null;};ok(d);};r.onerror=()=>{dbp=null;no(r.error);};}));};
+/* a full disk ends a write with 'abort' alone: without it the save waited forever (a draft stuck on 'Building the robot model') */
+const done=(t,ok,no)=>{t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error&&t.error.name==='QuotaExceededError'?new Error('this browser\'s storage is full: delete a draft or an old replay first'):t.error||new Error('this browser could not store it'));};
 window.riGet=async function(store,k){const d=await riDB();return new Promise((ok,no)=>{const q=d.transaction(store).objectStore(store).get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});};
-window.riPut=async function(store,k,v){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(v,k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error);});};
-window.riDel=async function(store,k){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(k);t.oncomplete=()=>ok();t.onerror=()=>no(t.error);});};
+window.riPut=async function(store,k,v){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).put(v,k);done(t,ok,no);});};
+window.riDel=async function(store,k){const d=await riDB();return new Promise((ok,no)=>{const t=d.transaction(store,'readwrite');t.objectStore(store).delete(k);done(t,ok,no);});};
 window.riLoad=function(key,cb){const m=/^(draft|comm):(\w+)$/.exec(key);if(!m)return false;
   const fail=e=>{window.__assets[key]='error';console.warn('robot model failed',key,e);};
   (async()=>{let buf=await riGet('glb',key).catch(()=>null);

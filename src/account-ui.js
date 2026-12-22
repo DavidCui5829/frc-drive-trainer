@@ -46,7 +46,7 @@ function accountRender(){
 async function accountFetch(route,options={}){
  // opened as a local file there is no account server: a guest with sign-in unavailable, and no failing request
  if(!/^https?:$/.test(location.protocol)){if(route==='session')return {user:null,providers:[]};throw Object.assign(new Error('Account service unavailable'),{status:503,code:'auth_unavailable'});}
- const response=await fetch('/api/auth?route='+route,{credentials:'include',cache:'no-store',...options,signal:AbortSignal.timeout(10000)});
+ const response=await fetch('/api/auth?route='+route,{credentials:'include',cache:'no-store',...options,signal:AbortSignal.timeout?.(10000)});
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Object.assign(new Error('Account service unavailable'),{status:response.status,code:data.error,retryAfter:data.retryAfter});return data;
 }
 async function loadAccount(){

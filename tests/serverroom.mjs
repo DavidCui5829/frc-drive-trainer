@@ -28,6 +28,9 @@ async function player(name,robot,setup){const ctx=await b.newContext({viewport:{
 const status=async()=>(await (await fetch(RELAY+'/status')).json());
 let st={rooms:[]};for(let k=0;k<180;k++){try{st=await status();}catch(e){}if(st.rooms.some(r=>r.ready))break;await new Promise(r=>setTimeout(r,1000));}
 const code=st.rooms.find(r=>r.ready).code;R.room=code;
+// a request that is not an address ("GET //") is refused; it used to stop the whole server (2026-12-22)
+{const net=await import('node:net');for(const line of ['GET // HTTP/1.1','GET /ws?room=%ZZ HTTP/1.1','GET /other HTTP/1.1'])await new Promise(ok=>{const s=net.connect(+new URL(RELAY).port,'127.0.0.1',()=>s.write(line+'\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'));s.on('error',()=>ok());s.on('close',()=>ok());setTimeout(()=>{s.destroy();ok();},1500);});
+ await new Promise(r=>setTimeout(r,300));R.aliveAfterJunk=srv.exitCode===null&&(await status().catch(()=>({rooms:[]}))).rooms.some(r=>r.code===code&&r.ready);}
 // Host with a server up: Alice gets its empty room (and leads it); with no server room listed, Host hosts here (peer-to-peer)
 roomList=[{code,host:'Test server',drivers:0,max:6,robot:'5829',match:false,age:1,ws:RELAY}];
 const A=await player('Alice','5829');
@@ -77,6 +80,6 @@ console.log(JSON.stringify(R));await b.close();
 // sometimes refuses this machine for a moment; then the first Host hosts here (the right fallback) and only the second counts.
 const danaOk=()=>{const d=R.dana,d2=R.dana2;const first=d.role==='client'&&d.code===code&&!d.ws&&d.lead&&d.remembered&&R.danaWsTries>0;
   return first?d2.role==='client'&&d2.code===code&&d2.wsTriesAgain===0:(d.role==='host'&&d2.role==='client'&&d2.code===code&&!d2.ws);};
-const ok=R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.stats.inSet&&R.stats.server&&R.stats.ping&&R.stats.up&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&(wsOnly||danaOk())&&!errs.length;
+const ok=R.aliveAfterJunk&&R.alice.role==='client'&&R.alice.lead&&R.alice.startBtn&&!R.alice.roster.some(r=>r[4])&&R.bob.fallbackAttempts===2&&R.bob.roster.length===2&&!R.bob.lead&&!R.bob.startBtn&&R.aliceMovedSeenByBob>0.5&&R.snaps.fuel>400&&R.matchAfterBob===false&&R.matchAfterAlice===true&&R.bobSeesMatch&&R.bobLeadAfter&&R.stats.inSet&&R.stats.server&&R.stats.ping&&R.stats.up&&R.emptyAfter&&R.emptyAfter.drivers===0&&R.emptyAfter.match===false&&(wsOnly||(R.fallback.pend==='host'||R.fallback.role==='host')&&!R.fallback.ws)&&(wsOnly||danaOk())&&!errs.length;
 
 console.log('ERRORS',JSON.stringify(errs));console.log(ok?'PASS':'FAIL');if(!ok)console.log(srvLog.slice(-1500));await stop(ok?0:1);

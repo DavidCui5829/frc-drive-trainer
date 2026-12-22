@@ -56,7 +56,7 @@ const B=await page.evaluate((zero)=>{const out={};window.__noDraw=1;const Z=()=>
   const place=(b,x,y,th)=>{b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;};
   // G418: P2 (red) drives P1 into the blue alliance wall and holds it there for 7 s: MINOR at 3 s, MAJOR at 6 s, no points (free drive)
   Z();place(P1,P1.hx+0.06,2.5,0);place(P2,P1.hx+0.06+P1.hx+P2.hx+0.12,2.5,0);run(0.3);Z();
-  keys.add('arrowup');let hud='';const counts=new Set();run(7.2,()=>{for(const [k,n,al] of REFUI.pins)counts.add(k+':'+n+':'+al);if(!hud&&REF.show&&REF.show.pn.t>1){pinHud();const el=$('pinTag');if(!el.hidden)hud=el.textContent;}});keys.delete('arrowup');
+  codes.add('ArrowUp');let hud='';const counts=new Set();run(7.2,()=>{for(const [k,n,al] of REFUI.pins)counts.add(k+':'+n+':'+al);if(!hud&&REF.show&&REF.show.pn.t>1){pinHud();const el=$('pinTag');if(!el.hidden)hud=el.textContent;}});codes.delete('ArrowUp');
   out.pin={byRed:GAME.foulN.red,byBlue:GAME.foulN.blue,pts:GAME.foulAl.blue,hud,msg:REF.last||'',counts:[...counts].sort(),flag:REFUI.flags.map(f=>[f.k,f.al,f.kind,f.rule].join(':')).join()};
   // G418 C: a PIN count ends when the PINNING robot gets PINNED (two counts at once: one is dropped)
   Z();place(P1,6,2.5,0);place(P2,6+P1.hx+P2.hx+0.02,2.5,Math.PI);const mk=(pd,pr)=>({t:1,px:pd.x,py:pd.y,dx:pr.x,dy:pr.y,sepT:0,movT:0,n:0});
@@ -71,7 +71,7 @@ const B=await page.evaluate((zero)=>{const out={};window.__noDraw=1;const Z=()=>
   // G420: last 30 s of a match, P1 touching its tower, P2 drives into it: one MAJOR on red, 15 to blue
   run(3.5);Z();match.on=true;match.over=false;match.phase='teleop';match.t=25;
   const T=ownTower('blue');place(P1,T.x1+P1.hx+0.01,(T.y0+T.y1)/2,0);place(P2,T.x1+2*P1.hx+P2.hx+0.5,(T.y0+T.y1)/2,Math.PI);
-  keys.add('arrowup');run(1.5);keys.delete('arrowup');run(0.5);
+  codes.add('ArrowUp');run(1.5);codes.delete('ArrowUp');run(0.5);
   out.tower={touching:touchingTower(P1,'blue'),byRed:GAME.foulN.red,pts:GAME.foulAl.blue,msg:REF.last||'',flag:REFUI.flags.map(f=>[f.k,f.al,f.kind,f.rule].join(':')).join()};
   match.on=false;endSplit();return out;},zero);
 const R={...A,...B};console.log(JSON.stringify(R));

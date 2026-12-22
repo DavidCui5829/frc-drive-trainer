@@ -70,7 +70,7 @@ const others=a=>a.filter(f=>/^(r9995|r9995_x|mk5n_base)\.glb$/.test(f));
   await page.waitForFunction(()=>(window.__robotLoaded===true||window.__cadLoaded===true)&&FMAP.ready&&LD.done,null,{timeout:300000});
   await page.waitForFunction(()=>!!ROBOTS['c0badc0de'],null,{timeout:30000}).catch(()=>{});await page.waitForTimeout(3000);
   const atOpen={registered:await page.evaluate(()=>!!ROBOTS['c0badc0de']&&ROSTER.includes('c0badc0de')),models:modelAsks.length};
-  await page.evaluate(()=>{openMenu();nav('robots');});await page.waitForTimeout(3000);
+  await page.evaluate(()=>{openMenu();nav('robots');});for(let i=0;i<75&&!modelAsks.length;i++)await page.waitForTimeout(200);   // asked for within a moment; a busy machine takes longer
   console.log('community robot',JSON.stringify({listed,atOpen,afterPicker:modelAsks.length}));
   ok(atOpen.registered&&atOpen.models===0,'an approved community robot is listed at startup without loading its model ('+JSON.stringify(atOpen)+')');
   ok(modelAsks.length>0,'the robot picker asks for its model');

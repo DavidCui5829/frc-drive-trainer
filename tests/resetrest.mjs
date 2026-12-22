@@ -13,7 +13,7 @@ const one = async robot => { const page = await b.newPage({ viewport: { width: 6
   await page.goto('file://' + dir + '/index.html', { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => (window.__robotLoaded === true || window.__cadLoaded === true) && FMAP.ready && LD.done, null, { timeout: 150000 });
   const r = await page.evaluate(() => { startFromMenu('free'); closeMenu(); paused = true; CDOWN.t = 0; piecesOn = false; spawnBalls(); let ap = { lx: 0, ly: 0, rx: 0 }, on = false; window.__ap = () => { RS.want = RS.shoot = on; return ap; };
-    const CLOCK = /^(player\.(hi|fieldT|tzT|tiltT|contact|lastHit|bellyT|suppT|sdfSafe|mods\.\d\.spin|hr)|RS\.(cool|ejCool|feedCool|aimHoldT|laneC)|battery\.(ah|V|Isum))/;
+    const CLOCK = /^(player\.(hi|fieldT|tzT|tiltT|contact|lastHit|sdfSafe|mods\.\d\.spin|hr)|RS\.(cool|ejCool|feedCool|aimHoldT|laneC)|battery\.(ah|V|Isum))/;
     const flat = o => { const out = {}, walk = (v, k, d) => { if (v === null || v === undefined || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'string') { if (!CLOCK.test(k) && !/\._/.test(k.replace(/^player\._(pvx|pvy|fx|fy|cax|cay)$/, ''))) out[k] = v; } else if (d > 0 && !v.isObject3D && !v.isMatrix4 && !ArrayBuffer.isView(v)) for (const q in v) walk(v[q], k + '.' + q, d - 1); }; for (const n in o) walk(o[n], n, 3); return out; };
     const run = s => { for (let i = 0; i < s * 4000; i++) __sim.step(); }, state = () => flat({ player, RS, battery });
     run(0.5); resetAll(); run(0.1); resetAll(); run(0.1); const A = state(); let up = 0, tries = 0; const tank = !!dtOf(player).tank;

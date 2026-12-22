@@ -33,7 +33,7 @@ const CU_COMM=[[0,0],[4.909,0],[4.909,4.03],[3.362,4.03],[3.362,5.486],[0,5.486]
 const CU_DSUB={y0:5.53,y1:7.97,d:0.356,top:0.949,slots:[6.15,7.35]};   // double substation: on the OTHER alliance's wall
 const CU_SSUB={x:2.31,w:0.62,z:0.715};   /* single substation chute in the guardrail (y = CU_W), from the other alliance's wall: centre, width, lip height (CAD GE-23291) */
 const CU_W=8.022;   /* the 2023 field's width: its far guardrail (CAD FE-2023-02) */
-const CU_PTS={auto:[3,4,6],tele:[2,3,5],link:5,mob:3,autoDock:8,autoEng:12,dock:6,eng:10,park:2};
+const CU_PTS={auto:[3,4,6],tele:[2,3,5],link:5,sup:3,mob:3,autoDock:8,autoEng:12,dock:6,eng:10,park:2};
 const cux=(al,x)=>al==='red'?L-x:x;
 const CU={R:{q:[0,0],tq:[0,0],held:null,level:1,req:'cone',pose:'stow',shootHeld:false,spin:0},pieces:[],nodes:{blue:null,red:null},cs:[{al:'blue',th:0,w:0},{al:'red',th:0,w:0}],
   mob:false,autoCS:0,endCS:0,lastScoreT:-9,hp:{shelfT:[0,0],ssubT:-9},meshes:null,res:null};
@@ -49,6 +49,7 @@ function cuH(x,y){let h=0;for(const c of CU.cs){const dx=x-cuCSx(c),dy=y-CU_CS.c
 function cuNearCS(b){const r=Math.hypot(b.hx||0.45,b.hy||0.45)+0.05;for(const c of CU.cs){if(Math.abs(b.x-cuCSx(c))<CU_CS.hd+r&&Math.abs(b.y-CU_CS.cy)<CU_CS.hw+r+0.1)return true;if(Math.abs(b.x-cuCSx(c))<0.089+r&&b.y<CU_CS.cy)return true;}return false;}
 function cuInPoly(P,x,y){let in_=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)in_=!in_;}return in_;}
 function cuInComm(al,x,y){return cuInPoly(CU_COMM,al==='red'?L-x:x,y);}
+const cuCorners=b=>{const c=Math.cos(b.th),s=Math.sin(b.th);return [[1,1],[1,-1],[-1,1],[-1,-1]].map(([u,v])=>[b.x+u*b.hx*c-v*b.hy*s,b.y+u*b.hx*s+v*b.hy*c]);};   /* its bumpers' corners */
 // solid parts the robots meet (grids, the double substations, the barrier, the charge station's guards)
 function cuStatics(){const out=[];for(const al of ['blue','red'])for(const s of [-1,1]){const x=cux(al,CU_CS.cx);   /* the charge stations' long sides: a robot meets the platform's edge, it cannot climb on there */
     out.push(boxPts(x,CU_CS.cy+s*CU_CS.hw,2*CU_CS.hd,0.04,0));}   /* (the CAD collision map has everything else and leaves the stations to cuH) */
@@ -82,31 +83,32 @@ function cuEff(){const K=cuK(),[u,z]=K.fk(CU.R.q),c=Math.cos(player.th),s=Math.s
 // ---- pieces ----
 function cuPiece(t,x,y,z){const p={t,x,y,z:z??(t==='cone'?0.165:0.12),vx:0,vy:0,vz:0,st:'free',rot:Math.random()*TAU,mesh:null};CU.pieces.push(p);return p;}
 const cuHalf=p=>p.t==='cone'?0.165:0.12;
-function cuReset(){CU.pieces.length=0;CU.nodes={blue:[0,1,2].map(()=>Array(9).fill(null)),red:[0,1,2].map(()=>Array(9).fill(null))};
+const cuGrid=()=>[0,1,2].map(()=>Array(9).fill(null));
+function cuReset(){cuResHide();CU.pieces.length=0;CU.nodes={blue:cuGrid(),red:cuGrid()};CU.sup={blue:cuGrid(),red:cuGrid()};
   for(const c of CU.cs){c.th=0;c.w=0;}
   for(const s of cuStaged())cuPiece(s.t,s.x,s.y);   /* on the staging marks, as the CAD places them */
-  const P=RP.cu||{};CU.R.held=null;CU.R.q=cuK().ik(...cuTarget('stow'));CU.R.tq=CU.R.q.slice();CU.R.pose='stow';CU.R.spin=0;
+  const P=RP.cu||{};CU.R.held=null;CU.R.q=cuK().ik(...cuTarget('stow'));CU.R.tq=CU.R.q.slice();CU.R.pose='stow';CU.R.spin=0;if(!P.cone)CU.R.req='cube';if(P.type==='shoot')CU.R.level=Math.max(1,CU.R.level);   // a cubes-only robot is not offered cones, and has no bottom-row shot
   CU.R.held=cuPiece(P.cone?'cone':'cube',player.x,player.y,0.4);CU.R.held.st='held';   // preload
   CU.mob=false;CU.autoCS=0;CU.endCS=0;CU.hp={shelfT:[-9,-9],ssubT:-9};CU.shelf=[null,null];CU.res=null;cuScore();cuSyncMeshes();}
 // nodes: row 0 hybrid (any piece), 1 mid, 2 high; columns 0..8 (cone, cube, cone, ...)
 const cuColType=i=>i%3===1?'cube':'cone';
 function cuNodeXYZ(al,row,col){const y=CU_G.col(col);if(row===0)return [cux(al,(CU_G.hyb0+CU_G.face)/2),y,0];const t=cuColType(col),n=(t==='cone'?CU_G.cone:CU_G.cube)[row];return [cux(al,n.x),y,n.top];}
-function cuPlace(p,al,row,col){CU.nodes[al][row][col]=p;p.st='node';p.node=[al,row,col];p.auto=match.on&&match.phase==='auto';p.vx=p.vy=p.vz=0;
-  const [x,y,z]=cuNodeXYZ(al,row,col);p.x=x;p.y=y;p.z=row===0?cuHalf(p):z+(p.t==='cone'?0.06:cuHalf(p));CU.lastScoreT=simTime;cuScore();}
+function cuPlace(p,al,row,col){const sup=!!CU.nodes[al][row][col];(sup?CU.sup:CU.nodes)[al][row][col]=p;p.st='node';p.node=[al,row,col];p.auto=match.on&&(match.phase==='auto'||match.phase==='delay');p.vx=p.vy=p.vz=0;   /* a piece that lands in the 3 s after auto still counts as auto (6.4) */
+  const [x,y,z]=cuNodeXYZ(al,row,col);p.x=x;p.y=y;p.z=(row===0?cuHalf(p):z+(p.t==='cone'?0.06:cuHalf(p)))+(sup?(p.t==='cone'?0.1:0.24):0);CU.lastScoreT=simTime;cuScore();}
 /* a piece let go (or falling): onto a pole, a shelf or into a bottom-row node of either grid. Cones go on poles, cubes on
    shelves; the bottom row takes either. tol: how far off the node it may be (a placed piece: 10 cm; one falling: 6 cm) */
-function cuTryNode(p,tol){for(const al of ['blue','red']){const N=CU.nodes[al];
+function cuTryNode(p,tol){for(const al of ['blue','red']){let N=CU.nodes[al];if(!N[0].includes(null)&&!N[1].includes(null)&&!N[2].includes(null))N=CU.sup[al];   /* every node filled: a second piece supercharges one (3 points) */
     for(let col=0;col<9;col++){const y=CU_G.col(col);if(Math.abs(p.y-y)>0.28)continue;
       for(const row of [2,1]){if(N[row][col])continue;const t=cuColType(col);if(t!==p.t)continue;const n=(t==='cone'?CU_G.cone:CU_G.cube)[row],dx=Math.abs(p.x-cux(al,n.x)),dy=Math.abs(p.y-y);
         if(t==='cone'?Math.hypot(dx,dy)<tol&&p.z>n.top-0.04&&p.z<n.top+0.42:dx<0.2+tol-0.1&&dy<0.22+tol-0.1&&p.z>n.top+0.02&&p.z<n.top+0.4){cuPlace(p,al,row,col);return true;}}
       if(!N[0][col]&&Math.abs(p.y-y)<0.25){const x=al==='red'?L-p.x:p.x;if(x>CU_G.hyb0-0.05&&x<CU_G.face+0.03&&p.z<0.5){cuPlace(p,al,0,col);return true;}}}}
   return false;}
 function cuRelease(eject){const p=CU.R.held;if(!p)return;CU.R.held=null;const [x,y,z]=cuEff(),c=Math.cos(player.th),s=Math.sin(player.th);
-  Object.assign(p,{x,y,z,vx:player.vx+(eject?1.2*c:0),vy:player.vy+(eject?1.2*s:0),vz:0,st:'free'});
+  Object.assign(p,{x,y,z,vx:player.vx+(eject?1.2*c:0),vy:player.vy+(eject?1.2*s:0),vz:0,st:'free',rot:player.th});
   if(!eject&&cuTryNode(p,0.10))return;}
 // the cube shooter: a fixed arc for each row (40 degrees up, from the robot's front, low); hit the shelf from the right distance
 function cuShoot(){const p=CU.R.held;if(!p)return;CU.R.held=null;const c=Math.cos(player.th),s=Math.sin(player.th),lv=Math.max(1,CU.R.level),v=lv===2?5.56:4.38,a=0.698;
-  const [x,y,z]=cuEff();Object.assign(p,{x,y,z:z+0.05,vx:player.vx+v*Math.cos(a)*c,vy:player.vy+v*Math.cos(a)*s,vz:v*Math.sin(a),st:'free'});}
+  const [x,y,z]=cuEff();Object.assign(p,{x,y,z:z+0.05,vx:player.vx+v*Math.cos(a)*c,vy:player.vy+v*Math.cos(a)*s,vz:v*Math.sin(a),st:'free',rot:player.th});}
 // pieces: gravity, the floor and charge stations, walls, the grids, robots' bumpers, each other; landing on nodes
 function cuStepPieces(dt){const bots=[player];if(typeof defOn!=='undefined'&&defOn)bots.push(defender);const ST=CU.statP||(CU.statP=cuPieceStatics());
   for(const p of CU.pieces){if(p.st!=='free')continue;const r=0.12,hh=cuHalf(p);
@@ -147,8 +149,7 @@ function cuStep(dt){const P=RP.cu;if(!P)return;const R=CU.R,K=cuK(),on=robotsEna
     if(RS.eject&&R.held)cuRelease(true);}
   R.shootHeld=RS.shoot;
   // mobility: in auto, the whole robot out of the community
-  if(match.on&&match.phase==='auto'&&!CU.mob){const al=ownAl(),c=Math.cos(player.th),s=Math.sin(player.th);let out=true;
-    for(const [u,v] of [[player.hx,player.hy],[player.hx,-player.hy],[-player.hx,player.hy],[-player.hx,-player.hy]])if(cuInComm(al,player.x+u*c-v*s,player.y+u*s+v*c))out=false;if(out){CU.mob=true;cuScore();}}
+  if(match.on&&match.phase==='auto'&&!CU.mob){const al=ownAl();if(!cuCorners(player).some(([x,y])=>cuInComm(al,x,y))){CU.mob=true;cuScore();}}
   cuCSStep(dt);cuHP();if(simTime-(CU.scoreT||0)>0.25){CU.scoreT=simTime;cuScore();}}
 // human players: a piece of the kind asked for on each double substation shelf slot (back 1.5 s after it is taken), and one
 // down the single substation chute when this robot is near it and the chute is clear
@@ -176,24 +177,29 @@ function cuDock(){const al=ownAl(),c=CU.cs.find(q=>q.al===al),b=player;if(!cuOnP
 function cuScore(){const al=ownAl(),N=CU.nodes[al];if(!N)return;let pts=0,links=0;const B={auto:0,tele:0,links:0,mob:0,cs:0,park:0};
   for(let row=0;row<3;row++){for(let col=0;col<9;col++){const p=N[row][col];if(!p)continue;const v=p.auto?CU_PTS.auto[row]:CU_PTS.tele[row];pts+=v;if(p.auto)B.auto+=v;else B.tele+=v;}
     for(let col=0;col<=6;){if(N[row][col]&&N[row][col+1]&&N[row][col+2]){links++;col+=3;}else col++;}}
+  B.sup=CU.sup[al].flat().filter(Boolean).length*CU_PTS.sup;pts+=B.sup;
   B.links=links*CU_PTS.link;B.mob=CU.mob?CU_PTS.mob:0;B.cs=CU.autoCS+CU.endCS;B.park=0;
   const tot=pts+B.links+B.mob+B.cs;CU.B=B;GAME.score[al]=tot;GAME.score[al==='blue'?'red':'blue']=0;return tot;}
-// match: 15 s auto, 2 s pause, 2:15 teleop (endgame the last 30 s); the charge station is scored as auto ends and as the match ends
-function cuMatchTick(dt){if(match.phase==='auto'){if(match.t<=0){const d=cuDock();CU.autoCS=d===2?CU_PTS.autoEng:d===1?CU_PTS.autoDock:0;cuScore();
-      match.phase='delay';match.t=2;matchSnd(['a_end']);if(d)toast(d===2?'Engaged in auto: 12 points':'Docked in auto: 8 points');}}
-  else if(match.phase==='delay'){if(match.t<=0){match.phase='teleop';match.t=135;matchSnd(['a_resume']);}}
+// match (2023 manual, 6.2-6.4): 15 s auto, 3 s pause, 2:15 teleop (endgame the last 30 s); the charge station and parking are judged 3 s after
+// the clock reaches 0, at the end of the pause and of the match
+function cuMatchTick(dt){if(match.phase==='auto'){if(match.t<=0){match.phase='delay';match.t=3;matchSnd(['a_end']);}}
+  else if(match.phase==='delay'){if(match.t<=0){const d=cuDock();CU.autoCS=d===2?CU_PTS.autoEng:d===1?CU_PTS.autoDock:0;cuScore();if(d)toast(d===2?'Engaged in auto: 12 points':'Docked in auto: 8 points');
+      match.phase='teleop';match.t=135;matchSnd(['a_resume']);}}
   else if(match.phase==='teleop'){if(match.t<=30&&!CU.endWarn){CU.endWarn=true;matchSnd(['a_warning']);}
-    if(match.t<=0){match.t=0;const d=cuDock(),al=ownAl();CU.endCS=d===2?CU_PTS.eng:d===1?CU_PTS.dock:cuInComm(al,player.x,player.y)?CU_PTS.park:0;cuScore();
-      match.phase='post';match.post=3;matchSnd(['a_end']);}}
-  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){match.over=true;match.phase='over';matchSnd(['a_result']);cuResults();}}}
+    if(match.t<=0){match.t=0;match.phase='post';match.post=3;matchSnd(['a_end']);}}
+  else if(match.phase==='post'){match.post-=dt;if(match.post<=0){const d=cuDock(),al=ownAl();CU.endCS=d===2?CU_PTS.eng:d===1?CU_PTS.dock:cuCorners(player).every(([x,y])=>cuInComm(al,x,y))?CU_PTS.park:0;cuScore();   // parked: the bumpers completely inside
+      match.over=true;match.phase='over';matchSnd(['a_result']);cuResults();}}}
 function cuMatchStart(){match.t=15;match.phase='auto';CU.endWarn=false;cuReset();}
 function cuPhaseLabel(){if(!match.on)return '';if(match.over)return 'Match over';return match.phase==='auto'?'Auto':match.phase==='delay'?'Auto over':match.phase==='post'?'Match over':match.t<=30?'Endgame':'Teleop';}
-function cuResults(){const B=CU.B||{},al=ownAl(),tot=GAME.score[al];const pieces=CU.nodes[al].flat().filter(Boolean).length;
+function cuResults(){const B=CU.B||{},al=ownAl(),tot=GAME.score[al];const pieces=[...CU.nodes[al],...CU.sup[al]].flat().filter(Boolean).length;
   const el=document.getElementById('cuRes')||Object.assign(document.createElement('div'),{id:'cuRes'});document.body.appendChild(el);
-  el.innerHTML=`<h3>Match over · ${tot} points</h3><table><tr><td>Auto pieces</td><td>${B.auto||0}</td></tr><tr><td>Teleop pieces</td><td>${B.tele||0}</td></tr><tr><td>Links</td><td>${B.links||0}</td></tr><tr><td>Mobility</td><td>${B.mob||0}</td></tr><tr><td>Charge station</td><td>${B.cs||0}</td></tr></table><p>${pieces} pieces scored.</p><button class="mbtn" id="cuResX">Close</button>`;
-  el.hidden=false;document.getElementById('cuResX').onclick=()=>{el.hidden=true;};}
+  el.innerHTML=`<h3>Match over · ${tot} points</h3><table><tr><td>Auto pieces</td><td>${B.auto||0}</td></tr><tr><td>Teleop pieces</td><td>${B.tele||0}</td></tr><tr><td>Links</td><td>${B.links||0}</td></tr>${B.sup?`<tr><td>Supercharged nodes</td><td>${B.sup}</td></tr>`:''}<tr><td>Mobility</td><td>${B.mob||0}</td></tr><tr><td>Charge station${B.cs===CU_PTS.park?' (parked)':''}</td><td>${B.cs||0}</td></tr></table><p>${pieces} pieces scored.</p><button class="mbtn" id="cuResX">Close</button>`;
+  el.hidden=false;document.getElementById('cuResX').onclick=cuResHide;}
+/* the card goes with its match: a reset or the next match takes it down (it stayed up over the next match), as do Esc and Enter */
+function cuResHide(){const el=document.getElementById('cuRes');if(el)el.hidden=true;}
+if(CU_ON)addEventListener('keydown',e=>{const el=document.getElementById('cuRes');if(el&&!el.hidden&&!(typeof menuOpen!=='undefined'&&menuOpen)&&(e.key==='Escape'||e.key==='Enter')){e.preventDefault();e.stopImmediatePropagation();cuResHide();}},true);
 // ---- controls: 1 / 2 / 3 pick the row, T asks the human player for a cone or a cube; D-pad up/down, left (cone), right (cube) ----
-function cuLevel(d,abs){const P=RP.cu||{};if(P.low){CU.R.level=0;return;}CU.R.level=abs!=null?abs:clamp(CU.R.level+d,P.type==='shoot'?1:0,2);cuHud();}
+function cuLevel(d,abs){const P=RP.cu||{};if(P.low){CU.R.level=0;return;}CU.R.level=clamp(abs!=null?abs:CU.R.level+d,P.type==='shoot'?1:0,2);cuHud();}
 function cuReq(t){if(t==='cone'&&!(RP.cu||{}).cone){toast('This robot takes cubes only');t='cube';}CU.R.req=t;cuHud();}
 if(CU_ON)addEventListener('keydown',e=>{if(typeof menuOpen!=='undefined'&&menuOpen||e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
   if(e.code==='Digit1')cuLevel(0,0);else if(e.code==='Digit2')cuLevel(0,1);else if(e.code==='Digit3')cuLevel(0,2);else if(e.code==='KeyT')cuReq(CU.R.req==='cone'?'cube':'cone');});
@@ -244,7 +250,9 @@ function cuDraw(){if(!CU_ON)return;cuSyncCS();cuSyncMeshes();const R=CU.R,K=cuK(
     else if(U.type==='tele'){U.arm.rotation.z=q[0];U.inner.position.x=q[1]-0.35;U.mid.position.x=Math.max(0.35,(q[1]-0.35+0.35)/2);}
     else if(U.type==='dj'){U.a1.rotation.z=q[0];U.a2.rotation.z=q[1];}
     else if(U.type==='kit')U.arm.rotation.z=q[0];}
-  for(const p of CU.pieces){const m=p.mesh;if(!m)continue;let x=p.x,y=p.y,z=p.z;if(p===R.held){[x,y,z]=cuEff();}m.position.copy(fp(x,y,z));m.rotation.set(0,p.rot,0);}
+  for(const p of CU.pieces){const m=p.mesh;if(!m)continue;let x=p.x,y=p.y,z=p.z;
+    if(p===R.held){if(U){U.claw.updateWorldMatrix(true,false);m.position.setFromMatrixPosition(U.claw.matrixWorld);U.claw.getWorldQuaternion(m.quaternion);continue;}[x,y,z]=cuEff();}   /* in the claw, turning and tilting with the robot */
+    m.position.copy(fp(x,y,z));m.rotation.set(0,p.rot,0);}
   cuHud();}
 const CU23={on:CU_ON,h:cuH,nearCS:cuNearCS,statics:cuStatics,reset:cuReset,step:cuStep,stepPieces:cuStepPieces,matchTick:cuMatchTick,matchStart:cuMatchStart,phaseLabel:cuPhaseLabel,
   fieldLoaded:cuFieldLoaded,staged:cuStaged,syncCS:cuSyncCS,attach:cuAttach,draw:cuDraw,pad:cuPad,level:cuLevel,req:cuReq,dock:cuDock,score:cuScore,infoHTML:cuInfoHTML,results:cuResults,eff:cuEff,target:cuTarget,
@@ -254,7 +262,7 @@ window.CU23=CU23;
 function cuSpawn(b,red){b.x=cux(S.alliance,CU_G.face+(b.hx||0.44)+0.25);b.y=CU_G.col((red?[1,4,7]:[7,4,1])[(S.station||2)-1]);b.th=red?0:Math.PI;}
 /* the page pieces this game adds: its HUD panel (cuHud) and the results card (cuResults) */
 function cuMenuSetup(){const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);
-  const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';
+  const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud,body.menu-on #cuRes{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';
   document.head.appendChild(st);}
 registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:CU_ROBOTS,info:CU_INFO,defaultRobot:'cuElev',
   blockedScreens:['online','multi','multiplayer','drills','autos','replays','rimport'],

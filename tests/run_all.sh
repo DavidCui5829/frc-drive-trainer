@@ -35,11 +35,16 @@ run tests/replayparts.mjs "$D"
 run tests/settingslimits.mjs "$D"
 run tests/partpose.mjs "$D"
 run tests/resetrest.mjs "$D"
+run tests/fuelbump.mjs "$D"
+run tests/loadretry.mjs "$D"
+run tests/storagefull.mjs "$D"
+run tests/gfxmemory.mjs "$D"
 run tests/releasecheck.mjs "$D"
 run tests/robotlod.mjs "$D" 5829
 run tests/robotlod.mjs "$D" 9995
 run tests/robotmerge.mjs "$D"
 unit tests/fuelphysics.test.mjs || fail=1
+unit tests/steeringground.test.mjs || fail=1
 unit tests/physicsedge.test.mjs || fail=1
 run tests/physicsfuzz.mjs "$D"
 unit tests/intakechannel.test.mjs || fail=1
@@ -200,6 +205,7 @@ run tests/archetypes.mjs "$D"
 run tests/brakemode.mjs "$D"
 run tests/rebuilt.mjs "$D"
 run tests/cu23.mjs "$D" cuElev
+run tests/cu23rules.mjs "$D"
 run tests/cu23.mjs "$D" cuTele
 run tests/cu23.mjs "$D" cuDJ
 run tests/cu23.mjs "$D" cuShoot

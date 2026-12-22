@@ -45,9 +45,11 @@ function renderRoomBrowser(){
 }
 async function refreshRoomBrowser(){
  if(roomBrowserLoading)return;roomBrowserRefreshAt=Date.now();const focusedRoom=document.activeElement?.dataset?.roomCode;roomBrowserLoading=true;renderRoomBrowser();const sequence=++ROOMS.seq;
- try{const response=await fetch(ROOMS_URL,{cache:'no-store'});if(!response.ok)throw Error('Room directory unavailable');const result=await response.json();if(sequence!==ROOMS.seq)return;ROOMS.list=publicDirectoryRooms(result.rooms);ROOMS.at=Date.now();ROOMS.err=false;}
+ /* a filtered network can hold a request open for minutes: the list said "Looking for rooms…" with its refresh button off all that time */
+ const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),12000);
+ try{const response=await fetch(ROOMS_URL,{cache:'no-store',signal:stop.signal});if(!response.ok)throw Error('Room directory unavailable');const result=await response.json();if(sequence!==ROOMS.seq)return;ROOMS.list=publicDirectoryRooms(result.rooms);ROOMS.at=Date.now();ROOMS.err=false;}
  catch(error){if(sequence===ROOMS.seq){ROOMS.err=true;ROOMS.list=null;}}
- finally{roomBrowserLoading=false;renderRoomBrowser();if(focusedRoom&&mScreen==='online-menu'&&document.activeElement===document.body){const button=[...roomBrowser.querySelectorAll('[data-room-code]')].find(item=>item.dataset.roomCode===focusedRoom&&!item.disabled);(button||document.getElementById('roomBrowserRefresh')).focus({preventScroll:true});}}
+ finally{clearTimeout(timer);roomBrowserLoading=false;renderRoomBrowser();if(focusedRoom&&mScreen==='online-menu'&&document.activeElement===document.body){const button=[...roomBrowser.querySelectorAll('[data-room-code]')].find(item=>item.dataset.roomCode===focusedRoom&&!item.disabled);(button||document.getElementById('roomBrowserRefresh')).focus({preventScroll:true});}}
 }
 document.getElementById('roomBrowserRefresh').onclick=refreshRoomBrowser;
 document.getElementById('roomBrowserPrevious').onclick=()=>{roomBrowserPage--;renderRoomBrowser();};document.getElementById('roomBrowserNext').onclick=()=>{roomBrowserPage++;renderRoomBrowser();};

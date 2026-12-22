@@ -515,6 +515,33 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-22 (later): full review of logic and visuals
+
+The owner asked for a complete overview with every fault fixed. Each fix has a test that fails on the build before it (tests in brackets). What a new
+session should know, by area:
+
+- **One place for each fact.** `MECH_POSE` lists every value that moves a robot part; the contact shapes (`cadFuelPose`), room set-up
+  (`netRoomGeometry`) and a remote robot's drawing (`animateComps`) read it, so a new moving part's value goes there [partpose]. `placeBot` is the only
+  way a robot is put somewhere [resetrest]. `rowParts`/`rowPartsN` are the extra parts in a snapshot row (from index 34) and in a replay [replayparts].
+  `glbFetch` is the one download of a model file, with retries [loadretry]. `netSnapAge` says how old a snapshot is [stressroom].
+- **Stored fuel, nets, trench bar**: fuel presses out the nearer way, no jumps in a full hopper [hopsteady, netbar]; 9128's cage bends under the bar; nets tie
+  only to parts within 10 cm of the rim.
+- **Loose fuel** leaves a crest and lands against the slope it hits (`stepFuel`, `stepAir`) [fuelbump]. Not in contacts.c: the pair passes are untouched.
+- **Steering** drags on the carpet by the weight on each wheel (from codex/swerve-ground-review) [steeringground]. The rest of that branch is superseded.
+- **Snapshot rooms with a slow host** (also what a room falls back to when a computer cannot keep up): joiners took the host's slowness for time gone by and carried
+  other robots up to 0.25 s ahead, through walls. `ONL.lateMin` is subtracted (which also keeps their snapshots "fresh", so their poses keep moving
+  between frames), and predictions stop at the robot's own collision map. Largest step on a joiner's screen 40-70 cm before, 7-12 cm after (the host's own 10-13) [stressroom].
+- **Views**: `cutBoxes()`/`GM.cut()` name the structures a chase or free camera hides whole; the overhead camera fits the field at any window [camviews, chasecam].
+  Low and Potato use normals split at 40 degree edges. Hub nets are drawn as netting.
+- **Drills** go over the bumps for a robot taller than the trench opening (`rbGates`, `calls`) [drillspots].
+- **2023** follows section 6 of FIRST's 2023 manual [cu23rules].
+- **Room server**: a request for "//" threw outside any handler and stopped the process; links per room are capped at 40 [serverroom].
+- **Tests that depend on this machine's speed** (stressroom, rbroom, rbsync, crashsafe) must run with nothing else on it. rbroom runs again when its only fault is
+  "cannot keep up" (the live build did that one time in three).
+
+Known limits, not faults to chase again: tower climbs are not simulated; neutral fuel is always 360; 9995's frame is 0.5 cm and a few of 9128's bolts 2 cm into the
+trench bar in their CAD; 5829 inside 1.75 m and 9995 inside 1.35 m hit the hub's rim (real geometry); airborne fuel stays inside the field.
+
 ## Done 2026-12-22: fuel contacts in WebAssembly; privacy draft
 
 - Floor fuel contacts run in WebAssembly with the JavaScript as reference and fallback, bit for bit the same: read

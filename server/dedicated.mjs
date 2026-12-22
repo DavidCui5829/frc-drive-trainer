@@ -63,13 +63,16 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 })
 // seated in its room for good: every 15 s each link is pinged, and one that did not answer the last ping is closed
 setInterval(() => { for (const ws of wss.clients) { if (ws.isAlive === false) { ws.terminate(); continue; } ws.isAlive = false; try { ws.ping(); } catch {} } }, 15000).unref?.();
 server.on('upgrade', (req, sock, head) => {
-  const u = new URL(req.url, 'http://x');
+  sock.on('error', () => {});
+  let u; try { u = new URL(req.url, 'http://x'); } catch { sock.destroy(); return; }   // "GET //": not an address. It threw here and took every room down with it
   if (u.pathname !== '/ws') { sock.destroy(); return; }
   wss.handleUpgrade(req, sock, head, ws => playerJoined(ws, String(u.searchParams.get('room') || '').toUpperCase()));
 });
+const MAX_LINKS = 40;   // links to one room: 6 drivers, 6 watchers, and room for people reconnecting. The page decides who gets a seat
 function playerJoined(ws, code) {
   const room = rooms.get(code);
   if (!room || !room.ready || !room.link) { ws.close(4004, 'no such room'); return; }
+  if (room.players.size >= MAX_LINKS) { ws.close(4008, 'too many connections'); return; }
   const id = nextPlayer++;
   room.players.set(id, ws);
   ws.isAlive = true; ws.on('pong', () => { ws.isAlive = true; });
@@ -100,7 +103,7 @@ function fromPage(room, msg) {
 
 // ---------- rooms: one hidden page each ----------
 let browser = null, tunnelUrl = '', siteVersion = '';
-const letters = () => Array.from({ length: 4 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
+const letters = () => Array.from({ length: 4 }, () => 'BCDFGHJKLMNPQRSTVWXYZ'[Math.floor(Math.random() * 21)]).join('');   // no vowels, as netCode in sim_src.html: a code must not spell a word
 async function startBrowser() {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   browser.on('disconnected', () => { log('the hidden browser closed; restarting it'); browser = null; for (const r of [...rooms.values()]) closeRoom(r, 'browser closed'); setTimeout(() => startBrowser().catch(e => log('browser:', e.message)), 3000); });

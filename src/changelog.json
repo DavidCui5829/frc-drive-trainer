@@ -1,6 +1,30 @@
 [
  {
   "date": "2026-12-22",
+  "title": "Full checkup: robots, fuel, field, online and the 2023 game",
+  "items": [
+   "Trenches: the bar no longer presses stored fuel through a robot. It bends the soft top of a full hopper down as the robot goes under, and 9995's net hangs on its own walls.",
+   "Full hoppers sit still. In imported robots with odd-shaped hoppers, single fuel could jump up to 37 cm or sink into a turret (6995). Each shooter lane also sends its fuel one at a time, so none stops at the muzzle.",
+   "Fuel now hits every moving part exactly where you see it. The Blocker's raised wall was drawn up to 57 cm above the part that stopped fuel. It now blocks over its full height, can't go through the trench bar, and shows up in replays and for spectators.",
+   "Loose fuel that rolls over a bump at speed leaves the ground at the top and keeps rolling where it lands, instead of being glued to the far side.",
+   "Reset always starts you at rest on the floor. Pressed on a bump or in the air, it used to start you tilted and falling. The turret goes back to the front too.",
+   "Wheels in the air turn freely, and a heavier robot's wheels are a little harder to turn on the carpet.",
+   "Changing the mass or team number while the intake is moving no longer freezes the Twin Turret robot.",
+   "Bumpers have the right colour everywhere: no red patches inside blue bumpers and no black corners. Nets on imported robots hang without spikes, and the hubs have see-through nets instead of black boards.",
+   "Chase and free camera: anything in the way (hub, trench, driver station wall) is hidden whole instead of cut in half. The overhead view always shows the whole field under the scoreboard.",
+   "Low and Potato graphics: thin field plates are no longer black.",
+   "Drills: robots too tall for the trenches get gate laps, targets and coach calls over the bumps, so they can finish them. The practice field's piece count starts at 0. The training plan gives your own settings back when a task ends.",
+   "2026 match: the hub that stays on into the end game no longer blinks at the end of shift 4, as in the manual.",
+   "2023 CHARGED UP follows the 2023 manual more closely: 3 seconds between auto and teleop, pieces that land in them count as auto, parking needs the whole robot inside the community, the charge station is judged 3 seconds after the clock stops, and a full grid can be supercharged. The view and signs are at the real driver stations, a carried piece tilts with the robot, and the cube shooter is only offered cubes.",
+   "Replays show every turret and the intake moving, and a damaged replay file can no longer break the player.",
+   "Splitscreen: keys no longer stick when two players share the keyboard, player 2 has outtake and retract keys, and you can leave while player 2's robot is still loading.",
+   "If a download drops while the game loads, it is tried again by itself, and the loading screen tells you if something is missing. Switching robots is about 0.3 seconds quicker, and the robot you picked last is always the one you get.",
+   "The help card shows your own keys, your own robot and your own alliance's side. Each robot's card shows its own acceleration and spin. Phones held sideways show every button.",
+   "Room codes no longer contain vowels, so they can't spell a word. Hosting your own room server: a bad request from the internet could stop it; update the server folder and restart it."
+  ]
+ },
+ {
+  "date": "2026-12-22",
   "title": "Lighter fuel physics",
   "items": [
    "Fuel touching other fuel takes much less work for your computer. In our test the game's physics needed about a fifth less processor time in Chrome, and over a third less in Safari's engine. Fuel behaves exactly the same as before, and online rooms still match."

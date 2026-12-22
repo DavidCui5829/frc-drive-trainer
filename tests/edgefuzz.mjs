@@ -4,8 +4,10 @@
 //  1. random driving near every bump, trench, hub and depot edge (stick changes every 0.3 s, spins): never higher than a bump
 //     crossing (35 cm), never launched faster than a 15 degree ramp at top speed allows (1.6 m/s), no flight over 0.45 s,
 //     never inside a wall, never moved 3 cm in 10 ms more than its speed explains (the push-out jitter), no NaN;
-//  2. full-speed depot crossings, straight and slanted: the rim lifts it, it does not fly (under 4 cm, launched under 0.8 m/s, in the
-//     air at most as long as a drop off the rim's far side, 0.12 s);
+//  2. 24 full-speed depot crossings from different spots, headings and slants: the rim lifts it, it does not fly. Single crossings differ
+//     a lot (the drop off the 2.9 cm rim, wheel by wheel), so the middle one is judged (under 3.5 cm, 0.1 s in the air) and the worst
+//     (under 6.5 cm, 0.2 s, launched under 1 m/s): 60 crossings gave 2.1 cm and 0.05 s, at worst 5.3 cm, 0.16 s and 0.84 m/s, the same
+//     before and after the work of 2026-12-22 (three or four crossings were held to 4 cm and 0.12 s, which one in ten exceeds);
 //  2b. full speed slanted into the trench's side (both sides) and the hub's faces, along them: no lift (under 20 cm, the bump at
 //     most), no launch, no flight, no jitter, never inside;
 //  3. continuous collision: a robot pressed against the hub and shoved 4 cm into it is back where it last touched by its next
@@ -46,8 +48,8 @@ const R=await page.evaluate(N=>{startFromMenu('free');closeMenu();window.__noDra
     if(!ok){skipped++;continue;}const x=+P.x.toFixed(2),y=+P.y.toFixed(2);let c={lx:0,ly:0,rx:0};
     eps.push({e,x,y,...run(4000*3,t=>{if(t%1200===0){const a=rnd()*6.283,k=rnd()<0.5?1:0.3+rnd()*0.7;c=fs(Math.cos(a),Math.sin(a),k,rnd()<0.35?rnd()*2-1:0);}return c;})});}
   // 2. the depot at full speed: across its two rims (y), across its open side (x), slanted
-  const depot=[];for(const [x0,y0,fx,fy] of [[0.5,D.y0-0.9,0,1],[0.5,D.y1+0.9,0,-1],[D.x1+0.9,(D.y0+D.y1)/2,-1,0.0001],[1.4,D.y0-0.7,-0.6,0.8],[1.4,D.y1+0.7,-0.6,-0.8]]){placeBot(P,x0,y0,0);
-    if(!free())continue;const r=run(4000*1.4,()=>fs(fx,fy,1));depot.push({x0,y0,fx,fy,...r});}
+  const depot=[];for(let n=0;n<90&&depot.length<24;n++){const q=()=>rnd()-0.5,way=n%7,up=n%2?1:-1,[x0,y0,fx,fy]=way===5?[D.x1+0.85+q()*0.2,(D.y0+D.y1)/2+q()*0.6,-1,0.0001]:way===6?[1.4+q()*0.2,up>0?D.y0-0.7:D.y1+0.7,-0.6,0.8*up]:[0.57+q()*0.24,up>0?D.y0-1+q()*0.5:D.y1+1+q()*0.5,q()*0.2,up];
+    placeBot(P,x0,y0,(n%4)*Math.PI/2+q()*0.12);if(!free())continue;const r=run(4000*1.4,()=>fs(fx,fy,1));depot.push({x0:+x0.toFixed(2),y0:+y0.toFixed(2),fx:+fx.toFixed(2),fy,...r});}
   /* 2b. full speed along and into the walls where robots flew: the trench's side (from the lane and from the bump), the hub's faces.
      Each run starts at the nearest legal place to its spot and drives slanted into the wall, along it, for 1.5 s */
   const slides=[],HB=HUBS.find(h=>h.x<L/2);
@@ -62,14 +64,15 @@ const R=await page.evaluate(N=>{startFromMenu('free');closeMenu();window.__noDra
 console.log(ROB,'episodes',R.eps.length,'skipped',R.skipped,'max tz cm',Math.max(...R.eps.map(r=>r.mz)),'max drawn cm',Math.max(...R.eps.map(r=>r.mvz)),'max launch m/s',Math.max(...R.eps.map(r=>r.tvz)),
   'longest flight s',Math.max(...R.eps.map(r=>r.flightS)),'worst jump cm',Math.max(...R.eps.map(r=>r.jumpCm)));
 console.log(ROB,'wall slides',R.slides.length,'max tz cm',Math.max(...R.slides.map(r=>r.mz)),'max launch m/s',Math.max(...R.slides.map(r=>r.tvz)),'longest flight s',Math.max(...R.slides.map(r=>r.flightS)),'worst jump cm',Math.max(...R.slides.map(r=>r.jumpCm)));
-console.log(ROB,'depot',JSON.stringify(R.depot.map(r=>({mz:r.mz,flightS:r.flightS,tvz:r.tvz}))),'shove',JSON.stringify(R.shove));
+const mid=k=>R.depot.map(r=>r[k]).sort((a,b)=>a-b)[R.depot.length>>1],top=k=>Math.max(...R.depot.map(r=>r[k]));
+console.log(ROB,'depot crossings',R.depot.length,'middle / worst: height cm',mid('mz'),top('mz'),'in the air s',mid('flightS'),top('flightS'),'launched m/s',mid('tvz'),top('tvz'),'shove',JSON.stringify(R.shove));
 if(R.eps.length<N*0.75)fails.push(ROB+' too few legal starts: '+R.eps.length);
 for(const r of R.eps){const tag=ROB+' '+JSON.stringify(r);if(r.bad)fails.push('NaN: '+tag);if(r.mz>35||r.mvz>37)fails.push('thrown up: '+tag);if(r.tvz>1.6)fails.push('launched too fast: '+tag);
   if(r.flightS>0.45)fails.push('flew too long: '+tag);if(r.inWall)fails.push('inside a wall: '+tag);if(r.jumpCm>3)fails.push('jumped sideways: '+tag);}
 for(const r of R.slides){const tag=ROB+' wall slide '+JSON.stringify(r);if(r.bad)fails.push('NaN: '+tag);if(r.mz>20||r.mvz>22)fails.push('thrown up at a wall: '+tag);if(r.tvz>1)fails.push('launched at a wall: '+tag);if(r.flightS>0.05)fails.push('flew at a wall: '+tag);if(r.inWall)fails.push('inside a wall: '+tag);if(r.jumpCm>3)fails.push('jittered at a wall: '+tag);}
 if(R.slides.length<12)fails.push(ROB+' wall slides '+R.slides.length);
-if(R.depot.length<3)fails.push(ROB+' depot runs '+R.depot.length);
-for(const r of R.depot){const tag=ROB+' depot '+JSON.stringify(r);if(r.mz>4||r.flightS>0.12||r.tvz>0.8)fails.push('flew over the depot rim: '+tag);   /* 0.12 s: dropping off the 2.9 cm rim's far side takes 0.08 s */if(r.bad||r.inWall)fails.push('depot run broke: '+tag);}
+if(R.depot.length<20)fails.push(ROB+' depot runs '+R.depot.length);if(mid('mz')>3.5||mid('flightS')>0.1)fails.push(ROB+' the depot rim throws it as a rule: '+mid('mz')+' cm, '+mid('flightS')+' s in the air');
+for(const r of R.depot){const tag=ROB+' depot '+JSON.stringify(r);if(r.mz>6.5||r.flightS>0.2||r.tvz>1)fails.push('flew over the depot rim: '+tag);if(r.bad||r.inWall)fails.push('depot run broke: '+tag);}
 if(R.shove.back>1)fails.push(ROB+' a shove into the hub stayed in it: '+JSON.stringify(R.shove));if(R.shove.after.inWall||R.shove.after.jumpCm>3)fails.push(ROB+' after the shove: '+JSON.stringify(R.shove));
 if(errs.length)fails.push(ROB+' page errors: '+errs.slice(0,3).join(' | '));
 await page.close();}

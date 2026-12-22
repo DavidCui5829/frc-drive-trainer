@@ -5,10 +5,7 @@
 (function(){
 'use strict';
 const RC=window.RobotCAD,DEG=Math.PI/180;
-const CDN='https://cdn.jsdelivr.net/npm/';
-const LIB={draco:CDN+'three@0.128.0/examples/js/loaders/DRACOLoader.js',dracoPath:CDN+'three@0.128.0/examples/js/libs/draco/gltf/',
-  exporter:CDN+'three@0.128.0/examples/js/exporters/GLTFExporter.js'};
-const TRI_BUDGET=150000,MAX_TRIS=350000,ABS_ERR=0.0025,MAX_GLB=7e6;
+const TRI_BUDGET=150000,MAX_TRIS=350000,MAX_GLB=7e6;
 // mechanism types: how each one moves (rot: about axis, lin: along it; robot frame x forward, y up, z right) and what
 // moves it in the sim. The game types are parts the sim's game code uses (every turret, and the first hood, slapdown,
 // linear intake and hopper slide); all others move with the intake, the shooting hood or not at all (riAnimate).
@@ -39,9 +36,7 @@ const E={step:0,src:null,orient:{up:'y',yaw:0},shift:[0,0,0],M:null,over:{},kind
 const kind=()=>E.mechs.some(m=>m.type==='turret')?'turret':E.kindSet;
 window.RI_EDITOR=E;
 
-/* ---------------- libraries (loaded the first time the editor needs them) ---------------- */
-const loaded={};
-function script(u){return loaded[u]||(loaded[u]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>{delete loaded[u];no(new Error('could not load '+u.split('/').pop()));};document.head.appendChild(s);}));}
+/* ---------------- the model reader (made the first time the editor needs it) ---------------- */
 let EL=null;
 async function loader(){if(EL)return EL;const d=await riDracoReady();EL=new THREE.GLTFLoader();
   EL.register(parser=>{const next={};parser.createUniqueName=function(o){const s=THREE.PropertyBinding.sanitizeNodeName(o||'');let n=s;
@@ -356,10 +351,9 @@ async function addPose(file,again){if(E.busy||!E.src)return;busy(true,'Comparing
   catch(e){if(e.name!=='AbortError')console.warn(e);status(e.name==='AbortError'?h(e.message):'Could not read that file: '+h(e.message||e),e.name!=='AbortError');}finally{busy(false);render();}
 }
 /* the robot type from the moved exports: a part that turned about the vertical axis is a turret (kind() follows it);
-   none, and no part named for one, is a chassis-aimed shooter. Until the user picks a type themselves */
-function turretNamed(){for(const e of E.meshes||[]){if(e.kind==='file')continue;for(let n=e.mesh;n&&n!==e.root;n=n.parent)if(/turret/i.test(n.name||''))return true;}return false;}
-function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),named=false,k=t?'turret':'dumper';   // not by name: 2910 (chassis-aimed) has a part called turret
-  E.kindAuto=t?'a part turned about the vertical axis in the moved export':named?'the CAD has a part named turret (turn it in a moved export to find it)':'nothing turned about the vertical axis in the moved export';
+   none is a chassis-aimed shooter. Until the user picks a type themselves */
+function autoKind(){if(E.kindUser)return;const t=E.mechs.some(m=>m.type==='turret'),k=t?'turret':'dumper';   // not by name: 2910 (chassis-aimed) has a part called turret
+  E.kindAuto=t?'a part turned about the vertical axis in the moved export':'nothing turned about the vertical axis in the moved export';
   if(E.kindSet!==k){E.kindSet=k;E.vals=null;}}
 // a point moved by a detected motion ({q, t})
 function moveP(T,p){const [w,x,y,z]=T.q,tx=2*(y*p[2]-z*p[1]),ty=2*(z*p[0]-x*p[2]),tz=2*(x*p[1]-y*p[0]);return [p[0]+w*tx+(y*tz-z*ty)+T.t[0],p[1]+w*ty+(z*tx-x*tz)+T.t[1],p[2]+w*tz+(x*ty-y*tx)+T.t[2]];}
@@ -390,7 +384,7 @@ function autoNet(v){const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),length=O?M
 function syncAutoValues(){const v=E.vals,C=E.src&&E.hopperRegion;if(!v)return;
   if(v.hopAuto&&C)Object.assign(v,{hopLength:r4(C.x1-C.x0),hopWidth:r4(C.y1-C.y0),hopCX:r4((C.x0+C.x1)/2),hopCY:r4((C.y0+C.y1)/2),hopFloor:r4(C.floor),hopTop:r4(C.top)});
   if(v.netAuto)Object.assign(v,autoNet(v));}
-function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening,m=hopperMech();
+function netLimits(){if(E.vals&&Number.isFinite(E.vals.hopLength)){const C=E.src&&E.hopperRegion,O=C&&C.opening;
     return {length:clamp(Math.min(E.vals.hopLength,O?O.x1-O.x0:E.vals.hopLength)+netTravel(),0.1,1.4),width:clamp(Math.min(E.vals.hopWidth,O?O.y1-O.y0:E.vals.hopWidth),0.1,1.4)};}
   const T=ROBOTS[BASE[kind()]],H=T.hop||{},N=T.netZone||{},m=hopperMech(),ext=m?m.travel:(H.ext&&H.ext.len)||0,
     x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+ext:H.x1+ext,y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;
@@ -630,7 +624,7 @@ function grow(d){const L=E.pick.last,m=act();if(!L||!m||L.m!==m.id||!L.s){status
   if(lv<0||lv>=L.chain.length){status(d>0?'That is the largest part of the CAD tree above it.':'That is the smallest part there.');return;}remember(m);const i=m.sel.indexOf(L.s);if(i>=0){L.s=Object.assign({},L.s);m.sel[i]=L.s;}L.lv=lv;L.s.node=L.chain[lv];m.ver++;if(!m.pivotSet)m.pivot=defaultPivot(m);render();}
 function addTris(m,e,T){let s=m.sel.find(x=>x.k==='tris'&&x.e===e);if(!s){s={k:'tris',e,tris:new Uint32Array(0)};m.sel.push(s);}const set=new Set(s.tris);for(const t of T)set.add(t);s.tris=Uint32Array.from(set);}
 // take triangles (or a whole node) back out of a mechanism: node and file selections touching them become triangle lists
-function takeBack(m,e,T,node){const M=frameMatrix(),key=frameKey(M),gone=new Map();
+function takeBack(m,e,T,node){const gone=new Map();
   if(node){for(const x of meshesUnder(node))gone.set(x,null);}else gone.set(e,new Set(T));
   const out=[];for(const s of m.sel){if(s.k==='node'&&node&&s.node===node)continue;
     const touched=s.k==='tris'?(gone.has(s.e)?[s.e]:[]):meshesUnder(selRoot(s)).filter(x=>gone.has(x));
@@ -680,7 +674,7 @@ function motion(m,u){const t=MT[m.type],s=(t.sign||1)*(m.flip?-1:1),p=new THREE.
   if(m.type==='turret')R.makeRotationY(u*Math.PI);else if(t.move==='rot'){const a=s*u*m.travel*DEG;R[t.axis==='x'?'makeRotationX':t.axis==='y'?'makeRotationY':'makeRotationZ'](a);}
   else{const d=s*u*m.travel;R.makeTranslation(t.axis==='x'?d:0,t.axis==='y'?d:0,t.axis==='z'?d:0);
     // a forward slide found from the two CAD poses at an angle also rises or drops as it goes (as the sim moves it: intake.rise)
-    const mo=m.poseMotion,k='xyz'.indexOf(t.axis);if(t.axis==='x'&&mo&&mo.move==='lin'&&Math.abs(mo.dir[0])>0.2)R.elements[13]=u*m.travel*mo.dir[1]/Math.abs(mo.dir[0]);}
+    const mo=m.poseMotion;if(t.axis==='x'&&mo&&mo.move==='lin'&&Math.abs(mo.dir[0])>0.2)R.elements[13]=u*m.travel*mo.dir[1]/Math.abs(mo.dir[0]);}
   return new THREE.Matrix4().makeTranslation(p.x,p.y,p.z).multiply(R).multiply(new THREE.Matrix4().makeTranslation(-p.x,-p.y,-p.z));}
 // The game's size rules (RobotCAD.ruleCheck) for the robot as set up here. A mechanism the sim moves (a game part, or one
 // driven by the intake or shooting) is measured at points of its travel, a turret every 15 degrees round and a hood that
@@ -990,7 +984,7 @@ async function register(key,glb,extra){const d=E.draft&&E.draft.key===key?E.draf
   pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';if(window.netRobotMenus)netRobotMenus();}
 // a robot's preview leaves the shared preview scene too (a preview only dropped from PV.objs stayed in the scene, always
 // visible, and was drawn into every robot tile)
-function pvDrop(k){const o=PV.objs[k];if(o){if(o.parent)o.parent.remove(o);}delete PV.objs[k];}
+function pvDrop(k){gfxDrop(PV.objs[k]);delete PV.objs[k];}
 function unregister(key){delete ROBOTS[key];delete RINFO[key];if(typeof robSel!=='undefined'&&robSel===key)robSel=rkey();   // the Robots screen's selected tile: not a robot that is gone
   const i=ROSTER.indexOf(key);if(i>=0)ROSTER.splice(i,1);pvDrop(key);const gr=$('rGrid');if(gr)gr.innerHTML='';}
 

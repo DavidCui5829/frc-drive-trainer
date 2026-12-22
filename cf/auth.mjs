@@ -144,7 +144,8 @@ export async function handleAuth(req,env,{fetcher=fetch,now=Date.now()}={}){
     // scores are guest entries under a typed driver name and were never tied to the account, so they are not touched.
     if(route==='delete'){
       const user=await sessionUser(DB,req,cfg,now);if(!user)return json({error:'signin_required'},401);
-      for(const sql of ['DELETE FROM auth_sessions WHERE account_id=?','DELETE FROM auth_usernames WHERE account_id=?','DELETE FROM auth_identities WHERE account_id=?','DELETE FROM auth_accounts WHERE id=?'])await DB.prepare(sql).bind(user.id).run();
+      // all or nothing: stopping half way would sign the user out with the rest of the data still stored
+      await DB.batch(['DELETE FROM auth_sessions WHERE account_id=?','DELETE FROM auth_usernames WHERE account_id=?','DELETE FROM auth_identities WHERE account_id=?','DELETE FROM auth_accounts WHERE id=?'].map(sql=>DB.prepare(sql).bind(user.id)));
       return new Response(JSON.stringify({ok:true,deleted:true}),{headers:{...headers(),'Content-Type':'application/json','Set-Cookie':setCookie(cfg,cfg.session,'',0)}});
     }
     if(route==='logout'){

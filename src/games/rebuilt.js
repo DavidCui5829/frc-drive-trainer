@@ -8,7 +8,6 @@ const RB_LAYOUT={hubs:[{x:4.625,y:W/2,alliance:'blue'},{x:L-4.625,y:W/2,alliance
   trenchClear:0.5652,tower:{x0:0,x1:1.14,y0:3.695,y1:4.945},depot:{x0:0,x1:0.69,y0:5.435,y1:6.495},outpost:{x0:0,x1:0.95,y0:0,y1:1.30},
   stations:{blue:[7.115,5.28,2.205],red:[0.955,2.79,5.87]}};
 // mirror a blue-side point/box for red (the field is point-symmetric)
-const rbMirror=(x,y)=>[L-x,W-y];
 /* robot profiles. Module positions, bumper box, height and clearance are measured from the CAD
    (AdvantageScope exports for 9995/5829, Onshape drive base for the MK5n). All use the MK5n R2
    swerve physics from TunerConstants. */
@@ -297,7 +296,7 @@ const HUBLIGHTS=[];
 function chaseTex(col){const c=document.createElement('canvas');c.width=256;c.height=8;const g=c.getContext('2d');g.fillStyle=col;g.fillRect(0,0,256,8);g.fillStyle='#ffffff';for(let k=0;k<256;k+=64)g.fillRect(k,0,18,8);
   const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;return t;}
 function buildHubLights(){if(FM!=='rebuilt')return;const off=new THREE.MeshStandardMaterial({color:0x8e9096,roughness:0.55,metalness:0,transparent:true,opacity:0.92});
-  for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,hh=FL.hubHalf+0.004,col=h.alliance==='blue'?'#2f6bff':'#ff2a35';
+  for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,col=h.alliance==='blue'?'#2f6bff':'#ff2a35';
     // drawn just in front of the CAD diffusers (polygon offset), from either side
     const lit={toneMapped:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4};
     const on=new THREE.MeshBasicMaterial(Object.assign({color:new THREE.Color(col)},lit));const ct=chaseTex(col);ct.repeat.set(3,1);const chase=new THREE.MeshBasicMaterial(Object.assign({map:ct},lit));
@@ -317,7 +316,7 @@ function buildHubLights(){if(FM!=='rebuilt')return;const off=new THREE.MeshStand
    fallback if the CAD has no such panels. */
 /* the hubs' nets (2026-12-22): the CAD has each as a black sheet, a board that hid everything behind it. The field has netting there
    (FIRST's parts list: HUB Net, AndyMark): the same faces, drawn as black twine in 4.4 cm squares, with its frame and posts as they were */
-function hubNets(){if(!FIELD3D||!FL.hubs)return;FIELD3D.updateMatrixWorld(true);const v=new THREE.Vector3(),pos=[],uv=[],inv=new THREE.Matrix4();let n=0;
+function hubNets(){if(!FIELD3D||!FL.hubs)return;FIELD3D.updateMatrixWorld(true);const v=new THREE.Vector3(),pos=[],uv=[];let n=0;
   FIELD3D.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='c_0_0_0'||!o.geometry.index)return;const P=o.geometry.attributes.position,q=deqOf(P),I=o.geometry.index.array,keep=[];
     const at=i=>{v.set(P.getX(i)/q,P.getY(i)/q,P.getZ(i)/q).applyMatrix4(o.matrixWorld);return [v.x+L/2,W/2-v.z,v.y];};
     for(let t=0;t<I.length;t+=3){const T=[at(I[t]),at(I[t+1]),at(I[t+2])],h=FL.hubs.find(h=>{const s=h.alliance==='blue'?1:-1;return T.every(p=>{const d=(p[0]-h.x)*s;return d>0.18&&d<0.9&&Math.abs(p[1]-h.y)<0.75&&p[2]>1.65&&p[2]<3.05;});});

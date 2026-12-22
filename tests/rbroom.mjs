@@ -56,7 +56,7 @@ const t0=Date.now();await H.page.waitForTimeout(SECS*1000);
    // root keys to node ids
    const rk=a.nodes[a.root[1]];console.log('ROOT',JSON.stringify(rk[2].map(([k,v])=>[k,v[1]])).slice(0,400));
    console.log('DIFF\n'+out.join('\n'));}}}
-for(const x of P)console.log(x.name,'STOPS',JSON.stringify(await x.page.evaluate(()=>__stops)));
+const stops=[];for(const x of P){const s=await x.page.evaluate(()=>__stops);stops.push(s);console.log(x.name,'STOPS',JSON.stringify(s));}
 const snap=()=>Promise.all(P.map(x=>x.page.evaluate(()=>{const R=NETROOM;if(!R)return {fallback:true};const s=R.session,el=(performance.now()-R.startAt)/20;
   const hashes={};for(const [f,st]of s.states)if(f<=s.confirmed+1&&!s.work&&s.dirty==null)hashes[f]=NetState.checksum(st);
   return {busy:+(s.stats.totalMs/(performance.now()-R.startAt)).toFixed(2),phase:R.phase,delay:R.delay,head:s.head,clock:Math.floor(el),confirmed:s.confirmed,stats:s.stats,mismatches:R.mismatches||0,recoveries:R.recoveries||0,neutral:R.neutralFrames||0,hashes,shots:GAME.shotsFired,match:match.phase};})));
@@ -77,4 +77,8 @@ let same=0;for(const f of common){if(cmp.every(r=>r.hashes[f]===cmp[0].hashes[f]
 if(tries>1)console.log('compared on snapshot',Math.min(tries,31));
 console.log('COMMON FRAMES',common.length,'SAME',same);ok(common.length>0,'pages share confirmed frames to compare');
 await Promise.all(P.map(p=>p.b.close()));
+// This machine's speed varies: two pages at 40 % of real time on one run took 60 % on the next, and the page's own CPU guard ended the room, on the
+// live build as on a new one (2026-12-22). When that is the only thing wrong, it is run again, up to three times: a build that is too slow fails all three
+if(fellBack&&!errs.length&&+(process.env.RB_TRY||1)<3&&P.length<=2&&stops.flat().some(x=>/cannot keep up/.test(x))){console.log('the machine could not keep up; again');const {spawnSync}=await import('node:child_process');
+  process.exit(spawnSync(process.execPath,process.argv.slice(1),{stdio:'inherit',env:{...process.env,RB_TRY:String(+(process.env.RB_TRY||1)+1)}}).status??1);}
 console.log('ERRORS',JSON.stringify(errs));console.log(ck.length||errs.length?'FAIL '+ck.join('; '):'PASS rollback room, '+P.length+' drivers: every page in rollback, on the clock, identical confirmed frames ERRORS []');process.exit(ck.length||errs.length?1:0);

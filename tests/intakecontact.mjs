@@ -110,7 +110,7 @@ try {
     codes.clear();
     codes.add('ShiftLeft');
     step(.85);
-    keys.add('w');
+    codes.add('KeyW');
     step(2);
     keys.clear();
     codes.clear();

@@ -26,6 +26,7 @@
   max-width:100%;
   margin:0;
   font:600 clamp(64px,7.8vw,96px)/1.05 "Poppins","Segoe UI",sans-serif;
+  font-size:min(clamp(64px,7.8vw,96px),calc(min(640px,100vw - 96px)/(var(--n,7)*.62)));   /* --n: the letters in the game's name (gmTitle); a longer one stays inside the column */
   letter-spacing:-.035em;
   text-align:left;
   text-transform:uppercase;
@@ -70,7 +71,7 @@
   #loader .loader-header .product-name{font-size:13px}
   #loader .loader-header>span{font-size:11px}
   #loader .ld-in{transform:none}
-  #loader .ld-word{font-size:clamp(48px,13.5vw,72px);letter-spacing:-.035em}
+  #loader .ld-word{font-size:min(clamp(48px,13.5vw,72px),calc((100vw - 48px)/(var(--n,7)*.62)));letter-spacing:-.035em}
   #loader .loader-progress{margin-top:32px;padding-top:24px;gap:8px;flex-direction:column;align-items:flex-start}
   #loader .ld-txt{font-size:15px}
   #loader .loader-progress>span{font-size:12px}
@@ -82,7 +83,7 @@
   #loader{padding-top:96px;padding-bottom:96px}
   #loader .loader-header{top:16px}
   #loader .loader-footer{bottom:var(--team-footer-bottom,16px);padding:0}
-  #loader .ld-word{font-size:56px}
+  #loader .ld-word{font-size:min(56px,calc((100vw - 48px)/(var(--n,7)*.62)))}
   #loader .loader-progress{margin-top:16px;padding-top:16px}
 }
 @media(prefers-reduced-motion:reduce){#loader,#loader *{animation:none!important;transition:none!important}}
