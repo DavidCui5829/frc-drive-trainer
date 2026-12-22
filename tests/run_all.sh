@@ -19,6 +19,7 @@ unit tests/cadimportgeometry.test.mjs || fail=1
 unit tests/robotrules.test.mjs || fail=1
 unit tests/fuelview.test.mjs || fail=1
 unit tests/fuelgrid.test.mjs || fail=1
+run tests/fuelwasm.mjs "$D"
 run tests/simpleshading.mjs "$D"
 run tests/bumpshake.mjs "$D"
 run tests/bumpcross.mjs "$D"

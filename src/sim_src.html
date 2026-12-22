@@ -3523,7 +3523,10 @@ function fuelCarpet(o,dt){let rx=o.rvx||0,ry=o.rvy||0;const sx=o.vx-rx,sy=o.vy-r
   o.rvx=rx;o.rvy=ry;}
 const GCELL=0.16,GW=Math.ceil(16.7/GCELL)+3,GH=Math.ceil(8.3/GCELL)+3,GOFF=[0,GH,1,GH+1,GH-1];
 const GOFF9_=[0,-GH-1,-GH,-GH+1,-1,1,GH-1,GH,GH+1];
-const GSTART=new Int32Array(GW*GH+1),GCUR=new Int32Array(GW*GH+1),GEND=new Int32Array(GW*GH+1),GACTIVE=[],GBITS=new Int32Array(Math.ceil((GW*GH+1)/32));let GORD=new Int32Array(1024),GKEY=new Int32Array(1024);const GL=[];
+/* The contact grid lives in the WebAssembly solver's memory where the browser has it (src/fuel_contacts.js), else in plain
+   arrays of the same lengths: rollback saves and restores them the same way. */
+const FC=globalThis.FUEL_CONTACTS||null,gridInts=(name,n)=>FC?FC.i32(name,n):new Int32Array(n);
+const GSTART=gridInts('g_start',GW*GH+1),GCUR=gridInts('g_cur',GW*GH+1),GEND=gridInts('g_end',GW*GH+1),GACTIVE=[],GBITS=gridInts('g_bits',Math.ceil((GW*GH+1)/32));let GORD=gridInts('g_ord',1024),GKEY=gridInts('g_key',1024);const GL=[];
 /* Fuel piles (2026-11-13). Floor fuel used to be one flat layer at carpet height: fuel landing in a crowd was put on the carpet
    under it and every neighbour was shoved aside, ball by ball. Now fuel coming down onto fuel bounces off it (foam on foam) and
    settles on top: in a hollow between balls it stays; balanced on one ball it rolls off. A ball above another rests on it in 3D;
@@ -3641,7 +3644,7 @@ function fuelWallRelax(o,dt,sd){const m=0.15*dt;
   if(!inn)o.wg=0;}
 // A ball pushed back by its neighbours must still respect the bumper in the same contact solve.
 // Reuse the floor grid to visit only fuel around each robot. Near a wall, the existing foam/pin solve takes priority.
-function fuelPileBumpers(bots,sd){
+function fuelPileBumpers(bots,sd,touched){
   for(let id=0;id<bots.length;id++){
     const b=bots[id],geometry=FUEL_BUMPERS[id];
     // Include the neighbouring cell because this pass can move a ball across the old cell boundary.
@@ -3659,10 +3662,30 @@ function fuelPileBumpers(bots,sd){
         if(px<BALL_R||px>L-BALL_R||py<BALL_R||py>W-BALL_R)continue;
         if(sd&&sdfAt(sd,px,py)<BALL_R)continue;
         // Retain restitution and friction on the initial hit only. Later iterations resolve pressure without another bounce.
-        impulsePair(o,b,hit.px,hit.py,-hit.nx,-hit.ny,hit.pen,0,0);o.sl=0;
+        impulsePair(o,b,hit.px,hit.py,-hit.nx,-hit.ny,hit.pen,0,0);o.sl=0;if(touched)touched.push(GORD[i]);
       }
     }
   }
+}
+/* The same grid and passes as stepFuel's JavaScript, in WebAssembly on flat arrays (pipeline/fuel_contacts/contacts.c). Each
+   object read there chased pointers to scattered numbers, about half of all physics time (2026-12-21). Same order, same
+   doubles, same bits: tests/fuelwasm.mjs runs both. Returns 1: the last pass moved fuel, 2: an earlier pass did. */
+const FC_TOUCHED=[];
+function fuelContactsWasm(n,bots,sd){
+  const {x,y,z,vx,vy,vz,sl,dirty,active}=FC;if(!FC.ready){FC.init(GCELL,GW,GH,BALL_R,FUEL_STACK_Z,FUEL_SLEEP,FUEL_DEEP,4*BALL_R*BALL_R,FUEL_PAIR_WAKE2,GBITS.length);FC.ready=true;}
+  const load=i=>{const o=GL[i];x[i]=o.x;y[i]=o.y;z[i]=o.z;vx[i]=o.vx;vy[i]=o.vy;vz[i]=o.vz;sl[i]=o.sl;};   /* a missing vz or sl is NaN there */
+  for(let i=0;i<n;i++)load(i);
+  const na=GACTIVE.length;for(let i=0;i<na;i++)active[i]=GACTIVE[i];FC.nactive[0]=na;
+  let rebuilt=FC.grid(n,0),separated=false,moved=0;
+  for(let pass=0;pass<3;pass++){
+    if(separated){rebuilt|=FC.grid(n,1);moved=2;}
+    const r=FC.solve(n,pass);separated=!!(r&1);FUEL_WOKE=!!(r&2);
+    for(let d=0,nd=FC.ndirty[0];d<nd;d++){const i=dirty[d],o=GL[i];o.x=x[i];o.y=y[i];o.z=z[i];o.vx=vx[i];o.vy=vy[i];const a=vz[i],b=sl[i];if(a===a)o.vz=a;if(b===b)o.sl=b;}
+    if(separated){FC_TOUCHED.length=0;fuelPileBumpers(bots,sd,FC_TOUCHED);for(const i of FC_TOUCHED)load(i);}else if(!FUEL_WOKE)break;
+  }
+  if(rebuilt){const m=FC.nactive[0];GACTIVE.length=m;for(let i=0;i<m;i++)GACTIVE[i]=active[i];}
+  const w=FC.nawake[0];GAWK.length=w;for(let i=0;i<w;i++)GAWK[i]=FC.awake[i];
+  return (separated?1:0)|moved;
 }
 // Scratch for the current floor solve only. Impulses change positions and velocities, so queries still read the live pose.
 const FUEL_BUMPERS=[];
@@ -3747,12 +3770,13 @@ function stepFuel(dt0,full){
     if(wallDirty&&floorWalls(o,cor,sd,FUEL_WALL_GIVE)){PINNED.push(o);for(let i=0;i<bots.length;i++){const b=bots[i],r=circleVsBot(b,o.x,o.y,BALL_R,FUEL_BUMPERS[i]);if(r&&r.pen>PIN_SQ)impulseStatic(b,r.px,r.py,r.nx,r.ny,r.pen-PIN_SQ,0.1,PIN_MU);}}   // foam squeezes 3 cm and rolls between the bumper and the wall (it gripped the robot's side at 1.5 cm: scraping past fuel on the wall jolted and turned the robot)
     if(o.z>hz+BALL_R+FUEL_STACK_Z){STK_O.push(o);STK_P.push(o.x,o.y,o.z);}GL.push(o);
   }
-  if(full){const n=GL.length;fuelGrid(n);GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];
+  if(full){const n=GL.length;const wasm=FC&&FC.on&&n<=FC.cap;if(!wasm)fuelGrid(n);GLP.length=n;for(let i=0;i<n;i++)GLP[i]=GL[i];
     if(GWAKE.length<n)GWAKE=new Uint8Array(n*2);const R2=4*BALL_R*BALL_R;
     // Rebuild membership per pass: a sleeping ball woken by a later ball never had the earlier turn that the old
     // live-sl test assumed. The next pass must process it, including contacts on the far side of a moving pile.
     let separated=false,pileMoved=false;
-    for(let pass=0;pass<3;pass++){if(separated){fuelGrid(n,true);pileMoved=true;}GWAKE.fill(0,0,n);GAWK.length=0;separated=false;FUEL_WOKE=false;
+    if(wasm){const m=fuelContactsWasm(n,bots,sd);separated=!!(m&1);pileMoved=!!(m&2);}
+    else for(let pass=0;pass<3;pass++){if(separated){fuelGrid(n,true);pileMoved=true;}GWAKE.fill(0,0,n);GAWK.length=0;separated=false;FUEL_WOKE=false;
       for(let p=0;p<n;p++)if(!(GL[GORD[p]].sl>FUEL_DEEP)){GWAKE[p]=1;GAWK.push(p);}
       for(let w=0;w<GAWK.length;w++){const p=GAWK[w],ia=GORD[p],a=GL[ia],k=GKEY[ia];
         for(let f=0;f<9;f++){const nk=k+GOFF9[f],b1=GEND[nk];if(!b1)continue;

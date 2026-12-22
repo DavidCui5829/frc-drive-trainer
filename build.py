@@ -197,6 +197,7 @@ fielddata = 'window.VERSION=' + json.dumps(VERSION) + ';window.CHANGELOG=' + jso
 # first: deterministic Math.sin/Math.cos for the simulation (rollback pages on different Chrome versions compute the same bits)
 fielddata += open(os.path.join(ROOT, 'src', 'sim_math.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_intake.js'), encoding='utf-8').read()
+fielddata += open(os.path.join(ROOT, 'src', 'fuel_contacts.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_interior.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_contacts.js'), encoding='utf-8').read()
 fielddata += open(os.path.join(ROOT, 'src', 'robot_coordinates.js'), encoding='utf-8').read()
