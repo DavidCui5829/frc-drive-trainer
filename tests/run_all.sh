@@ -178,6 +178,8 @@ run tests/netstable.mjs "$D"
 run tests/netcollisions.mjs "$D"
 run tests/netwatch.mjs "$D"
 run tests/watchroom.mjs "$D"
+run tests/roomfuzz.mjs "$D"
+run tests/roomfuzz.mjs "$D" 2 45 --server
 run tests/determinism.mjs "$D"
 run tests/lockstep.mjs "$D"
 run tests/netroomsix.mjs "$D"
@@ -213,6 +215,8 @@ run tests/cu23.mjs "$D" cuDJ
 run tests/cu23.mjs "$D" cuShoot
 run tests/cu23.mjs "$D" cuKit
 run tests/gamemenu.mjs "$D"
+run tests/uifuzz.mjs "$D"
+run tests/uifuzz.mjs "$D" 2 45 cuKit cu23 844x390
 run tests/gameswitch.mjs "$D"
 run tests/practicefield.mjs "$D"
 for r in tall bigshort twinturret kitbot blocker; do run tests/full.mjs "$D" $r rebuilt; done

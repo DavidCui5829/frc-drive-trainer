@@ -1036,6 +1036,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `imported.mjs <dist> [keys]` | a dist built with `ROBOTS_DIR` lists the imported robots on the robot screen and buttons, and loads one with its profile and components (`run_all.sh` also drives, shoots and intakes with them) |
 | `autobuilder.mjs` | the auto builder keeps every auto whole, and built and imported autos pick up and score with robots whose code is not in the sim; a tank drive is refused |
 | `frameerror.mjs` | one frame that hits an error does not end the game: it goes on, says so, and the error is still reported |
+| `uifuzz.mjs <dist> [seed] [seconds] [robot] [field] [WxH]` | random clicks, sliders, fields and keys all over the interface: no errors, no impossible numbers or texts, and what is shown is what the game does; prints the actions before a fault. Try new seeds after a change to the interface |
+| `roomfuzz.mjs <dist> [seed] [seconds] [--server]` | three pages use a room at random (join, watch, seats, robots, matches, settings, reloads); every page must agree with the host. `--server`: a room of the room server, no internet needed |
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
 

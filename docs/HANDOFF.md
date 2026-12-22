@@ -557,6 +557,8 @@ session should know, by area:
 - **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
   (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links
   open 2026 from any field [practicefield]. Player 1's own keys in splitscreen: `p1Code` [splitkeys].
+- **Random testers**: `tests/uifuzz.mjs` (one page) and `tests/roomfuzz.mjs` (three pages in a room, also `--server`) press anything and check that what is shown is what the game does.
+  Most faults above were found that way: run a few new seeds after any change to menus, settings or rooms.
 - **Room server**: a request for "//" threw outside any handler and stopped the process; links per room are capped at 40 [serverroom].
 - **Leaderboard server** (`cf/worker.js`): showing a board read every driver's row each time. Indexes in the board's order (`scores_hi`, `scores_lo`,
   `scores_all`, made on first use) and `LIMIT 50` read only what is shown [cfedge].
