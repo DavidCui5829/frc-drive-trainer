@@ -564,6 +564,7 @@ session should know, by area:
   driving keys; `keyName` gives what is printed there where the browser tells (`KEYCAPS`) [keyboards]. Player 2's fixed keys are the table `P2`.
   `splitPads()` says which driver has which controller, for the inputs, the card and the start message; a driver keeps theirs for the session.
 - **The screen stays on** while a game is on it (`src/keep-awake.js`, Screen Wake Lock): a controller, a spectator or a room's host may press no key for long [keepawake].
+- **The browser's Back** is Esc (`src/back-button.js`): one history entry of our own while there is something to go back to [backbutton].
 - **Touch screens** (`src/touch-pad.js`): until this week a phone could start a game but not drive it or get back to the menu. The sticks go into `pollInput`, the buttons hold the driver's keys
   in `codes`. The pause menu and the name dialog had their last buttons below the edge of a phone held sideways [touchpad, shortwindow].
 - **Random testers**: `tests/uifuzz.mjs` (one page) and `tests/roomfuzz.mjs` (three pages in a room, also `--server`) press anything and check that what is shown is what the game does.

@@ -1044,6 +1044,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `autobuilder.mjs` | the auto builder keeps every auto whole, and built and imported autos pick up and score with robots whose code is not in the sim; a tank drive is refused |
 | `touchpad.mjs` | touch controls with real touches: both thumbs at once, Intake on and off, Shoot held, the way to the menu and back, buttons clear of the scoreboard at six window sizes, 2023's buttons, keys and help card |
 | `keyboards.mjs` | keyboards with other letters: names as printed on a French one, every shortcut with Hebrew, Cyrillic and French letters typed, a layout switched while the page was in the background |
+| `backbutton.mjs` | the browser's Back on a phone and a computer: the pause menu in a match, one screen back in the menus, closing what is open, after a reload; it leaves from the home screen or when pressed twice in a row |
 | `keepawake.mjs` | the screen lock (Screen Wake Lock): held while someone plays or hosts, dropped in the menus, in a pause and five minutes after the last control, taken again after the browser dropped it, refused without errors |
 | `splitkeys.mjs` | the keys of splitscreen and the driver's own: 22 keys on one keyboard, each lets go whatever else is held; one owner per key with and without a controller; H, 1, 2 and 3 bound to an action |
 | `blockedstorage.mjs` | a browser that blocks storage (every use throws): the game loads, plays a match, takes settings and opens every screen without an error |

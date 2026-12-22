@@ -7363,7 +7363,7 @@ function closeHelp(){helpOpen=false;$('help').hidden=true;document.body.classLis
   let tab=null;for(const f of SCHEMA){if(f.g){tab=f.tab;continue;}if(tab!==setTab||!f.k||f.k[0]==='_'||['robot','field','team','alliance','driverName'].includes(f.k)||setBlocked(f.k))continue;
     const v=f.k==='mass'?RP.mass:DEFAULTS[f.k];if(S[f.k]!==v)setVal(f,v);}
   if(setTab==='robot'){S.moi=RP.moi;saveS();}applyNet();rebuildRobots();rebuildSDFs();buildGhost();applyRealistic();if(setTab==='display'){QUAL.lock=false;gfxApply(gfxStart());}buildSettings();toast(setTab==='robot'?'Reset to TunerConstants values':'Reset to defaults');};
-addEventListener('gamepadconnected',e=>toast('Controller connected'));
+addEventListener('gamepadconnected',e=>{if(e.gamepad&&e.gamepad.mapping!=='standard')toast('Controller connected. The browser does not know the order of its buttons: set them in Settings, Controller',false,7000);else toast('Controller connected');});
 addEventListener('gamepaddisconnected',e=>{const d=SPLIT&&!SPLIT.online&&SPLIT.padOf?SPLIT.padOf.indexOf(e.gamepad&&e.gamepad.index):-1;toast(d<0?'Controller disconnected':'Player '+(d+1)+'\'s controller disconnected',true,4000);});   /* an empty battery: the robot just stopped */
 // put back only the settings the leaderboard checks (stock drivetrain, full speed); everything else stays as it is
 function lbFixState(){const b=$('lbFix');if(!b)return;const why=lbWhyNot();b.disabled=!why;b.textContent=why?'Leaderboard settings':'\u2713 Leaderboard ready';b.title=why?why+'. Click to put back only these.':'Nothing to fix: your settings count for the leaderboard.';}
