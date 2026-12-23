@@ -11,7 +11,7 @@
 //    straight line went 7.5 cm, its centre on a part's surface). The last 8 cm before the
 //    exit are left out: the exit is the profile's (the shot starts there), 4.4 cm inside the CAD shooter, and the drawn
 //    way eases into it along the shot's direction (tests/shotsmooth.mjs).
-// 4. Their hoppers work as before: filled with the intake down they hold at least 36 (5829) and 50 (9995), and shooting
+// 4. Their hoppers work as before: filled with the intake down they hold at least 36 (5829) and 45 (9995; 50 until its net got its own height, 2026-12-23), and shooting
 //    empties them (every stored fuel fired within 7 s).
 // 5. Stored fuel meets the parts too: in the full hopper none is more than 3 cm into a part (the box let 5829's back row
 //    sit on its small feeder rollers, up to 6.6 cm in, and 9995's top layer 4-5 cm up through its closed top).
@@ -100,7 +100,7 @@ for (const robot of ['5829', '9995']) {
     return { held, stored, fired: GAME.shotsFired - g0, left: RS.held, feed: feed.length ? { n: feed.length, p50: +feed[feed.length >> 1].toFixed(3), max: +feed.at(-1).toFixed(3), worst } : null };
   });
   console.log(robot, 'hopper', JSON.stringify(H));
-  ok(H.held >= (robot === '5829' ? 36 : 50) && H.left === 0 && H.fired >= H.held, robot + ': the hopper fills (' + H.held + ') and shooting empties it (' + H.fired + ' fired, ' + H.left + ' left)');
+  ok(H.held >= (robot === '5829' ? 36 : 45) && H.left === 0 && H.fired >= H.held, robot + ': the hopper fills (' + H.held + ') and shooting empties it (' + H.fired + ' fired, ' + H.left + ' left)');
   ok(H.stored.over3cm === 0, robot + ': stored fuel is no more than 3 cm into a part (' + JSON.stringify(H.stored) + ')');
   if (robot === '5829') ok(H.feed && H.feed.max <= 0.06, '5829: fuel on its way to the shooter is drawn along the channel, at most 6 cm into a part (' + JSON.stringify(H.feed) + ')');
   await page.close();
