@@ -225,6 +225,7 @@ run tests/brakemode.mjs "$D"
 run tests/rebuilt.mjs "$D"
 run tests/cu23.mjs "$D" cuElev
 run tests/cu23rules.mjs "$D"
+run tests/cupieces.mjs "$D"
 run tests/cu23.mjs "$D" cuTele
 run tests/cu23.mjs "$D" cuDJ
 run tests/cu23.mjs "$D" cuShoot

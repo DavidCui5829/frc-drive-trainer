@@ -536,6 +536,12 @@ Found while finishing the review below. Each has a test that fails on the build 
 - **Two checks against the drawn field**: the collisions work on height maps and the hubs' own code, not on the model, so they can disagree with what a driver sees. `tests/seethrough.mjs`
   throws 2,400 fuel round the field and tests every step against the model's triangles (244 of 2,200 went through something on the day it was written, now none);
   `tests/robotsolid.mjs` drives a robot into everything and looks for field parts inside it. Run both after any change to the maps, the field model or contacts.
+- **The height maps had slanted parts as tall as their top end** all along: both rasterisers gave the side faces of a part the height of the edge's upper end. In 2026 the trenches'
+  sloping sides were a ledge of up to 27 cm that nobody could see (1,276 cells); in 2023 the braces of the grids, 29 cm. `pipeline/raster_tri.mjs` is now the one rasteriser for both.
+  Robots of 0.5-0.7 m are blocked in exactly the same cells as before. The bump channel of `assets/fieldmap.png` was already right (2026-12-18) and is unchanged, byte for byte.
+- **2023's cones and cubes** use that map (`cuStepPieces`: `columnContact`, the core's ball against the map's columns, shared with flying fuel) instead of six hand-written boxes: 274 of
+  1,364 thrown pieces went through the grids or a wall, now none; a robot pushed a cone 25 cm through the guardrail, now the cone stops it (`cuTrapped`). A missed cone slides down the grid
+  into the bottom row. A bottom-row node takes a second piece beside the first (`mate`, no points). Pieces stand square on a slope and glide into nodes and claws (`cuGlide`) [cupieces].
 
 ## Done 2026-12-22 (later): full review of logic and visuals
 

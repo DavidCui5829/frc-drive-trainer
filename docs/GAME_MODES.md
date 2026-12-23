@@ -48,6 +48,8 @@ Games; the 2026 field came from Onshape as GLB). Keep a note of the source (URL,
 4. Add the files to `FILES` in `build.py` (and the json to the field data it writes), and declare them in the game:
    `field:{model, map, top, data}`. The core then loads the model, the AprilTags and both collision maps, and robots
    collide with the CAD. Moving parts (a charge station's platform) are nodes the game turns in `draw()`.
+5. Compare the maps with what is drawn (`tests/support/drawnfield.mjs`): nothing solid where nothing is visible, and nothing visible that a thrown
+   piece goes through. `tests/cupieces.mjs` and `tests/seethrough.mjs` show how.
 
 ## Hooks
 
@@ -106,6 +108,9 @@ These keep game modes alike, so one can be read, changed and tested like another
   line of their own. A trailing `//` comment swallows any code later added after it on that line; this happened four
   times (a lost replay clean-up, a lost substation wall, a lost scoring pose, a lost fuel-pin check).
   `tests/gamemodes.test.mjs` flags comments that contain code.
+- **Game pieces are solid against the collision map, not against boxes written by hand.** A ball for the piece and
+  `columnContact(x, y, z, R)` give the deepest contact with the field (`COL`: how deep, and the way out); `fuelBodyLocal`/`fuelBodyVector` turn a
+  point into a tilted robot's frame and back; `impulseStatic` lets a piece held by the field stop a robot. `cuStepPieces` in cu23.js is the example.
 - **Hot paths.** `step`/`stepFast`/`draw` run 50, 500 and 60+ times a second: no allocation, no DOM work, no searches
   over all pieces where a small list will do.
 - **No new dependencies, services or hosting costs.** Use three.js and the core's helpers.

@@ -97,7 +97,8 @@ function cuPlace(p,al,row,col){cuGlide(p);p.mate=null;p.rot=0;const sup=!!CU.nod
   const [x,y,z]=cuNodeXYZ(al,row,col);p.x=x;p.y=y;p.z=(row===0?cuHalf(p):z+(p.t==='cone'?0.06:cuHalf(p)))+(sup?(p.t==='cone'?0.1:0.24):0);CU.lastScoreT=simTime;cuScore();}
 /* a piece let go (or falling): onto a pole, a shelf or into a bottom-row node of either grid. Cones go on poles, cubes on
    shelves; the bottom row takes either. tol: how far off the node it may be (a placed piece: 10 cm; one falling: 6 cm) */
-function cuTryNode(p,tol){for(const al of ['blue','red']){let N=CU.nodes[al];if(!N[0].includes(null)&&!N[1].includes(null)&&!N[2].includes(null))N=CU.sup[al];   /* every node filled: a second piece supercharges one (3 points) */
+function cuTryNode(p,tol){if(Math.min(p.x,L-p.x)>CU_G.face+0.05||p.y>CU_G.len+0.1)return false;   /* not over a grid */
+  for(const al of ['blue','red']){let N=CU.nodes[al];if(!N[0].includes(null)&&!N[1].includes(null)&&!N[2].includes(null))N=CU.sup[al];   /* every node filled: a second piece supercharges one (3 points) */
     for(let col=0;col<9;col++){const y=CU_G.col(col);if(Math.abs(p.y-y)>0.28)continue;
       for(const row of [2,1]){if(N[row][col])continue;const t=cuColType(col);if(t!==p.t)continue;const n=(t==='cone'?CU_G.cone:CU_G.cube)[row],dx=Math.abs(p.x-cux(al,n.x)),dy=Math.abs(p.y-y);
         if(t==='cone'?Math.hypot(dx,dy)<tol&&p.z>n.top-0.04&&p.z<n.top+0.42:dx<0.2+tol-0.1&&dy<0.22+tol-0.1&&p.z>n.top+0.02&&p.z<n.top+0.4){cuPlace(p,al,row,col);return true;}}
@@ -108,28 +109,30 @@ function cuTryNode(p,tol){for(const al of ['blue','red']){let N=CU.nodes[al];if(
 function cuGlide(p){p.g=[p.x,p.y,p.z,simTime,p.rot];}
 const cuQuarter=a=>a-Math.round(a/(Math.PI/2))*(Math.PI/2);   /* a turn, for something with four equal sides */
 function cuRelease(eject){const p=CU.R.held;if(!p)return;CU.R.held=null;const [x,y,z]=cuEff(),c=Math.cos(player.th),s=Math.sin(player.th);
-  Object.assign(p,{x,y,z,vx:player.vx+(eject?1.2*c:0),vy:player.vy+(eject?1.2*s:0),vz:0,st:'free',rot:player.th});
-  if(!eject&&cuTryNode(p,0.10))return;}
+  Object.assign(p,{x,y,z,vx:player.vx+(eject?1.2*c:0),vy:player.vy+(eject?1.2*s:0),vz:0,st:'free',rot:player.th,ux:0,uy:0});
+  if(!eject&&cuTryNode(p,0.10))return;
+  cuVsBot(p,player);cuVsField(p);if(Math.hypot(p.x-x,p.y-y,p.z-z)>0.02)p.g=[x,y,z,simTime,p.rot];}   /* let go with the claw over a wall: it falls on the field's side */
 // the cube shooter: a fixed arc for each row (40 degrees up, from the robot's front, low); hit the shelf from the right distance
 function cuShoot(){const p=CU.R.held;if(!p)return;CU.R.held=null;const c=Math.cos(player.th),s=Math.sin(player.th),lv=Math.max(1,CU.R.level),v=lv===2?5.56:4.38,a=0.698;
-  const [x,y,z]=cuEff();Object.assign(p,{x,y,z:z+0.05,vx:player.vx+v*Math.cos(a)*c,vy:player.vy+v*Math.cos(a)*s,vz:v*Math.sin(a),st:'free',rot:player.th});}
+  const [x,y,z]=cuEff();Object.assign(p,{x,y,z:z+0.05,vx:player.vx+v*Math.cos(a)*c,vy:player.vy+v*Math.cos(a)*s,vz:v*Math.sin(a),st:'free',rot:player.th,ux:0,uy:0});}
 /* ---- the pieces, 500 times a second. For the contacts a piece is a ball (a cone has a small second one at its tip), and these are solid for it: the field, through the collision
    map the robots use too (columnContact: the grids with their slope, poles, shelves and dividers, the substations, the barrier, the walls), the charge stations as they stand
    (they tilt, so they are not in the map), the robots (a box up to the bumpers' top), what lies in a node already, and the other pieces. Until 2026-12-23 a piece met a few boxes
    instead: it fell through the grids' slope and shelves, and a robot pushed it through the guardrail ---- */
 const CU_BALLS={cone:[[-0.045,0.12],[0.12,0.04]],cube:[[0,0.12]]},CU_MU=0.41,CU_DECK=0.2,CU_SQ=0.005;   /* [height over the piece's middle, radius]; friction; the bumpers' top; how far a robot squeezes a trapped piece */
 /* one contact: the piece goes d along n, loses its speed into the other side (a knock bounces a little) and some of what is along it. sx, sy: how fast the other side moves */
-function cuTouch(p,nx,ny,nz,d,sx,sy,mu){p.x+=nx*d;p.y+=ny*d;p.z+=nz*d;if(nz>0.5){p.ux+=(nx-p.ux)*0.03;p.uy+=(ny-p.uy)*0.03;}else if(p.t==='cube'&&Math.abs(nz)<0.5)p.rot+=cuQuarter(Math.atan2(ny,nx)-p.rot)*0.06;   /* it stands on n; a cube turns its side to what pushes it */
+function cuTouch(p,nx,ny,nz,d,sx,sy,mu){if(nz>0.6&&d<0.002)p.z+=d/nz;else{p.x+=nx*d;p.y+=ny*d;p.z+=nz*d;}   /* standing on it: straight up, or it creeps down the slope it stands on */
+  if(nz>0.5){p.ux+=(nx-p.ux)*0.03;p.uy+=(ny-p.uy)*0.03;}else if(p.t==='cube'&&Math.abs(nz)<0.5)p.rot+=cuQuarter(Math.atan2(ny,nx)-p.rot)*0.06;   /* it stands on n; a cube turns its side to what pushes it */
   const rx=p.vx-sx,ry=p.vy-sy,vn=rx*nx+ry*ny+p.vz*nz;if(vn>=0)return;const j=vn<-1.2?-vn*(nz>0.5?1.15:1.3):-vn,tx=rx-vn*nx,ty=ry-vn*ny,tz=p.vz-vn*nz,t=Math.hypot(tx,ty,tz),f=t>1e-9?Math.min(1,mu*j/t):0;
   p.vx+=j*nx-f*tx;p.vy+=j*ny-f*ty;p.vz+=j*nz-f*tz;}
 function cuVsField(p){const B=CU_BALLS[p.t];
-  if(FMAP.ready&&FMAP.top&&!fieldTilesClear(FMAP.top.maxTiles,p.x-0.12,p.x+0.12,p.y-0.12,p.y+0.12,(p.z-0.165)*100,true))for(let k=0;k<4;k++){let d=0,nx=0,ny=0,nz=0;
+  if(FMAP.ready&&FMAP.top&&!fieldTilesClear(FMAP.top.maxTiles,p.x-0.12,p.x+0.12,p.y-0.12,p.y+0.12,(p.z-cuHalf(p))*100+0.01,true))for(let k=0;k<4;k++){let d=0,nx=0,ny=0,nz=0;
     for(const [o,r] of B)if(columnContact(p.x,p.y,p.z+o,r)&&COL.d>d){d=COL.d;nx=COL.nx;ny=COL.ny;nz=COL.nz;}
     if(!d)break;cuTouch(p,nx,ny,nz,d,0,0,CU_MU);}
   for(const c of CU.cs){const s=p.y>CU_CS.cy?1:-1,out=(p.y-CU_CS.cy)*s-CU_CS.hw;if(out<=0||out>=0.12||Math.abs(p.x-cuCSx(c))>=CU_CS.hd)continue;   /* a charge station's long sides */
     const h=cuH(p.x,CU_CS.cy+s*(CU_CS.hw-1e-4)),up=Math.max(0,p.z+B[0][0]-h),d=Math.hypot(out,up);if(d<0.12)cuTouch(p,0,s*out/d,up/d,0.12-d,0,0,CU_MU);}
   const h=cuH(p.x,p.y),e=0.01,g=h>0?(cuH(p.x+e,p.y)-cuH(p.x-e,p.y))/(2*e):0,n=1/Math.sqrt(1+g*g),d=0.12-(p.z+B[0][0]-h)*n;if(d>0)cuTouch(p,-g*n,0,n,d,0,0,CU_MU);   /* the carpet, the cable protectors, a charge station's top and ramps */
-  p.x=clamp(p.x,0.12,L-0.12);p.y=clamp(p.y,0.12,CU_W-0.12);}
+  if(p.x<0.12){p.x=0.12;p.vx=Math.abs(p.vx)*0.3;}else if(p.x>L-0.12){p.x=L-0.12;p.vx=-Math.abs(p.vx)*0.3;}if(p.y<0.12){p.y=0.12;p.vy=Math.abs(p.vy)*0.3;}else if(p.y>CU_W-0.12){p.y=CU_W-0.12;p.vy=-Math.abs(p.vy)*0.3;}}   /* over the walls: pieces stay in the field */
 /* a robot as it stands (tilted on a ramp): its sides push, its top is no shelf, pieces slide off it to the nearer side. Returns how deep the piece is in its side (only: just that) */
 const CU_L={},CU_O={x:0,y:0,z:0};
 function cuVsBot(p,b,only){const dx=p.x-b.x,dy=p.y-b.y,far=b.hx+b.hy;if(Math.abs(dx)>far||Math.abs(dy)>far)return 0;CU_O.x=p.x;CU_O.y=p.y;CU_O.z=p.z+CU_BALLS[p.t][0][0];
@@ -160,7 +163,7 @@ function cuStep(dt){const P=RP.cu;if(!P)return;const R=CU.R,K=cuK(),on=robotsEna
   for(let i=0;i<2;i++){const d=R.tq[i]-R.q[i],m=K.rate[i]*dt;R.q[i]+=clamp(d,-m,m);}
   const [ex,ey,ez]=cuEff();
   // intake: a piece within reach of the claw (on the floor, or on the substation shelf) is taken
-  if(on&&RS.want&&!R.held){const reach=pose==='floor'?0.26:0.3;let best=null,bd=reach;
+  if(on&&RS.want&&!RS.eject&&!R.held){const reach=pose==='floor'?0.26:0.3;let best=null,bd=reach;
     for(const p of CU.pieces){if(p.st!=='free'&&p.st!=='shelf')continue;if(p.t==='cone'&&!P.cone)continue;const d=Math.hypot(p.x-ex,p.y-ey,(p.z-ez)*0.6);if(d<bd){bd=d;best=p;}}
     if(best&&Math.hypot(R.tq[0]-R.q[0],R.tq[1]-R.q[1])<0.25){if(best.st==='shelf')CU.hp.shelfT[best.slot]=simTime;cuGlide(best);best.st='held';R.held=best;}}
   // placing: let go of Shoot (or Eject drops it where it is)

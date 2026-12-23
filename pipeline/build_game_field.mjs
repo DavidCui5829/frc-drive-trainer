@@ -21,6 +21,7 @@ import { MeshoptSimplifier } from 'meshoptimizer-v1';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { GRID, rasterTri } from './raster_tri.mjs';
 
 const [profilePath, inPath, outDir] = process.argv.slice(2);
 if (!profilePath || !inPath || !outDir) { console.error('usage: node build_game_field.mjs fields/<id>.mjs <field.glb> <out dir>'); process.exit(2); }
@@ -30,26 +31,8 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 fs.mkdirSync(path.join(outDir, 'grid'), { recursive: true });
 
 // ---- collision grids (as raster.mjs for 2026: lowest obstacle surface, drivable terrain, highest surface) ----
-const RES = 0.02, X0 = -8.40, Y0 = -4.20, NX = Math.round(16.8 / RES), NY = Math.round(8.4 / RES), ZLO = 0.006, ZHI = 0.25;
+const { NX, NY } = GRID, ZLO = 0.006, ZHI = 0.25;
 const occ = new Uint8Array(NX * NY), bump = new Float32Array(NX * NY), minz = new Float32Array(NX * NY).fill(9), maxz = new Float32Array(NX * NY).fill(-1);
-function rasterTri(a, b, c, fn) {
-  const minx = Math.max(0, Math.floor((Math.min(a[0], b[0], c[0]) - X0) / RES)), maxx = Math.min(NX - 1, Math.floor((Math.max(a[0], b[0], c[0]) - X0) / RES));
-  const miny = Math.max(0, Math.floor((Math.min(a[1], b[1], c[1]) - Y0) / RES)), maxy = Math.min(NY - 1, Math.floor((Math.max(a[1], b[1], c[1]) - Y0) / RES));
-  const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
-  if (Math.abs(d) < 1e-12) {   /* a vertical face: mark the cells along its footprint */
-    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
-      const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (RES * 0.5)) + 1;
-      for (let k = 0; k <= n; k++) { const s = k / n, i = Math.floor((p[0] + (q[0] - p[0]) * s - X0) / RES), j = Math.floor((p[1] + (q[1] - p[1]) * s - Y0) / RES); if (i >= 0 && i < NX && j >= 0 && j < NY) fn(j * NX + i, Math.max(p[2], q[2])); }
-    }
-    return;
-  }
-  for (let j = miny; j <= maxy; j++) for (let i = minx; i <= maxx; i++) {
-    const x = X0 + (i + 0.5) * RES, y = Y0 + (j + 0.5) * RES;
-    const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d, l3 = 1 - l1 - l2;
-    if (l1 >= -0.02 && l2 >= -0.02 && l3 >= -0.02) fn(j * NX + i, l1 * a[2] + l2 * b[2] + l3 * c[2]);
-  }
-  for (const p of [a, b, c]) { const i = Math.floor((p[0] - X0) / RES), j = Math.floor((p[1] - Y0) / RES); if (i >= 0 && i < NX && j >= 0 && j < NY) fn(j * NX + i, p[2]); }   /* thin triangles */
-}
 function rasterPart(V, idx, kind) {
   for (let f = 0; f < idx.length; f += 3) {
     const a = [V[idx[f] * 3], V[idx[f] * 3 + 1], V[idx[f] * 3 + 2]], b = [V[idx[f + 1] * 3], V[idx[f + 1] * 3 + 1], V[idx[f + 1] * 3 + 2]], c = [V[idx[f + 2] * 3], V[idx[f + 2] * 3 + 1], V[idx[f + 2] * 3 + 2]];

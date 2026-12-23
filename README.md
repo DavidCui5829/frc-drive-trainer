@@ -702,7 +702,7 @@ node raster.mjs ../cad/field/rebuilt_2026_field_elements.glb ../cad/field/andyma
 python3 make_fieldmap.py /tmp/fm ../assets/fieldmap.png ../assets/fieldtop.png   # + top heights for fuel in the air
 ```
 
-`raster.mjs` rasterises every triangle onto the 2 cm grid. Its classifier (bottom of the file) decides what each CAD part
+`raster.mjs` rasterises every triangle onto the 2 cm grid (`raster_tri.mjs`, shared with `build_game_field.mjs`). Its classifier (bottom of the file) decides what each CAD part
 is: `Fuel|Carpet|Gaffer|Seaming|SCORING TABLE|Welded Perimeter` are ignored, `Bump` and `Depot` become drivable terrain,
 everything else is a solid obstacle with its lowest surface height recorded. `partKind` overrides single parts: the
 tower base plates and hook tape are drivable (robots pass behind the tower over them). The lane behind each tower (between its uprights and
@@ -1055,7 +1055,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
 | `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast, and fuel that falls onto their sides never disappears inside: closed hollows are solid in the maps, and a step that goes too deep loses only the part that does |
-| `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen |
+| `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen, and the height map is solid nowhere that nothing is drawn |
+| `cupieces.mjs <dist> [seed]` | the same for 2023's cones and cubes, thrown, pushed against walls, dropped on a robot, beside a pole and into a filled node |
 | `robotsolid.mjs <dist> [robot] [seed]` | a robot driven at random into everything: no drawn part of the field ever stands inside its bumpers or body |
 | `hubnet.mjs` | the hubs' nets stop fuel where they are drawn, on every side |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
