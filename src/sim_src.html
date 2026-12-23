@@ -3586,7 +3586,7 @@ function airStructures(o,dt){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,R=BALL_R,q=R
       if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-o.z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
     if(!nx&&!ny&&!nz)break;hit=true;o.x+=nx*best;o.y+=ny*best;o.z+=nz*best;fuelSurface(o,nx,ny,nz,0,0,0,k?0:dt,.35);}
   return hit;}
-/* the hub's backstop net, where the field has it (its CAD) and where it is drawn (rebuilt.js, hubNets): a back panel 0.84 m behind the hub's middle, on the neutral side, and a
+/* the hub's backstop net, where the field has it (its CAD) and where the game draws it: a back panel 0.84 m behind the hub's middle, on the neutral side, and a
    triangle down either side, 0.70 m from it, from 1.67 m up to 3 m. It stops fuel from both sides and takes most of its speed. (Until 2026-12-23 fuel stopped in mid-air 9-26 cm
    before the back panel, went through the sides, and through all of it from behind) */
 const HUB_NET={x:.84,y:.70,z0:1.67,z1:3,x0:.2};
