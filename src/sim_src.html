@@ -3577,15 +3577,20 @@ function inHubBox(x,y){for(const h of FL.hubs)if(Math.abs(x-h.x)<FL.hubHalf+0.25
    out along the line from that column's nearest point to its middle: up from a top, sideways from a wall, down from under a beam, slantwise off an edge. One point ahead of the ball
    was tested until 2026-12-23: fuel coming down on an edge dropped through the corner, and of the fuel that fell straight down onto a trench's side (two 48 cm panels with a sloping
    plate between them) one in four disappeared into it for the rest of the match */
-function airStructures(o,dt){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,R=BALL_R,q=R/RES,tiles=F.top.maxTiles;let hit=false,hub=false;
-  if(fieldTilesClear(tiles,o.x-R,o.x+R,o.y-R,o.y+R,(o.z-R)*100,true))return false;   // nothing near reaches up to it
+function airStructures(o,dt){const R=BALL_R;let hit=false,hub=false;
+  if(fieldTilesClear(FMAP.top.maxTiles,o.x-R,o.x+R,o.y-R,o.y+R,(o.z-R)*100,true))return false;   // nothing near reaches up to it
   for(const h of FL.hubs)if(Math.abs(o.x-h.x)<FL.hubHalf+R&&Math.abs(o.y-h.y)<FL.hubHalf+R)hub=true;
-  for(let k=0;k<4;k++){const gx=(16.67-o.x)/RES,gy=(8.235-o.y)/RES,i0=Math.max(0,Math.floor(gx-q)),i1=Math.min(NX-1,Math.floor(gx+q)),j0=Math.max(0,Math.floor(gy-q)),j1=Math.min(NY-1,Math.floor(gy+q));let best=1e-6,nx=0,ny=0,nz=0;
-    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*NX+i,T=F.top[c]/100;if(!T||o.z-R>=T)continue;const lo=F.minz[c]/1000;if(o.z+R<=lo)continue;
-      const dx=(clamp(gx,i,i+1)-gx)*RES,dy=(clamp(gy,j,j+1)-gy)*RES,dz=o.z-clamp(o.z,lo,T),d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(R-d<=best||hub&&inHubBox(o.x-dx,o.y-dy))continue;
-      if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-o.z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
-    if(!nx&&!ny&&!nz)break;hit=true;o.x+=nx*best;o.y+=ny*best;o.z+=nz*best;fuelSurface(o,nx,ny,nz,0,0,0,k?0:dt,.35);}
+  for(let k=0;k<4&&columnContact(o.x,o.y,o.z,R,hub);k++){const {d,nx,ny,nz}=COL;hit=true;o.x+=nx*d;o.y+=ny*d;o.z+=nz*d;fuelSurface(o,nx,ny,nz,0,0,0,k?0:dt,.35);}
   return hit;}
+/* a ball (middle x, y, z, radius R) against the field map's columns, each 2 cm cell solid from its lowest to its highest solid height: the deepest contact goes into COL
+   (how deep, and the way out), false if it touches nothing. For anything round that flies or lies on a CAD field, a game's own pieces too (docs/GAME_MODES.md).
+   hub: leave out the cells of the hubs' boxes, which have their own code */
+const COL={d:0,nx:0,ny:0,nz:0};
+function columnContact(x,y,z,R,hub){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,q=R/RES,gx=(16.67-x)/RES,gy=(8.235-y)/RES,i0=Math.max(0,Math.floor(gx-q)),i1=Math.min(NX-1,Math.floor(gx+q)),j0=Math.max(0,Math.floor(gy-q)),j1=Math.min(NY-1,Math.floor(gy+q));let best=1e-6,nx=0,ny=0,nz=0;
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*NX+i,T=F.top[c]/100;if(!T||z-R>=T)continue;const lo=F.minz[c]/1000;if(z+R<=lo)continue;
+    const dx=(clamp(gx,i,i+1)-gx)*RES,dy=(clamp(gy,j,j+1)-gy)*RES,dz=z-clamp(z,lo,T),d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(R-d<=best||hub&&inHubBox(x-dx,y-dy))continue;
+    if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
+  COL.d=best;COL.nx=nx;COL.ny=ny;COL.nz=nz;return !!(nx||ny||nz);}
 /* the hub's backstop net, where the field has it (its CAD) and where the game draws it: a back panel 0.84 m behind the hub's middle, on the neutral side, and a
    triangle down either side, 0.70 m from it, from 1.67 m up to 3 m. It stops fuel from both sides and takes most of its speed. (Until 2026-12-23 fuel stopped in mid-air 9-26 cm
    before the back panel, went through the sides, and through all of it from behind) */
