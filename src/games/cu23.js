@@ -32,6 +32,7 @@ const CU_CS={cx:3.8855,cy:2.7495,hw:1.2255,hd:0.9665,pd:0.6095,foot:0.9425,top:0
 const CU_COMM=[[0,0],[4.909,0],[4.909,4.03],[3.362,4.03],[3.362,5.486],[0,5.486]];   // blue's community
 const CU_DSUB={y0:5.53,y1:7.97,d:0.356,top:0.949,slots:[6.15,7.35]};   // double substation: on the OTHER alliance's wall
 const CU_SSUB={x:2.31,w:0.62,z:0.715};   /* single substation chute in the guardrail (y = CU_W), from the other alliance's wall: centre, width, lip height (CAD GE-23291) */
+const CU_BAR={x:3.359,y:5.4995,t:0.0315};   /* the barrier between the community and the loading zone (CAD): from the grid to x, in the middle of its panel; t: to the ends of its rails' bolts, which a bumper slides along */
 const CU_W=8.022;   /* the 2023 field's width: its far guardrail (CAD FE-2023-02) */
 const CU_PTS={auto:[3,4,6],tele:[2,3,5],link:5,sup:3,mob:3,autoDock:8,autoEng:12,dock:6,eng:10,park:2};
 const cux=(al,x)=>al==='red'?L-x:x;
@@ -50,9 +51,13 @@ function cuNearCS(b){const r=Math.hypot(b.hx||0.45,b.hy||0.45)+0.05;for(const c 
 function cuInPoly(P,x,y){let in_=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)in_=!in_;}return in_;}
 function cuInComm(al,x,y){return cuInPoly(CU_COMM,al==='red'?L-x:x,y);}
 const cuCorners=b=>{const c=Math.cos(b.th),s=Math.sin(b.th);return [[1,1],[1,-1],[-1,1],[-1,-1]].map(([u,v])=>[b.x+u*b.hx*c-v*b.hy*s,b.y+u*b.hx*s+v*b.hy*c]);};   /* its bumpers' corners */
-// solid parts the robots meet (grids, the double substations, the barrier, the charge station's guards)
-function cuStatics(){const out=[];for(const al of ['blue','red'])for(const s of [-1,1]){const x=cux(al,CU_CS.cx);   /* the charge stations' long sides: a robot meets the platform's edge, it cannot climb on there */
-    out.push(boxPts(x,CU_CS.cy+s*CU_CS.hw,2*CU_CS.hd,0.04,0));}   /* (the CAD collision map has everything else and leaves the stations to cuH) */
+/* what robots meet besides the CAD collision map: the charge stations' long sides (they are not in it, cuH is their surface; a robot meets the platform's edge from outside, and does not
+   drive off it from the top) and the barriers (1.3 cm thick: less than the map can hold up a bumper with). Thin walls, so each is a 30 cm block on the far side of the wall, for the
+   robots on this side of it: as a 4 cm box it pushed a corner that was more than 2 cm in out on the wrong side, and a robot ended up standing in the platform (2026-12-23) */
+function cuStatics(){const out=[],wall=(x,y,len,s,only)=>{const h=len/2,e=0.04,t=0.3,P=[[x-h,y],[x+h,y],[x+h,y+s*e],[x+h-t,y+s*t],[x-h+t,y+s*t],[x-h,y+s*e]];if(s<0)P.reverse();P.only=only;out.push(P);};   /* from y towards s, its ends as thin as the wall */
+  for(const al of ['blue','red']){const cx=cux(al,CU_CS.cx),cy=CU_CS.cy;
+    for(const s of [-1,1]){wall(cx,cy+s*(CU_CS.hw+0.02),2*CU_CS.hd,-s,b=>(b.y-cy)*s>CU_CS.hw);wall(cx,cy+s*(CU_CS.hw-0.02),2*CU_CS.hd,s,b=>Math.abs(b.y-cy)<=CU_CS.hw);}
+    const x0=CU_G.face-0.08,x=cux(al,(x0+CU_BAR.x)/2),l=CU_BAR.x-x0;for(const s of [-1,1])wall(x,CU_BAR.y+s*CU_BAR.t,l,-s,b=>b.y>CU_BAR.y===s>0);}
   return out;}
 // ---- robot kinematics: effector (where a piece is held) in the robot's frame: u forward from the centre, z up ----
 const CU_K={
@@ -278,7 +283,6 @@ function cuAttach(mesh){const P=RP.cu;if(!P||!mesh)return;const g=new THREE.Grou
     roll(0.06,0.225,0.38,MK);roll(0.028,0.33,0.228);roll(0.028,0.4,0.53);roll(0.032,0.385,0.1);}
   else if(P.type==='kit'){const K=CU_K.kit;bx(g,0.06,K.z0,0.06,K.u0,K.z0/2,0);g.children[g.children.length-1].position.x-=CU_BACK;U.bars=[0.05,-0.05].map(y=>{const a=new THREE.Group();a.position.set(K.u0-CU_BACK,K.z0+y,0);g.add(a);bx(a,K.l,0.035,0.05,K.l/2,0,0,MO);return a;});}   // two bars side by side keep the claw level
   linearize(g);mesh.userData.cu=U;}
-const CU_Q=new THREE.Quaternion(),CU_UP=new THREE.Vector3(0,1,0),CU_V=new THREE.Vector3();
 function cuDraw(){if(!CU_ON)return;cuSyncCS();cuSyncMeshes();const R=CU.R,K=cuK(),U=playerMesh&&playerMesh.userData.cu,q=R.q;
   if(U){const [u,z]=K.fk(q),ue=u-CU_BACK;U.claw.position.set(u,z,0);   /* ue, z: the back plate, where the arm ends */
     if(U.pads){const h=R.held,w=h?h.t==='cone'?0.07:0.132:0.165;U.pads.forEach((m,i)=>{m.position.z+=((i?w:-w)-m.position.z)*0.25;});}
@@ -289,7 +293,7 @@ function cuDraw(){if(!CU_ON)return;cuSyncCS();cuSyncMeshes();const R=CU.R,K=cuK(
   for(const p of CU.pieces){const m=p.mesh;if(!m)continue;let k=0;if(p.g){k=1-(simTime-p.g[3])/0.12;if(!(k>0&&k<=1)){p.g=null;k=0;}}   /* k: how much of the way from its old place is left (cuGlide) */
     if(p===R.held&&U){U.claw.updateWorldMatrix(true,false);m.position.setFromMatrixPosition(U.claw.matrixWorld);U.claw.getWorldQuaternion(m.quaternion);}   /* in the claw, turning and tilting with the robot */
     else{const [x,y,z]=p===R.held?cuEff():[p.x,p.y,p.z],t=p.st==='free'?1:k,ux=(p.ux||0)*t,uy=(p.uy||0)*t;m.position.copy(fp(x,y,z));m.rotation.set(0,p.rot+(k?cuQuarter(p.g[4]-p.rot)*k:0),0);
-      if(ux||uy)m.quaternion.premultiply(CU_Q.setFromUnitVectors(CU_UP,CU_V.set(ux,Math.sqrt(Math.max(0,1-ux*ux-uy*uy)),-uy)));}   /* standing square on what it stands on: a ramp, the grid's slope */
+      if(ux||uy){const T=CU.tilt||(CU.tilt={q:new THREE.Quaternion(),up:new THREE.Vector3(0,1,0),n:new THREE.Vector3()});m.quaternion.premultiply(T.q.setFromUnitVectors(T.up,T.n.set(ux,Math.sqrt(Math.max(0,1-ux*ux-uy*uy)),-uy)));}}   /* standing square on what it stands on: a ramp, the grid's slope */
     if(k)m.position.lerp(fp(p.g[0],p.g[1],p.g[2]),k);}
   cuHud();}
 const CU23={on:CU_ON,h:cuH,nearCS:cuNearCS,statics:cuStatics,reset:cuReset,step:cuStep,stepPieces:cuStepPieces,matchTick:cuMatchTick,matchStart:cuMatchStart,phaseLabel:cuPhaseLabel,

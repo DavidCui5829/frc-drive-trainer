@@ -4,7 +4,8 @@ FIRST's official field model, STEP assembly (FE-2023), metres, Y up.
 
 - URL: https://firstfrc.blob.core.windows.net/frc2023/FieldAssets/CHARGEDUP2023Field-STEP.zip
 - zip sha256: 2f2440090c90b860937039b0892246b308bc6f65ead3cb056fd10e710d39331f
-- Downloaded 2026-12-11. Not committed (47 MB): download it again to rebuild.
+- Downloaded 2026-12-11, again 2026-12-23 (same checksum; the pipeline made the four files in `assets/` bit for bit, then the collision
+  maps were rebuilt with the corrected rasteriser). Not committed (47 MB): download it again to rebuild.
 
 Rebuild (docs/GAME_MODES.md, "The field from the official CAD"):
 

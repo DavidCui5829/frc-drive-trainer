@@ -31,11 +31,13 @@ try {
       field = await page.evaluate(() => {
         window.__noDraw = 1; const P = player, C = CU23.state, at = (x, y) => FMAP.minz[Math.floor((8.235 - y) / 0.02) * 840 + Math.floor((16.67 - x) / 0.02)];
         const f = { cad: CADF, tags: ((window.FIELDDATA_CU23 || {}).tags || []).length, staged: CU23.staged().length, parts: C.csMesh.map(m => !!m.plat && m.ramps.every(Boolean)),
-          barrier: at(2.3, 5.5), csOpen: at(CU23.CS.cx, CU23.CS.cy), guardrail: at(8, 8.05), open: at(8, 8.0) };
+          barrier: at(2.3, 5.5), csOpen: at(CU23.CS.cx, CU23.CS.cy), guardrail: at(8, 8.025), open: at(8, 8.0) };
         C.cs[0].th = 0.2; CU23.syncCS(); const m = C.csMesh[0]; f.tilt = [+m.plat.rotation.z.toFixed(3), +m.ramps[0].rotation.z.toFixed(3), +m.ramps[1].rotation.z.toFixed(3)]; C.cs[0].th = 0; CU23.syncCS();
         let i = 0; P.x = 3.2; P.y = CU23.G.col(4); P.th = 0; P.vx = P.vy = P.w = 0;   /* facing away: stick back drives it into the grid, swerve (field-relative) or tank (reversing) */
         window.__ap = () => ({ lx: 0, ly: 0.8, rx: 0 }); for (; i < 4000 * 2.5; i++) __sim.step(); window.__ap = null;
-        f.stopAt = +(P.x - (P.hx || 0.44)).toFixed(3); return f; });
+        f.stopAt = +(P.x - (P.hx || 0.44)).toFixed(3);
+        /* along the barrier into the loading zone, leaning on it: it stops the bumpers at its bolts and nothing on it turns the robot */
+        placeBot(P, 2.6, 6.0, Math.PI); window.__ap = () => ({ lx: 0, ly: 0, rx: 0 }); let low = 9, turn = 0; for (i = 0; i < 4000 * 1.2; i++) { P.vx += (-2 - P.vx) * 0.01; P.vy += (-0.4 - P.vy) * 0.01; __sim.step(); if (P.x > 1.9) low = Math.min(low, P.y - P.hy); turn = Math.max(turn, Math.abs(P.th - Math.PI)); } window.__ap = null; f.alongBarrier = [+low.toFixed(3), +turn.toFixed(2), +P.x.toFixed(2)]; return f; });
     }
     out[key] = await page.evaluate(() => {
       window.__noDraw = 1; const P = player, C = CU23.state, G = CU23.G, r = { fm: FM, robot: RP.key, pieces: C.pieces.length, held0: C.R.held && C.R.held.t };
@@ -86,7 +88,8 @@ const fails = [];
   /* tipped 0.2 rad (its +x side up): each ramp turns about its foot so its top stays on the platform's edge, 0.232 m -/+ 0.124 m:
      atan2(e, foot - pd) - atan2(0.232, foot - pd), negative for both (the -x ramp's top end goes down, the +x ramp's goes up) */
   need(f.tilt && f.tilt[0] === 0.2 && Math.abs(f.tilt[1] + 0.295) < 0.01 && Math.abs(f.tilt[2] + 0.210) < 0.01, 'the charge station\'s platform and ramps tilt with it');
-  need(f.stopAt > 1.33 && f.stopAt < 1.40, 'a robot stops at the grid\'s face (1.378 m)'); }
+  need(f.stopAt > 1.33 && f.stopAt < 1.40, 'a robot stops at the grid\'s face (1.378 m)');
+  need(f.alongBarrier && f.alongBarrier[0] > 5.50 && f.alongBarrier[0] < 5.54 && f.alongBarrier[1] < 0.1 && f.alongBarrier[2] < 1.2, 'a robot slides along the barrier without catching on it (5.53 m)'); }
 for (const [k, r] of Object.entries(out)) {
   const need = (ok, what) => { if (!ok) fails.push(k + ': ' + what); };
   need(r.fm === 'cu23' && r.robot === k, 'loads in 2023');

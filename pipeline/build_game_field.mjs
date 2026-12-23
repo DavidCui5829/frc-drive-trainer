@@ -31,7 +31,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 fs.mkdirSync(path.join(outDir, 'grid'), { recursive: true });
 
 // ---- collision grids (as raster.mjs for 2026: lowest obstacle surface, drivable terrain, highest surface) ----
-const { NX, NY } = GRID, ZLO = 0.006, ZHI = 0.25;
+const { NX, NY } = GRID, ZLO = 0.015, ZHI = 0.25;   /* below 1.5 cm it is floor: bumpers hang 5 cm over it and wheels roll over it (the lying legs of the 2023 barrier's rails stopped robots 8 cm short of it) */
 const occ = new Uint8Array(NX * NY), bump = new Float32Array(NX * NY), minz = new Float32Array(NX * NY).fill(9), maxz = new Float32Array(NX * NY).fill(-1);
 function rasterPart(V, idx, kind) {
   for (let f = 0; f < idx.length; f += 3) {

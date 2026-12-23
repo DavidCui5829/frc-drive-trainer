@@ -8,6 +8,9 @@
    "Very low robots, like the MK5n drive base, no longer get stuck at the side of a trench. Turning against it could hold them there as if glued, wherever you pushed the stick.",
    "Fuel that falls onto the side of a trench lands there and rolls or bounces off. Up to one in four used to drop through the top and disappear inside for the rest of the match. Fuel also no longer sinks into the edges of the tower and the walls.",
    "The hubs' nets stop fuel where you see them. A long shot used to bounce off thin air up to 26 cm before the net, a wide one flew through its sides, and from behind fuel went straight through.",
+   "Fuel no longer bounces off nothing beside the trenches: their sloping sides had an invisible edge up to 27 cm high.",
+   "2023 Charged Up: cones and cubes are solid now. They used to fall through the grid's shelves and slope, a robot could push one straight through the guardrail, and one that landed on a robot jumped half a meter. A cone that misses its pole slides down into the bottom row, as on the real grid, and a cone or cube stuck against a wall stops your robot.",
+   "2023 Charged Up: a bottom-row node has room for a second piece beside the first (it scores nothing), pieces stand square on ramps, and they move into the claw and into a node instead of jumping there. The end of the barrier no longer goes 8 cm into your bumpers.",
    "Pressing Back twice always leaves the site now, also right after a touch on a busy phone."
   ]
  },
