@@ -1814,7 +1814,7 @@ function boxPts(cx,cy,lx,ly,ang){const c=Math.cos(ang),s=Math.sin(ang),hx=lx/2,h
 const HEX_R=0.85, HEX_AP=HEX_R*Math.cos(Math.PI/6),HUB_NEAR=HEX_R+0.45;   /* the practice field's hubs are solid: a piece this close to one's middle counts as brought to it */
 const HUBS=GM&&GM.layout?FL.hubs:[{x:4.5,y:W/2,alliance:'blue'},{x:L-4.5,y:W/2,alliance:'red'}];
 const STAGE_C={x:L/2,y:W/2}, STAGE_LEGS=[0,1,2].map(k=>{const a=k*TAU/3;return {x:STAGE_C.x+1.35*Math.cos(a),y:STAGE_C.y+1.35*Math.sin(a),r:0.11};});
-const TRENCH={x0:L/2-2.0,x1:L/2+2.0,gap:1.30,t:0.08};
+const TRENCH={x0:L/2-2.0,x1:L/2+2.0,gap:1.30,t:0.08,roof:0.565};
 const staticPolys=[], staticCircles=[];
 function buildStatic(){
   staticPolys.length=0;staticCircles.length=0;
@@ -1822,6 +1822,7 @@ function buildStatic(){
   else{for(const h of HUBS)staticPolys.push(hexPts(h.x,h.y,HEX_R));   /* the plain practice field's elements */
     staticPolys.push(boxPts(L/2,TRENCH.gap+TRENCH.t/2,TRENCH.x1-TRENCH.x0,TRENCH.t,0));
     staticPolys.push(boxPts(L/2,W-TRENCH.gap-TRENCH.t/2,TRENCH.x1-TRENCH.x0,TRENCH.t,0));
+    for(const y of [TRENCH.gap/2,W-TRENCH.gap/2])staticPolys.push(Object.assign(boxPts(L/2,y,TRENCH.x1-TRENCH.x0,TRENCH.gap,0),{only:b=>(b.isPlayer?bodyHeight():.5)>TRENCH.roof}));   /* under the trenches' roof: closed to robots that are taller (they drove through it until 2026-12-23) */
     for(const l of STAGE_LEGS)staticCircles.push({x:l.x,y:l.y,r:l.r});}
   if(mode==='gates')for(const g of GATES)if(!g.virtual){staticCircles.push({x:g.a[0],y:g.a[1],r:0.09,cone:1});staticCircles.push({x:g.b[0],y:g.b[1],r:0.09,cone:1});}
 }
@@ -4012,7 +4013,7 @@ function stepBalls(dt){
     if(sp>1e-4||o.rvx||o.rvy)fuelCarpet(o,dt);
     o.x+=o.vx*dt;o.y+=o.vy*dt;
     for(const ed of boundaryEdges){const d=(o.x-ed.p[0])*ed.nx+(o.y-ed.p[1])*ed.ny-BALL_R;if(d<0){o.x-=ed.nx*d;o.y-=ed.ny*d;const vn=o.vx*ed.nx+o.vy*ed.ny;if(vn<0){o.vx-=1.45*vn*ed.nx;o.vy-=1.45*vn*ed.ny;}}}
-    for(const p of staticPolys)ballVsPoly(o,p);
+    for(const p of staticPolys)if(!p.only)ballVsPoly(o,p);
     for(const c of staticCircles){const dx=o.x-c.x,dy=o.y-c.y,d=Math.hypot(dx,dy),m=c.r+BALL_R;if(d<m&&d>1e-6){const nx=dx/d,ny=dy/d;o.x+=nx*(m-d);o.y+=ny*(m-d);const vn=o.vx*nx+o.vy*ny;if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;}}}
     for(const b of bots){const r=circleVsBot(b,o.x,o.y,BALL_R);if(r){impulsePair(o,b,r.px,r.py,-r.nx,-r.ny,r.pen,FUEL_E,0.2);}}
   }
@@ -5652,7 +5653,7 @@ for(const side of [0,1]){
   segBox([TRENCH.x0,y],[TRENCH.x1,y],0.5,TRENCH.t,M.hub,0);
   segBox([TRENCH.x0,y],[TRENCH.x1,y],0.04,TRENCH.t+0.01,M.yellowBeam,0.5);
   const yc=side?W-TRENCH.gap/2:TRENCH.gap/2;
-  addMesh(new THREE.BoxGeometry(TRENCH.x1-TRENCH.x0,0.03,TRENCH.gap),M.yellowBeam,fp(L/2,yc,0.58),0,null,false,false);
+  addMesh(new THREE.BoxGeometry(TRENCH.x1-TRENCH.x0,0.03,TRENCH.gap),M.yellowBeam,fp(L/2,yc,TRENCH.roof+0.015),0,null,false,false);
   for(const x of [TRENCH.x0,TRENCH.x1]){addMesh(new THREE.BoxGeometry(0.05,0.6,0.05),M.alu,fp(x,y,0.3));}
 }
 /* corner stations: tape + tag */

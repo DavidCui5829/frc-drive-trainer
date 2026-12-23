@@ -544,6 +544,7 @@ Found while finishing the review below. Each has a test that fails on the build 
   1,364 thrown pieces went through the grids or a wall, now none; a robot pushed a cone 25 cm through the guardrail, now the cone stops it (`cuTrapped`). A missed cone slides down the grid
   into the bottom row. A bottom-row node takes a second piece beside the first (`mate`, no points). Pieces stand square on a slope and glide into nodes and claws (`cuGlide`) [cupieces].
   The end of the 2023 barrier (1.3 cm thick) stood 8 cm inside a robot's bumpers: thin walls are `statics()` polygons with `only(robot)` now [robotsolid with cuElev].
+  The practice field's trench roof uses the same `only`: closed to robots taller than `TRENCH.roof` [practicefield].
   Kept on purpose: a robot does not fall off a charge station's long side (`cuStatics` holds it at the edge); the terrain solver has never been given a cliff.
 
 ## Done 2026-12-22 (later): full review of logic and visuals
