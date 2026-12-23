@@ -1,7 +1,7 @@
 /* Presentation-only field repair. Original CAD, collision maps and gameplay scene stay untouched. */
 const MENU_TAG_REGIONS=[[8.26604,0.55245,-3.36867,0],[8.26604,0.55245,-2.93688,0],[-8.26569,0.55245,0.28892,0],[-8.26569,0.55245,-0.14288,0],[-8.26604,0.55245,3.36867,0],[-8.26604,0.55245,2.93688,0],[3.6449,1.12395,0.60015,1],[4.0005,1.12395,-0.60015,1],[4.2454,1.12395,-0.0,0],[3.04459,1.12395,-0.3556,0],[4.2454,1.12395,0.3556,0],[3.04459,1.12395,-0.0,0],[3.6449,1.12395,-0.60015,1],[4.0005,1.12395,0.60015,1],[-3.04459,1.12395,0.3556,0],[-4.2454,1.12395,-0.3556,0],[-4.0005,1.12395,0.60015,1],[-3.6449,1.12395,-0.60015,1],[-4.2454,1.12395,0.0,0],[-3.04459,1.12395,0.0,0],[-3.6449,1.12395,0.60015,1],[-4.0005,1.12395,-0.60015,1],[3.67911,0.889,3.39014,0],[3.61069,0.889,3.39014,0],[3.61069,0.889,-3.39014,0],[3.67911,0.889,-3.39014,0],[8.26569,0.55245,-0.28892,0],[8.26569,0.55245,0.14288,0],[-3.61069,0.889,-3.39014,0],[-3.67911,0.889,-3.39014,0],[-3.67911,0.889,3.39014,0],[-3.61069,0.889,3.39014,0]];
 function makeMenuField(source){
-  const field=source.clone(true),stats={sourceTriangles:0,resultTriangles:0,aprilTagTrianglesRemoved:0,netTrianglesRemoved:0,hubProtrusionTrianglesRemoved:0,trenchTrianglesReplaced:0,trenchPanelsAdded:0,floorTrianglesRemoved:0};
+  const field=source.clone(true),stats={sourceTriangles:0,resultTriangles:0,aprilTagTrianglesRemoved:0,netTrianglesRemoved:0,hubProtrusionTrianglesRemoved:0,trenchTrianglesReplaced:0,trenchPanelsAdded:0,floorTrianglesRemoved:0,tapeTrianglesRemoved:0};
   field.updateMatrixWorld(true);
   const inverseRoot=new THREE.Matrix4().copy(field.matrixWorld).invert();
   const read=(attribute,index,target)=>{
@@ -22,8 +22,21 @@ function makeMenuField(source){
   };
   const inTag=(points)=>MENU_TAG_REGIONS.some(([x,y,z,thin])=>points.every(p=>Math.abs(p.x-x)<(thin===0?.045:.146)&&Math.abs(p.y-y)<.146&&Math.abs(p.z-z)<(thin===1?.045:.146)));
   const panelPlanes=[-4.09,-2.7535,2.7535,4.09];
+  /* The menu's field has no floor outside the carpet: the tape around the driver stations hung in the dark as loose lines. Every strip ends at the carpet's edge. */
+  const onCarpet=mesh=>{
+    const source=mesh.geometry,position=source.attributes.position,index=source.index,edge=position&&new Float32Array(position.count*3),kept=[],back=new THREE.Matrix4().copy(mesh.matrixWorld).invert();
+    if(!position||!index)return;
+    for(let i=0;i<position.count;i++){read(position,i,A).applyMatrix4(mesh.matrixWorld);A.set(clamp(A.x,-L/2,L/2),A.y,clamp(A.z,-W/2,W/2)).applyMatrix4(back).toArray(edge,i*3);}
+    for(let i=0;i<index.count;i+=3){
+      const t=[index.getX(i),index.getX(i+1),index.getX(i+2)];A.fromArray(edge,t[0]*3);B.fromArray(edge,t[1]*3).sub(A);C.fromArray(edge,t[2]*3).sub(A);
+      if(B.cross(C).length()*mesh.matrixWorld.getMaxScaleOnAxis()**2>1e-7)kept.push(...t);else{stats.tapeTrianglesRemoved++;stats.sourceTriangles++;}
+    }
+    const cut=new THREE.BufferGeometry();for(const [key,attribute] of Object.entries(source.attributes))cut.setAttribute(key,key==='position'?new THREE.BufferAttribute(edge,3):attribute);
+    cut.setIndex(new THREE.BufferAttribute(position.count>65535?Uint32Array.from(kept):Uint16Array.from(kept),1));mesh.geometry=cut;
+  };
   field.traverse(mesh=>{
     if(!mesh.isMesh)return;
+    if(/^tape_/.test(mesh.name||''))onCarpet(mesh);
     const geometry=mesh.geometry,position=geometry.attributes.position,index=geometry.index;
     if(!position||!index)return;
     mesh.material=Array.isArray(mesh.material)?mesh.material.map(cloneMaterial):cloneMaterial(mesh.material);

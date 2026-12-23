@@ -6,6 +6,9 @@
   #menu #scr-online-menu.online-home-card{display:block;top:56px;bottom:auto;max-height:calc(100dvh - 68px);overflow-y:auto}
   #menu #scr-online-menu .multiplayer-entry-body{display:block;overflow:visible}
   #menu #scr-online-menu .inline-room-directory .room-card-list{max-height:none}
+  /* the Robot Builder: the title and the hint over the picture took more room than the picture itself */
+  #menu #scr-rimport.mscr.scene-panel.import-window:not([data-builder-step="0"])>.mh,#menu #scr-rimport .ri-view .ri-cap{display:none}
+  #menu #scr-rimport.import-window:not([data-builder-step="0"]) .import-body{padding:8px 16px}
   /* the buttons at the bottom take one row, not two or three */
   #menu .mscr>.mfoot2{padding-top:6px;padding-bottom:6px}
   #menu .scene-panel>.mh,#menu #scr-autos>.mh{padding-top:8px;padding-bottom:8px;margin-top:0;margin-bottom:8px;font-size:22px!important}

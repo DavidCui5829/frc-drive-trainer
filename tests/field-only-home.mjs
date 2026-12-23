@@ -15,11 +15,11 @@ const original=source.children.map(mesh=>({position:[...mesh.geometry.attributes
 const arena=new T.Group();arena.name='Crowd and venue';arena.add(new T.Mesh(new T.BoxGeometry(40,10,30),new T.MeshBasicMaterial()));
 arena.clone=()=>{throw Error('Venue clone must never be requested');};
 assert.throws(()=>arena.clone(),/Venue clone/,'Positive control: forbidden venue fixture is nonempty and observable');
-Object.assign(context,{FIELD3D:source,arena,window:{CARPET:new T.Mesh(new T.PlaneGeometry(16.54,8.07),new T.MeshStandardMaterial())},showcase:{field:null,scene:new T.Scene(),camera:new T.PerspectiveCamera(),stats:{}},addMenuHubLights:()=>{context.showcase.stats.hubLightPanels=8;}});
+Object.assign(context,{FIELD3D:source,arena,window:{CARPET:new T.Mesh(new T.PlaneGeometry(16.54,8.07),new T.MeshStandardMaterial())},showcase:{field:null,scene:new T.Scene(),camera:new T.PerspectiveCamera(),stats:{}},scene:{getObjectByName:name=>name==='aprilTags'?new T.Mesh(new T.PlaneGeometry(.1651,.1651),new T.MeshBasicMaterial()):null},addMenuHubLights:()=>{context.showcase.stats.hubLightPanels=8;}});
 const authoring=fs.readFileSync('src/home-showcase.js','utf8');
 vm.runInContext(authoring.slice(authoring.indexOf('function addShowcaseField()'),authoring.indexOf('function resizeShowcase()')),context);
 context.addShowcaseField();
-assert.equal(context.showcase.stats.venueObjects,0);assert.equal(context.showcase.scene.children.length,2,'Only clean field and carpet added before hub lights');
+assert.equal(context.showcase.stats.venueObjects,0);assert.equal(context.showcase.scene.children.length,3,'Only the clean field, the carpet and the AprilTag stickers added before hub lights');
 assert.equal(context.showcase.stats.blankTagCaps,32);assert.equal(context.showcase.stats.trenchPanelsAdded,8,'Existing presentation cleanup remains applied');
 for(let i=0;i<source.children.length;i++){
  const mesh=source.children[i];assert.deepEqual({position:[...mesh.geometry.attributes.position.array],index:[...mesh.geometry.index.array],color:mesh.material.color.getHex(),transform:[...mesh.matrixWorld.elements]},original[i],'Source field stays immutable');

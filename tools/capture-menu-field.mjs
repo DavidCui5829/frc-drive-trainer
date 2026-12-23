@@ -35,7 +35,7 @@ try{
  assert.equal(evidence.stats.venueObjects,0,'No surrounding venue cloned');
  assert.equal(evidence.stats.robotRenders,0,'No robots rendered');
  assert.ok(evidence.stats.hubLightPanels>0,'Actual hub diffusers are lit');
- assert.ok(evidence.stats.netHolderUpperByAlliance.blue>600&&evidence.stats.netHolderUpperByAlliance.red>600,'Both hubs retain actual structural support frames');
+ assert.ok(evidence.stats.netHolderUpperByAlliance.blue>200&&evidence.stats.netHolderUpperByAlliance.red>200,'Both hubs retain actual structural support frames');
  assert.equal(evidence.stats.netHolderTrianglesRemoved,0,'No structural mounting brackets removed');
  assert.deepEqual(errors,[],'No capture page errors');
  fs.writeFileSync('assets/menu-field.png',Buffer.from(evidence.png.split(',')[1],'base64'));

@@ -1037,6 +1037,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |
+| `hovercontrast.mjs` | every button on every menu screen and in the settings: its text stands out at least 3:1 from what is behind it, plain and with the pointer on it |
 | `netfill.mjs` | 5829's and 9995's hopper filled to the brim, with and without the net: the number on the robot card is what goes in (within 6), and the net rises no further than a net held at its rim can (half its gap; 9995: 36 % of it) |
 | `jam9995.mjs` | 9995 jamming: a full hopper shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |

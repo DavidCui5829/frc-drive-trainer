@@ -18,6 +18,12 @@
 > scores 122 instead of 129. An import's suggested height is a half circle over its opening at most (`netRound` in `robot_editor.js`); saved robots keep their number, and 6995, 9128 and 2910 hold what they held. The numbers on
 > 5829's and 9995's cards were from October (56/32 and 78/46): now 60/37 and 48/43, what `tests/netfill.mjs` gets in, and that test compares them.
 >
+> **The menus.** The still field picture behind them (`assets/menu-field.png`/`.webp`, also the picture a shared link shows) was November's: no nets, blank tag plates, and tape from outside the carpet hanging in the dark as loose lines.
+> Taken again from today's field with the AprilTags on it (`tools/capture-menu-field.mjs`; `makeMenuField` ends tape at the carpet); WebP at quality 90: 150 kB (was 429 kB lossless). Its three tests were out of date and outside the suite; they are
+> in it now. Robot Builder: the 3D view was a fixed 640 x 480 picture letterboxed into its box, and `ndc()` measures a click over the whole box, so on a wide window it picked the part beside the one clicked; now `pvFit` gives it the box's
+> shape (`importimprovements.mjs`, five window sizes). On a phone held upright the view was 0 px wide (the two-column rule overrode the phone rule). A selected auto was dark on dark under the pointer:
+> `tests/hovercontrast.mjs` now measures every button's text, plain and hovered, on all menu screens (470 texts, 3:1).
+>
 > Seen and left: the banners on the hall's walls are made up (only with the arena option, which is off by default); no A-stop button is drawn; the drivers' sign also says "Ready" during a match.
 
 > **November 30, fuel and the built-in robots' parts (Claude).** The owner saw fuel pass through 5829's small shooter rollers and asked that collision with parts work on every robot. Measured in open field (fuel dropped on the robot from 1.2 m on a 10 cm grid, and thrown at its four sides at three heights, against a reference field built in the page from the drawn model): 5829 had 16/132 drops and 26/36 throws more than 3 cm inside a part (up to 7.4 cm), 9995 35/132 and 30/36 (fuel fell through its closed top cover into the hopper); the community 9128, which has CAD contacts, had 0 and 0. Cause: built-in robots collided as boxes, and the frame box only acted once a fuel's centre was inside the frame, so fuel above the bumper reached up to a radius into the parts at the frame edge and was then pushed out to the bumper line (a 17 cm pop).

@@ -49,6 +49,11 @@ try {
   });
   assert.ok(preview.changed, 'transparency edits must render live even after the first model was built');
   assert.ok(preview.statusInPreview,'the status line must sit with the preview, outside the scrolling settings');
+  // the picture has the shape of its box in any window: a click is measured over the whole box, so with bars beside the picture it picked the part next to the one clicked
+  for(const [width,height] of [[1600,900],[1280,760],[1024,600],[844,390],[390,844]]){await page.setViewportSize({width,height});await page.waitForTimeout(150);
+    const v=await page.evaluate(()=>{window.__noDraw=false;__ri.view3d();window.__noDraw=true;const c=$('riCv');return {picture:c.width/c.height,box:c.clientWidth/c.clientHeight,sharp:c.width/c.clientWidth,high:c.clientHeight};});
+    assert.ok(Math.abs(v.picture/v.box-1)<.01&&v.sharp>.99&&v.high>=150,'the 3D view must fill its box at '+width+'x'+height+': '+JSON.stringify(v));}
+  await page.setViewportSize({width:1280,height:760});
   const resources=await page.evaluate(()=>{window.__noDraw=false;__ri.view3d();const before=PV.r.info.memory.geometries;for(let i=0;i<20;i++){RI_EDITOR.view.yaw+=.01;__ri.view3d();}window.__noDraw=true;return {before,after:PV.r.info.memory.geometries};});assert.equal(resources.before,resources.after,'orbiting must reuse preview geometry and guides');
   // Save the material change before checking that value-only edits reuse the completed geometry build.
   await page.evaluate(async () => { if(!await __ri.saveDraft())throw new Error($('riStatus').textContent);window.savedBuild=RI_EDITOR.built; });

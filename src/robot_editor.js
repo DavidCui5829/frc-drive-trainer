@@ -772,8 +772,9 @@ function valueGuides(){const v=E.vals;if(!v||E.step!==3)return null;
   E.previewExit={x:exit.position.x,y:-exit.position.z,z:exit.position.y,direction:dir.toArray()};return G;
 }
 function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDraw)return;pvInit();
+  pvFit(cv);   // the picture has the shape of its box: at a fixed 4:3 it was blurred, stood between two empty bars, and a click (measured over the whole box) picked the part beside the one clicked
   if((E.step>=4||!E.src)&&E.draft&&ROBOTS[E.draft.key]&&PV.models[ROBOTS[E.draft.key].model]){const o=pvObj(E.draft.key),guides=valueGuides();if(o&&guides)o.add(guides);try{pvDraw(E.draft.key,cv,E.view.yaw);}finally{if(guides?.parent)guides.parent.remove(guides);}return;}
-  if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 22px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
+  if(!E.src){const g=cv.getContext('2d');g.fillStyle='#1b1d21';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#737d76';g.font='600 '+Math.round(cv.height*.046)+'px Barlow,Segoe UI,Arial,sans-serif';g.textAlign='center';g.fillText('Pick your robot CAD',cv.width/2,cv.height/2);return;}
   if(!V3){V3={scene:new THREE.Scene(),root:new THREE.Group(),marks:new THREE.Group(),guides:new THREE.Group()};V3.scene.background=new THREE.Color(0x1b1d21);V3.scene.add(new THREE.HemisphereLight(0xffffff,0x3a3a3a,1.6));const d=new THREE.DirectionalLight(0xffffff,1.6);d.position.set(2,4,3);V3.scene.add(d);const d2=new THREE.DirectionalLight(0xa8bcff,0.7);d2.position.set(-3,2,-2);V3.scene.add(d2);
     const grid=new THREE.GridHelper(2,20,0x44474e,0x2c2f34);V3.scene.add(grid);V3.scene.add(V3.root);V3.scene.add(V3.marks);V3.cam=new THREE.PerspectiveCamera(30,4/3,0.05,30);}
   if(V3.reg!==E.reg){for(const o of V3.root.children)if(o.userData.riMerged)o.geometry.dispose();for(const o of V3.picks||[])if(o.dispose)o.dispose();for(const m of V3.materials||[])m.dispose();V3.root.clear();V3.picks=[];V3.c2e=new Map();const mats=new Map(),matte=m=>{if(!mats.has(m)){const c=m&&m.color?m.color:new THREE.Color(0.6,0.6,0.6),t=m&&m.transparent,mat=new THREE.MeshLambertMaterial({color:c,transparent:!!t,opacity:t?Math.max(0.25,m.opacity):1,side:THREE.DoubleSide});
@@ -804,11 +805,12 @@ function view3d(){const cv=$('riCv');if(!cv||mScreen!=='rimport'||window.__noDra
   }
   V3.marks.add(V3.guides);const values=valueGuides();if(values)V3.marks.add(values);
   if(V3.boxPrev)V3.marks.add(V3.boxPrev);
-  const W=cv.width,H=cv.height,cam=V3.cam,ht=(R&&R.heightCAD)||0.5,rad=R?Math.hypot((val('hx')||R.hx)+0.4,val('hy')||R.hy,ht/2):0.8,d=rad/Math.sin(cam.fov*DEG/2)/E.view.zoom,cy=ht/2;
+  const W=cv.width,H=cv.height,cam=V3.cam,ht=(R&&R.heightCAD)||0.5,rad=R?Math.hypot((val('hx')||R.hx)+0.4,val('hy')||R.hy,ht/2):0.8,fv=cam.fov*DEG/2,d=rad/Math.sin(Math.min(fv,Math.atan(Math.tan(fv)*W/H)))/E.view.zoom,cy=ht/2;
   cam.aspect=W/H;cam.position.set(Math.cos(E.view.yaw)*Math.cos(E.view.pitch)*d,cy+Math.sin(E.view.pitch)*d,Math.sin(E.view.yaw)*Math.cos(E.view.pitch)*d);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
   if(PV.r.domElement.width!==W||PV.r.domElement.height!==H)PV.r.setSize(W,H,false);PV.r.render(V3.scene,cam);const g=cv.getContext('2d');g.clearRect(0,0,W,H);g.drawImage(PV.r.domElement,0,0,W,H);}
 // drag turns the view; a click (no drag) picks on the Mechanisms step; in Box mode a drag draws the box
 function orbit(cv){let d=null,frame=null;const draw=()=>{if(frame!==null)return;frame=requestAnimationFrame(()=>{frame=null;view3d();});};const box=document.createElement('div');box.style.cssText='position:absolute;border:1px dashed #ffd21f;background:rgba(255,210,31,.08);pointer-events:none;display:none';cv.parentNode.appendChild(box);
+  if(window.ResizeObserver)new ResizeObserver(draw).observe(cv);
   const ndc=(e)=>{const r=cv.getBoundingClientRect();return [((e.clientX-r.left)/r.width)*2-1,-(((e.clientY-r.top)/r.height)*2-1)];};
   cv.addEventListener('contextmenu',e=>{if(E.step===2)e.preventDefault();});
   // a box: the Box tool, or anytime by dragging with the right mouse button or with Ctrl held

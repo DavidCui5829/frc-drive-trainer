@@ -69,7 +69,7 @@
 #menu #scr-rimport.mscr.scene-panel.import-window:not([data-builder-step="0"]){width:min(1600px,calc(100% - 32px));height:calc(100dvh - 32px);max-height:calc(100dvh - 32px);margin:16px auto}
 #menu #scr-rimport.scene-panel>.mh{font-size:26px!important;padding:12px 20px}
 #menu #scr-rimport #riPanel>*{flex-shrink:0}
-#menu #scr-rimport .import-body>.ri-grid{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}
+@media(min-width:701px){#menu #scr-rimport .import-body>.ri-grid{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr)}}   /* a phone held upright: one above the other (the rule above); beside a 340 px panel the 3D view had no width left */
 @media(max-height:650px){#menu #scr-rimport.scene-panel>.mh{font-size:20px!important;padding:8px 16px}
  #menu #scr-rimport #riSteps{padding:4px 10px}#menu #scr-rimport #riSteps button{min-height:34px;padding:4px 10px}
  #menu #scr-rimport.scene-panel>.mfoot2{padding:8px 16px}#menu #scr-rimport.scene-panel>.mfoot2 :is(button,.mbtn){min-height:38px}}

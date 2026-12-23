@@ -108,6 +108,9 @@ unit tests/fieldmesh.test.mjs || fail=1
 unit tests/fieldcoverage.test.mjs || fail=1
 unit tests/fieldshape.test.mjs || fail=1
 run tests/apriltags.mjs "$D"
+unit tests/menu-field.mjs || fail=1
+unit tests/field-only-home.mjs || fail=1
+unit tests/showcase-camera.mjs || fail=1
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
 run tests/netroomstate.mjs "$D"
@@ -217,6 +220,7 @@ run tests/battery.mjs "$D"
 run tests/robotswap.mjs "$D"
 run tests/robotedit.mjs "$D"
 run tests/importimprovements.mjs "$D"
+run tests/hovercontrast.mjs "$D"
 run tests/fueltransfer.mjs "$D"
 run tests/intakemotion.mjs "$D"
 run tests/intakecontact.mjs "$D" 5829

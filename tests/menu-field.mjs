@@ -10,7 +10,7 @@ import {MeshoptDecoder} from 'meshoptimizer';
 const started=performance.now(),assetPath='assets/field_m.glb',metadataPath='assets/field_m.json';
 const digest=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const protectedFiles=new Map([assetPath,metadataPath,'src/sim_src.html'].map(file=>[file,digest(fs.readFileSync(file))]));
-const sandbox={console};vm.createContext(sandbox);
+const L=16.54,W=8.07,clamp=(x,a,b)=>x<a?a:x>b?b:x,sandbox={console,L,W,clamp};vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync('tests/vendor/three.min.js','utf8'),sandbox);
 vm.runInContext(fs.readFileSync('src/menu-field.js','utf8'),sandbox);
 vm.runInContext(fs.readFileSync('src/menu-net-holders.js','utf8'),sandbox);
@@ -63,19 +63,20 @@ const rimFace=face=>{
 const before=new Map(source.children.map(mesh=>[mesh.name,triangles(mesh)]));
 const originalTagWitnesses=[...before.values()].flat().filter(tagFace);
 const blackNetFaces=faces=>[...faces].filter(([name])=>name==='c_0_0_0').flatMap(([,rows])=>rows).filter(upperNetFace);
-const originalNetWitnesses=blackNetFaces(before);
+/* the tape around the driver stations lies outside the carpet, where the picture has no floor */
+const looseTape=faces=>[...faces].filter(([name])=>/^tape_/.test(name)).flatMap(([,rows])=>rows).filter(face=>face.points.some(p=>Math.abs(p.x)>L/2+.001||Math.abs(p.z)>W/2+.001)),originalLooseTape=looseTape(before);
 const protrusionFaces=faces=>[...faces].filter(([name])=>/^poly_(92|65)_/.test(name)).flatMap(([,triangles])=>triangles).filter(face=>{
   const c=face.center;return Math.abs(c.x)>2.45&&Math.abs(c.x)<4.85&&Math.abs(c.z)<1.15&&c.y>1.4;
 });
 const originalProtrusionWitnesses=protrusionFaces(before);
 assert.ok(originalTagWitnesses.length>100,'Source asset must contain real tag faces for the absence oracle');
-assert.ok(originalNetWitnesses.length>100,'Source asset must contain real black net panels for the absence oracle');
+assert.ok(originalLooseTape.length>30,'Source asset must contain tape beyond the carpet for the absence oracle');
 assert.ok(originalProtrusionWitnesses.length>500,'Source asset must contain the real projecting hub funnel');
 const repairStarted=performance.now(),{field,stats}=sandbox.makeMenuField(source),repairMs=performance.now()-repairStarted;
 field.updateMatrixWorld(true);
 const outputMeshes=field.children.filter(object=>object.isMesh),after=new Map(outputMeshes.map(mesh=>[mesh.name,triangles(mesh)]));
 const assertClean=faces=>{
-  const all=[...faces.values()].flat();assert.equal(blackNetFaces(faces).length,0,'Black net panel geometry remains');assert.equal(all.filter(tagFace).length,0,'AprilTag geometry remains');assert.equal(protrusionFaces(faces).length,0,'Projecting hub funnel remains');
+  const all=[...faces.values()].flat();assert.equal(blackNetFaces(faces).length,0,'Black net panel geometry remains');assert.equal(all.filter(tagFace).length,0,'AprilTag geometry remains');assert.equal(looseTape(faces).length,0,'Tape hangs beyond the carpet');assert.equal(protrusionFaces(faces).length,0,'Projecting hub funnel remains');
 };
 assert.throws(()=>assertClean(before),/Black net panel geometry remains/,'Positive control: the original dirty asset must fail the cleanup oracle');
 assertClean(after);
@@ -86,7 +87,7 @@ for(const name of ['c_100_0_0','c_0_0_100']){
 }
 assert.equal(stats.sourceTriangles,[...before.values()].reduce((sum,faces)=>sum+faces.length,0));
 assert.equal(stats.resultTriangles,outputMeshes.reduce((sum,mesh)=>sum+triangles(mesh).length,0));
-assert.ok(stats.netTrianglesRemoved>100);assert.ok(stats.tagTrianglesRemoved>100);assert.ok(stats.protrusionTrianglesRemoved>500);assert.ok(stats.trenchTrianglesReplaced>500);
+assert.ok(stats.tapeTrianglesRemoved>10);assert.ok([...after].filter(([name])=>/^tape_/.test(name)).reduce((n,[,f])=>n+f.length,0)>10,'The tape on the carpet stays');assert.ok(stats.tagTrianglesRemoved>100);assert.ok(stats.protrusionTrianglesRemoved>500);assert.ok(stats.trenchTrianglesReplaced>500);
 assert.equal(stats.trenchPlates,8);
 const plates=outputMeshes.filter(mesh=>mesh.name==='menu-trench-sideplate');assert.equal(plates.length,8);
 const edgeCounts=faces=>{
@@ -109,12 +110,13 @@ const holderTriangles=faces=>faces.filter(face=>{
   return points.every(p=>Math.abs(p.x)>3.30&&Math.abs(p.x)<3.72&&Math.abs(p.z)>.66&&Math.abs(p.z)<.80&&p.y>1.275&&p.y<1.70)||
     points.some(p=>p.y>1.53)&&points.every(p=>Math.abs(Math.abs(p.x)-3.645)<1.3&&Math.abs(p.z)<1.25&&p.y>1.275);
 });
+const HOLDERS=541;   /* triangles of the two nets' frames and mounts in this model (1,720 in November's) */
 const holderNames=['c_60_60_60','c_70_70_70','c_90_90_90'];
 const holderWitnesses=holderNames.flatMap(name=>holderTriangles(before.get(name)));
-assert.equal(holderWitnesses.length,1720,'Real source contains complete support-frame and lower-mount witnesses');
+assert.equal(holderWitnesses.length,HOLDERS,'Real source contains complete support-frame and lower-mount witnesses');
 const holderStats=sandbox.repairMenuNetHolders(field);field.updateMatrixWorld(true);
 assert.equal(holderStats.netHolderTrianglesRemoved,0,'Structural holder audit must never remove source support geometry');
-assert.equal(holderStats.netHolderTrianglesRetained,1720,'Retain the complete original support frame and mounts');
+assert.equal(holderStats.netHolderTrianglesRetained,HOLDERS,'Retain the complete original support frame and mounts');
 for(const name of holderNames){
   const mesh=field.children.find(object=>object.name===name);
   const kept=new Set(triangles(mesh).map(face=>face.key));
@@ -122,7 +124,7 @@ for(const name of holderNames){
 }
 const assertSupportPresence=faces=>{
   const metal=holderNames.flatMap(name=>faces.get(name)||[]).filter(upperNetFace);
-  for(const sign of [-1,1])assert.ok(metal.filter(face=>Math.sign(face.center.x)===sign).length>600,'Both hubs need their full structural upper holder frame');
+  for(const sign of [-1,1])assert.ok(metal.filter(face=>Math.sign(face.center.x)===sign).length>200,'Both hubs need their full structural upper holder frame');
 };
 assertSupportPresence(after);
 const missingFrames=new Map([...after].map(([name,faces])=>[name,holderNames.includes(name)?faces.filter(face=>!upperNetFace(face)):faces]));
@@ -130,7 +132,7 @@ assert.throws(()=>assertSupportPresence(missingFrames),/Both hubs/,'Positive con
 const holderIndices=field.children.filter(object=>holderNames.includes(object.name)).map(mesh=>arrayDigest(mesh.geometry.index.array));
 const repeatedHolderStats=sandbox.repairMenuNetHolders(field);
 assert.equal(repeatedHolderStats.netHolderTrianglesRemoved,0,'Net-holder pass must be idempotent');
-assert.equal(repeatedHolderStats.netHolderTrianglesRetained,1720,'Repeated audit sees the same complete frames');
+assert.equal(repeatedHolderStats.netHolderTrianglesRetained,HOLDERS,'Repeated audit sees the same complete frames');
 assert.deepEqual(field.children.filter(object=>holderNames.includes(object.name)).map(mesh=>arrayDigest(mesh.geometry.index.array)),holderIndices,'Repeated holder repair changed clean geometry');
 for(const name of ['c_100_0_0','c_0_0_100']){
   const witnesses=before.get(name).filter(rimFace),mesh=field.children.find(object=>object.name===name),kept=new Set(triangles(mesh).map(face=>face.key));
@@ -150,7 +152,7 @@ for(const cap of caps){
   assert.ok(edgeCounts(faces).every(count=>count===2),'Tag infill must be watertight');
   assert.ok(edgeCounts(faces.slice(1)).some(count=>count!==2),'Positive control: an opened cap must fail closure');
   const dimensions=[size.x,size.y,size.z].sort((a,b)=>a-b);
-  assert.ok(Math.abs(dimensions[0]-.012)<.00001&&Math.abs(dimensions[1]-.258)<.00001&&Math.abs(dimensions[2]-.258)<.00001,'Tag infill uses the intended thin plain plate dimensions');
+  assert.ok(Math.abs(dimensions[0]-.006)<.00001&&Math.abs(dimensions[1]-.258)<.00001&&Math.abs(dimensions[2]-.258)<.00001,'Tag infill uses the intended thin plain plate dimensions');
   assert.equal(cap.material.map,null,'Blank holders must not contain AprilTag image textures');
   assert.equal(cap.material.alphaMap,null,'Blank holders must not contain cut-out tag markings');
   assert.equal(cap.material.transparent,false,'Blank holders must fill the former opening');
@@ -166,5 +168,5 @@ for(let i=0;i<source.children.length;i++){
 const damagedIndex=source.children[0].geometry.index.array.slice();damagedIndex[0]++;
 assert.notEqual(arrayDigest(damagedIndex),snapshots[0].index,'Positive control: source mutation digest must detect a changed index');
 for(const [file,hash] of protectedFiles)assert.equal(digest(fs.readFileSync(file)),hash,'Protected source file changed: '+file);
-console.log(JSON.stringify({stats,holderStats,capsStats,tagWitnesses:originalTagWitnesses.length,netWitnesses:originalNetWitnesses.length,protrusionWitnesses:originalProtrusionWitnesses.length,repairMs:+repairMs.toFixed(2),totalMs:+(performance.now()-started).toFixed(2)}));
+console.log(JSON.stringify({stats,holderStats,capsStats,tagWitnesses:originalTagWitnesses.length,tapeWitnesses:originalLooseTape.length,protrusionWitnesses:originalProtrusionWitnesses.length,repairMs:+repairMs.toFixed(2),totalMs:+(performance.now()-started).toFixed(2)}));
 console.log('MENU FIELD VERIFIED');

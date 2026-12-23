@@ -55,6 +55,7 @@ function addShowcaseField(){
  }});
  showcase.scene.add(field);
  if(window.CARPET)showcase.scene.add(prepare(window.CARPET.clone(true)));
+ const stickers=scene.getObjectByName('aprilTags');if(stickers)showcase.scene.add(prepare(stickers.clone()));
  // The authoring scene contains the field only: never clone the surrounding
  // arena, spectators, officials, drapes, stands or lighting rig.
  showcase.stats.venueObjects=0;

@@ -14,6 +14,8 @@
 #menu #scr-autos :is(.mbtn,.mlink,.pprow):hover:not(:disabled){background:#41444a;border-color:#8d929c}
 #menu #scr-autos :is(.mbtn,.mlink,.pprow):disabled{opacity:.45;cursor:default}
 #menu #scr-autos :is(.mbtn,.pprow)[aria-pressed=true],#menu #scr-autos .mbtn.go{background:#eeeeef;border-color:#eeeeef;color:#191a1d}
+#menu #scr-autos :is(.mbtn,.pprow)[aria-pressed=true]:hover:not(:disabled),#menu #scr-autos .mbtn.go:hover:not(:disabled){background:#fff;border-color:#fff}
+#menu #scr-autos .pprow[aria-pressed=true] span{color:#4d5056}
 #menu #scr-autos #ppClear,#menu #scr-autos #pbCancel{border-color:transparent;background:transparent;color:#d7d9df;text-decoration:underline;text-underline-offset:3px}
 #menu #scr-autos #ppClear:hover,#menu #scr-autos #pbCancel:hover{background:#303237;border-color:#686c75}
 #menu #scr-autos .pplist{gap:6px;max-height:26vh;overflow:auto;margin:0 0 14px;scrollbar-width:thin;scrollbar-color:#72767e #1b1c20}

@@ -25,10 +25,7 @@ pick.mjs                   what lies under a pixel of the studio picture
 rot.mjs                    turning while driving: yaw rate and drift
 rot2.mjs                   turning while driving: a table over time
 rot3.mjs                   turning while driving: the module angles
-# the home page's still picture (only built with MENU_FIELD_CAPTURE=1): written for November's field model, look at them before taking a new picture
-menu-field.mjs             the field cleaned up for the picture
-field-only-home.mjs        the scene of the picture
-showcase-camera.mjs        its camera
+# the home page's still picture (the other three of its tests are in the suite)
 showcase-route.mjs         a robot's route through it (that function is gone)
 # one-time comparisons with a commit of the November redesign: any later change fails them
 ui-scope.mjs               the redesign left the simulation alone
