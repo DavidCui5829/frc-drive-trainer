@@ -515,6 +515,29 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-23 (later): 5829's steering without a motion profile, from its log
+
+A simulated module overshot 4.3 to 5.0 degrees on the 16 module turns of `rio_2026-10-22_22-48-01_rotation.wpilog`; the real ones 0 to 2.6.
+
+- **Cause: the motion profile.** The real robot has none. Phoenix 6 (sources of 25.4.0, 26.1.1 and 26.3.0; the robot's Talons ran 26.3) steers every
+  swerve request with `SteerRequestType.Position` and the SysId rotation with `PositionVoltage`. The log agrees: modules reach 4.66 rot/s (Motion Magic would
+  hold 3.83), and Motion Magic Expo misses the logged turns by 5.7 % or more. The old 110/40 rot/s², 4.1 rot/s trapezoid described what a position
+  loop does at its current limit; a second loop chased it with a late encoder and fed-forward speed, and arrived too fast.
+- **Two measured values were wrong too.** Gains: kP 80, kD 0.25 in the sim, 100 and 0.5 in TunerConstants; the voltage at standstill for 1, 2, 3 encoder
+  counts of error (0.12, 0.14, 0.17 V) fits only 100. Encoder delay: 1 ms in the sim, 6.5 ms fitted (`steerturns.test.mjs --scan`: 1.4 % at 6.5 to 7 ms).
+- **Not the cause**: kV and friction (the steer SysId log gives kV 2.45, kS 0.07 to 0.09 V; the sim's are right). With the profile kept, right gains
+  and delay overshoot 6.4 to 6.8 degrees; softer profile braking or no kV cures the overshoot but misses the logged angles by 6 and 10 %.
+- **Now**: overshoot 1.1 to 1.5 degrees (1.0 to 1.9 whenever the turn is asked for between two encoder frames), angle within 1.42 % rms (3.43 % before);
+  the 16 turns the driver's own request made, not used in the fit, 1.82 % (3.81 %). Drive requests add kV x the target's speed (CTRE's `UpdatePeriod`,
+  `md.tgtV`); its exact formula is in CTRE's closed library, here it is the change since the last request. `steerFeedback` is the one encoder read.
+- **Only the MK5n with a Kraken X44 changed** (the built-in robots and the builder's default). Other CTRE modules keep the old profile (`sProf`), number for
+  number: nobody has logged them, and 5829's gains on their estimated motors overshoot up to 47 degrees. A log of such a module would settle it.
+- **Open**: at its limit the real motor speeds up at 85 to 115 rot/s² and its few logged stator currents are 32 to 41 A, not the 60 A of the config; the sim uses 60 A.
+  Two limits instead of one took the turns only from 1.55 to 1.35 % in a stand-alone fit, so it was left out.
+- **`tests/bumpcross.mjs` changed**: 9995's one full-speed crossing at y 3 fell from 0.14 to 0.07 s in the air (limit 0.08). One crossing says little: moving
+  the start by 5 mm gives 0.06 to 0.2 s in the old build too (mean 0.139 s, now 0.134; 3 and 8 of 82 at 0.08 or less). It now takes the median of nine
+  starts, over 0.10 s; both builds pass (lowest median 0.14 and 0.13). Height, landing, crossing and penetration are still checked on every run.
+
 ## Done 2026-12-23: links that drop during a match; the trench sides
 
 Found while finishing the review below. Each has a test that fails on the build before it (tests in brackets).

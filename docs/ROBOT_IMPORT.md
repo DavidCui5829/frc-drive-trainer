@@ -159,13 +159,14 @@ Kraken X44 steer), which drives exactly like the built-in robots. Saved as `prof
   1–3 motors a side, 6-wheel drop centre (contacts half way out, so turning scrub is μ·mg·wheelbase/4).
 - **Motors**: WPILib DCMotor constants (Kraken X60/X44 trapezoidal and FOC, Falcon 500 and FOC, Minion, NEO, NEO
   Vortex, NEO 550, CIM, Mini CIM). The Kraken X60 uses 5829's measured kV (0.1145 V per rev/s).
-- **Robot code**: CTRE motors run Phoenix 6 swerve (open-loop voltage to kSpeedAt12Volts = free speed, Motion Magic
-  steer, 120 A stator / 40 A supply drive, 60 A / 35 A steer). REV motors run the MAXSwerve template (SPARK velocity
+- **Robot code**: CTRE motors run Phoenix 6 swerve (open-loop voltage to kSpeedAt12Volts = free speed, 120 A stator /
+  40 A supply drive, 60 A / 35 A steer). The MK5n with a Kraken X44 steers as 5829's log shows: a position request with
+  kV x the target's speed and no profile (`tests/steerturns.test.mjs`). Every other CTRE module steers by an assumed motion profile, see below. REV motors run the MAXSwerve template (SPARK velocity
   PID, P 0.04 + feedforward 1/free speed, max speed 90% of free; steer position P 1 per radian, no profile; 50 A drive,
   20 A steer). Tank: WPILib DifferentialDrive.arcadeDrive as duty cycle (left stick drives, right stick turns).
 - **Estimates, not measurements**: steering azimuth inertia for non-5829 modules (0.002 kg·m² plus the rotor through
-  the steer ratio, rotor inertias estimated from motor size), the steer profile's share of free speed/torque (taken
-  from 5829's fit), tread μ (1.15 grippy tread, 1.0 Colson) and the carpet rolling resistance (5829's). There is no
+  the steer ratio, rotor inertias estimated from motor size), the steer profile of those modules (its share of free
+  speed/torque is from an old fit to 5829; without a log, neither their gains nor their encoder delay are known), tread μ (1.15 grippy tread, 1.0 Colson) and the carpet rolling resistance (5829's). There is no
   gearbox efficiency term and the 40 A breakers are not modelled.
 - Checks: `node tests/drivetrains.mjs` (top speed, 0–3 m/s, spin, steering time, straight driving for each kind;
   builder MK5n R2 equals the built-in robot) and `node tests/drivetrainbuilder.mjs dist` (UI, save, drive, export).

@@ -59,6 +59,7 @@ run tests/robotlod.mjs "$D" 9995
 run tests/robotmerge.mjs "$D"
 unit tests/fuelphysics.test.mjs || fail=1
 unit tests/steeringground.test.mjs || fail=1
+unit tests/steerturns.test.mjs || fail=1
 unit tests/physicsedge.test.mjs || fail=1
 run tests/physicsfuzz.mjs "$D"
 unit tests/intakechannel.test.mjs || fail=1

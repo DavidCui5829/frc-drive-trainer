@@ -14,7 +14,8 @@
    "2023 Charged Up: cones and cubes are solid now. They used to fall through the grid's shelves and slope, a robot could push one straight through the guardrail, and one that landed on a robot jumped half a meter. A cone that misses its pole slides down into the bottom row, as on the real grid, and a cone or cube stuck against a wall stops your robot.",
    "2023 Charged Up: a bottom-row node has room for a second piece beside the first (it scores nothing), pieces stand square on ramps, and they move into the claw and into a node instead of jumping there. The end of the barrier no longer goes 8 cm into your bumpers.",
    "On the plain practice field, a robot that is too tall for a trench stops at its roof instead of driving through it.",
-   "Pressing Back twice always leaves the site now, also right after a touch on a busy phone."
+   "Pressing Back twice always leaves the site now, also right after a touch on a busy phone.",
+   "Swerve modules turn like 5829's real ones. They used to swing 4 to 5 degrees past the new direction and come back; now it is about 1 degree, and the logged real modules go 0 to 2.6 degrees past. They also get there a little sooner. This is for every robot on MK5n modules with Kraken X44 steering, 5829 and 9995 included; other modules steer as before."
   ]
  },
  {

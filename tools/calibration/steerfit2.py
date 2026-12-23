@@ -1,3 +1,4 @@
+# This fit describes the turns as a trapezoid profile. The robot has none (see steerturns.py): 5829's steering no longer uses it.
 import numpy as np, pickle, math, sys
 sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 exec(open(__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/steerfit.py').read().split('def sim(')[0])
