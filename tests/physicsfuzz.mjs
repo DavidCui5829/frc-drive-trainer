@@ -21,6 +21,7 @@ await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{window.__noDraw=1;piecesOn=true;spawnBalls();rebuildBallMesh();const P=player;
   let seed=20261216;const rnd=()=>((seed=Math.imul(seed^seed>>>15,2246822507)+0x6d2b79f5|0)>>>0)/4294967296,uni=(a,b)=>a+(b-a)*rnd();
   const N0=balls.length,FL_L=16.54,FL_W=8.07,known=new Set(['floor','air','hub','store','held']);
+  const airBlocked=(x,y,z)=>{const T=fieldTop(x,y);return T>0&&z-BALL_R<T&&z+BALL_R>fieldLow(x,y)&&!inHubBox(x,y);};   // fuel whose middle stands in a column of the height map
   const bad=[],worst={wallCm:0,botCm:0,structCm:0,below:0,speed:0,spin:0};const kinds={};const fail=(k,info)=>{kinds[k]=(kinds[k]||0)+1;if(kinds[k]<=3)bad.push([k,+simTime.toFixed(3),info]);};
   const fin=(...v)=>v.every(Number.isFinite);
   const check=(where)=>{
@@ -54,6 +55,11 @@ const R=await page.evaluate(()=>{window.__noDraw=1;piecesOn=true;spawnBalls();re
     run(10,'storm',()=>{if((t+=1/4000)>0.4){t=0;const a=uni(0,6.28);stick={lx:Math.cos(a),ly:Math.sin(a),rx:uni(-1,1)};RS.want=rnd()<0.6;RS.shoot=rnd()<0.3;}return stick;});
     const pairs=[[170,171],[172,173],[174,175],[176,177],[176,178],[176,179],[177,178],[177,179],[178,179]].map(([a,b])=>{const A=floor[a],B=floor[b];return (A.st==='floor'&&B.st==='floor')?Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z):null;});
     out.storm={coincidentMinGap:Math.min(...pairs.filter(v=>v!=null)),shots:GAME.shotsFired};}
+  // 1b. fuel coming down on the edges of everything it can land on, from both sides: it lands or bounces off, it does not drop through the corner
+  {const edges=[];for(let x=.6;x<FL_L-.6;x+=.06)for(let y=.6;y<FL_W-.6;y+=.06){const T=fieldTop(x,y);if(T>.25&&T<1.3&&!inHubBox(x,y)&&(!fieldTop(x+.05,y)||!fieldTop(x-.05,y)||!fieldTop(x,y+.05)||!fieldTop(x,y-.05)))edges.push([x,y,T]);}
+    const floor=balls.filter(o=>o.st==='floor').slice(0,220);P.x=8;P.y=4;P.vx=P.vy=P.w=0;let n=0;for(const o of floor){const [x,y,T]=edges[Math.floor(rnd()*edges.length)],vx=uni(-3,3),vy=uni(-3,3),h=uni(.35,1.3),vz=-uni(0,3),t=(-(-vz)+Math.sqrt(vz*vz+2*9.81*h))/9.81;
+      Object.assign(o,{st:'air',x:x-vx*t+uni(-.05,.05),y:y-vy*t+uni(-.05,.05),z:T+BALL_R+h,vx,vy,vz,sl:0,shot:false,inHub:null,rvx:0,rvy:0});if(o.x<.2||o.x>FL_L-.2||o.y<.2||o.y>FL_W-.2){o.x=8;o.y=2;}n++;}
+    out.edges={places:edges.length,dropped:n};run(1.6,'edges',()=>({lx:0,ly:0,rx:0}));}
   // 2. full-speed crashes: every wall, both HUBs, the TRENCH, at headings and with spin
   {const hits=[];const L=FL_L,Wd=FL_W,hub=FL.hubs;
     // which way each stick axis drives the robot on the field (measured, not assumed): then any field direction has its stick
@@ -61,7 +67,7 @@ const R=await page.evaluate(()=>{window.__noDraw=1;piecesOn=true;spawnBalls();re
     const U=probe({lx:0,ly:1,rx:0}),Rt=probe({lx:1,ly:0,rx:0}),det=Rt[0]*U[1]-Rt[1]*U[0];
     const fieldStick=(fx,fy)=>({lx:(fx*U[1]-fy*U[0])/det,ly:(Rt[0]*fy-Rt[1]*fx)/det});out.stickAxes={up:U.map(v=>+v.toFixed(2)),right:Rt.map(v=>+v.toFixed(2))};
     const cases=[[L/2,Wd/2,0,1],[L/2,Wd/2,Math.PI,1],[L/2,Wd/2,Math.PI/2,1],[L/2,Wd/2,-Math.PI/2,1],[hub[0].x-2.2,hub[0].y,0,1],[hub[1].x+2.2,hub[1].y,Math.PI,1],
-      [hub[0].x,hub[0].y-2.2,Math.PI/2,1],[3.0,0.66,0,1],[L/2,Wd/2,0.7,1],[2,2,-2.4,1]];
+      [hub[0].x,hub[0].y-1.75,Math.PI/2,1]/* clear of the trench's side: put down onto fuel lying there, the robot held it 5 cm deep for a moment */,[3.0,0.66,0,1],[L/2,Wd/2,0.7,1],[2,2,-2.4,1]];
     for(const [x,y,dirn] of cases)for(const spin of [0,0.8,-1]){P.x=x;P.y=y;P.th=uni(-3,3);P.vx=P.vy=P.w=0;RS.want=false;RS.shoot=false;
       const fx=Math.cos(dirn),fy=Math.sin(dirn);   /* field direction of travel; the stick is field-relative from the blue driver station */
       run(1.6,'crash '+x.toFixed(1)+','+y.toFixed(1)+'@'+dirn.toFixed(1),()=>({...fieldStick(fx,fy),rx:spin}));hits.push([+P.x.toFixed(2),+P.y.toFixed(2)]);}

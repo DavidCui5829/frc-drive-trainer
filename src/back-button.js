@@ -9,8 +9,9 @@ let backEntry = !!(history.state && history.state[BACK_MARK]);   /* still there 
 const backDialog = () => [...document.querySelectorAll('dialog')].find(d => d.open) || !$('nameDlg').hidden;
 const backDeep = () => !menuOpen || mScreen !== 'home' || helpOpen || planOpen || settingsOpen() || !!backDialog() || netLive() || match.on && !match.over;
 function backArm() { if (backEntry || !LD.done || !backDeep()) return; try { history.pushState({ [BACK_MARK]: 1 }, ''); backEntry = true; } catch (e) {} }
-for (const t of ['click', 'keyup', 'pointerup']) addEventListener(t, () => setTimeout(backArm, 0), true);   /* after the click has done its work */
-addEventListener('popstate', () => { if (!backEntry) return; backEntry = false;
+let backTimer = 0;   /* after the click has done its work; a Back pressed before that takes the touch's entry with it (on a busy page it was laid down after the Back, and the second Back stayed) */
+for (const t of ['click', 'keyup', 'pointerup']) addEventListener(t, () => { clearTimeout(backTimer); backTimer = setTimeout(backArm, 0); }, true);
+addEventListener('popstate', () => { clearTimeout(backTimer); if (!backEntry) return; backEntry = false;
   if (!backDeep()) { toast('Back again leaves the trainer', false, 2500); return; }
   const dialog = backDialog(); if (dialog && dialog.close) { if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close(); return; }   /* as the browser does for Esc */
   (dialog ? $('nameDlg') : document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); });

@@ -527,7 +527,10 @@ Found while finishing the review below. Each has a test that fails on the build 
 - **Low robots at the trench sides**: `collideBotSDF` (the 2026-12-19 rule: no robot goes deeper into a wall than one step can take it) undid the whole step, so a robot
   turning against a panel under its frame was held fast. It now undoes only the part that goes deeper (the turn, or the way along one side of the field), and goes back to `b.sdfSafe`
   only when nothing else is left. The panel got under the frame because the trench's sides are a 2 cm wall with a hollow behind it for a robot of 17 cm (MK5n, flat imports), thinner than
-  the bumper gives: `fillHollows` makes closed spaces up to 1 m2 solid in every robot map (not in the fuel's map) [trenchside].
+  the bumper gives: `fillHollows` makes closed spaces up to 1 m2 solid in every field map, the fuel's too [trenchside].
+- **Flying fuel against structures** (`airStructures`): a ball against the columns of the height map (the deepest contact, up to four in turn), instead of one point ahead of it. Of the
+  fuel that fell straight down onto a trench's side one in four disappeared inside, and fuel sank up to 53 cm into edges; now 0 cm in the fuzz, at the same cost (200 in the air:
+  57-60 ms for half a second before, 48-61 after) [physicsfuzz "edges", trenchside]. Hubs keep their own code.
 
 ## Done 2026-12-22 (later): full review of logic and visuals
 

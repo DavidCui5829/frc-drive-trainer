@@ -1378,7 +1378,7 @@ function loadFieldMap(src,done){loadMapPixels(src,d=>{
     FMAP.bumpPeak=peak;FMAP.bump.maxTiles=fieldTiles(FMAP.bump,true);
     SDFS.clear();FMAP.ready=true;rebuildSDFs();if(FMAP.top&&GM&&GM.mapsReady)GM.mapsReady();if(done)done();});}
 function loadFieldTop(src){if(!src)return;loadMapPixels(src,d=>{const N=FMAP.NX*FMAP.NY,t=new Uint8Array(N);
-  for(let p=0;p<N;p++)t[p]=d[4*p];FMAP.top=t;if(FMAP.ready&&GM&&GM.mapsReady)GM.mapsReady();});}   // the hood's trench bar needs both maps
+  for(let p=0;p<N;p++)t[p]=d[4*p];t.maxTiles=fieldTiles(t,true);FMAP.top=t;if(FMAP.ready&&GM&&GM.mapsReady)GM.mapsReady();});}   // the hood's trench bar needs both maps
 // squared Euclidean distance transform (Felzenszwalb) of a binary mask; returns distance (cells) to nearest target cell
 function edt(mask,target,NX,NY){const INF=1e20,N=NX*NY,f=new Float64Array(N);for(let i=0;i<N;i++)f[i]=mask[i]===target?0:INF;
   const n=Math.max(NX,NY),v=new Int32Array(n),z=new Float64Array(n+1),g=new Float64Array(n),dd=new Float64Array(n);
@@ -1394,16 +1394,17 @@ const SDFS=new Map();
 function buildSDF(H,fuel){if(!FMAP.ready)return null;   /* a field without a map, the plain practice field: its edges are the collision shapes. Splitscreen there stopped half way (2026-12-22) */
   const lim=Math.round(H*1000),key=lim+(fuel?'f':'');let sdf=SDFS.get(key);if(sdf)SDFS.delete(key);else{sdf=buildSDF0(lim,fuel);sdf.lim=lim;}
   SDFS.set(key,sdf);if(SDFS.size>16)SDFS.delete(SDFS.keys().next().value);return sdf;}
-/* a space closed off all round is solid to a robot: no robot can be in it. The trench's sides are a 2 cm panel with 36 x 26 cm of nothing behind it below 17 cm. To a
+/* a space closed off all round is solid: nothing can be in it. The trench's sides are a 2 cm panel with 36 x 26 cm of nothing behind it below 17 cm. To a
    robot that low (the MK5n base, a flat import) they were a wall thinner than its bumper gives (2 cm): the bumper went through it unfelt, until the panel
-   stood under the frame, where collideBotSDF held the robot fast (2026-12-22). occ: 1 = solid cell */
+   stood under the frame, where collideBotSDF held the robot fast (2026-12-22). For fuel the hollow was floor to lie on: what fell through the top of the trench's side
+   (airStructures) stayed in there. occ: 1 = solid cell */
 function fillHollows(occ){const {NX,NY,RES}=FMAP,N=NX*NY,seen=new Uint8Array(N),q=new Int32Array(N),most=1/(RES*RES);   // up to 1 m2
   for(let s=0;s<N;s++){if(occ[s]||seen[s])continue;let n=0,k=0,open=false;q[n++]=s;seen[s]=1;
     while(k<n){const c=q[k++],i=c%NX,j=(c-i)/NX;if(!i||!j||i===NX-1||j===NY-1){open=true;continue;}
       if(!occ[c-1]&&!seen[c-1]){seen[c-1]=1;q[n++]=c-1;}if(!occ[c+1]&&!seen[c+1]){seen[c+1]=1;q[n++]=c+1;}
       if(!occ[c-NX]&&!seen[c-NX]){seen[c-NX]=1;q[n++]=c-NX;}if(!occ[c+NX]&&!seen[c+NX]){seen[c+NX]=1;q[n++]=c+NX;}}
     if(!open&&n<=most)for(k=0;k<n;k++)occ[q[k]]=1;}}
-function buildSDF0(lim,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel){if(GM&&GM.perimeterFix)GM.perimeterFix(occ);fillHollows(occ);}
+function buildSDF0(lim,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel&&GM&&GM.perimeterFix)GM.perimeterFix(occ);fillHollows(occ);
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;
   sdf.minTiles=fieldTiles(sdf,false);return sdf;}
@@ -3572,7 +3573,19 @@ function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';
 function fieldTop(x,y){if(!FMAP.top)return 0;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 0;return FMAP.top[j*FMAP.NX+i]/100;}
 function fieldLow(x,y){const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 9;return FMAP.minz[j*FMAP.NX+i]/1000;}
 function inHubBox(x,y){for(const h of FL.hubs)if(Math.abs(x-h.x)<FL.hubHalf+0.25&&Math.abs(y-h.y)<FL.hubHalf+0.25)return true;return false;}
-function airBlocked(x,y,z){const T=fieldTop(x,y);return T>0&&z-BALL_R<T&&z+BALL_R>fieldLow(x,y)&&!inHubBox(x,y);}
+/* flying fuel against the field's structures: a ball against the columns of the height map (2 cm cells, each solid from its lowest point to its top). The deepest contact pushes it
+   out along the line from that column's nearest point to its middle: up from a top, sideways from a wall, down from under a beam, slantwise off an edge. One point ahead of the ball
+   was tested until 2026-12-23: fuel coming down on an edge dropped through the corner, and of the fuel that fell straight down onto a trench's side (two 48 cm panels with a sloping
+   plate between them) one in four disappeared into it for the rest of the match */
+function airStructures(o,dt){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,R=BALL_R,q=R/RES,tiles=F.top.maxTiles;let hit=false,hub=false;
+  if(fieldTilesClear(tiles,o.x-R,o.x+R,o.y-R,o.y+R,(o.z-R)*100,true))return false;   // nothing near reaches up to it
+  for(const h of FL.hubs)if(Math.abs(o.x-h.x)<FL.hubHalf+R&&Math.abs(o.y-h.y)<FL.hubHalf+R)hub=true;
+  for(let k=0;k<4;k++){const gx=(16.67-o.x)/RES,gy=(8.235-o.y)/RES,i0=Math.max(0,Math.floor(gx-q)),i1=Math.min(NX-1,Math.floor(gx+q)),j0=Math.max(0,Math.floor(gy-q)),j1=Math.min(NY-1,Math.floor(gy+q));let best=1e-6,nx=0,ny=0,nz=0;
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*NX+i,T=F.top[c]/100;if(!T||o.z-R>=T)continue;const lo=F.minz[c]/1000;if(o.z+R<=lo)continue;
+      const dx=(clamp(gx,i,i+1)-gx)*RES,dy=(clamp(gy,j,j+1)-gy)*RES,dz=o.z-clamp(o.z,lo,T),d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(R-d<=best||hub&&inHubBox(o.x-dx,o.y-dy))continue;
+      if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-o.z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
+    if(!nx&&!ny&&!nz)break;hit=true;o.x+=nx*best;o.y+=ny*best;o.z+=nz*best;fuelSurface(o,nx,ny,nz,0,0,0,k?0:dt,.35);}
+  return hit;}
 function stepAir(o,dt){
   const sp=Math.hypot(o.vx,o.vy,o.vz),k=(o.kd||0.023)*sp;
   o.vx-=k*o.vx*dt;o.vy-=k*o.vy*dt;o.vz-=(GRAV+k*o.vz)*dt;
@@ -3581,13 +3594,7 @@ function stepAir(o,dt){
   if(o.inHub){const h=o.inHub,dx=o.x-h.x,dy=o.y-h.y,hw=Math.max(0.16,FL.openHalf-(FL.openZ-o.z)*0.9)-BALL_R; // funnel walls narrow to the sensors
     if(Math.abs(dx)>hw){const sg=Math.sign(dx);o.x=h.x+sg*hw;if(o.vx*sg>0)o.vx=-o.vx*0.3;}if(Math.abs(dy)>hw){const sg=Math.sign(dy);o.y=h.y+sg*hw;if(o.vy*sg>0)o.vy=-o.vy*0.3;}
     if(o.vz>0&&o.z>FL.openZ-0.02){o.inHub=null;}else{if(o.z<FL.openZ-0.32)enterHub(o,h);return;}}
-  // field structures (trench, tower, guardrails, walls; hubs are handled below): land on top, or bounce off the side
-  if(FMAP.top){const sp2=Math.hypot(o.vx,o.vy)||1,lx=o.x+o.vx/sp2*BALL_R*0.7,ly=o.y+o.vy/sp2*BALL_R*0.7;
-    if(airBlocked(lx,ly,o.z)){const T=fieldTop(lx,ly);
-      o.hubF=false;
-      if(pz-BALL_R>=T-0.015){o.z=T+BALL_R;fuelSurface(o,0,0,1,0,0,0,dt,.35);}
-      else{const bx=airBlocked(lx,py0,o.z),by=airBlocked(px0,ly,o.z);if(bx||!by)o.vx=-o.vx*0.4;if(by||!bx)o.vy=-o.vy*0.4;o.x=px0;o.y=py0;}
-      o.lift=0;o.kd=0;}}
+  if(FMAP.top&&airStructures(o,dt)){o.hubF=false;o.lift=0;o.kd=0;}   // the field's structures (trench, tower, guardrails, walls; hubs are handled below)
   for(const h of FL.hubs){const dx=o.x-h.x,dy=o.y-h.y;
     // backstop net on the neutral side of the funnel catches overshots
     const nside=h.alliance==='blue'?1:-1;if(o.z>1.66&&o.z<3.0&&Math.abs(dy)<0.72&&dx*nside>0.58&&dx*nside<0.75&&o.vx*nside>0){o.vx*=-0.18;o.vy*=0.4;}

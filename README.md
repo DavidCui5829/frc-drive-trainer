@@ -200,6 +200,7 @@ room requests require the host's approval even when joining with a code. Up to s
 drivers, each on their own computer; the host's page runs the match and the others see it in real time with their own
 robot predicted locally. The room screen shows both alliances' stations (move, switch alliance), robots, ping, the
 starting spots, and the host's Start / End match. Every join step has a time limit and a clear message if it fails.
+A driver whose link drops in the middle of a match, or who reloads the page, gets the robot back: it stands on the field for 30 s and waits, and the page goes back in by itself.
 Every driver drives during AUTO in a room; PathPlanner autos are single player (a PathPlanner pick falls back to I drive). The host sends 30 snapshots a second on a "fast lane": a
 second WebRTC data channel on the same link that is unordered and never resends (`maxRetransmits: 0`), so a lost
 snapshot is simply skipped instead of holding up everything behind it the way the reliable PeerJS channel does on a
@@ -1053,7 +1054,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `roomfuzz.mjs <dist> [seed] [seconds] [--server]` | three pages use a room at random (join, watch, seats, robots, matches, settings, reloads); every page must agree with the host. `--server`: a room of the room server, no internet needed |
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
-| `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast: closed hollows are solid in its map, and a step that goes too deep loses only the part that does |
+| `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast, and fuel that falls onto their sides never disappears inside: closed hollows are solid in the maps, and a step that goes too deep loses only the part that does |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
 
 This table is not every script: `tests/run_all.sh` lists them all, and each says in its first lines what it checks and why.
