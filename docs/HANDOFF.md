@@ -533,6 +533,13 @@ Found while finishing the review below. Each has a test that fails on the build 
   57-60 ms for half a second before, 48-61 after) [physicsfuzz "edges", trenchside]. Hubs keep their own code.
 - **The hubs' backstop nets** stop fuel where the CAD has them and `hubNets` draws them (`HUB_NET`, `hubNetStop`): back panel and both sides, from either side. The old net was an
   invisible one 9-26 cm too near the hub, open at the sides and from behind [hubnet].
+- **The hub has its CAD shape** in the ball physics (`hubStop`, `hubHex`, `FL.openHalf`, `FL.shoulder`): walls, a shoulder that falls outwards at 60 degrees, and a six-sided funnel. The
+  opening was a square of 1.12 m; its corners lie outside the funnel's 1.06 m hexagon, and fuel that came down there counted (5 of 75 wild shots; none of 1,300 aimed ones). The square's
+  edge also stood nearer to the side nets than the real rim, and with the nets in their right place fuel could lie between the two for good (8 of 860 human player throws). Nothing lies on
+  the hub now: fuel rolls off the shoulder, off the frame of the net (the only thing the height map still handles there) and round the feet of its posts [seethrough, hubnet: 6,728 fuel let
+  go over the hubs]. The human player's scatter (`rbHpThrow`) is set by measurement to 8 in 10 and depends on all of this: measure again after any change here.
+- **The field model waits for the page's scripts** (`SCRIPTS_RUN`): it used to be prepared as soon as it had arrived, on a slow line before the script that knows its packed
+  coordinates had run. 26 of the 27 field parts then stayed rough for the whole visit [lateend].
 - **Two checks against the drawn field**: the collisions work on height maps and the hubs' own code, not on the model, so they can disagree with what a driver sees. `tests/seethrough.mjs`
   throws 2,400 fuel round the field and tests every step against the model's triangles (244 of 2,200 went through something on the day it was written, now none);
   `tests/robotsolid.mjs` drives a robot into everything and looks for field parts inside it. Run both after any change to the maps, the field model or contacts.

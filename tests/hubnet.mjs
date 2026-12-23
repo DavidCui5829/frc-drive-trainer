@@ -1,5 +1,6 @@
 // The hubs' backstop nets stop fuel where they are drawn (2026-12-23): the back panel and both sides, from either side. Fuel stopped in mid-air 9-26 cm before the back panel, flew through the
-// sides, and through all of it from behind.   node tests/hubnet.mjs [dist]
+// sides, and through all of it from behind. And no fuel stays up there: the first real net was stiff, and a fuel that came to rest on the hub's edge against it lay there for the rest of the
+// match (8 of 860 throws).   node tests/hubnet.mjs [dist]
 import { chromium } from 'playwright';
 import path from 'node:path';
 const URL0 = 'file://' + path.resolve(process.argv[2] || 'dist') + '/index.html', VENDOR = new URL('./vendor/', import.meta.url).pathname, errs = [];let bad = 0;
@@ -23,4 +24,7 @@ const r = await p.evaluate(() => { window.__noDraw = true; paused = true; scene.
     const over = fly(.2, 0, hi + .5, 9, 0); res.over = +Math.max(...over.map(q => q[0])).toFixed(1); out.push(res); }
   return out; });
 for (const h of r) for (const [k, v] of Object.entries(h)) { if (k === 'hub' || k === 'drawn') continue; if (k === 'over') { ok(v > 2, h.hub + ' hub: fuel over the net flies on (' + v + ' m)'); continue; } ok(v[1] === 0 && Math.abs(v[0] - .075) < .03, h.hub + ' hub, ' + k + ': stops with its middle ' + (v[0] * 100).toFixed(1) + ' cm from the drawn net (its radius is 7.5), ' + v[1] + ' of ' + v[2] + ' go through'); }
+/* let go, slowly, everywhere over the hubs, their edges and their nets: every fuel comes down or goes in */
+const hang = await p.evaluate(() => { const left = []; let n = 0; for (const h of FL.hubs) { const s = h.alliance === 'blue' ? 1 : -1; for (let d = -.72; d < 1; d += .06) for (let e = -.84; e < .85; e += .06) for (const [vd, ve, z] of [[0, 0, 2.15], [.4, .2, 2.15], [-.3, -.5, 2.15], [0, 0, 2.95]]) { const o = { st: 'air', x: h.x + s * d, y: h.y + e, z, vx: s * vd, vy: ve, vz: 0, q: new THREE.Quaternion(), m: BALL_M, rvx: 0, rvy: 0 }; n++; for (let i = 0; i < 2500 && o.st === 'air' && !o.inHub; i++) stepAir(o, .002); if (o.st === 'air' && !o.inHub) left.push([h.alliance, ...[(o.x - h.x) * s, o.y - h.y, o.z].map(v => +v.toFixed(2))].join(' ')); } } return { n, left: left.length, at: [...new Set(left)].slice(0, 5) }; });
+ok(hang.n > 4000 && !hang.left, 'fuel let go over the hubs: ' + hang.left + ' of ' + hang.n + ' never come down ' + hang.at.join(', '));
 console.log('drawn nets', JSON.stringify(r.map(h => h.drawn)), '\nERRORS', JSON.stringify(errs)); await b.close(); console.log(bad || errs.length ? 'FAIL ' + bad + ' checks' : 'PASS the nets stop fuel where they are ERRORS []'); process.exit(bad || errs.length ? 1 : 0);

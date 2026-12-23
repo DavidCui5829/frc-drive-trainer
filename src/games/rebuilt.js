@@ -3,7 +3,7 @@
    profiles and menu cards, the starting rule, the fuel layout, the outposts, the hub shifts and the match timeline, the
    field meshes, and the texts. The fuel itself (ball physics, intakes, hoppers, shooters) is the core's ball game-piece
    engine, which any ball game can use. Field coords: x from the blue alliance wall, y to the left of the blue drivers. */
-const RB_LAYOUT={hubs:[{x:4.625,y:W/2,alliance:'blue'},{x:L-4.625,y:W/2,alliance:'red'}],hubHalf:0.597,openZ:1.829,openHalf:0.56,bodyZ:1.42,exitZ:0.80,
+const RB_LAYOUT={hubs:[{x:4.625,y:W/2,alliance:'blue'},{x:L-4.625,y:W/2,alliance:'red'}],hubHalf:0.597,openZ:1.829,openHalf:0.53,shoulder:[1.265,1.44,1.51],exitZ:0.80,   /* openHalf: from the middle of its six-sided opening to a side; shoulder: where its sloping edge starts, its flat on the neutral side, on the alliance's side */
   trenchX:[4.03,5.22],lane:1.285,bumpX:[4.06,5.19],bumpY:[[1.285,3.515],[4.555,6.785]],zoneX:4.03,
   trenchClear:0.5652,tower:{x0:0,x1:1.14,y0:3.695,y1:4.945},depot:{x0:0,x1:0.69,y0:5.435,y1:6.495},outpost:{x0:0,x1:0.95,y0:0,y1:1.30},
   stations:{blue:[7.115,5.28,2.205],red:[0.955,2.79,5.87]}};
@@ -175,7 +175,7 @@ function rbStepHP(dt){if(!RB_HP.blue)rbHpReset();if(CDOWN.t>0)return;   // human
     const c=H.chute.length<RB_CHUTE_SLOTS.length&&rbCorral(al);if(c){rbChuteAdd(al,c,false);c.x=rbHpLoc(al,-0.75,0.67)[0];c.y=rbHpLoc(al,-0.75,0.67)[1];c.z=1.2;}H.cool=1.0;}}
 function rbHpThrow(al,o){const h=hubOf(al);if(!h)return false;const [x0,y0]=rbHpLoc(al,0.2,0.67),z0=Math.max(RB_HP_ARM,fieldTop(x0,y0)+BALL_R+0.05);
   const dx=h.x-x0,dy=h.y-y0,d=Math.hypot(dx,dy),el=0.86,sol=shotAt(shotTable(el,RB_LAYOUT.openZ-z0,RB_HP_SH),d);if(!sol)return false;
-  const v=sol.v*(1+gauss()*0.05),az=Math.atan2(dy,dx)+gauss()*0.04,e=el+gauss()*0.035;
+  const v=sol.v*(1+gauss()*0.038),az=Math.atan2(dy,dx)+gauss()*0.030,e=el+gauss()*0.027;   /* so that about 8 in 10 go in, a practised human player's rate (tests/outpost.mjs; it depends on the shape of the hub's opening and on where its net is) */
   Object.assign(o,{st:'air',x:x0,y:y0,z:z0,vx:v*Math.cos(e)*Math.cos(az),vy:v*Math.cos(e)*Math.sin(az),vz:v*Math.sin(e),kd:RB_HP_SH.k,lift:0,from:null,shot:false,hp:al,inHub:null,sl:0});return true;}
 /* REBUILT match timeline: transition 10 s, four 25 s alliance shifts, 30 s end game (both hubs live) */
 const RB_SHIFT={first:'red'};

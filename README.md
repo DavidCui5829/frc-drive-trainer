@@ -458,7 +458,7 @@ corral until the human player picks it up. The human player:
   otherwise the chute door opens and its front row (5 across the 80.8 cm opening) rolls out together, each fuel from
   its own lane across the full width, then the next row (every 0.3 s);
 - with nobody near and their hub active (always, outside a match): throws fuel into the hub about every 1.7 s, corral
-  fuel first, from above the wall. 78% go in (300 throws measured), close to what a practised human player makes;
+  fuel first, from above the wall. 81% go in (2,016 throws measured), close to what a practised human player makes;
 - otherwise: puts corral fuel back into the chute, about one a second.
 
 Human player points count for the alliance (results screen: "Human player" row). The match leaderboard saves the
@@ -1055,10 +1055,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
 | `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast, and fuel that falls onto their sides never disappears inside: closed hollows are solid in the maps, and a step that goes too deep loses only the part that does |
-| `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen, and the height map is solid nowhere that nothing is drawn |
+| `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen, none counts that came down beside a hub's funnel, and the height map is solid nowhere that nothing is drawn |
 | `cupieces.mjs <dist> [seed]` | the same for 2023's cones and cubes, thrown, pushed against walls, dropped on a robot, beside a pole and into a filled node |
 | `robotsolid.mjs <dist> [robot] [seed]` | a robot driven at random into everything: no drawn part of the field ever stands inside its bumpers or body |
-| `hubnet.mjs` | the hubs' nets stop fuel where they are drawn, on every side |
+| `hubnet.mjs` | the hubs' nets stop fuel where they are drawn, on every side; of 6,728 fuel let go over the hubs every one comes down or goes in |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
 
 This table is not every script: `tests/run_all.sh` lists them all, and each says in its first lines what it checks and why.

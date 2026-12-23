@@ -3593,34 +3593,58 @@ function columnContact(x,y,z,R,hub){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,q=R/R
   COL.d=best;COL.nx=nx;COL.ny=ny;COL.nz=nz;return !!(nx||ny||nz);}
 /* the hub's backstop net, where the field has it (its CAD) and where the game draws it: a back panel 0.84 m behind the hub's middle, on the neutral side, and a
    triangle down either side, 0.70 m from it, from 1.67 m up to 3 m. It stops fuel from both sides and takes most of its speed. (Until 2026-12-23 fuel stopped in mid-air 9-26 cm
-   before the back panel, went through the sides, and through all of it from behind) */
-const HUB_NET={x:.84,y:.70,z0:1.67,z1:3,x0:.2};
+   before the back panel, went through the sides, and through all of it from behind.) feet: how far behind the hub's middle its two posts stand */
+const HUB_NET={x:.84,y:.70,z0:1.67,z1:3.01,x0:.2,feet:[.06,.5]};
 function hubNetStop(o,h,px0,py0){const N=HUB_NET,R=BALL_R,n=h.alliance==='blue'?1:-1,was=(px0-h.x)*n,wasY=py0-h.y;
-  if(Math.abs(o.y-h.y)<N.y+R){const d=(o.x-h.x)*n,s=was<=N.x?1:-1;if(d*s>(N.x-s*R)*s&&Math.abs(was-N.x)<R+.1){o.x=h.x+n*(N.x-s*R);if(o.vx*n*s>0){o.vx*=-.18;o.vy*=.4;}}}
-  const d=(o.x-h.x)*n;if(d>N.x0+(o.z-N.z0)*(N.x-N.x0)/(N.z1-N.z0)&&d<N.x){const f=wasY<0?-1:1,s=Math.abs(wasY)<=N.y?1:-1,e=(o.y-h.y)*f;
-    if(e*s>(N.y-s*R)*s&&Math.abs(Math.abs(wasY)-N.y)<R+.1){o.y=h.y+f*(N.y-s*R);if(o.vy*f*s>0){o.vy*=-.18;o.vx*=.4;}}}}
+  if(o.z<N.z1&&Math.abs(o.y-h.y)<N.y+R){const d=(o.x-h.x)*n,s=was<=N.x?1:-1;if(d*s>(N.x-s*R)*s&&Math.abs(was-N.x)<R+.1){o.x=h.x+n*(N.x-s*R);if(o.vx*n*s>0){o.vx*=-.18;o.vy*=.4;}}}
+  const d=(o.x-h.x)*n,L=Math.hypot(N.x-N.x0,N.z1-N.z0),ux=(N.x-N.x0)/L,uz=(N.z1-N.z0)/L,over=(o.z-N.z0)*ux-(d-N.x0)*uz;   // over: how far it is above the sides' sloping edge
+  if(over<0&&d<N.x){const f=wasY<0?-1:1,s=Math.abs(wasY)<=N.y?1:-1,e=(o.y-h.y)*f,lim=N.y-s*R;if(e*s>lim*s&&Math.abs(Math.abs(wasY)-N.y)<R+.1){o.y=h.y+f*lim;if(o.vy*f*s>0){o.vy*=-.18;o.vx*=.4;}}}
+  // over an edge of it (the back panel's top, the sides' sloping edges): away from the nearest point of that edge
+  const e=o.y-h.y;if(o.z>=N.z1&&Math.abs(e)<N.y)netEdge(o,(Math.abs(d-N.x)<.002?.002:d-N.x)*n,0,o.z-N.z1);
+  else if(over>=0&&over<R){const t=(d-N.x0)*ux+(o.z-N.z0)*uz;if(t>0&&t<L)netEdge(o,-uz*over*n,e-Math.sign(e)*N.y,ux*over);}}
+function netEdge(o,x,y,z){const D=Math.hypot(x,y,z);if(D<BALL_R&&D>1e-6)hubPush(o,x/D,y/D,z/D,BALL_R-D,.18);}
+/* the hub as FIRST built it (CAD; 2026 manual 5.4): a box 1.19 m square; round its top a shoulder, flat at 1.51 m on the alliance's side and 1.44 m on the other, that falls to the walls at 60 degrees; and
+   in the middle a funnel with a six-sided opening, 1.06 m across its flats, two corners on the field's long axis, its sides leaning out at 60 degrees up to the rim at 1.83 m. Until 2026-12-23 the
+   opening was a square 1.12 m wide, and a fuel that came down in one of its corners, plainly beside the funnel, counted.
+   hubHex: which of the six sides a point (from the hub's middle) lies towards: that side's normal in HEX, and how far out the point is along it */
+const HEX={nx:0,ny:0},S60=Math.sqrt(3)/2,T60=Math.sqrt(3);
+function hubHex(x,y){const a=Math.abs(x)*S60+Math.abs(y)*.5,b=Math.abs(y);if(a>b){HEX.nx=x<0?-S60:S60;HEX.ny=y<0?-.5:.5;return a;}HEX.nx=0;HEX.ny=y<0?-1:1;return b;}
+/* out of a flat side: its normal, how deep the fuel is in it, and the part of its speed into it that comes back */
+function hubPush(o,nx,ny,nz,d,e){o.x+=nx*d;o.y+=ny*d;o.z+=nz*d;const j=(1+e)*(o.vx*nx+o.vy*ny+o.vz*nz);if(j<0){o.vx-=j*nx;o.vy-=j*ny;o.vz-=j*nz;}o.lift=0;o.kd=0;}
+/* fuel over or beside a hub; true: it is in the funnel now */
+function hubStop(o,h,dt){const R=BALL_R,A=FL.openHalf,Z=FL.openZ;let x=o.x-h.x,y=o.y-h.y;
+  // the rim: fuel bounces off its nearest point and may still go in or out
+  {const X=Math.abs(x),Y=Math.abs(y),c=A/T60,u=clamp(X,0,c),t=clamp((X-c)*.5-(Y-A)*S60,0,2*c),p=c+t*.5,q=A-t*S60,flat=(X-u)*(X-u)+(Y-A)*(Y-A)<(X-p)*(X-p)+(Y-q)*(Y-q),
+    rx=(X-(flat?u:p))*(x<0?-1:1),ry=(Y-(flat?A:q))*(y<0?-1:1),rz=o.z-Z,d=Math.hypot(rx,ry,rz);
+    if(d<R&&d>1e-6){const v=o.vx*rx+o.vy*ry+o.vz*rz;hubPush(o,rx/d,ry/d,rz/d,R-d,.45);if(v<0){o.vx*=.9;o.vy*=.9;}x=o.x-h.x;y=o.y-h.y;}}
+  if(o.z>=Z)return false;
+  // through the opening: it keeps flying (visible) down the funnel and counts at the sensors below, not at the rim
+  const a=A-(Z-o.z)/T60;let f=(hubHex(x,y)-a)*S60;if(f<0&&o.z>1.4){o.inHub=h;o.hubIn=simTime;o.lift=0;return true;}
+  // the funnel from outside: its sides lean out over the shoulder
+  if(f<R&&o.z+f*.5<Z){hubPush(o,HEX.nx*S60,HEX.ny*S60,-.5,R-f,.35);x=o.x-h.x;y=o.y-h.y;}
+  // the box and its shoulder: out of the side it is least far in
+  const X=Math.abs(x),Y=Math.abs(y),wall=Math.max(X,Y)-FL.hubHalf,slope=wall*S60+(o.z-FL.shoulder[0])*.5,top=o.z-FL.shoulder[(h.alliance==='blue')===(x<0)?2:1],nx=X>Y?Math.sign(x):0,ny=X>Y?0:Math.sign(y);
+  if(wall>=R||slope>=R||top>=R)return false;
+  if(wall>=slope&&wall>=top)hubPush(o,nx,ny,0,R-wall,.35);
+  else if(slope>=top)hubPush(o,nx*S60,ny*S60,.5,R-slope,.35);
+  else{hubPush(o,0,0,1,R-top,o.vz<-.5?.35:0);hubHex(x,y);o.vx+=HEX.nx*2*dt;o.vy+=HEX.ny*2*dt;}   // and off the shoulder: nothing lies on it
+  return false;}
 function stepAir(o,dt){
   const sp=Math.hypot(o.vx,o.vy,o.vz),k=(o.kd||0.023)*sp;
   o.vx-=k*o.vx*dt;o.vy-=k*o.vy*dt;o.vz-=(GRAV+k*o.vz)*dt;
   if(o.lift){const vh=Math.hypot(o.vx,o.vy)||1e-6,kl=o.lift*k;o.vx-=kl*o.vz*(o.vx/vh)*dt;o.vy-=kl*o.vz*(o.vy/vh)*dt;o.vz+=kl*vh*dt;}
-  const pz=o.z,px0=o.x,py0=o.y;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
-  if(o.inHub){const h=o.inHub,dx=o.x-h.x,dy=o.y-h.y,hw=Math.max(0.16,FL.openHalf-(FL.openZ-o.z)*0.9)-BALL_R; // funnel walls narrow to the sensors
-    if(Math.abs(dx)>hw){const sg=Math.sign(dx);o.x=h.x+sg*hw;if(o.vx*sg>0)o.vx=-o.vx*0.3;}if(Math.abs(dy)>hw){const sg=Math.sign(dy);o.y=h.y+sg*hw;if(o.vy*sg>0)o.vy=-o.vy*0.3;}
-    if(o.vz>0&&o.z>FL.openZ-0.02){o.inHub=null;}else{if(o.z<FL.openZ-0.32)enterHub(o,h);return;}}
-  if(FMAP.top&&airStructures(o,dt)){o.hubF=false;o.lift=0;o.kd=0;}   // the field's structures (trench, tower, guardrails, walls; hubs are handled below)
-  for(const h of FL.hubs){let dx=o.x-h.x,dy=o.y-h.y;
-    if(o.z>HUB_NET.z0&&o.z<HUB_NET.z1&&Math.abs(dx)<1&&Math.abs(dy)<1){hubNetStop(o,h,px0,py0);dx=o.x-h.x;dy=o.y-h.y;}
-    if(Math.abs(dx)<FL.hubHalf+BALL_R&&Math.abs(dy)<FL.hubHalf+BALL_R){
-      // rim: the top edge of the opening (square ring at openZ). Fuel bounces off it and may still go in or out
-      {const oh=FL.openHalf;let cx,cy;if(Math.abs(dx)<oh&&Math.abs(dy)<oh){if(oh-Math.abs(dx)<oh-Math.abs(dy)){cx=(Math.sign(dx)||1)*oh;cy=dy;}else{cx=dx;cy=(Math.sign(dy)||1)*oh;}}else{cx=clamp(dx,-oh,oh);cy=clamp(dy,-oh,oh);}
-        const rx=dx-cx,ry=dy-cy,rz=o.z-FL.openZ,rd=Math.hypot(rx,ry,rz);
-        if(rd<BALL_R&&rd>1e-6){const nx=rx/rd,ny=ry/rd,nz=rz/rd;o.x+=nx*(BALL_R-rd);o.y+=ny*(BALL_R-rd);o.z+=nz*(BALL_R-rd);const vn=o.vx*nx+o.vy*ny+o.vz*nz;
-          if(vn<0){o.vx-=1.45*vn*nx;o.vy-=1.45*vn*ny;o.vz-=1.45*vn*nz;o.vx*=0.9;o.vy*=0.9;}o.lift=0;}}
-      // through the opening: keep flying (visible) down the funnel; it counts at the sensors below, not at the rim
-      if(o.vz<0&&pz>=FL.openZ&&o.z<FL.openZ&&Math.abs(dx)<FL.openHalf&&Math.abs(dy)<FL.openHalf){o.inHub=h;o.hubIn=simTime;o.lift=0;return;}
-      const solid=o.z<FL.bodyZ||(o.z<FL.openZ&&(Math.abs(dx)>FL.openHalf||Math.abs(dy)>FL.openHalf));
-      if(solid){o.lift=0;o.kd=0; // hit the hub body or the outside of the funnel: bounce outward
-        if(Math.abs(dx)>Math.abs(dy)){o.x=h.x+Math.sign(dx)*(FL.hubHalf+BALL_R);o.vx=-o.vx*0.35;}else{o.y=h.y+Math.sign(dy)*(FL.hubHalf+BALL_R);o.vy=-o.vy*0.35;}}}}
+  const px0=o.x,py0=o.y;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;
+  if(o.inHub){const h=o.inHub,A=FL.openHalf-(FL.openZ-o.z)/T60-BALL_R/S60;   // down the funnel, between its six sides
+    for(let k=0;k<3;k++){const nx=k?S60:0,ny=k?k*2-3:2,p=(o.x-h.x)*nx+(o.y-h.y)*ny*.5,d=Math.abs(p)-A;if(d<=0)continue;const s=Math.sign(p),v=(o.vx*nx+o.vy*ny*.5)*s;
+      o.x-=nx*s*d;o.y-=ny*.5*s*d;if(v>0){o.vx-=1.3*v*nx*s;o.vy-=1.3*v*ny*.5*s;}}
+    if(o.z>=FL.openZ)o.inHub=null;else{if(o.z<FL.openZ-.4)enterHub(o,h);return;}}
+  if(FMAP.top&&airStructures(o,dt)){o.hubF=false;o.lift=0;o.kd=0;   // the field's structures (trench, tower, guardrails, walls; hubs are handled below)
+    /* beside a hub the map is only the frame of its net: round sloping pipes and the feet of its two posts, flat to the map's 2 cm cells. Nothing lies on them: fuel rolls off, away from the hub,
+       and round the foot of a post where there is no room between that and the hub's wall */
+    if(o.z>1.2)for(const h of FL.hubs)if(Math.abs(o.x-h.x)<.95&&Math.abs(o.y-h.y)<.95){o.vy+=(o.y>h.y?6:-6)*dt;if(o.z<HUB_NET.z0){const n=h.alliance==='blue'?1:-1,d=(o.x-h.x)*n,s=d<HUB_NET.feet[d<.28?0:1]?-n:n;if(o.vx*s<.5)o.vx=s*.5;}}}
+  for(const h of FL.hubs)if(Math.abs(o.x-h.x)<1&&Math.abs(o.y-h.y)<1){
+    if(o.z>HUB_NET.z0&&o.z<HUB_NET.z1+BALL_R)hubNetStop(o,h,px0,py0);
+    if(o.z<FL.openZ+BALL_R&&Math.abs(o.x-h.x)<.7&&Math.abs(o.y-h.y)<.7&&hubStop(o,h,dt))return;}
   if(o.x<BALL_R){o.x=BALL_R;o.vx=Math.abs(o.vx)*0.4;}if(o.x>L-BALL_R){o.x=L-BALL_R;o.vx=-Math.abs(o.vx)*0.4;}
   if(o.y<BALL_R){o.y=BALL_R;o.vy=Math.abs(o.vy)*0.4;}if(o.y>W-BALL_R){o.y=W-BALL_R;o.vy=-Math.abs(o.vy)*0.4;}
   const gz=bumpAt(o.x,o.y)+BALL_R;
@@ -5687,7 +5711,10 @@ let ROBOT3D=null,MODS3D=null,FIELD3D=null;window.__assets={};
 // decoder is ready (the robot importer's riParse loads it on first use); anything else goes straight to the glTF parser
 function loadGLB(key,cb,onFail){if(window.riLoad&&riLoad(key,cb))return;const u=assetURL(key);if(!u||!THREE.GLTFLoader){window.__assets[key]='missing';if(onFail)onFail(new Error('missing '+key));return;}
   const fail=e=>{window.__assets[key]='error';console.warn('asset failed',key,e);if(onFail)onFail(e);},done=g=>{window.__assets[key]='ok';cb(g);};
-  glbBytes(u).then(b=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no))).then(done,fail);}
+  glbBytes(u).then(b=>SCRIPTS_RUN.then(()=>glbDraco(b)&&window.riParse?riParse(b):new Promise((ok,no)=>GLL.parse(b,'',ok,no)))).then(done,fail);}
+/* models are fetched at once but taken apart only when every script of the page has run: smoothing (RobotCAD) and packed imports (riParse) come in scripts after this one. On a slow
+   line a field the browser had kept from last time was ready before the end of the page, and stayed rough and badly shaded for that whole visit (2026-12-23) */
+const SCRIPTS_RUN=document.readyState==='loading'?new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true})):Promise.resolve();
 // one download per file, shared by callers asking at the same time (each still parses its own copy of the scene, which
 // callers change); the browser's cache serves later requests
 const GLB_DL=new Map();
