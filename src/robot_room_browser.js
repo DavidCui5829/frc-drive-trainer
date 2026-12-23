@@ -65,7 +65,7 @@ const hello0=G.netHello;G.netHello=async function(conn,d){if(ONL.conns.has(conn)
   const pulse=setInterval(()=>{if(ONL.role!=='host'||ONL.peer!==peer||!conn.open){clearInterval(pulse);return;}try{conn.send({t:'wait',keep:true});}catch(e){}},5000);
   try{conn.send({t:'wait',why:'Sharing the robots used in this room…'});await netBulkReady(conn);const ch=channel(conn);if(RR.isKey(d.robot))await ch.wait(d.robot);else{if(!ROBOTS[d.robot]&&commId(d.robot)&&G.communityRefresh)await G.communityRefresh();if(!ROBOTS[d.robot])throw new Error('Unknown robot');if(community(ROBOTS[d.robot]))await prepare(d.robot);}
     for(const c of SPLIT.c){const key=await prepare(c.S.robot),a=assets.get(key);if(a)await ch.sendAsset(a);}
-    const incoming=assets.get(d.robot);if(incoming)await Promise.all([...ONL.conns.keys()].map(async other=>{try{await channel(other).sendAsset(incoming);}catch(e){if(other.open)throw e;}}));
+    const incoming=assets.get(d.robot);if(incoming)await Promise.all([...ONL.conns.keys()].filter(o=>o.open&&!(conn._cid&&o._cid===conn._cid)).map(async other=>{try{await channel(other).sendAsset(incoming);}catch(e){if(other.open)throw e;}}));   // not to this driver's own old link (netTakeBack): dead but still called open, it never answers
     if(ONL.role==='host'&&ONL.peer===peer&&conn.open)hello0(conn,d);
   }catch(e){try{conn.send({t:'bye',why:'Could not share the robot: '+e.message});setTimeout(()=>conn.close(),300);}catch(x){}}finally{clearInterval(pulse);conn._roomAdding=false;}};
 const hostData0=G.netHostData;G.netHostData=function(conn,d){if(d?.t==='robot'){if(conn._roomAuthorized||ONL.conns.has(conn))channel(conn).receive(d).catch(()=>{});return;}return hostData0(conn,d);};

@@ -4,6 +4,7 @@
 // One browser, three pages, the site's own host and join code over a stand-in for the connection service (tests/support/fakepeer.mjs); netrejoin.mjs does the same through a room server.
 import { chromium } from 'playwright';
 import path from 'node:path';
+import fs from 'node:fs';
 import { serve } from './pagelink.mjs';
 import { fakePeer } from './support/fakepeer.mjs';
 const DIST = path.resolve(process.argv[2] || 'dist'), VENDOR = new URL('./vendor/', import.meta.url).pathname, errs = [];let bad = 0;
@@ -45,6 +46,12 @@ async function drop(what, out, rollback) { const was = await own(A), before = aw
   if (!h) { ok(false, what + ': no robot on the host'); return; } ok(!h.away && Math.hypot(h.x - n.x, h.y - n.y) < .6 && !n.menu, what + ': the page shows the match, the robot where the host has it (' + Math.hypot(h.x - n.x, h.y - n.y).toFixed(2) + ' m apart)');
   ok(Math.abs(h.fuel - c.fuel) < 4, what + ': the fuel is still in the robot (' + c.fuel + ' then ' + h.fuel + ')'); const m = await travel(was.me, 2); ok(m > .3, what + ': the driver drives it again (' + m.toFixed(1) + ' m)'); const p = await still(B); ok(p < 6, what + ': the match stood still for the others for ' + p.toFixed(2) + ' s at most');
   if (rollback) { const s = await Promise.all(all.map(own)); ok(s.every(x => x.rb === 'running' && x.robots === 3 && !x.wrong), what + ': rollback runs on every page, without a difference (' + s.map(x => x.rb + ' ' + x.wrong) + ')'); } }
+/* the network is gone for good and a new one takes its place (Wi-Fi changed): the browser goes on calling the old link open. The page finds out by itself */
+async function dead(what, rollback) { const was = await own(A); await A.evaluate(() => { const t = window.__toast = window.__toast || toast; window.toast = (...a) => { __said.push(a[0]); return t(...a); }; window.__said = []; __net.offline = true; }); const t0 = Date.now(), s = () => ((Date.now() - t0) / 1000).toFixed(1);
+  await until(A, () => __said.some(x => /^No answer from the host/.test(x)), null, 6); ok(+s() > 2 && +s() < 5, what + ': a dead link the browser calls open: the page says so after ' + s() + ' s'); ok(await until(A, () => ONL.pend === 'join' && menuOpen, null, 9), what + ': and tries to get back in after ' + s() + ' s (' + await A.evaluate(() => ONL.stageMsg) + ')');
+  ok((await clock()).roster.includes('Ann away') && (await seat(was.me)).v < .05, what + ': the host lists the driver as gone, and the robot waits'); await A.evaluate(() => { __net.offline = false; });
+  const back = await until(A, rb => ONL.role === 'client' && !ONL.watch && match.on && (!rb || NETROOM?.phase === 'running' && NETROOM.session.head > 5), rollback, 20), n = await own(A); ok(back && n.me === was.me && !n.menu && (await H.evaluate(() => SPLIT.c.length)) === 3 && await travel(was.me, 2) > .3, what + ': back over the new network ' + s() + ' s after the old one went: the same robot, and it drives');
+  ok(!(await clock()).roster.includes('Ann away'), what + ': and the list of drivers is right again'); }
 await room('a rollback room', true, 'public');
 await drop('out for 3 s', 3, true);
 // the page is back before the host noticed that the old link is dead
@@ -55,12 +62,7 @@ await drop('out for 3 s', 3, true);
 // the host's page is busy for 10 s, the link itself is alive: nobody is thrown out, and the match goes on afterwards
 { const was = await own(A); await A.evaluate(() => { window.__said = []; const t = window.__toast = window.__toast || toast; window.toast = (...a) => { __said.push(a[0]); return t(...a); }; }); await H.evaluate(() => { const e = performance.now() + 10000; while (performance.now() < e); }); await wait(.5); const n = await own(A), said = await A.evaluate(() => __said);
   ok(n.role === 'client' && !n.menu && n.me === was.me && said.some(x => /^Still no answer/.test(x)) && said.some(x => /is back/.test(x)), "the host's page stands still for 10 s on a live link: the driver is told and stays (" + said.length + ' messages)'); await until(A, () => match.on && !NETROOM?.recoveryPending, null, 8); ok(await travel(was.me, 2) > .3, 'and drives on afterwards'); }
-/* the network is gone for good and a new one takes its place (Wi-Fi changed): the browser goes on calling the old link open. The page finds out by itself */
-{ const was = await own(A); await A.evaluate(() => { __said = []; __net.offline = true; }); const t0 = Date.now(); await until(A, () => __said.some(x => /^No answer from the host/.test(x)), null, 6); const said = (Date.now() - t0) / 1000;
-  ok(said > 2 && said < 5, 'a dead link the browser calls open: the page says so after ' + said.toFixed(1) + ' s'); ok(await until(A, () => ONL.pend === 'join' && menuOpen, null, 9), 'and tries to get back in after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s (' + await A.evaluate(() => ONL.stageMsg) + ')');
-  ok((await clock()).roster.includes('Ann away') && (await seat(was.me)).v < .05, 'the host lists the driver as gone, and the robot waits'); await A.evaluate(() => { __net.offline = false; });
-  const back = await until(A, () => ONL.role === 'client' && !ONL.watch && NETROOM?.phase === 'running' && NETROOM.session.head > 5, null, 20), n = await own(A); ok(back && n.me === was.me && !n.menu && (await H.evaluate(() => SPLIT.c.length)) === 3 && await travel(was.me, 2) > .3, 'back over the new network ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s after the old one went: the same robot, and it drives');
-  ok(!(await clock()).roster.includes('Ann away'), 'and the list of drivers is right again'); }
+await dead('rollback', true);
 // the page itself goes away: a reload by accident. The tab goes back into the room by itself
 { const was = await own(A), t0 = Date.now(); await A.reload({ waitUntil: 'commit' }); ok(await until(H, id => SPLIT.c.find(c => c.netId === id)?.away, was.me, 3), 'a reload in the middle of the match: the robot waits');
   const back = await until(A, () => typeof ONL !== 'undefined' && ONL.role === 'client' && !ONL.watch && typeof NETROOM !== 'undefined' && NETROOM?.phase === 'running' && NETROOM.session.head > 5, null, 30); ok(back, 'and the page is back in the match by itself after ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s, loading included');
@@ -73,6 +75,9 @@ const code = await H.evaluate(() => ONL.code); await B.evaluate(c => netJoin(c),
 // a driver who never comes back
 { const me = await A.evaluate(() => ONL.me); await H.evaluate(() => { ONL.awayMs = 1500; }); await A.evaluate(() => { __net.cut(); __net.offline = true; }); ok(await until(H, id => SPLIT.c.find(c => c.netId === id)?.away, me, 5) && await until(H, id => !SPLIT.c.some(c => c.netId === id), me, 8), 'a driver who does not come back: the robot leaves the field after the wait'); await A.evaluate(() => { netLeave(true); __net.offline = false; }); }
 await B.evaluate(() => netLeave()); await until(H, () => !ONL.conns.size, null, 5); ok(!await asks(), 'an empty room closes without a question'); await H.evaluate(() => { ONL.awayMs = 0; netLeave(); }); await wait(1);
-await room('a private room on host snapshots', false, 'private');
+// Ann comes with a robot of her own from the importer: its model travels to the others over the links, never over her own dead one
+{ const glb = fs.readFileSync(new URL('./fixtures/optimizeglb/twin.glb', import.meta.url)).toString('base64'); const key = await A.evaluate(async b => { nav('robots'); $('rImport').click(); await __ri.readFiles([new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'twin.glb')]); __ri.go(3); Object.assign(RI_EDITOR.vals, { team: '7777', name: 'Own robot' }); if (!await __ri.saveDraft()) throw new Error($('riStatus').textContent); const k = RI_EDITOR.draft.key; await new Promise(ok => swapRobot(k, ok)); return S.robot === k ? k : ''; }, glb); ok(key, 'an imported robot (' + key + ')'); }
+await room('a private room on host snapshots', false, 'private'); { const r = (await seat(await A.evaluate(() => ONL.me))).robot; ok(await B.evaluate(r => SPLIT.c.some(c => c.S.robot === r && c.mesh && c.ROBOT3D), r), 'the others see the imported robot (' + r.slice(0, 10) + '…)'); }
+await dead('private room', false);   /* first: once Ann has come back, her link counts as having her own robot's model */
 await drop('private room', 3, false); ok(await H.evaluate(() => RoomAccess.pendingCount) === 0, 'private room: let in without asking the host again');
 console.log('ERRORS', JSON.stringify(errs)); await b.close(); site.close(); console.log(bad || errs.length ? 'FAIL ' + bad + ' checks' : 'PASS a dropped driver gets the robot back ERRORS []'); process.exit(bad || errs.length ? 1 : 0);

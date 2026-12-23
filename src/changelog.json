@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-23",
+  "title": "Online: your robot waits for you",
+  "items": [
+   "Online: if your connection drops in the middle of a match, or you reload the page by accident, your robot stays on the field and waits half a minute for you, and your page goes back in by itself, in private rooms too. The robot used to be taken away, and you watched until the match was over. Your page also notices a dead connection by itself now and says so, instead of standing still. A host is asked before closing the page ends the room for everyone.",
+   "Rooms on a server: a moment without internet no longer makes your browser avoid the server's own connection for a week.",
+   "Very low robots, like the MK5n drive base, no longer get stuck at the side of a trench. Turning against it could hold them there as if glued, wherever you pushed the stick."
+  ]
+ },
+ {
   "date": "2026-12-22",
   "title": "Full checkup: robots, fuel, field, online and the 2023 game",
   "items": [
@@ -19,7 +28,6 @@
    "2023 CHARGED UP follows the 2023 manual more closely: 3 seconds between auto and teleop, pieces that land in them count as auto, parking needs the whole robot inside the community, the charge station is judged 3 seconds after the clock stops, and a full grid can be supercharged. The view and signs are at the real driver stations, a carried piece tilts with the robot, and the cube shooter is only offered cubes.",
    "2023 robots: claws close on the cone or cube they hold, arms and elevators reach all the way to the claw, and the cube shooter has rollers instead of a claw. The keys 1, 2 and 3 pick the grid row without moving you to another driver station, and the help card lists the 2023 controls. The drills and the training plan stay with 2026, where their targets are (the cycles drill crashed here).",
    "Online: when the host's computer is slow, the other robots no longer jump ahead or slide through walls on your screen. Seats, sides and the match belong to the room: the station keys, Settings and the other game modes no longer disturb it. When the host leaves in the middle of a match, it ends instead of going on alone with everybody's score. Cancel stops hosting also while a server room is being looked for.",
-   "Online: if your connection drops in the middle of a match, or you reload the page by accident, your robot stays on the field and waits half a minute for you, and your page goes back in by itself, in private rooms too. The robot used to be taken away, and you watched until the match was over. Your page also notices a dead connection by itself now and says so, instead of standing still. A host is asked before closing the page ends the room for everyone.",
    "Watching a room is back. Tick Just watch beside your name on the Online or LAN screen and join as usual, full rooms included. The room screen shows who is watching, and picking an open station there puts you in the match as a driver.",
    "Replays show every turret and the intake moving, the time slider keeps moving after you drag it, and a damaged replay file can no longer break the player. When the browser's storage is full, the oldest replays make room for the new one, and importing a robot says so instead of waiting forever.",
    "Splitscreen: keys no longer stick when two players share the keyboard, player 1's own keys from Settings work there, player 2 has outtake and retract keys, each driver keeps their own controller when the other one's drops out (it used to change robots), and it starts on the practice field too. You can leave while player 2's robot is still loading.",

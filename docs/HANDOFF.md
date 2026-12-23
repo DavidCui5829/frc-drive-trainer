@@ -515,6 +515,20 @@ sim is `src/sim_src.html`; `python3 build.py` writes `dist/`. Browser tests in `
 - After changing `src/robot_processing.mjs` or `src/robot_processor_worker.mjs`: `node pipeline/build_optimizer.mjs`
   regenerates `assets/robot_processor.js` (the importer runs that bundle, not the source).
 
+## Done 2026-12-23: links that drop during a match; the trench sides
+
+Found while finishing the review below. Each has a test that fails on the build before it (tests in brackets).
+
+- **A link that drops during a match**: the robot waits 30 s for its driver (`c.away`, `netHostClosed`), who gets it back with a hello from the same browser (`netSeatOf`, `netTakeBack`).
+  A link is ended on purpose only through `netHostEnd`. The joiner's page notices a silent link itself (`netLinkWatch`) and goes back in after a reload (`netSeatKeep`). "WebSockets are blocked here" is remembered only
+  once PeerJS has let the page into a server room: a moment without internet used to send a browser over PeerJS for 7 days [netreturn, netrejoin, serverlink].
+  `tests/support/fakepeer.mjs` is a PeerJS stand-in for tests that need rooms without the internet; `__net.offline` is a dead network, `__net.cut()` a closed link.
+  A model is never sent over a returning driver's own old link: dead but still called open, it answered nothing for 90 s [netreturn, with an imported robot].
+- **Low robots at the trench sides**: `collideBotSDF` (the 2026-12-19 rule: no robot goes deeper into a wall than one step can take it) undid the whole step, so a robot
+  turning against a panel under its frame was held fast. It now undoes only the part that goes deeper (the turn, or the way along one side of the field), and goes back to `b.sdfSafe`
+  only when nothing else is left. The panel got under the frame because the trench's sides are a 2 cm wall with a hollow behind it for a robot of 17 cm (MK5n, flat imports), thinner than
+  the bumper gives: `fillHollows` makes closed spaces up to 1 m2 solid in every robot map (not in the fuel's map) [trenchside].
+
 ## Done 2026-12-22 (later): full review of logic and visuals
 
 The owner asked for a complete overview with every fault fixed. Each fix has a test that fails on the build before it (tests in brackets). What a new
@@ -553,10 +567,6 @@ session should know, by area:
 - **Watching** (`ONL.wantWatch`, `netWatchSet`): the menu redesign had dropped the button, so nobody could. The switch lives in `multiplayer-menu.js` (`watchSwitchSync`), the
   host ignores a spectator's seat and robot messages, `netWatchToDrive` joins again as a driver, and `netFull(hello)` is the one count of a full room [watchroom].
   The menu modules are one scope of their own: what the core calls must be put on `window`.
-- **A link that drops during a match**: the robot waits for its driver (`c.away`, `netHostClosed`), who gets it back with a hello from the same browser (`netSeatOf`, `netTakeBack`).
-  A link is ended on purpose only through `netHostEnd`. The joiner's page notices a silent link itself (`netLinkWatch`) and goes back in after a reload (`netSeatKeep`). "WebSockets are blocked here" is remembered only
-  once PeerJS has let the page into a server room: a moment without internet used to send a browser over PeerJS for 7 days [netreturn, netrejoin, serverlink].
-  `tests/support/fakepeer.mjs` is a PeerJS stand-in for tests that need rooms without the internet; `__net.offline` is a dead network, `__net.cut()` a closed link.
 - **Ranked matches**: `lbFresh()` at the start of a match or drill, `lbSpoil(why)` for what no real match has (called by `spawnPlayer` and `swapRobot`) [lbsettings].
 - **Settings and fields**: every change goes through `setVal(f, v)`, Reset to defaults included [settings]; every field change through `switchField`, which keeps a robot per game
   (`S.robotBy`); `S.massOf` names the robot whose mass is in the settings [gameswitch]. `PRACTICE_BLOCKED` is what the practice field does not offer; `?room=` and `?replay=` links

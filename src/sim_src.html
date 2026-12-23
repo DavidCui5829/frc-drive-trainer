@@ -1394,7 +1394,16 @@ const SDFS=new Map();
 function buildSDF(H,fuel){if(!FMAP.ready)return null;   /* a field without a map, the plain practice field: its edges are the collision shapes. Splitscreen there stopped half way (2026-12-22) */
   const lim=Math.round(H*1000),key=lim+(fuel?'f':'');let sdf=SDFS.get(key);if(sdf)SDFS.delete(key);else{sdf=buildSDF0(lim,fuel);sdf.lim=lim;}
   SDFS.set(key,sdf);if(SDFS.size>16)SDFS.delete(SDFS.keys().next().value);return sdf;}
-function buildSDF0(lim,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel&&GM&&GM.perimeterFix)GM.perimeterFix(occ);
+/* a space closed off all round is solid to a robot: no robot can be in it. The trench's sides are a 2 cm panel with 36 x 26 cm of nothing behind it below 17 cm. To a
+   robot that low (the MK5n base, a flat import) they were a wall thinner than its bumper gives (2 cm): the bumper went through it unfelt, until the panel
+   stood under the frame, where collideBotSDF held the robot fast (2026-12-22). occ: 1 = solid cell */
+function fillHollows(occ){const {NX,NY,RES}=FMAP,N=NX*NY,seen=new Uint8Array(N),q=new Int32Array(N),most=1/(RES*RES);   // up to 1 m2
+  for(let s=0;s<N;s++){if(occ[s]||seen[s])continue;let n=0,k=0,open=false;q[n++]=s;seen[s]=1;
+    while(k<n){const c=q[k++],i=c%NX,j=(c-i)/NX;if(!i||!j||i===NX-1||j===NY-1){open=true;continue;}
+      if(!occ[c-1]&&!seen[c-1]){seen[c-1]=1;q[n++]=c-1;}if(!occ[c+1]&&!seen[c+1]){seen[c+1]=1;q[n++]=c+1;}
+      if(!occ[c-NX]&&!seen[c-NX]){seen[c-NX]=1;q[n++]=c-NX;}if(!occ[c+NX]&&!seen[c+NX]){seen[c+NX]=1;q[n++]=c+NX;}}
+    if(!open&&n<=most)for(k=0;k<n;k++)occ[q[k]]=1;}}
+function buildSDF0(lim,fuel){const {NX,NY,RES}=FMAP,N=NX*NY,occ=new Uint8Array(N);for(let i=0;i<N;i++)occ[i]=FMAP.minz[i]<lim?1:0;if(!fuel){if(GM&&GM.perimeterFix)GM.perimeterFix(occ);fillHollows(occ);}
   const out=edt(occ,1,NX,NY),inn=edt(occ,0,NX,NY),sdf=new Float32Array(N);
   for(let i=0;i<N;i++)sdf[i]=occ[i]?-(Math.sqrt(inn[i])-0.5)*RES:(Math.sqrt(out[i])-0.5)*RES;
   sdf.minTiles=fieldTiles(sdf,false);return sdf;}
@@ -1544,10 +1553,11 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.lim!=null&&FMAP.sd
   const hp0=b.isPlayer&&RP.shot&&FMAP.sdfTr?hoodPts():null,ip=b.isPlayer&&FMAP.sdfTr?intakeHiPts():null,hp=ip?(hp0&&hp0.length?hp0.concat(ip):ip):hp0,hsd=hp&&hp.length?FMAP.sdfTr:null;   // and an import's intake where it stands above the trench opening  // a raised hood: checked against the trench roof too
   const jam=b.barJam&&b.barJam.size&&FMAP.sdfH?b.barJam:null;   // an enclosed pile jammed against a bar (barJamAdd)
   if(!jam&&sdfAt(sd,b.x,b.y)>reach&&(!wallSd||sdfAt(wallSd,b.x,b.y)>reach)&&(!nsd||sdfAt(nsd,b.x,b.y)>reach)&&(!hsd||sdfAt(hsd,b.x,b.y)>reach))return;
-  const c=Math.cos(b.th),s=Math.sin(b.th),pen=[];
+  let c=0,s=0,raw=9,first=true,worst=null;const pen=[];
   // Keep the grid clearance (and the bumper's foam give) in both the contact test and the correction.
   const GRID_GIVE=.01,BUMP_GIVE=.02,SKIN=.003;
-  let raw=9;
+  /* what the robot touches where it is now (pen), and how deep the deepest contact goes */
+  const look=()=>{pen.length=0;c=Math.cos(b.th);s=Math.sin(b.th);
   const outline=(pts,give,weak)=>{for(let i=0;i<pts.length;i++){
     const pt=pts[i],lx=pt[0],ly=pt[1];
     const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,d=sdfContact(sd,px,py,.004);raw=Math.min(raw,d);
@@ -1560,7 +1570,7 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.lim!=null&&FMAP.sd
   if(wallSd)for(let i=0;i<wallPts.length;i++){const pt=wallPts[i],lx=pt[0],ly=pt[1],r=pt[4],px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c,z0=bz+pt[2],z1=bz+pt[3];
     const d=sdfContact(wallSd,px,py,SKIN+r+1e-6);
     if(d-r<SKIN&&fieldWallSpan(wallSd,px,py,z0,z1,d))pen.push([d-r,lx,ly,wallSd,-r,z0,z1,true]);}
-  if(jam)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
+  if(jam&&first)for(const [o,e] of jam){const px=b.x+o.hx*c-o.hy*s,py=b.y+o.hx*s+o.hy*c;barJamPush(b,o,e,px,py,px-b.x,py-b.y,PH*4);}
   if(hsd)for(const [lx,ly,h] of hp){const px=b.x+lx*c-ly*s,py=b.y+lx*s+ly*c;let d=sdfAt(hsd,px,py);if(d<0){pen.push([d,lx,ly,hsd,0]);const g=sdfGrad(hsd,px,py),gl=Math.hypot(g[0],g[1])||1;RS.hoodHitT=simTime;RS.hoodN=[g[0]/gl,g[1]/gl];}if(h>0.62&&FMAP.sdfH){d=sdfAt(FMAP.sdfH,px,py);if(d<0)pen.push([d,lx,ly,FMAP.sdfH,0]);}}
   if(window.__penDbg&&b.isPlayer&&pen.length)window.__penLast=pen.map(p=>[+p[0].toFixed(4),+p[1].toFixed(3),+p[2].toFixed(3),p[3]===sd?'body':p[3]===FMAP.sdfH?'H62':p[3]===FMAP.sdfT?'T80':p[3]===FMAP.sdfTr?'trenchRoof':p[3]===FMAP.sdfP?'P':'other',p[5]!=null?'wall':'edge']);
   /* Continuous collision (2026-12-19), as Box2D's time of impact and PhysX's CCD: no robot goes deeper into a wall than one step can
@@ -1569,19 +1579,28 @@ function collideBotSDF(b){if(b.isPlayer&&FMAP.sdfP&&FMAP.sdfP.lim!=null&&FMAP.sd
      shoved left and right 2-11 cm a step (jitter, and the 9128 flight). A robot whose contacts are suddenly deeper than a step's
      travel plus the bumper's give (1.5 cm past it; a step moves at most ~2 mm) goes back to where it last touched lightly (at most
      5 cm away; a driver pushing on keeps it there) and loses its speed into the wall. A contact that is deep without any motion (its
-     map changed: a hood raised, an import's height measured) keeps the push-out. */
-  let deep=0;for(let i=0;i<pen.length;i++)if(pen[i][3]!==FMAP.sdfTr&&pen[i][0]<deep)deep=pen[i][0];
+     map changed: a hood raised, an import's height measured) keeps the push-out.
+     Only what goes deeper is undone (2026-12-22): the step without its turn, else without its way along the field's length or width, else without two of
+     the three. All of it was undone, so a robot turning against a post that stood under it could not be driven away from it either */
+  let deep=0;for(let i=0;i<pen.length;i++){const p=pen[i];if(p[3]!==FMAP.sdfTr&&p[0]<deep){deep=p[0];worst=p;}}
   /* and the test both ways, as a convex-shape collision is: the outline alone misses a block narrower than the robot that is
      inside its footprint (the arch's end with the robot's middle under it); its outline points, on both sides, then slid it
      2.5 mm a step back and forth across the block. A wall cell under the footprint (inside the frame, an 8 cm grid at the
-     body's height, as the outline is) is a contact deeper than any step: the robot keeps its last clear place */
+     body's height, as the outline is) is a contact deeper than any step */
   if(deep>=-SDF_DEEP){const fx=(b.frameHX||b.hx-0.08)-0.02,fy=(b.frameHY||b.hy-0.08)-0.02,nu=Math.max(1,Math.round(2*fx/0.08)),nv=Math.max(1,Math.round(2*fy/0.08));
-    for(let i=0;i<=nu&&deep>=-SDF_DEEP;i++){const u=-fx+2*fx*i/nu;for(let j=0;j<=nv;j++){const v=-fy+2*fy*j/nv;if(sdfAt(sd,b.x+u*c-v*s,b.y+u*s+v*c)<0){deep=-1;break;}}}}
-  const sf=b.sdfSafe;
+    for(let i=0;i<=nu&&deep>=-SDF_DEEP;i++){const u=-fx+2*fx*i/nu;for(let j=0;j<=nv;j++){const v=-fy+2*fy*j/nv;if(sdfAt(sd,b.x+u*c-v*s,b.y+u*s+v*c)<0){deep=-1;worst=[-1,u,v,sd,-SDF_DEEP];break;}}}}
+  return deep;};
+  const sf=b.sdfSafe;let deep=look();first=false;
   if(deep<-SDF_DEEP&&sf&&Math.hypot(b.x-sf[0],b.y-sf[1])<0.05&&(b.x!==sf[0]||b.y!==sf[1]||b.th!==sf[2])){
-    const dx=b.x-sf[0],dy=b.y-sf[1],dl=Math.hypot(dx,dy);b.x=sf[0];b.y=sf[1];if(b.th!==sf[2]){b.th=sf[2];b.w=0;}
-    if(dl>1e-9){const ux=dx/dl,uy=dy/dl,vn=b.vx*ux+b.vy*uy;if(vn>0){b.vx-=vn*ux;b.vy-=vn*uy;}}
-    b.fieldT=simTime;return;}
+    const x1=b.x,y1=b.y,t1=b.th,[x0,y0,t0]=sf,[,ux,uy,um,ug]=worst;let held=true,looked=false;
+    // the point that is too deep decides most of these by itself: where it still is, nothing else needs a look
+    const clear=(x,y,t)=>{const C=Math.cos(t),S=Math.sin(t);if(sdfAt(um,x+ux*C-uy*S,y+ux*S+uy*C)+ug<-SDF_DEEP)return false;b.x=x;b.y=y;b.th=t;looked=true;return (deep=look())>=-SDF_DEEP;};
+    for(const [x,y,t] of [[x1,y1,t0],[x1,y0,t1],[x0,y1,t1],[x1,y0,t0],[x0,y1,t0],[x0,y0,t1]])
+      if((x!==x1||y!==y1||t!==t1)&&(x!==x0||y!==y0||t!==t0)&&clear(x,y,t)){held=false;break;}
+    // the last clear place is itself no longer clear: its map changed. Pushed out from where it is
+    if(held&&!clear(x0,y0,t0)){held=false;b.x=x1;b.y=y1;b.th=t1;if(looked)deep=look();}
+    else{if(b.th!==t1)b.w=0;if(b.x!==x1&&b.vx*(x1-x0)>0)b.vx=0;if(b.y!==y1&&b.vy*(y1-y0)>0)b.vy=0;}
+    if(held){b.fieldT=simTime;return;}}
   if(deep>=-SDF_DEEP){if(sf){sf[0]=b.x;sf[1]=b.y;sf[2]=b.th;sf[3]=simTime;}else b.sdfSafe=[b.x,b.y,b.th,simTime];}
   if(!pen.length)return;pen.sort((a,b2)=>a[0]-b2[0]);if(pen[0][0]>=0)return;b.fieldT=simTime;
   // A face shares one impulse instead of independently kicking each corner. Apply that impulse at the
@@ -7937,9 +7956,11 @@ function netHost(){netLeave(true);ONL.pend='host';ONL.try=()=>netHost();ONL.t0=p
     try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){netFail(netErr(e,code));return;}ONL.peer=peer;netStage('open','Opening a room…');
     peer.on('open',()=>{if(ONL.peer!==peer)return;netBegin('host');SPLIT.c[0].name=S.driverName||'Host';ONL.code=code;netRoomRestore();netSay('');netBgClock(true);netRoster();if(menuOpen)nav('online',false);});
     peer.on('error',e=>{if(ONL.peer!==peer)return;
-      if(e.type==='unavailable-id'){try{peer.destroy();}catch(x){}ONL.peer=null;setTimeout(()=>{if(ONL.pend==='host')netHost();},200);return;}   // another room has that code: a new one
+      /* another room has that code: a new one. Not once this room is open (its code taken while the connection server was out of reach): closing the peer then cut the link of
+         everyone in it */
+      if(e.type==='unavailable-id'&&ONL.pend==='host'){try{peer.destroy();}catch(x){}ONL.peer=null;setTimeout(()=>{if(ONL.pend==='host')netHost();},200);return;}
       if(ONL.pend==='host'){netFail(netErr(e,code));return;}
-      if(netLive()&&/network|server-error|socket/.test(e.type||''))toast("Lost the connection server. Drivers in the room keep playing; new drivers can't join until it reconnects.",true);});
+      if(netLive()&&/network|server-error|socket|unavailable-id/.test(e.type||''))toast("Lost the connection server. Drivers in the room keep playing; new drivers can't join until it reconnects.",true);});
     peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostClosed(conn));conn.on('error',()=>netHostClosed(conn));});
     peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 function netHello(conn,d){if(ONL.conns.has(conn)||conn._adding)return;{const old=netSeatOf(conn,d);if(old){netTakeBack(conn,old);return;}}
@@ -7985,13 +8006,14 @@ const NET_AWAY_MS=30000,NET_AGAIN='You joined this room again from another tab o
 function netHostClosed(conn){const c=ONL.conns.get(conn);if(!c)return;if(conn.open&&!conn._left)try{conn.close();}catch(e){}
   if(conn._cid&&!conn._left)(ONL.lost||(ONL.lost=new Map())).set(conn._cid,performance.now());
   if(conn._left||!conn._cid||c.watch||!match.on||match.over){netHostDrop(conn);return;}
-  if(c.away)return;c.away=performance.now();toast(c.name+' lost the connection. The robot waits for its driver',true,3000);netRoster();if(NETROOM)netRoomMaybeGo(NETROOM);}
+  if(c.away)return;c.away=performance.now();c.netIn={};c.inBuf=null;   /* sticks released at once: without word a driver's last controls hold for a second (netApplyIn) */
+  toast(c.name+' lost the connection. The robot waits for its driver',true,3000);netRoster();if(NETROOM)netRoomMaybeGo(NETROOM);}
 /* the old link of the driver who comes back: a hello from the browser that drives that robot in the match under way. In a rollback room only a page that can go on with it */
 function netSeatOf(conn,d){if(!conn._cid||!match.on||match.over||!d||d.watch||d.v!==NET_V||NETROOM&&(!conn._rb||conn._code!==(window.SIMCODE||'')||conn._mth!==(window.SIM_MATH||'')))return null;
   for(const [old,c] of ONL.conns)if(old!==conn&&old._cid===conn._cid&&!c.watch&&(ROBOTS[d.robot]?d.robot:'5829')===c.S.robot)return old;return null;}
 /* somebody let into this room before whose link dropped in the last two minutes (room-access.js: no need to ask the host again) */
 function netLostLately(conn){const t=conn._cid&&ONL.lost?ONL.lost.get(conn._cid):null;return t!=null&&performance.now()-t<120000;}
-function netTakeBack(conn,old){const c=ONL.conns.get(old);ONL.conns.set(conn,c);ONL.conns.delete(old);old._left=true;try{old.send({t:'bye',why:NET_AGAIN});}catch(e){}try{old.close();}catch(e){}
+function netTakeBack(conn,old){const c=ONL.conns.get(old);ONL.conns.set(conn,c);ONL.conns.delete(old);old._left=true;if(window.netRoomBulkLost)netRoomBulkLost(old);try{old.send({t:'bye',why:NET_AGAIN});}catch(e){}try{old.close();}catch(e){}
   c.conn=conn;c.away=0;c.netIn={};c.inAt=0;c.ping=0;c.joinedAt=c.activeAt=performance.now();for(const k of ['inQ','inQAt','inBuf','inD','inDAt','inSig','latH','route','why','theirWhy'])delete c[k];   // the old link's packet numbers and delays
   conn.needFull=true;try{conn.send({t:'welcome',id:c.netId,code:ONL.code,host:SPLIT.c[0].name,al:c.S.alliance,st:c.S.station,v:NET_V,m:1,watch:0,late:0,back:1});}catch(e){}
   netRoster();toast(c.name+' is back');if(NETROOM)netRoomStart({resetMatch:false});}   // rollback: every page goes on from the last state all of them agreed on, the returning one too
@@ -8155,7 +8177,8 @@ function netHostServer(code,relay,ws){netLeave(true);ONL.pend='host';ONL.server=
    already taken on PeerJS, or no PeerJS, only leaves the WebSocket routes. */
 function netServerPeer(code){netLoad(()=>netIce(ice=>{if(!ONL.server||ONL.code!==code)return;let peer;try{peer=new Peer(netRoom(code),{debug:0,config:ice});}catch(e){console.error('server peer',e);return;}ONL.peer=peer;
   peer.on('connection',conn=>{conn.on('open',()=>netFast(conn,d=>netHostData(conn,d)));conn.on('data',d=>netHostData(conn,d));conn.on('close',()=>netHostClosed(conn));conn.on('error',()=>netHostClosed(conn));});
-  peer.on('error',e=>{if(ONL.peer!==peer)return;if(e.type==='unavailable-id'){console.error('server peer: code taken');try{peer.destroy();}catch(x){}ONL.peer=null;}});
+  let open=false;peer.on('open',()=>{open=true;});   // the code can be held by this server's own page from before its restart, for a while: try again. A route that was open keeps the drivers on it
+  peer.on('error',e=>{if(ONL.peer!==peer||e.type!=='unavailable-id'||open)return;console.error('server peer: code taken');try{peer.destroy();}catch(x){}ONL.peer=null;setTimeout(()=>{if(ONL.server&&ONL.code===code&&!ONL.peer)netServerPeer(code);},20000);});
   peer.on('disconnected',()=>{if(ONL.peer!==peer)return;setTimeout(()=>{try{if(ONL.peer===peer&&!peer.destroyed&&peer.disconnected)peer.reconnect();}catch(e){}},1000);});}));}
 // this browser's network blocked every WebSocket route to a server room lately: go straight to the PeerJS route
 const SRV_P2P_KEY='drivetrainer5829srvp2p';

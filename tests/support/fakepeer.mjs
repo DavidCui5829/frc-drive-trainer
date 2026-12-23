@@ -2,7 +2,8 @@
 // and gets back in as with the real one. Messages arrive in order after LATENCY ms; the fast lane loses none. Use: context.addInitScript(fakePeer, {name}), one origin
 // for all pages (tests/pagelink.mjs serve()). Every page has its own localStorage and sessionStorage under its name, as on another computer.
 // In the page: __net.cut() ends all its links, as a page that crashed does; __net.offline = true is a network that is gone: nothing gets in or out while both ends still call the
-// link open, no new link can be made, and what was sent reliably meanwhile arrives when it is back (__net.offline = false), as on a real data channel.
+// link open, no new link can be made, and what was sent reliably meanwhile arrives when it is back (__net.offline = false), as on a real data channel. A link given up while
+// offline is dead for good: the other end never hears of it (a changed Wi-Fi).
 export function fakePeer({ name, latency = 15 }) {
   for (const f of ['getItem', 'setItem', 'removeItem']) { const real = Storage.prototype[f]; Storage.prototype[f] = function (k, ...a) { return real.call(this, name + ':' + k, ...a); }; }
   const bus = new BroadcastChannel('fakepeer'), peers = new Map(), conns = new Map(), rid = p => p + Math.random().toString(36).slice(2, 10), net = window.__net = { cut() { for (const c of [...conns.values()]) c._end(); } };
@@ -15,7 +16,7 @@ export function fakePeer({ name, latency = 15 }) {
       this.peerConnection = { get connectionState() { return off ? 'disconnected' : 'connected'; }, get iceConnectionState() { return this.connectionState; }, createDataChannel: k => this.lanes[k] = new Lane(this, k), getStats: async () => new Map(), addEventListener() {}, removeEventListener() {} }; }
     send(d) { if (this.open) post({ to: this.peer, conn: this.connectionId, k: 'data', d }); }
     _up() { this.open = true; this.emit('open'); }
-    _end() { if (this._over) return; this._over = true; conns.delete(this.connectionId); const was = this.open; this.open = false; post({ to: this.peer, conn: this.connectionId, k: 'close' }); if (was) this.emit('close'); }
+    _end() { if (this._over) return; this._over = true; conns.delete(this.connectionId); const was = this.open; this.open = false; if (off) for (const L of [outbox, inbox]) L.splice(0, L.length, ...L.filter(m => m.conn !== this.connectionId)); else post({ to: this.peer, conn: this.connectionId, k: 'close' }); if (was) this.emit('close'); }
     close() { this._end(); } }
   class Peer extends Events { constructor(id) { super(); if (typeof id !== 'string') id = undefined; this.id = id || rid('peer'); this.destroyed = this.disconnected = false; later(() => { if (this.destroyed) return; if (off) { this.emit('error', Object.assign(new Error('Lost connection to server.'), { type: 'network' })); return; } peers.set(this.id, this); this.emit('open', this.id); }, latency); }
     connect(to) { const c = new Conn(this, to, rid('dc')); post({ to, from: this.id, conn: c.connectionId, k: 'connect' }); later(() => { if (!c.open && !c._over && !this.destroyed) this.emit('error', Object.assign(new Error('Could not connect to peer ' + to), { type: 'peer-unavailable' })); }, 1500); return c; }

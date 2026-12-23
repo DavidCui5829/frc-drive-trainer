@@ -1053,6 +1053,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `roomfuzz.mjs <dist> [seed] [seconds] [--server]` | three pages use a room at random (join, watch, seats, robots, matches, settings, reloads); every page must agree with the host. `--server`: a room of the room server, no internet needed |
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
+| `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast: closed hollows are solid in its map, and a step that goes too deep loses only the part that does |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
 
 This table is not every script: `tests/run_all.sh` lists them all, and each says in its first lines what it checks and why.
