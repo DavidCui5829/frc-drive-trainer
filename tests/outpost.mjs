@@ -27,6 +27,8 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;S.hpThrow=true
   fresh(8,4,0,false);const ch=RB_HP.blue.chute;out.chute={n:ch.length,z:[Math.min(...ch.map(o=>o.z)),Math.max(...ch.map(o=>o.z))].map(v=>+v.toFixed(2)),x:[Math.min(...ch.map(o=>o.x)),Math.max(...ch.map(o=>o.x))].map(v=>+v.toFixed(2))};
   // throwing, both ends, robot far away in the neutral zone
   run(48);out.throw={blue:{throws:RB_HP.blue.throws,made:RB_HP.blue.made,pts:GAME.hpPts.blue,left:RB_HP.blue.chute.length},red:{throws:RB_HP.red.throws,made:RB_HP.red.made,pts:GAME.hpPts.red,left:RB_HP.red.chute.length}};
+  // how many of 1,500 go in, only the flights: 48 throws alone say too little (a run of luck made 46 of them on 2026-12-23)
+  {let n=0,made=0;for(let k=0;k<1500;k++){const o={q:new THREE.Quaternion(),m:BALL_M,rvx:0,rvy:0};if(!rbHpThrow(k&1?'red':'blue',o))continue;n++;for(let i=0;i<4000&&o.st==='air'&&!o.inHub;i++)stepAir(o,.002);if(o.inHub)made++;}out.many={n,made};}
   // inactive hub: shift 1 with blue's hub off
   fresh(8,4,0,false);match.on=true;match.over=false;match.phase='teleop';match.t=128;RB_SHIFT.first='blue';RB_HUBDEACT.blue=-99;run(6);
   out.inactive={phase:rbHubPhase().label,blue:RB_HP.blue.throws,red:RB_HP.red.throws};match.on=false;
@@ -42,9 +44,9 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;S.hpThrow=true
   out.catch={held:RS.held,left:RB_HP.blue.chute.length,atOutpost:RS.atOutpost,spilled:balls.filter(o=>o.st==='floor'&&o.x>0&&o.x<2.2&&o.y<2.2).length,throws:RB_HP.blue.throws};
   window.__ap=null;return out;});
 for(const [k,v] of Object.entries(R))console.log(k.padEnd(9),JSON.stringify(v));
-const T=R.throw,rate=(T.blue.made+T.red.made)/(T.blue.throws+T.red.throws);console.log('make rate',rate.toFixed(2));
+const T=R.throw,rate=(T.blue.made+T.red.made)/(T.blue.throws+T.red.throws),many=R.many.made/R.many.n;console.log('make rate',rate.toFixed(2)+' of 48, '+many.toFixed(3)+' of '+R.many.n);
 const ok=R.chute.n===24&&R.chute.z[0]>0.75&&R.chute.z[1]<1.0&&R.chute.x[1]<0&&
-  T.blue.throws===24&&T.red.throws===24&&T.blue.left===0&&rate>=0.6&&rate<=0.95&&T.blue.pts===T.blue.made&&
+  T.blue.throws===24&&T.red.throws===24&&T.blue.left===0&&rate>=0.55&&R.many.n===1500&&many>.76&&many<.87&&T.blue.pts===T.blue.made&&
   R.inactive.blue===0&&R.inactive.red>=2&&
   R.dump.left<=4&&R.dump.onFloorNear>=15&&R.dump.throws===0&&R.dump.spread>=0.5&&R.dump.lanes>=4&&R.eject.n>=8&&R.eject.spread>=0.3&&R.eject.front&&R.eject.low&&R.eject.out&&
   R.catch.held>=20&&R.catch.spilled<=2&&R.catch.throws===0&&!errs.length;
