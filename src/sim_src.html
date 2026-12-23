@@ -1359,12 +1359,12 @@ function fieldTilesClear(tiles,x0,x1,y0,y1,level,upper){
 /* a collision map from its picture (got: its pixels). A stalled or failed download is given up after 20 s and tried again (up to 4
    times), so a slow link can never leave the field without its maps; a browser that cannot decode it through createImageBitmap
    uses an <img>. (Until 2026-12-22 only the first map did this: with the other one lost, fuel had no tops to land on all session) */
-function loadMapPixels(src,got){let tries=0,done=false;
+function loadMapPixels(src,got){let tries=0,done=false;const lost=()=>{if(tries<4)setTimeout(go,window.__glbWait||1000);else ldFailed('The field');};   /* without its map a field has no walls: the match used to start like that after a minute */
   const finish=bmp=>{if(done)return;done=true;const c=document.createElement('canvas');c.width=FMAP.NX;c.height=FMAP.NY;const g=c.getContext('2d');g.drawImage(bmp,0,0);got(g.getImageData(0,0,FMAP.NX,FMAP.NY).data);};
   const go=()=>{if(done)return;tries++;const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),20000);
-    fetch(src,ctl?{signal:ctl.signal}:undefined).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(b=>{clearTimeout(tm);finish(b);})
+    fetch(src,ctl?{signal:ctl.signal}:undefined).then(r=>{if(r.status===403)DL_REFUSED=true;if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})).then(b=>{clearTimeout(tm);finish(b);})
       .catch(e=>{clearTimeout(tm);if(done)return;if(e&&e.name==='AbortError'&&tries<4){console.warn('field map download stalled, retrying');go();return;}
-        const img=new Image();img.onload=()=>finish(img);img.onerror=()=>{if(tries<4)setTimeout(go,1000);};img.src=src;});};
+        const img=new Image();img.onload=()=>finish(img);img.onerror=lost;img.src=src;});};
   go();}
 function loadFieldMap(src,done){loadMapPixels(src,d=>{
     const N=FMAP.NX*FMAP.NY;FMAP.minz=new Uint16Array(N);FMAP.bump=new Float32Array(N);
@@ -5692,10 +5692,12 @@ function loadGLB(key,cb,onFail){if(window.riLoad&&riLoad(key,cb))return;const u=
 // callers change); the browser's cache serves later requests
 const GLB_DL=new Map();
 function glbBytes(u){let p=GLB_DL.get(u);if(!p){p=glbFetch(u);GLB_DL.set(u,p);p.then(()=>GLB_DL.delete(u),()=>GLB_DL.delete(u));}return p;}
-/* a model file's bytes. Every model comes through here: a request that is dropped, answered with a server error or gets no answer in 20 s is made
-   again 1, 2 and 4 s later. One lost request at start left the field or your robot out until the page was reloaded (2026-12-22) */
+/* a model file's bytes. Every model comes through here: a request that is dropped, refused, answered with an error or gets no answer in 20 s is made
+   again 1, 2 and 4 s later; only "no such file" is final. One lost request at start left the field or your robot out until the page was reloaded (2026-12-22).
+   A refusal (403) can be a firewall's check of the browser, which a school's shared address runs into (2026-12-23): only a page load can pass it (ldFailed) */
+let DL_REFUSED=false;
 async function glbFetch(u){for(let n=0;;n++){const C=typeof AbortController==='function'?new AbortController():null;let t=C?setTimeout(()=>C.abort(),20000):0,final=false;
-  try{const r=await fetch(u,C?{signal:C.signal}:undefined);clearTimeout(t);if(!r.ok){final=r.status>=400&&r.status<500&&r.status!==408&&r.status!==429;throw new Error('HTTP '+r.status);}
+  try{const r=await fetch(u,C?{signal:C.signal}:undefined);clearTimeout(t);if(!r.ok){final=r.status===404||r.status===410;if(r.status===403)DL_REFUSED=true;throw new Error('HTTP '+r.status);}
     t=C?setTimeout(()=>C.abort(),180000):0;return await r.arrayBuffer();}
   catch(e){if(final||n>=3)throw e;await new Promise(k=>setTimeout(k,(window.__glbWait||1000)<<n));}finally{clearTimeout(t);}}}
 // does this GLB use Draco mesh compression? (its JSON chunk names the extension)
@@ -5856,7 +5858,10 @@ function prepField(root){
 function loadFieldModel(){if(!CADF)return;
   loadGLB(GM.field.model,g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);if(GM.fieldLoaded)GM.fieldLoaded(FIELD3D);},()=>ldFailed('The field'));}
 /* something the game cannot be played properly without did not arrive, after every retry: say so on the loading screen (and stop waiting for it) */
-function ldFailed(what){const m=what+' could not be loaded. Check the internet connection, then reload the page.';diagLog('load',m);if(LD.done){toast(m,true,15000);return;}LD.err=m;}
+function ldFailed(what){const m=what+(DL_REFUSED?' could not be loaded: the server turns this network away for now. Wait a minute, then reload the page.':' could not be loaded. Check the internet connection, then reload the page.');diagLog('load',m);
+  if(DL_REFUSED&&!LD.done&&!LD.again){let t=Date.now(),was=t;try{was=+sessionStorage.getItem('drivetrainer5829refused')||0;sessionStorage.setItem('drivetrainer5829refused',t);}catch(e){}   /* once in ten minutes, never in circles */
+    if(t-was>6e5){LD.again=true;LD.err='The server wants to check this browser. Loading the page again…';setTimeout(()=>location.reload(),window.__glbWait||1200);return;}}
+  if(LD.again)return;if(LD.done){toast(m,true,15000);return;}LD.err=m;}
 /* AprilTags at their CAD positions (pattern is illustrative) */
 function addTags(tags){const n=tags.length,cols=8,rows=Math.max(1,Math.ceil(n/cols)),cs=64;const c=document.createElement('canvas');c.width=cols*cs;c.height=rows*cs;const g=c.getContext('2d');
   tags.forEach((t,i)=>{const ox=(i%cols)*cs,oy=Math.floor(i/cols)*cs;seedR=(t.id||1)*977+11;const s2=cs/10;g.fillStyle='#fff';g.fillRect(ox,oy,cs,cs);g.fillStyle='#000';g.fillRect(ox+s2,oy+s2,8*s2,8*s2);g.fillStyle='#fff';for(let y=0;y<6;y++)for(let x=0;x<6;x++)if(rnd()>0.5)g.fillRect(ox+(x+2)*s2,oy+(y+2)*s2,s2,s2);});
@@ -7577,7 +7582,7 @@ const LD={t0:performance.now(),done:false,doneT:0,shown:0,warm:0};
 // skipped instead of holding the loading screen forever.
 function pvReady(){if(!MODS3D)return false;const P=ROBOTS[S.robot];if(!P)return true;return robotUsesCad(P)?!!(PV.cad||CAD):!!(PV.models[P.model]||(P.model===RP.model&&ROBOT3D)||window.__assets[P.model]==='error');}   // your robot's preview
 function ldSteps(){const R=robotUsesCad(RP)?!!window.__cadLoaded:!!window.__robotLoaded;
-  return [['Loading the field',!CADF||!!FIELD3D,0.32],['Building collision maps',!CADF||!!FMAP.ready,0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
+  return [['Loading the field',!CADF||!!FIELD3D,0.32],['Building collision maps',!CADF||!!FMAP.ready&&(!GM.field.top||!!FMAP.top),0.2],['Loading your robot',R&&!!MODS3D,0.24],['Loading the robot roster',pvReady(),0.12],['Warming up the graphics',LD.warm>=3,0.12]];}
 /* Warm up every shader the first frame of play needs, behind the loading screen (as G-Sim compiles before its matches start).
    renderer.compile alone missed eight: the see-through versions of the field's materials (cutSweep gave them out only after
    loading) and the shadow map's depth shader (nothing is drawn while a menu covers the view, so the shadow map was first drawn
@@ -7595,7 +7600,7 @@ function loaderTick(dt){if(LD.done)return;const el=$('loader');if(!el){LD.done=t
   if(st.slice(0,4).every(x=>x[1])&&LD.warm<3){if(LD.warm===0)ldWarmGraphics();LD.warm++;}
   LD.shown=Math.min(p,LD.shown+Math.max(0.3*dt,(p-LD.shown)*Math.min(1,dt*6)));const nx=st.find(x=>!x[1]);
   el.style.setProperty('--p',(LD.shown*100).toFixed(1)+'%');const t=LD.err||(nx?nx[0]:'Ready');if($('ldTxt').textContent!==t)$('ldTxt').textContent=t;if(LD.err){const d=$('ldTxt').nextElementSibling;if(d&&d.textContent)d.textContent='';}
-  const age=performance.now()-LD.t0;if((LD.shown>=0.999&&age>900)||age>60000){LD.done=true;LD.doneT=performance.now();if(LD.err)setTimeout(()=>toast(LD.err,true,15000),700);if(CRASH_NOTE){const m=CRASH_NOTE;CRASH_NOTE=null;setTimeout(()=>toast(m,true,9000),600);}el.classList.add('out');setTimeout(()=>el.remove(),700);}}
+  const age=performance.now()-LD.t0;if(!LD.again&&((LD.shown>=0.999&&age>900)||age>60000)){LD.done=true;LD.doneT=performance.now();if(LD.err)setTimeout(()=>toast(LD.err,true,15000),700);if(CRASH_NOTE){const m=CRASH_NOTE;CRASH_NOTE=null;setTimeout(()=>toast(m,true,9000),600);}el.classList.add('out');setTimeout(()=>el.remove(),700);}}
 
 /* ---------------- realistic graphics (opt-in: Settings → Display → Realistic graphics) ----------------
    Ambient occlusion (SAO), bloom on the hub lights and screens, FXAA, a light vignette, 4096 shadows redrawn every

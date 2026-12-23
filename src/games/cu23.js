@@ -54,7 +54,7 @@ const cuCorners=b=>{const c=Math.cos(b.th),s=Math.sin(b.th);return [[1,1],[1,-1]
 /* what robots meet besides the CAD collision map: the charge stations' long sides (they are not in it, cuH is their surface; a robot meets the platform's edge from outside, and does not
    drive off it from the top) and the barriers (1.3 cm thick: less than the map can hold up a bumper with). Thin walls, so each is a 30 cm block on the far side of the wall, for the
    robots on this side of it: as a 4 cm box it pushed a corner that was more than 2 cm in out on the wrong side, and a robot ended up standing in the platform (2026-12-23) */
-function cuStatics(){const out=[],wall=(x,y,len,s,only)=>{const h=len/2,e=0.04,t=0.3,P=[[x-h,y],[x+h,y],[x+h,y+s*e],[x+h-t,y+s*t],[x-h+t,y+s*t],[x-h,y+s*e]];if(s<0)P.reverse();P.only=only;out.push(P);};   /* from y towards s, its ends as thin as the wall */
+function cuStatics(){const out=[],wall=(x,y,len,s,only)=>{const h=len/2,e=0.04,t=0.3,P=[[x-h,y],[x+h,y],[x+h,y+s*e],[x+h-t,y+s*t],[x-h+t,y+s*t],[x-h,y+s*e]];if(s<0)P.reverse();P.only=b=>Math.abs(b.y-y)<1&&Math.abs(b.x-x)<h+1&&only(b);out.push(P);};   /* from y towards s, its ends as thin as the wall; looked at only from nearby */
   for(const al of ['blue','red']){const cx=cux(al,CU_CS.cx),cy=CU_CS.cy;
     for(const s of [-1,1]){wall(cx,cy+s*(CU_CS.hw+0.02),2*CU_CS.hd,-s,b=>(b.y-cy)*s>CU_CS.hw);wall(cx,cy+s*(CU_CS.hw-0.02),2*CU_CS.hd,s,b=>Math.abs(b.y-cy)<=CU_CS.hw);}
     const x0=CU_G.face-0.08,x=cux(al,(x0+CU_BAR.x)/2),l=CU_BAR.x-x0;for(const s of [-1,1])wall(x,CU_BAR.y+s*CU_BAR.t,l,-s,b=>b.y>CU_BAR.y===s>0);}

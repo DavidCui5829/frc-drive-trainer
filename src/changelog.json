@@ -5,6 +5,7 @@
   "items": [
    "Online: if your connection drops in the middle of a match, or you reload the page by accident, your robot stays on the field and waits half a minute for you, and your page goes back in by itself, in private rooms too. The robot used to be taken away, and you watched until the match was over. Your page also notices a dead connection by itself now and says so, instead of standing still. A host is asked before closing the page ends the room for everyone.",
    "Rooms on a server: a moment without internet no longer makes your browser avoid the server's own connection for a week.",
+   "Loading: when the server turns away some of the site's files, which can happen when a whole class shares one address, your page asks for them again and, if need be, loads itself once more. It used to stop at \"could not be loaded\", and without the field's map a match could start with no walls.",
    "Very low robots, like the MK5n drive base, no longer get stuck at the side of a trench. Turning against it could hold them there as if glued, wherever you pushed the stick.",
    "Fuel that falls onto the side of a trench lands there and rolls or bounces off. Up to one in four used to drop through the top and disappear inside for the rest of the match. Fuel also no longer sinks into the edges of the tower and the walls.",
    "The hubs' nets stop fuel where you see them. A long shot used to bounce off thin air up to 26 cm before the net, a wide one flew through its sides, and from behind fuel went straight through.",

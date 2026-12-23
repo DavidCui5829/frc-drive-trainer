@@ -555,7 +555,8 @@ session should know, by area:
 - **One place for each fact.** `MECH_POSE` lists every value that moves a robot part; the contact shapes (`cadFuelPose`), room set-up
   (`netRoomGeometry`) and a remote robot's drawing (`animateComps`) read it, so a new moving part's value goes there [partpose]. `placeBot` is the only
   way a robot is put somewhere [resetrest]. `rowParts`/`rowPartsN` are the extra parts in a snapshot row (from index 34) and in a replay [replayparts].
-  `glbFetch` is the one download of a model file, with retries [loadretry]. `netSnapAge` says how old a snapshot is [stressroom]. `gfxDrop`/`gfxEmpty`
+  `glbFetch` is the one download of a model file, with retries [loadretry]; only 404 and 410 are final. Files refused with a 403 (Vercel's firewall checks
+  the browser of a busy shared address, seen on the live site 2026-12-23) are asked for again, then `ldFailed` loads the page again once: only a page load can pass that check. `netSnapAge` says how old a snapshot is [stressroom]. `gfxDrop`/`gfxEmpty`
   are the only way anything leaves the scene: they free its graphics memory once nothing else uses it, materials excepted on purpose [gfxmemory].
   `botNum(P)` is what a robot is called where a team number goes. `gmBlocked(screen)` is the one test for what a game does not offer; a game without
   `drills` blocks the drills and the training plan by itself [cu23rules].
