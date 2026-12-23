@@ -380,7 +380,9 @@ function hopperMech(){return E.mechs.find(m=>m.type==='hopper')||E.mechs.find(m=
 function slidingHopper(){if(hopperMech())return true;const P=E.draft&&!E.src&&E.draft.profile;return !!(P&&P.hop&&P.hop.ext);}
 function netTravel(){const m=hopperMech();return m?Math.max(0,m.travel):!E.src?(E.draft?.profile.netZone?.slide||E.draft?.profile.hop?.ext?.len||0):0;}
 function autoNet(v){const C=E.src&&E.hopperRegion,O=C&&(C.opening||C),length=O?Math.max(.1,Math.min(v.hopLength,O.x1-O.x0)):v.hopLength,width=O?Math.max(.1,Math.min(v.hopWidth,O.y1-O.y0)):v.hopWidth;
-  return {netLength:clamp(length+netTravel(),.1,1.4),netWidth:clamp(width,.1,1.4),netHeight:clamp(C?C.netHeight:v.netHeight||.24,.05,.6)};}
+  return {netLength:clamp(length+netTravel(),.1,1.4),netWidth:clamp(width,.1,1.4),netHeight:clamp(Math.min(C?C.netHeight:v.netHeight||.24,netRound(length+netTravel(),width)),.05,.6)};}
+/* the most a net can bow up over an opening is a half circle over its shorter side: a robot with a narrow gap got the depth of its hopper as its net's height */
+function netRound(length,width){return Math.max(.05,Math.min(length,width)/2-BALL_R);}
 function syncAutoValues(){const v=E.vals,C=E.src&&E.hopperRegion;if(!v)return;
   if(v.hopAuto&&C)Object.assign(v,{hopLength:r4(C.x1-C.x0),hopWidth:r4(C.y1-C.y0),hopCX:r4((C.x0+C.x1)/2),hopCY:r4((C.y0+C.y1)/2),hopFloor:r4(C.floor),hopTop:r4(C.top)});
   if(v.netAuto)Object.assign(v,autoNet(v));}
@@ -438,7 +440,7 @@ function defaults(){const T=E.draft&&!E.src?E.draft.profile:ROBOTS[BASE[kind()]]
     hubMin:r4(Math.max(0,(sh.hubMin||1)-hubGap())),hubMax:r4(Math.max(1,(sh.hubMax||8)-hubGap())),turretRate:T.turret?Math.round(T.turret.slew/DEG):570,closed,clear,
     hopLength:r4(length),hopWidth:r4(width),hopCX:r4(C?(C.x0+C.x1)/2:(H.x0+H.x1)/2),hopCY:r4(C?(C.y0+C.y1)/2:(H.y0+H.y1)/2),hopFloor:r4(floor),hopTop:r4(top),
     agitate:A.enabled!==false,agitDelay:A.delay??(kind()==='turret'?0:1.5),agitSpeed:A.speed??1,agitStroke:Math.round((A.stroke??(kind()==='turret'?(1-((T.push&&T.push.agitIn)||0.2)/((T.push&&T.push.ext)||0.305)):1))*100),agitPause:A.pause??0.05,agitRepeat:kind()==='turret'?!A.once:!!A.repeat,agitHopper:!!A.hopper,flopNet:!!T.flopperNet,
-    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C?(E.flopper?0.05:C.netHeight):T.netHeight||0.24,shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
+    netLength:Math.max(0.1,C?((O?O.x1-O.x0:length)+(netTravel())):(x1||0)-(x0||0)),netWidth:Math.max(0.1,O?O.y1-O.y0:C?width:(y1||0)-(y0||0)),netHeight:C&&E.flopper?0.05:Math.min(C?C.netHeight:!T.netPlain&&T.netHeight||0.24,netRound(C?(O?O.x1-O.x0:length)+netTravel():(x1||0)-(x0||0),O?O.y1-O.y0:C?width:(y1||0)-(y0||0))),shotX:r4(shotX),shotZ:r4(shotZ),shotWidth:r4(exit.width||laneWidth(T.dump&&T.dump.lanes)),shotY:r4(exit.y||0)};}
 // fuel side by side across a shooter of width w (one per 15 cm fuel diameter, 2 cm of squeeze allowed), and their centres
 function laneWidth(L){if(!L||!L.length)return 0.3;const sp=L.length>1?(L[L.length-1]-L[0])/(L.length-1):0.15;return L[L.length-1]-L[0]+sp;}
 function lanesFor(w,cy){const n=Math.max(1,Math.floor((w+0.02)/0.15)),sp=w/n;return Array.from({length:n},(_,i)=>r4((cy||0)+(i+0.5-n/2)*sp));}

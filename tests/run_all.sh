@@ -150,6 +150,9 @@ run tests/menu.mjs "$D"
 run tests/loader.mjs "$D"
 run tests/split.mjs "$D" 9995 blue
 run tests/netfill.mjs "$D" 5829
+run tests/netfill.mjs "$D" 9995
+run tests/netfill.mjs "$D" 5829 off
+run tests/netfill.mjs "$D" 9995 off
 run tests/netbar.mjs "$D"
 run tests/airfuel.mjs "$D"
 run tests/netshooter.mjs "$D"

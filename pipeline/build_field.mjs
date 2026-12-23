@@ -36,8 +36,9 @@ const DENSE_HARDWARE = /^REV-|Spur Gear|^42 Hinge Half|CIM Motor|Sensor Reflecto
 const HUB_VINYL = /^GE-26327-Vinyl: Hub Side Panel Vinyl/;
 const BATCH_ERROR = 0.001;
 
-function materialBucket(color, clear) {
-  const key = (clear ? 'poly' : 'c') + '_' + color.slice(0, 3).map(value => Math.round(value * 100)).join('_');
+// Tape is a batch of its own ('tape_...'): it lies on the carpet, and stays when a camera leaves a structure out of the picture.
+function materialBucket(color, clear, tape) {
+  const key = (clear ? 'poly' : tape ? 'tape' : 'c') + '_' + color.slice(0, 3).map(value => Math.round(value * 100)).join('_');
   if (!buckets.has(key)) {
     const mat = out.createMaterial(key)
       .setBaseColorFactor(clear ? [0.85, 0.9, 0.95, 0.18] : [...color.slice(0, 3), 1])
@@ -90,14 +91,14 @@ function bakePart(node, mesh, world, element, perimeter) {
 
   const clear = (perimeter && thickness < 0.008 && span > 0.25 && !SOLID.test(name)) || CLEAR.test(name);
   const matrix = mat4.multiply(mat4.create(), toThree, world);
-  if (tape) matrix[13] += 0.004;
+  if (tape) matrix[13] += 0.0027;   // on the carpet, under the lowest sheet metal (3.2 mm): at 4 mm it showed in patches through the tower's base plate
   // The vinyl is 0.25 mm thick and sits flush on the metal. Leave room for depth and GLB quantization.
   if (HUB_VINYL.test(name)) matrix[14] += Math.sign(center[1]) * 0.00065;
 
   const byMaterial = new Map();
   for (const primitive of mesh.listPrimitives()) {
     const color = primitive.getMaterial()?.getBaseColorFactor() ?? [0.7, 0.7, 0.7, 1];
-    const bucket = materialBucket(color, clear);
+    const bucket = materialBucket(color, clear, tape);
     if (!byMaterial.has(bucket)) byMaterial.set(bucket, []);
     byMaterial.get(bucket).push(copyPrimitive(primitive, bucket.mat, matrix));
   }

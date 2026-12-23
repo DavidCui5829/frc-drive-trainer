@@ -1,4 +1,4 @@
-// 9995 jamming: a full hopper (54 fuel fed in via hopAdd) shot standing still, spinning, turning slowly, driving and over
+// 9995 jamming: a full hopper (as much as it carries, fed in via hopAdd) shot standing still, spinning, turning slowly, driving and over
 // bumps, twice each (fill positions use a seeded random sequence). Every loaded fuel must fire, and the feed must never stall more than 2.5 s
 // while 5 or more fuel are inside.   node tests/jam9995.mjs <dist> [seed]
 import { chromium } from 'playwright';
@@ -32,12 +32,12 @@ const R=await page.evaluate(seed=>{closeMenu();paused=true;tick=0;simTime=0;simS
     // A moving robot can collect more field fuel. Verify every original fuel passes through the shooter.
     out[name]={filled:got,shots,unfired:loaded.size,left:RS.held,gapMax:+gapMax.toFixed(2),gap5:+gap5.toFixed(2),stuck:stuckAt&&(loaded.size||gap5>2.5)?stuckAt:null};};
   for(const tag of ['a','b']){
-  trial(tag+'_still',54);
-  trial(tag+'_drive',54,t=>({lx:0.4*Math.sin(t*1.5),ly:0.4*Math.cos(t*1.5),rx:0.3}));
-  trial(tag+'_spin',54,t=>({lx:0,ly:0,rx:0.8}));
-  trial(tag+'_spinslow',54,t=>({lx:0,ly:0,rx:0.4}));
-  trial(tag+'_bumpy',54,t=>({lx:0,ly:-0.6*Math.sign(Math.sin(t*1.2)),rx:0}));}
-  window.launchFuel=launch;window.__ap=null;return out;},seed);
+  trial(tag+'_still',RP.cap);
+  trial(tag+'_drive',RP.cap,t=>({lx:0.4*Math.sin(t*1.5),ly:0.4*Math.cos(t*1.5),rx:0.3}));
+  trial(tag+'_spin',RP.cap,t=>({lx:0,ly:0,rx:0.8}));
+  trial(tag+'_spinslow',RP.cap,t=>({lx:0,ly:0,rx:0.4}));
+  trial(tag+'_bumpy',RP.cap,t=>({lx:0,ly:-0.6*Math.sign(Math.sin(t*1.2)),rx:0}));}
+  window.launchFuel=launch;window.__ap=null;for(const v of Object.values(out))v.cap=RP.cap;return out;},seed);
 for(const [k,v] of Object.entries(R))console.log(k.padEnd(12),JSON.stringify(v));
-const ok=Object.values(R).every(v=>v.filled===54&&v.unfired===0&&v.gap5<=2.5)&&!errs.length;
+const ok=Object.values(R).every(v=>v.cap>=48&&v.filled===v.cap&&v.unfired===0&&v.gap5<=2.5)&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

@@ -469,7 +469,8 @@ catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
 and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
-plate, `netZone`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
+plate, `netZone`). `netHeight` says how far it gives (24 cm unless the robot has its own number): over 9995's gap of 30 cm that was more than a half circle, so it has its own since
+2026-12-23: the net rises 10 cm at most and the robot holds 49 fuel (it was 26 cm and 54). An import's suggested height is a half circle over its opening at most (`netRound`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
 (`hopCeil`), which adds capacity. The net is not a wall: driving under the trench bar (or the tower supports), the bar
 presses the fuel under it down (foam fuel squeezes up to 2 cm), and fuel it cannot press down because the pile under it
 is packed is squeezed out of the net and drops to the floor behind the robot (`netSqueezeOut`). The bar presses fuel in
@@ -494,7 +495,7 @@ resting on the slapdown back over its roller, so nothing stays between the net a
 command does not run the intake yet; autos run it only with the "Intake" command). The hopper floor runs back under the
 folded slapdown to the wall in front of the shooter (from the CAD). **9995 hopper:** the floor rollers carry fuel straight back,
 then the back wall carries it sideways to the turret feed at the corner beside the blue plate under the turret; the plate
-and the turret base over it are solid, so fuel only feeds along that path (about 12 fuel/s from a full 54-fuel hopper; feed 14/s, floor
+and the turret base over it are solid, so fuel only feeds along that path (about 12 fuel/s from a full 49-fuel hopper; feed 14/s, floor
 rollers 6 m/s). There is no unjam cycle: reversing the rollers when the feed came up empty cost more time than it saved
 with a full hopper (11.3 fuel/s with it, 12.9 without, same settings). **Aim hold (5829, RT with the stick idle):** once the
 robot has stopped, every wheel turns tangential and only rotates the robot: a defender's shove has to slide the treads
@@ -1036,9 +1037,10 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `trenchrt.mjs` | 5829 pressing shoot under / half under the trench: the roof blocks the hood and the robot does not move |
 | `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |
-| `jam9995.mjs` | 9995 jamming: a full hopper (54 fuel) shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
+| `netfill.mjs` | 5829's and 9995's hopper filled to the brim, with and without the net: the number on the robot card is what goes in (within 6), and the net rises no further than a net held at its rim can (half its gap; 9995: 36 % of it) |
+| `jam9995.mjs` | 9995 jamming: a full hopper shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
-| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 12 fuel/s shot from a full 54-fuel hopper (6 loads pooled: 11.4 to 13.0) |
+| `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 12 fuel/s shot from a full hopper (`RP.cap`: 49 with its net; 6 loads pooled: 11.4 to 13.0) |
 | `aimhold.mjs` | 5829 holding RT against a shove: wheels tangential, aim kept inside the shot tolerance, the stick lets go |
 | `pplib.mjs` | the PathPlannerLib port against the real Java library (points, trajectories, samples, both alliances) and its Python build (event timing); no browser |
 | `ppauto.mjs` | PathPlanner autos end to end: import, path tracking, event markers, never-ending commands, missing files, 5829's auto shot |

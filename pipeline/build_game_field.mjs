@@ -46,8 +46,8 @@ function rasterPart(V, idx, kind) {
 // ---- the visual field ----
 const out = new Document(), buffer = out.createBuffer(), scene = out.createScene('field'), buckets = new Map(), groups = new Map();
 const toThree = ([x, y, z]) => [-x, z, y];   /* CAD frame -> three.js scene (the page's frame for the 2026 field too) */
-function bucket(rgb, clear) {
-  const key = (clear ? 'poly' : 'c') + '_' + rgb.slice(0, 3).map(v => Math.round(v * 100)).join('_');
+function bucket(rgb, clear, tape) {   /* tape ('tape_...') lies on the carpet: it stays when a camera leaves a structure out of the picture */
+  const key = (clear ? 'poly' : tape ? 'tape' : 'c') + '_' + rgb.slice(0, 3).map(v => Math.round(v * 100)).join('_');
   if (!buckets.has(key)) {
     const mat = out.createMaterial(key).setBaseColorFactor(clear ? [0.85, 0.9, 0.95, 0.18] : [...rgb.slice(0, 3), 1]).setMetallicFactor(0).setRoughnessFactor(clear ? 0.1 : 0.7);
     if (clear) mat.setAlphaMode('BLEND').setDoubleSided(true);
@@ -93,7 +93,7 @@ for (const node of doc.getRoot().listNodes()) {
     if (what.collide) { rasterPart(V, idx, what.collide); rasterized++; }
     if (!what.visual || Math.hypot(...ext) < (what.minSize ?? 0.02)) { skipped++; continue; }
     const rgb = prim.getMaterial()?.getBaseColorFactor() ?? [0.7, 0.7, 0.7, 1];
-    const b = bucket(P.colour ? P.colour(name, rgb) : rgb, !!what.clear);
+    const b = bucket(P.colour ? P.colour(name, rgb) : rgb, !!what.clear, !!what.tape);
     if (what.group) {   /* a moving part: in its group's node, origin at the group's pivot, merged by colour there too */
       if (!groups.has(what.group)) { const g = out.createNode(what.group); const pv = P.pivot(what.group); g.setTranslation(toThree(pv)); scene.addChild(g); groups.set(what.group, { node: g, pivot: pv, buckets: new Map() }); }
       const G = groups.get(what.group);

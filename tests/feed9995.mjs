@@ -1,7 +1,7 @@
 // 9995 hopper flow (the routing drawn by the team): fuel runs straight back on the floor rollers, then along the back wall
 // to the turret feed at the corner beside the blue plate. The plate (sloped, under the turret) is solid: no fuel inside it,
 // and the turret only takes fuel from the back-wall corner, never from over or under the plate. Fire rate: fuel shot,
-// first to last shot, averages 12 per second from six full hoppers (54 fuel fed in via hopAdd, six loads pooled: 11.4 to 13.0).
+// first to last shot, averages 12 per second from six full hoppers (as much as it carries, fed in via hopAdd, six loads pooled: 11.4 to 13.0).
 // The default seed reproduces a rear-lane jam in the earlier build.   node tests/feed9995.mjs <dist> [seed] [phase]
 import { chromium } from 'playwright';
 const VENDOR = new URL('./vendor', import.meta.url).pathname;
@@ -22,16 +22,16 @@ const R=await page.evaluate(({seed,phase})=>{closeMenu();paused=true;tick=phase;
   const cases=[],rates=[];let worst=0,shotAll=0,loaded=0;
   for(let k=0;k<6;k++){P.x=2.5;P.y=4.0;P.th=0;P.vx=P.vy=P.w=0;resetMech();window.__ap=()=>{RS.want=false;RS.shoot=false;return {lx:0,ly:0,rx:0};};for(let i=0;i<2000;i++)__sim.step();hopClear();spawnBalls();rebuildBallMesh();
     {const pool=balls.filter(o=>o.st!=='held'&&o.st!=='hub'&&o.st!=='store');let added=0,q=0;window.__ap=()=>{RS.want=true;RS.shoot=false;return {lx:0,ly:0,rx:0};};run(1);
-     run(54/10+2.5,i=>{if(i%400===0&&added<54&&RS.held<RP.cap){const o=pool[q++];if(o&&hopAdd(o,(Math.random()-0.5)*0.3))added++;}});}
+     run(RP.cap/10+2.5,i=>{if(i%400===0&&added<RP.cap&&RS.held<RP.cap){const o=pool[q++];if(o&&hopAdd(o,(Math.random()-0.5)*0.3))added++;}});}
     const load=RS.held;loaded+=load;const t=[];let s0=GAME.shotsFired;window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};
     for(let i=0;i<4000*12;i++){__sim.step();while(GAME.shotsFired>s0){t.push(simTime);s0++;}if(i%40===0&&i>400)for(const o of RS.hb)worst=Math.max(worst,inPlate(o));}
     cases.push({load,shot:t.length,left:RS.held,why:RS.shot.why,ready:RS.shot.ready,feeding:RS.feeding,rollers:RS.rollersOn,phase:tick%80,lane:RS.laneT?.slice(),feedQ:RS.feedQ.length,intakeQ:RS.intakeQ.length,pos:[P.x,P.y,P.th],push:RS.push,agit:RS.agit,balls:RS.held?RS.hb.map(o=>[o.hx,o.hy,o.hz,o.hvx,o.hvy,o.hvz]):[]});shotAll+=t.length;rates.push([t.length-1,t[t.length-1]-t[0]]);}
   window.hopPickFeed=orig;window.__ap=null;
   const n=rates.reduce((a,r)=>a+r[0],0),T=rates.reduce((a,r)=>a+r[1],0);
-  return {cases,loaded,shot:shotAll,bps:+(n/T).toFixed(2),each:rates.map(r=>+(r[0]/r[1]).toFixed(2)),plateCm:+(worst*100).toFixed(1),
+  return {cap:RP.cap,cases,loaded,shot:shotAll,bps:+(n/T).toFixed(2),each:rates.map(r=>+(r[0]/r[1]).toFixed(2)),plateCm:+(worst*100).toFixed(1),
     fedX:[Math.min(...fed.map(f=>f[0])),Math.max(...fed.map(f=>f[0]))].map(v=>+v.toFixed(3)),fedY:[Math.min(...fed.map(f=>f[1])),Math.max(...fed.map(f=>f[1]))].map(v=>+v.toFixed(3)),
     fedOffPath:fed.filter(f=>f[0]>H.x0+BALL_R+0.035||f[1]>f[0]+Rp.c-BALL_R*Math.SQRT2+0.01).length,backWall:H.x0+BALL_R};},{seed,phase});
 console.log(JSON.stringify({seed,phase,...R}));
-// every fuel shot (none lost), none sinks more than 1.5 cm into the plate, all fed from the back-wall corner, 12 per second
-const ok=R.shot===R.loaded&&R.plateCm<=1.5&&R.fedOffPath===0&&R.loaded===6*54&&R.bps>=11.4&&R.bps<=13.0&&!errs.length;
+// every fuel shot (none lost or left; a loose one that rolls in is shot too), none sinks more than 1.5 cm into the plate, all fed from the back-wall corner, 12 per second
+const ok=R.shot>=R.loaded&&R.shot<=R.loaded+3&&R.cases.every(c=>c.left===0)&&R.plateCm<=1.5&&R.fedOffPath===0&&R.cap>=48&&R.loaded===6*R.cap&&R.bps>=11.4&&R.bps<=13.0&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

@@ -19,7 +19,7 @@ export default {
   part(name, box) {
     const el = name.split(' / ')[0], part = name.split(' / ').slice(1).join(' / ');
     if (el === 'Scoring Table' || el === 'FE-2023-01') return {};   /* off the field; the carpet is the sim's own */
-    if (/tape/i.test(el)) return { visual: true, minSize: 0 };   /* tape: drawn, nothing to hit */
+    if (/tape/i.test(el)) return { visual: true, tape: true, minSize: 0 };   /* tape: drawn, nothing to hit */
     if (el === 'GE-23700' || el === 'GE-23701') return { piece: el === 'GE-23700' ? 'cone' : 'cube' };   /* staged pieces: the game makes them */
     if (/^gamePieceStagingLayout/.test(el)) return { visual: true, error: 0.015 };   /* the human players' pieces behind the wall */
     const tag = /Tag(\d+)-Vinyl/.exec(part);

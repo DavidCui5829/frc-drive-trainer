@@ -40,7 +40,7 @@ Games; the 2026 field came from Onshape as GLB). Keep a note of the source (URL,
    `node --max-old-space-size=8000 pipeline/step_to_glb.mjs <field.step> <field.glb>`.
 2. Write `pipeline/fields/<id>.mjs` (copy `fields/cu23.mjs`): `toCad` (CAD axes to the sim's CAD frame), and `part(name)`
    for each part: drawn or not, see-through, what robots meet (`collide: 'solid'` or `'bump'` for drivable terrain, or
-   nothing for tape and game pieces), a moving group (`group`, with its `pivot`), an AprilTag (`tag: id`), a game-piece
+   nothing for tape and game pieces; `tape: true` for tape, which stays in the picture when a camera leaves a structure out), a moving group (`group`, with its `pivot`), an AprilTag (`tag: id`), a game-piece
    spot (`piece`).
 3. `node pipeline/build_game_field.mjs pipeline/fields/<id>.mjs <field.glb> /tmp/<id>` then
    `python3 pipeline/make_fieldmap.py /tmp/<id>/grid assets/<id>_fieldmap.png assets/<id>_fieldtop.png`, and copy

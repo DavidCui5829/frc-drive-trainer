@@ -5,9 +5,18 @@
 > `drawTag`); the 2023 substations' tags (both faces of a plate have a sticker, the builder kept the hidden one).
 >
 > Cause of the crushed openings: ordinary parts are simplified within 20 mm (2023: 10-15 mm), and a plate's outline and openings are where the simplifier spends that. `pipeline/plates.mjs` now makes every flat plate again from its
-> own outline (both builders use it), which costs fewer triangles than a simplified plate. Only plates with ONE outline: pieces of a face the CAD has cut up (the bumps' skins) would show a crack along every seam. 2026: 104,229
-> triangles (was 101,208; budget 105,000), 416,468 bytes (was 420,836). 2023: 119,720 (was 121,216), 391,780 bytes (was 395,272), its 200 screws are no longer drawn. The collision maps come from the raw CAD and are bit for bit the same.
+> own outline (both builders use it), which costs fewer triangles than a simplified plate. Only plates with ONE outline: pieces of a face the CAD has cut up (the bumps' skins) would show a crack along every seam. 2026: 103,739
+> triangles (was 101,208; budget 105,000), 418,868 bytes (was 420,836). 2023: 119,720 (was 121,216), 394,468 bytes (was 395,272), its 200 screws are no longer drawn. The collision maps come from the raw CAD and are bit for bit the same.
 > `tests/fieldshape.test.mjs` (2026: 208 plates; 2023 by hand with the raw CAD: 428; the models before fail it on 11 and 36 kinds of plate) and `tests/apriltags.mjs` (reads all 40 tags back from pictures) keep it so.
+>
+> Tape is a batch of its own in both models (`tape_…`; `tape: true` in a game's field profile). `prepField` marks it with `onFloor()`: what lies on the carpet is never left out of a chase picture, so everything else of a
+> hidden structure can go down to 1 mm (`cutBoxes`, `rbCut`). Before, the lowest 6 mm of everything stayed for the tape's sake: white scraps of sheet metal where a trench's leg had been. Tape lies 2.7 mm over the carpet (was 4),
+> under the lowest sheet metal, so it no longer shows in patches through the tower's base plate (at 0.6 mm accuracy that plate would be flat too, but costs 2,000 triangles more than the budget has).
+>
+> **9995's net (the owner: "9995 net stretches too far").** Every robot without its own number got a net that gives 24 cm (`NET.h`, to the centre of the fuel; its surface is 7.5 cm higher). Over 5829's 64 cm opening that is a
+> dome, over the 30 cm gap 9995 has it was taller than a half circle: up to 26 cm in play. 9995 now has its own `netHeight` (2.5 cm: 10 cm at the surface), which takes it from 54 fuel to 48-49; the same scripted drive
+> scores 122 instead of 129. An import's suggested height is a half circle over its opening at most (`netRound` in `robot_editor.js`); saved robots keep their number, and 6995, 9128 and 2910 hold what they held. The numbers on
+> 5829's and 9995's cards were from October (56/32 and 78/46): now 60/37 and 48/43, what `tests/netfill.mjs` gets in, and that test compares them.
 >
 > Seen and left: the banners on the hall's walls are made up (only with the arena option, which is off by default); no A-stop button is drawn; the drivers' sign also says "Ready" during a match.
 

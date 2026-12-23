@@ -1194,7 +1194,7 @@ const netPlain=()=>!!RP.netPlain&&!(RP._draft||RP._community||RP._room);
 /* how far fuel stuffed into the hopper can push the net up above the rim. At rest the net lies flat on the rim (it is drawn over
    the fuel), never above the robot; stuffed, it bulges like a real cargo net: that is what lets a robot hold 100+ (6995 held 66
    with the net held flat at the rim of a robot whose rim is its top) */
-function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.05,0.6);}
+function netHeight(){return clamp(Number.isFinite(RP.netHeight)?RP.netHeight:NET.h,0.02,0.6);}   // to the centre of the fuel under it
 /* hopper net: a loose cargo net stretched across the open top of the hopper, pinned at the rim. Fuel stacked above the
    walls pushes it up into a dome; that is what lets the robot carry more, and what makes it too tall for the trench. */
 // the hopper net: on unless turned off in Settings, or the robot's hopper is closed on top (P.noNet: nothing to net)
@@ -5411,7 +5411,7 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
  if(CADF&&window.CARPET&&(window.ASSETS||{}).carpet){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
    TL.load((window.ASSETS||{}).carpet,t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
    if((window.ASSETS||{}).carpet_n)TL.load((window.ASSETS||{}).carpet_n,t=>{CARPET.material.normalMap=rep(t);CARPET.material.normalScale.set(0.7,0.7);CARPET.material.needsUpdate=true;});}
-function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,new THREE.MeshStandardMaterial({color,roughness:0.6}),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
+function tape(x0,y0,x1,y1,w,color){const g=new THREE.PlaneGeometry(Math.hypot(x1-x0,y1-y0),w).rotateX(-Math.PI/2);addMesh(g,onFloor(new THREE.MeshStandardMaterial({color,roughness:0.6})),fp((x0+x1)/2,(y0+y1)/2,0.003),Math.atan2(y1-y0,x1-x0),null,false,true);}
 // Visual centerline on both fields; tape never participates in collision or scoring.
 tape(L/2,0.02,L/2,W-0.02,0.05,0xf4f4f4);
 if(FM==='practice'){tape(5.9,0.02,5.9,W-0.02,0.05,0x2a5bd7);tape(L-5.9,0.02,L-5.9,W-0.02,0.05,0xd6323c);
@@ -5449,7 +5449,7 @@ function buildDS(side){
     const p2=p.clone();p2.position.copy(fp(x+out*0.02,y,0.75));p2.rotation.y=side==='blue'?-Math.PI/2:Math.PI/2;g.add(p2);
   }
   // driver area floor + back
-  addMesh(new THREE.PlaneGeometry(3,y1-y0+2).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.9}),fp(x+out*1.5,W/2,0.002),0,g,false,true);
+  addMesh(new THREE.PlaneGeometry(3,y1-y0+2).rotateX(-Math.PI/2),onFloor(new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.9})),fp(x+out*1.5,W/2,0.002),0,g,false,true);
   // laptop + controller on the shelf at each station
   for(let i=0;i<3;i++){const y=y0+stW*(i+0.5);
     const base=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.015,0.33),M.black);base.position.copy(fp(x+out*0.2,y+0.62*(side==='blue'?1:-1),0.945));g.add(base);
@@ -5794,9 +5794,9 @@ const CUT_MAX=8,CUT={names:new Set(),wallB:{value:-1e9},wallR:{value:1e9},on:{va
    past the glass (what stands against a wall keeps all but its last 5 cm), and over wallClear, where nothing stands against it, with
    its screens and team signs */
 function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const B=GM?GM.cut?GM.cut().slice():[]:practiceCut(),clear=GM&&GM.wallClear||1.4;
-  for(const [x,z] of [[0.045,0.006],[0.14,clear]])B.push([-1.8,x,-0.4,W+0.4,z,3.2,'W-blue'],[L-x,L+1.8,-0.4,W+0.4,z,3.2,'W-red']);return cutBoxes.v=B;}
+  for(const [x,z] of [[0.045,0.001],[0.14,clear]])B.push([-1.8,x,-0.4,W+0.4,z,3.2,'W-blue'],[L-x,L+1.8,-0.4,W+0.4,z,3.2,'W-red']);return cutBoxes.v=B;}
 /* the plain practice field's own: the two hexagonal goals, the truss in the middle, the tunnels along the sides */
-function practiceCut(){const lo=0.006,r=HEX_R*1.25,B=HUBS.map(h=>[h.x-r,h.x+r,h.y-r,h.y+r,lo,1.85,'goal-'+h.alliance]);
+function practiceCut(){const lo=0.001,r=HEX_R*1.25,B=HUBS.map(h=>[h.x-r,h.x+r,h.y-r,h.y+r,lo,1.85,'goal-'+h.alliance]);
   B.push([L/2-0.9,L/2+1.55,W/2-1.4,W/2+1.4,lo,2.05,'truss'],[TRENCH.x0-0.05,TRENCH.x1+0.05,0.06,TRENCH.gap+TRENCH.t+0.05,lo,0.66,'tunnelR'],[TRENCH.x0-0.05,TRENCH.x1+0.05,W-TRENCH.gap-TRENCH.t-0.05,W-0.06,lo,0.66,'tunnelL']);return B;}
 /* fuel behind an alliance wall that is left out of the picture (in the outpost) goes with it, and its shadow */
 function fuelDepth(){if(!fuelDepth.m){const m=fuelDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
@@ -5822,7 +5822,10 @@ function chaseCut(c,p,noWalls){cutNone();if(S.seeThru==='off')return;const names
     CUT.a.value[n].set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value[n].set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));n++;}
   CUT.n.value=n;CUT.on.value=n?1:0;if(names.has('W-blue'))CUT.wallB.value=-L/2;if(names.has('W-red'))CUT.wallR.value=L/2;}
 const CUT_DONE=new WeakSet();
-function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
+/* what lies on the carpet (tape, the carpet's light) stays in the picture; everything else of a structure left out of it goes, down to 1 mm. Until 2026-12-23 the lowest 6 mm of everything
+   stayed, for the tape's sake: white scraps of sheet metal on the carpet where a trench's leg had been */
+function onFloor(m){m.userData.onFloor=true;return m;}
+function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||m.userData.onFloor||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;
   m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uCutOn=CUT.on;sh.uniforms.uCutN=CUT.n;sh.uniforms.uCutA=CUT.a;sh.uniforms.uCutB=CUT.b;sh.uniforms.uCutR=CUT.r;
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
@@ -5881,7 +5884,7 @@ function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FI
   const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
   m.userData.env=m.envMap||fieldEnv();m.envMap=pbrOn()?m.userData.env:null;m.needsUpdate=true;}}
 function prepField(root){
-  root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;o.castShadow=true;o.receiveShadow=true;const c=m.color;
+  const floor=[];root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;if(/^tape_/.test(m.name))floor.push(o);o.castShadow=true;o.receiveShadow=true;const c=m.color;
     /* polycarbonate: front faces only, flat shaded (2026-12-17). Each CAD plate is a thin solid, so both sides of it already
        face out; drawn double sided every plate was four layers deep, and its smoothed corner normals shaded each face's two
        triangles differently: grey slabs with light and dark wedges across the stands seen through the driver station */
@@ -5889,7 +5892,7 @@ function prepField(root){
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
-  linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);cutMaterial(o.material);}});if(window.CARPET)fieldPBR(CARPET);}   // the carpet too, as it was
+  for(const o of floor)onFloor(o.material);linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);cutMaterial(o.material);}});if(window.CARPET)fieldPBR(CARPET);}   // the carpet too, as it was
 function loadFieldModel(){if(!CADF)return;
   loadGLB(GM.field.model,g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);if(GM.fieldLoaded)GM.fieldLoaded(FIELD3D);},()=>ldFailed('The field'));}
 /* something the game cannot be played properly without did not arrive, after every retry: say so on the loading screen (and stop waiting for it) */
@@ -7189,9 +7192,9 @@ const RINFO={};   /* menu cards of the robots: the game's (registerGame info), t
 const ROSTER=Object.keys(GR.robots);Object.assign(RINFO,GR.info);   /* the game's own robots; a game that takes imports adds them next */
 if(GR.imports&&window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:GR.defaultRobot;
-// spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs)
+// spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs; capacity: netfill.mjs, which compares it with what goes in)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
-  const capN={'5829':net?56:32,'9995':net?78:46}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
+  const capN={'5829':net?60:37,'9995':net?48:43}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   const D=P.drive?dtBuild(P.drive):dtOf(null),sp=D.vmax,acc=dtAccel(D,P.mass)*3.2808,spin=dtSpin(P,D)/TAU;
   return [['Speed',(sp*3.2808).toFixed(1)+' ft/s',sp/6],['Acceleration','~'+Math.round(acc)+' ft/s²',acc/30],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',spin.toFixed(2)+' rot/s',spin/2.5]];}

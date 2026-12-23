@@ -23,7 +23,9 @@ const RB_ROBOTS={
       // the turret base over the back of that corner (its CAD bounds): fuel on the plate cannot sit under it
       blocks:[{x0:-1,x1:0.035,y0:0.03,y1:1,z0:0.36,z1:2}]},
     // net: only the open top gap between the fixed top cover (ends x 0.31) and the intake's top plate (starts x 0.075 + pushout)
-    netZone:{x0:0.31,x1:0.31,slide:0.305,rest:0.548},netPlain:true,
+    // a net over a 30 cm gap: it bows up 10 cm at most (a cord a quarter longer than the gap; measured to the fuel's centre, 7.5 cm less). With the general 24 cm it stood 26 cm
+    // over the hopper in a match, more than a half circle (owner, 2026-12-23), and the robot carried 54 fuel instead of 49
+    netZone:{x0:0.31,x1:0.31,slide:0.305,rest:0.548},netPlain:true,netHeight:0.025,
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824,agitIn:0.20},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
@@ -285,7 +287,7 @@ function launchOutOfZone(b){const c=Math.cos(b.th),s=Math.sin(b.th);for(const [l
 const DSP={dash:{}};const SHELF_Z=0.893,SHELF_X0=0.03,SHELF_X1=0.334;
 /* alliance colour spill on the carpet (cheap stand-in for coloured bounce light) */
 function addSpill(){const tex=canvasTex(128,128,(g,w,h)=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h);});
-  const mk=(x,y,sx,sy,col,op)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(sx,sy).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:tex,color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.copy(fp(x,y,0.004));scene.add(m);};
+  const mk=(x,y,sx,sy,col,op)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(sx,sy).rotateX(-Math.PI/2),onFloor(new THREE.MeshBasicMaterial({map:tex,color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false})));m.position.copy(fp(x,y,0.004));scene.add(m);};
   for(const h of FL.hubs){mk(h.x,h.y,4.2,4.2,ALLI[h.alliance],0.16);}
   for(const [x,col] of [[0.6,ALLI.blue],[L-0.6,ALLI.red]])mk(x,W/2,2.4,W*1.1,col,0.12);
   for(const al of ['blue','red'])for(const by of FL.bumpY){const xm=(FL.bumpX[0]+FL.bumpX[1])/2,ym=(by[0]+by[1])/2;const p=al==='blue'?[xm,ym]:fieldMirror(xm,ym);mk(p[0],p[1],2.0,3.0,ALLI[al],0.10);}}
@@ -507,7 +509,7 @@ function rbBuildField(){buildHubLights();buildHubGraphics();buildDSRebuilt();FUE
 
 /* what a camera may leave out of the picture when it hides the robot (the core's chaseCut; the alliance walls are the core's): each structure
    whole, as boxes of one name */
-function rbCut(){const e=0.05,lo=0.006,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpost,dp=FL.depot;
+function rbCut(){const e=0.05,lo=0.001,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpost,dp=FL.depot;
   for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,box=(a,b,w,z0,z1)=>{const p=h.x+n*a,q=h.x+n*b;B.push([Math.min(p,q),Math.max(p,q),h.y-w,h.y+w,z0,z1,'hub-'+h.alliance]);};
     box(-FL.hubHalf-e,0.92,FL.hubHalf+e,lo,3.2);box(-e,0.92,0.79,1.2,3.2);}   /* the hub; its net and the posts beside it (0.87 m out on the neutral side, 0.745 m to the sides, 3.06 m up) */
   for(const b of [[tw.x0-e,tw.x1+e,tw.y0-e,tw.y1+e,lo,2.8,'tower'],[T[0]-e,T[1]+e,-0.25,FL.lane+0.32,lo,1.4,'trenchR'],[T[0]-e,T[1]+e,W-FL.lane-0.32,W+0.25,lo,1.4,'trenchL'],   /* the trenches with their feet beside the bumps */
