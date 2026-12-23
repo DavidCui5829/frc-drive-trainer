@@ -30,10 +30,13 @@ const R=await page.evaluate(async()=>{const P=player,out={};camMode='chase';camV
   out.open=see(2.5,1.4);out.behindHub=see(6.2,W/2);out.pastHub=see(7.4,W/2);
   // moving between them, the camera offset never changes (no easing in or out)
   const offs=[];for(const x of [2.5,4.0,5.5,6.2,6.8,7.4,8.0,6.2,2.5]){P.x=x;P.y=W/2;updateCamera(1/60);const c=cam();offs.push(+(P.x-c.x).toFixed(3),+c.z.toFixed(3));}
-  out.offsets=[...new Set(offs)];return out;});
+  out.offsets=[...new Set(offs)];
+  /* a hidden structure goes down to the floor (its flanges lie on it: until 2026-12-23 white scraps and pale wedges stayed on the carpet), and no floor goes with it (the hall's showed black) */
+  const floors=[],bx=new THREE.Box3();scene.updateMatrixWorld(true);scene.traverse(m=>{if(!m.isMesh||m.isInstancedMesh)return;for(let q=m;q;q=q.parent)if(q===playerMesh||q===defenderMesh||q===drillGroup||q===gateGroup||q===ghost)return;bx.setFromObject(m);if(bx.max.y<.005&&bx.max.x-bx.min.x>1)floors.push([].concat(m.material).every(x=>x.userData.onFloor));});
+  out.floors={all:floors.length,kept:floors.filter(Boolean).length,down:cutBoxes().filter(b=>b[4]<1).every(b=>b[4]<0)};return out;});
 await page.waitForTimeout(1500);await page.evaluate(()=>{player.x=6.2;player.y=W/2;});await page.waitForTimeout(1000);await page.screenshot({path:new URL('../dist/ux/1366x768_chase_hub.png',import.meta.url).pathname});
 console.log(JSON.stringify(R));
 const fixed=['open','behindHub','pastHub'].every(k=>R[k].back===3&&R[k].z===2.7)&&R.offsets.join()==='3,2.7';
 const wall=R.atWall.camX>=-0.61&&R.atWall.z>2.7&&R.atWall.back>0.5;
-const ok=fixed&&wall&&R.behindHub.blocked&&!R.open.blocked&&R.behindHub.cutVsBare<0.6*R.behindHub.solidVsBare&&R.pastHub.cutVsBare<0.6*R.pastHub.solidVsBare&&R.open.cutVsBare===R.open.solidVsBare&&!errs.length;
+const ok=fixed&&wall&&R.behindHub.blocked&&!R.open.blocked&&R.behindHub.cutVsBare<0.6*R.behindHub.solidVsBare&&R.pastHub.cutVsBare<0.6*R.pastHub.solidVsBare&&R.open.cutVsBare===R.open.solidVsBare&&R.floors.all>=6&&R.floors.kept===R.floors.all&&R.floors.down&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

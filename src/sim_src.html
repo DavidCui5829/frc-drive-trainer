@@ -5390,7 +5390,7 @@ function addMesh(geo,mat,pos,rotY,parent,cast=true,recv=true){const m=new THREE.
 function segBox(p,q,h,t,mat,base,parent){const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy);return addMesh(new THREE.BoxGeometry(l,h,t),mat,fp((p[0]+q[0])/2,(p[1]+q[1])/2,(base||0)+h/2),Math.atan2(dy,dx),parent);}
 
 /* floor, carpet, tape */
-addMesh(new THREE.PlaneGeometry(90,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x2b2f33,roughness:0.95}),new THREE.Vector3(0,-0.005,0),0,null,false,true);
+addMesh(new THREE.PlaneGeometry(90,60).rotateX(-Math.PI/2),onFloor(new THREE.MeshStandardMaterial({color:0x2b2f33,roughness:0.95})),new THREE.Vector3(0,-0.005,0),0,null,false,true);
 const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');const X=x=>x/L*1024,Y=y=>(1-y/W)*512;
  g.fillStyle='#fff';g.fillRect(0,0,1024,512);
  for(let i=0;i<45;i++){const x=rnd()*1024,y=rnd()*512,r=40+rnd()*130;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,`rgba(0,0,0,${0.04+rnd()*0.06})`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}
@@ -5406,7 +5406,7 @@ const carpetAO=(()=>{const c=document.createElement('canvas');c.width=1024;c.hei
  const uv=g.attributes.uv;for(let i=0;i<uv.count;i++){uv.setXY(i,(uv.getX(i)+L/2)/L,(uv.getY(i)+W/2)/W);}
  g.setAttribute('uv2',uv.clone());
  const gc=CADF?grittyCarpet():null;
- window.CARPET=addMesh(g,new THREE.MeshStandardMaterial(gc?{map:gc.map,normalMap:gc.normalMap,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1}),new THREE.Vector3(0,0,0),0,null,false,true);}
+ window.CARPET=addMesh(g,onFloor(new THREE.MeshStandardMaterial(gc?{map:gc.map,normalMap:gc.normalMap,normalScale:new THREE.Vector2(0.55,0.55),roughness:0.96,aoMap:carpetAO,aoMapIntensity:0}:{map:carpetTex,roughness:1,aoMap:carpetAO,aoMapIntensity:1})),new THREE.Vector3(0,0,0),0,null,false,true);}
  // photo carpet (grey loop pile, ~16 cm tile) replaces the procedural grit once it has loaded
  if(CADF&&window.CARPET&&(window.ASSETS||{}).carpet){const TL=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(L/0.16,W/0.16);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;};
    TL.load((window.ASSETS||{}).carpet,t=>{t.encoding=THREE.sRGBEncoding;CARPET.material.map=rep(t);CARPET.material.needsUpdate=true;});
@@ -5794,9 +5794,9 @@ const CUT_MAX=8,CUT={names:new Set(),wallB:{value:-1e9},wallR:{value:1e9},on:{va
    past the glass (what stands against a wall keeps all but its last 5 cm), and over wallClear, where nothing stands against it, with
    its screens and team signs */
 function cutBoxes(){if(cutBoxes.v)return cutBoxes.v;const B=GM?GM.cut?GM.cut().slice():[]:practiceCut(),clear=GM&&GM.wallClear||1.4;
-  for(const [x,z] of [[0.045,0.001],[0.14,clear]])B.push([-1.8,x,-0.4,W+0.4,z,3.2,'W-blue'],[L-x,L+1.8,-0.4,W+0.4,z,3.2,'W-red']);return cutBoxes.v=B;}
+  for(const [x,z] of [[0.045,-0.02],[0.14,clear]])B.push([-1.8,x,-0.4,W+0.4,z,3.2,'W-blue'],[L-x,L+1.8,-0.4,W+0.4,z,3.2,'W-red']);return cutBoxes.v=B;}
 /* the plain practice field's own: the two hexagonal goals, the truss in the middle, the tunnels along the sides */
-function practiceCut(){const lo=0.001,r=HEX_R*1.25,B=HUBS.map(h=>[h.x-r,h.x+r,h.y-r,h.y+r,lo,1.85,'goal-'+h.alliance]);
+function practiceCut(){const lo=-0.02,r=HEX_R*1.25,B=HUBS.map(h=>[h.x-r,h.x+r,h.y-r,h.y+r,lo,1.85,'goal-'+h.alliance]);
   B.push([L/2-0.9,L/2+1.55,W/2-1.4,W/2+1.4,lo,2.05,'truss'],[TRENCH.x0-0.05,TRENCH.x1+0.05,0.06,TRENCH.gap+TRENCH.t+0.05,lo,0.66,'tunnelR'],[TRENCH.x0-0.05,TRENCH.x1+0.05,W-TRENCH.gap-TRENCH.t-0.05,W-0.06,lo,0.66,'tunnelL']);return B;}
 /* fuel behind an alliance wall that is left out of the picture (in the outpost) goes with it, and its shadow */
 function fuelDepth(){if(!fuelDepth.m){const m=fuelDepth.m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
@@ -5804,8 +5804,8 @@ function fuelDepth(){if(!fuelDepth.m){const m=fuelDepth.m=new THREE.MeshDepthMat
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vFuelX;').replace('#include <project_vertex>','#include <project_vertex>\nvFuelX=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).x;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFuelX;uniform float uWallB;uniform float uWallR;').replace(/void main\(\)\s*\{/,'void main() {\n if(vFuelX<uWallB||vFuelX>uWallR)discard;');};}return fuelDepth.m;}
 // camera c to robot p (field x, y, height): the structures the sight line passes through are left out of the picture
-// everything on and around the field can be left out for the chase camera (cutMaterial), except the robots and the fuel
-function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,fuelNear,fuelFar,ghost]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
+// everything on and around the field can be left out for the chase camera (cutMaterial), except the robots, the fuel and the marks of a drill
+function cutSweep(){if(!window.__cutReady)return;const skip=new Set([playerMesh,defenderMesh,ballMesh,fuelNear,fuelFar,ghost,drillGroup,gateGroup]);if(SPLIT)for(const c of SPLIT.c)skip.add(c.mesh);
   for(const ch of scene.children){if(skip.has(ch)||ch.isCamera||ch.isLight)continue;ch.traverse(o=>{if(!o.isMesh||!o.material)return;cutMaterial(o.material);
     // its shadow goes with it (not for cut-out textures such as nets, whose shadows need their own alpha)
     const ms=Array.isArray(o.material)?o.material:[o.material];if(!o.customDepthMaterial&&o.castShadow&&!ms.some(m=>m.alphaTest>0||m.map&&m.transparent))o.customDepthMaterial=cutDepth();});}}
@@ -5822,7 +5822,7 @@ function chaseCut(c,p,noWalls){cutNone();if(S.seeThru==='off')return;const names
     CUT.a.value[n].set(Math.min(a.x,z.x),Math.min(a.y,z.y),Math.min(a.z,z.z));CUT.b.value[n].set(Math.max(a.x,z.x),Math.max(a.y,z.y),Math.max(a.z,z.z));n++;}
   CUT.n.value=n;CUT.on.value=n?1:0;if(names.has('W-blue'))CUT.wallB.value=-L/2;if(names.has('W-red'))CUT.wallR.value=L/2;}
 const CUT_DONE=new WeakSet();
-/* what lies on the carpet (tape, the carpet's light) stays in the picture; everything else of a structure left out of it goes, down to 1 mm. Until 2026-12-23 the lowest 6 mm of everything
+/* the carpet and what lies on it (tape, its light) stay in the picture; everything else of a structure left out of it goes, down to the floor (its flanges lie on it). Until 2026-12-23 the lowest 6 mm of everything
    stayed, for the tape's sake: white scraps of sheet metal on the carpet where a trench's leg had been */
 function onFloor(m){m.userData.onFloor=true;return m;}
 function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!m||m.userData.onFloor||CUT_DONE.has(m))return;CUT_DONE.add(m);const prev=m.onBeforeCompile;

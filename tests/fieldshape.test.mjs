@@ -16,7 +16,9 @@ const [ours,list,profile,raw]=process.argv.slice(2),drawn={},cad={},plates=[];
 const partIn=(F,name,clearIf,rgb,plate,tape)=>{const b0=[9e9,9e9,9e9],b1=[-9e9,-9e9,-9e9];for(let i=0;i<F.length;i++){b0[i%3]=Math.min(b0[i%3],F[i]);b1[i%3]=Math.max(b1[i%3],F[i]);}
   const e=b1.map((w,k)=>w-b0[k]).sort((a,b)=>a-b),clear=clearIf(e),key=(clear?'poly':tape?'tape':'c')+'_'+rgb.slice(0,3).map(w=>Math.round(w*100)).join('_'),s=cad[key]??=store();for(let i=0;i<F.length;i+=9)put(s,F.slice(i,i+9));
   if(!plate||Math.hypot(...e)<.09||/Vinyl/.test(name))return;const N=plateNormal(F);if(N)plates.push({name:name.replace(/^GE-\d+(-\d+)?: /,''),key,clear,F,N,b0,b1});};
-for(const n of (await io.read(ours||new URL('../assets/field_m.glb',import.meta.url).pathname)).getRoot().listNodes()){const me=n.getMesh();if(me)for(const p of me.listPrimitives()){const F=read([p],n.getWorldMatrix(),true),s=drawn[p.getMaterial().getName()]??=store();for(let i=0;i<F.length;i+=9)put(s,F.slice(i,i+9));}}
+/* the sixteen plates that close the bumps' open ends, 2 mm from the trenches' skirts and inside the hubs (closeBumpEnd in build_field.mjs): on purpose, not in the CAD */
+let ends=0;const bumpEnd=t=>[2.4485,.6475].some(y=>[1,4,7].every(k=>Math.abs(Math.abs(t[k])-y)<.0004));
+for(const n of (await io.read(ours||new URL('../assets/field_m.glb',import.meta.url).pathname)).getRoot().listNodes()){const me=n.getMesh();if(me)for(const p of me.listPrimitives()){const F=read([p],n.getWorldMatrix(),true),s=drawn[p.getMaterial().getName()]??=store();for(let i=0;i<F.length;i+=9){const t=F.slice(i,i+9);if(!profile&&bumpEnd(t))ends++;else put(s,t);}}}
 const colour=me=>me.listPrimitives()[0].getMaterial()?.getBaseColorFactor()??[.7,.7,.7];
 if(profile){const P=(await import(new URL(profile,'file://'+process.cwd()+'/').href)).default;
   for(const node of (await io.read(raw)).getRoot().listNodes()){const me=node.getMesh(),name=node.getName();if(!me)continue;const w=node.getWorldMatrix();
@@ -39,5 +41,6 @@ const kinds=new Map();for(const p of plates){const {F,N:n}=p;let u=cross(Math.ab
   const k=p.name+'|'+p.key,e=kinds.get(k)||{...p,n:0,miss:0,more:0,size:[hi[0]-lo[0],hi[1]-lo[1]]};e.n++;e.miss=Math.max(e.miss,thick(miss,NU,NV));e.more=Math.max(e.more,thick(more,NU,NV));kinds.set(k,e);}
 const L=[...kinds.values()].sort((a,b)=>Math.max(b.miss,b.more)-Math.max(a.miss,a.more)),bad=L.filter(e=>e.miss>5||e.more>5);
 for(const e of list?L.slice(0,24):bad)console.log((e.n+'x').padStart(5)+' '+e.name.slice(0,40).padEnd(41)+(e.clear?'clear ':'      ')+e.size.map(w=>(w*100).toFixed(0)).join(' x ').padStart(9)+' cm: missing '+e.miss.toFixed(1)+' cm2, too much '+e.more.toFixed(1)+' cm2');
+if(!profile&&ends!==16){console.log('FAIL '+ends+' plates close the bumps\' ends, not 16');process.exit(1);}
 if(plates.length<(profile?1:200)){console.log('FAIL only '+plates.length+' plates read');process.exit(1);}
 console.log(bad.length?'FAIL '+bad.length+' of '+kinds.size+' kinds of plate do not have their shape':'PASS all '+plates.length+' flat plates ('+kinds.size+' kinds) have the outline and openings of FIRST\'s CAD');process.exit(bad.length?1:0);

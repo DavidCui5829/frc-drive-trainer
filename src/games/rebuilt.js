@@ -405,7 +405,7 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
     cyl(0.009,0.016,blk,-0.014,0.026,0.018,g);cyl(0.009,0.016,blk,0.012,-0.012,0.018,g);
     [[0x2ecc40,0.0,-0.034],[0xe03030,-0.012,-0.046],[0x2f6bff,-0.012,-0.022],[0xf0c419,-0.024,-0.034]].forEach(([c,a,b])=>cyl(0.004,0.006,mat(c),a-0.008,b,0.017,g,8));return g;};
   for(const side of ['blue','red']){const x=side==='blue'?0:L,out=side==='blue'?-1:1;
-    addMesh(new THREE.PlaneGeometry(3,W+2).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.9}),fp(x+out*1.6,W/2,0.002),0,null,false,true);
+    addMesh(new THREE.PlaneGeometry(3,W+2).rotateX(-Math.PI/2),onFloor(new THREE.MeshStandardMaterial({color:0x3a3f45,roughness:0.9})),fp(x+out*1.6,W/2,0.002),0,null,false,true);
     FL.stations[side].forEach((y,i)=>{
       // local frame per station: x out from the wall (toward the driver), y to the driver's left, z up
       const P=new THREE.Group();P.position.copy(fp(x,y,0));P.rotation.y=side==='blue'?Math.PI:0;G.add(P);const mid=(SHELF_X0+SHELF_X1)/2;
@@ -509,10 +509,10 @@ function rbBuildField(){buildHubLights();buildHubGraphics();buildDSRebuilt();FUE
 
 /* what a camera may leave out of the picture when it hides the robot (the core's chaseCut; the alliance walls are the core's): each structure
    whole, as boxes of one name */
-function rbCut(){const e=0.05,lo=0.001,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpost,dp=FL.depot;
+function rbCut(){const e=0.05,lo=-0.02,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpost,dp=FL.depot;
   for(const h of FL.hubs){const n=h.alliance==='blue'?1:-1,box=(a,b,w,z0,z1)=>{const p=h.x+n*a,q=h.x+n*b;B.push([Math.min(p,q),Math.max(p,q),h.y-w,h.y+w,z0,z1,'hub-'+h.alliance]);};
     box(-FL.hubHalf-e,0.92,FL.hubHalf+e,lo,3.2);box(-e,0.92,0.79,1.2,3.2);}   /* the hub; its net and the posts beside it (0.87 m out on the neutral side, 0.745 m to the sides, 3.06 m up) */
-  for(const b of [[tw.x0-e,tw.x1+e,tw.y0-e,tw.y1+e,lo,2.8,'tower'],[T[0]-e,T[1]+e,-0.25,FL.lane+0.32,lo,1.4,'trenchR'],[T[0]-e,T[1]+e,W-FL.lane-0.32,W+0.25,lo,1.4,'trenchL'],   /* the trenches with their feet beside the bumps */
+  for(const b of [[tw.x0-e,tw.x1+e,tw.y0-e,tw.y1+e,lo,2.8,'tower'],[T[0]-e,T[1]+e,-0.25,FL.lane+0.301,lo,1.4,'trenchR'],[T[0]-e,T[1]+e,W-FL.lane-0.301,W+0.25,lo,1.4,'trenchL'],   /* the trenches, to where the bumps' plastic ends, as the hub's box (closed there: closeBumpEnd in the field builder) */
     [op.x0-0.02,op.x1+e,op.y0-0.3,op.y1+e,lo,2.4,'outpost'],[dp.x0-0.02,dp.x1+e,dp.y0-e,dp.y1+e,lo,1.4,'depot']])
     B.push([...b.slice(0,6),b[6]+'-blue'],[L-b[1],L-b[0],W-b[3],W-b[2],b[4],b[5],b[6]+'-red']);
   return B;}

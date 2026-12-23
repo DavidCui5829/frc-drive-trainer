@@ -78,6 +78,21 @@ function copyPrimitive(source, material, matrix) {
   return primitive;
 }
 
+// A bump's plastic is a bent sheet, open where the trench and the hub stand against it. When a camera leaves one of those out of the
+// picture one looked into the bump at its white core, so both ends are closed, by a plate in the plastic's colour just inside the
+// boxes the game leaves out (rbCut in src/games/rebuilt.js): they end 2.449 m and 0.647 m from the middle of the field.
+function closeBumpEnd({ center, extent }, color, at, facing) {
+  const [x, y] = center, side = Math.sign(y) * facing;
+  const xs = [x - extent[0] / 2, x + extent[0] / 2].sort((a, b) => Math.abs(Math.abs(a) - 3.645) - Math.abs(Math.abs(b) - 3.645));
+  const low = center[2] - extent[2] / 2 - 0.0015, high = center[2] + extent[2] / 2, corners = [[xs[0], low], [xs[1], low], [xs[0], high]];
+  const outward = (xs[1] - xs[0]) * side < 0;   // the triangle's winding faces the trench
+  const points = (outward ? corners : [corners[0], corners[2], corners[1]]).flatMap(([px, pz]) => [-px, pz, Math.sign(y) * at]);
+  const { mat, mesh } = materialBucket(color, false);
+  mesh.addPrimitive(out.createPrimitive().setMaterial(mat)
+    .setAttribute('POSITION', out.createAccessor().setType('VEC3').setArray(new Float32Array(points)).setBuffer(buffer))
+    .setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array([0, 1, 2])).setBuffer(buffer)));
+}
+
 function bakePart(node, mesh, world, element, perimeter) {
   const name = node.getName();
   if (DROP.test(name) || DROP.test(element)) return;
@@ -94,6 +109,12 @@ function bakePart(node, mesh, world, element, perimeter) {
   if (tape) matrix[13] += 0.0027;   // on the carpet, under the lowest sheet metal (3.2 mm): at 4 mm it showed in patches through the tower's base plate
   // The vinyl is 0.25 mm thick and sits flush on the metal. Leave room for depth and GLB quantization.
   if (HUB_VINYL.test(name)) matrix[14] += Math.sign(center[1]) * 0.00065;
+
+  if (/^GE-26101: Bump Plastic/.test(name)) {
+    const color = mesh.listPrimitives()[0].getMaterial().getBaseColorFactor();
+    closeBumpEnd({ center, extent }, color, 2.4485, 1);
+    closeBumpEnd({ center, extent }, color, 0.6475, -1);
+  }
 
   const byMaterial = new Map();
   for (const primitive of mesh.listPrimitives()) {
