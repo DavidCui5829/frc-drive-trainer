@@ -380,18 +380,19 @@ function sponsorMat(){if(sponsorMat.M)return sponsorMat.M;const c=document.creat
   const imgs={};let left=2;
   const draw=()=>{g.fillStyle='#f7f7f5';g.fillRect(0,0,c.width,H);g.fillStyle='#d9d9d6';g.fillRect(0,H-5,c.width,5);g.fillRect(0,0,c.width,3);
     const im=(k,x,h)=>{const I=imgs[k];if(!I)return;const w=h*I.width/I.height;g.drawImage(I,x,mid-h/2,w,h);};
-    im('first',40,112);
-    word('Honeywell',760,'#e01b24','900 70px Arial, sans-serif',300);
-    word('EMERSON',1060,'#1a5fb4','700 56px Arial, sans-serif',230);g.fillStyle='#888';g.fillRect(1187,mid-34,4,68);word('NI',1245,'#2b2b2b','900 64px Arial, sans-serif',90);
-    word('molex',1455,'#d0202a','italic 800 72px Arial, sans-serif',200);word('optimum',1680,'#1c1c1c','700 60px Arial, sans-serif',230);
-    im('frc',1815,118*0.42/0.5);t.needsUpdate=true;};
+    /* everything inside the strip: the FRC logo ran 19 cm past its right end and was cut in half until 2026-12-23 */
+    im('first',36,99);
+    word('Honeywell',595,'#e01b24','900 62px Arial, sans-serif',270);
+    word('EMERSON',872,'#1a5fb4','700 52px Arial, sans-serif',215);g.fillStyle='#888';g.fillRect(990,mid-34,4,68);word('NI',1046,'#2b2b2b','900 60px Arial, sans-serif',80);
+    word('molex',1226,'#d0202a','italic 800 66px Arial, sans-serif',190);word('optimum',1452,'#1c1c1c','700 55px Arial, sans-serif',205);
+    im('frc',1594,99);t.needsUpdate=true;};
   for(const k of ['first','frc']){const I=new Image();I.onload=()=>{imgs[k]=I;if(--left===0)draw();};I.src=sponsorLogos()[k];}
   draw();
   return sponsorMat.M=new THREE.MeshStandardMaterial({map:t,roughness:0.6,metalness:0,side:THREE.DoubleSide});}
 function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
   const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.55,metalness:0.1},o||{}));
   const alu=mat(0xc9ced3,{metalness:0.8,roughness:0.32}),blk=mat(0x141518,{roughness:0.6}),grn=mat(0x58d23a,{roughness:0.45}),gry=mat(0xd6d8da,{roughness:0.7}),
-    red=mat(0xd2231c,{roughness:0.35}),yel=mat(0xf2c21b,{roughness:0.45}),teal=mat(0x2fa59a,{roughness:0.5}),velcro=mat(0x0d0d0e,{roughness:0.95});
+    red=mat(0xd2231c,{roughness:0.35}),yel=mat(0xf2c21b,{roughness:0.45}),velcro=mat(0x0d0d0e,{roughness:0.95});
   const box=(w,d,h,m,lx,ly,lz,P)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),m);o.position.set(lx,lz,ly);P.add(o);return o;};   // w along the wall (local y), d out from it (local x)
   const cyl=(r,h,m,lx,ly,lz,P,seg)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg||16),m);o.position.set(lx,lz,ly);P.add(o);return o;};
   // an Xbox controller lying flat
@@ -418,13 +419,7 @@ function buildDSRebuilt(){const G=new THREE.Group();scene.add(G);
       pad(blk,P,0.20,0.36,0.25);pad(grn,P,0.21,-0.42,-0.35);                                  // black on the left, green on the right
       // FMS e-stop: grey box, yellow ring, red mushroom
       const E=new THREE.Group();E.position.set(0.17,SHELF_Z,0.62);P.add(E);box(0.11,0.11,0.075,gry,0,0,0.0375,E);cyl(0.042,0.004,yel,0,0,0.077,E,20);cyl(0.016,0.02,red,0,0,0.088,E);
-      {const c=new THREE.Mesh(new THREE.SphereGeometry(0.034,16,8,0,Math.PI*2,0,Math.PI/2),red);c.scale.y=0.55;c.position.set(0,0.097,0);E.add(c);}
-      // cables: teal ethernet from the e-stop and from the wall to the laptop, black USB to the controllers
-      const cable=(pts,m,r)=>{const c=new THREE.CatmullRomCurve3(pts.map(([a,b,h])=>new THREE.Vector3(a,SHELF_Z+h,b)));P.add(new THREE.Mesh(new THREE.TubeGeometry(c,24,r,6,false),m));};
-      cable([[0.17,0.62,0.03],[0.28,0.45,0.006],[0.29,0.25,0.006],[0.22,0.19,0.006],[0.16,0.18,0.02]],teal,0.0035);
-      cable([[0.03,0.75,0.25],[0.07,0.6,0.05],[0.12,0.4,0.006],[0.09,0.22,0.006],[0.14,0.18,0.02]],teal,0.0035);
-      cable([[0.20,0.31,0.012],[0.25,0.27,0.004],[0.24,0.21,0.004],[0.18,0.18,0.02]],blk,0.0025);
-      cable([[0.21,-0.37,0.012],[0.27,-0.30,0.004],[0.25,-0.22,0.004],[0.18,-0.18,0.02]],blk,0.0025);});}
+      {const c=new THREE.Mesh(new THREE.SphereGeometry(0.034,16,8,0,Math.PI*2,0,Math.PI/2),red);c.scale.y=0.55;c.position.set(0,0.097,0);E.add(c);}});}
   linearize(G);{const v=new THREE.Vector3();mergeStatic(G,o=>o.getWorldPosition(v).x<0?'b':'r');}
   dsGroups.props=G;}
 // Draw calls, not triangles, cost the most on school laptops: the station props are ~200 small static meshes (one draw call each).
@@ -519,12 +514,14 @@ function rbCut(){const e=0.05,lo=0.006,B=[],T=FL.trenchX,tw=FL.tower,op=FL.outpo
     [op.x0-0.02,op.x1+e,op.y0-0.3,op.y1+e,lo,2.4,'outpost'],[dp.x0-0.02,dp.x1+e,dp.y0-e,dp.y1+e,lo,1.4,'depot']])
     B.push([...b.slice(0,6),b[6]+'-blue'],[L-b[1],L-b[0],W-b[3],W-b[2],b[4],b[5],b[6]+'-red']);
   return B;}
+/* the AprilTags (family 36h11, IDs 1-32), read from the pictures in FIRST's own guide: firstfrc.blob.core.windows.net/frc2026/FieldAssets/2026-apriltag-images-user-guide.pdf */
+const RB_TAGS={cells:6,black:0.1651,codes:'d97f18b49 dd280910e e479e9c98 ebcbca822 f31dab3ac 056a5d085 10652e1d4 22b1dfead 265ad0472 34fe91b86 3ff962cd5 43a25329a 474b4385f 4e9d243e9 5246149ae 5997f5538 683bb6c4c 6be4a7211 7e3158eea 81da494af 858339a74 8cd51a5fe 9f21cc2d7 a2cabc89c adc58d9eb b16e7dfb0 b8c05eb3a d25ef139d d607e1962 e4aba3076 2dde6a3da 43d40c678'.split(' ')};
 registerGame({id:'rebuilt',title:'2026 REBUILT',main:true,robots:RB_ROBOTS,info:RB_INFO,defaultRobot:'5829',
   leaderboard:true,imports:true,startMap:true,layout:RB_LAYOUT,
   start:{pose:rbStartPose,legal:rbStartLegal,canUnder:rbCanUnder,height:rbStartHeight,line:RB_START_LINE,presets:RB_START_PRESETS,snap:rbStartSnap},plan:rbFieldPlan,
   fuel:true,preload:8,goal:rbCountHub,phase:rbHubPhase,humanFeed:rbHumanFeed,fuelStep:rbStepHP,assist:rbTowerLane,gates:rbGates,drills:RB_DRILLS,
   spawn:rbSpawn,reset:rbSpawnFuel,matchStart:rbMatchStart,matchTick:rbMatchTick,
-  field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true},buildField:rbBuildField,fieldLoaded:()=>{hubNets();hubLightsFromCAD();},
+  field:{model:'field',map:'fieldmap',top:'fieldtop',data:'FIELDDATA',perimeter:true,tags:RB_TAGS},buildField:rbBuildField,fieldLoaded:()=>{hubNets();hubLightsFromCAD();},
   cut:rbCut,wallClear:1.12,mapsReady:()=>{FMAP.sdfTr=buildTrenchSDF();},perimeterFix:flatPerimeter,corral:corralStep,outOfZone:launchOutOfZone,guarded:towerProtected,
   lights:updateHubLights,lightMode:hubLightMode,frame:dashTick,broadcast:true,infoHTML:freeRebuiltHTML,boardLabel:()=>'REBUILT',
   state:()=>({HP:RB_HP,HUBDEACT:RB_HUBDEACT,HUBWAS:RB_HUBWAS,SHIFT:RB_SHIFT}),netState:()=>RB_SHIFT.first,netWarm:()=>shotTable(.86,0,RB_HP_SH),netApply:v=>{if(v)RB_SHIFT.first=v;}});

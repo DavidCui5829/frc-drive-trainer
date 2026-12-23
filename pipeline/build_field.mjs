@@ -5,6 +5,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { MeshoptSimplifier } from 'meshoptimizer-v1';
 import { join, joinPrimitives, meshopt, prune, transformPrimitive, weld, weldPrimitive } from '@gltf-transform/functions';
 import { mat4 } from 'gl-matrix';
+import { plateNormal, rebuildPlate } from './plates.mjs';
 import fs from 'node:fs';
 
 const [fieldPath, perimeterPath, meshPath, dataPath, ratio = '0.01', error = '0.008', minSize = '0.09'] = process.argv.slice(2);
@@ -103,22 +104,33 @@ function bakePart(node, mesh, world, element, perimeter) {
 
   // Onshape exports separate faces as primitives, even when they share a material. Join the faces
   // of this physical part first so the topology-aware simplifier sees the seams and holes.
-  const detailed = DETAILED_PART.test(name) || TRENCH_DETAIL.test(name) || PERIMETER_DETAIL.test(name);
-  const budget = detailed
-    ? Math.min(+error, TRENCH_ARM_OR_RISER.test(name) ? 0.0015 : 0.003)
-    : +error * (DENSE_HARDWARE.test(name) ? 6 : 2.5);
+  const protectedPart = DETAILED_PART.test(name) || TRENCH_DETAIL.test(name) || PERIMETER_DETAIL.test(name);
   for (const [{ mesh: target }, faces] of byMaterial) {
     const part = faces.length === 1 ? faces[0] : joinPrimitives(faces);
     if (faces.length > 1) faces.forEach(face => face.dispose());
     weldPrimitive(part);
     const indices = part.getIndices();
+    // A flat plate keeps its true outline and openings (plates.mjs), and stays out of the batch simplification below.
+    const positions = part.getAttribute('POSITION').getArray();
+    const facing = byMaterial.size === 1 && !tape ? plateNormal(positions, indices.getArray()) : null;
+    const outline = clear ? 0.001 : 0.003;   // openings show most in the clear ones
+    const plate = facing && rebuildPlate(positions, indices.getArray(), facing, { tolerance: outline });
+    if (plate) {
+      part.getAttribute('POSITION').setArray(plate.positions);
+      indices.setArray(plate.index);
+      target.addPrimitive(part);
+      continue;
+    }
+    const detailed = protectedPart || !!facing;
+    const budget = !detailed ? +error * (DENSE_HARDWARE.test(name) ? 6 : 2.5)
+      : Math.min(+error, TRENCH_ARM_OR_RISER.test(name) ? 0.0015 : 0.003, facing ? outline : Infinity);
     if (indices.getCount() > 90) {
       const flags = ['ErrorAbsolute'];
       if (byMaterial.size > 1) flags.push('LockBorder');
       if (!detailed && byMaterial.size === 1) flags.push('Prune');
       const src = new Uint32Array(indices.getArray());
       const goal = Math.floor(src.length * +ratio / 3) * 3;
-      const [dst] = MeshoptSimplifier.simplify(src, part.getAttribute('POSITION').getArray(), 3, goal, budget, flags);
+      const [dst] = MeshoptSimplifier.simplify(src, positions, 3, goal, budget, flags);
       if (dst.length >= 3) indices.setArray(dst);
     }
     if (detailed) target.addPrimitive(part);

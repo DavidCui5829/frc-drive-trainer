@@ -83,7 +83,7 @@ try {
 console.log(JSON.stringify(out));
 const fails = [];
 { const f = field || {}, need = (c, m) => { if (!c) fails.push(m + ' ' + JSON.stringify(f)); };
-  need(f.cad && f.tags === 8 && f.staged === 8 && f.parts && f.parts.every(Boolean), 'the official CAD field: model with the charge stations\' parts, 8 tags, 8 staged pieces');
+  need(f.cad && f.tags === 16 && f.staged === 8 && f.parts && f.parts.every(Boolean), 'the official CAD field: model with the charge stations\' parts, 8 tags with a sticker on both faces, 8 staged pieces');
   need(f.barrier < 100 && f.guardrail < 100 && f.open === 65535 && f.csOpen === 65535, 'its collision map: barrier and guardrail solid, the charge stations left to the terrain');
   /* tipped 0.2 rad (its +x side up): each ramp turns about its foot so its top stays on the platform's edge, 0.232 m -/+ 0.124 m:
      atan2(e, foot - pd) - atan2(0.232, foot - pd), negative for both (the -x ramp's top end goes down, the +x ramp's goes up) */

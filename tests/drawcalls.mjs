@@ -15,7 +15,7 @@ const R=await page.evaluate(()=>{startFromMenu('match');closeMenu();CDOWN.t=0;le
 console.log(JSON.stringify(R),'ERRORS',JSON.stringify(errs));
 // The field CAD and the light overlay derived from it have their own geometry budget.
 const sceneTris=R.tris-R.fieldTris-R.hubLightTris;
-const ok=R.calls<=300&&Math.abs(sceneTris-305637)<=36&&   // 2026-12-22: 478 fewer (the black slivers in 5829's bumper corners), 176 more (the net's edge cord)
+const ok=R.calls<=300&&Math.abs(sceneTris-299869)<=36&&   // 2026-12-23: 6912 fewer (the driver stations' made-up cables), 128 fewer (the hidden sides of the AprilTags), 1272 more (signs and lamps as on the real field)
   
   R.merged>0&&R.mergedCut&&R.screens===6&&R.screensSeen===6&&R.dsCalls<=60&&!errs.length;
 console.log(ok?`PASS merged driver-station props: ${R.calls} draw calls (was 418), ${sceneTris} triangles outside field CAD and hub lights, 6 live dashboards kept, see-through cut on every merged mesh`:'FAIL');

@@ -5350,7 +5350,14 @@ const carpetTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5b6065';g.fillRect(0,0
 const fabricTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#e4e4e4';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=2){g.fillStyle=`rgba(0,0,0,${0.06+0.05*((y/2)%2)})`;g.fillRect(0,y,w,1);}for(let x=0;x<w;x+=2){g.fillStyle='rgba(255,255,255,0.06)';g.fillRect(x,0,1,h);}for(let i=0;i<900;i++){g.fillStyle=`rgba(0,0,0,${rnd()*0.07})`;g.fillRect(rnd()*w,rnd()*h,1,1);}},[8,2]);
 const diamondTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#8b9298';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16)for(let x=0;x<w;x+=16){const ox=(y/16)%2?8:0;g.strokeStyle='#b9c0c6';g.lineWidth=2;g.beginPath();g.moveTo(x+ox+2,y+10);g.lineTo(x+ox+9,y+3);g.stroke();g.strokeStyle='#5f666c';g.beginPath();g.moveTo(x+ox+3,y+11);g.lineTo(x+ox+10,y+4);g.stroke();}},[8,1]);
 const glassTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);for(let i=0;i<140;i++){g.strokeStyle=`rgba(255,255,255,${0.05+rnd()*0.12})`;g.lineWidth=0.6;g.beginPath();const x=rnd()*w,y=rnd()*h,a=rnd()*TAU,l=10+rnd()*60;g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke();}for(let i=0;i<10;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*60;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,0.10)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}});
-function tagTex(seed){seedR=seed*977+11;return canvasTex(128,128,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);const s=w/10;g.fillStyle='#000';g.fillRect(s,s,8*s,8*s);g.fillStyle='#fff';for(let y=0;y<6;y++)for(let x=0;x<6;x++)if(rnd()>0.5)g.fillRect((x+2)*s,(y+2)*s,s,s);});}
+/* an AprilTag as FIRST prints it: the white plate, the black square in its middle with the game's own pattern (field.tags: `cells` a side, `black` the square's side in metres, one code
+   per ID from 1, four cells to a hex digit, row by row from the top left) and the ID under it. A cell is a whole number of pixels, so its edges stay sharp. Until 2026-12-23 every pattern
+   was made up */
+const TAGS=(GM||GMAIN).field.tags||{cells:6,black:0.1651,codes:[]},TAG_PLATE=0.2667,TAG_CELL=Math.ceil(128*TAGS.black/((TAGS.cells+2)*TAG_PLATE)),TAG_SIDE=128*TAGS.black/((TAGS.cells+2)*TAG_CELL);   /* 10.5 in plate; pixels a cell in a 128 px picture; that picture's side in metres */
+function drawTag(g,x,y,id){const n=TAGS.cells,c=TAG_CELL,b=(n+2)*c,o=(128-b)>>1,code=TAGS.codes[id-1]||'';
+  g.fillStyle='#fff';g.fillRect(x,y,128,128);g.fillStyle='#000';g.fillRect(x+o,y+o,b,b);g.font='600 11px Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('ID '+id,x+64,y+o+b+9);
+  g.fillStyle='#fff';for(let k=0;k<n*n;k++)if(parseInt(code[k>>2]||'0',16)>>(3-(k&3))&1)g.fillRect(x+o+(k%n+1)*c,y+o+(Math.floor(k/n)+1)*c,c,c);}
+function tagTex(id){return canvasTex(128,128,g=>drawTag(g,0,0,id));}
 const perfTex=canvasTex(256,64,(g,w,h)=>{g.fillStyle='#c9ced2';g.fillRect(0,0,w,h);g.fillStyle='#3b4045';for(let x=8;x<w;x+=16){g.beginPath();g.arc(x,h/2,4,0,TAU);g.fill();}},[1,1]);
 
 const M={
@@ -5619,28 +5626,28 @@ function dotSignTex(left,right){const NX=84,NY=20,C=document.createElement('canv
   const px=g0.getImageData(0,0,NX,NY).data;return canvasTex(NX*8,NY*8,(g,w,h)=>{g.fillStyle='#070707';g.fillRect(0,0,w,h);
     for(let yy=0;yy<NY;yy++)for(let xx=0;xx<NX;xx++){const on=px[(yy*NX+xx)*4]>110;g.fillStyle=on?'#ff3a32':'#1e0707';g.beginPath();g.arc(xx*8+4,yy*8+4,on?3.2:2.2,0,Math.PI*2);g.fill();}});}
 const signGroup=new THREE.Group();scene.add(signGroup);
+/* a station's lamps, from their top down (2026 manual 5.9.1): two in the alliance's colour, lit while a match runs and the station's robot is enabled, over an amber one for the E-stop, which nobody
+   can press here. Until 2026-12-23 the amber one was always lit, a bright orange tube in the driver's view, and 2023's stations had a green one that no field has */
+const LAMPS=[];
+function stationLamps(x,y,z,side,driven){const c=side==='blue'?0x2f6bff:0xff3b3b,put=(r,h,at,m)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,18),m);o.position.copy(fp(x,y,at));signGroup.add(o);return o;},dull=k=>new THREE.MeshStandardMaterial({color:k,transparent:true,opacity:0.8,roughness:0.25});
+  put(0.036,0.02,z-0.01,M.black);const on=[],off=[];
+  for(const at of [z-0.045,z-0.101]){on.push(put(0.034,0.05,at,new THREE.MeshBasicMaterial({color:c,toneMapped:false})));off.push(put(0.034,0.05,at,dull(side==='blue'?0x24406f:0x6f2a2c)));put(0.035,0.006,at-0.028,M.black);}
+  put(0.034,0.05,z-0.157,dull(0x6b4a24));put(0.036,0.012,z-0.188,M.black);LAMPS.push({on,off,driven,lit:null});}
+function lampTick(){const run=match.on&&!match.over&&match.phase!=='post'&&!(CDOWN.t>0);for(const L of LAMPS){const lit=run&&L.driven;if(lit===L.lit)continue;L.lit=lit;for(const o of L.on)o.visible=lit;for(const o of L.off)o.visible=!lit;}}
 function buildSigns(){
-  gfxEmpty(signGroup);
+  gfxEmpty(signGroup);LAMPS.length=0;
   const y0=FIELD.cy,y1=W-FIELD.cy,stW=(y1-y0)/3,people=[];
   let sk=3;const skin=()=>SKINS[(sk=(sk*7+3)%SKINS.length)];
   for(const side of ['blue','red']){const x=side==='blue'?0:L,out=side==='blue'?-1:1,ac=side==='blue'?0x2f6bff:0xff3b3b;
     for(let i=0;i<3;i++){const num=STN?i+1:(side==='blue'?3-i:i+1),y=STN?STN[side][i]:y0+stW*(i+0.5),mine=side===S.alliance&&num===S.station;
       const drv=drivers().find(d=>d.al===side&&d.st===num),tn=drv?drv.team:'';
       const tex=canvasTex(256,96,(g,w,h)=>{g.fillStyle='#050505';g.fillRect(0,0,w,h);g.fillStyle=side==='blue'?'#5b93ff':'#ff5050';g.font='700 76px "JetBrains Mono",monospace';g.textAlign='center';g.textBaseline='middle';g.fillText(tn,w/2,h/2+4);});
-      const back=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.34,0.86),M.black);back.position.copy(fp(x,y,2.24));signGroup.add(back);
-      const face=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));face.position.copy(fp(x-out*0.027,y,2.24));face.rotation.y=side==='blue'?Math.PI/2:-Math.PI/2;signGroup.add(face);
-      // stack light hanging from the top rail on the drivers' side (photo: clear top section, amber lit below)
-      if(STN&&!GM.stations){const sx=x+out*0.07,sy=y+(side==='blue'?-0.36:0.36);   // right of the driver, clear of the line to the hub
-        const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.036,0.036,0.03,16),M.black);cap.position.copy(fp(sx,sy,1.915));signGroup.add(cap);
-        const frost=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.034,0.07,18),new THREE.MeshStandardMaterial({color:0xe9eef3,transparent:true,opacity:0.55,roughness:0.25}));frost.position.copy(fp(sx,sy,1.865));signGroup.add(frost);
-        const amb=new THREE.Mesh(new THREE.CylinderGeometry(0.034,0.034,0.1,18),new THREE.MeshBasicMaterial({color:0xd9650a,toneMapped:false}));amb.position.copy(fp(sx,sy,1.764));signGroup.add(amb);
-        const rim=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.012,18),M.black);rim.position.copy(fp(sx,sy,1.708));signGroup.add(rim);
-        // team sign: red dot-matrix team number and status (photo: '5829  Ready'), on the field side of the wall facing the field
-        const dy=side==='blue'?0.45:-0.45,face=new THREE.Mesh(new THREE.PlaneGeometry(0.66,0.16),new THREE.MeshBasicMaterial({map:dotSignTex(tn,tn?'Ready':''),toneMapped:false}));
-        const bx=new THREE.Mesh(new THREE.BoxGeometry(0.09,0.2,0.72),M.black);bx.position.copy(fp(x-out*0.07,y+dy,1.84));signGroup.add(bx);
-        face.position.copy(fp(x-out*0.116,y+dy,1.84));face.rotation.y=side==='blue'?Math.PI/2:-Math.PI/2;signGroup.add(face);}
-      else{const sp=fp(x,y+0.62,2.0);const base=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,0.04,12),M.black);base.position.copy(sp).add(new THREE.Vector3(0,0.02,0));signGroup.add(base);
-      [[ac,0.15],[0xffb020,0.06],[0x2ecc71,1.6]].forEach(([c,it],k)=>{const sm=new THREE.Mesh(new THREE.CylinderGeometry(0.032,0.032,0.07,14),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:it,transparent:true,opacity:0.92,roughness:0.3}));sm.position.copy(sp).add(new THREE.Vector3(0,0.077+k*0.075,0));signGroup.add(sm);});}
+      /* the team sign stands on the wall: the number in the alliance's colour for the field, in red with the robot's state for the drivers (2026 manual 5.9.1). Until 2026-12-23 it hung in the
+         air 8 cm over the wall, and 2026 had a second, red one on the wrong side of the glass */
+      const top=1.99,back=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.34,0.86),M.black);back.position.copy(fp(x,y,top+0.17));signGroup.add(back);
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3),new THREE.MeshBasicMaterial({map:tex,toneMapped:false}));face.position.copy(fp(x-out*0.027,y,top+0.17));face.rotation.y=side==='blue'?Math.PI/2:-Math.PI/2;signGroup.add(face);
+      const red=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.19),new THREE.MeshBasicMaterial({map:dotSignTex(tn,tn?'Ready':''),toneMapped:false}));red.position.copy(fp(x+out*0.027,y,top+0.17));red.rotation.y=side==='blue'?-Math.PI/2:Math.PI/2;signGroup.add(red);
+      stationLamps(x+(STN&&!GM.stations?out*0.07:0),STN&&!GM.stations?y+(side==='blue'?-0.36:0.36):y+0.62,STN&&!GM.stations?1.93:top+0.21,side,!!drv);   // 2026: hanging from the top rail on the drivers' side, right of the driver, clear of the line to the hub (photo); else on the wall
       if(drv&&!mine){const shirt=SHIRTS[(Number(tn)||7+i)%SHIRTS.length];for(let k=0;k<3;k++)people.push({x:x+out*(k===2?1.25:0.78),y:y+(k===2?0.1:(k-0.5)*0.55),rot:Math.PI/2,shirt,skin:skin(),h:0.93+((Number(tn)+k*37)%13)/100});}
     }}
   for(const [x,y] of [[L/2-3,-0.75],[L/2+3,-0.75],[L/2-3,W+0.75],[L/2+3,W+0.75]])people.push({x,y,ref:true,pants:0x15171a,skin:skin()});
@@ -5659,7 +5666,7 @@ for(const h of HUBS){
   const trim=new THREE.ExtrudeGeometry(sh,{depth:0.08,bevelEnabled:false});trim.rotateX(-Math.PI/2);
   addMesh(trim,h.alliance==='blue'?M.blue:M.red,fp(h.x,h.y,1.15));
   addMesh(trim.clone(),h.alliance==='blue'?M.blue:M.red,fp(h.x,h.y,0.0));
-  for(let k=0;k<6;k++){const a=k*TAU/6;const t=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2),new THREE.MeshBasicMaterial({map:tagTex(k+(h.alliance==='blue'?0:6))}));t.position.copy(fp(h.x+(HEX_AP+0.006)*Math.cos(a),h.y+(HEX_AP+0.006)*Math.sin(a),0.55));t.rotation.y=a+Math.PI/2;scene.add(t);
+  for(let k=0;k<6;k++){const a=k*TAU/6;const t=new THREE.Mesh(new THREE.PlaneGeometry(TAG_SIDE,TAG_SIDE),new THREE.MeshBasicMaterial({map:tagTex(k+(h.alliance==='blue'?1:7))}));t.position.copy(fp(h.x+(HEX_AP+0.006)*Math.cos(a),h.y+(HEX_AP+0.006)*Math.sin(a),0.55));t.rotation.y=a+Math.PI/2;scene.add(t);
     const strip=new THREE.Mesh(new THREE.PlaneGeometry(HEX_R*0.9,0.05),h.alliance==='blue'?M.blue:M.red);strip.position.copy(fp(h.x+(HEX_AP+0.006)*Math.cos(a),h.y+(HEX_AP+0.006)*Math.sin(a),0.28));strip.rotation.y=a+Math.PI/2;scene.add(strip);}
 }
 for(const h of HUBS){
@@ -5681,7 +5688,8 @@ for(const side of [0,1]){
   for(const x of [TRENCH.x0,TRENCH.x1]){addMesh(new THREE.BoxGeometry(0.05,0.6,0.05),M.alu,fp(x,y,0.3));}
 }
 /* corner stations: tape + tag */
-for(const ed of boundaryEdges){if(ed.len<1.6){const mx=(ed.p[0]+ed.q[0])/2,my=(ed.p[1]+ed.q[1])/2,a=Math.atan2(ed.ny,ed.nx);const t=new THREE.Mesh(new THREE.PlaneGeometry(0.2,0.2),new THREE.MeshBasicMaterial({map:tagTex(Math.round(mx*3+my))}));t.position.copy(fp(mx+ed.nx*0.03,my+ed.ny*0.03,0.32));t.rotation.y=a+Math.PI/2;scene.add(t);
+let cornerTag=13;
+for(const ed of boundaryEdges){if(ed.len<1.6){const mx=(ed.p[0]+ed.q[0])/2,my=(ed.p[1]+ed.q[1])/2,a=Math.atan2(ed.ny,ed.nx);const t=new THREE.Mesh(new THREE.PlaneGeometry(TAG_SIDE,TAG_SIDE),new THREE.MeshBasicMaterial({map:tagTex(cornerTag++)}));t.position.copy(fp(mx+ed.nx*0.03,my+ed.ny*0.03,0.32));t.rotation.y=a+Math.PI/2;scene.add(t);
   const col=mx<L/2?0xd6323c:0x2a5bd7;tape(ed.p[0]+ed.nx*0.9,ed.p[1]+ed.ny*0.9,ed.q[0]+ed.nx*0.9,ed.q[1]+ed.ny*0.9,0.05,col);}}
 
 }
@@ -5889,14 +5897,13 @@ function ldFailed(what){const m=what+(DL_REFUSED?' could not be loaded: the serv
   if(DL_REFUSED&&!LD.done&&!LD.again){let t=Date.now(),was=t;try{was=+sessionStorage.getItem('drivetrainer5829refused')||0;sessionStorage.setItem('drivetrainer5829refused',t);}catch(e){}   /* once in ten minutes, never in circles */
     if(t-was>6e5){LD.again=true;LD.err='The server wants to check this browser. Loading the page again…';setTimeout(()=>location.reload(),window.__glbWait||1200);return;}}
   if(LD.again)return;if(LD.done){toast(m,true,15000);return;}LD.err=m;}
-/* AprilTags at their CAD positions (pattern is illustrative) */
-function addTags(tags){const n=tags.length,cols=8,rows=Math.max(1,Math.ceil(n/cols)),cs=64;const c=document.createElement('canvas');c.width=cols*cs;c.height=rows*cs;const g=c.getContext('2d');
-  tags.forEach((t,i)=>{const ox=(i%cols)*cs,oy=Math.floor(i/cols)*cs;seedR=(t.id||1)*977+11;const s2=cs/10;g.fillStyle='#fff';g.fillRect(ox,oy,cs,cs);g.fillStyle='#000';g.fillRect(ox+s2,oy+s2,8*s2,8*s2);g.fillStyle='#fff';for(let y=0;y<6;y++)for(let x=0;x<6;x++)if(rnd()>0.5)g.fillRect(ox+(x+2)*s2,oy+(y+2)*s2,s2,s2);});
-  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;const pos=[],uv=[],o=new THREE.Object3D(),v=new THREE.Vector3();
-  tags.forEach((t,i)=>{const p=new THREE.Vector3(-t.c[0],t.c[2],t.c[1]);const ex=[t.ext[0],t.ext[2],t.ext[1]];const thin=t.thin===0?0:t.thin===1?2:1;
-    const size=Math.max(0.12,Math.min(0.24,[...ex].sort((a,b)=>b-a)[1])),h=size/2,u0=(i%cols)/cols,v0=1-(Math.floor(i/cols)+1)/rows,du=1/cols,dv=1/rows;
+/* AprilTags at their CAD positions: one picture per ID. A plate with a sticker on both faces (two entries of one ID) shows each on its own side only */
+function addTags(tags){const ids=[...new Set(tags.map(t=>t.id))].sort((a,b)=>a-b),cols=8,rows=Math.max(1,Math.ceil(ids.length/cols)),c=document.createElement('canvas');c.width=cols*128;c.height=rows*128;const g=c.getContext('2d');
+  ids.forEach((id,i)=>drawTag(g,(i%cols)*128,Math.floor(i/cols)*128,id));
+  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;const pos=[],uv=[],o=new THREE.Object3D(),v=new THREE.Vector3(),at=t=>[-t.c[0],t.c[2],t.c[1]],h=TAG_SIDE/2;
+  tags.forEach(t=>{const p=at(t),thin=t.thin===0?0:t.thin===1?2:1,twin=tags.find(q=>q!==t&&q.id===t.id),i=ids.indexOf(t.id),u0=(i%cols)/cols,v0=1-(Math.floor(i/cols)+1)/rows,du=1/cols,dv=1/rows;
     const cr=[[-h,-h],[h,-h],[h,h],[-h,h]],uvs=[[u0,v0],[u0+du,v0],[u0+du,v0+dv],[u0,v0+dv]];
-    for(const sgn2 of [1,-1]){o.position.copy(p);o.rotation.set(0,0,0);
+    for(const sgn2 of [1,-1]){if(twin&&sgn2*(at(twin)[thin]-p[thin])>0)continue;o.position.set(p[0],p[1],p[2]);o.rotation.set(0,0,0);
       if(thin===0){o.rotation.y=sgn2>0?Math.PI/2:-Math.PI/2;o.position.x+=sgn2*0.004;}else if(thin===2){o.rotation.y=sgn2>0?0:Math.PI;o.position.z+=sgn2*0.004;}else{o.rotation.x=-Math.PI/2*sgn2;o.position.y+=sgn2*0.004;}
       o.updateMatrix();for(const k of [0,1,2,0,2,3]){v.set(cr[k][0],cr[k][1],0).applyMatrix4(o.matrix);pos.push(v.x,v.y,v.z);uv.push(uvs[k][0],uvs[k][1]);}}});
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));G.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));G.computeBoundingSphere();
@@ -5910,7 +5917,7 @@ function carpetAOFromMap(){if(!FMAP.ready)return;const W2=1024,H2=512,c=document
 /* REBUILT driver stations: the AndyMark CAD provides the walls; add laptops on the shelves */
 /* REBUILT driver stations (the AndyMark CAD provides the walls and the 30 cm shelf at 0.89 m): what a team puts on the
    shelf, from a photo of 5829's station: the laptop on an aluminium stand running the Elastic dashboard, a black and a
-   green Xbox controller, the FMS e-stop box, a velcro strip along the shelf and the ethernet / USB cables */
+   green Xbox controller, the FMS e-stop box and the velcro strip along the shelf. No cables: the owner had them taken out (2026-12-23) */
 /* robot assembly: CAD body + MK5n modules at its module centres + alliance-coloured bumpers */
 function deqOf(a){if(!a.normalized)return 1;const A=a.array;return A instanceof Int16Array?32767:A instanceof Uint16Array?65535:A instanceof Int8Array?127:A instanceof Uint8Array?255:1;}
 function mergeNodeMeshes(root){const parents=new Set();root.traverse(o=>{if(o.isMesh&&o.parent)parents.add(o.parent);});let before=0,after=0;
@@ -6952,7 +6959,7 @@ function frameInner(now,bg){if(!bg)ONL.lastRaf=now;ppaFrame();if(!bg){if(GM&&GM.
   if(AC&&whineGain){let wsum=0,isum=0;for(const md of player.mods){wsum+=Math.abs(md.wr);isum+=Math.abs(md.I);}const rps=wsum/4/TAU;whine.frequency.setTargetAtTime(60+rps*5.5,AC.currentTime,0.03);whineGain.gain.setTargetAtTime(soundOn&&!paused?Math.min(0.06,0.004+rps*0.0004+isum*0.00008):0,AC.currentTime,0.05);}
   pbrSync();arena.visible=!!S.arena;const scrEvery=S.quality==='low'?8:4;if(S.arena&&++scrTick>=scrEvery&&now-scrT>=scrEvery*15){scrTick=0;const el=now-scrT;scrT=now;if(screenVisible())updateBroadcast(Math.min(0.5,el/1000));}
   if(AC&&crowdGain)crowdGain.gain.setTargetAtTime(soundOn&&S.arena?0.045+0.012*Math.sin(now/1300)+0.008*Math.sin(now/470):0,AC.currentTime,0.4);
-  if(GM&&GM.lights)GM.lights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
+  lampTick();if(GM&&GM.lights)GM.lights(now);loaderTick(dt);if(menuOpen&&LD.done)menuFrame(now,dt);
   if(LD.done&&(!snFirst||frameN%30===0)){simpleNormals(scene);cutSweep();snFirst=true;}   // right after loading (the robot and field are final by then), then now and then
   if((frameN++%(S.realistic?1:S.quality==='low'?4:2))===0)renderer.shadowMap.needsUpdate=true;
   adaptQuality(dt);   // before drawing: a resolution change resizes (clears) the canvas, and after the frame it showed a blank one

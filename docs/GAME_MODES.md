@@ -46,8 +46,11 @@ Games; the 2026 field came from Onshape as GLB). Keep a note of the source (URL,
    `python3 pipeline/make_fieldmap.py /tmp/<id>/grid assets/<id>_fieldmap.png assets/<id>_fieldtop.png`, and copy
    `<id>_field.glb` and `<id>_field.json` into `assets/`.
 4. Add the files to `FILES` in `build.py` (and the json to the field data it writes), and declare them in the game:
-   `field:{model, map, top, data}`. The core then loads the model, the AprilTags and both collision maps, and robots
+   `field:{model, map, top, data, tags}`. `tags` has the AprilTags' patterns, read from the season's printing guide (FIRST's Playing Field
+   page): `{cells, black, codes}`, cells a side, the black square's side in metres, one hex code per ID from 1 (see `RB_TAGS`). The core then loads the model, the AprilTags and both collision maps, and robots
    collide with the CAD. Moving parts (a charge station's platform) are nodes the game turns in `draw()`.
+   Flat plates keep their true outline (`plates.mjs`); check them with `node --max-old-space-size=8000 tests/fieldshape.test.mjs assets/<id>_field.glb list
+   pipeline/fields/<id>.mjs <field.glb>`, and add the season's tag positions to `tests/apriltags.mjs`.
 5. Compare the maps with what is drawn (`tests/support/drawnfield.mjs`): nothing solid where nothing is visible, and nothing visible that a thrown
    piece goes through. `tests/cupieces.mjs` and `tests/seethrough.mjs` show how.
 

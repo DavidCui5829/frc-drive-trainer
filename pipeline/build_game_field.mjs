@@ -21,6 +21,7 @@ import { MeshoptSimplifier } from 'meshoptimizer-v1';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { plateNormal, rebuildPlate } from './plates.mjs';
 import { GRID, rasterTri } from './raster_tri.mjs';
 
 const [profilePath, inPath, outDir] = process.argv.slice(2);
@@ -61,11 +62,15 @@ function primitiveOf(V, idx, mat, origin) {
     .setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint32Array(idx)).setBuffer(buffer));
 }
 const perElement = new Map();   /* triangles drawn per element, for the report */
-function simplify(prim, error, el) {
+/* what is drawn of a part: a flat plate keeps its true outline and openings (plates.mjs), anything else is simplified to within `error` metres */
+function drawn(V, idx, mat, origin, error, what, el) {
+  const facing = plateNormal(V, idx), outline = Math.min(error, what.clear ? 0.001 : 0.003), plate = facing && rebuildPlate(V, idx, facing, { tolerance: outline });
+  const prim = plate ? primitiveOf(plate.positions, plate.index, mat, origin) : primitiveOf(V, idx, mat, origin);
   weldPrimitive(prim);
   const ix = prim.getIndices(), src = new Uint32Array(ix.getArray());
-  if (src.length > 90) { const [dst] = MeshoptSimplifier.simplify(src, prim.getAttribute('POSITION').getArray(), 3, Math.floor(src.length * 0.02 / 3) * 3, error, ['ErrorAbsolute']); if (dst.length >= 3) ix.setArray(dst); }
-  perElement.set(el, (perElement.get(el) || 0) + ix.getCount() / 3);
+  if (!plate && src.length > 90) { const [dst] = MeshoptSimplifier.simplify(src, prim.getAttribute('POSITION').getArray(), 3, Math.floor(src.length * 0.02 / 3) * 3, facing ? outline : error, ['ErrorAbsolute']); if (dst.length >= 3) ix.setArray(dst); }
+  const kind = plate ? 'plates' : facing ? 'other flat parts' : 'the rest', tris = ix.getCount() / 3;
+  for (const key of [el, kind]) perElement.set(key, (perElement.get(key) || 0) + tris);
   return prim;
 }
 
@@ -83,7 +88,7 @@ for (const node of doc.getRoot().listNodes()) {
     const hi = [0, 1, 2].map(k => { let m = -Infinity; for (let i = k; i < V.length; i += 3) m = Math.max(m, V[i]); return m; });
     const centre = lo.map((v, k) => +((v + hi[k]) / 2).toFixed(4)), ext = lo.map((v, k) => +(hi[k] - v).toFixed(4));
     const what = P.part(name, { lo, hi, c: centre, ext });   /* the profile sees the part's name and its box (CAD frame) */
-    if (what.tag && !tags.some(t => t.id === what.tag)) { const thin = ext.indexOf(Math.min(...ext)); tags.push({ id: what.tag, c: centre, ext, thin }); }   /* a tag drawn on both faces: once */
+    if (what.tag) { const thin = ext.indexOf(Math.min(...ext)); tags.push({ id: what.tag, c: centre, ext, thin }); }   /* a plate has a sticker on both faces: the page shows each on its own side */
     if (what.piece) pieces.push({ t: what.piece, c: centre });
     if (what.collide) { rasterPart(V, idx, what.collide); rasterized++; }
     if (!what.visual || Math.hypot(...ext) < (what.minSize ?? 0.02)) { skipped++; continue; }
@@ -93,8 +98,8 @@ for (const node of doc.getRoot().listNodes()) {
       if (!groups.has(what.group)) { const g = out.createNode(what.group); const pv = P.pivot(what.group); g.setTranslation(toThree(pv)); scene.addChild(g); groups.set(what.group, { node: g, pivot: pv, buckets: new Map() }); }
       const G = groups.get(what.group);
       if (!G.buckets.has(b.mat)) G.buckets.set(b.mat, []);
-      G.buckets.get(b.mat).push(simplify(primitiveOf(V, idx, b.mat, G.pivot), what.error ?? 0.004, name.split(' / ')[0]));
-    } else b.parts.push(simplify(primitiveOf(V, idx, b.mat, [0, 0, 0]), what.error ?? P.error ?? 0.006, name.split(' / ')[0]));
+      G.buckets.get(b.mat).push(drawn(V, idx, b.mat, G.pivot, what.error ?? 0.004, what, name.split(' / ')[0]));
+    } else b.parts.push(drawn(V, idx, b.mat, [0, 0, 0], what.error ?? P.error ?? 0.006, what, name.split(' / ')[0]));
     parts++;
   }
 }
@@ -114,4 +119,4 @@ fs.writeFileSync(G + '/occ.bin', occ); fs.writeFileSync(G + '/minz.bin', Buffer.
 const tris = out.getRoot().listMeshes().flatMap(m => m.listPrimitives()).reduce((t, p) => t + p.getIndices().getCount() / 3, 0);
 console.log(`${glb}: ${parts} parts (${skipped} not drawn), ${tris} triangles, ${buckets.size} colours, moving groups [${[...groups.keys()]}], ${fs.statSync(glb).size} bytes`);
 console.log(`tags ${tags.length}, piece spots ${pieces.length}, collision parts ${rasterized}, blocked cells ${occ.reduce((a, b) => a + b, 0)}`);
-console.log('triangles by element:', [...perElement].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([e, t]) => e + ' ' + t).join(', '));
+console.log('triangles by element:', [...perElement].sort((a, b) => b[1] - a[1]).slice(0, 14).map(([e, t]) => e + ' ' + t).join(', '));

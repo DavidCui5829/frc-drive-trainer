@@ -106,6 +106,8 @@ unit tests/delayproxy.test.mjs || fail=1
 unit tests/robotcoordinates.test.mjs || fail=1
 unit tests/fieldmesh.test.mjs || fail=1
 unit tests/fieldcoverage.test.mjs || fail=1
+unit tests/fieldshape.test.mjs || fail=1
+run tests/apriltags.mjs "$D"
 run tests/drawcalls.mjs "$D"
 run tests/licenses.mjs "$D"
 run tests/netroomstate.mjs "$D"

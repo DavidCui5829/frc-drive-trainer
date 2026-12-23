@@ -34,9 +34,10 @@ export default {
        3-4 mm ones are sheet metal (the alliance walls' lower panels) and flat ones are shelves */
     const t = Math.min(...box.ext), clear = t >= 0.005 && t < 0.010 && box.ext.indexOf(t) !== 2 && box.ext.filter(e => e > 0.25).length === 2 && /^(FE-2023-0[234]|GE-231|GE-232)/.test(el);
     if (box.hi[2] < 0.012) return { visual: true, collide: 'bump', minSize: 0.035 };   /* plates robots drive over (the barrier's base) */
-    const grid = /^GE-23000/.test(el);
-    return { visual: true, collide: 'solid', clear, error: grid ? 0.015 : undefined, minSize: 0.035 };   /* perimeter, alliance walls, grids, substations, barrier */
+    return { visual: !/Screw/.test(part), collide: 'solid', clear, error: /^GE-2300[12]$/.test(part) ? 0.006 : undefined, minSize: 0.035 };   /* perimeter, alliance walls, grids, substations, barrier; the grids' 200 screws, mostly inside other parts, cost 20,000 triangles and are not drawn; at 1 cm the grids' floor channels lost the holes their pipes run through */
   },
+  /* the tags' stickers are white round the picture the page puts on them; the CAD file has them dark grey */
+  colour: (name, rgb) => /Tag\d+-Vinyl/.test(name) ? [0.8, 0.8, 0.8, 1] : rgb,
   // the moving groups' origins (CAD frame): the platform's pivot at its top centre; each ramp's floor edge
   pivot(g) {
     const al = /blue/.test(g) ? 'blue' : 'red', cx = al === 'blue' ? CS.cx : L - CS.cx, k = /ramp(\d)/.exec(g);

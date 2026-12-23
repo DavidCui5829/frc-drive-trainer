@@ -306,6 +306,8 @@ function cuSpawn(b,red){b.x=cux(S.alliance,CU_G.face+(b.hx||0.44)+0.25);b.y=CU_G
 function cuMenuSetup(){const h=document.createElement('div');h.id='cuHud';document.body.appendChild(h);
   const st=document.createElement('style');st.textContent='#cuHud{position:fixed;left:16px;bottom:96px;z-index:5;background:rgba(14,18,22,.82);color:#eef;border-radius:10px;padding:8px 12px;font:13px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;pointer-events:none;max-width:260px}#cuHud b{font-size:15px;color:#f7d21b}#cuHud small{opacity:.7}body.menu-on #cuHud,body.menu-on #cuRes{display:none}#cuRes{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;background:#151a1f;color:#eef;border-radius:14px;padding:18px 22px;font:15px/1.5 system-ui,sans-serif;min-width:260px;box-shadow:0 10px 40px rgba(0,0,0,.5)}#cuRes table{width:100%}#cuRes td:last-child{text-align:right;font-weight:600}';
   document.head.appendChild(st);}
+/* the AprilTags (family 16h5, IDs 1-8), read from the pictures in FIRST's own guide: firstfrc.blob.core.windows.net/frc2023/FieldAssets/TeamVersions/AprilTags-UserGuideandImages.pdf */
+const CU_TAGS={cells:4,black:0.1524,codes:'2ea5 346a 45b9 79a6 7f6b b358 e745 fe59'.split(' ')};
 registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:CU_ROBOTS,info:CU_INFO,defaultRobot:'cuElev',
   blockedScreens:['online','multi','multiplayer','drills','autos','replays','rimport'],
   blockedMsg:'2023 CHARGED UP is singleplayer practice. Switch the Game to 2026 REBUILT for this.',
@@ -315,7 +317,7 @@ registerGame({id:'cu23',title:'2023 CHARGED UP',short:'2023 Charged Up',robots:C
   controls:{say:{intake:'Take a piece (hold)',shoot:'Hold to reach over the row, let go to place (a shooter spins up, then shoots)',eject:'Drop the piece',retract:'Pull the arm in (hold)'},
     pad:{view:'Grid row up',seed:'Grid row down',stationL:'Ask the human player for a cone',stationR:'Ask the human player for a cube'},keys:[['Digit1 Digit2 Digit3','Grid row: low, middle, high'],['KeyT','Ask the human player for a cone or a cube']],
     touch:{intake:'Take',shoot:'Place',eject:'Drop',retract:'Arm in'},touchExtra:[['High',()=>cuLevel(0,2)],['Middle',()=>cuLevel(0,1)],['Low',()=>cuLevel(0,0)],['Cone / cube',()=>cuReq(CU.R.req==='cone'?'cube':'cone')]]},
-  field:{model:'cu23_field',map:'cu23_fieldmap',top:'cu23_fieldtop',data:'FIELDDATA_CU23',perimeter:true},fieldLoaded:cuFieldLoaded,
+  field:{model:'cu23_field',map:'cu23_fieldmap',top:'cu23_fieldtop',data:'FIELDDATA_CU23',perimeter:true,tags:CU_TAGS},fieldLoaded:cuFieldLoaded,
   stations:{blue:[4.625,2.795,0.965],red:[0.965,2.795,4.625]},   /* behind the grids (their shelves in the CAD); station 1 is the drivers' left */
   height:cuH,terrainNear:cuNearCS,statics:cuStatics,
   spawn:cuSpawn,reset:cuReset,step:cuStep,stepFast:cuStepPieces,

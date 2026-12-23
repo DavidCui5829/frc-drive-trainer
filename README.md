@@ -537,10 +537,15 @@ grid of bright point lights with soft glows.
 
 **Driver stations (from a photo of 5829's station):** on each shelf the laptop on an aluminium stand running an Elastic
 dashboard (your own station's is live: the robot on the field widget, fuel held, shooter ready, intake down, battery,
-mode and match time), a black and a green Xbox controller, the FMS e-stop box, a velcro strip and the ethernet / USB
-cables; hanging from the top rail on the drivers' side, a red dot-matrix team sign ("5829  Ready") and the amber stack
-light, kept to the right so it does not block the line to the hub. The shelf (aluminium) and the sponsor panel are
+mode and match time), a black and a green Xbox controller, the FMS e-stop box and a velcro strip. No loose cables: drawn
+by hand, one of them starting in mid-air, they were taken out on 2026-12-23 (owner). Team signs and lamps follow the 2026 manual (5.9.1), also in
+2023: the sign stands on the wall, the number in the alliance's colour for the field and in red dot-matrix for the drivers ("5829  Ready"); beside it (2026:
+under the top rail, right of the driver, clear of the line to the hub) two lamps in the alliance's colour, lit during a match at a station with a driver,
+over the amber one, which stays dark: it means an e-stop (`stationLamps`, `lampTick`). The shelf (aluminium) and the sponsor panel are
 solid, not polycarbonate.
+
+**AprilTags:** FIRST's own patterns, sizes and ID labels at the CAD's positions (`addTags`). Each game's file has its patterns (`field.tags`: `RB_TAGS`,
+`CU_TAGS`), read by a script from the pictures in FIRST's printing guides; `tests/apriltags.mjs` looks at every tag from the place in FIRST's position table.
 
 **Carpet:** `assets/carpet.jpg` + `carpet_n.jpg`, a seamless 512 px tile (~16 cm of carpet) made from a photo of grey
 loop-pile field carpet: lighting and local contrast flattened, then made tileable with minimum-error seam cuts
@@ -690,6 +695,9 @@ hub side panels, guardrails, tower rungs, depot tubes, driver-station tread plat
 perimeter's aluminium extrusions, end-station windows, rail glass, ramp plates and overhead pipes, use 3 mm and stay out of
 the batch clustering (it had cut holes in them; `tests/fieldcoverage.test.mjs` checks every part over 30 cm against the CAD). The remaining parts
 use 20 mm, with up to 48 mm for dense hardware, then get a 1 mm simplification pass in material groups.
+Flat plates are not simplified at all: `pipeline/plates.mjs` makes them again from their own outline and openings (within 3 mm, clear ones 1 mm; bolt holes of
+26 mm or less are closed), the true shape in fewer triangles. As ordinary parts at 20 mm their openings had been crushed: the ovals in the clear panels beside
+the driver stations were crooked four-sided holes. `tests/fieldshape.test.mjs` compares every plate with the CAD.
 The hub vinyl has a 0.65 mm render offset to separate it from the adjacent metal. Meshopt compresses the field on a shared 16-bit position grid.
 The optional trailing arguments are target triangle ratio, simplification error in metres, and minimum part size in metres
 (defaults: `0.01 0.008 0.09`).
@@ -1052,6 +1060,8 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `frameerror.mjs` | one frame that hits an error does not end the game: it goes on, says so, and the error is still reported |
 | `uifuzz.mjs <dist> [seed] [seconds] [robot] [field] [WxH]` | random clicks, sliders, fields and keys all over the interface: no errors, no impossible numbers or texts, and what is shown is what the game does; prints the actions before a fault. Try new seeds after a change to the interface |
 | `roomfuzz.mjs <dist> [seed] [seconds] [--server]` | three pages use a room at random (join, watch, seats, robots, matches, settings, reloads); every page must agree with the host. `--server`: a room of the room server, no internet needed |
+| `fieldmesh.test.mjs`, `fieldcoverage.test.mjs`, `fieldshape.test.mjs` | the 2026 field model against FIRST's CAD: surfaces, triangle budget, every part over 30 cm there, every flat plate with its outline and openings (another game's by hand, with its raw CAD) |
+| `apriltags.mjs` | every AprilTag of both games read back from a picture taken where FIRST's position table puts it: the right ID, upright, real size, white margin |
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
 | `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast, and fuel that falls onto their sides never disappears inside: closed hollows are solid in the maps, and a step that goes too deep loses only the part that does |
@@ -1203,7 +1213,7 @@ header comment in `sim_src.html`.
 - **Blank or slow page:** use Chrome/Edge with hardware acceleration. Settings → Graphics *Low*, or turn off the arena.
 - **No controller:** press a button after the page loads; browsers hide gamepads until then. Rumble needs Chrome/Edge.
 - **Settings look stuck:** they persist in localStorage (`drivetrainer5829`). Settings → *Reset to TunerConstants*.
-- The 9995 CG height is an estimate (not in its code). AprilTag patterns are illustrative. Fuel is a rigid sphere (no
+- The 9995 CG height is an estimate (not in its code). Fuel is a rigid sphere (no
   squish except in the hopper squeeze). The defender is one robot (no alliance partners), so G419 (two robots shutting down play) never applies.
 
 ## 12. History of the interface

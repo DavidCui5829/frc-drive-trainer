@@ -3,6 +3,9 @@
   "date": "2026-12-23",
   "title": "Online: your robot waits for you",
   "items": [
+   "Driver stations look like the real ones: the loose cables are gone (one started in mid-air) and the openings in the clear panels beside the stations are ovals again. Team signs stand on the wall instead of floating above it, with your number in your alliance's colour toward the field and in red toward you, and the lamps light up only during a match.",
+   "AprilTags have FIRST's real patterns, sizes and ID labels. They were random before, and on the 2023 field you couldn't see the two at the double substations at all.",
+   "The 2023 grids are flat and straight, and flat panels on both fields have the same outline and openings as in FIRST's own models. Making them light for the browser had bent some and squashed their openings.",
    "Online: if your connection drops in the middle of a match, or you reload the page by accident, your robot stays on the field and waits half a minute for you, and your page goes back in by itself, in private rooms too. The robot used to be taken away, and you watched until the match was over. Your page also notices a dead connection by itself now and says so, instead of standing still. A host is asked before closing the page ends the room for everyone.",
    "Rooms on a server: a moment without internet no longer makes your browser avoid the server's own connection for a week.",
    "Loading: when the server turns away some of the site's files, which can happen when a whole class shares one address, your page asks for them again and, if need be, loads itself once more. It used to stop at \"could not be loaded\", and without the field's map a match could start with no walls. On a slow line most of the field could also stay rough and angular for the whole visit; it does not any more.",
