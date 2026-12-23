@@ -10,7 +10,7 @@ const part=(a,b)=>{const i=source.indexOf(a),j=source.indexOf(b,i);assert.ok(i>=
 const ctx=vm.createContext({Math});
 vm.runInContext(`const TAU=2*Math.PI,IN=.0254,GRAV=9.81,clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sgn=Math.sign,wrapPi=a=>Math.atan2(Math.sin(a),Math.cos(a));
  ${part('const K=','const FIELD=')}
- const S={mass:55,moi:6,mu:1.15,speedAt12:5.3,supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:.25,pro:false},RP={cgH:.2},battery={V:12};
+ const S={mass:55,moi:6,mu:1.15,speedAt12:5.3,supplyLimit:40,slipCurrent:120,steerKP:100,steerKD:.5,pro:false},RP={cgH:.2},battery={V:12};
  ${part('function makeBot(','function sizeBot(')}
  ${part('function histPush(','function spawnPlayer(')}
  ${part('function setModule(','// makeBot orders')}
@@ -45,12 +45,12 @@ a.K.steerKVm=originalKVm;
 
 // Exercise actual feedback delay, steering profile and wheel optimization through direction changes.
 for(const start of [0,Math.PI-.01,-Math.PI+.01,8*Math.PI])for(const delta of [Math.PI/4,Math.PI/2,Math.PI,-Math.PI/2]){
- const b=a.make();for(const m of b.mods)m.az=m.meas=m.pp=m.tgt=start;
+ const b=a.make();for(const m of b.mods)m.az=m.meas=m.tgt=start;
  for(const m of b.mods){a.setModule(a.D,m,start+delta,3);assert.ok(Math.abs(m.tgt-start)<=Math.PI/2+1e-9);}
  if(Math.abs(delta)===Math.PI)assert.ok(b.mods.every(m=>m.vcmd<0),'a reversal should reverse wheel drive, not spin azimuth 180 degrees');
  let peakCurrent=0;
  for(let i=0;i<3200;i++){
-  if(i%40===0){a.histRead(b,4);for(const m of b.mods)a.setModule(a.D,m,start+delta,3);}
+  if(i%40===0){a.histRead(b,Math.round(a.D.steerDelay/dt));for(const m of b.mods)a.setModule(a.D,m,start+delta,3);}
   if(i%4===0)for(const m of b.mods)a.steerControl(b,m,.001);
   a.step(b,dt,12,true);a.histPush(b);b.vx=b.vy=b.w=0;
   for(const m of b.mods){assert.ok(Number.isFinite(m.az));peakCurrent=Math.max(peakCurrent,Math.abs(m.sI));}

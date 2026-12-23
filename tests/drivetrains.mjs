@@ -7,7 +7,7 @@ let src=fs.readFileSync(file,'utf8');
 const sec=(a,b)=>{const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i,'missing '+a);return src.slice(i,j);};
 const has=src.includes('function dtBuild(');
 const code=`const TAU=2*Math.PI,IN=.0254,GRAV=9.81,clamp=(x,a,b)=>x<a?a:x>b?b:x,sgn=x=>x>0?1:x<0?-1:0,wrapPi=a=>{a=(a+Math.PI)%TAU;if(a<0)a+=TAU;return a-Math.PI;};
- const S={mass:57,moi:7,mu:1.15,slipCurrent:120,supplyLimit:40,speedAt12:5.30,steerKP:80,steerKD:0.25,pro:false,deadband:10,fieldCentric:true,alliance:'blue',rotCap:'drive',maxRot:.75};
+ const S={mass:57,moi:7,mu:1.15,slipCurrent:120,supplyLimit:40,speedAt12:5.30,steerKP:100,steerKD:0.5,pro:false,deadband:10,fieldCentric:true,alliance:'blue',rotCap:'drive',maxRot:.75};
  let RP={cgH:.2,modX:.2985,modY:.2985},FM='practice',camMode='',look={},battery={V:12.4};const GM=null;
  ${sec('const K=','const FIELD=')}
  ${sec('function maxAngRate(','\n')}
@@ -20,7 +20,7 @@ const ctx=vm.createContext({console,Math,Float64Array});vm.runInContext(code,ctx
 const PH=1/4000;
 function run(drive,plan,{mass=57,T=4}={}){A.setRP(Object.assign({cgH:.2,modX:.2985,modY:.2985,hx:.44,hy:.44},drive?{drive}:{}));A.S.mass=mass;A.S.moi=mass*(0.88**2*2)/12;
   const b=A.makeBot(true);A.sizeBot(b);b.th=0;const out=[];let tick=0;const D=A.dtOf?A.dtOf(b):null;
-  for(let t=0;t<T;t+=PH){tick++;b.req=plan(t,b);if(tick%40===0)A.applyRequest(b);if(tick%40===0)A.histRead(b,0);if(tick%4===0)for(const m of b.mods)A.steerControl(b,m,0.001);
+  for(let t=0;t<T;t+=PH){tick++;b.req=plan(t,b);if(tick%40===0)A.applyRequest(b);if(tick%40===0)A.histRead(b,Math.round((D||A.K).steerDelay/PH));if(tick%4===0)for(const m of b.mods)A.steerControl(b,m,0.001);
     A.physBot(b,PH,12.4,true);A.histPush(b);if(tick%40===0)out.push({t,az:b.mods.map(m=>m.az),v:Math.hypot(b.vx,b.vy),vx:b.vx,vy:b.vy,w:b.w,x:b.x,y:b.y,th:b.th});}
   return {out,D,b};}
 const full=(type)=>t=>type==='tank'?{type:'tank',fwd:1,turn:0}:{type:'field',vx:9,vy:0,w:0};

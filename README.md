@@ -661,9 +661,10 @@ autos can see whether one works before it goes on the robot.
 
 | Value | Source |
 |---|---|
-| Drive ratio 6.0268:1, steer 287:11, 2 in radius wheels, modules ±10.875 in, kSpeedAt12Volts 5.30 m/s, slip current 120 A, supply 40 A, steer 60 A/35 A, steer kP 80 kD 0.25 | `TunerConstants.java` (copy in `tools/calibration/reference/`) |
+| Drive ratio 6.0268:1, steer 287:11, 2 in radius wheels, modules ±10.875 in, kSpeedAt12Volts 5.30 m/s, slip current 120 A, supply 40 A, steer 60 A/35 A, steer kP 100 kD 0.5 kV 2.49 kS 0.1 (the log's voltages at standstill show kP and kS too) | `TunerConstants.java` (copy in `tools/calibration/reference/`) |
 | MaxAngularRate 0.75 rot/s, 10 % deadband, A brake, B point, LB seed | MK5n `RobotContainer.java` |
-| Drive kV 0.1145 V/rps, kS 0.04 V; steer profile fit (135° in ~107 ms, 45° in ~57 ms) | SysId logs of 2026-10-22 (`tools/calibration/`) |
+| Drive kV 0.1145 V/rps, kS 0.04 V; steer encoder 6.5 ms late (fitted to 16 logged turns, `tests/steerturns.test.mjs`) | SysId logs of 2026-10-22 (`tools/calibration/`) |
+| Steering by a plain position request, no motion profile; while driving also kV 2.49 x the target angle's own speed | Phoenix 6 sources, 25.4 to 26.3 (`SteerRequestType.Position` is the default, `SysIdSwerveRotation` sends `PositionVoltage`, a drive request's `UpdatePeriod` adds the feedforward); the same log; kV from `TunerConstants.java` |
 | 5829: 58.97 kg, 6.905 kg·m², CG 8 in, 27 in frame, 34.6 in over bumpers | Goldfire4-Rookie `Constants.java` + PathPlanner `settings.json`, CAD |
 | 9995: 57.0 kg, 7.8 kg·m², 32.2 × 37.2 in over bumpers (CG height estimated) | Offseason-Kraken (NTX) PathPlanner `settings.json`, AdvantageScope README, CAD |
 | Hood/RPM tables, ferry targets, zones, trench tuck, turret limits −353°..+53°, pushout 0.305/0.1116/0.0824 m, agitation, 0.8/0.5 drive scaling, slapdown behaviour, 3 s slow retract | the two team repos (`awtybots/Goldfire4-Rookie`, `awtybots/Offseason-Kraken` branch NTX) |
@@ -1205,7 +1206,12 @@ python3 -I fit.py        # drive kS / kV / kA per module from voltage vs velocit
 python3 -I rise.py       # dynamic-test rise times / overshoot, a check on kA
 python3 -I steerfit.py   # steer motor model (rotor inertia, current limit) against logged moves
 python3 -I steerfit2.py  # steer motion profile (accel, cruise, delay) against the same moves
+python3 -I steerturns.py logs/rio_2026-10-22_22-48-01_rotation.wpilog ../../tests/fixtures/steerturns.json   # the logged turns, for the test; the steer gains from the voltages at standstill
+node ../../tests/steerturns.test.mjs --scan      # the encoder's delay, with the sim's own steering code
 ```
+
+`steerfit.py` and `steerfit2.py` assume a motion profile. The robot has none (`steerturns.py` says why), so 5829's steering
+no longer uses their results; the profile that CTRE modules without a log still get (`dtBuild`) started from them.
 
 `fit.py`, `curve.py`, `dyn.py`, `rise.py`, `steer.py` and `steer2.py` have the SysId test windows hard-coded
 (`tests = {'QF': (t0, t1), ...}`); update them from `states.py` output for new logs. The results go into `K` and the

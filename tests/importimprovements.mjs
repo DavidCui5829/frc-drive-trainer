@@ -69,7 +69,7 @@ try {
   const drift = await page.evaluate(() => { const out=[];
     for(const fuel of [0,55])for(const deg of [0,30,45,90,135])for(const th of [0,.7]){
       const b=makeBot(true);sizeBot(b);b.th=th;b.m=S.mass+fuel*BALL_M;b.I=S.moi+fuel*BALL_M*.07;b.req={type:'auto',fx:2*Math.cos(deg*Math.PI/180),fy:2*Math.sin(deg*Math.PI/180),w:0};
-      for(let i=0;i<16000;i++){if(i%40===0){applyRequest(b);histRead(b,Math.round(K.steerDelay/PH));}if(i%4===0)for(const m of b.mods)steerControl(b,m,.001);physBot(b,PH,12.6,true);histPush(b);}
+      for(let i=0;i<16000;i++){if(i%40===0){applyRequest(b);steerFeedback(b);}if(i%4===0)for(const m of b.mods)steerControl(b,m,.001);physBot(b,PH,12.6,true);histPush(b);}
       out.push(Math.abs((b.th-th)*180/Math.PI));
     }return Math.max(...out);
   });assert.ok(drift<1.5,'a symmetric imported robot must translate with minimal drift, empty or loaded: '+drift);

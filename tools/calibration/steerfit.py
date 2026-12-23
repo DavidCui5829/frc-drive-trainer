@@ -1,3 +1,4 @@
+# This fit assumes a Motion Magic Expo profile. The logged turns had none (see steerturns.py), so 5829's steering no longer uses it.
 import numpy as np, pickle, math
 r=pickle.load(open(__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/rot.pkl','rb'))
 def trace(fx,t0,pad=0.05,dur=0.35):

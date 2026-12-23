@@ -898,10 +898,10 @@ body.results-on #uiShow,body.results-on .hud{display:none!important}
    Physics model sources:
    - TunerConstants.java: MK5n R2 6.0268:1 drive, 287/11 steer, 2" wheels, modules at ±10.875",
      kSpeedAt12Volts 5.30, open-loop voltage teleop, slip current 120 A, drive supply 40 A,
-     steer stator 60 A / supply 35 A, steer kP 80 kD 0.25.
+     steer stator 60 A / supply 35 A, steer kP 100 kD 0.5 kV 2.49 kS 0.1 (the voltages logged at standstill show kP and kS too).
    - RobotContainer.java: MaxAngularRate 0.75 rot/s, 10% deadband, FieldCentric, A brake, B point, LB seed.
    - SysId logs (2026-10-22): drive kV 0.1145 V/rps (Kraken X60, no FOC), kS 0.04 V in air;
-     steer moves fit a trapezoid profile (120 rot/s², 4.1 rot/s, 5 ms delay) within 2.4% RMS.
+     steering is a position loop with no motion profile, its encoder 6.5 ms late: 1.4% RMS over 16 logged turns.
    - Robot is not Pro-licensed and runs on roboRIO CAN 2.0: module targets at 100 Hz,
      steer feedback (RemoteCANcoder) at 100 Hz.
    ========================================================================= */
@@ -918,7 +918,7 @@ const SIM_CONFIG_KEYS='robot alliance field mass moi bumperIn frameIn fieldCentr
 const simConfigOf=(v,network=false)=>{const out=Object.fromEntries(SIM_CONFIG_KEYS.filter(k=>v[k]!==undefined&&(!network||k!=='ppAuto')).map(k=>[k,v[k]]));if(network&&typeof netWireRobot==='function')out.robot=netWireRobot(out.robot);return out;};
 const DEFAULTS={gfx:'auto',fpsCap:0,hud:'minimal',robotShadow:'block',netRoomRollback:true,seeThru:'chase',shadows:true,netStats:false,perfStats:false,netPresent:true,netSnapCorr:false,netRollback:false,hpThrow:true,team:'5829',alliance:'blue',station:2,fieldCentric:true,
   mass:55,moi:5.5,bumperIn:33.5,frameIn:27,_v:3,arena:false,speedLimit:100,aimAssist:true,field:'',robot:'5829',fuelCount:456,fps:true,autoAlign:true,rumble:true,matchAudio:true,quality:'auto',mu:1.15,frontMark:true,
-  speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'linear',supplyLimit:40,slipCurrent:120,steerKP:80,steerKD:0.25,pro:false,
+  speedAt12:5.30,maxRot:0.75,deadband:10,stickCurve:'linear',supplyLimit:40,slipCurrent:120,steerKP:100,steerKD:0.5,pro:false,
   eye:1.65,fov:74,headTrack:true,rotAxis:2,rotCap:'drive',net:true,autoMode:'drive',battR:20,brownout:false,batDrain:false,defSpeed:3.6,defLevel:'normal',foulToast:true,nameTags:true,tol:'normal',ballCount:44,vectors:false,driverName:'',rumbleStr:50,padSel:'auto',pieces:true,defender:false,sound:false,volume:80,padFlip:false,keys:null,hudTools:false,hudInfo:false,hudTele:false};
 let S=Object.assign({},DEFAULTS);try{const o=JSON.parse(localStorage.getItem('drivetrainer5829')||'{}');if(o.fov===64){o.fov=74;localStorage.setItem('drivetrainer5829',JSON.stringify(o));}}catch(e){}
 try{const raw=localStorage.getItem('drivetrainer5829');if(raw)Object.assign(S,JSON.parse(raw));}catch(e){}
@@ -1003,9 +1003,11 @@ try{const b=localStorage.getItem('drivetrainer5829best');if(b)Object.assign(BEST
 function saveBest(){try{localStorage.setItem('drivetrainer5829best',JSON.stringify(BEST));}catch(e){}if(typeof lbSyncBest==='function')lbSyncBest();}
 
 /* ---------------- constants ---------------- */
+/* steerDelay: how old an angle is when its CANcoder frame reaches the steering motor, on top of the 10 ms between frames. Fitted to the
+   16 turns of 5829's rotation SysId log (node tests/steerturns.test.mjs --scan); it was 1 ms. */
 const K={driveRatio:6.026785714285714,wheelR:2*IN,modX:10.875*IN,modY:10.875*IN,physX:10.875*IN,physY:10.875*IN,
   R:12/366, kT:7.09/366, ke:0.1145/TAU, Jr:1.0e-4, Jwheel:4e-4, fricV:0.04, Crr:0.05,
-  Cl:2600, Ct:2600, steerA:110*TAU, steerD:40*TAU, steerV:4.1*TAU, steerDelay:0.001, steerR:0.043, steerKV:2.46, steerKS:0.1, steerKVm:2.46, steerKAm:0.013, steerFric:0.07, steerScrub:0.25,
+  Cl:2600, Ct:2600, steerDelay:0.0065, steerR:0.043, steerKV:2.49, steerKS:0.1, steerKVm:2.46, steerKAm:0.013, steerFric:0.07, steerScrub:0.25,
   baseLoad:2.5, Voc:12.65};
 /* ---------------- drivetrains (picked in the Robot Builder; a robot without one drives as 5829's MK5n above) ----------------
    Motors, as WPILib DCMotor (2026.2.1), the Kraken X44 and Minion from CTRE's dyno data: [name, stall torque N·m, stall A,
@@ -1042,17 +1044,19 @@ function dtRatio(sp){const T=sp.type==='tank'?DT_TANK[sp.mod]||DT_TANK.kitbot:DT
 /* The constants the physics and the robot code use for one drivetrain. 5829's MK5n (R2, Kraken X60 drive, Kraken X44
    steer) keeps the values measured on the real robot (K above); anything else comes from the motor, gearing and wheel.
    Steering: the azimuth's inertia (fitted to 5829's SysId: 0.0185 kg·m², mostly the X44's rotor through 26:1) is the
-   module's ~0.002 kg·m² plus the rotor through the steer ratio; the profile runs at the same share of the free speed and
-   of the current-limited torque as 5829's (0.83 and 0.55). CTRE motors: Phoenix 6 swerve (open-loop voltage drive,
-   Motion Magic steer, 120 A slip / 40 A supply drive, 60 A / 35 A steer, 5829's gains). REV: the MAXSwerve template
+   module's ~0.002 kg·m² plus the rotor through the steer ratio. CTRE motors: Phoenix 6 swerve (open-loop voltage drive,
+   position steer, 120 A slip / 40 A supply drive, 60 A / 35 A steer). REV: the MAXSwerve template
    (velocity PID on the SPARK, P 0.04 and feedforward 1/free speed, max speed 90% of free; steer position P 1 per radian
    without a profile; 50 A drive, 20 A steer). Brushed CIMs on a tank: duty cycle, no current limit (the 40 A breakers
-   are not modelled). */
+   are not modelled).
+   A CTRE module other than 5829's has no log, and the gains its team would tune are not known: 5829's, on these estimated
+   motors, overshoot by up to 47 degrees. It steers by a motion profile instead (sProf), as every module here did until
+   2026-12-23: 0.83 of the free speed, 0.55 of the current-limited torque, braking at 40/110 of that, kP 80, kD 0.25. */
 // every drivetrain object has this one shape (an object literal: Object.assign of ~45 keys onto {} leaves a slow
 // dictionary object, and the physics reads these fields thousands of times a second)
 function dtObj(o){const D={spec:null,tank:false,n:1,driveRatio:0,wheelR:0,R:0,kT:0,ke:0,Jr:0,Jwheel:0,fricV:0,Crr:0,Cl:0,Ct:0,
   steerA:0,steerD:0,steerV:0,steerDelay:0,steerR:0,steerKV:0,steerKS:0,steerKVm:0,steerKAm:0,steerFric:0,steerScrub:0,
-  mu:0,slip:0,supply:0,sSlip:0,sSupply:0,sProf:true,sKP:0,sKD:0,vKP:0,vfree:0,vmax:0,ctl:'',drop:false,motor:'',ven:'',steerMotor:'',steerRatio:0,sven:'',idle:'brake'};
+  mu:0,slip:0,supply:0,sSlip:0,sSupply:0,sProf:false,sKP:0,sKD:0,vKP:0,vfree:0,vmax:0,ctl:'',drop:false,motor:'',ven:'',steerMotor:'',steerRatio:0,sven:'',idle:'brake'};
   for(const k in D)if(o[k]!==undefined&&o[k]!==null)D[k]=o[k];return D;}
 function dtBuild(sp){sp=Object.assign({},DT_DEF,sp||{});const tank=sp.type==='tank',T=tank?DT_TANK[sp.mod]||DT_TANK.kitbot:DT_MOD[sp.mod]||DT_MOD.mk5n;
   const dmK=T.dm.includes(sp.dm)?sp.dm:T.dm[0],m=DT_MOT[dmK],G=dtRatio(sp),n=tank?clamp(Math.round(+sp.n||T.n||2),1,3):1;
@@ -1065,15 +1069,15 @@ function dtBuild(sp){sp=Object.assign({},DT_DEF,sp||{});const tank=sp.type==='ta
   if(tank)return dtObj(D);
   const smK=T.sm.includes(sp.sm)?sp.sm:T.sm[0],s=DT_MOT[smK],Gs=T.st;D.steerMotor=s[0];D.steerRatio=Gs;D.sven=s[5];
   const ref=sp.mod==='mk5n'&&smK==='krakenX44';
-  D.sSlip=s[5]==='ctre'?60:20;D.sSupply=s[5]==='ctre'?35:1e9;D.sProf=s[5]==='ctre';
-  D.sKP=s[5]==='ctre'?0:12;D.sKD=0;   // REV: position P, duty per radian (x 12 V); CTRE steering uses the Settings' steer kP/kD
+  D.sSlip=s[5]==='ctre'?60:20;D.sSupply=s[5]==='ctre'?35:1e9;D.sProf=s[5]==='ctre'&&!ref;
+  if(!ref){D.steerDelay=0.001;D.sKP=D.sProf?80:12;D.sKD=D.sProf?0.25:0;}   /* volts per rotation with a profile; REV: position P, duty per radian (x 12 V). 5829's module uses the Settings' steer kP/kD */
   if(!ref){const sR=12/s[2],skT=s[1]/s[2],free=s[4]/60/Gs,J=0.002+s[7]*Gs*Gs;
     D.steerR=sR;D.steerKVm=(12-sR*s[3])/free;D.steerKAm=sR*J*TAU/(skT*Gs);D.steerKV=D.sProf?D.steerKVm:0;D.steerKS=D.sProf?0.1:0;
     D.steerV=0.83*free*TAU;D.steerA=Math.min(0.55*skT*Gs*D.sSlip/J,400*TAU);D.steerD=D.steerA*40/110;}
   return dtObj(D);}
 // the drivetrain a robot drives with: the player's robot profile's (Robot Builder), or the default one (5829's MK5n,
 // with the Settings' speed). One object per profile, built once.
-const DT0=dtObj(Object.assign({},K,{spec:null,tank:false,n:1,ctl:'voltage',vKP:0,sSlip:60,sSupply:35,sProf:true,drop:false,motor:'Kraken X60',ven:'ctre',steerMotor:'Kraken X44',steerRatio:287/11,sven:'ctre',mu:1.15,slip:120,supply:40,vmax:5.3,vfree:5.3}));
+const DT0=dtObj(Object.assign({},K,{spec:null,tank:false,n:1,ctl:'voltage',vKP:0,sSlip:60,sSupply:35,drop:false,motor:'Kraken X60',ven:'ctre',steerMotor:'Kraken X44',steerRatio:287/11,sven:'ctre',mu:1.15,slip:120,supply:40,vmax:5.3,vfree:5.3}));
 const DT_CACHE=new WeakMap();
 function dtOf(b){const sp=b&&b.isPlayer&&RP&&RP.drive;
   if(!sp){if(DT0.vmax!==S.speedAt12||DT0.mu!==S.mu||DT0.slip!==S.slipCurrent||DT0.supply!==S.supplyLimit){DT0.vmax=DT0.vfree=S.speedAt12;DT0.mu=S.mu;DT0.slip=S.slipCurrent;DT0.supply=S.supplyLimit;}return DT0;}
@@ -1842,7 +1846,7 @@ function makeBot(isPlayer){
   // a 6-wheel drop centre rests on its centre wheels and one end pair: the end wheels it rocks onto are the ones that
   // scrub in a turn, so each side's two contacts sit half way out (same turning resistance, mu·mg·wheelbase/4)
   const pX=(isPlayer&&RP.modX?RP.modX:K.physX)*(D.drop?0.5:1);
-  const mods=[[1,1],[1,-1],[-1,1],[-1,-1]].map(([sx,sy])=>({mx:sx*mX,my:sy*mY,px:sx*pX,py:sy*pY,az:0,azv:0,pp:0,pv:0,tgt:0,meas:0,measV:0,vsteer:0,wr:0,vcmd:0,I:0,Isup:0,sI:0,sIsup:0,spin:0,fl:0,ft:0,hold:0,cmdSpeed:0}));
+  const mods=[[1,1],[1,-1],[-1,1],[-1,-1]].map(([sx,sy])=>({mx:sx*mX,my:sy*mY,px:sx*pX,py:sy*pY,az:0,azv:0,pp:0,pv:0,tgt:0,tgtV:0,meas:0,measV:0,vsteer:0,wr:0,vcmd:0,I:0,Isup:0,sI:0,sIsup:0,spin:0,fl:0,ft:0,hold:0,cmdSpeed:0}));
   return {isPlayer,x:0,y:0,th:0,vx:0,vy:0,w:0,m:S.mass,I:S.moi,hx:0.42,hy:0.42,mods,offset:0,req:{type:'field',vx:0,vy:0,w:0},hist:[],disabled:false,contact:-9,lastHit:-9};
 }
 function sizeBot(b){const h=S.bumperIn*IN/2;b.hx=h;b.hy=h;b.m=b.isPlayer?S.mass:55;b.I=b.isPlayer?S.moi:5.5;b.belly=0.038;b.bumperBottom=0.03;b.frameHX=null;b.frameHY=null;
@@ -1853,6 +1857,8 @@ let battery={V:12.6,Isum:0,ah:0,brown:false,brownT:0};
 // steering feedback history: the last 64 ticks of module azimuth / rate in a ring buffer (no per-tick allocations)
 function histPush(b){if(!b.hr){b.hr=new Float64Array(64*8);b.hn=0;b.hi=0;}const o=b.hi*8;for(let i=0;i<4;i++){b.hr[o+2*i]=b.mods[i].az;b.hr[o+2*i+1]=b.mods[i].azv;}b.hi=(b.hi+1)&63;if(b.hn<64)b.hn++;}
 function histRead(b,lag){for(let i=0;i<4;i++){const md=b.mods[i];if(!b.hn){md.meas=md.az;md.measV=md.azv;continue;}const o=((b.hi-1-Math.min(lag,b.hn-1)+128)&63)*8;md.meas=b.hr[o+2*i];md.measV=b.hr[o+2*i+1];}}
+// the encoder frame the steering works from until the next one (every 10 ms; with Phoenix Pro every 1 ms and no delay)
+function steerFeedback(b){histRead(b,S.pro?0:Math.round(dtOf(b).steerDelay/PH));}
 function spawnPlayer(){
   if(SPLIT&&CUR&&CUR.ghost){player.x=-40;player.y=-40;player.th=0;player.vx=player.vy=player.w=0;if(playerMesh)playerMesh.visible=false;return;}   // a server room's own slot: no robot on the field
   const red=S.alliance==='red';
@@ -1866,7 +1872,7 @@ function spawnPlayer(){
    the vertical speed and the wheel loads go too: a reset on a bump or in the air began with the robot tilted or dropping from there */
 function placeBot(b,x,y,th){b.x=x;b.y=y;b.th=th;b.vx=b.vy=b.w=0;b.offset=0;b.tz=b.tvz=b.air=b.pitch=b.roll=b.slopeFx=b.slopeFy=b.bodyN=b.bellyT=b.hn=0;b.tz0=b.N=b.bodyPts=b.suppT=null;
   b._pvx=b._pvy=b._fx=b._fy=b._cax=b._cay=b.alx=b.aly=0;b.Nw=[0,0,0,0];b.req={type:'field',vx:0,vy:0,w:0};
-  for(const md of b.mods)md.az=md.pp=md.tgt=md.meas=md.azv=md.pv=md.measV=md.wr=md.vcmd=md.cmdSpeed=md.vsteer=md.I=md.Isup=md.sI=md.sIsup=0;}
+  for(const md of b.mods)md.az=md.pp=md.tgt=md.meas=md.azv=md.pv=md.tgtV=md.measV=md.wr=md.vcmd=md.cmdSpeed=md.vsteer=md.I=md.Isup=md.sI=md.sIsup=0;}
 function spawnDefender(){const red=S.alliance==='red';placeBot(defender,L/2,W/2+(red?-1:1)*2.6,red?0:Math.PI);if(typeof resetDefender==='function')resetDefender();}
 
 /* CTRE SwerveRequest application (runs at module-update rate) */
@@ -1907,10 +1913,13 @@ function applyRequest(b){
 const MODULE_SPEEDS=new Float64Array(4),MODULE_ANGLES=new Float64Array(4);
 function setModule(D,md,angle,speed){
   const cur=md.meas;
-  if(angle===null){md.cmdSpeed=0;md.vcmd=0;return;} // hold last angle at zero speed
+  if(angle===null){md.cmdSpeed=0;md.vcmd=0;md.tgtV=0;return;} // hold last angle at zero speed
   let d=wrapPi(angle-cur);
   if(Math.abs(d)>Math.PI/2){d=wrapPi(d+Math.PI);speed=-speed;}
-  md.tgt=cur+d;
+  // how fast the target itself turns, for steerControl: its change since the last request (every 10 ms; Phoenix Pro 4 ms). A target that swaps to the
+  // module's other end (180 degrees) has not turned
+  let dt=wrapPi(cur+d-md.tgt);if(Math.abs(dt)>Math.PI/2)dt-=sgn(dt)*Math.PI;
+  md.tgtV=dt/(S.pro?0.004:0.01);md.tgt=cur+d;
   md.cmdSpeed=speed*Math.cos(d);
   md.vcmd=md.cmdSpeed/D.vfree*12;   // open-loop voltage (a velocity loop replaces it every 1 ms in steerControl)
 }
@@ -1932,12 +1941,20 @@ function tankRequest(b,D){const r=b.req;let x=0,z=0,duty=false;
   const V=duty?clamp(battery.V,0,13):12;
   for(const md of b.mods){const u=md.my>0?l:rr;md.tgt=md.az;md.cmdSpeed=u*D.vmax;md.vcmd=u*V;}}
 
-/* steer controller at 1 kHz: Motion-Magic-like profile, then Slot0 kS/kV/kP/kD on stale CANcoder feedback */
+/* steer controller at 1 kHz, on the last encoder frame (steerFeedback). 5829's module takes a plain position request, as TunerConstants' gains per
+   azimuth rotation: kP x error + kD x speed error + kS toward the target + kV x the target's own speed (CTRE: a drive request's update period "adds a
+   velocity feedforward to the steer motor"; a SysId request has none). The real one has no motion profile: CTRE's swerve requests steer with
+   SteerRequestType.Position (Phoenix 6 to 26.3), and in 5829's log the modules pass 4.6 rot/s and the voltage follows the whole error. The sim had
+   a profile until 2026-12-23. It had been fitted to those turns, which a position loop made at its current limit; a second loop then chased it
+   with a late encoder and its speed fed forward, and overshot by 4 to 5 degrees where the real modules overshoot by 0 to 2.6 */
 function steerControl(b,md,dt){
   const K=dtOf(b);
   if(K.tank)return;
   if(K.vKP)md.vcmd=md.cmdSpeed/K.vfree*12+K.vKP*(md.cmdSpeed-md.wr/K.driveRatio*K.wheelR);   // SPARK velocity PID: feedforward + P (MAXSwerve template)
-  if(!K.sProf){md.pp=md.tgt;md.pv=0;const e=md.tgt-md.meas;md.vsteer=clamp(K.sKP*e-K.sKD*md.measV,-battery.V,battery.V);return;}   // REV: position P on the absolute encoder, no profile
+  if(!K.sProf){md.pp=md.tgt;md.pv=0;const e=md.tgt-md.meas;
+    const V=K.sven==='ctre'?(S.steerKP*e+S.steerKD*(md.tgtV-md.measV)+K.steerKV*md.tgtV)/TAU+(Math.abs(e)>STEER_STEP?K.steerKS*sgn(e):0):K.sKP*e-K.sKD*md.measV;   /* REV: position P on the absolute encoder */
+    md.vsteer=clamp(V,-battery.V,battery.V);return;}
+  // a CTRE module nobody has logged (dtBuild): a motion profile, then kS/kV/kP/kD on the encoder
   const vb=clamp(battery.V/11.5,0.3,1);
   const vmax=K.steerV*vb, amax=K.steerA;
   const e=md.tgt-md.pp;
@@ -1950,9 +1967,11 @@ function steerControl(b,md,dt){
   if(Math.abs(md.tgt-md.pp)<2e-4&&Math.abs(md.pv)<0.08){md.pp=md.tgt;md.pv=0;}
   // gains are per azimuth rotation, as in TunerConstants
   const err=(md.pp-md.meas)/TAU, vsp=md.pv/TAU, vmeas=md.measV/TAU;
-  let V=S.steerKP*err+S.steerKD*(vsp-vmeas)+K.steerKV*vsp+(Math.abs(err)>2e-4?K.steerKS*sgn(err):0);
+  let V=K.sKP*err+K.sKD*(vsp-vmeas)+K.steerKV*vsp+(Math.abs(err)>2e-4?K.steerKS*sgn(err):0);
   md.vsteer=clamp(V,-battery.V,battery.V);
 }
+
+const STEER_STEP=TAU/4096;   /* the CANcoder's resolution: within one step there is no error to act on */
 
 // makeBot orders its rectangular supports (+,+), (+,-), (-,+), (-,-). Transfer load without creating weight.
 function wheelLoads(b,cgH){const out=b.Nw,mg=b.m*GRAV,N0=mg/4;
@@ -2286,7 +2305,7 @@ function netRbRemote(c,Q,now,dt){const L=Q[Q.length-1],row=L.s.rb.find(r=>r[0]==
   if(row!==c.rbRow){const ox=P.x,oy=P.y,oth=P.th,had=!!c.rbRow;c.rbRow=row;
     P.x=row[4];P.y=row[5];P.th=row[6];P.tz=row[7];P.pitch=row[8];P.roll=row[9];P.vx=row[24]||0;P.vy=row[25]||0;P.w=row[26]||0;
     const co=Math.cos(P.th),si=Math.sin(P.th);
-    P.mods.forEach((md,j)=>{md.az=md.meas=md.pp=row[10+j];md.azv=md.pv=md.measV=0;md.spin=row[14+j];const sp=n-17+j*3;md.tgt=row[sp];md.cmdSpeed=row[sp+1];md.vcmd=row[sp+2];
+    P.mods.forEach((md,j)=>{md.az=md.meas=md.pp=row[10+j];md.azv=md.pv=md.tgtV=md.measV=0;md.spin=row[14+j];const sp=n-17+j*3;md.tgt=row[sp];md.cmdSpeed=row[sp+1];md.vcmd=row[sp+2];
       const wx=md.mx*co-md.my*si,wy=md.mx*si+md.my*co,vx=P.vx-P.w*wy,vy=P.vy+P.w*wx,h=P.th+md.az;md.wr=(vx*Math.cos(h)+vy*Math.sin(h))/Math.max(1e-3,D.wheelR||K.wheelR)*(D.driveRatio||K.driveRatio);});
     const age=clamp((netSnapAge(now,L)/1000+(ONL.rtt||0)/2000)*(ONL.rate||1),0,0.25),steps=Math.round(age/PH);netRbRun(c,P,steps,now-age*1000,V);
     if(had&&Math.hypot(P.x-ox,P.y-oy)<1&&Math.abs(wrapPi(oth-P.th))<1){P.rbOx=(P.rbOx||0)+ox-P.x;P.rbOy=(P.rbOy||0)+oy-P.y;P.rbOt=clamp((P.rbOt||0)+wrapPi(oth-P.th),-0.2,0.2);const m=Math.hypot(P.rbOx,P.rbOy);if(m>0.25){P.rbOx*=0.25/m;P.rbOy*=0.25/m;}}
@@ -5235,7 +5254,7 @@ function step(){
   if(tick%reqTicks===0){applyRequest(player);if(defOn)applyRequest(defender);}
   const fbTicks=S.pro?4:40;
   for(const b of defOn?[player,defender]:[player]){
-    if(tick%fbTicks===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(b,lag);}
+    if(tick%fbTicks===0)steerFeedback(b);
     if(tick%4===0)for(const md of b.mods)steerControl(b,md,0.001);
   }
   let I=physBot(player,PH,battery.V,enabled);
@@ -7607,7 +7626,7 @@ function helpAbout(){const own=RP.drive,D=dtOf(player),who=RP.team==='9995'?'Tea
     sticks='Sticks go through the usual FRC teleop drive: a round deadzone rescaled from its edge, then the stick response curve (Settings), into '+(D.ven==='rev'?'a ':'a CTRE ')+(S.fieldCentric===false?'robot':'field')+'-centric request (discretized, desaturated, module flip and cosine scaling).';
   $('helpSub').innerHTML=(own?who+'. '+esc(dtNote(own))+' On ':who+' on your MK5n swerve, simulated from <code>TunerConstants.java</code> and your SysId logs, on ')+(CADF?'the official '+GM.title+' field':'a generic practice field')+
     '. You stand behind the '+(S.alliance==='red'?'red':'blue')+' driver station glass, just like at an event. Change robot or field under Settings.';
-  $('modelTxt').innerHTML=!own?'Model: Kraken X60 drive at 6.027:1 on 4" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, and battery sag. Steering is a Kraken X44 model calibrated to your 16 logged module moves (135° in ~107 ms, 45° in ~57 ms) with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback. Module targets update at 100 Hz like your CAN 2.0 bus. '+sticks
+  $('modelTxt').innerHTML=!own?'Model: Kraken X60 drive at 6.027:1 on 4" wheels (kV 0.1145 V/rps from your SysId, no FOC), open-loop voltage with 120 A stator and 40 A supply limits, carpet traction μ 1.15 with wheel slip, and battery sag. Steering is a Kraken X44 model under a plain position request, as your robot sends, with steer kP/kD from TunerConstants and 100 Hz RemoteCANcoder feedback; it follows your 16 logged module turns to 1.4% of the turn. Module targets update at 100 Hz like your CAN 2.0 bus. '+sticks
     :'Model: '+esc(D.motor)+' drive at '+D.driveRatio.toFixed(2)+':1 on '+Math.round(D.wheelR*2/IN)+'" wheels, '+(D.ctl==='velocity'?'velocity control':D.ctl==='duty'?'duty cycle':'open-loop voltage')+' with a '+Math.round(D.slip)+' A stator'+(D.supply<1e6?' and a '+D.supply+' A supply':'')+' limit, carpet traction μ '+D.mu+' with wheel slip, and battery sag. '+
       (D.tank?'Arcade drive: the left stick goes forward and back, the right stick turns.':'Steering is a '+esc(D.steerMotor)+' at '+D.steerRatio.toFixed(1)+':1. '+sticks);}
 helpAbout();
@@ -7749,7 +7768,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the
     if(tick%80===0){if(NETROOM?.inStep)netRoomApply(c);else if(SPLIT.online){if(c.remote)netApplyIn(c);else pollInput(0.02);}else pollSplit(c,0.02);robotPeriodic();disableIfOff();if(FUEL)stepMech(0.02);}
     else if(!NETROOM&&tick%8===0&&SPLIT.online&&c.remote&&c.inBuf&&c.inBuf.length&&c.inBuf[0].at<=(ONL.vt||performance.now()))netApplyIn(c);   // a joiner's due controls, to the nearest 2 ms of this frame
     if(tick%(S.pro?16:40)===0)applyRequest(P);
-    if(tick%(S.pro?4:40)===0){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
+    if(tick%(S.pro?4:40)===0)steerFeedback(P);
     if(tick%4===0)for(const md of P.mods)steerControl(P,md,0.001);
     let I=physBot(P,PH,battery.V,enabled);histPush(P);
     if(tick%4===0)collideBot(P);
@@ -8413,7 +8432,7 @@ function netOwnEnabled(){if(!robotsEnabled()&&!match.on)return false;const L=ONL
 function netPredictStep(){const P=player,enabled=!battery.brown&&netOwnEnabled();let on;
   if(ONL.beat!=null&&ONL.pv){const k=Math.round(ONL.pv*4+ONL.beat),k0=ONL.pk==null?k-1:ONL.pk;ONL.pk=k;on=p=>Math.floor(k/p)!==Math.floor(k0/p);}else{tick++;on=p=>tick%p===0;}
   if(on(40))terrainSolve(P);if(on(80)){robotPeriodic();if(!enabled){RS.want=RS.shoot=RS.eject=RS.retract=false;P.req={type:'field',vx:0,vy:0,w:0};}}
-  if(on(S.pro?16:40))applyRequest(P);if(on(S.pro?4:40)){const lag=S.pro?0:Math.round(K.steerDelay/PH);histRead(P,lag);}
+  if(on(S.pro?16:40))applyRequest(P);if(on(S.pro?4:40))steerFeedback(P);
   const f=on(4);if(f)for(const md of P.mods)steerControl(P,md,0.001);
   /* the battery sags under the drive current here too, as on the host. Taken from the host's snapshots it was a ping late: on a
      hard start this page's robot pulled on a full battery for the first fifth of a second while the host's sagged (12 % more
