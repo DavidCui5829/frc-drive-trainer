@@ -616,7 +616,7 @@ session should know, by area:
 - **Tests that depend on this machine's speed** (stressroom, rbroom, rbsync, crashsafe) must run with nothing else on it. rbroom runs again when its only fault is
   "cannot keep up" (the live build did that one time in three).
 
-Known limits, not faults to chase again: tower climbs are not simulated; neutral fuel is always 360; 9995's frame is 0.5 cm and a few of 9128's bolts 2 cm into the
+Known limits, not faults to chase again: tower climbs are not simulated (owner, 2026-12-23: no robot in the game can climb for now); neutral fuel is always 360; 9995's frame is 0.5 cm and a few of 9128's bolts 2 cm into the
 trench bar in their CAD; 5829 inside 1.75 m and 9995 inside 1.35 m hit the hub's rim (real geometry); airborne fuel stays inside the field.
 
 ## Done 2026-12-22: fuel contacts in WebAssembly; privacy draft
@@ -630,7 +630,7 @@ trench bar in their CAD; 5829 inside 1.75 m and 9995 inside 1.35 m hit the hub's
   on both builds (5 of 17 seeds, 1 of 4, 1 of 2).
 - **Fixed later the same day** (see "full review" above; an open bug when this was written) (netbar): with a full net, in about 3 of 10 fills one fuel of 5829's goes 8 cm into the
   trench bar (2.5 cm allowed). With the solver on or off the same seed gives the same result, so it can be replayed.
-- `docs/legal/`: draft privacy policy and terms, not published. Its README lists the owner's gaps and three storage fixes.
+- `docs/legal/`: draft privacy policy and terms, not published (owner, 2026-12-23: leave it for now). Its README lists the owner's gaps and three storage fixes.
 
 ## Done 2026-12-21: release check and optimization research
 

@@ -1070,11 +1070,9 @@ speed); hub shots 24/24 for both; 5829 ≈ 8–10 fuel/s, 9995 ≈ 12 fuel/s fro
 
 ## 8. Deploying
 
-This section documents the upstream hosting arrangement and manual release commands; it is **not authorization** to
-run them. Current work stays local on `codex/ui-redesign`: do not commit, push or deploy without explicit user
-instructions, except for the user-authorized usage checkpoint described in [CLAUDE.md](CLAUDE.md). Future authorized
-pushes must use a `codex/` branch in the original `DavidCui5829/frc-drive-trainer` repository. Do not push to `main`;
-its hosting integration may deploy automatically. Deployment requires separate authorization.
+Pushing to `main` is fine when it deploys a tested change (owner, 2026-12-23): Cloudflare deploys every push to `main`
+by itself, and the Vercel copy follows with the command in [CLAUDE.md](CLAUDE.md). Anything that is not ready stays on a
+branch.
 
 Private credentials belong in server-side environment variables or platform secret bindings. Never put private API
 tokens, signing keys or relay credentials in source, client bundles, generated `dist/`, Git, screenshots or logs.

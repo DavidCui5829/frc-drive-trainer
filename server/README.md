@@ -65,6 +65,15 @@ Status page (on this computer only): http://localhost:8790/status
   (or use `launchd`).
 - Linux: a systemd user service that runs `npm start` in this folder.
 
+## Updating
+
+The rooms follow a new version of the trainer site by themselves. When `dedicated.mjs` in this folder changes:
+
+1. Stop the server: press Ctrl+C in its window, or close the window.
+2. Put the new `dedicated.mjs` in your server's folder in place of the old one. The name, `bench.json` and the installed
+   browser stay as they are.
+3. Start the server the way you always do. If it reports a missing package, run `npm run setup` once and start again.
+
 ## Settings
 
 | Variable | Default | What it does |
