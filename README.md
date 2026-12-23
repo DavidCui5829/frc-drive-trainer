@@ -699,6 +699,8 @@ use 20 mm, with up to 48 mm for dense hardware, then get a 1 mm simplification p
 Flat plates are not simplified at all: `pipeline/plates.mjs` makes them again from their own outline and openings (within 3 mm, clear ones 1 mm; bolt holes of
 26 mm or less are closed), the true shape in fewer triangles. As ordinary parts at 20 mm their openings had been crushed: the ovals in the clear panels beside
 the driver stations were crooked four-sided holes. `tests/fieldshape.test.mjs` compares every plate with the CAD.
+Two things are not in the CAD: tape is a batch of its own (`tape_…`), so that it stays on the carpet when a chase camera leaves a structure out, and the open ends of the
+bumps' bent plastic are closed (`closeBumpEnd`), because one looks into them then.
 The hub vinyl has a 0.65 mm render offset to separate it from the adjacent metal. Meshopt compresses the field on a shared 16-bit position grid.
 The optional trailing arguments are target triangle ratio, simplification error in metres, and minimum part size in metres
 (defaults: `0.01 0.008 0.09`).
