@@ -3586,6 +3586,14 @@ function airStructures(o,dt){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,R=BALL_R,q=R
       if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-o.z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
     if(!nx&&!ny&&!nz)break;hit=true;o.x+=nx*best;o.y+=ny*best;o.z+=nz*best;fuelSurface(o,nx,ny,nz,0,0,0,k?0:dt,.35);}
   return hit;}
+/* the hub's backstop net, where the field has it (its CAD) and where it is drawn (rebuilt.js, hubNets): a back panel 0.84 m behind the hub's middle, on the neutral side, and a
+   triangle down either side, 0.70 m from it, from 1.67 m up to 3 m. It stops fuel from both sides and takes most of its speed. (Until 2026-12-23 fuel stopped in mid-air 9-26 cm
+   before the back panel, went through the sides, and through all of it from behind) */
+const HUB_NET={x:.84,y:.70,z0:1.67,z1:3,x0:.2};
+function hubNetStop(o,h,px0,py0){const N=HUB_NET,R=BALL_R,n=h.alliance==='blue'?1:-1,was=(px0-h.x)*n,wasY=py0-h.y;
+  if(Math.abs(o.y-h.y)<N.y+R){const d=(o.x-h.x)*n,s=was<=N.x?1:-1;if(d*s>(N.x-s*R)*s&&Math.abs(was-N.x)<R+.1){o.x=h.x+n*(N.x-s*R);if(o.vx*n*s>0){o.vx*=-.18;o.vy*=.4;}}}
+  const d=(o.x-h.x)*n;if(d>N.x0+(o.z-N.z0)*(N.x-N.x0)/(N.z1-N.z0)&&d<N.x){const f=wasY<0?-1:1,s=Math.abs(wasY)<=N.y?1:-1,e=(o.y-h.y)*f;
+    if(e*s>(N.y-s*R)*s&&Math.abs(Math.abs(wasY)-N.y)<R+.1){o.y=h.y+f*(N.y-s*R);if(o.vy*f*s>0){o.vy*=-.18;o.vx*=.4;}}}}
 function stepAir(o,dt){
   const sp=Math.hypot(o.vx,o.vy,o.vz),k=(o.kd||0.023)*sp;
   o.vx-=k*o.vx*dt;o.vy-=k*o.vy*dt;o.vz-=(GRAV+k*o.vz)*dt;
@@ -3595,9 +3603,8 @@ function stepAir(o,dt){
     if(Math.abs(dx)>hw){const sg=Math.sign(dx);o.x=h.x+sg*hw;if(o.vx*sg>0)o.vx=-o.vx*0.3;}if(Math.abs(dy)>hw){const sg=Math.sign(dy);o.y=h.y+sg*hw;if(o.vy*sg>0)o.vy=-o.vy*0.3;}
     if(o.vz>0&&o.z>FL.openZ-0.02){o.inHub=null;}else{if(o.z<FL.openZ-0.32)enterHub(o,h);return;}}
   if(FMAP.top&&airStructures(o,dt)){o.hubF=false;o.lift=0;o.kd=0;}   // the field's structures (trench, tower, guardrails, walls; hubs are handled below)
-  for(const h of FL.hubs){const dx=o.x-h.x,dy=o.y-h.y;
-    // backstop net on the neutral side of the funnel catches overshots
-    const nside=h.alliance==='blue'?1:-1;if(o.z>1.66&&o.z<3.0&&Math.abs(dy)<0.72&&dx*nside>0.58&&dx*nside<0.75&&o.vx*nside>0){o.vx*=-0.18;o.vy*=0.4;}
+  for(const h of FL.hubs){let dx=o.x-h.x,dy=o.y-h.y;
+    if(o.z>HUB_NET.z0&&o.z<HUB_NET.z1&&Math.abs(dx)<1&&Math.abs(dy)<1){hubNetStop(o,h,px0,py0);dx=o.x-h.x;dy=o.y-h.y;}
     if(Math.abs(dx)<FL.hubHalf+BALL_R&&Math.abs(dy)<FL.hubHalf+BALL_R){
       // rim: the top edge of the opening (square ring at openZ). Fuel bounces off it and may still go in or out
       {const oh=FL.openHalf;let cx,cy;if(Math.abs(dx)<oh&&Math.abs(dy)<oh){if(oh-Math.abs(dx)<oh-Math.abs(dy)){cx=(Math.sign(dx)||1)*oh;cy=dy;}else{cx=dx;cy=(Math.sign(dy)||1)*oh;}}else{cx=clamp(dx,-oh,oh);cy=clamp(dy,-oh,oh);}

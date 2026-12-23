@@ -1055,6 +1055,9 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `gameswitch.mjs`, `practicefield.mjs` | changing the field keeps each game's robot and its mass; what the practice field has and lacks; invite and replay links open 2026 from any field |
 | `roomguard.mjs`, `watchroom.mjs` | two pages in a real room (needs the internet for the connection server): seats, sides and the match stay the room's, the match ends with it; watching a room from the menus and taking a station; Cancel while hosting |
 | `trenchside.mjs` | a low robot (17 cm) turning beside the trenches is never held fast, and fuel that falls onto their sides never disappears inside: closed hollows are solid in the maps, and a step that goes too deep loses only the part that does |
+| `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen |
+| `robotsolid.mjs <dist> [robot] [seed]` | a robot driven at random into everything: no drawn part of the field ever stands inside its bumpers or body |
+| `hubnet.mjs` | the hubs' nets stop fuel where they are drawn, on every side |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
 
 This table is not every script: `tests/run_all.sh` lists them all, and each says in its first lines what it checks and why.

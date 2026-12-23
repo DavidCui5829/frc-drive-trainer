@@ -531,6 +531,11 @@ Found while finishing the review below. Each has a test that fails on the build 
 - **Flying fuel against structures** (`airStructures`): a ball against the columns of the height map (the deepest contact, up to four in turn), instead of one point ahead of it. Of the
   fuel that fell straight down onto a trench's side one in four disappeared inside, and fuel sank up to 53 cm into edges; now 0 cm in the fuzz, at the same cost (200 in the air:
   57-60 ms for half a second before, 48-61 after) [physicsfuzz "edges", trenchside]. Hubs keep their own code.
+- **The hubs' backstop nets** stop fuel where the CAD has them and `hubNets` draws them (`HUB_NET`, `hubNetStop`): back panel and both sides, from either side. The old net was an
+  invisible one 9-26 cm too near the hub, open at the sides and from behind [hubnet].
+- **Two checks against the drawn field**: the collisions work on height maps and the hubs' own code, not on the model, so they can disagree with what a driver sees. `tests/seethrough.mjs`
+  throws 2,400 fuel round the field and tests every step against the model's triangles (244 of 2,200 went through something on the day it was written, now none);
+  `tests/robotsolid.mjs` drives a robot into everything and looks for field parts inside it. Run both after any change to the maps, the field model or contacts.
 
 ## Done 2026-12-22 (later): full review of logic and visuals
 
@@ -581,7 +586,8 @@ session should know, by area:
   driving keys; `keyName` gives what is printed there where the browser tells (`KEYCAPS`) [keyboards]. Player 2's fixed keys are the table `P2`.
   `splitPads()` says which driver has which controller, for the inputs, the card and the start message; a driver keeps theirs for the session.
 - **The screen stays on** while a game is on it (`src/keep-awake.js`, Screen Wake Lock): a controller, a spectator or a room's host may press no key for long [keepawake].
-- **The browser's Back** is Esc (`src/back-button.js`): one history entry of our own while there is something to go back to [backbutton].
+- **The browser's Back** is Esc (`src/back-button.js`): one history entry of our own while there is something to go back to.
+  The entry is laid down a moment after a touch; a Back cancels that moment (2026-12-23: on a busy page it came after the Back, and the second one stayed) [backbutton].
 - **Touch screens** (`src/touch-pad.js`): until this week a phone could start a game but not drive it or get back to the menu. The sticks go into `pollInput`, the buttons hold the driver's keys
   in `codes`. The pause menu and the name dialog had their last buttons below the edge of a phone held sideways [touchpad, shortwindow].
 - **Random testers**: `tests/uifuzz.mjs` (one page) and `tests/roomfuzz.mjs` (three pages in a room, also `--server`) press anything and check that what is shown is what the game does.

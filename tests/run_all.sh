@@ -22,6 +22,11 @@ unit tests/fuelgrid.test.mjs || fail=1
 run tests/fuelwasm.mjs "$D"
 run tests/simpleshading.mjs "$D"
 run tests/trenchside.mjs "$D"
+run tests/hubnet.mjs "$D"
+run tests/seethrough.mjs "$D"
+run tests/robotsolid.mjs "$D" 5829
+run tests/robotsolid.mjs "$D" 9995
+run tests/robotsolid.mjs "$D" mk5n
 run tests/bumpshake.mjs "$D"
 run tests/bumpcross.mjs "$D"
 run tests/edgefuzz.mjs "$D"

@@ -64,7 +64,7 @@ const physics=await page.evaluate(async()=>{await __ri.startTest();paused=true;c
   const towerProbes=[];for(const c of RS.cadShooters){const B=c.F.bounds;if(!B)continue;const p=new THREE.Vector3((B[0]+B[3])/2,(B[1]+B[4])/2,(B[2]+B[5])/2).applyMatrix4(c.pose),o={hx:p.x,hy:-p.z,hz:p.y,hvx:0,hvy:0,hvz:0};
     let min=1,best;for(let x=B[0];x<=B[3];x+=.025){const d=RobotInterior.distance(c.F,x,(B[1]+B[4])/2,(B[2]+B[5])/2);if(d<min){min=d;best=x;}}
     if(best!=null){p.set(best,(B[1]+B[4])/2,(B[2]+B[5])/2).applyMatrix4(c.pose);Object.assign(o,{hx:p.x,hy:-p.z,hz:p.y});const before=shooterFuelDistance(c,o.hx,o.hy,o.hz);for(let i=0;i<12;i++)shooterFuelContact(o);towerProbes.push({before,after:shooterFuelDistance(c,o.hx,o.hy,o.hz)});}}
-  const h=hubOf(ownAl());P.x=h.x+2.5;P.y=h.y;P.th=Math.PI;P.vx=P.vy=P.w=0;RS.want=false;RS.deploy=RS.slide=1;const n0=GAME.shotsFired;
+  const h=hubOf(ownAl()),side=ownAl()==='red'?1:-1;P.x=h.x+side*2.5;P.y=h.y;P.th=side>0?Math.PI:0;P.vx=P.vy=P.w=0;RS.want=false;/* in front of the hub, in its own alliance zone: from behind, its shots met the frame of the backstop net and some came back into the robot */RS.deploy=RS.slide=1;const n0=GAME.shotsFired;
   window.__ap=()=>{RS.want=false;RS.shoot=true;return {lx:0,ly:0,rx:0};};for(let i=0;i<4000*12;i++)__sim.step();window.__ap=null;
   return {loaded,overlap,towerProbes,shot:GAME.shotsFired-n0,left:RS.held,feed:RS.feedQ.length,fields:RS.cadShooters.length};
 });
