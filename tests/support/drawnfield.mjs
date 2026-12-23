@@ -2,7 +2,7 @@
 //   tris                 how many triangles it has, from 4 cm over the carpet up
 //   crossed(a, b)        the name of a drawn part that the straight way from a to b ([x, y, z] in field metres) goes through, or null
 //   hi                   the highest drawn point over each 2 cm cell of the collision map (-1: nothing)
-//   mapAbove(skip)       the collision map's cells inside the field that are solid more than 4 cm above anything drawn there or one cell round: { cells, worst, at, map, drawn }
+//   mapAbove(skip)       the collision map's cells inside the field that are solid more than 4 cm above anything drawn there (the carpet at least) or one cell round: { cells, worst, at, map, drawn }
 export const openDrawnField = page => page.evaluate(() => { scene.updateMatrixWorld(true);
   const c0 = fp(0, 0, 0), ax = fp(1, 0, 0).sub(c0), ay = fp(0, 1, 0).sub(c0), v = new THREE.Vector3(), C = .12, grid = new Map(), names = [], T = [], { NX, NY, RES } = FMAP, hi = new Float32Array(NX * NY).fill(-1);
   const clip = (P, k, at, keep) => { const o = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], ia = keep * (a[k] - at) >= 0, ib = keep * (b[k] - at) >= 0; if (ia) o.push(a); if (ia !== ib) { const t = (at - a[k]) / (b[k] - a[k]); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]); } } return o; };
@@ -19,5 +19,5 @@ export const openDrawnField = page => page.evaluate(() => { scene.updateMatrixWo
   window.DF = { tris: T.length, hi,
     crossed(a, c) { const seen = new Set(); for (let x = Math.floor(Math.min(a[0], c[0]) / C); x <= Math.floor(Math.max(a[0], c[0]) / C); x++) for (let y = Math.floor(Math.min(a[1], c[1]) / C); y <= Math.floor(Math.max(a[1], c[1]) / C); y++) for (let z = Math.floor(Math.min(a[2], c[2]) / C); z <= Math.floor(Math.max(a[2], c[2]) / C); z++) for (const g of grid.get(x * 1e6 + y * 1e3 + z) || []) if (!seen.has(g)) { seen.add(g); if (cross(a, c, T[g])) return names[T[g][3]]; } return null; },
     mapAbove(skip) { const top = FMAP.top, r = { cells: 0, worst: 0 }; for (let y = 1; y < NY - 1; y++) for (let x = 1; x < NX - 1; x++) { const k = y * NX + x, X = 16.67 - (x + .5) * RES, Y = 8.235 - (y + .5) * RES; if (!top[k] || X < 0 || X > 16.54 || Y < 0 || Y > (GM.field.width || 8.07) || skip && skip(X, Y)) continue;
-      let h = -1; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) h = Math.max(h, hi[k + j * NX + i]); const d = top[k] / 100 - Math.min(h, 2); if (d > .04) { r.cells++; if (d > r.worst) Object.assign(r, { worst: +d.toFixed(2), at: [+X.toFixed(2), +Y.toFixed(2)], map: top[k] / 100, drawn: +h.toFixed(2) }); } } return r; } };
+      let h = -1; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) h = Math.max(h, hi[k + j * NX + i]); const d = top[k] / 100 - Math.max(0, Math.min(h, 2));   /* the carpet is drawn everywhere */ if (d > .04) { r.cells++; if (d > r.worst) Object.assign(r, { worst: +d.toFixed(2), at: [+X.toFixed(2), +Y.toFixed(2)], map: top[k] / 100, drawn: +h.toFixed(2) }); } } return r; } };
   return T.length; });
