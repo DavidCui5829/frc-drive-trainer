@@ -2,6 +2,15 @@
 > from its back wall (x -0.15), and the hood reaches from x -0.257 to -0.001 at every angle. `netFrom` (0.005) is where it starts now; it is the built-in robot's alone (`netPlain()`; the Robot Builder removes it from its template, so
 > robots made from 5829 keep their own net) and one of the fields rollback rooms compare. Fuel no longer heaps over the hood (1-2 pieces before, none now). With the net 5829 holds 59 when filled with care (61 before), without it 40-43 on both builds:
 > the card says 58 and 41 (was 60 and 37). `netfill.mjs` checks the hood's drawn points against the net's area at three hood angles, hopper in and out, and eight turret headings (9995); the build before has 4,994 points under the net.
+>
+> The net had hidden two faults, both found by the full suite. **Fuel went into the hopper through the net.** To loose fuel the net was the highest dome the stored fuel can push it into (`hopCeil`), full or empty: fuel lay on air up to 31 cm over a flat
+> net, and one that rolled in from the side under that dome met nothing and was counted into the hopper (a fuel dropped on the hood's front bar was). Now loose fuel meets the net as it is drawn (`airVsNet`: flat at its rest height `netAt`, and the
+> stored fuel that stands against it as balls), and `airRecoverFuel` never takes in a fuel whose centre is above the net. Every robot with a net; a flopper keeps `airCoverTop`. **The last fuel stayed in the hopper.** With the intake folded, the way back to
+> the shooter leads over it and just in front of the hood; a rigid edge at the rim there held 1-2 fuel back in 5 of 64 emptied hoppers. The net's back edge is tied to the hood with slack: fuel beside it lifts it to the raised hood's top (`netBack` 0.625;
+> `netPinned` is the one formula for the drawn net and the trench check): 0 of 24. A rough, fast fill holds about 39 fuel (44 before), a careful one 59. `riding.mjs` drops fuel on the net, the hood and a heaped hopper.
+>
+> `stopshoot.mjs` failed on some random draws on every build: its third drive stopped 1.6-1.8 m from the hub, at the near end of what 5829 can score from. It starts 40 cm further back now. **Open:** standing still nearer than about 1.7 m 5829
+> misses every shot (8 of 8 at 1.78 m, 0-1 of 8 at 1.63 m), but its profile and tip say 1.4 m; the build before does the same.
 
 > **December 23, nothing made up on the field (Claude).** The owner asked to remove "stray AI elements like random wires at the driver station" and showed that the oval openings between
 > the stations were nowhere near oval. Removed or corrected, against FIRST's CAD, the 2026 manual (5.9.1) and the tag guides: the four hand-drawn cables per station; the team signs (they floated 8 cm over the
