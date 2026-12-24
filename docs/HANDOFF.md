@@ -1,3 +1,11 @@
+> **December 24, close shots at the hub (Claude).** 5829 fired from 1.15 m and 9995 from anywhere, and at rest nothing went in up to 1.6 m and 1.4 m (9995's distances are from its turret). Three causes, three fixes. (1) Real geometry, the main one: at the hood's lower stop
+> (22.53 and 20.6 degrees) the fuel meets the funnel's rim. A sweep of 4-16 m/s with the game's own `stepAir` found no speed that gets all four of 5829's lanes in at 1.6 m or nearer, or 9995's fuel at 1.25 m or nearer, and faster shots than
+> the teams' flywheel tables give would be needed up to 1.65 and 1.4 m. The tables were left alone: 9995's Constants.java says they are solved for the hub's middle and its flight times are "MODEL OUTPUT, NOT MEASURED"; nothing in them looks at the rim. New
+> `shot.rimMin` (5829 1.8 m, 9995 1.55 m from the turret), read by `hubNearest()` for the gate and the tip; `hubMin` and `minShot` stay what the team code says (`tests/import.mjs` compares them). The gate now also holds with the
+> trigger already held (`shotLatch` let a robot that had fired go on while driving in). (2) Imports: `calibrateImportedShooter` checked one hood angle and `importedHood` fired another, flatter one (kitbot at 1.34 m: 0 of 8). `shot.nearHood` is the
+> hood for the first 60 cm, checked shot by shot; robots saved without it are calibrated again when loaded. (3) The field map's 2 cm cell with the funnel's front corner (1.5 cm outside the hub's box) stood as a wall from carpet to rim; `columnContact`
+> always leaves out the hubs' own cells now. [closeshot]. `stopshoot.mjs` starts 30 cm further back: its third input stopped at 1.63 or 1.78 m, depending on the tick, and failed there on the old build too (1 to 8 of 8). Known: imported dumpers with wide lanes, set to 1.4 m, still lose their outer lanes 30-60 degrees round the hub until about 1.6 m, where the hub's square corner is nearer than its front.
+>
 > **December 23, nothing made up on the field (Claude).** The owner asked to remove "stray AI elements like random wires at the driver station" and showed that the oval openings between
 > the stations were nowhere near oval. Removed or corrected, against FIRST's CAD, the 2026 manual (5.9.1) and the tag guides: the four hand-drawn cables per station; the team signs (they floated 8 cm over the
 > wall, and 2026 had a second, red one on the wrong side of the glass); the lamps (amber was always lit in the driver's view and 2023 had a green one that does not exist: now two alliance lamps, lit in a match, over a dark
@@ -669,7 +677,7 @@ session should know, by area:
   "cannot keep up" (the live build did that one time in three).
 
 Known limits, not faults to chase again: tower climbs are not simulated (owner, 2026-12-23: no robot in the game can climb for now); neutral fuel is always 360; 9995's frame is 0.5 cm and a few of 9128's bolts 2 cm into the
-trench bar in their CAD; 5829 inside 1.75 m and 9995 inside 1.35 m hit the hub's rim (real geometry); airborne fuel stays inside the field.
+trench bar in their CAD; 5829 inside 1.8 m and 9995 inside 1.55 m of its turret would hit the hub's rim (real geometry), so they do not fire there (`rimMin`, 2026-12-24); airborne fuel stays inside the field.
 
 ## Done 2026-12-22: fuel contacts in WebAssembly; privacy draft
 

@@ -3115,7 +3115,7 @@ function robotsEnabled(){return CDOWN.t<=0&&!(match.on&&(match.over||match.phase
 /* ---------- mechanisms from the team code: awtybots Goldfire4-Rookie (5829) and Offseason-Kraken NTX (9995) ----------
    5829: slapdown (Spark Flex, MAXMotion) stays down after intaking, LB retracts, shooting > 3 s slow-retracts it to pack the hopper.
          rear hooded shooter, robot aims its back at the target; hub LUT 1.4-9 m, ferry LUT 2-10 m, no shot in the opponent zone,
-         too close under 1.15 m, hood tucks near the trench, fires only at speed (then above 70 %), hood set, aim inside atan(0.35 m / d).
+         too close under 1.15 m (here 1.8 m: rimMin, the hub's rim), hood tucks near the trench, fires only at speed (then above 70 %), hood set, aim inside atan(0.35 m / d).
    9995: rack-and-pinion pushout: 18.497 rot out, 6.766 rot "retracted", 5.0 rot flush with the bumper, agitates while shooting
          between 12.1 rot (20 cm out) and fully out.
          turret -360..+60 deg (7 deg cable margin), 2 deg tolerance; hub LUT 1-8 m, ferry LUT 1-13 m; shooting scales drive 0.8 / turn 0.5. */
@@ -3396,6 +3396,9 @@ function launchFuel(o,lane,sol,turret,px,py,pz,rpmT){const b=player,SH=RP.shot,c
   o.st='air';o.from=b;o.fromT=simTime;o.lAl=ownAl();o.lOut=!!(GM.outOfZone&&GM.outOfZone(b));o.x=ox;o.y=oy;o.z=pz;o.vx=b.vx+sp*Math.cos(e2)*Math.cos(yaw);o.vy=b.vy+sp*Math.cos(e2)*Math.sin(yaw);o.vz=sp*Math.sin(e2);o.shot=true;o.kd=SH.k;o.lift=SH.lift;GAME.shotsFired++;
   RS.rpm-=SH.dip;RS.lastShot=simTime;RS.shotLog.push(simTime);if(RS.shotLog.length>40)RS.shotLog.shift();blip(turret?150:110,0.05,0.06,turret?'square':'sawtooth');}
 const bpsNow=()=>{const L2=RS.shotLog;let n=0;for(const t of L2)if(simTime-t<1)n++;return n;};
+/* the nearest a robot fires at the hub from, in metres from the hub's middle (as SHOT.d): an import's own setting (its hood is calibrated for that), and for the
+   robots in the game shot.rimMin, the distance their real hood needs to clear the hub's rim (tests/closeshot.mjs measures it). Their robot code allows less */
+function hubNearest(P=RP){const SH=P.shot;return importedShooter(P)?SH.hubMin:SH.rimMin||SH.minShot||0;}
 function importedShooter(P=RP){return !!(P.shot&&P.kind!=='none'&&(P.shot.autoTune||P._draft||P._community||P._room));}
 function shotEntryClear(d,dz,el,sol,SH){const edge=d-FL.hubHalf-BALL_R-.02;if(edge<=0)return false;
   let x=0,z=0,vx=sol.v*.975*Math.cos(el-.0075),vz=sol.v*.975*Math.sin(el-.0075);const dt=.003;
@@ -3405,27 +3408,36 @@ function calibrateImportedShooter(SH,near,dz,travel,baseLift,far=near){if(near<=
     for(let deg=87;deg>=55;deg-=1){const el=deg*Math.PI/180,sol=solveShot(near,dz,el,SH);const farEl=Math.max(deg-travel,Math.min(deg,Math.atan2(dz+Math.hypot(far,dz),far)*180/Math.PI+8))*Math.PI/180;if(sol&&shotEntryClear(near,dz,el,sol,SH)&&solveShot(far,dz,farEl,SH)){best=deg;break;}}
     if(best!=null)break;}
   if(best==null)throw new Error('Requested hub range cannot clear the hub with this exit height and hood travel');
-  return {hoodMin:90-best,hoodMax:Math.min(85,90-best+travel),lift:SH.lift};}
+  const out={hoodMin:90-best,hoodMax:Math.min(85,90-best+travel),lift:SH.lift,nearHood:null};
+  /* importedHood's own angle is flatter than the one checked here, and close to the hub it can run into the rim (the kitbot at its nearest: 84 degrees, 0 of 8; 87 clears it).
+     nearHood: [distance, hood] every 5 cm, the flattest hood from there to hoodMin that clears; none if its own angle always does */
+  const steps=[];let steeper=false;Object.assign(SH,{hoodMin:out.hoodMin,hoodMax:out.hoodMax,nearHood:null});
+  for(let i=0;i<=NEAR_HOOD_N;i++){const d=near+i*NEAR_HOOD_D,own=importedHood(SH,d,dz);let hood=own;
+    for(;hood>out.hoodMin;hood=Math.max(out.hoodMin,hood-.5)){const el=(90-hood)*Math.PI/180,sol=solveShot(d,dz,el,SH);if(sol&&shotEntryClear(d,dz,el,sol,SH))break;}
+    if(hood<own)steeper=true;steps.push([d,hood]);}
+  if(steeper)out.nearHood=steps;return out;}
 // Calibration runs off the gameplay thread. The worker uses these exact numeric functions, not a second solver, and the
 // page's own Math functions (src/sim_math.js): the browser's differ between Chrome versions, and from the page's.
 const SHOTCALIB={worker:null,jobs:new Map()};
 function shotCalibration(key,params){let job=SHOTCALIB.jobs.get(key);if(job)return job;
   let resolve,reject;const promise=new Promise((ok,no)=>{resolve=ok;reject=no;});promise.catch(()=>{});job={promise,resolve,reject};SHOTCALIB.jobs.set(key,job);
   for(const [k,v]of SHOTCALIB.jobs)if(SHOTCALIB.jobs.size>32&&k!==key&&(v.result||v.error))SHOTCALIB.jobs.delete(k);
-  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='('+SimMath.source+')(self,true);\nconst GRAV='+GRAV+',BALL_R='+BALL_R+',FL='+JSON.stringify({hubHalf:FL.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
+  try{if(!SHOTCALIB.worker){const functions=[shotTable,shotAt,solveShot,shotEntryClear,importedHood,calibrateImportedShooter].map(f=>f.toString()).join('\n'),code='('+SimMath.source+')(self,true);\nconst GRAV='+GRAV+',BALL_R='+BALL_R+',NEAR_HOOD_D='+NEAR_HOOD_D+',NEAR_HOOD_N='+NEAR_HOOD_N+',clamp='+clamp+',FL='+JSON.stringify({hubHalf:FL.hubHalf})+';let SHOTTAB={};\n'+functions+'\nonmessage=e=>{const {key,params:p}=e.data;try{const result=calibrateImportedShooter(...p);postMessage({key,result});}catch(e){postMessage({key,error:e.message});}SHOTTAB={};};';
       const url=URL.createObjectURL(new Blob([code],{type:'application/javascript'})),w=SHOTCALIB.worker=new Worker(url);URL.revokeObjectURL(url);
       w.onmessage=e=>{const j=SHOTCALIB.jobs.get(e.data.key);if(!j)return;if(e.data.error){j.error=e.data.error;j.reject(new Error(j.error));}else{j.result=e.data.result;j.resolve(j.result);}};
       w.onerror=()=>{for(const j of SHOTCALIB.jobs.values())if(!j.result&&!j.error){j.error='Shooter calibration worker failed';j.reject(new Error(j.error));}w.terminate();SHOTCALIB.worker=null;};}
     SHOTCALIB.worker.postMessage({key,params});
   }catch(e){job.error=e.message;job.reject(e);}return job;}
 function tuneImportedShooter(P=RP){const SH=P.shot;if(!importedShooter(P))return true;const travel=SH.tuneTravel??(SH.hoodMax-SH.hoodMin),near=Math.max(.1,SH.hubMin-(P.kind==='dumper'?Math.abs(SH.x):P.turret?.muzzle||0)),dz=FL.openZ+.10-SH.z,baseLift=SH.tuneLift??SH.lift;
-  const key=[SH.hubMin,SH.hubMax,near,SH.z,travel,SH.k,baseLift].join('|');if(SH._tuned===key)return true;SH.tuneTravel=travel;SH.tuneLift=baseLift;
+  const key=[SH.hubMin,SH.hubMax,near,SH.z,travel,SH.k,baseLift].join('|');if(SH._tuned===key&&SH.nearHood!==undefined)return true;/* a robot saved before nearHood is calibrated again */SH.tuneTravel=travel;SH.tuneLift=baseLift;
   const job=shotCalibration(key,[{k:SH.k,lift:baseLift},near,dz,travel,baseLift,Math.max(near,SH.hubMax-(P.kind==='dumper'?Math.abs(SH.x):P.turret?.muzzle||0))]);SH._tunePending=job.promise;SH._tuneError=job.error||'';if(!job.result)return false;
   Object.assign(SH,job.result);delete SH._tunePending;SH._tuned=key;return true;
 }
 async function prepareImportedShooter(P=RP){if(!importedShooter(P)||tuneImportedShooter(P))return;await P.shot._tunePending;tuneImportedShooter(P);}
 // Start above the minimum-energy ballistic arc, then solve with the actual drag/lift tables. Respect CAD hood limits.
-function importedHood(SH,d,dz){const el=Math.atan2(dz+Math.hypot(d,dz),Math.max(.01,d))+8*Math.PI/180;return clamp(90-el*180/Math.PI,SH.hoodMin,SH.hoodMax);}
+const NEAR_HOOD_D=.05,NEAR_HOOD_N=12;   // SH.nearHood reaches 60 cm out from the nearest shot
+function importedHood(SH,d,dz){const el=Math.atan2(dz+Math.hypot(d,dz),Math.max(.01,d))+8*Math.PI/180,hood=clamp(90-el*180/Math.PI,SH.hoodMin,SH.hoodMax),N=SH.nearHood;
+  if(!N)return hood;const u=Math.max(0,(d-N[0][0])/NEAR_HOOD_D),i=Math.floor(u);return i>=N.length-1?hood:Math.min(hood,N[i][1]+(N[i+1][1]-N[i][1])*(u-i));}
 function stepShooter(dt){
   if(!tuneImportedShooter()){RS.firing=RS.feeding=RS.shot.ready=false;RS.shot.why=RP.shot._tuneError||'tuning shooter…';return;}
   const b=player,SH=RP.shot,c=Math.cos(b.th),s=Math.sin(b.th),turret=RP.kind==='turret',auto=importedShooter();
@@ -3476,7 +3488,7 @@ function stepShooter(dt){
   else{RS.wrap=false;/* against the real lead point the shot is fired at (the smoothed one the heading follows lags it: after
     driving and stopping it said aimed while the robot was still swinging onto the target, so it fired early) */aimErr=Math.abs(wrapPi(Math.atan2(aimY-py,aimX-px)-(b.th+Math.PI)))*180/Math.PI;tolDeg=Math.atan2(tolM,Math.max(0.1,d))*180/Math.PI;}
   RS.dumpAng=aimErr;RS.dumpDist=d;RS.hood=clamp((RS.hoodDeg-SH.hoodMin)/(SH.hoodMax-SH.hoodMin),0,1);
-  const tooClose=mode==='hub'&&d<(auto?SH.hubMin:SH.minShot)-.001,zoneOK=!(GM&&GM.outOfZone)||mode!=='hub'||!GM.outOfZone(b);   // G407: hub shots need the bumpers at least partly in the ALLIANCE ZONE
+  const tooClose=mode==='hub'&&d<hubNearest()-.001,zoneOK=!(GM&&GM.outOfZone)||mode!=='hub'||!GM.outOfZone(b);   // G407: hub shots need the bumpers at least partly in the ALLIANCE ZONE
   const atSpeed=rpmT>0&&(auto?RS.rpm>=rpmT*.99:RS.firing?RS.rpm>=rpmT*SH.floor:RS.rpm>=rpmT-SH.margin),rangeOK=!auto||mode!=='hub'||d>=SH.hubMin-.001&&d<=SH.hubMax+.001;
   const aimed=RS.shoot&&mode!=='none'&&!!sol&&!tooClose&&!tucked&&atSpeed&&hoodOK&&aimErr<=tolDeg&&reach;
   // Remember trigger acquisition, but require current aim and hood readiness for every release. Queued fuel waits
@@ -3485,7 +3497,7 @@ function stepShooter(dt){
   if(!RS.shoot||RS.wrap||tucked)RS.shotLatch=false;else if(aimed)RS.shotLatch=true;// a chassis-aimed robot that has stopped fires once it has settled on the target, not while still swinging through
   // it (after driving and stopping the first fuel went out at the edge of the tolerance while it was still turning)
   const settled=turret||Math.hypot(b.vx,b.vy)>0.3||Math.abs(b.w||0)<1.0;
-  const ready=RS.shoot&&zoneOK&&!RS.wrap&&!hoodHold&&rangeOK&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg&&settled;
+  const ready=RS.shoot&&zoneOK&&!RS.wrap&&!hoodHold&&rangeOK&&!tooClose&&(!auto||atSpeed&&hoodOK&&!!sol)&&(aimed||RS.shotLatch)&&aimErr<=tolDeg&&settled;
   SHOT.ready=ready;SHOT.why=!RS.shoot||ready?'':!zoneOK?'outside the alliance zone':RS.wrap?'turret wrapping':!rangeOK?'outside configured hub range':tooClose?'too close':tucked?'hood tucked (trench)':!sol?'out of range':!reach?'turret at cable limit':!atSpeed?'spinning up':!hoodOK?(RS.hoodBlocked?'hood blocked by the trench':'hood moving'):aimErr>tolDeg?'aiming':'';
   RS.firing=ready&&RS.held>0;
   RS.feeding=RS.firing;
@@ -3591,7 +3603,7 @@ function enterHub(o,h){const n=h.alliance==='blue'?1:-1;o.inHub=null;o.st='hub';
 // highest / lowest obstacle surface in the 2 cm cell under (x,y): fuel in the air hits the trench, tower, guardrails, walls
 function fieldTop(x,y){if(!FMAP.top)return 0;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 0;return FMAP.top[j*FMAP.NX+i]/100;}
 function fieldLow(x,y){const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 9;return FMAP.minz[j*FMAP.NX+i]/1000;}
-function inHubBox(x,y){for(const h of FL.hubs)if(Math.abs(x-h.x)<FL.hubHalf+0.25&&Math.abs(y-h.y)<FL.hubHalf+0.25)return true;return false;}
+function inHubBox(x,y,m=.25){for(const h of FL.hubs)if(Math.abs(x-h.x)<FL.hubHalf+m&&Math.abs(y-h.y)<FL.hubHalf+m)return true;return false;}
 /* flying fuel against the field's structures: a ball against the columns of the height map (2 cm cells, each solid from its lowest point to its top). The deepest contact pushes it
    out along the line from that column's nearest point to its middle: up from a top, sideways from a wall, down from under a beam, slantwise off an edge. One point ahead of the ball
    was tested until 2026-12-23: fuel coming down on an edge dropped through the corner, and of the fuel that fell straight down onto a trench's side (two 48 cm panels with a sloping
@@ -3603,11 +3615,13 @@ function airStructures(o,dt){const R=BALL_R;let hit=false,hub=false;
   return hit;}
 /* a ball (middle x, y, z, radius R) against the field map's columns, each 2 cm cell solid from its lowest to its highest solid height: the deepest contact goes into COL
    (how deep, and the way out), false if it touches nothing. For anything round that flies or lies on a CAD field, a game's own pieces too (docs/GAME_MODES.md).
-   hub: leave out the cells of the hubs' boxes, which have their own code */
+   the cells of the hubs themselves are always left out: hubStop has their shape. (Until 2026-12-24 a ball more than 7.5 cm from a hub's box still met them, and the funnel's
+   front and back corners stand 1.5 cm out of the box: the cell of a corner was a solid wall from the carpet to the rim, and some head-on shots that cleared the rim bounced off it.)
+   hub: leave out what stands round the hubs too (the frame of the net), for a ball that is over or against one */
 const COL={d:0,nx:0,ny:0,nz:0};
 function columnContact(x,y,z,R,hub){const F=FMAP,RES=F.RES,NX=F.NX,NY=F.NY,q=R/RES,gx=(16.67-x)/RES,gy=(8.235-y)/RES,i0=Math.max(0,Math.floor(gx-q)),i1=Math.min(NX-1,Math.floor(gx+q)),j0=Math.max(0,Math.floor(gy-q)),j1=Math.min(NY-1,Math.floor(gy+q));let best=1e-6,nx=0,ny=0,nz=0;
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const c=j*NX+i,T=F.top[c]/100;if(!T||z-R>=T)continue;const lo=F.minz[c]/1000;if(z+R<=lo)continue;
-    const dx=(clamp(gx,i,i+1)-gx)*RES,dy=(clamp(gy,j,j+1)-gy)*RES,dz=z-clamp(z,lo,T),d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(R-d<=best||hub&&inHubBox(x-dx,y-dy))continue;
+    const dx=(clamp(gx,i,i+1)-gx)*RES,dy=(clamp(gy,j,j+1)-gy)*RES,dz=z-clamp(z,lo,T),d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(R-d<=best||inHubBox(x-dx,y-dy,hub?.25:RES))continue;
     if(d>1e-6){best=R-d;nx=dx/d;ny=dy/d;nz=dz/d;}else{best=R+T-z;nx=ny=0;nz=1;}}   // its middle inside a column (it was put there): up
   COL.d=best;COL.nx=nx;COL.ny=ny;COL.nz=nz;return !!(nx||ny||nz);}
 /* the hub's backstop net, where the field has it (its CAD) and where the game draws it: a back panel 0.84 m behind the hub's middle, on the neutral side, and a

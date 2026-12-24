@@ -29,7 +29,7 @@ const RB_ROBOTS={
     intake:{type:'slide',reach:0.305,zoneX0:-0.02,zoneX1:0.30,halfW:0.37,rate:40},
     turret:{x:-0.1252,y:0.2007,z:0.462,muzzle:0.10,rate:7.5,slew:10,min:(-360+7)*Math.PI/180,max:(60-7)*Math.PI/180,tolDeg:2},
     push:{ext:0.305,ret:0.1116,flush:0.0824,agitIn:0.20},app:{type:'push',front0:0.318,hw:0.375,hwW:0.375},
-    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:14,trenchHX:0.6,trenchY:1.266,trenchLook:0,
+    shot:{k:0.04,lift:0.6,x:0,z:0.518,hubMin:1,rimMin:1.55 /* from the turret; its table starts at 1 m, solved for the hub's middle without looking at the rim (its Constants.java) */,hubMax:8,ferryMin:1,ferryMax:13,minShot:0,tolM:0.35,ferryTolM:1.0,idle:1800,margin:100,floor:0.65,hoodMin:20.6,hoodMax:46.6,hoodRate:40,hoodTol:0.5,fwTau:0.1,fwAccel:8000,dip:120,rate:14,trenchHX:0.6,trenchY:1.266,trenchLook:0,
       hubHood:[[1,20.6],[1.5,20.6],[2,20.7],[2.5,22.9],[3,24.6],[3.5,25.8],[4,26.7],[4.5,27.5],[5,28.1],[5.5,30.4],[6,34.3],[6.5,39.7],[7,46.3],[7.5,46.5],[8,46.3]],
       hubRpm:[[1,2786],[1.5,3119],[2,3513],[2.5,3741],[3,3969],[3.5,4206],[4,4445],[4.5,4674],[5,4906],[5.5,4996],[6,4998],[6.5,4998],[7,5087],[7.5,5262],[8,5438]],
       ferryHood:[[1,46.6],[9,46.6],[10,46.5],[11,46.3],[12,46.2],[13,46.1]],
@@ -51,7 +51,7 @@ const RB_ROBOTS={
     hop:{x0:-0.15,x1:0.343,y0:-0.32,y1:0.32,floor:0.19,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
     intake:{type:'slapdown',reach:0.24,zoneX0:-0.02,zoneX1:0.25,halfW:0.30,rate:40,angle:150*Math.PI/180},hopperSlide:0.281,app:{type:'slap',front:0.624,hw:0.327,hwW:0.354},
     dump:{lanes:[-0.24,-0.08,0.08,0.24],x:-0.30,z:0.52},
-    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
+    shot:{k:0.06,lift:0.7,x:-0.30,z:0.52,hubMin:1.4,rimMin:1.8 /* nearer, its hood's steepest angle (22.53 degrees) runs into the rim, up to 1.6 m at any flywheel speed */,hubMax:9,ferryMin:2,ferryMax:10,minShot:1.15,tolM:0.35,ferryTolM:1.0,idle:1500,margin:100,floor:0.7,hoodMin:22.53,hoodMax:45.33,hoodRate:90,hoodTol:0.4,fwTau:0.12,fwAccel:9000,dip:55,rate:16,trenchHX:0.597+0.44,trenchY:1.279+0.44 /* hood tucks while the footprint is under the trench (team code: +0.8 m buffer) */,trenchLook:0.5,
       hubHood:[[1.4,22.53],[1.8,22.53],[2,22.58],[2.25,26.13],[2.5,28.23],[3,30.73],[3.5,32.63],[4,34.18],[4.5,35.43],[5,36.43],[5.5,37.33],[6,38.13],[6.5,38.78],[7,39.43],[7.5,39.98],[8,40.48],[8.5,40.98],[9,41.43]],
       hubRpm:[[1.4,1510],[1.6,1550],[1.8,1605],[2,1665],[2.25,1745],[2.5,1830],[3,1990],[3.5,2155],[4,2315],[4.5,2470],[5,2625],[5.5,2780],[6,2935],[6.5,3090],[7,3245],[7.5,3400],[8,3555],[8.5,3715],[9,3880]],
       ferryHood:[[2,45.33],[10,45.33]],
@@ -497,7 +497,7 @@ let dashT=0;function dashTick(now){if(FM!=='rebuilt'||camMode!=='ds'||now-dashT<
   drawDash(t,{x:P.x,y:P.y,th:P.th,fuel:hasMech()?RS.held:0,ready:!!(RS.shot&&RS.shot.ready),intake:RS.deploy>0.9,v:battery.V,team:String((RP&&RP.team)||S.team||'5829'),
     mode:match.on?(match.phase==='auto'?'Autonomous Enabled':'Teleop Enabled'):'Teleop Enabled',time:match.on?Math.floor(Math.max(0,match.t)/60)+':'+String(Math.floor(Math.max(0,match.t)%60)).padStart(2,'0'):'',auto:autoModeNow(),rpm:Math.round(RS.rpm||0)});}
 function freeRebuiltHTML(){const nm=RP.team==='9995'?'9995 · turret shooter, rack-and-pinion pushout':RP.team==='5829'?'5829 · rear hooded shooter, slapdown intake':RP.kind!=='none'?esc(RP.name||'Imported robot'):'MK5n drive base (no mechanisms)';
-  const reach=RP.shot?RP.shot.hubMin+' to '+RP.shot.hubMax+' m':'';let tip='';if(RP.kind==='turret')tip='Hold '+esc(holdName('shoot'))+' anywhere: in your alliance zone the turret, hood and flywheel aim at the hub ('+reach+'); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
+  const reach=RP.shot?hubNearest()+' to '+RP.shot.hubMax+' m':'';let tip='';if(RP.kind==='turret')tip='Hold '+esc(holdName('shoot'))+' anywhere: in your alliance zone the turret, hood and flywheel aim at the hub ('+reach+'); in the neutral zone it ferries fuel home. Driving is scaled to 0.8 / 0.5 while shooting and the pushout agitates the hopper.';
   else if(RP.kind==='dumper')tip='Hold '+esc(holdName('shoot'))+' anywhere in your alliance zone ('+reach+') or the neutral zone (ferry): the robot turns its shooter to the target, sets hood and flywheel and fires once aimed. No shots from too close, from the opponent zone, or near a trench (hood tucks).';
   else tip='This robot has no shooter. Pick one that has under Robots to play the game.';
   const H=RS.shot,st=!RS.shoot?'hold '+esc(holdName('shoot')):H.ready?(RS.held?'FIRING':'ready, hopper empty'):H.why;

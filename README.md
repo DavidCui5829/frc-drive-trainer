@@ -1074,6 +1074,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `seethrough.mjs <dist> [seed]` | 2,400 fuel thrown round the field against the triangles of the drawn field: none goes through anything that can be seen, none counts that came down beside a hub's funnel, and the height map is solid nowhere that nothing is drawn |
 | `cupieces.mjs <dist> [seed]` | the same for 2023's cones and cubes, thrown, pushed against walls, dropped on a robot, beside a pole and into a filled node |
 | `robotsolid.mjs <dist> [robot] [seed]` | a robot driven at random into everything: no drawn part of the field ever stands inside its bumpers or body |
+| `closeshot.mjs` | every robot's nearest hub shot goes in, at rest: 5829 and 9995 from six sides of the hub and never from nearer, the imported ones from straight in front; nothing invisible stands before the hub's wall |
 | `hubnet.mjs` | the hubs' nets stop fuel where they are drawn, on every side; of 6,728 fuel let go over the hubs every one comes down or goes in |
 | `netreturn.mjs`, `netrejoin.mjs` | a driver whose link drops in the middle of a match: the robot waits, the others play on, and the driver gets it back, in rollback and snapshot rooms, public and private, through a room server; a dead link the browser still calls open; a host whose page stands still; seats of pages that left without a word. No internet needed (`support/fakepeer.mjs` stands in for PeerJS) |
 

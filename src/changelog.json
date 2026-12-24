@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-24",
+  "title": "Close shots at the hub",
+  "items": [
+   "Shooting from close to the hub: 5829 now fires from 1.8 m and 9995 from 1.55 m (measured from its turret), and the tip in free drive says so. Closer than that their hoods can't shoot steeply enough to get over the hub's rim, so every fuel bounced off it, while the tip promised 1.4 m and 1 m. If you hold shoot too close, the robot keeps its fuel and fires as soon as you back away.",
+   "Imported robots hit from the closest distance set for them when they stand straight in front of the hub. Some fired a little flatter up close than the angle that had been checked; the kitbot missed every shot from its closest spot.",
+   "Fuel no longer bounces off thin air just in front of the hub: the front and back corners of its funnel acted as a wall down to the carpet."
+  ]
+ },
+ {
   "date": "2026-12-23",
   "title": "Online: your robot waits for you",
   "items": [
