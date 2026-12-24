@@ -1,3 +1,8 @@
+> **December 24, 5829's net and hood (Claude).** The owner: "the net covers part of the 5829 hood". The built-in robots' nets are set by hand (`netPlain`) and skip `netKeep`, which leaves an import's shooter open; 5829's covered the whole hopper
+> from its back wall (x -0.15), and the hood reaches from x -0.257 to -0.001 at every angle. `netFrom` (0.005) is where it starts now; it is the built-in robot's alone (`netPlain()`; the Robot Builder removes it from its template, so
+> robots made from 5829 keep their own net) and one of the fields rollback rooms compare. Fuel no longer heaps over the hood (1-2 pieces before, none now). With the net 5829 holds 59 when filled with care (61 before), without it 40-43 on both builds:
+> the card says 58 and 41 (was 60 and 37). `netfill.mjs` checks the hood's drawn points against the net's area at three hood angles, hopper in and out, and eight turret headings (9995); the build before has 4,994 points under the net.
+
 > **December 23, nothing made up on the field (Claude).** The owner asked to remove "stray AI elements like random wires at the driver station" and showed that the oval openings between
 > the stations were nowhere near oval. Removed or corrected, against FIRST's CAD, the 2026 manual (5.9.1) and the tag guides: the four hand-drawn cables per station; the team signs (they floated 8 cm over the
 > wall, and 2026 had a second, red one on the wrong side of the glass); the lamps (amber was always lit in the driver's view and 2023 had a green one that does not exist: now two alliance lamps, lit in a match, over a dark

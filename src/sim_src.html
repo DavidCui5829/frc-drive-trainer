@@ -1211,7 +1211,7 @@ function flopZone(){if(!RP.flopper||!RP.hop)return null;const H=RP.hop,z=netZone
    a linear intake sliding out alone leaves the net on the robot (6995's stretched out over its intake, over the carpet) */
 function netSlides(){const F=RP._interior;return !F||F.some(f=>f.name==='comp_2');}   // (its CAD fields are on the profile once its model is built)
 function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=netSlides()?(slide!=null?slide:(RS.slide||0)):0;
-  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
+  const x0=netPlain()&&RP.netFrom!=null?RP.netFrom:N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
     y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
 // a net covers the robot's whole open top, not just the hopper: from the hopper's net zone out to the frame (or the robot's
 // top body) on every side, so fuel cannot drop into the gaps between the hopper and the frame. Storage and capacity still
@@ -7213,7 +7213,7 @@ if(GR.imports&&window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:GR.defaultRobot;
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs; capacity: netfill.mjs, which compares it with what goes in)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
-  const capN={'5829':net?60:37,'9995':net?48:43}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
+  const capN={'5829':net?58:41,'9995':net?48:43}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   const D=P.drive?dtBuild(P.drive):dtOf(null),sp=D.vmax,acc=dtAccel(D,P.mass)*3.2808,spin=dtSpin(P,D)/TAU;
   return [['Speed',(sp*3.2808).toFixed(1)+' ft/s',sp/6],['Acceleration','~'+Math.round(acc)+' ft/s²',acc/30],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',spin.toFixed(2)+' rot/s',spin/2.5]];}
@@ -9409,7 +9409,7 @@ requestAnimationFrame(frame);
 function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),physical=[],add=(id,v)=>{if(v&&typeof v==='object'&&!used.has(v)){used.add(v);entries.push([id,v]);}};
   for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
   const contexts=SPLIT?simCtxs().sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
-  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
+  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netFrom netHeight flopper flopperNet'.split(' ');
   for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key,geo='geometry:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(geo+':mechs',P.mechs);
     for(const [i,m]of (P.mechs||[]).entries())add(geo+':mech:'+i,m);
     add(geo+':hood',P._hoodProf);add(geo+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);

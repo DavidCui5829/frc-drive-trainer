@@ -45,7 +45,9 @@ const RB_ROBOTS={
     mass:58.97,moi:6.905,cgH:0.203,height:0.521,belly:0.038,bumperBottom:0.038,
     modX:0.2985,modY:0.2985,hx:0.440,hy:0.440,frameHX:0.343,frameHY:0.343,kind:'dumper',cap:48,
     hopper:{x0:-0.02,x1:0.34,y0:-0.32,y1:0.32,z0:0.30,z1:0.52},
-    netZone:{rim:0.521},netPlain:true,
+    /* netFrom: the net starts where the hood ends. At any angle the hood reaches from x -0.257 to -0.001, over the full width; the net began at the hopper's back wall (x -0.15) and
+       lay over the hood's front bar and plates (the owner, 2026-12-24) */
+    netZone:{rim:0.521},netFrom:0.005,netPlain:true,
     // back wall from the CAD: the floor runs back under the folded slapdown to the wall in front of the shooter (x -0.17,
     // with a short ramp up to it), so fuel the slapdown sweeps in drops behind its roller to the shooter lanes
     hop:{x0:-0.15,x1:0.343,y0:-0.32,y1:0.32,floor:0.19,top:0.58,ext:{len:0.281,from:0.33,floor:0.30},entry:{dx:-0.10,z:0.45,vx:-1.6,vz:0.3},feedDepth:0.14,belt:1.8},
