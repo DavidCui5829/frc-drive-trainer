@@ -25,6 +25,10 @@
 > shape (`importimprovements.mjs`, five window sizes). On a phone held upright the view was 0 px wide (the two-column rule overrode the phone rule). A selected auto was dark on dark under the pointer:
 > `tests/hovercontrast.mjs` now measures every button's text, plain and hovered, on all menu screens (470 texts, 3:1).
 >
+> **Released December 23** together with the steering change of the same evening (`04f9345`, build 4c34aade33b5 on both sites). Full suite on that build: 279 repeatable tests, 29 online, 49 alone and the import stage pass.
+> `onlineauto` (the join through the public connection service timed out) and `stressroom` (16.6 cm in one frame, 16.2 allowed) passed when repeated. `rbsync` depends on the machine: its log says what a simulated frame costs
+> (`msPerSimFrame`); at about 5 ms it passes easily, at 7 to 10 ms it fails on every build, the one before included, so repeat it when the machine is quiet before looking for a fault.
+>
 > Seen and left: the banners on the hall's walls are made up (only with the arena option, which is off by default); no A-stop button is drawn; the drivers' sign also says "Ready" during a match.
 
 > **November 30, fuel and the built-in robots' parts (Claude).** The owner saw fuel pass through 5829's small shooter rollers and asked that collision with parts work on every robot. Measured in open field (fuel dropped on the robot from 1.2 m on a 10 cm grid, and thrown at its four sides at three heights, against a reference field built in the page from the drawn model): 5829 had 16/132 drops and 26/36 throws more than 3 cm inside a part (up to 7.4 cm), 9995 35/132 and 30/36 (fuel fell through its closed top cover into the hopper); the community 9128, which has CAD contacts, had 0 and 0. Cause: built-in robots collided as boxes, and the frame box only acted once a fuel's centre was inside the frame, so fuel above the bumper reached up to a radius into the parts at the frame edge and was then pushed out to the bumper line (a 17 cm pop).
