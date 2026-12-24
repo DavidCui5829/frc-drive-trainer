@@ -10,6 +10,7 @@ ${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
 ${section('function gridAt(','function sdfGrad(')}
 ${section('function circleVsBot(','function collideBots(')}
 ${section('function circleVsApp(','function launchFuel(')}
+${section('function netPinned(','function netKept(')}
 ${section('const NET_FIELD_SCRATCH=','// lowest overhead obstacle')}
 function referenceGrid(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
  if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
