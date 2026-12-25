@@ -11,6 +11,9 @@
 >
 > `stopshoot.mjs` failed on some random draws on every build: its third drive stopped 1.6-1.8 m from the hub, at the near end of what 5829 can score from. It starts 40 cm further back now. **Open:** standing still nearer than about 1.7 m 5829
 > misses every shot (8 of 8 at 1.78 m, 0-1 of 8 at 1.63 m), but its profile and tip say 1.4 m; the build before does the same.
+>
+> Released December 25 (UTC), build 902e3820319a on both sites. Full suite on a frozen copy: 279 repeatable (`collisionhotpath.test.mjs` failed first: it cuts the net functions out of the source and needed the new `netPinned`; test only), 29 online, 49 timing
+> tests and the import stage. Stop-and-shoot from inside its range scores as before (172 of 192, the build before 167 of 192). Physics 0.75 ms per 1/60 s on both builds; a simulated second of a match 73 ms, before 80 ms (within the spread).
 
 > **December 23, nothing made up on the field (Claude).** The owner asked to remove "stray AI elements like random wires at the driver station" and showed that the oval openings between
 > the stations were nowhere near oval. Removed or corrected, against FIRST's CAD, the 2026 manual (5.9.1) and the tag guides: the four hand-drawn cables per station; the team signs (they floated 8 cm over the
