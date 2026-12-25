@@ -7,7 +7,7 @@
 > net, and one that rolled in from the side under that dome met nothing and was counted into the hopper (a fuel dropped on the hood's front bar was). Now loose fuel meets the net as it is drawn (`airVsNet`: flat at its rest height `netAt`, and the
 > stored fuel that stands against it as balls), and `airRecoverFuel` never takes in a fuel whose centre is above the net. Every robot with a net; a flopper keeps `airCoverTop`. **The last fuel stayed in the hopper.** With the intake folded, the way back to
 > the shooter leads over it and just in front of the hood; a rigid edge at the rim there held 1-2 fuel back in 5 of 64 emptied hoppers. The net's back edge is tied to the hood with slack: fuel beside it lifts it to the raised hood's top (`netBack` 0.625;
-> `netPinned` is the one formula for the drawn net and the trench check): 0 of 24. A rough, fast fill holds about 39 fuel (44 before), a careful one 59. `riding.mjs` drops fuel on the net, the hood and a heaped hopper.
+> `netPinned` is the one formula for the drawn net and the trench check): 0 of 24. That height is for fuel within 7.5 cm of the edge; on a heaped hopper the drawn edge also follows the higher fuel further in and arches above the hood. A rough, fast fill holds about 39 fuel (44 before), a careful one 59. `riding.mjs` drops fuel on the net, the hood and a heaped hopper.
 >
 > `stopshoot.mjs` failed on some random draws on every build: its third drive stopped 1.6-1.8 m from the hub, at the near end of what 5829 can score from. It starts 40 cm further back now. **Open:** standing still nearer than about 1.7 m 5829
 > misses every shot (8 of 8 at 1.78 m, 0-1 of 8 at 1.63 m), but its profile and tip say 1.4 m; the build before does the same.
