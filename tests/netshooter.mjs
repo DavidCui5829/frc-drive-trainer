@@ -1,4 +1,4 @@
-// The team's own 5829 keeps its hand-set net (the hopper's net zone, drawn whole). Imported robots get the wider cover
+// The team's own 5829 keeps its hand-set net (the hopper's net zone, from the hood's front edge, drawn whole). Imported robots get the wider cover
 // with the shooter left open (netCover / netKeep).   node tests/netshooter.mjs <dist>
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -22,7 +22,7 @@ for(const robot of ['5829']){
   // the team's own 5829 keeps its hand-set net: exactly the hopper's net zone, drawn whole
   const nz=await page.evaluate(()=>netZone());
   ok(r.k===null&&r.cells===r.full,'5829: the net is drawn whole ('+r.cells+' of '+r.full+' cells)');
-  ok(['x0','x1','y0','y1'].every(k=>Math.abs(r.z[k]-nz[k])<1e-9)&&Math.abs(r.z.x0+0.15)<1e-9&&Math.abs(r.z.y1-0.32)<1e-9,'5829: the net is the hopper net zone (x '+r.z.x0+' to '+r.z.x1+', y +-'+r.z.y1+')');
+  ok(['x0','x1','y0','y1'].every(k=>Math.abs(r.z[k]-nz[k])<1e-9)&&Math.abs(r.z.x0-0.005)<1e-9&&Math.abs(r.z.y1-0.32)<1e-9,'5829: the net is the hopper net zone (x '+r.z.x0+' to '+r.z.x1+', y +-'+r.z.y1+')');
   await page.close();}
 await browser.close();
 console.log('ERRORS',JSON.stringify(errs));if(bad||errs.length)process.exit(1);

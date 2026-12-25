@@ -1211,8 +1211,8 @@ function flopZone(){if(!RP.flopper||!RP.hop)return null;const H=RP.hop,z=netZone
    a linear intake sliding out alone leaves the net on the robot (6995's stretched out over its intake, over the carpet) */
 function netSlides(){const F=RP._interior;return !F||F.some(f=>f.name==='comp_2');}   // (its CAD fields are on the profile once its model is built)
 function netZone(slide){if(!netOn()||!RP.hop||RP.kind==='none')return null;const H=RP.hop,N=RP.netZone||{},sl=netSlides()?(slide!=null?slide:(RS.slide||0)):0;
-  const x0=N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
-    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim()}:null;}
+  const x0=netPlain()&&RP.netFrom!=null?RP.netFrom:N.x0!=null?N.x0:H.x0,x1=N.x1!=null?N.x1+(N.slide||0)*sl:H.x1+(H.ext?H.ext.len*sl:0),
+    y0=N.y0!=null?N.y0:H.y0,y1=N.y1!=null?N.y1:H.y1;return x1-x0>0.02&&y1-y0>0.02?{x0,x1,y0,y1,rim:netRim(),back:netPlain()?RP.netBack:undefined}:null;}
 // a net covers the robot's whole open top, not just the hopper: from the hopper's net zone out to the frame (or the robot's
 // top body) on every side, so fuel cannot drop into the gaps between the hopper and the frame. Storage and capacity still
 // use netZone (the fuel sits in the hopper); the cover is what fuel from above lands on and what is drawn.
@@ -1307,13 +1307,15 @@ function tentFace(t,x,y){if(t.skip.b&&x<t.ix0||t.skip.f&&x>t.ix1)return -1;const
 // highest a fuel centre can sit at (x,y): under the rim, or pushed into the net if the ball fits through the opening
 /* the net over the hopper for the fuel under it: an import's net is its cover (the whole open top, netCover), and it does not
    bulge where a part of the robot fills the top (netMask); the team's robots: their net zone. Kept per slide (every fuel, every step) */
-function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const sl=RS.slide||0,C=RS._ceilZ;let c;
-  if(C&&C.sl===sl&&C.P===RP&&C.m===(RP._netMask!==undefined))c=C.c;else{c=netCover();RS._ceilZ={sl,P:RP,c,m:RP._netMask!==undefined};}
-  if(!c)return null;const m=RP._netMask;return m&&maskAt(m,x,y)?null:c;}
+/* how much of the fuel's push the drawn net shows at (x,y): none at an edge tied to the rim, all of it 4 cm in, and all of it up to a back edge with slack (back) */
+function netPinned(z,x,y){const e=Math.min(1,Math.min(z.back!=null?1:x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);return e*e*(3-2*e);}
+function netKept(){if(netPlain()||!RP._interior)return netCover();const sl=RS.slide||0,C=RS._ceilZ;if(C&&C.sl===sl&&C.P===RP&&C.m===(RP._netMask!==undefined))return C.c;
+  const c=netCover();RS._ceilZ={sl,P:RP,c,m:RP._netMask!==undefined};return c;}
+function netCeilZone(x,y){if(netPlain()||!RP._interior)return netZone();const c=netKept();if(!c)return null;const m=RP._netMask;return m&&maskAt(m,x,y)?null:c;}
 function hopCeil(x,y){const H=RP.hop,R=BALL_R,tg=tentGeo(),fz=tg?null:flopZone(),fn=fz&&RP.flopperNet,top=tg?tentAt(tg,x,y,tg.top)+0.02-R:RP.openTop||fz&&!fn&&x<=fz.x0?9:H.top-R,z=tg?null:fz?(fn&&x<=fz.x0?netZone():null):netCeilZone(x,y);let cz=top;hopCeil.oh=false;   // nets from the flopper to the plates: the fuel fills right up to them and the flopper (2 cm of give), not just to the hopper's measured top   // a flopper with a net: the net domes over the open part   // an open top (no net, no cover): nothing above the pile but a bar overhead
-  if(z){const dx=Math.min(x-z.x0,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);
-    if(d>0){const NE=z===RS._ceilZ?.c&&!netPlain()?netEdges(z):null,b=NE?netBase(NE,x,y):z.rim,tp=NE?Math.min(top,b-R):top;   // an import: the net hangs from the robot's parts at its edges (netEdges)
-      const edge=d<R?b-Math.sqrt(R*R-d*d):1e9,u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
+  if(z){const xb=x-z.x0,dx=z.back!=null?z.x1-x:Math.min(xb,z.x1-x),dy=Math.min(y-z.y0,z.y1-y),d=Math.min(dx,dy);   // back: the net's back edge is tied to a part (5829's hood) with some slack, it is not a bar: fuel beside it lifts it up to that height
+    if(d>0&&xb>0){const NE=z===RS._ceilZ?.c&&!netPlain()?netEdges(z):null,b=NE?netBase(NE,x,y):z.rim,tp=NE?Math.min(top,b-R):top;   // an import: the net hangs from the robot's parts at its edges (netEdges)
+      const edge=Math.min(d<R?b-Math.sqrt(R*R-d*d):1e9,z.back!=null&&xb<R?z.back-R:1e9),u=(x-z.x0)/(z.x1-z.x0),v=(y-z.y0)/(z.y1-z.y0),dome=Math.sqrt(Math.max(0,Math.sin(Math.PI*u)*Math.sin(Math.PI*v)));
       cz=Math.max(tp,Math.min(edge,b-R+(R+netHeight())*dome));}}
   // an overhead bar (trench, tower supports) presses the fuel down (through the net, or in an open hopper): its underside
   // against the top of the ball, so the edge of the bar starts pushing a ball down as soon as it reaches it; foam fuel
@@ -1503,7 +1505,7 @@ function netField(z){let scratch=NET_FIELD_SCRATCH.get(RS);if(!scratch){scratch=
       const o=up[i],dx=x-o.hx,dy=y-o.hy;
       if(dx*dx+dy*dy>reach[i])continue;
       const r=Math.hypot(dx,dy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(t>h)h=t;if(r<R*0.9&&t>hh)hh=t;}
-    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bh){const p=points[count]||(points[count]=[0,0,0,0]);p[0]=x;p[1]=y;p[2]=h;p[3]=hh;out.push(p);count++;}}
+    h=z.rim+Math.max(0,h-z.rim)*netPinned(z,x,y);if(h>bh){const p=points[count]||(points[count]=[0,0,0,0]);p[0]=x;p[1]=y;p[2]=h;p[3]=hh;out.push(p);count++;}}
   return out;}
 // lowest overhead obstacle (m) at a field point, from the 2 cm CAD grid (99 = open)
 function overheadAt(x,y){if(!FMAP.ready)return 99;const i=Math.floor((16.67-x)/FMAP.RES),j=Math.floor((8.235-y)/FMAP.RES);if(i<0||j<0||i>=FMAP.NX||j>=FMAP.NY)return 99;const v=FMAP.minz[j*FMAP.NX+i];return v>=60000?99:v/1000;}
@@ -2201,6 +2203,22 @@ function movingIntakeFuel(o,it,dt){const b=it.P;if(!it.slap)return;const prior=C
  }finally{if(it.c)useCtx(prior);}}
 function airCoverTop(it,x,y){if(!it?.profile?.hop||it.profile.noNet)return null;const prior=CUR;if(it.c)useCtx(it.c);let top=null;
   try{const a=netZone(),f=flopZone(),c=netCover();if(a&&x>=a.x0&&x<=a.x1&&y>=a.y0&&y<=a.y1||f&&x>=f.x0&&x<=f.x1&&y>=f.y0&&y<=f.y1)top=hopCeil(x,y)+BALL_R;else if(c&&x>=c.x0&&x<=c.x1&&y>=c.y0&&y<=c.y1)top=c.rim;}finally{if(it.c)useCtx(prior);}return top;}
+/* A hopper's net to loose fuel is the net as it is drawn (2026-12-24): flat at its rest height and pushed up only where stored fuel stands against it. It used to be the
+   highest dome the stored fuel can push it into, full or empty: fuel lay on air up to 31 cm over a flat net, and a fuel rolling in from the side (off 5829's hood) met
+   nothing below that dome and was counted into the hopper through the net. netSheet: the robot's net, or null (none, the net switched off, or a flopper, which
+   airCoverTop does); netAt: its height at rest at (x,y) */
+function netSheet(){return !RP.hop||RP.noNet||RP.flopper?null:netKept();}
+function netAt(c,x,y){const NE=c===RS._ceilZ?.c&&!netPlain()?netEdges(c):null;return NE?netBase(NE,x,y):RP.netZone?.rest??c.rim;}
+const AIR_NET={},AIR_PUSH={};
+/* true: the net carries this fuel, or it lies on the fuel under the net */
+function airVsNet(o,it,dt){if(!it?.profile?.hop||it.profile.noNet)return false;const prior=CUR;if(it.c)useCtx(it.c);try{const c=netSheet();if(!c)return false;const b=it.P,R=BALL_R,p=fuelBodyLocal(b,o,AIR_NET);let lies=false;
+    if(p.x<=c.x0-R||p.x>=c.x1+R||p.y<=c.y0-R||p.y>=c.y1+R)return false;const qx=clamp(p.x,c.x0,c.x1),qy=clamp(p.y,c.y0,c.y1),h=netAt(c,qx,qy);if(p.z<=h)return false;   /* its centre is under the net: it did not come from above */
+    const push=(nx,ny,nz,pen)=>{const n=fuelBodyVector(b,nx,ny,nz,AIR_PUSH);o.x+=n.x*pen;o.y+=n.y*pen;o.z+=n.z*pen;p.x+=nx*pen;p.y+=ny*pen;p.z+=nz*pen;
+      fuelSurface(o,n.x,n.y,n.z,b.vx-(b.w||0)*(o.y-b.y),b.vy+(b.w||0)*(o.x-b.x),0,dt,.3);if(n.z>.3)lies=true;};
+    for(const s of RS.hb){if(s.bag||s.hz+R<=h)continue;const dx=p.x-s.hx,dy=p.y-s.hy,dz=p.z-s.hz,d2=dx*dx+dy*dy+dz*dz;if(d2>=4*R*R||d2<1e-10)continue;const d=Math.sqrt(d2);push(dx/d,dy/d,dz/d,2*R-d);}
+    const ex=p.x-clamp(p.x,c.x0,c.x1),ey=p.y-clamp(p.y,c.y0,c.y1),ez=p.z-h,d=Math.hypot(ex,ey,ez);if(d<R&&d>1e-6)push(ex/d,ey/d,ez/d,R-d);
+    if(lies){o.rideOn=b;o.rideT=simTime;refHubRide(o,b,dt);}
+    return qx===p.x&&qy===p.y;}finally{if(it.c)useCtx(prior);}}
 // highest point of a robot's hopper net (or flopper net) above its frame: falling fuel has to be checked against the robot
 // from there down, or it passes through the net before the robot's body height is reached. Cached per robot until the
 // hopper slides or the net setting changes.
@@ -2211,6 +2229,7 @@ function netRoofTop(it){const st=it.state;if(!st||!it.profile?.hop||it.profile.n
 function airRecoverFuel(o,ins){if(o.shot||o.from&&simTime-(o.fromT||0)<.5)return false;for(const it of ins){const H=it.profile?.hop,b=it.P;if(!H||Math.abs(o.x-b.x)>1.4||Math.abs(o.y-b.y)>1.4)continue;
     const prior=CUR;if(it.c)useCtx(it.c);try{if(RS.held+RS.intakeQ.length>=RP.cap)continue;
       if(it.cap&&intakeCapture(o,0))return true;const p=fuelBodyLocal(b,o,AIR_LOCAL),a={hx:p.x,hy:p.y,hz:p.z};
+      const net=netSheet();if(net&&a.hx>=net.x0&&a.hx<=net.x1&&a.hy>=net.y0&&a.hy<=net.y1&&a.hz>netAt(net,a.hx,a.hy))continue;   /* on the net, not under it */
       if(!intakeWithinHopper(a)||!shooterFuelClear(a.hx,a.hy,a.hz)||!slapClear(a.hx,a.hy,a.hz)||!hopFree(a.hx,a.hy,a.hz))continue;
       if(RP._interior&&RS.cadHopper?.some(c=>shooterFuelDistance(c,a.hx,a.hy,a.hz)<BALL_R-.003))continue;
       const rx=o.x-b.x,ry=o.y-b.y,v={x:o.vx-b.vx+(b.w||0)*ry,y:o.vy-b.vy-(b.w||0)*rx,z:o.vz-(b.tz||0)},out=fuelBodyLocal(b,{x:b.x+v.x,y:b.y+v.y,z:(b.tz||0)+o.vz},AIR_NORMAL);
@@ -2218,10 +2237,10 @@ function airRecoverFuel(o,ins){if(o.shot||o.from&&simTime-(o.fromT||0)<.5)return
     }finally{if(it.c)useCtx(prior);}}return false;}
 function airVsBots(o,pz,bots,tops,ins,dt){const R=BALL_R;
   const mine=q=>o.from===q&&simTime-(o.fromT||0)<0.5;   // its own shot or outtake leaving it
-  bots.forEach((b,i)=>{if(mine(b)||Math.abs(o.x-b.x)>Math.max(1.2,b.contactReach||0)+R||Math.abs(o.y-b.y)>Math.max(1.2,b.contactReach||0)+R)return;const it=ins.find(it=>it.P===b),cad=!!it?.state?.cadContacts?.length;if(cad)airVsCAD(o,it,dt);else if(it?.slap)movingIntakeFuel(o,it,dt);
+  bots.forEach((b,i)=>{if(mine(b)||Math.abs(o.x-b.x)>Math.max(1.2,b.contactReach||0)+R||Math.abs(o.y-b.y)>Math.max(1.2,b.contactReach||0)+R)return;const it=ins.find(it=>it.P===b),cad=!!it?.state?.cadContacts?.length;if(cad)airVsCAD(o,it,dt);else if(it?.slap)movingIntakeFuel(o,it,dt);if(airVsNet(o,it,dt))return;
     const co=Math.cos(b.th),si=Math.sin(b.th),dx=o.x-b.x,dy=o.y-b.y,lx=dx*co+dy*si,ly=-dx*si+dy*co,bumper=cad||(b.frameHX!=null&&Math.abs(lx)>b.frameHX)||(b.frameHY!=null&&Math.abs(ly)>b.frameHY);
     const H=it?.profile?.hop,storage=H&&lx>=H.x0+R&&lx<=H.x1+(H.ext?.len||0)*(it.state.slide||0)-R&&ly>=H.y0+R&&ly<=H.y1-R;
-    const cover=airCoverTop(it,lx,ly),roof=cover!=null?(b.tz||0)+cover:null,fromAbove=roof!=null&&pz-R>=roof-.015&&o.z-R<roof;
+    const cover=it?.profile?.flopper?airCoverTop(it,lx,ly):null,roof=cover!=null?(b.tz||0)+cover:null,fromAbove=roof!=null&&pz-R>=roof-.015&&o.z-R<roof;
     const localTop=fromAbove?cover:storage?H.floor:bumper?(b.bumperBottom??.03)+.127:tops[i]-(b.tz||0),n=fuelBodyVector(b,0,0,1,AIR_NORMAL),nx=n.x,ny=n.y,nz=n.z;
     const top=(b.tz||0)+(localTop-nx*dx-ny*dy)/Math.max(.2,nz);if(o.z-R>=top)return;const r=circleVsBot(b,o.x,o.y,R);if(!r)return;
     // resting on top: friction drags it along with the robot's surface under it (turning included); rideOn lets the
@@ -6328,7 +6347,7 @@ function netShape(N,z){const P=N.geo.attributes.position,R=BALL_R,up=[],NE=netPl
   const key=z.x0.toFixed(3)+z.x1.toFixed(3)+(NE?NE.key:'')+up.map(o=>o.hx.toFixed(3)+o.hy.toFixed(3)+o.hz.toFixed(3)).join('');if(key===N.key)return;N.key=key;
   for(let j=0;j<=N.NY;j++)for(let i=0;i<=N.NX;i++){const k=j*(N.NX+1)+i,u=i/N.NX,v=j/N.NY,x=z.x0+(z.x1-z.x0)*u,y=z.y1-(z.y1-z.y0)*v;
     const base=NE?netBase(NE,x,y):z.rim;let h=base;for(const o of up){if(o.bag)continue;const r=Math.hypot(x-o.hx,y-o.hy),top=r<R?o.hz+Math.sqrt(R*R-r*r)+0.004:o.hz+R+0.004-(r-R)*0.9;if(top>h)h=top;}
-    const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/0.04);P.setXYZ(k,x,base+Math.max(0,h-base)*e*e*(3-2*e),-y);}
+    P.setXYZ(k,x,base+Math.max(0,h-base)*netPinned(z,x,y),-y);}
   P.needsUpdate=true;N.geo.computeVertexNormals();N.geo.computeBoundingSphere();netHem(N);}
 // the drawn net leaves the shooter open: it reaches the hood's top edge and stops there, so the gap between the hood and the
 // shooter roller, where the fuel comes out, is clear. Measured once per model from the hood's parts that stand above the net:
@@ -7227,7 +7246,7 @@ if(GR.imports&&window.robotImportMenu)robotImportMenu(RINFO,ROSTER);
 const rkey=()=>ROBOTS[S.robot]?S.robot:GR.defaultRobot;
 // spec numbers come from the profiles and the measured sim (tests/intk.mjs, shoot.mjs, wt.mjs; capacity: netfill.mjs, which compares it with what goes in)
 function rspec(k){const P=ROBOTS[k],lb=Math.round(P.mass/0.45359),net=netOn(P)&&P.kind!=='none';
-  const capN={'5829':net?60:37,'9995':net?48:43}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
+  const capN={'5829':net?58:41,'9995':net?48:43}[k]||P.cap||0,fire={'5829':12,'9995':12}[k]||(P.kind!=='none'&&P.shot&&P.shot.rate)||0,intake={'5829':35,'9995':40}[k]||(P.kind!=='none'&&P.intake&&P.intake.rate)||0;
   const D=P.drive?dtBuild(P.drive):dtOf(null),sp=D.vmax,acc=dtAccel(D,P.mass)*3.2808,spin=dtSpin(P,D)/TAU;
   return [['Speed',(sp*3.2808).toFixed(1)+' ft/s',sp/6],['Acceleration','~'+Math.round(acc)+' ft/s²',acc/30],['Push',lb+' lb',lb/140],['Fire rate',fire?fire+' bps':'—',fire/14],
     ['Intake rate',intake?'~'+intake+' bps':'—',intake/50],['Capacity',capN?'~'+capN+' fuel':'—',capN/90],['Shoot on move',P.kind==='turret'?'100%':fire?'0%':'—',P.kind==='turret'?1:0],['Max spin',spin.toFixed(2)+' rot/s',spin/2.5]];}
@@ -9423,7 +9442,7 @@ requestAnimationFrame(frame);
 function simConfigureReferences(hash=true){const entries=[],used=new WeakSet(),physical=[],add=(id,v)=>{if(v&&typeof v==='object'&&!used.has(v)){used.add(v);entries.push([id,v]);}};
   for(const [k,v]of Object.entries(INTAKE_JOINTS))add('intakeJoint:'+k,v);
   const contexts=SPLIT?simCtxs().sort((a,b)=>(a.netId??a.i)-(b.netId??b.i)):[{netId:0,RP,S,mesh:playerMesh}];
-  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netHeight flopper flopperNet'.split(' ');
+  const fields='kind hx hy frameHX frameHY modX modY belly bumperBottom height cgH cap drive shot intake push hop turret dump agitation noNet netPlain netZone netFrom netBack netHeight flopper flopperNet'.split(' ');
   for(const c of contexts){const id=c.netId??c.i??0,P=c.RP,key=String(simConfigOf(c.S,true).robot),prefix='profile:'+id+':'+key,geo='geometry:'+key;add(prefix,P);add('settings:'+id,c.S);add(prefix+':base',P._base);add(geo+':mechs',P.mechs);
     for(const [i,m]of (P.mechs||[]).entries())add(geo+':mech:'+i,m);
     add(geo+':hood',P._hoodProf);add(geo+':slap',P._slapF);add('driver:'+id+':mesh',c.mesh);

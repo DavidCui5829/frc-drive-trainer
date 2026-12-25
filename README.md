@@ -468,7 +468,7 @@ pages from before the change are asked to reload. Published community robots (60
 catch; `tests/corral.mjs` the corral.
 
 **Hopper net** (Settings → Hopper net, both team robots): a loose cargo net stretched across the open top of the hopper
-and pinned at the rim (5829: the whole open top; 9995: only the gap between the fixed top cover and the intake's top
+and pinned at the rim (5829: from the hood's front edge, `netFrom`, to the front wall; 9995: only the gap between the fixed top cover and the intake's top
 plate, `netZone`). `netHeight` says how far it gives (24 cm unless the robot has its own number): over 9995's gap of 30 cm that was more than a half circle, so it has its own since
 2026-12-23: the net rises 10 cm at most and the robot holds 49 fuel (it was 26 cm and 54). An import's suggested height is a half circle over its opening at most (`netRound`). Fuel that fits through the opening can stack above the walls and pushes the net up into a dome
 (`hopCeil`), which adds capacity. The net is not a wall: driving under the trench bar (or the tower supports), the bar
@@ -1024,7 +1024,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `corral.mjs` | outpost: floor fuel rolls through the opening at its base into the corral and stays there until the human player puts it in the chute (both ends); beside the opening and at its centre pipe it bounces back; a robot driven at the opening is stopped by the wall |
 | `outpost.mjs` | outpost human player: chute fuel drawn in the chute; throws all 24 into an active hub, 76-87% of 1,500 flights go in, none while the hub is inactive; dumps onto the floor for a robot waiting nearby; feeds a lined-up robot straight into its hopper |
 | `pause.mjs` | Esc / Menu button open the pause menu and stop the game; keyboard and controller pick; Settings over it; Restart; Quit to main menu; right stick press flips the chase camera |
-| `riding.mjs` | fuel resting on top of a robot (net or frame) is carried without spinning (drawn spin from its speed over the robot: 0.03 rad/s at 1.16 m/s, was 14.7); a ball rolling on the carpet still spins; turning in place it keeps its spot |
+| `riding.mjs` | fuel resting on top of a robot (net or frame) is carried without spinning (drawn spin from its speed over the robot: 0.03 rad/s at 1.16 m/s, was 14.7); a ball rolling on the carpet still spins; turning in place it keeps its spot; it lies on the net where the net is drawn, on a heaped hopper on the fuel under the net, and neither from the net nor from 5829's hood does it get into the hopper |
 | `airfuel.mjs` | fuel in the air, both robots: bounces off the side, lands on the deployed intake and on the frame, never through them |
 | `netbar.mjs` | under the trench at full speed, both robots: fuel stacked above the rim is pressed down and kept, a full net squeezes some fuel out; no jolt or turn |
 | `match.mjs` | auto → delay → shifts, Shift 1 goes to the alliance with less auto fuel, hub lights, 3 s grace |
@@ -1041,7 +1041,7 @@ The tests drive the real page headless (SwiftShader WebGL) through `window.__sim
 | `under9995.mjs` | 9995 (22.2 in) drives under both trenches empty and with a full hopper bulging the net, even with the removed CAD-height option saved as on |
 | `trench9995.mjs` | 9995 driving beside, along, into and out of the trench with RT held: no shot while the hood is tucked or moving, and the shots it fires score |
 | `hovercontrast.mjs` | every button on every menu screen and in the settings: its text stands out at least 3:1 from what is behind it, plain and with the pointer on it |
-| `netfill.mjs` | 5829's and 9995's hopper filled to the brim, with and without the net: the number on the robot card is what goes in (within 6), and the net rises no further than a net held at its rim can (half its gap; 9995: 36 % of it) |
+| `netfill.mjs` | 5829's and 9995's hopper filled to the brim, with and without the net: the number on the robot card is what goes in (within 6), and the net rises no further than a net held at its rim can (half its gap; 9995: 36 % of it), and no part of the hood is ever under it, at any hood angle or turret heading |
 | `jam9995.mjs` | 9995 jamming: a full hopper shot standing, spinning, turning slowly, driving and over bumps, twice each: every load empties and the feed never stalls over 2.5 s with 5+ fuel inside |
 | `hopagit.mjs` | 5829 agitation: the slapdown comes in as far as the fuel lets it while shooting, with the intake rollers spinning; a full hopper empties with nothing left between the net and the folded slapdown |
 | `feed9995.mjs` | 9995 hopper flow: fuel runs back on the floor rollers, then along the back wall to the turret feed; none passes through the blue plate, the turret only takes fuel from the back-wall corner, 12 fuel/s shot from a full hopper (`RP.cap`: 49 with its net; 6 loads pooled: 11.4 to 13.0) |

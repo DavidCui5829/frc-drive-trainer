@@ -10,6 +10,7 @@ ${section('const FIELD_TILE_SHIFT=','function loadFieldMap(')}
 ${section('function gridAt(','function sdfGrad(')}
 ${section('function circleVsBot(','function collideBots(')}
 ${section('function circleVsApp(','function launchFuel(')}
+${section('function netPinned(','function netKept(')}
 ${section('const NET_FIELD_SCRATCH=','// lowest overhead obstacle')}
 function referenceGrid(arr,x,y,outside){const gx=(16.67-x)/FMAP.RES-0.5,gy=(8.235-y)/FMAP.RES-0.5;const i=Math.floor(gx),j=Math.floor(gy);
  if(i<0||j<0||i>=FMAP.NX-1||j>=FMAP.NY-1)return outside;const fx=gx-i,fy=gy-j,k=j*FMAP.NX+i;
@@ -72,7 +73,7 @@ function referenceNet(z){const out=[],R=BALL_R,lim=Math.max(RP.hop.top,z.rim)+.0
  if(!up.length)return out;
  for(let x=z.x0;x<=z.x1+1e-6;x+=.05)for(let y=z.y0;y<=z.y1+1e-6;y+=.05){let h=z.rim,hh=0;
    for(const o of up){const r=Math.hypot(x-o.hx,y-o.hy),t=r<R?o.hz+Math.sqrt(R*R-r*r)+.004:o.hz+R+.004-(r-R)*.9;if(t>h)h=t;if(r<R*.9&&t>hh)hh=t;}
-   const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/.04);h=z.rim+Math.max(0,h-z.rim)*e*e*(3-2*e);if(h>bodyHeight()+.005)out.push([x,y,h,hh]);}
+   const e=Math.min(1,Math.min(x-z.x0,z.x1-x,y-z.y0,z.y1-y)/.04);h=z.rim+Math.max(0,h-z.rim)*(e*e*(3-2*e));if(h>bodyHeight()+.005)out.push([x,y,h,hh]);}
  return out;}
 for(let n=0;n<300;n++){
  const z={x0:-.25,x1:.25+rand()*.55,y0:-.3,y1:.3,rim:.4+rand()*.25};
