@@ -1,8 +1,9 @@
 // Battery drains is off by default (setting); every match starts on a fresh battery: drain it in free drive (single player, then splitscreen), start a match, check it is full.
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const D=process.argv[2]||new URL('../dist', import.meta.url).pathname;const URL0='file://'+path.resolve(D)+'/index.html';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const D=process.argv[2]||fileURLToPath(new URL('../dist', import.meta.url));const URL0='file://'+path.resolve(D)+'/index.html';
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy;
 const b=await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'], ...(proxy?{proxy:{server:proxy}}:{}) });
 const ctx=await b.newContext({viewport:{width:640,height:400}});const errs=[];

@@ -1,8 +1,9 @@
 // post-match results screen: blue win, red win, tie from the match state; Start/Next clears it and the score
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const errs=[];
 for(const [w,h] of [[1280,760],[820,620]]){

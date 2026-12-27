@@ -1,8 +1,9 @@
 // 5829/9995: hold shoot (RT/Space) with the sticks at rest or slightly drifting; the robot must not translate on its own
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const robot=process.argv[3]||'5829';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));

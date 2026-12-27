@@ -2,9 +2,10 @@
 // wrong code, invite link join, lobby slots, moving seats, starting spot, host switching alliance, renaming,
 // start match (joiners go to the field), robot change by a joiner and by the host (in place: no reload, no rejoin), an older page refused with a clear message, and the host closing the room.
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const arg=process.argv[2]||new URL('../dist', import.meta.url).pathname;const URL0=/^https?:/.test(arg)?arg.replace(/\/?$/,'/'):'file://'+path.resolve(arg)+'/index.html';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const arg=process.argv[2]||fileURLToPath(new URL('../dist', import.meta.url));const URL0=/^https?:/.test(arg)?arg.replace(/\/?$/,'/'):'file://'+path.resolve(arg)+'/index.html';
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy;
 const launch=()=>chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'], ...(proxy?{proxy:{server:proxy}}:{}) });
 const errs=[],R={},T0=Date.now(),t=()=>((Date.now()-T0)/1000).toFixed(0)+'s';

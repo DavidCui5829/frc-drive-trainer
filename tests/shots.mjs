@@ -2,9 +2,10 @@
 // name prompt and the leaderboard screen. Checks that only the allowed HUD pieces are visible while driving: the
 // controller box shows in free practice and stays off the field during a match (src/match-controls.js).
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));

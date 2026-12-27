@@ -2,8 +2,9 @@
 // 0.565 m underside of the trench's crossbar) and is stopped right against the bar; with the hood stowed (0.54 m) it drives under. Also checks the hood
 // profile was read from the model for both robots.
 import { chromium } from 'playwright';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = (await import('node:path')).resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+import { fileURLToPath } from 'node:url';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = (await import('node:path')).resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const R={},errs=[];
 for(const rob of ['9995','5829']){const page=await browser.newPage({ viewport:{ width:640, height:400 } });page.on('pageerror',e=>errs.push(rob+': '+e.message));

@@ -1,9 +1,10 @@
 // UI/UX review screenshots: every menu screen, overlay, HUD state and gameplay view at several window sizes.
 // usage: node uxshots.mjs [dist] [sizes JSON]   ->  dist/ux/<w>x<h>_<screen>.png
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
 const SIZES = process.argv[3] ? JSON.parse(process.argv[3]) : [[1920,1080],[1366,768],[1280,720],[1024,768],[768,1024],[390,844]];
 const ONLY = process.env.ONLY ? process.env.ONLY.split(',') : null;
 const browser = await chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });

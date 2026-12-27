@@ -2,9 +2,10 @@
 // Checks: B appears as a robot on A, B's controls drive that robot, B sees the host's robot, the match clock and fuel,
 // and leaving removes B from A.
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const arg=process.argv[2]||new URL('../dist', import.meta.url).pathname;const URL0=/^https?:/.test(arg)?arg:'file://'+path.resolve(arg)+'/index.html';  // a dist folder or a live URL
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const arg=process.argv[2]||fileURLToPath(new URL('../dist', import.meta.url));const URL0=/^https?:/.test(arg)?arg:'file://'+path.resolve(arg)+'/index.html';  // a dist folder or a live URL
 const proxy=process.env.HTTPS_PROXY||process.env.https_proxy;
 // one browser per driver: a background tab gets its animation frames throttled, which would stall the host
 const launch=()=>chromium.launch({ args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'], ...(proxy?{proxy:{server:proxy}}:{}) });

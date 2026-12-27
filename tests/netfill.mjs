@@ -1,9 +1,10 @@
 // hopper net: fill the hopper (intake fully out) until it refuses fuel; report capacity, bulge, trench height rule; render it. A net held at its rim can bow up to a half circle over the shorter side of
 // its opening and no further: 9995's rose 26 cm over a gap of 30 (owner, 2026-12-23: "stretches too far"), and it stays under a third of its gap now.   node tests/netfill.mjs <dist> [robot] [off]
 import { chromium } from 'playwright';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-const VENDOR = new URL('./vendor', import.meta.url).pathname;
-const dir = path.resolve(process.argv[2] || new URL('../dist', import.meta.url).pathname);const robot=process.argv[3]||'5829';const net=process.argv[4]!=='off';
+const VENDOR = fileURLToPath(new URL('./vendor', import.meta.url));
+const dir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));const robot=process.argv[3]||'5829';const net=process.argv[4]!=='off';
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args:['--use-gl=swiftshader','--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1000, height: 640 } });
 const errs=[]; page.on('pageerror', e => errs.push('PAGE: '+e.message));
