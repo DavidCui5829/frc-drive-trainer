@@ -15,10 +15,13 @@
 > net, and one that rolled in from the side under that dome met nothing and was counted into the hopper (a fuel dropped on the hood's front bar was). Now loose fuel meets the net as it is drawn (`airVsNet`: flat at its rest height `netAt`, and the
 > stored fuel that stands against it as balls), and `airRecoverFuel` never takes in a fuel whose centre is above the net. Every robot with a net; a flopper keeps `airCoverTop`. **The last fuel stayed in the hopper.** With the intake folded, the way back to
 > the shooter leads over it and just in front of the hood; a rigid edge at the rim there held 1-2 fuel back in 5 of 64 emptied hoppers. The net's back edge is tied to the hood with slack: fuel beside it lifts it to the raised hood's top (`netBack` 0.625;
-> `netPinned` is the one formula for the drawn net and the trench check): 0 of 24. A rough, fast fill holds about 39 fuel (44 before), a careful one 59. `riding.mjs` drops fuel on the net, the hood and a heaped hopper.
+> `netPinned` is the one formula for the drawn net and the trench check): 0 of 24. That height is for fuel within 7.5 cm of the edge; on a heaped hopper the drawn edge also follows the higher fuel further in and arches above the hood. A rough, fast fill holds about 39 fuel (44 before), a careful one 59. `riding.mjs` drops fuel on the net, the hood and a heaped hopper.
 >
 > `stopshoot.mjs` failed on some random draws on every build: its third drive stopped 1.6-1.8 m from the hub, at the near end of what 5829 can score from. It starts 40 cm further back now. The misses it found close to the hub at rest are
 > fixed: see the entry above.
+>
+> Released December 25 (UTC), build 902e3820319a on both sites. Full suite on a frozen copy: 279 repeatable (`collisionhotpath.test.mjs` failed first: it cuts the net functions out of the source and needed the new `netPinned`; test only), 29 online, 49 timing
+> tests and the import stage. Stop-and-shoot from inside its range scores as before (172 of 192, the build before 167 of 192). Physics 0.75 ms per 1/60 s on both builds; a simulated second of a match 73 ms, before 80 ms (within the spread).
 
 > **December 23, nothing made up on the field (Claude).** The owner asked to remove "stray AI elements like random wires at the driver station" and showed that the oval openings between
 > the stations were nowhere near oval. Removed or corrected, against FIRST's CAD, the 2026 manual (5.9.1) and the tag guides: the four hand-drawn cables per station; the team signs (they floated 8 cm over the
