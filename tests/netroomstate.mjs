@@ -17,7 +17,7 @@ try{
   // External network queues remain outside a physics restore. Script controls directly at the real 20 ms polling points.
   B.remote=false;const contexts=SPLIT.c,anchors=contexts.map(c=>[c.player,c.RS,c.battery,c.stick]);
   // They stop about 1.86 m from the hub (5829 holds its fire under 1.8 m, see closeshot.mjs), turned a little towards it: these controls do not aim.
-  balls=[];for(const [i,c]of contexts.entries())netInCtx(c,()=>{spawnPlayer();resetMech();const y=3.5+i*1.05;Object.assign(player,{x:2.35,y,th:Math.PI+(i?-.2:.2),vx:0,vy:0,w:0});RS.deploy=RS.slide=RS.slapT=1;preloadFuel(8);});
+  balls=[];for(const [i,c]of contexts.entries())netInCtx(c,()=>{spawnPlayer();resetMech();const y=3.5+i*1.05;Object.assign(player,{x:2.35,y,th:Math.PI+(i?-.28:.28),vx:0,vy:0,w:0});RS.deploy=RS.slide=RS.slapT=1;preloadFuel(8);});
   for(let i=0;i<8;i++)balls.push({st:'floor',x:3.25+(i%4)*.17,y:3.4+Math.floor(i/4)*.18,z:BALL_R,vx:0,vy:0,vz:0,m:BALL_M,w:0,q:new THREE.Quaternion()});rebuildBallMesh();
   const originalPoll=pollInput;let origin=simTime;
   pollInput=()=>{const t=simTime-origin,i=CUR.netId===7?1:0;Object.assign(stick,t<.7?{lx:i?.8:-.8,ly:-.6,rx:i?-.4:.4,a:false,b:false}:t<1.2?{lx:0,ly:0,rx:0,a:false,b:false}:{lx:0,ly:0,rx:0,a:true,b:false});RS.want=t<1;RS.shoot=t>1;RS.eject=false;RS.retract=false;};
