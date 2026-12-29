@@ -1,4 +1,4 @@
-// Surface detail and the wheels' wear on the carpet (drawing only): driving paints darker marks where the wheels went and nowhere else, a new match
+// Surface detail and the wheels' wear on the carpet (drawing only): slipping wheels paint dark marks where they went and nowhere else, rolling ones none, a new match
 // starts on clean carpet, Low draws neither and frees the picture, switching back works, and no shader fails to compile. node tests/materials.mjs dist
 import { chromium } from 'playwright';
 import path from 'node:path';
@@ -27,7 +27,7 @@ const R=await page.evaluate(async()=>{const out={};startFromMenu('free');if(menu
   const a=playerMesh;for(let i=0;i<3;i++)buildRobotMesh(player,M_BLUE(),'5829');out.cloths2=CLOTHS.size;out.gl=g.getError();return out;function M_BLUE(){return M.blue;}});
 await page.waitForTimeout(500);
 const bad=[];const ok=(c,t)=>{if(!c)bad.push(t);};
-ok(R.clean>=126&&R.clean<=130,'clean carpet is neutral');ok(R.rolled<R.clean-3&&R.rolled>R.slid+15,'rolling marks a little, slipping a lot');ok(R.beside>=126,'nothing beside the wheels');ok(R.wiped>=126,'wiped');
+ok(R.clean>=126&&R.clean<=130,'clean carpet is neutral');ok(R.rolled===R.clean&&R.slid<R.clean-40,'rolling leaves nothing, slipping a dark mark');ok(R.beside>=126,'nothing beside the wheels');ok(R.wiped>=126,'wiped');
 ok(R.jump===0,'no mark across a jump or on a bump');ok(R.match>=126,'a new match starts clean');ok(['carpet','cloth','robot','field','glass'].every(k=>R.kinds[k]>0),'every kind is used');
 ok(R.lowRt&&R.backRt,'Low frees the picture, High makes it again');ok(R.high>0&&R.low>0&&R.back>0,'drawn on both levels');ok(R.env,'reflections usable in every graphics context');ok(R.cloths===R.cloths2,'one cloth material per colour');ok(!R.gl,'no graphics error');ok(!errs.length,'no page or shader error');
 console.log(JSON.stringify(R));console.log('ERRORS',JSON.stringify(errs));console.log(bad.length?'FAIL '+bad.join('; '):'PASS');await browser.close();process.exit(bad.length?1:0);

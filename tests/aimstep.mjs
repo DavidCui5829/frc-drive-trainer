@@ -14,7 +14,7 @@ await page.goto('file://'+dir+'/index.html',{waitUntil:'commit',timeout:120000})
 await page.waitForFunction(()=>window.__robotLoaded===true&&FMAP.ready,null,{timeout:150000});
 await page.keyboard.press('Enter');await page.keyboard.press('p');
 const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;piecesOn=false;spawnBalls();rebuildBallMesh();const out={};
- const err=()=>{const c=Math.cos(P.th),s=Math.sin(P.th),px=P.x+RP.shot.x*c,py=P.y+RP.shot.x*s;return wrapPi(Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI-P.th)*180/Math.PI;};
+ const err=()=>{const c=Math.cos(P.th),s=Math.sin(P.th),X=shotExit(RS.hoodDeg).x,px=P.x+X*c,py=P.y+X*s;return wrapPi(Math.atan2(RS.aimY-py,RS.aimX-px)+Math.PI-P.th)*180/Math.PI;};
  const trial=(name,th0,stick,stickT)=>{P.x=2.6;P.y=5.0;P.th=th0;P.vx=P.vy=P.w=0;resetMech();for(const m of P.mods){}
    let ap={lx:0,ly:0,rx:0};window.__ap=()=>({lx:0,ly:0,rx:0});for(let i=0;i<4000*0.5;i++)__sim.step();
    if(stick){ap=stick;window.__ap=()=>{RS.want=false;RS.shoot=false;return ap;};for(let i=0;i<4000*stickT;i++)__sim.step();}
@@ -25,6 +25,7 @@ const R=await page.evaluate(()=>{const P=player;window.__noDraw=1;piecesOn=false
  trial('still60',Math.PI-1.0);trial('still150',0.4);trial('still20',Math.PI+0.35);trial('moving',Math.PI-0.8,{lx:0,ly:-0.8,rx:0},0.5);trial('strafe',Math.PI-0.8,{lx:0.8,ly:0,rx:0},1.0);
  window.__ap=null;return out;});
 for(const [k,v] of Object.entries(R))console.log(k.padEnd(9),JSON.stringify(v));
+/* 1.4 s: it aims from where 5829's hood lets go (12 cm behind its middle, was 30), so the last degree takes the heading loop 0.1 s longer (1.32) */
 const still=['still20','still60','still150'].map(k=>R[k]);
-const ok=still.every(t=>t.over<=1.5&&t.settle>=0&&t.settle<=1.3)&&R.strafe.over<=1.5&&R.moving.over<R.moving.tolDeg&&Object.values(R).every(t=>t.mode==='hub')&&!errs.length;
+const ok=still.every(t=>t.over<=1.5&&t.settle>=0&&t.settle<=1.4)&&R.strafe.over<=1.5&&R.moving.over<R.moving.tolDeg&&Object.values(R).every(t=>t.mode==='hub')&&!errs.length;
 console.log(ok?'PASS':'FAIL','ERRORS',JSON.stringify(errs));await browser.close();process.exit(ok?0:1);

@@ -35,7 +35,7 @@ for(const robot of ['5829','9995']){const page=await open(robot);
         balls.forEach((o,i)=>{const live=o.st==='feed'||o.shot&&o.st==='air';let r=track.get(o);if(!r){if(o.st!=='feed')return;r={rows:[],done:false};track.set(o,r);}if(r.done)return;
           if(!live){r.done=true;return;}ballMesh.getMatrixAt(i,M);V.setFromMatrixPosition(M);const last=r.rows.at(-1);r.rows.push({st:o.st,ready:RS.shot.ready,p:V.clone(),v:last?V.distanceTo(last.p)*60:0});if(r.rows.length>24)r.done=true;});}
       return [...track.values()].filter(r=>r.rows.length>12).map(r=>{const rows=r.rows,ia=rows.findIndex(x=>x.st==='air');
-        const stalls=rows.slice(1,ia).filter(x=>x.ready&&x.v<0.5).length,fly=rows.slice(ia+1,ia+9).map(x=>x.v);let step=0;for(let k=1;k<fly.length;k++)step=Math.max(step,Math.abs(fly[k]-fly[k-1])/fly[k-1]);
+        /* its first two steps are its start from rest (45 m/s2: 0.4 m/s over the first) */const stalls=rows.slice(3,ia).filter(x=>x.ready&&x.v<0.5).length,fly=rows.slice(ia+1,ia+9).map(x=>x.v);let step=0;for(let k=1;k<fly.length;k++)step=Math.max(step,Math.abs(fly[k]-fly[k-1])/fly[k-1]);
         // around the moment it leaves: the last feed frame, the frame it leaves on, the first flight frame. The speed may rise
         // from the feed's to the flight's (the flywheel), but no frame may be much slower than both its neighbours (a stop)
         // or much faster than the flight (a jump ahead)
