@@ -5876,7 +5876,7 @@ function cutMaterial(m){if(Array.isArray(m)){m.forEach(cutMaterial);return;}if(!
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvCutW=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvCutW=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCutW;uniform float uCutOn;uniform float uCutN;uniform vec3 uCutA[8];uniform vec3 uCutB[8];uniform float uCutR;\n')
       .replace(/void main\(\)\s*\{/,'void main() {\n if(uCutOn>0.5){for(int ci=0;ci<8;ci++){if(float(ci)<uCutN&&all(greaterThan(vCutW,uCutA[ci]))&&all(lessThan(vCutW,uCutB[ci])))discard;}}');};
-  m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr'+(pbrOn()?'1':'0'):'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
+  m.customProgramCacheKey=()=>m.userData.pbr?'cut|pbr'+(pbrOn()?'1'+(m.userData.detail||''):'0'):'cut';m.needsUpdate=true;}   // the field's own shader (fieldPBR) compiles apart from the simple one
 // the driver stations (walls on the practice field; screens, laptops and shelf props on REBUILT) and the venue go see-through with the
 // field when they stand between the chase camera and the robot (they were built before CUT existed, so it is applied here)
 for(const g of [...Object.values(dsGroups),arena])g.traverse(o=>{if(o.isMesh)cutMaterial(o.material);});window.__cutReady=true;   // and the venue around the field: scoring table, screens, staff
@@ -5916,7 +5916,75 @@ function fieldEnv(){if(FIELD_ENV)return FIELD_ENV;const es=new THREE.Scene();
   for(let i=-12;i<=12;i++)for(let j=-8;j<=8;j++){const l=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.55),lampM);l.rotation.x=Math.PI/2;l.position.set(i*2.6,10,j*2.6);es.add(l);}   // a grid of point lights, like the arena roof
   for(const [c,x] of [[new THREE.Color(0.05,0.12,0.5),-34.9],[new THREE.Color(0.5,0.06,0.07),34.9]]){const b=new THREE.Mesh(new THREE.PlaneGeometry(30,6),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));b.rotation.y=Math.PI/2;b.position.set(x,3,0);es.add(b);}
   const scr=new THREE.Mesh(new THREE.PlaneGeometry(10,5.6),new THREE.MeshBasicMaterial({color:new THREE.Color(1.6,1.7,1.9),side:THREE.DoubleSide}));scr.rotation.y=Math.PI/2;scr.position.set(34.8,8,0);es.add(scr);
-  const pm=new THREE.PMREMGenerator(renderer);FIELD_ENV=pm.fromScene(es,0.04).texture;pm.dispose();return FIELD_ENV;}
+  const pm=new THREE.PMREMGenerator(renderer),rt=pm.fromScene(es,0.04),w=rt.width,h=rt.height,px=new Uint8Array(w*h*4);renderer.readRenderTargetPixels(rt,0,0,w,h,px);
+  /* read back into a plain picture: a render target lives in one graphics context only, so the robot previews (their own context) had black reflections, and the field lost its own when the browser restarted the 3D graphics */
+  const t=FIELD_ENV=new THREE.DataTexture(px,w,h,THREE.RGBEFormat,THREE.UnsignedByteType,THREE.CubeUVReflectionMapping,THREE.ClampToEdgeWrapping,THREE.ClampToEdgeWrapping,THREE.NearestFilter,THREE.NearestFilter,1,THREE.RGBEEncoding);t.needsUpdate=true;rt.dispose();pm.dispose();return FIELD_ENV;}
+/* Surface detail (2026-12-29): what a material looks like up close, worked out per pixel (nothing to download) on every level but Low and Potato. m.userData.detail names the kind:
+   carpet (pile, seams, the wheels' wear), cloth (bumper covers: weave, sag, pulled creases, staple gathers), robot (its finish read from the part's own colour, as realFinish does: one mesh holds
+   many parts), field (powder coat and aluminium: orange peel, brushing, ball marks and scuffs low down) and glass (clear sheet: nearly invisible face on, bright at grazing angles, light scuffs).
+   vSd is the place in metres, fixed to the part it is on. Fine patterns fade out before they are smaller than a pixel, so nothing shimmers. */
+const SD_LIB=`
+varying vec3 vSd;uniform sampler2D uWear;
+float sdH(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+float sdN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(sdH(i),sdH(i+vec2(1.0,0.0)),f.x),mix(sdH(i+vec2(0.0,1.0)),sdH(i+vec2(1.0,1.0)),f.x),f.y);}
+vec2 sdFace(vec3 p){vec3 a=abs(cross(dFdx(p),dFdy(p)));return a.y>a.x&&a.y>a.z?p.xz:a.x>a.z?p.zy:p.xy;}
+float sdFade(float px,float size){return 1.0-smoothstep(size*0.35,size*0.9,px);}
+float sdNf(vec2 p,float px,float size){float f=sdFade(px,size);return f>0.0?(sdN(p)-0.5)*f:0.0;}
+vec3 sdBump(vec3 n,float h){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition),A=cross(Y,n),B=cross(n,X);float d=dot(X,A);d*=float(gl_FrontFacing)*2.0-1.0;return normalize(abs(d)*n-sign(d)*(dFdx(h)*A+dFdy(h)*B));}
+`,SD_KIND={
+ carpet:{map:`{vec2 w=vSd.xz;float px=max(length(dFdx(w)),length(dFdy(w)));
+   float f=(sdN(w*0.9+3.0)-0.5)*0.20+(sdN(w*5.0)-0.5)*0.12+sdNf(w*23.0,px,0.04)*0.12+sdNf(w*96.0,px,0.010)*0.30+sdNf(w*330.0,px,0.003)*0.45;
+   vec2 s=abs(fract(w/3.66+0.5)-0.5)*3.66;f-=0.16*smoothstep(0.012,0.002,min(s.x,s.y))*sdFade(px,0.03);
+   diffuseColor.rgb*=(1.0+f)*(1.0+(texture2D(uWear,vUv2).r-0.502)*1.9);}`},
+ cloth:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU)));
+   {float wv=0.5+0.25*sin(sdU.x*4200.0)*sin(sdU.y*4200.0)+0.25*sdH(floor(sdU*vec2(700.0,90.0)));diffuseColor.rgb*=1.0+(wv-0.5)*0.34*sdFade(sdPx,0.0016)+(sdN(sdU*vec2(7.0,19.0))-0.5)*0.16;
+    float sc=smoothstep(0.80,0.97,sdN(vec2(sdU.x*5.0+sdU.y*3.0,sdU.y*150.0)))*sdFade(sdPx,0.008);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.6+vec3(0.012),sc*0.35);}`,
+  nor:`{float a=sdN(sdU*vec2(8.0,17.0)+3.1),b0=2.0*sdN(vec2(sdU.x*11.0+sdU.y*19.0,sdU.y*15.0-sdU.x*4.0))-1.0,b=1.0-sqrt(b0*b0+0.03),e=smoothstep(0.142,0.170,sdU.y)+smoothstep(0.076,0.054,sdU.y),g=sdN(vec2(sdU.x*64.0+5.0*a,sdU.y*13.0));b*=b;
+    normal=sdBump(normal,(a*0.0050+b*b*0.0019+g*e*0.0016*sdFade(sdPx,0.012))*sdFade(sdPx,0.05));}`},
+ robot:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU)));vec3 sdC=diffuseColor.rgb;float sdMx=max(sdC.r,max(sdC.g,sdC.b)),sdL=dot(sdC,vec3(0.3333)),sdS=(sdMx-min(sdC.r,min(sdC.g,sdC.b)))/max(sdMx,0.001);
+   float sdMet=(1.0-smoothstep(0.22,0.38,sdS))*smoothstep(0.015,0.035,sdL),sdBr=0.5+sdNf(sdU*vec2(16.0,640.0),sdPx,0.0022),sdW=sdN(sdU*6.0+vSd.y*3.0);
+   diffuseColor.rgb*=1.0+(sdW-0.5)*0.14+(sdBr-0.5)*0.22*sdMet;`,
+  rough:`metalnessFactor=mix(0.04,0.62,sdMet);roughnessFactor=clamp(mix(0.62,sdL>0.4?0.36:0.44,sdMet)+(sdW-0.5)*0.20+(sdBr-0.5)*0.16*sdMet,0.12,0.95);`},
+ field:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU))),sdW=sdN(sdU*3.1+vSd.y*2.3),sdHit=0.0;
+   {float near=1.0-smoothstep(0.5,1.3,vSd.y);if(near>0.0){sdHit=(smoothstep(0.70,0.92,sdN(sdU*9.0+vSd.y))*0.55+smoothstep(0.80,0.95,sdN(vec2(sdU.x*9.0+sdU.y*3.0,sdU.y*170.0))*smoothstep(0.35,0.7,sdN(sdU*2.3+7.0)))*sdFade(sdPx,0.008))*near;}
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.60+vec3(0.018),sdHit*0.5)*(0.93+sdW*0.14);}`,
+  rough:`roughnessFactor=clamp(roughnessFactor+(sdW-0.5)*0.22+(sdN(sdU*vec2(8.0,60.0))-0.5)*0.10+sdHit*0.12,0.2,0.98);`,
+  nor:`normal=sdBump(normal,sdNf(sdU*260.0,sdPx,0.004)*0.00016);`},
+ glass:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU))),sdSc=smoothstep(0.82,0.97,sdN(vec2(sdU.x*13.0+sdU.y*9.0,sdU.y*210.0)))*sdFade(sdPx,0.006)*0.05+smoothstep(0.55,0.9,sdN(sdU*5.0))*0.020;`,
+  out:`{float fr=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),3.5);gl_FragColor.rgb+=vec3(fr*0.10);gl_FragColor.a=clamp(diffuseColor.a*0.55+sdSc+fr*0.42,0.0,0.8);}`}};
+function surfaceDetail(sh,k){const K=SD_KIND[k];sh.uniforms.uWear=WEAR.u;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSd;').replace('#include <project_vertex>','#include <project_vertex>\n'+(k==='robot'||k==='cloth'?'vSd=transformed*length(modelMatrix[0].xyz);':'vSd=(modelMatrix*vec4(transformed,1.0)).xyz;'));
+  const after=(inc,x)=>x&&(sh.fragmentShader=sh.fragmentShader.replace('#include <'+inc+'>','#include <'+inc+'>\n'+x));
+  after('common',SD_LIB);after('color_fragment',K.map);after('metalnessmap_fragment',K.rough);after('normal_fragment_maps',K.nor);after('tonemapping_fragment',null);
+  if(K.out)sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','gl_FragColor = vec4( outgoingLight, diffuseColor.a );'+K.out);}
+function detailed(m,k){if(renderer.capabilities.isWebGL2&&m&&m.isMeshStandardMaterial&&!m.userData.detail){m.userData.detail=k;m.needsUpdate=true;}matPBR(m);return m;}
+/* The wheels' wear on the carpet: each wheel brushes the pile a little as it rolls and leaves a dark mark where it slips. Short strips from where each wheel was to where it is, painted by the graphics
+   chip into one picture of the whole carpet (about 8 mm a pixel, 4 mm on Ultra), 20 times a second at most: it costs the same after an hour as after a second. Drawing only: read from the robot
+   as it is drawn, never by the physics. A new match starts on clean carpet; it is off with the simple shading. */
+const WEAR={u:{value:null},rt:null,n:0,at:0,clean:true,max:256,match:false,p:new Float32Array(256*4*3),c:new Float32Array(256*4*4)};
+{const t=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1,THREE.RGBAFormat);t.needsUpdate=true;WEAR.flat=WEAR.u.value=t;}
+renderer.domElement.addEventListener('webglcontextrestored',()=>{WEAR.clean=true;});
+function wearInit(){const w=Math.min(S.realistic?4096:2048,renderer.capabilities.maxTextureSize);if(WEAR.rt&&WEAR.w===w)return;if(WEAR.rt)WEAR.rt.dispose();WEAR.w=w;WEAR.clean=true;
+  WEAR.rt=new THREE.WebGLRenderTarget(w,w/2,{format:THREE.RedFormat,type:THREE.UnsignedByteType,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,depthBuffer:false,stencilBuffer:false});WEAR.rt.texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());WEAR.u.value=WEAR.rt.texture;
+  if(WEAR.mesh)return;const g=WEAR.g=new THREE.BufferGeometry(),ix=new Uint16Array(WEAR.max*6);for(let i=0;i<WEAR.max;i++)ix.set([0,1,2,2,1,3].map(k=>i*4+k),i*6);
+  g.setIndex(new THREE.BufferAttribute(ix,1));g.setAttribute('position',new THREE.BufferAttribute(WEAR.p,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('k',new THREE.BufferAttribute(WEAR.c,4).setUsage(THREE.DynamicDrawUsage));
+  /* k: across the tread (-1 to 1), metres along the track, the shade it goes towards, how strongly */
+  WEAR.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide,vertexShader:'attribute vec4 k;varying vec4 q;void main(){q=k;gl_Position=vec4(position.xy,0.0,1.0);}',
+    fragmentShader:'varying vec4 q;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){float e=1.0-smoothstep(0.55,1.0,abs(q.x));float n=0.55+0.9*h(floor(vec2(q.x*4.0,q.y*90.0)));gl_FragColor=vec4(vec3(q.z),clamp(q.w*e*n,0.0,1.0));}'}));
+  WEAR.mesh.frustumCulled=false;WEAR.scene=new THREE.Scene();WEAR.scene.add(WEAR.mesh);WEAR.cam=new THREE.Camera();}
+function wearBot(bot,mesh){if(!pbrOn()||!window.CARPET||!bot.mods)return;const T=mesh.userData.wear||(mesh.userData.wear=bot.mods.map(()=>({x:NaN,y:0,s:0}))),c=Math.cos(bot.th),s=Math.sin(bot.th),up=(bot.tz||0)>0.004;
+  for(let i=0;i<T.length;i++){const md=bot.mods[i],t=T[i];if(!md)continue;const x=bot.x+md.px*c-md.py*s,y=bot.y+md.px*s+md.py*c,dx=x-t.x,dy=y-t.y,d=Math.hypot(dx,dy);
+    if(up||!(d<0.7)){t.x=up?NaN:x;t.y=y;continue;}if(d<0.012||WEAR.n>=WEAR.max)continue;
+    /* how fast the tread slides over the pile: the wheel's place moves at v, its tread rolls at wr x r along the way it points */
+    const a=bot.th+md.az,r=dtOf(bot).wheelR||K.wheelR,vx=bot.vx-bot.w*(y-bot.y),vy=bot.vy+bot.w*(x-bot.x),sl=Math.hypot(vx-Math.cos(a)*md.wr*r,vy-Math.sin(a)*md.wr*r),k=clamp((sl-0.25)/1.6,0,1),tone=0.40-0.20*k,str=0.16+0.44*k,hw=0.019,nx=-dy/d*hw,ny=dx/d*hw,o=WEAR.n*12,q=WEAR.n*16;
+    for(let e=0;e<4;e++){const X=e&2?x:t.x,Y=e&2?y:t.y,sg=e&1?1:-1;WEAR.p[o+e*3]=(X+nx*sg)/L*2-1;WEAR.p[o+e*3+1]=(Y+ny*sg)/W*2-1;WEAR.p[o+e*3+2]=0;WEAR.c.set([sg,t.s+(e&2?d:0),tone,str],q+e*4);}
+    t.s=(t.s+d)%50;t.x=x;t.y=y;WEAR.n++;}}
+function wearDraw(){const on=pbrOn()&&renderer.capabilities.isWebGL2&&!!window.CARPET;if(!on){if(WEAR.rt){WEAR.rt.dispose();WEAR.rt=null;WEAR.u.value=WEAR.flat;}WEAR.n=0;return;}
+  if(match.on&&!WEAR.match)WEAR.clean=true;WEAR.match=!!match.on;const now=performance.now();wearInit();if(!WEAR.clean&&(!WEAR.n||now-WEAR.at<50))return;WEAR.at=now;
+  const rt=renderer.getRenderTarget(),ac=renderer.autoClear,sa=renderer.shadowMap.autoUpdate,cc=renderer.getClearColor(new THREE.Color()),ca=renderer.getClearAlpha();renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(WEAR.rt);
+  try{if(WEAR.clean){WEAR.clean=false;renderer.setClearColor(0x808080,1);renderer.clear(true,false,false);}
+    WEAR.g.setDrawRange(0,WEAR.n*6);WEAR.g.attributes.position.needsUpdate=WEAR.g.attributes.k.needsUpdate=true;WEAR.n=0;renderer.render(WEAR.scene,WEAR.cam);}
+  finally{renderer.setClearColor(cc,ca);renderer.setRenderTarget(rt);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=sa;}}
 const FIELD_PBR=new WeakSet();
 function fieldPBR(o){o.userData.fieldPBR=true;for(const m of Array.isArray(o.material)?o.material:[o.material])matPBR(m);}
 /* one material drawn with the physically based shader, lit per pixel, with the arena's reflections: the field, the fuel (lit per
@@ -5926,8 +5994,8 @@ const PBR_MATS=[];let PBR_STATE=null;const pbrOn=()=>PBR_STATE!==false;   // dec
 function pbrSync(){const M=typeof SPLIT!=='undefined'&&SPLIT&&SPLIT.c&&SPLIT.c[0]&&typeof CUR!=='undefined'&&CUR!==SPLIT.c[0]?SPLIT.c[0].S:S,on=(M&&M.quality)!=='low';   /* Low and Potato graphics: simple shading */if(on===PBR_STATE)return;PBR_STATE=on;for(const m of PBR_MATS){m.envMap=on?m.userData.env||null:null;m.needsUpdate=true;}
   if(!on)scene.traverse(o=>{const g=o.isMesh&&o.userData.fieldPBR&&o.geometry;if(g&&!g.attributes.normal&&g.attributes.position)flatNormals(o);});}   /* the simple shading lights per vertex from stored normals: the field's flat CAD meshes have none (black without) */   // the simple shader cannot take an environment map
 function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FIELD_PBR.add(m);PBR_MATS.push(m);
-  const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
-  const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
+  const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;if(m.userData.detail)surfaceDetail(sh,m.userData.detail);}if(prev)prev.call(m,sh,r);};
+  const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1'+(m.userData.detail||''):'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
   m.userData.env=m.envMap||fieldEnv();m.envMap=pbrOn()?m.userData.env:null;m.needsUpdate=true;}}
 function fieldMatte(o){for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.transparent||m.userData.matte)continue;m.userData.matte=true;m.envMapIntensity*=FIELD_SHEEN;m.roughness=Math.max(m.roughness,FIELD_MATTE);}}
 function prepField(root){
@@ -5939,7 +6007,7 @@ function prepField(root){
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
-  for(const o of floor)onFloor(o.material);linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);fieldMatte(o);cutMaterial(o.material);}});if(window.CARPET){fieldPBR(CARPET);fieldMatte(CARPET);CARPET.material.color.setScalar(0.75);}}   // the carpet too, as it was
+  for(const o of floor)onFloor(o.material);linearize(root);root.traverse(o=>{if(o.isMesh){for(const m of [].concat(o.material))detailed(m,m.transparent?'glass':'field');fieldPBR(o);fieldMatte(o);cutMaterial(o.material);}});if(window.CARPET){detailed(CARPET.material,'carpet');fieldPBR(CARPET);fieldMatte(CARPET);CARPET.material.color.setScalar(0.62);}}   // the carpet too, as it was
 function loadFieldModel(){if(!CADF)return;
   loadGLB(GM.field.model,g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);if(GM.fieldLoaded)GM.fieldLoaded(FIELD3D);},()=>ldFailed('The field'));}
 /* something the game cannot be played properly without did not arrive, after every retry: say so on the loading screen (and stop waiting for it) */
@@ -6049,7 +6117,9 @@ function prepRobotModel(root,model){const P=Object.values(ROBOTS).find(p=>p.mode
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;const m=o.material;
       if(real&&m.name!=='bumper'){realFinish(o);return;}
       if(m.transparent){o.material=new THREE.MeshStandardMaterial({color:m.color,transparent:true,opacity:0.28,roughness:0.08,metalness:0.1,depthWrite:false,side:THREE.DoubleSide});o.castShadow=false;o.material.name=m.name;return;}
-      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);root.traverse(o=>{if(o.isMesh)o.userData.shadowLegacyClustered=true;});return root;}
+      m.flatShading=!o.geometry.attributes.normal;const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.55?0.4:0.15;m.roughness=0.5;m.needsUpdate=true;});window.__mergeR=mergeNodeMeshes(root);robotDetail(root);root.traverse(o=>{if(o.isMesh)o.userData.shadowLegacyClustered=true;});return root;}
+/* a robot's solid parts, once they are merged: full shading and a finish per part on every level but Low and Potato */
+function robotDetail(root){root.traverse(o=>{const m=o.isMesh&&o.material;if(m&&!Array.isArray(m)&&!m.transparent&&!m.map&&m.name!=='bumper'){detailed(m,'robot');m.envMapIntensity=1.6;}});}
 /* Robot shadows from a lighter copy (2026-11-13): a robot's CAD mesh (the 5829 chassis alone is 87k triangles) was drawn twice
    a frame, once for the picture and once into the sun's shadow map. Each mesh over 2,000 triangles now casts its shadow from
    a copy with its corners snapped together on a 1.5 cm grid (vertex clustering): about the size of one shadow-map texel
@@ -6214,17 +6284,21 @@ function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4()
     const w=Math.min(0.5,0.75*len,(zh-zl)*0.85*4),z=(zl+zh)/2,d=face+sg*0.004;
     res.spots.push(ax?{x:mid,y:z,z:-d,r:sg>0?Math.PI:0,w}:{x:d,y:z,z:-mid,r:sg>0?Math.PI/2:-Math.PI/2,w});}
   return res;}
+/* bumper fabric in this material's colour; one material per colour and use, whatever number of robots are built */
+const CLOTHS=new Map();
+function bumperCloth(src,opt={}){const k=[src.color.getHexString(),src.userData.lin?1:0,...Object.values(opt)].join('|');let m=CLOTHS.get(k);if(m)return m;m=new THREE.MeshStandardMaterial({color:src.color,roughness:0.86,metalness:0,map:fabricTex,...opt});
+  if(src.userData.lin)m.userData.lin=1;detailed(m,'cloth');m.envMapIntensity=0.35;CLOTHS.set(k,m);return m;}
 function buildRealRobot(bot,colorMat,label){
   const native=!!RP.nativeBumpers;
   if(!native)bumperShell(ROBOT3D);  // first, so the clone carries the split CAD bumper
   const grp=new THREE.Group();const R=ROBOT3D.clone(true);grp.add(R);
-  const bmat=colorMat.clone();bmat.map=fabricTex;bmat.roughness=0.82;bmat.flatShading=true;const bmatF=bmat;
+  const bmat=bumperCloth(colorMat,{flatShading:true});
   /* an imported robot's bumper fabric keeps its CAD colour only when that is a blue or a red and matches the alliance;
      any other colour (green, black, grey ...) and the other alliance get the alliance blue or red (owner) */
   const allyBlue=colorMat.color.b>colorMat.color.r,numSpots=native?(L=>L.letters?[]:L.spots)(bumperLayout(R)):[];   // measured before the fabric is swapped
   R.traverse(o=>{if(!o.isMesh||!o.material||o.material.name!=='bumper')return;
-    if(native){const k=bumperHue(o.material.color),m=k===(allyBlue?'blue':'red')?o.material.clone():bmat.clone();m.name='bumper';m.map=fabricTex;m.roughness=0.82;m.polygonOffset=true;m.polygonOffsetFactor=4;m.polygonOffsetUnits=8;o.material=m;return;}   // drawn a little behind: the CAD lettering sits flush in it
-    o.material=o.geometry.attributes.normal?bmat:bmatF;});
+    if(native){const k=bumperHue(o.material.color),src=k===(allyBlue?'blue':'red')?o.material:colorMat;o.material=bumperCloth(src,{name:'bumper',flatShading:src===colorMat||src.flatShading,polygonOffset:true,polygonOffsetFactor:4,polygonOffsetUnits:8});return;}   // drawn a little behind: the CAD lettering sits flush in it
+    o.material=bmat;});
   // its number: the CAD's own lettering on the bumper (the team's font, size and place) stays as it is; a bumper without
   // lettering gets the team number in the sim's style, centred on each side that has bumper fabric
   for(const p of numSpots){const tex=numberTex(label),nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
@@ -6526,7 +6600,7 @@ function buildRobotMesh(bot,colorMat,label){
   const fh=S.frameIn*IN/2;
   // bumper: square royal-blue box bumper around the frame
   const bhx=bot.hx,bhy=bot.hy,fhx=bot.frameHX||fh,fhy=bot.frameHY||fh,btx=bhx-fhx,bty=bhy-fhy, bH=0.127, bY=bot.bumperBottom||0.03;
-  const bmat=colorMat.clone();bmat.map=fabricTex;bmat.roughness=0.82;
+  const bmat=bumperCloth(colorMat);
   for(const [x,y,lx,ly] of [[0,bhy-bty/2,2*bhx,bty],[0,-bhy+bty/2,2*bhx,bty],[bhx-btx/2,0,btx,2*bhy-2*bty],[-bhx+btx/2,0,btx,2*bhy-2*bty]]){const m=new THREE.Mesh(new THREE.BoxGeometry(lx,bH,ly),bmat);m.position.set(x,bY+bH/2,-y);m.castShadow=true;m.receiveShadow=true;grp.add(m);}
   const tex=numberTex(label);
   const nm=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
@@ -6580,7 +6654,7 @@ function prepCad(root){root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o
   if(m&&m.color){const lum=(m.color.r+m.color.g+m.color.b)/3;m.metalness=lum>0.85?0.45:0.15;m.roughness=lum>0.85?0.42:0.55;}});}
 /* the MK5n swerve base (robots built in the editor without a CAD model): one mesh per part that moves on its own (frame,
    each module's turret, each wheel), as every other robot (mergeNodeMeshes, 2026-12-19); its 53 pieces were 53 draw calls */
-function prepCadBase(root){prepCad(root);window.__mergeC=mergeNodeMeshes(root);return root;}
+function prepCadBase(root){prepCad(root);window.__mergeC=mergeNodeMeshes(root);robotDetail(root);return root;}
 function loadCad(){if(!robotUsesCad(RP))return;   // (the same once-only load as the previews: one parse)
   pvOnce('cad',()=>!!CAD,(ok,no)=>loadGLB('mk5n_base',g=>{CAD=prepCadBase(g.scene);rebuildRobots();window.__cadLoaded=true;ok();},no));}
 function rebuildRobots(){
@@ -6890,7 +6964,7 @@ function drawDrill(){
 let toastT=0;function toast(msg,warn,ms){if(netRoomEffect(toast,arguments))return;const t=$('toast');t.textContent=msg;t.style.color=warn?'var(--warn)':'var(--text)';t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||1400);}
 
 /* ---------------- render loop ---------------- */
-function syncBotMesh(bot,mesh){
+function syncBotMesh(bot,mesh){wearBot(bot,mesh);
   const visual=NETROOM?(mesh.userData.terrainPose||(mesh.userData.terrainPose={vz:bot.tz||0,vp:bot.pitch||0,vr:bot.roll||0})):bot;{const k=visual._tv===undefined?1:0.25;visual._tv=1;visual.vz=(visual.vz||0)+((bot.tz||0)-(visual.vz||0))*k;visual.vp=(visual.vp||0)+((bot.pitch||0)-(visual.vp||0))*k;visual.vr=(visual.vr||0)+((bot.roll||0)-(visual.vr||0))*k;
     /* the eased pose trails the physics: never draw the robot lower than its clearance for the tilt drawn (see terrainDense) */
     if(bot.mods&&(visual.vz>0.001||(bot.tz||0)>0.001||Math.abs(visual.vp)>1e-3||Math.abs(visual.vr)>1e-3||terrainNearRaised(bot))){const dh=mesh.userData.clearH=terrainDenseH(bot,mesh.userData.clearH),zc=terrainClearZ(bot,dh,visual.vp,visual.vr);if(visual.vz<zc)visual.vz=zc;}}const dO=SPLIT&&bot===SPLIT.c[0].player&&netDrawnOn()?NET_DOFF:null,ox=(dO?dO.x:0)+(bot.rbOx||0),oy=(dO?dO.y:0)+(bot.rbOy||0),ot=(dO?dO.th:0)+(bot.rbOt||0);mesh.position.copy(fp(bot.x+ox,bot.y+oy,visual.vz));mesh.rotation.set(visual.vr,bot.th+ot,visual.vp,'YZX');
@@ -7408,7 +7482,7 @@ function pvInit(){if(PV.r)return;PV.r=new THREE.WebGLRenderer({antialias:true,pr
 // one load per model at a time (also the startup's: a second request waits for the first); true once ready, false if it failed
 function pvOnce(key,ready,start){if(ready())return Promise.resolve(true);
   if(!PV.want[key])PV.want[key]=new Promise(ok=>start(()=>ok(true),()=>{delete PV.want[key];ok(false);}));return PV.want[key];}
-function pvMods(){return pvOnce('mods',()=>!!MODS3D,(ok,no)=>loadGLB('mk5n_mods',g=>{if(!MODS3D){MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);}ok();},no));}
+function pvMods(){return pvOnce('mods',()=>!!MODS3D,(ok,no)=>loadGLB('mk5n_mods',g=>{if(!MODS3D){MODS3D=g.scene;prepCad(MODS3D);window.__mergeM=mergeNodeMeshes(MODS3D);robotDetail(MODS3D);}ok();},no));}
 function pvLoad(k){const P=ROBOTS[k];if(ROBOT3D&&!PV.models[RP.model])PV.models[RP.model]=ROBOT3D;if(CAD&&!PV.cad)PV.cad=CAD;
   const mods=pvMods();if(!P)return mods;let model;
   if(P._community&&window.commModel)model=commModel(k).then(()=>true,()=>false);
@@ -7738,7 +7812,7 @@ function pauseKeep(){if(!(pmOpen&&paused)||!LD.done){PZ.dirty=true;return false;
   put(cv.width);put(cv.height);if(ch){PZ.same=0;return false;}return ++PZ.same>3;}   // a few more frames after a change: shadows update every other frame
 function drawSkip(){return !REP.vg&&(menuCovers()||pauseKeep());}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)PZ.dirty=true;});   // back in a tab: the kept picture is drawn again
-function renderMain(){if(drawSkip())return;fuelView(camera);const lw=lodSwap(camera);try{if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}finally{lodRestore(lw);}QUAL.drew=true;}
+function renderMain(){if(drawSkip())return;wearDraw();fuelView(camera);const lw=lodSwap(camera);try{if(PP&&S.realistic&&!SPLIT)PP.c.render();else renderer.render(scene,camera);}finally{lodRestore(lw);}QUAL.drew=true;}
 
 /* ---------------- local splitscreen: two drivers, one screen ----------------
    Each driver is a context: robot, mechanism state, battery, inputs, a copy of the settings (alliance, station, robot),
@@ -7807,7 +7881,7 @@ function stepSplit(){const C=SPLIT.c,A=C[0];   // lockstep: every page steps the
   if(tick%80===0){matchTick(0.02);refStep(0.02);}
   if(tick%4===0)for(let i=0;i<C.length;i++)for(let j=i+1;j<C.length;j++)if(!C[i].ghost&&!C[j].ghost)collideBots(C[i].player,C[j].player);  // every pair of drivers
   if(tick%8===0&&FUEL){const full=tick%16===0;if(balls.length)stepFuel(0.002,full);if(full){for(const c of C){if(c.ghost)continue;useCtx(c);stepHopper(0.004);}useCtx(A);}}}
-function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2),skip=drawSkip();renderer.setScissorTest(true);
+function renderSplit(dt){const w=renderer.domElement.clientWidth||innerWidth,h=renderer.domElement.clientHeight||innerHeight,hw=Math.floor(w/2),skip=drawSkip();if(!skip)wearDraw();renderer.setScissorTest(true);
   SPLIT.c.forEach((c,i)=>{useCtx(c);if(camera.aspect!==hw/h){camera.aspect=hw/h;camera.updateProjectionMatrix();}updateCamera(dt);if(skip)return;renderer.setViewport(i*hw,0,hw,h);renderer.setScissor(i*hw,0,hw,h);fuelView(camera);const lw=lodSwap(camera);try{renderer.render(scene,camera);}finally{lodRestore(lw);}});
   useCtx(SPLIT.c[0]);renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);if(!skip)QUAL.drew=true;}
 /* ---------------- online multiplayer: one driver hosts, the others join with a room code ----------------
