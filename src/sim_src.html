@@ -5402,7 +5402,6 @@ const carpetTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#5b6065';g.fillRect(0,0
   for(let i=0;i<2500;i++){g.fillStyle=`rgba(20,22,26,${0.2+rnd()*0.3})`;g.fillRect(rnd()*w,rnd()*h,1,1);}},[30,15]);
 // FUEL: 5.91 in yellow foam ball, FIRST + AndyMark printed on one side, faint molding seam (equirectangular map)
 // fuel is drawn as plain yellow balls (no printed logo or speckle texture: cheaper to draw and to load)
-const fabricTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#e4e4e4';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=2){g.fillStyle=`rgba(0,0,0,${0.06+0.05*((y/2)%2)})`;g.fillRect(0,y,w,1);}for(let x=0;x<w;x+=2){g.fillStyle='rgba(255,255,255,0.06)';g.fillRect(x,0,1,h);}for(let i=0;i<900;i++){g.fillStyle=`rgba(0,0,0,${rnd()*0.07})`;g.fillRect(rnd()*w,rnd()*h,1,1);}},[8,2]);
 const diamondTex=canvasTex(128,128,(g,w,h)=>{g.fillStyle='#8b9298';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=16)for(let x=0;x<w;x+=16){const ox=(y/16)%2?8:0;g.strokeStyle='#b9c0c6';g.lineWidth=2;g.beginPath();g.moveTo(x+ox+2,y+10);g.lineTo(x+ox+9,y+3);g.stroke();g.strokeStyle='#5f666c';g.beginPath();g.moveTo(x+ox+3,y+11);g.lineTo(x+ox+10,y+4);g.stroke();}},[8,1]);
 const glassTex=canvasTex(512,256,(g,w,h)=>{g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);for(let i=0;i<140;i++){g.strokeStyle=`rgba(255,255,255,${0.05+rnd()*0.12})`;g.lineWidth=0.6;g.beginPath();const x=rnd()*w,y=rnd()*h,a=rnd()*TAU,l=10+rnd()*60;g.moveTo(x,y);g.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.stroke();}for(let i=0;i<10;i++){const x=rnd()*w,y=rnd()*h,r=20+rnd()*60;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,0.10)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);}});
 /* an AprilTag as FIRST prints it: the white plate, the black square in its middle with the game's own pattern (field.tags: `cells` a side, `black` the square's side in metres, one code
@@ -5920,7 +5919,7 @@ function fieldEnv(){if(FIELD_ENV)return FIELD_ENV;const es=new THREE.Scene();
   /* read back into a plain picture: a render target lives in one graphics context only, so the robot previews (their own context) had black reflections, and the field lost its own when the browser restarted the 3D graphics */
   const t=FIELD_ENV=new THREE.DataTexture(px,w,h,THREE.RGBEFormat,THREE.UnsignedByteType,THREE.CubeUVReflectionMapping,THREE.ClampToEdgeWrapping,THREE.ClampToEdgeWrapping,THREE.NearestFilter,THREE.NearestFilter,1,THREE.RGBEEncoding);t.needsUpdate=true;rt.dispose();pm.dispose();return FIELD_ENV;}
 /* Surface detail (2026-12-29): what a material looks like up close, worked out per pixel (nothing to download) on every level but Low and Potato. m.userData.detail names the kind:
-   carpet (pile, seams, the wheels' wear), cloth (bumper covers: weave, sag, pulled creases, staple gathers), robot (its finish read from the part's own colour, as realFinish does: one mesh holds
+   carpet (pile, seams, the wheels' wear), cloth (bumper covers: tight and clean, only an even weave up close; the owner had the creases and scuffs taken out), robot (its finish read from the part's own colour, as realFinish does: one mesh holds
    many parts), field (powder coat and aluminium: orange peel, brushing, ball marks and scuffs low down) and glass (clear sheet: nearly invisible face on, bright at grazing angles, light scuffs).
    vSd is the place in metres, fixed to the part it is on. Fine patterns fade out before they are smaller than a pixel, so nothing shimmers. */
 const SD_LIB=`
@@ -5936,11 +5935,7 @@ vec3 sdBump(vec3 n,float h){vec3 X=dFdx(-vViewPosition),Y=dFdy(-vViewPosition),A
    float f=(sdN(w*0.9+3.0)-0.5)*0.20+(sdN(w*5.0)-0.5)*0.12+sdNf(w*23.0,px,0.04)*0.12+sdNf(w*96.0,px,0.010)*0.30+sdNf(w*330.0,px,0.003)*0.45;
    vec2 s=abs(fract(w/3.66+0.5)-0.5)*3.66;f-=0.16*smoothstep(0.012,0.002,min(s.x,s.y))*sdFade(px,0.03);
    diffuseColor.rgb*=(1.0+f)*(1.0+(texture2D(uWear,vUv2).r-0.502)*1.9);}`},
- cloth:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU)));
-   {float wv=0.5+0.25*sin(sdU.x*4200.0)*sin(sdU.y*4200.0)+0.25*sdH(floor(sdU*vec2(700.0,90.0)));diffuseColor.rgb*=1.0+(wv-0.5)*0.34*sdFade(sdPx,0.0016)+(sdN(sdU*vec2(7.0,19.0))-0.5)*0.16;
-    float sc=smoothstep(0.80,0.97,sdN(vec2(sdU.x*5.0+sdU.y*3.0,sdU.y*150.0)))*sdFade(sdPx,0.008);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*0.6+vec3(0.012),sc*0.35);}`,
-  nor:`{float a=sdN(sdU*vec2(8.0,17.0)+3.1),b0=2.0*sdN(vec2(sdU.x*11.0+sdU.y*19.0,sdU.y*15.0-sdU.x*4.0))-1.0,b=1.0-sqrt(b0*b0+0.03),e=smoothstep(0.142,0.170,sdU.y)+smoothstep(0.076,0.054,sdU.y),g=sdN(vec2(sdU.x*64.0+5.0*a,sdU.y*13.0));b*=b;
-    normal=sdBump(normal,(a*0.0050+b*b*0.0019+g*e*0.0016*sdFade(sdPx,0.012))*sdFade(sdPx,0.05));}`},
+ cloth:{map:`{vec2 u=sdFace(vSd);float px=max(length(dFdx(u)),length(dFdy(u)));diffuseColor.rgb*=1.0+0.05*sin(u.x*4200.0)*sin(u.y*4200.0)*sdFade(px,0.0016);}`},
  robot:{map:`vec2 sdU=sdFace(vSd);float sdPx=max(length(dFdx(sdU)),length(dFdy(sdU)));vec3 sdC=diffuseColor.rgb;float sdMx=max(sdC.r,max(sdC.g,sdC.b)),sdL=dot(sdC,vec3(0.3333)),sdS=(sdMx-min(sdC.r,min(sdC.g,sdC.b)))/max(sdMx,0.001);
    float sdMet=(1.0-smoothstep(0.22,0.38,sdS))*smoothstep(0.015,0.035,sdL),sdBr=0.5+sdNf(sdU*vec2(16.0,640.0),sdPx,0.0022),sdW=sdN(sdU*6.0+vSd.y*3.0);
    diffuseColor.rgb*=1.0+(sdW-0.5)*0.14+(sdBr-0.5)*0.22*sdMet;`,
@@ -6286,7 +6281,7 @@ function bumperLayout(R){R.updateMatrixWorld(true);const inv=new THREE.Matrix4()
   return res;}
 /* bumper fabric in this material's colour; one material per colour and use, whatever number of robots are built */
 const CLOTHS=new Map();
-function bumperCloth(src,opt={}){const k=[src.color.getHexString(),src.userData.lin?1:0,...Object.values(opt)].join('|');let m=CLOTHS.get(k);if(m)return m;m=new THREE.MeshStandardMaterial({color:src.color,roughness:0.86,metalness:0,map:fabricTex,...opt});
+function bumperCloth(src,opt={}){const k=[src.color.getHexString(),src.userData.lin?1:0,...Object.values(opt)].join('|');let m=CLOTHS.get(k);if(m)return m;m=new THREE.MeshStandardMaterial({color:src.color,roughness:0.75,metalness:0,...opt});m.color.multiplyScalar(src.userData.lin?0.72:0.87);   /* the shade the old fabric picture gave, now even */
   if(src.userData.lin)m.userData.lin=1;detailed(m,'cloth');m.envMapIntensity=0.35;CLOTHS.set(k,m);return m;}
 function buildRealRobot(bot,colorMat,label){
   const native=!!RP.nativeBumpers;
@@ -6501,7 +6496,7 @@ function grittyCarpet(){
   return {map:t,normalMap:nt};}
 
 /* ---------------- robot model (5829 MK5n drive base) ---------------- */
-function numberTex(txt){return canvasTex(512,128,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#ffffff';g.font='600 112px "Arial Rounded MT Bold","Helvetica Rounded","Arial",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+6);});}
+function numberTex(txt){return canvasTex(1024,256,(g,w,h)=>{g.clearRect(0,0,w,h);g.scale(2,2);w/=2;h/=2;g.fillStyle='#ffffff';g.font='600 112px "Arial Rounded MT Bold","Helvetica Rounded","Arial",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,w/2,h/2+6);});}
 /* electronics textures: drawn in a "seen from behind the robot" frame (front of robot = top of drawing) */
 function topTex(lx,lz,draw,ppm=2400){const w=Math.round(lx*ppm),h=Math.round(lz*ppm);return canvasTex(w,h,g=>{g.translate(w,0);g.rotate(Math.PI/2);draw(g,h,w);});}
 const plyTex=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#d9bd8f';g.fillRect(0,0,w,h);
