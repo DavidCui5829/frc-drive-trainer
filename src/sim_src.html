@@ -5329,8 +5329,7 @@ renderer.domElement.addEventListener('webglcontextlost',()=>{diagLog('3d-lost','
 renderer.domElement.addEventListener('wheel',e=>{if(!menuOpen&&!pmOpen&&!helpOpen&&!settingsOpen()&&(e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)))e.preventDefault();},{passive:false});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{if(PZ)PZ.dirty=true;diagLog('3d-back','3D graphics restarted');if((S.gfx||'auto')==='auto'&&GFXL){const lower=GFX_ORDER[Math.max(0,GFX_ORDER.indexOf(GFXL)-1)];S._gfxCap=gfxCapped(lower);gfxApply(S._gfxCap);toast('3D graphics restarted at '+GFX_NAME[S._gfxCap]+' quality',true,5000);}});
 renderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
-renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 stageEl.appendChild(renderer.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x07090c);scene.fog=new THREE.Fog(0x090c10,30,80);
 let camera=new THREE.PerspectiveCamera(S.fov,1,0.04,200);
@@ -5338,8 +5337,12 @@ const fp=(x,y,h)=>new THREE.Vector3(x-L/2,h,-(y-W/2));
 
 /* cinematic arena light: dim ambient, a warm key from the stage truss (the shadow caster), two soft pools of light over the
    field that fall off toward the walls, and a cool back light that rims the robots */
-scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2d33,0.30));
-const sun=new THREE.DirectionalLight(0xfff0dc,1.12);sun.position.set(-4,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+/* (2026-12-29) one light does the work. Key, spots, sky and reflections together lit a face that looks up more than twice as brightly as the film curve can hold:
+   blue and red went pale, and the spots, which cast no shadow, filled every shadow in. The rest is a little sky and the blue edge light; FIELD_SHEEN is
+   how much of the roof lamps' reflection the field's opaque parts keep (powder coat, carpet and sheet, not chrome). */
+const EXPOSURE={normal:0.92,real:0.90},FIELD_SHEEN=0.30,FIELD_MATTE=0.6;
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2d33,0.12));
+const sun=new THREE.DirectionalLight(0xfff0dc,0.98);sun.position.set(-4,15,7);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40});sun.shadow.bias=-0.0006;scene.add(sun);
 const FUEL_SHADOW_LAYER=5;sun.shadow.camera.layers.enable(FUEL_SHADOW_LAYER);   // the fuel's shadow set (rebuildBallMesh): seen by the sun's shadow camera only
 /* (2026-11-27) three r128 draws an object into a shadow map when the CAMERA BEING RENDERED has its layer, not the light's
@@ -5350,9 +5353,9 @@ const FUEL_SHADOW_LAYER=5;sun.shadow.camera.layers.enable(FUEL_SHADOW_LAYER);   
 {const sm=renderer.shadowMap,base=sm.render;sm.render=function(lights,scene,cam){const had=cam&&(cam.layers.mask&(1<<FUEL_SHADOW_LAYER))!==0;   // (r128 Layers has no isEnabled)
   if(cam&&!had)cam.layers.enable(FUEL_SHADOW_LAYER);
   try{return base.apply(this,arguments);}finally{if(cam&&!had)cam.layers.disable(FUEL_SHADOW_LAYER);}};}
-const fill=new THREE.DirectionalLight(0xbfd3ff,0.16);fill.position.set(6,9,-8);scene.add(fill);
-const rim=new THREE.DirectionalLight(0x9cc0ff,0.42);rim.position.set(7,5,-10);scene.add(rim);
-for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.55,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
+const fill=new THREE.DirectionalLight(0xbfd3ff,0.06);fill.position.set(6,9,-8);scene.add(fill);
+const rim=new THREE.DirectionalLight(0x9cc0ff,0.26);rim.position.set(7,5,-10);scene.add(rim);
+for(const x of [-4.4,4.4]){const sp=new THREE.SpotLight(0xfff3e2,0.12,42,0.62,0.95,1.1);sp.position.set(x,15,0.5);sp.target.position.set(x,0,0);scene.add(sp,sp.target);}
 // no environment map: the simple (Lambert) shading does not use one (and its cube-UV macros break that shader in three r128)
 
 /* Canvas blur. Safari has no canvas filter (it ignores ctx.filter), so textures drawn with a blur came out hard-edged on Macs:
@@ -5527,7 +5530,7 @@ if(!(CADF&&GM.field.perimeter)){buildDS('blue');buildDS('red');}
    g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(0,0,w,2);g.fillRect(w-3,0,3,h);g.fillStyle='rgba(255,255,255,0.10)';g.fillRect(0,h-2,w,2);},[20,1]),
    seatTex=canvasTex(128,32,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3b5fe0');gr.addColorStop(1,'#1c3aa8');g.fillStyle=gr;g.fillRect(0,0,w,h);
    g.fillStyle='rgba(0,0,0,0.55)';g.fillRect(w-10,0,10,h);g.fillStyle='rgba(255,255,255,0.12)';g.fillRect(0,0,w-10,3);},[49,1]);
- const bm=new THREE.MeshStandardMaterial({map:rowTex,roughness:0.8,metalness:0.15}),seatM=new THREE.MeshStandardMaterial({map:seatTex,roughness:0.55});
+ const bm=new THREE.MeshStandardMaterial({map:rowTex,color:0x8c8c8c,roughness:0.8,metalness:0.15}),seatM=new THREE.MeshStandardMaterial({map:seatTex,color:0x8a8a8a,roughness:0.75});
  const rows=[],seats=[],sideW=[],endW=[];
  for(const side of [-1,1]){for(let r=0;r<9;r++){rows.push(new THREE.BoxGeometry(L+8,0.42,0.8).translate(0,0.21+r*0.42,side*(W/2+3.2+r*0.8)));seats.push(new THREE.BoxGeometry(L+8,0.07,0.34).translate(0,0.42*(r+1)+0.035,side*(W/2+3.2+r*0.8-0.2)));}
   sideW.push(new THREE.BoxGeometry(L+20,12,0.3).translate(0,6,side*(W/2+11)));endW.push(new THREE.BoxGeometry(0.3,12,W+24).translate(side*(L/2+9),6,0));}
@@ -5632,24 +5635,15 @@ function updateBroadcast(dt){
 // scoring table on the audience side
 {const t=new THREE.Mesh(new THREE.BoxGeometry(3.2,0.76,0.8),new THREE.MeshStandardMaterial({color:0x0d0e10,roughness:0.95}));t.position.copy(fp(L/2,-2.2,0.38));t.castShadow=true;t.receiveShadow=true;arena.add(t);
  for(const dx of [-1,0,1]){const mon=new THREE.Mesh(new THREE.BoxGeometry(0.55,0.34,0.04),M.black);mon.position.copy(fp(L/2+dx,-2.3,1.0));arena.add(mon);}}
-// crowd: instanced people in the bleachers, teams sitting together in team shirts
+/* no crowd: the figures of cylinders and balls in the stands, and the standing ones like them, looked worse than empty stands (the owner, 2026-12-29) */
 const SHIRTS=[0x1f3fbf,0xb8323a,0xe0b520,0x15171a,0xe8e8e8,0x2a8a43,0xd9792a,0x5e3a99,0x6f757c,0x0e6c75,0x2b3550,0x3a3d42,0x14213d,0x9a9fa6,0x1c1d20,0x7a1f2b];
 const SKINS=[0xf1c9a5,0xe0ac69,0xc68642,0x8d5524,0x5c3a21,0xffdbac];
-{const bodyG=mergeGeos([new THREE.CylinderGeometry(0.2,0.18,0.55,10).scale(1,1,0.66),new THREE.CylinderGeometry(0.05,0.045,0.42,6).translate(-0.24,-0.03,0.05),new THREE.CylinderGeometry(0.05,0.045,0.42,6).translate(0.24,-0.03,0.05)]),headG=new THREE.SphereGeometry(0.105,10,8);
- const seats=[];let team=SHIRTS[0];
- for(const side of [-1,1])for(let r=0;r<9;r++){const top=0.42*(r+1),z=side*(W/2+3.2+r*0.8+0.12);for(let x=-(L/2+3.6);x<=L/2+3.6;x+=0.52){if(rnd()<0.1)team=SHIRTS[(rnd()*SHIRTS.length)|0];if(rnd()>0.62)continue;
-   seats.push({x:x+(rnd()-0.5)*0.12,y:top,z,shirt:rnd()<0.8?team:SHIRTS[(rnd()*SHIRTS.length)|0],skin:SKINS[(rnd()*SKINS.length)|0],lean:(rnd()-0.5)*0.15,h:0.92+rnd()*0.14,ph:rnd()*TAU});}}
- const bodies=new THREE.InstancedMesh(bodyG,new THREE.MeshLambertMaterial({color:0xffffff}),seats.length),heads=new THREE.InstancedMesh(headG,new THREE.MeshLambertMaterial({color:0xffffff}),seats.length);
- const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s3=new THREE.Vector3(),p3=new THREE.Vector3(),col=new THREE.Color();
- seats.forEach((st,i)=>{e.set(st.lean*0.3,0,st.lean);q.setFromEuler(e);s3.set(1,st.h,1);p3.set(st.x,st.y+0.05+0.275*st.h,st.z);m4.compose(p3,q,s3);bodies.setMatrixAt(i,m4);bodies.setColorAt(i,col.set(st.shirt).convertSRGBToLinear());
-   p3.set(st.x+st.lean*0.1,st.y+0.05+0.55*st.h+0.13,st.z);s3.set(1,1,1);m4.compose(p3,q,s3);heads.setMatrixAt(i,m4);heads.setColorAt(i,col.set(st.skin).convertSRGBToLinear());});
- arena.add(bodies,heads);window.__crowd=seats.length;}
 // standing people: other drive teams, refs, field crew, scoring table (rebuilt with the station signs)
 const PEOPLE_G={legs:mergeGeos([new THREE.CylinderGeometry(0.075,0.065,0.84,8).translate(-0.09,0.46,0),new THREE.CylinderGeometry(0.075,0.065,0.84,8).translate(0.09,0.46,0),new THREE.BoxGeometry(0.16,0.07,0.28).translate(-0.085,0.035,0.03),new THREE.BoxGeometry(0.16,0.07,0.28).translate(0.085,0.035,0.03)]),
   torso:mergeGeos([new THREE.CylinderGeometry(0.21,0.18,0.62,12).scale(1,1,0.64).translate(0,1.18,0),new THREE.CylinderGeometry(0.052,0.045,0.6,6).translate(-0.26,1.13,0),new THREE.CylinderGeometry(0.052,0.045,0.6,6).translate(0.26,1.13,0)]),
   head:new THREE.SphereGeometry(0.11,12,10).translate(0,1.62,0)};
 const refTex=canvasTex(64,64,(g,w,h)=>{for(let x=0;x<w;x+=8){g.fillStyle=(x/8)%2?'#111':'#f2f2f2';g.fillRect(x,0,8,h);}},[2,2]);
-const staffGroup=new THREE.Group();arena.add(staffGroup);
+const staffGroup=new THREE.Group();   /* not in the scene: see the crowd above */
 function buildPeople(list){
   gfxEmpty(staffGroup);
   const norm=list.filter(p=>!p.ref),refs=list.filter(p=>p.ref);
@@ -5935,6 +5929,7 @@ function matPBR(m){{if(!m||!m.isMeshStandardMaterial||FIELD_PBR.has(m))return;FI
   const prev=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{if(pbrOn()){sh.vertexShader=PBR_SHADER.v;sh.fragmentShader=PBR_SHADER.f;}if(prev)prev.call(m,sh,r);};
   const pk='pbr|'+(prev?prev.toString().length+prev.toString().slice(0,80):'');m.userData.pbr=true;m.customProgramCacheKey=()=>pk+(pbrOn()?'|1':'|0');   // its own compiled program, never the simple one (cutMaterial keeps them apart too)
   m.userData.env=m.envMap||fieldEnv();m.envMap=pbrOn()?m.userData.env:null;m.needsUpdate=true;}}
+function fieldMatte(o){for(const m of [].concat(o.material)){if(!m.isMeshStandardMaterial||m.transparent||m.userData.matte)continue;m.userData.matte=true;m.envMapIntensity*=FIELD_SHEEN;m.roughness=Math.max(m.roughness,FIELD_MATTE);}}
 function prepField(root){
   const floor=[];root.traverse(o=>{if(!o.isMesh)return;const smooth=fieldNormals(o),m=o.material;if(/^tape_/.test(m.name))floor.push(o);o.castShadow=true;o.receiveShadow=true;const c=m.color;
     /* polycarbonate: front faces only, flat shaded (2026-12-17). Each CAD plate is a thin solid, so both sides of it already
@@ -5944,7 +5939,7 @@ function prepField(root){
     if(c.r>0.9&&c.g<0.1&&c.b<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.red,roughness:0.5,flatShading:!smooth});return;}
     if(c.b>0.9&&c.r<0.1&&c.g<0.1){o.material=new THREE.MeshStandardMaterial({color:ALLI.blue,roughness:0.5,flatShading:!smooth});return;}
     const lum=(c.r+c.g+c.b)/3;m.flatShading=!smooth;m.roughness=lum>0.6?0.45:0.6;m.metalness=lum>0.6?0.35:0.12;m.needsUpdate=true;});
-  for(const o of floor)onFloor(o.material);linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);cutMaterial(o.material);}});if(window.CARPET)fieldPBR(CARPET);}   // the carpet too, as it was
+  for(const o of floor)onFloor(o.material);linearize(root);root.traverse(o=>{if(o.isMesh){fieldPBR(o);fieldMatte(o);cutMaterial(o.material);}});if(window.CARPET){fieldPBR(CARPET);fieldMatte(CARPET);CARPET.material.color.setScalar(0.75);}}   // the carpet too, as it was
 function loadFieldModel(){if(!CADF)return;
   loadGLB(GM.field.model,g=>{FIELD3D=g.scene;prepField(FIELD3D);scene.add(FIELD3D);if(GM.fieldLoaded)GM.fieldLoaded(FIELD3D);},()=>ldFailed('The field'));}
 /* something the game cannot be played properly without did not arrive, after every retry: say so on the loading screen (and stop waiting for it) */
@@ -7720,7 +7715,7 @@ function applyRealistic(){const on=!!S.realistic,ms=on?4096:2048;
   const sh=S.shadows!==false;if(sun.castShadow!==sh){sun.castShadow=sh;if(!sh&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}renderer.shadowMap.enabled=sh;
   if(sun.shadow.mapSize.x!==ms){sun.shadow.mapSize.set(ms,ms);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   sun.shadow.bias=on?-0.0002:-0.0006;sun.shadow.normalBias=on?0.02:0;  // finer shadow map: normal offset instead of a big depth bias (no acne stripes)
-  renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?1.0:1.08;
+  renderer.shadowMap.needsUpdate=true;scene.fog=on?new THREE.FogExp2(0x161a20,0.012):FOG0;renderer.toneMappingExposure=on?EXPOSURE.real:EXPOSURE.normal;
   for(const cam of [camera,...(SPLIT?SPLIT.c.map(c=>c.camera):[])]){cam.near=on?0.08:0.04;cam.updateProjectionMatrix();}
   document.body.classList.toggle('real-on',on);if(on)loadPP(()=>{if(S.realistic&&!PP)buildPP();});else dropPP();}
 /* Frames with nothing new to show are not drawn. The menu's opaque screens (Practice, Splitscreen, a room's setup) cover the whole
